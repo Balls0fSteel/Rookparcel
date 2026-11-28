@@ -4,6 +4,11 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-11-28_164312_1795880592 - Local CodeGraph index
+
+- Excluded `.codegraph/` from the Mac VM transfer. The local-only index stays
+  out of Git. Strict status and a cross-file Rust caller query passed.
+
 ## 2026-11-25_100735_1795597655: 1.2.81, the AppImages built on Ubuntu 22.04 (D81)
 
 - **The AppImage catalog's test passed** on 1.2.81 (2026-11-25_104900_1795600140; label `screenshot-ok`). It reported "references glibc 2.35": the programs need 2.34, but 22.04's `libcairo.so.2` in the GUI's bundle needs 2.35 (the nox AppImage stays at 2.34). The docs, the site, the wiki and the release notes said 2.34 with RHEL 9 and Fedora 35; now 2.35 with Fedora 36 (RHEL 9 users have the Flatpak), and `build.sh` prints the bundle's glibc need and stops past 2.35.
