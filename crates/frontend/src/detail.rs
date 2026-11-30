@@ -647,6 +647,11 @@ impl Detail {
 
     /// The engine's peer list for the Peers tab (see [`listed_peers`]), in
     /// [`Detail::sort_of`]'s order.
+    /// The country of the Peers tab's row `row` ([`peer_country`]), for its flag.
+    pub fn peer_country(&self, row: usize) -> Option<crate::geoip::Country> {
+        self.peers.get(row).and_then(peer_country)
+    }
+
     pub fn set_peers(&mut self, peers: Vec<PeerInfo>) {
         self.peers = listed_peers(peers);
         self.peer_pos = (0..self.peers.len() as u32).collect();
@@ -1163,6 +1168,15 @@ pub fn listed_peers(peers: Vec<PeerInfo>) -> Vec<PeerInfo> {
     let mut peers = peers;
     peers.retain(|p| !p.flags.intersects(PeerFlags::CONNECTING | PeerFlags::HANDSHAKE));
     peers
+}
+
+/// A peer's country (D82), drawn as a flag before its address: `None` while peer countries are
+/// off ([`crate::geoip::current`]), for a web seed and for an address of no country.
+pub fn peer_country(p: &PeerInfo) -> Option<crate::geoip::Country> {
+    if p.url.is_some() {
+        return None;
+    }
+    crate::geoip::lookup(p.ip.ip())
 }
 
 /// A peer's cell. A web seed shows its URL in the IP column (its `client` is the server's

@@ -275,6 +275,9 @@ pub(crate) struct Prefs {
     /// own, which a browser never changes.
     pub ip_filter_from_url: bool,
     pub ip_filter_url: String,
+    /// Peer countries (D82, `GuiOptions::resolve_country`): DB-IP's database downloaded and the
+    /// Peers tab's flags shown while on; off by default.
+    pub resolve_country: bool,
     /// Preferences > Scheduler (`GuiOptions::schedule`).
     pub schedule: Schedule,
     /// Preferences > General > Privacy: nox's update check (`GuiOptions::check_updates`,
@@ -348,6 +351,7 @@ impl Prefs {
             ip_filter_path: String::new(),
             ip_filter_from_url: false,
             ip_filter_url: String::new(),
+            resolve_country: false,
             schedule: Schedule::default(),
             check_updates: true,
             update_beta: false,
@@ -422,6 +426,7 @@ impl Prefs {
             exclude_list: self.exclude_list.clone(),
             ip_filter_from_url: self.ip_filter_from_url,
             ip_filter_url: self.ip_filter_url.clone(),
+            resolve_country: self.resolve_country,
         }
     }
 
@@ -487,6 +492,7 @@ impl Prefs {
         self.ip_filter_path = g.ip_filter_path.clone();
         self.ip_filter_from_url = g.ip_filter_from_url;
         self.ip_filter_url = g.ip_filter_url.clone();
+        self.resolve_country = g.resolve_country;
         self.exclude_names = g.exclude_names;
         self.exclude_list = g.exclude_list.clone();
         self.schedule = g.schedule.clone();

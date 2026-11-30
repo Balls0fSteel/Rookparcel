@@ -57,6 +57,7 @@ pub mod detail;
 pub mod exclude;
 pub mod export;
 pub mod fmt;
+pub mod geoip;
 pub mod guard;
 pub mod help;
 pub mod icons;
