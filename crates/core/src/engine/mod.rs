@@ -3567,8 +3567,10 @@ impl Engine {
                 if let Some(&id) = self.storages.get(&storage) {
                     let current = |t: &&mut Torrent| t.storage.as_ref().is_some_and(|s| s.id == storage);
                     if let Some(t) = self.torrent(id).filter(current) {
+                        // D83: a check that continues starts at its checkpoint (the disk's first
+                        // report corrects it when changed files lose their pieces)
                         if t.checked_pieces == torrent::CHECK_QUEUED {
-                            t.checked_pieces = 0;
+                            t.checked_pieces = t.check_point_done();
                         }
                         t.status_dirty = true;
                     }

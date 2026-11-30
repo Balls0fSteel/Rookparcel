@@ -252,9 +252,20 @@ pub(crate) struct Torrent {
 pub const CHECK_QUEUED: u32 = u32::MAX;
 
 impl Torrent {
-    /// Pieces checked so far (none while the check waits for its drive).
+    /// Pieces checked so far; while the check waits for its drive, those of the check it
+    /// continues (D83), else none.
     pub fn checked_pieces_done(&self) -> u32 {
-        if self.checked_pieces == CHECK_QUEUED { 0 } else { self.checked_pieces }
+        if self.checked_pieces == CHECK_QUEUED { self.check_point_done() } else { self.checked_pieces }
+    }
+
+    /// D83: the pieces an unfinished check of this torrent hashed (0 without one, or with one of
+    /// another shape).
+    pub fn check_point_done(&self) -> u32 {
+        self.shown_check_point().map_or(0, |cp| cp.num_done())
+    }
+
+    fn shown_check_point(&self) -> Option<&Checkpoint> {
+        self.check_point.as_deref().filter(|cp| cp.done.len() == self.num_pieces as usize && !self.checked)
     }
 
     pub fn new(
@@ -698,9 +709,24 @@ impl Torrent {
         }
     }
 
+    /// D83: the pieces the status counts: those we have, or while a stopped torrent knows only
+    /// an unfinished check, the pieces it found good. Only shown: a
+    /// piece is had once the check that confirms it is done.
+    fn shown_have(&self) -> Option<HaveRef<'_>> {
+        match self.have_bits() {
+            Some(h) => Some(h),
+            None if self.picker.is_none() => self.shown_check_point().map(|cp| HaveRef::Bits(&cp.have)),
+            None => None,
+        }
+    }
+
     /// Bytes on disk and verified, plus finished blocks of partial pieces.
     pub fn total_done(&self) -> u64 {
-        let Some(have) = self.have_bits() else { return 0 };
+        self.done_of(self.have_bits())
+    }
+
+    fn done_of(&self, have: Option<HaveRef<'_>>) -> u64 {
+        let Some(have) = have else { return 0 };
         let mut done = have.count() as u64 * self.piece_length as u64;
         if self.num_pieces > 0 && have.get(self.num_pieces as usize - 1) {
             done = done - self.piece_length as u64 + self.piece_size(self.num_pieces - 1);
@@ -716,16 +742,21 @@ impl Torrent {
     }
 
     /// (wanted bytes, wanted bytes done), at piece granularity.
+    #[cfg(test)]
     pub fn wanted(&self) -> (u64, u64) {
+        self.wanted_of(self.have_bits())
+    }
+
+    /// (wanted bytes, wanted bytes done) with `have`, at piece granularity.
+    fn wanted_of(&self, have: Option<HaveRef<'_>>) -> (u64, u64) {
         let prio: Vec<bool> = match (&self.picker, &self.ti, &self.wanted_pieces) {
             (Some(p), _, _) => (0..self.num_pieces).map(|i| p.piece_priority(i) > 0).collect(),
             (None, Some(ti), _) => {
                 piece_priorities(ti, &self.file_priority, false).iter().map(|&p| p > 0).collect()
             }
             (None, None, Some(w)) => (0..w.len()).map(|i| w.get(i)).collect(),
-            (None, None, None) => return (self.total_size, self.total_done()),
+            (None, None, None) => return (self.total_size, self.done_of(have)),
         };
-        let have = self.have_bits();
         let mut wanted = 0;
         let mut done = 0;
         for i in 0..self.num_pieces {
@@ -777,8 +808,10 @@ impl Torrent {
         rates: (u32, u32, u32, u32),
         now: Instant,
     ) -> TorrentStatus {
-        let (wanted, wanted_done) = self.wanted();
-        let total_done = self.total_done();
+        // D83: a stopped check's good pieces count in what is shown
+        let shown = self.shown_have();
+        let (wanted, wanted_done) = self.wanted_of(shown);
+        let total_done = self.done_of(shown);
         let finished = self.is_finished();
         let progress_ppm = if let Some(f) = &self.fetch {
             // libtorrent reports the metadata download as progress in this state.
@@ -839,7 +872,7 @@ impl Torrent {
             total_done,
             total_wanted: wanted,
             total_wanted_done: wanted_done,
-            num_pieces: self.num_have(),
+            num_pieces: shown.map_or(0, |h| h.count() as u32),
             pieces_total: self.num_pieces,
             piece_length: self.piece_length,
             added_time: self.added_time,
@@ -1469,6 +1502,46 @@ mod tests {
         assert_eq!(r.max_uploads, Some(3));
         let st = t.status(0, 0, (0, 0, 0, 0), Instant::now());
         assert_eq!((st.uploads_limit, st.connections_limit), (Some(3), None));
+    }
+
+    /// D83: a stopped torrent whose check did not finish shows the good pieces it found
+    /// (progress, bytes and pieces done), and takes none as had; a checkpoint of another
+    /// shape shows nothing.
+    #[test]
+    fn a_stopped_check_shows_its_good_pieces() {
+        let (bytes, _) = make_torrent(&[("a", 100_000)], 16 * 1024);
+        let ti = Arc::new(TorrentInfo::from_bytes(&bytes).unwrap());
+        let mut t = Torrent::new(
+            TorrentId::default(),
+            ti.info_hashes(),
+            String::new(),
+            "/x".into(),
+            TorrentFlags::DEFAULT,
+        );
+        t.set_metadata(ti);
+        assert_eq!(t.num_pieces, 7);
+        let mut cp = Checkpoint::new(7, 1);
+        for p in 0..4 {
+            cp.done.set(p, true);
+        }
+        cp.have.set(0, true);
+        cp.have.set(1, true);
+        t.check_point = Some(Box::new(cp));
+        let st = t.status(0, 0, (0, 0, 0, 0), Instant::now());
+        assert_eq!((st.num_pieces, st.total_done, st.total_wanted_done), (2, 32_768, 32_768));
+        assert_eq!(st.progress_ppm, ppm(32_768, 100_000));
+        assert!(!st.is_finished);
+        assert_eq!((t.num_have(), t.total_done(), t.bytes_left()), (0, 0, 100_000), "nothing is had");
+        assert_eq!(t.resume_data().pieces, None);
+        // the next check, queued, starts at the pieces hashed
+        t.checking = true;
+        t.checked_pieces = CHECK_QUEUED;
+        assert_eq!(t.checked_pieces_done(), 4);
+        t.checking = false;
+
+        t.check_point = Some(Box::new(Checkpoint::new(6, 1)));
+        let st = t.status(0, 0, (0, 0, 0, 0), Instant::now());
+        assert_eq!((st.num_pieces, st.total_done, st.progress_ppm), (0, 0, 0));
     }
 
     /// A stopped torrent keeps none of the running parts (PLAN.md D21: 100,000 of them): no

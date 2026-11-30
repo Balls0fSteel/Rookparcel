@@ -1433,9 +1433,9 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
 
 - **Built:** a full check (also behind resume data that did not match) keeps a checkpoint; a stop,
   an exit, a crash or a reboot costs at most a minute of it (`tools/check-resume`, CHANGELOG).
-- **Open:** a torrent stopped mid-check reads "Stopped" at 0 % in every front end, though its next
-  check starts at, say, 40 %: a "Checked 40 %" status or the checkpoint's share in the progress
-  would tell the user; the help texts of Start and Recheck (`MenuRecheck`) do not say that Start
+- **1.2.85:** a torrent stopped mid-check shows the checkpoint's good pieces (progress, Done, pieces)
+  and a queued check its hashed share, instead of 0 % (status only: nothing is had before the check).
+- **Open:** the Files tab and piece map of a stopped mid-check torrent still show nothing; the help texts of Start and Recheck (`MenuRecheck`) do not say that Start
   continues and Recheck starts over (all languages); the GUIs and a Mac not tried by hand (the
   engine is shared); no unit test with a v2 or hybrid torrent (the same `PieceHasher` path); a
   file replaced by one of the same length and modification time is trusted, as resume data is.

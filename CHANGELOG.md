@@ -4,6 +4,12 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-11-30_165155_1796053915: 1.2.85, a stopped check keeps its percentage (D83)
+
+- **The owner asked** to fix 1.2.84's open item: a torrent stopped mid-check read "Stopped 0.0 %" in every front end, though its next check continued from, say, 38 %; a queued check read 0 % too, and `CheckStarted` set 0 before the disk's first report.
+- **Fix (engine only):** `Torrent::status` counts `shown_have()`: the pieces had, or for a stopped torrent that knows only an unfinished check, the checkpoint's good pieces (progress, Done bytes, piece count; `done_of`/`wanted_of` split out of `total_done`/`wanted`). `checked_pieces_done()` gives a queued check its checkpoint's hashed count, and `CheckStarted` starts there. `is_finished`, `bytes_left`, resume data (`pieces` stays empty), the Files tab and the piece map are unchanged: nothing is had before the check confirms it.
+- **Checked:** a unit test (shown figures, nothing had, another shape shows 0), the engine test extended (stopped status, queued progress); core 1017, frontend, nox and win32 suites, clippy, fmt. By hand on Windows with nox (6 GB imported, capped at 40 MB/s): stopped at 36.45 %, the API and the Web UI (built-in browser) showed "36.4 % Stopped" with 2.35 GB done; Start went on from 36.45 % with no 0 between; stopped at 54.61 % and nox restarted (clean shutdown), it still read 54.61 %.
+
 ## 2026-11-30_164832_1796053712: 1.2.84, a check continues where it stopped (D83, issue #5)
 
 - **Issue #5** (steelunicorn): a 1.2 TB torrent migrated from another client takes a day or two to check, and a restart began again. **Not there before:** `check_files` hashed from piece 0 every time, a stop dropped what it had found, and resume data held no `pieces` during a full check, so a stop and start in one session started over too. The owner's remembered changes (1.2.33, 1.2.70, 1.2.75, 1.2.76) were about the resume-data check. Imports never trust the other client's pieces, so a migration always takes this path.
