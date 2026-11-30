@@ -436,9 +436,12 @@ impl GeoIp {
     }
 
     /// `settings_dir` keeps [`CACHE_FILE`]; `None` keeps nothing between runs.
+    /// With `ROOKPARCEL_GEOIP_DEMO` set (a test aid: a GUI in remote mode against a mock
+    /// engine, which has no `--demo`), this is [`GeoIp::demo`].
     pub fn new(settings_dir: Option<PathBuf>, enabled: bool) -> GeoIp {
+        let demo = std::env::var_os("ROOKPARCEL_GEOIP_DEMO").is_some();
         let mut g = GeoIp {
-            dir: settings_dir,
+            dir: settings_dir.filter(|_| !demo),
             enabled: false,
             table: None,
             error: None,
@@ -447,7 +450,7 @@ impl GeoIp {
             fetcher: fetch,
             held: rookparcel_core::fetch::held,
             now: rookparcel_core::util::time::unix_now,
-            demo: false,
+            demo,
         };
         g.configure(enabled);
         g

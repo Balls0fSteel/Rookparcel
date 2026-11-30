@@ -13,6 +13,7 @@ slices share). Type-check on Windows first; one VM build or run at a time.
 | `run.sh SLICE [SECONDS] [SCRIPT] [-- ARGS]` | VM | under the lock, starts a portable copy with `ROOKPARCEL_SNAPSHOTS=~/rp/SLICE/shots`, runs the AppleScript half way, prints CPU and memory, quits the app |
 | `pull.sh SLICE DIR` | Windows (Git Bash) | copies `~/rp/SLICE/shots` into `DIR` |
 | `header-menu.applescript` | VM, through `run.sh` | right-clicks, then Control-clicks, the torrent table's Status header with real mouse events (`~/rp/L/mouse`) and saves `header-rclick.png` / `header-click.png` (issue #4's column menu) |
+| `peers-flags.applescript` | VM, through `run.sh` with `RP_INI='peers.resolve_country=1'` and `--demo` | selects the first torrent, opens Peers, saves `peers-flags.png` and the right-click menu's `peers-menu.png` (D82) |
 | `menus.applescript` | VM, through `run.sh` | lists every menu (`menus.txt`) and tries Find, the Edit items in the search field, the View toggles, Full Screen, Minimize and Hide, keeping a snapshot per step |
 | `lib.sh` | VM | the paths and the lock, sourced by `build.sh` and `run.sh` |
 
