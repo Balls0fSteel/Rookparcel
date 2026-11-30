@@ -23,7 +23,7 @@ collect() {
 if [ "${1:-all}" = all ]; then
     echo "== $(date -Is) build"
     export DEBIAN_FRONTEND=noninteractive
-    apt-get update -q && apt-get install -y -q build-essential pkg-config python3 curl
+    apt-get update -q && apt-get install -y -q build-essential pkg-config libssl-dev python3 curl
     [ -x ~/.cargo/bin/cargo ] || curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
     . ~/.cargo/env
     mkdir -p /root/src && tar -xf /root/src.tar -C /root/src

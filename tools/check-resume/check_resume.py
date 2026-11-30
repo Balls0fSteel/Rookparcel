@@ -268,8 +268,13 @@ def layout(work):
     t = open(os.path.join(work, f"{NAME}.torrent"), "rb").read()
     info, _ = bdec(info_span(t))
     plen = info[b"piece length"]
-    files = [(b"/".join(f[b"path"]).decode(), f[b"length"]) for f in info[b"files"]]
-    return plen, files
+    # (name, size, offset) of the real files; `nox create` makes hybrids, with pad files
+    files, off = [], 0
+    for f in info[b"files"]:
+        if b"p" not in f.get(b"attr", b""):
+            files.append((b"/".join(f[b"path"]).decode(), f[b"length"], off))
+        off += f[b"length"]
+    return plen, files, off
 
 
 def fresh_state(work):
@@ -321,8 +326,8 @@ def continued(text):
 def measure(work, nox, case, read, log_text, expect_bad=0, extra_read=0):
     """The second run's check: it said where it continued, read about what was left, and
     found every piece (or `expect_bad` fewer)."""
-    plen, files = layout(work)
-    total = sum(s for _, s in files)
+    plen, files, padded = layout(work)
+    total = sum(f[1] for f in files)
     c = continued(log_text)
     note(c is not None, f"{case}: the check continued", c[2] if c else "no 'check continued' line")
     if c is None:
@@ -348,8 +353,8 @@ def check_final(case, t, plen, total, expect_bad):
 
 def case(a):
     work = os.path.abspath(a.work)
-    plen, files = layout(work)
-    total = sum(s for _, s in files)
+    plen, files, padded = layout(work)
+    total = sum(f[1] for f in files)
     setup_state(a.nox, work, a.rate)
     # first run: the import's check, interrupted
     n1 = Nox(a.nox, work, "1")
@@ -377,16 +382,12 @@ def case(a):
         n1.quit()
     if a.case == "tamper":
         # a file wholly in the checked part touched; a byte in the last file changed
-        done_bytes = p * total
-        off = 0
+        done_bytes = p * padded
         touched = None
-        for name, size in files:
+        for name, size, off in files:
             if off + size < done_bytes - plen:
                 touched = (name, size)
-            off += size
-        last = files[-1][0]
-        path_last = os.path.join(work, "data", NAME, *last.split("/")[1:]) if "/" in last else os.path.join(
-            work, "data", NAME, last)
+        path_last = os.path.join(work, "data", NAME, files[-1][0])
         with open(path_last, "r+b") as f:
             f.seek(files[-1][1] // 2)
             b = f.read(1)
@@ -396,7 +397,7 @@ def case(a):
             tp = os.path.join(work, "data", NAME, touched[0])
             now = time.time() + 5
             os.utime(tp, (now, now))
-            extra = touched[1] + 2 * plen
+            extra = touched[1]
         bad = 1
         note(touched is not None, "tamper: a file of the checked part touched", touched)
     n2 = Nox(a.nox, work, "2")
@@ -404,7 +405,15 @@ def case(a):
     tf = finish(n2.api)
     read = read_bytes(n2.proc.pid)
     n2.quit()
-    measure(work, a.nox, a.case, read, n2.text(), bad, extra)
+    measure(work, a.nox, a.case, read, n2.text(), bad)
+    if a.case == "tamper" and touched:
+        # the touched file's pieces left the hashed set: the count fell by about its size
+        c = continued(n2.text())
+        if c:
+            fell = round(p * c[1]) - c[0]
+            want = extra / plen
+            note(abs(fell - want) <= 0.02 * c[1] + 3, "tamper: the touched file's pieces are hashed again",
+                 f"{fell} pieces fewer, the file has {want:.0f}")
     if a.case == "tamper":
         note("changed files are checked again" in n2.text(), "tamper: the changed file was noticed")
         # the byte back, for the cases after this one
@@ -438,8 +447,8 @@ def reboot_before(a):
 
 def reboot_after(a):
     work = os.path.abspath(a.work)
-    plen, files = layout(work)
-    total = sum(s for _, s in files)
+    plen, files, padded = layout(work)
+    total = sum(f[1] for f in files)
     api = Api()
     note(api.login(300), "reboot: nox came back with the system")
     pid = int(subprocess.run(["systemctl", "show", "-p", "MainPID", "--value", a.unit],

@@ -53,9 +53,15 @@ $ssh = @('-i', $key, '-o', 'StrictHostKeyChecking=accept-new', '-o', "UserKnownH
          '-o', 'ConnectTimeout=15', '-o', 'ServerAliveInterval=30', '-o', 'BatchMode=yes')
 
 $keyId = (Invoke-Hcloud POST /v1/ssh_keys @{ name = $RunName; public_key = (Get-Content -Raw "$key.pub").Trim() }).ssh_key.id
-$server = (Invoke-Hcloud POST /v1/servers @{
-    name = $RunName; server_type = $Type; image = $Image; location = $Location; ssh_keys = @($keyId)
-    labels = @{ purpose = 'rookparcel-bench' }; public_net = @{ enable_ipv4 = $true; enable_ipv6 = $true } }).server
+try {
+    $server = (Invoke-Hcloud POST /v1/servers @{
+        name = $RunName; server_type = $Type; image = $Image; location = $Location; ssh_keys = @($keyId)
+        labels = @{ purpose = 'rookparcel-bench' }; public_net = @{ enable_ipv4 = $true; enable_ipv6 = $true } }).server
+} catch {
+    # no server (none of the type free there, say): the key goes too
+    Invoke-Hcloud DELETE "/v1/ssh_keys/$keyId" | Out-Null
+    throw
+}
 "server $($server.id) $Type in $Location, run $RunName"
 $armed = $false
 try {
