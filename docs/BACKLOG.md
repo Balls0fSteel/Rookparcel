@@ -1441,8 +1441,10 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   made a row from a default `TorrentStatus` before the torrent's first status. The engine now
   posts the status right behind every `TorrentAdded` (`post_status_now`; the torrent stays marked
   changed for the next `post_torrent_updates`).
-- **Open:** the help texts of Start and Recheck (`MenuRecheck`) do not say that Start
-  continues and Recheck starts over (all languages); the GUIs and a Mac not tried by hand (the
+- **Help texts (1.2.88):** Start, Force Start, Start All and the toolbar's Start say that a
+  stopped check continues; Force Re-Check that it checks from the first piece, starts a stopped
+  torrent and starts such a check over. English only, as every help text (translations fall back).
+- **Open:** the GUIs and a Mac not tried by hand (the
   engine is shared); no unit test with a v2 or hybrid torrent (the same `PieceHasher` path); a
   file replaced by one of the same length and modification time is trusted, as resume data is.
 - **Owner:** answer issue #5 once released.
