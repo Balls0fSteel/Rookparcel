@@ -444,7 +444,12 @@ pub fn decode_png(png: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
         let data = png.get(at + 8..at + 8 + len)?;
         match kind {
             // width, height, bit depth 8, colour type 6 (RGBA) or 3 (palette), no interlace
-            b"IHDR" if data.len() == 13 && data[8] == 8 && matches!(data[9], 3 | 6) && data[10..] == [0, 0, 0] => {
+            b"IHDR"
+                if data.len() == 13
+                    && data[8] == 8
+                    && matches!(data[9], 3 | 6)
+                    && data[10..] == [0, 0, 0] =>
+            {
                 size = Some((be(data), be(&data[4..]), data[9] == 3))
             }
             b"IHDR" => return None,
