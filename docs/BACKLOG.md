@@ -1419,8 +1419,15 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   **Open:** the owner's own right-click on the 1.2.82 build.
 - GTK's header menu lets **Name** be hidden; Win32 greys it and the Mac leaves it out. Make GTK
   match (no item, or an insensitive one) when the Peers work touches that file.
-- **Peer countries with flags:** planned in [PEER_COUNTRIES_PLAN.md](PEER_COUNTRIES_PLAN.md)
-  (D82 proposed; downloaded DB-IP data, off by default); not built.
+- **Peer countries with flags (D82, built in 1.2.83):** flags in the IP cell and Resolve Countries in
+  the Peers menu on all four front ends, the API's country fields. Tried with the demo table on Win32
+  (100 %, dark), GTK (Xvfb), the Mac VM and the Web UI; one real DB-IP download (732,382 ranges,
+  `geoip.bin` 5.1 MB) and a restart reusing it. **Open:** Win32 at 150/200 % and light theme, the
+  Preferences label's fit in long languages (`capture.ps1 -Audit`); a real Retina Mac; the Mac
+  menu's toggle and VoiceOver's country name by hand; Preferences open while the menu toggles
+  (GTK's OK stores the dialog's older value, as for other menu toggles); a status line under the
+  box (`GeoIp` has no `status()` yet); "Resolve Countries" has no status-bar help on Win32; a log
+  line when the kept copy is loaded at start; memory while on (the table is ~5 MB).
 
 ## Validation and development environment
 

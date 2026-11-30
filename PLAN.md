@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Last updated: 2026-11-30_140432_1796043872
+Last updated: 2026-11-30_151111_1796047871
 
 Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D82](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
@@ -19,7 +19,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Current status
 
-- **1.2.82 (built 2026-11-30, not released):** the Windows column menu opens on a header right-click (issue #4; BACKLOG "Column menu and peer countries"). **1.2.79-1.2.81 (published 2026-11-25):** the Gaming page (D80); `Version=1.0` in the desktop entry; the AppImages built on Ubuntu 22.04 (glibc 2.35; D81), accepted by the AppImage catalog (#12506). **1.2.70-1.2.77:** the release review's fixes, adding without a settings flush per torrent, the storage hold (D79), the 2026-11-21 bug hunt's fixes, remote `PROTOCOL` 21.
+- **1.2.83 (built 2026-11-30, not released):** peer countries with flags on every platform (D82, issue #4). **1.2.82 (built, not released):** the Windows column menu opens on a header right-click. BACKLOG "Column menu and peer countries". **1.2.79-1.2.81 (published 2026-11-25):** the Gaming page (D80); `Version=1.0` in the desktop entry; the AppImages built on Ubuntu 22.04 (glibc 2.35; D81), accepted by the AppImage catalog (#12506). **1.2.70-1.2.77:** the release review's fixes, adding without a settings flush per torrent, the storage hold (D79), the 2026-11-21 bug hunt's fixes, remote `PROTOCOL` 21.
 - **Settings guard (D70, 1.2.55-1.2.57):** loss paths closed, the engine's hold (fetches too), the fixture test, a stamp compared at each start with backups; 1.2.57 has the release review's fixes. Hand checks: BACKLOG "Settings guard".
 - **Native macOS GUI (D52, D61, [MACOS_GUI.md](docs/MACOS_GUI.md)):** since 1.2.19; arm64 and Retina by hand are open (BACKLOG "macOS").
 - **Renamed PaTorrent to Rookparcel** (D59, 1.2.5). Open: upgrading a real PaTorrent 1.2 install on each platform.
@@ -34,7 +34,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Next steps
 
-**Issue #4 (2026-11-30):** release 1.2.82 (the header menu tried on all four front ends); then peer countries with flags on every platform per [PEER_COUNTRIES_PLAN.md](docs/PEER_COUNTRIES_PLAN.md) (D82 proposed, owner's choices recorded there).
+**Issue #4 (2026-11-30):** 1.2.82 (column menu) and 1.2.83 (peer countries, D82) are built and tried on all four front ends; release them (RELEASING.md), then the open hand checks in BACKLOG "Column menu and peer countries".
 
 **Bug hunt 2026-11-21** ([BUGHUNT-2026-11-21.md](docs/BUGHUNT-2026-11-21.md)): all fixed (1.2.71, 1.2.72), GTK and macOS ones passed on the VMs; follow-ups decided, A-H fixed in 1.2.73.
 
