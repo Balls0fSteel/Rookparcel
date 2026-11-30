@@ -1549,10 +1549,10 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   helper at a folder), now both hold `search_helper::test_lock`; the race itself was not
   reproduced. `the_setup_round_trips_through_the_preferences` compares with the port it proposed
   (failed 2 of 30 runs with 8080 toggled by another thread, 0 of 60 after).
-- Win32 test flake (2026-11-30, 1.2.87 build): `app::search_tests::the_drop_down_picks_a_source_and_enter_searches_and_adds`
-  failed once in a full parallel `cargo test -p rookparcel` at `app.rs:6915` (the Statistics
-  window's text lacked the posted peer count); it passed alone three times and in the next full
-  run. Not investigated; another test's alerts or window may race it.
+- Win32 test flake (2026-11-30, 1.2.87 build), fixed after 1.2.88: `app::search_tests::the_drop_down_picks_a_source_and_enter_searches_and_adds`
+  failed once at the Statistics window's text. `on_alerts` takes the posted alerts first and the
+  session's behind them, so the mock's answer to the window's stats timer could replace the
+  posted figures in the same batch; the test now posts again until its figures were the last.
 - Windows CI runner flake (2026-11-25, CI run 45576510819 on the docs-only `253d8c45`): three
   engine tests (`listen::session_tests::udp_picks_the_port_when_tcp_keeps_drawing_ports_taken_for_udp`,
   `unchanged_interfaces_change_nothing`, `network_rule::tests::a_session_started_held_runs_nothing_until_let_go`)
