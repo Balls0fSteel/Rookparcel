@@ -124,9 +124,21 @@ pub struct CountryTable {
     /// IPv6 by its first 64 bits: DB-IP's ranges are no smaller than a /64.
     v6: Vec<u64>,
     v6c: Vec<u8>,
+    /// The demo's table ([`CountryTable::demo`]): the documentation ranges the mock engine's
+    /// peers come from have countries.
+    demo: bool,
 }
 
 impl CountryTable {
+    /// A table for `--demo` and the mock engine (whose peers come from the RFC 5737
+    /// documentation ranges): 192.0.2.0/24 Germany, 198.51.100.0/24 Japan, 203.0.113.0/24 Brazil.
+    pub fn demo() -> CountryTable {
+        let csv = "192.0.2.0,192.0.2.255,DE\n198.51.100.0,198.51.100.255,JP\n203.0.113.0,203.0.113.255,BR\n";
+        let mut t = parse_csv(csv.as_bytes(), 197_001).expect("the demo table");
+        t.demo = true;
+        t
+    }
+
     /// The number of ranges with a country.
     pub fn ranges(&self) -> usize {
         self.v4c.iter().chain(&self.v6c).filter(|&&c| c != 0).count()
@@ -145,6 +157,9 @@ impl CountryTable {
     }
 
     fn lookup4(&self, a: Ipv4Addr) -> Option<Country> {
+        if self.demo && a.is_documentation() {
+            return find(&self.v4, &self.v4c, u32::from(a));
+        }
         if a.is_private()
             || a.is_loopback()
             || a.is_link_local()
@@ -162,7 +177,11 @@ impl CountryTable {
     fn lookup6(&self, a: Ipv6Addr) -> Option<Country> {
         let s = a.segments();
         // loopback, unspecified, unique local (fc00::/7), link-local (fe80::/10), multicast
-        if a.is_loopback() || a.is_unspecified() || (s[0] & 0xfe00) == 0xfc00 || (s[0] & 0xffc0) == 0xfe80 || s[0] >> 8 == 0xff
+        if a.is_loopback()
+            || a.is_unspecified()
+            || (s[0] & 0xfe00) == 0xfc00
+            || (s[0] & 0xffc0) == 0xfe80
+            || s[0] >> 8 == 0xff
         {
             return None;
         }
@@ -211,6 +230,7 @@ impl CountryTable {
             v4c: c4.to_vec(),
             v6,
             v6c: c6.to_vec(),
+            demo: false,
         })
     }
 }
@@ -303,7 +323,9 @@ pub fn parse_csv(body: &[u8], month: u32) -> Result<CountryTable, Reject> {
             }
             let country = Country::from_code(code).map_or(0, |c| c.0 + 1);
             match (first.parse::<IpAddr>().ok()?, last.parse::<IpAddr>().ok()?) {
-                (IpAddr::V4(a), IpAddr::V4(z)) => b4.add(u32::from(a), u32::from(z), country, u32::MAX).then_some(()),
+                (IpAddr::V4(a), IpAddr::V4(z)) => {
+                    b4.add(u32::from(a), u32::from(z), country, u32::MAX).then_some(())
+                }
                 (IpAddr::V6(a), IpAddr::V6(z)) => {
                     let (a, z) = ((u128::from(a) >> 64) as u64, (u128::from(z) >> 64) as u64);
                     // a range inside one /64 after another in it: the /64 keeps the first
@@ -323,7 +345,14 @@ pub fn parse_csv(body: &[u8], month: u32) -> Result<CountryTable, Reject> {
     if good == 0 || bad > good {
         return Err(Reject::NotAList);
     }
-    Ok(CountryTable { month, v4: b4.starts, v4c: b4.countries, v6: b6.starts, v6c: b6.countries })
+    Ok(CountryTable {
+        month,
+        v4: b4.starts,
+        v4c: b4.countries,
+        v6: b6.starts,
+        v6c: b6.countries,
+        demo: false,
+    })
 }
 
 // ---- the table in use, process-wide -----------------------------------------------------------
@@ -392,9 +421,20 @@ pub struct GeoIp {
     fetcher: Fetcher,
     held: fn() -> bool,
     now: fn() -> i64,
+    /// `--demo` and the mock engine: [`CountryTable::demo`] while on, never a download.
+    demo: bool,
 }
 
 impl GeoIp {
+    /// For `--demo` and the mock engine: while on, [`CountryTable::demo`] is the table, and
+    /// nothing is downloaded or kept.
+    pub fn demo(enabled: bool) -> GeoIp {
+        let mut g = GeoIp::new(None, false);
+        g.demo = true;
+        g.configure(enabled);
+        g
+    }
+
     /// `settings_dir` keeps [`CACHE_FILE`]; `None` keeps nothing between runs.
     pub fn new(settings_dir: Option<PathBuf>, enabled: bool) -> GeoIp {
         let mut g = GeoIp {
@@ -407,6 +447,7 @@ impl GeoIp {
             fetcher: fetch,
             held: rookparcel_core::fetch::held,
             now: rookparcel_core::util::time::unix_now,
+            demo: false,
         };
         g.configure(enabled);
         g
@@ -434,6 +475,10 @@ impl GeoIp {
             self.next = None;
             self.running = None;
             publish(None);
+            return;
+        }
+        if self.demo {
+            self.set_table(CountryTable::demo());
             return;
         }
         if let Some(t) = self.cache().and_then(|p| load_cache(&p)) {
@@ -477,7 +522,7 @@ impl GeoIp {
                 }
             }
         }
-        if !self.enabled || self.running.is_some() || !self.next.is_some_and(|t| Instant::now() >= t) {
+        if !self.enabled || self.running.is_some() || self.next.is_none_or(|t| Instant::now() < t) {
             return log;
         }
         if (self.held)() {
@@ -508,7 +553,11 @@ impl GeoIp {
         let current = month_of((self.now)());
         match result {
             Ok(t) => {
-                log.push(tr!(LogGeoipLoaded, count = t.ranges(), month = format!("{}-{:02}", t.month / 100, t.month % 100)));
+                log.push(tr!(
+                    LogGeoipLoaded,
+                    count = t.ranges(),
+                    month = format!("{}-{:02}", t.month / 100, t.month % 100)
+                ));
                 // last month's list: this month's is tried again tomorrow
                 self.next = (t.month < current).then(|| Instant::now() + REFRESH);
                 self.error = None;
@@ -842,7 +891,11 @@ mod tests {
     fn the_country_table_is_sorted_and_fits_a_byte() {
         assert!(COUNTRIES.windows(2).all(|w| w[0].0 < w[1].0), "sorted by code, no duplicates");
         assert!(COUNTRIES.len() < 255);
-        assert!(COUNTRIES.iter().all(|(c, n)| c.len() == 2 && c.bytes().all(|b| b.is_ascii_uppercase()) && !n.is_empty()));
+        assert!(
+            COUNTRIES
+                .iter()
+                .all(|(c, n)| c.len() == 2 && c.bytes().all(|b| b.is_ascii_uppercase()) && !n.is_empty())
+        );
         assert_eq!(Country::from_code("de").map(Country::name), Some("Germany"));
         assert_eq!(Country::from_code("ZZ"), None);
         assert_eq!(COUNTRIES.len(), 250);
@@ -876,15 +929,41 @@ mod tests {
 
     #[test]
     fn local_addresses_have_no_country() {
-        let t = parse_csv(b"0.0.0.0,255.255.255.255,US\n::,ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff,US\n", 202_611)
-            .unwrap();
-        for a in ["10.1.2.3", "192.168.1.5", "172.16.0.1", "127.0.0.1", "169.254.1.1", "100.64.0.1", "0.0.0.0",
-            "224.0.0.1", "::1", "fe80::1", "fd00::5", "ff02::1", "::"]
-        {
+        let t = parse_csv(
+            b"0.0.0.0,255.255.255.255,US\n::,ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff,US\n",
+            202_611,
+        )
+        .unwrap();
+        for a in [
+            "10.1.2.3",
+            "192.168.1.5",
+            "172.16.0.1",
+            "127.0.0.1",
+            "169.254.1.1",
+            "100.64.0.1",
+            "0.0.0.0",
+            "224.0.0.1",
+            "::1",
+            "fe80::1",
+            "fd00::5",
+            "ff02::1",
+            "::",
+        ] {
             assert_eq!(code(&t, a), None, "{a}");
         }
         assert_eq!(code(&t, "8.8.8.8"), Some("US"));
         assert_eq!(code(&t, "2606:4700::1"), Some("US"));
+    }
+
+    #[test]
+    fn the_demo_table_gives_the_mock_peers_countries() {
+        let t = CountryTable::demo();
+        assert_eq!(code(&t, "192.0.2.7"), Some("DE"));
+        assert_eq!(code(&t, "198.51.100.200"), Some("JP"));
+        assert_eq!(code(&t, "203.0.113.1"), Some("BR"));
+        assert_eq!(code(&t, "10.0.0.1"), None);
+        let real = parse_csv(b"192.0.2.0,192.0.2.255,DE\n", 1).unwrap();
+        assert_eq!(code(&real, "192.0.2.7"), None, "only the demo's table");
     }
 
     #[test]
