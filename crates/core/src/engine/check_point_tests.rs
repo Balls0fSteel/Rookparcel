@@ -152,6 +152,22 @@ fn a_stop_keeps_the_checks_progress() {
             st.total_done > 0
                 && st.progress_ppm == (st.total_wanted_done * 1_000_000 / st.total_wanted) as u32
         );
+        // the piece map and the Files tab too
+        e.out.clear();
+        e.handle(Command::PostPieceInfo(id));
+        e.handle(Command::PostFileProgress(id));
+        let (mut map, mut files) = (None, None);
+        for a in e.out.drain(..) {
+            match a {
+                Alert::PieceInfo { have, .. } => map = Some(have),
+                Alert::FileProgress { done, .. } => files = Some(done),
+                _ => {}
+            }
+        }
+        assert_eq!(map, Some(kept.have.clone()));
+        let files = files.expect("file progress");
+        assert_eq!(files.iter().sum::<u64>(), good as u64 * PIECE as u64, "{files:?}");
+        assert!(files[0] >= 12 * PIECE as u64, "{files:?}");
         e.start_torrent(id);
         let t = e.torrent(id).unwrap();
         assert_eq!(t.checked_pieces, torrent::CHECK_QUEUED);

@@ -4,6 +4,12 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-11-30_170617_1796054777: 1.2.86, the Files tab and piece map of a stopped check (D83)
+
+- **The owner asked** to fix 1.2.85's open item: a torrent stopped mid-check showed its percentage, but the Files tab read 0 % per file and the piece map was empty.
+- **Fix (engine only):** `Torrent::shown_have()` (1.2.85, now `pub(crate)`) also feeds `file_progress()` (only `PostFileProgress` uses it) and `PostPieceInfo`'s `have`. Names, moves, finished state, resume data and the seed logic keep `have_bits()`.
+- **Checked:** the unit test on a two-file torrent (per-file progress from the good pieces, a failed shared piece left out, the piece map), the engine test with `PostPieceInfo` and `PostFileProgress`; core 1017, frontend, nox and win32 suites, clippy, fmt. By hand with nox (6 GB, five files, stopped at 36.83 %): the Web UI's Files tab 100 % / 84.1 % / 0 / 0 / 0 and Pieces tab "6145 pieces, 2263 done"; `torrents/files` and `pieceStates` agree; the same after restarts. Once, right after a restart, the API read the torrent `forcedDL` at 0.0 % for one poll (files and pieces right); 90 polls in three more restarts read `pausedDL` 36.86 %. Likely nox's start-up placeholder row, older than this; in BACKLOG.
+
 ## 2026-11-30_165155_1796053915: 1.2.85, a stopped check keeps its percentage (D83)
 
 - **The owner asked** to fix 1.2.84's open item: a torrent stopped mid-check read "Stopped 0.0 %" in every front end, though its next check continued from, say, 38 %; a queued check read 0 % too, and `CheckStarted` set 0 before the disk's first report.

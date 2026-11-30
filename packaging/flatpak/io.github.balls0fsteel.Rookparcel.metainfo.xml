@@ -70,6 +70,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.2.86" date="2026-11-30" type="stable">
+      <description>
+        <p>The Files tab and the piece map of a torrent stopped in the middle of a check show the pieces the check found good.</p>
+      </description>
+    </release>
     <release version="1.2.85" date="2026-11-30" type="stable">
       <description>
         <p>A torrent stopped in the middle of a check shows how far the check got instead of 0 %, and its next check starts from there.</p>

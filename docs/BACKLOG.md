@@ -1435,7 +1435,12 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   an exit, a crash or a reboot costs at most a minute of it (`tools/check-resume`, CHANGELOG).
 - **1.2.85:** a torrent stopped mid-check shows the checkpoint's good pieces (progress, Done, pieces)
   and a queued check its hashed share, instead of 0 % (status only: nothing is had before the check).
-- **Open:** the Files tab and piece map of a stopped mid-check torrent still show nothing; the help texts of Start and Recheck (`MenuRecheck`) do not say that Start
+- **1.2.86:** the Files tab and piece map show them too (`file_progress`, `PostPieceInfo`).
+- **Seen once (pre-existing, nox):** right after a start with `--import`, the API read the stopped
+  torrent as `forcedDL` at 0.0 % for one poll, while its files and pieces already showed the
+  checkpoint; not seen again in three restarts (90 polls from the start). Likely the Web UI's
+  `TorrentAdded` placeholder row (`webui/mod.rs`, a default `TorrentStatus`) before the first status.
+- **Open:** the help texts of Start and Recheck (`MenuRecheck`) do not say that Start
   continues and Recheck starts over (all languages); the GUIs and a Mac not tried by hand (the
   engine is shared); no unit test with a v2 or hybrid torrent (the same `PieceHasher` path); a
   file replaced by one of the same length and modification time is trusted, as resume data is.
