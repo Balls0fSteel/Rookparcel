@@ -1,0 +1,18 @@
+# Changelog, 2026-11-24 to 2026-11-25 (1.2.78 and 1.2.79, the Gaming page)
+
+Moved verbatim from the root changelog on 2026-11-30_162335_1796052215. Paths are relative to the repository root.
+
+## 2026-11-25_004722_1795564042: 1.2.79, the Gaming page checked on the Linux and macOS VMs
+
+- **Published** 2026-11-25 (2026-11-25_013509_1795566909): release build green, the draft checked (digests against `SHA256SUMS`, the zip's files and versions, `rookparcel-nox --version`); RELEASING step 5 by hand not done. The README, the wiki in five languages and the site's news name it.
+- **GTK (Xubuntu VM, Xvfb, local engine, scratch settings):** Gaming sits between Scheduler and Advanced with the gamepad icon; Ping with its note, then Checking, Drives, When the Disk Is Busy and the `drive_overrides` note; gentle checks, the throttles and Keep ping low off, tuning on; Bandwidth has the two rate-option boxes. Ticking gentle checks and Keep ping low and Apply stores `lt.check_gently=true` and `lt.auto_rate_limit=true`; unticking gentle checks removes its line; after a restart Keep ping low shows ticked.
+- **macOS (VM, `tools/mac-vm`, slice GAM):** the Preferences tour (`prefs/tour.rs`) now ends on the Gaming page: nothing stored at the defaults, both boxes stored at once when clicked (the Mac applies live); the `gamecontroller` symbol, the same groups and order, Bandwidth without the box; nothing in the app's log. No issues found on either; the tour step is the only change.
+
+## 2026-11-24_235917_1795561157: 1.2.78, a Gaming page in Preferences; gentle checks off by default (D80)
+
+- **Owner's request:** the "gamer toggles" in a category of their own above Advanced, with the Disk I/O settings and Keep ping low; "Check torrents gently" off by default. Asked and answered: the name **Gaming**, all of Disk I/O on it, a new gamepad icon.
+- **Pages:** `pref_pages` (GTK, macOS), the Win32 template and the Web UI have a top-level Gaming page between Web UI and Advanced: a Ping group (Keep ping low and its note), then the former Advanced > Disk I/O groups. Advanced > Disk I/O is gone; Bandwidth keeps the two µTorrent rate-option boxes (the page moved up 14 DLU on Win32). Win32 page indices: Gaming 9, Advanced 10, Disk Cache 11 (control IDs follow; Trackers and the pages after it keep theirs).
+- **Default:** `check_gently` false. Only non-default settings are stored, so every profile that had not unticked it turns it off too; the release notes say so. The Setup Guide's smart disk box still turns all four on; its note reworded ("Per-drive tuning is on from the start; the box adds gentle checks ...").
+- **Strings:** `PageGaming`, `PrefPingGroup` new, `PageDiskIo` gone, `GuideDisksNote` reworded, translated into all 34 languages by hand. **Icon:** `gaming` (a solid gamepad, cut-out D-pad and two buttons, purple) in `assets/ui-icon-explorations`, geometry audit clean; macOS `gamecontroller`.
+- **Checks:** core, frontend, Win32 and nox tests and workspace clippy pass; GTK and macOS crates lint clean for their targets from Windows; a 1.2.78 settings fixture (only `check_gently` differs from 1.2.62's). Win32 captures on the hidden desktop show the tree and both pages; the cut-off audit finds nothing on them in all 35 languages. The Web UI's `/pa/prefs` from a mock nox lists Gaming between Web UI and Advanced. Not run: GTK and macOS by hand on the VMs.
+- **Docs:** D80; the wiki in five languages (Preferences reference gets a Gaming section; Keep ping low, Disk and storage, Setup Guide, FAQ, Speed limits, Web UI pages), DISKIO.md, LOWPING.md, the site's two cards; `docs/releases/1.2.78.md`. The wiki's `prefs-bandwidth.png` retaken and `prefs-gaming.png` added (light theme, Win32).
