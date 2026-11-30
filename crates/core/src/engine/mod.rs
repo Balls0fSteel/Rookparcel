@@ -2027,6 +2027,7 @@ impl Engine {
             }
             let name = self.torrent_ref(existing).map(|t| t.name.clone()).unwrap_or_default();
             self.alert(Alert::TorrentAdded { id: existing, info_hashes, name });
+            self.post_status_now(existing);
             return;
         }
         for t in ti.trackers() {
@@ -2116,6 +2117,7 @@ impl Engine {
         }
         self.alert(Alert::TorrentAdded { id, info_hashes, name });
         self.update_running(id);
+        self.post_status_now(id);
     }
 
     /// A magnet link or a bare info-hash: the torrent starts without metadata and fetches it
@@ -2150,6 +2152,7 @@ impl Engine {
             }
             let name = self.torrent_ref(existing).map(|t| t.name.clone()).unwrap_or_default();
             self.alert(Alert::TorrentAdded { id: existing, info_hashes, name });
+            self.post_status_now(existing);
             return;
         }
         let mut flags = p.flags;
@@ -2207,6 +2210,7 @@ impl Engine {
         }
         self.alert(Alert::TorrentAdded { id, info_hashes, name });
         self.update_running(id);
+        self.post_status_now(id);
     }
 
     /// Restores a torrent saved in the store (metadata stays in the pack until it starts).
@@ -4567,6 +4571,24 @@ impl Engine {
     }
 
     /// The status of the torrent in slot `i` if it changed, clearing `status_dirty`.
+    /// The torrent's status, posted now behind its `TorrentAdded` (in the same batch of
+    /// alerts): a front end that makes a row at `TorrentAdded` gets its real state and progress
+    /// at once, not a default one (no flags: read as forced, at 0 %) until the next
+    /// `post_torrent_updates`. A duplicate add of a restored torrent at start (nox's
+    /// `--import`) did that before its first status. The torrent stays marked as changed, so
+    /// the next `post_torrent_updates` sends it too (a client may drop alerts it does not wait
+    /// for).
+    fn post_status_now(&mut self, id: TorrentId) {
+        let Some(t) = self.torrent(id) else { return };
+        t.status_dirty = true;
+        if let Some(st) = self.changed_status(id.index() as usize, Instant::now()) {
+            self.alert(Alert::StateUpdate(vec![st]));
+        }
+        if let Some(t) = self.torrent(id) {
+            t.status_dirty = true;
+        }
+    }
+
     fn changed_status(&mut self, i: usize, now: Instant) -> Option<TorrentStatus> {
         {
             let t = self.slots.get(i)?.torrent.as_deref()?;
