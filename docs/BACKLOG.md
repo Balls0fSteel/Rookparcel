@@ -1414,10 +1414,9 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   as `WM_CONTEXTMENU` with the list view, not its header, as the target, so `column_menu` never
   opened (the torrent menu did with a selection). `context_on_header` now decides by the point.
   Tried: the Win32 demo copy (posted right-click, with and without a selection), the Web UI in a
-  browser and GTK on the Xubuntu VM (Xvfb, xdotool button 3) all open the menu. **Open:** the
-  Mac program's header menu by hand (the owner's Mac needs account `x` logged in at its screen;
-  or the Mac VM), and the
-  owner's own right-click on the 1.2.82 build.
+  browser, GTK on the Xubuntu VM (Xvfb, xdotool button 3) and the Mac program on the Mac VM
+  (right-click and Control-click, `tools/mac-vm/header-menu.applescript`) all open the menu.
+  **Open:** the owner's own right-click on the 1.2.82 build.
 - GTK's header menu lets **Name** be hidden; Win32 greys it and the Mac leaves it out. Make GTK
   match (no item, or an insensitive one) when the Peers work touches that file.
 - **Peer countries with flags:** planned in [PEER_COUNTRIES_PLAN.md](PEER_COUNTRIES_PLAN.md)
