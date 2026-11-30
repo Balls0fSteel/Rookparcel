@@ -183,3 +183,38 @@ fn a_stop_keeps_the_checks_progress() {
         assert!(!log.iter().any(|l| l.starts_with("check continued")), "{log:?}");
     });
 }
+
+/// An add posts the torrent's real status right behind its `TorrentAdded`, so a front end
+/// that makes a row there never shows a default one (no flags: read as forced, at 0 %). Here
+/// nox's start: `--import` adds again a restored torrent, stopped mid-check.
+#[test]
+fn an_add_posts_the_real_status_with_it() {
+    with_engine("cp-added", |e, id, files| {
+        let added_then_status = |out: &[Alert]| {
+            let i = out.iter().position(|a| matches!(a, Alert::TorrentAdded { id: x, .. } if *x == id));
+            let i = i.expect("TorrentAdded");
+            match out.get(i + 1) {
+                Some(Alert::StateUpdate(v)) if v.len() == 1 && v[0].id == id => v[0].clone(),
+                other => panic!("no status behind TorrentAdded: {other:?}"),
+            }
+        };
+        // the first add (made stopped by with_engine)
+        let st = added_then_status(&e.out);
+        assert!(st.flags.contains(TorrentFlags::PAUSED), "{:?}", st.flags);
+
+        // stopped mid-check, then added again
+        e.torrent(id).unwrap().check_point = Some(Box::new(first_pieces(files, 10)));
+        e.out.clear();
+        let (torrent, _) = make_torrent(FILES, PIECE);
+        let mut p = crate::params::AddTorrentParams::new(
+            crate::params::TorrentSource::TorrentFile(torrent),
+            files.parent().unwrap().to_string_lossy().into_owned(),
+        );
+        p.flags = TorrentFlags::PAUSED;
+        e.add_torrent(p);
+        let st = added_then_status(&e.out);
+        assert!(st.flags.contains(TorrentFlags::PAUSED), "{:?}", st.flags);
+        assert_eq!(st.num_pieces, 10, "the checkpoint's good pieces, not 0");
+        assert!(st.progress_ppm > 0);
+    });
+}

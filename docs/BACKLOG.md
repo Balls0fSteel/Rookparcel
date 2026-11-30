@@ -1436,10 +1436,11 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
 - **1.2.85:** a torrent stopped mid-check shows the checkpoint's good pieces (progress, Done, pieces)
   and a queued check its hashed share, instead of 0 % (status only: nothing is had before the check).
 - **1.2.86:** the Files tab and piece map show them too (`file_progress`, `PostPieceInfo`).
-- **Seen once (pre-existing, nox):** right after a start with `--import`, the API read the stopped
-  torrent as `forcedDL` at 0.0 % for one poll, while its files and pieces already showed the
-  checkpoint; not seen again in three restarts (90 polls from the start). Likely the Web UI's
-  `TorrentAdded` placeholder row (`webui/mod.rs`, a default `TorrentStatus`) before the first status.
+- **Fixed in 1.2.87:** right after a start with `--import`, the API could read a stopped torrent as
+  `forcedDL` at 0.0 % for a moment: the import's duplicate add posts `TorrentAdded`, and the Web UI
+  made a row from a default `TorrentStatus` before the torrent's first status. The engine now
+  posts the status right behind every `TorrentAdded` (`post_status_now`; the torrent stays marked
+  changed for the next `post_torrent_updates`).
 - **Open:** the help texts of Start and Recheck (`MenuRecheck`) do not say that Start
   continues and Recheck starts over (all languages); the GUIs and a Mac not tried by hand (the
   engine is shared); no unit test with a v2 or hybrid torrent (the same `PieceHasher` path); a
@@ -1546,6 +1547,10 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   helper at a folder), now both hold `search_helper::test_lock`; the race itself was not
   reproduced. `the_setup_round_trips_through_the_preferences` compares with the port it proposed
   (failed 2 of 30 runs with 8080 toggled by another thread, 0 of 60 after).
+- Win32 test flake (2026-11-30, 1.2.87 build): `app::search_tests::the_drop_down_picks_a_source_and_enter_searches_and_adds`
+  failed once in a full parallel `cargo test -p rookparcel` at `app.rs:6915` (the Statistics
+  window's text lacked the posted peer count); it passed alone three times and in the next full
+  run. Not investigated; another test's alerts or window may race it.
 - Windows CI runner flake (2026-11-25, CI run 45576510819 on the docs-only `253d8c45`): three
   engine tests (`listen::session_tests::udp_picks_the_port_when_tcp_keeps_drawing_ports_taken_for_udp`,
   `unchanged_interfaces_change_nothing`, `network_rule::tests::a_session_started_held_runs_nothing_until_let_go`)
