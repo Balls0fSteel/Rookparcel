@@ -201,6 +201,8 @@ impl Harness {
         c.state_dir = Some(dir.join("state"));
         c.pbkdf2_iterations = iterations;
         c.remote_run_program = remote_run_program;
+        // peer countries (D82) from the built-in table: a test never downloads DB-IP's
+        c.geoip_demo = true;
         let web = Arc::new(WebUi::start(h.clone(), c).unwrap());
         let addr = web.local_addr();
         let stop = Arc::new(AtomicBool::new(false));
@@ -2535,6 +2537,69 @@ fn peers_tab_and_sync_torrent_peers_on_the_mock() {
     assert!(
         raw[0].get("k").is_some_and(|k| matches!(k, Json::Arr(v) if v.len() == 9 && v[3].as_i64().is_some()))
     );
+    // peer countries (D82) are off by default: no country anywhere
+    assert_eq!(m.get("countries"), Some(&Json::Bool(false)));
+    assert!(raw.iter().all(|r| r.get("co").is_none()), "{}", m.to_json());
+    let prefs = t.get(&sid, "/api/v2/app/preferences").json();
+    assert_eq!(prefs.get("resolve_peer_countries"), Some(&Json::Bool(false)));
+    assert!(peers.entries().iter().all(|(_, p)| s(p.get("country_code")).is_empty()));
+
+    // the shim turns them on (a plain option: no current password): the mock's peers are on
+    // the documentation ranges, which the demo table gives Germany, Japan and Brazil
+    let on = r#"{"resolve_peer_countries":true}"#;
+    assert_eq!(t.post(&sid, "/api/v2/app/setPreferences", &format!("json={}", enc(on))).status, 200);
+    let prefs = t.get(&sid, "/api/v2/app/preferences").json();
+    assert_eq!(prefs.get("resolve_peer_countries"), Some(&Json::Bool(true)));
+    let model = t.get(&sid, "/pa/prefs").json();
+    assert_eq!(
+        model.get("fields").and_then(|f| f.get("peers.resolve_country")).and_then(|f| f.get("value")),
+        Some(&Json::Bool(true))
+    );
+    let known = [("de", "Germany"), ("jp", "Japan"), ("br", "Brazil")];
+    let p = t.get(&sid, &format!("/api/v2/sync/torrentPeers?hash={hash}&rid=0")).json();
+    assert_eq!(p.get("show_flags"), Some(&Json::Bool(true)));
+    let list = p.get("peers").expect("peers").entries();
+    assert!(!list.is_empty());
+    for (addr, peer) in list {
+        let pair = (s(peer.get("country_code")), s(peer.get("country")));
+        assert!(known.contains(&pair), "{addr}: {pair:?}");
+    }
+    // the Peers tab: each row's country beside its cells, and the option's state
+    // (messages sent before the change may still be on the wire)
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let m = loop {
+        let m = ws.detail_until("peers");
+        if m.get("countries") == Some(&Json::Bool(true)) {
+            break m;
+        }
+        assert!(Instant::now() < deadline, "no peers message with countries: {}", m.to_json());
+    };
+    let Some(Json::Arr(raw)) = m.get("rows") else { panic!() };
+    for r in raw {
+        let Some(Json::Arr(co)) = r.get("co") else { panic!("no country: {}", r.to_json()) };
+        let code = s(co.get(1)).to_ascii_lowercase();
+        assert!(known.iter().any(|(c, n)| *c == code && s(co.get(2)) == *n), "{}", r.to_json());
+        assert!(co[0].as_i64().is_some_and(|i| i >= 0));
+    }
+
+    // the page's menu (and Preferences) turn them off through /pa/prefs: countries gone
+    assert_eq!(t.pa(&sid, "/pa/prefs", r#"{"peers.resolve_country":false}"#).status, 204);
+    let prefs = t.get(&sid, "/api/v2/app/preferences").json();
+    assert_eq!(prefs.get("resolve_peer_countries"), Some(&Json::Bool(false)));
+    let p = t.get(&sid, &format!("/api/v2/sync/torrentPeers?hash={hash}&rid=0")).json();
+    let list = p.get("peers").expect("peers").entries();
+    assert!(list.iter().all(|(_, p)| s(p.get("country_code")).is_empty() && s(p.get("country")).is_empty()));
+}
+
+/// The Peers tab's flag strips (D82): served before the login like the favicon, as PNG.
+#[test]
+fn flag_strips_are_static_pngs() {
+    let t = Harness::start("flags");
+    for path in ["/flags-16x12.png", "/flags-24x18.png", "/flags-32x24.png"] {
+        let r = t.req("GET", path, &[], Body::None);
+        assert_eq!((r.status, r.header("content-type")), (200, Some("image/png")), "{path}");
+        assert!(r.body.starts_with(b"\x89PNG\r\n\x1a\n"), "{path}");
+    }
 }
 
 #[test]

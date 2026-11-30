@@ -888,6 +888,19 @@ pub fn tick() {
     }
 }
 
+/// An option changed outside the window (the Peers tab's Resolve Countries, D82): an open
+/// window shows it and applies its next change on top of it, not on what it showed before
+/// (which would switch it back). A field being typed in keeps its text; a hidden window reads
+/// the options again when it opens.
+pub fn options_changed() {
+    let Some(st) = state().filter(|st| st.window.isVisible()) else { return };
+    let Some(mut now) = peek(|c| c.options()) else { return };
+    now.integration = crate::mac::integration();
+    let values = st.live.borrow_mut().write(&st.pages, &now);
+    *st.applied.borrow_mut() = now;
+    write_values(&st, &values);
+}
+
 /// The application quits with Preferences open: the field being edited commits as on closing
 /// the window, before `Core::shutdown` saves the settings.
 pub fn before_quit() {

@@ -645,13 +645,13 @@ impl Detail {
         self.log.push_back(line);
     }
 
-    /// The engine's peer list for the Peers tab (see [`listed_peers`]), in
-    /// [`Detail::sort_of`]'s order.
     /// The country of the Peers tab's row `row` ([`peer_country`]), for its flag.
     pub fn peer_country(&self, row: usize) -> Option<crate::geoip::Country> {
         self.peers.get(row).and_then(peer_country)
     }
 
+    /// The engine's peer list for the Peers tab (see [`listed_peers`]), in
+    /// [`Detail::sort_of`]'s order.
     pub fn set_peers(&mut self, peers: Vec<PeerInfo>) {
         self.peers = listed_peers(peers);
         self.peer_pos = (0..self.peers.len() as u32).collect();

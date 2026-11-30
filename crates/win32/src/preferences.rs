@@ -35,9 +35,9 @@ use windows_sys::Win32::UI::Controls::{
     LVCOLUMNW, LVIF_STATE, LVIF_TEXT, LVIS_FOCUSED, LVIS_SELECTED, LVITEMW, LVM_DELETEALLITEMS,
     LVM_ENSUREVISIBLE, LVM_GETNEXTITEM, LVM_INSERTCOLUMNW, LVM_INSERTITEMW, LVM_SETEXTENDEDLISTVIEWSTYLE,
     LVM_SETITEMSTATE, LVM_SETITEMTEXTW, LVN_ITEMCHANGED, LVNI_SELECTED, LVS_EX_FULLROWSELECT,
-    LVS_NOSORTHEADER, LVS_REPORT, LVS_SHOWSELALWAYS, LVS_SINGLESEL, NM_CUSTOMDRAW, NMHDR, NMLISTVIEW,
-    NMLVCUSTOMDRAW, NMTREEVIEWW, TVE_EXPAND, TVGN_CARET, TVI_LAST, TVI_ROOT, TVIF_IMAGE, TVIF_PARAM,
-    TVIF_SELECTEDIMAGE, TVIF_TEXT, TVINSERTSTRUCTW, TVM_EXPAND, TVM_INSERTITEMW, TVM_SELECTITEM,
+    LVS_NOSORTHEADER, LVS_REPORT, LVS_SHOWSELALWAYS, LVS_SINGLESEL, NM_CLICK, NM_CUSTOMDRAW, NM_RETURN,
+    NMHDR, NMLISTVIEW, NMLVCUSTOMDRAW, NMTREEVIEWW, TVE_EXPAND, TVGN_CARET, TVI_LAST, TVI_ROOT, TVIF_IMAGE,
+    TVIF_PARAM, TVIF_SELECTEDIMAGE, TVIF_TEXT, TVINSERTSTRUCTW, TVM_EXPAND, TVM_INSERTITEMW, TVM_SELECTITEM,
     TVM_SETIMAGELIST, TVN_SELCHANGEDW, TVS_DISABLEDRAGDROP, TVS_HASBUTTONS, TVS_HASLINES, TVS_LINESATROOT,
     TVS_NOHSCROLL, TVS_SHOWSELALWAYS, TVSIL_NORMAL,
 };
@@ -141,6 +141,12 @@ const ID_THEME_NOTE: u16 = id(1, 11);
 /// "Do not download files named:" and its list (D74).
 const ID_EXCLUDE: u16 = id(1, 12);
 const ID_EXCLUDE_LIST: u16 = id(1, 13);
+/// "Show peer countries" (D82) and DB-IP's attribution under it, a link to their site (the
+/// data's licence, CC BY 4.0, asks for it).
+const ID_RESOLVE_COUNTRY: u16 = id(1, 14);
+const ID_GEOIP_LINK: u16 = id(1, 15);
+/// Where the attribution leads.
+const GEOIP_URL: &str = "https://db-ip.com";
 // Directories
 const ID_DL_DIR: u16 = id(2, 1);
 const ID_DL_BROWSE: u16 = id(2, 2);
@@ -325,6 +331,7 @@ const FIELD_KEYS: &[(u16, &str)] = &[
     (ID_ALT_ROWS, "ui.alternate_rows"),
     (ID_TITLE_SPEED, "ui.title_speed"),
     (ID_BALLOONS, "ui.balloons"),
+    (ID_RESOLVE_COUNTRY, "peers.resolve_country"),
     (ID_CLOSE_TRAY, "ui.close_to_tray"),
     (ID_MIN_TRAY, "ui.minimize_to_tray"),
     (ID_ADD_STOPPED, "ui.add_stopped"),
@@ -530,6 +537,11 @@ static FIELDS: &[Field] = &[
     Field::Check { id: ID_ALT_ROWS, get: |o| o.gui.alternate_rows, set: |o, v| o.gui.alternate_rows = v },
     Field::Check { id: ID_TITLE_SPEED, get: |o| o.gui.title_speed, set: |o, v| o.gui.title_speed = v },
     Field::Check { id: ID_BALLOONS, get: |o| o.gui.balloons, set: |o, v| o.gui.balloons = v },
+    Field::Check {
+        id: ID_RESOLVE_COUNTRY,
+        get: |o| o.gui.resolve_country,
+        set: |o, v| o.gui.resolve_country = v,
+    },
     Field::Check { id: ID_CLOSE_TRAY, get: |o| o.gui.close_to_tray, set: |o, v| o.gui.close_to_tray = v },
     Field::Check { id: ID_MIN_TRAY, get: |o| o.gui.minimize_to_tray, set: |o, v| o.gui.minimize_to_tray = v },
     Field::Check { id: ID_ADD_STOPPED, get: |o| o.gui.add_stopped, set: |o, v| o.gui.add_stopped = v },
@@ -1167,6 +1179,28 @@ fn template() -> Vec<u16> {
     build().0
 }
 
+/// DB-IP's attribution (D82): a SysLink to their site, or plain text where the common
+/// controls have no SysLink (version 5, as in a test executable without the manifest), so the
+/// dialog still loads.
+fn geoip_link() -> (Class, String) {
+    use windows_sys::Win32::UI::Controls::{ICC_LINK_CLASS, INITCOMMONCONTROLSEX, InitCommonControlsEx};
+    let icc = INITCOMMONCONTROLSEX {
+        dwSize: std::mem::size_of::<INITCOMMONCONTROLSEX>() as u32,
+        dwICC: ICC_LINK_CLASS,
+    };
+    if unsafe { InitCommonControlsEx(&icc) } != 0 {
+        (Class::Name("SysLink"), link_markup(tr!(GeoipAttribution), GEOIP_URL))
+    } else {
+        (STATIC, tr!(GeoipAttribution).to_owned())
+    }
+}
+
+/// `text` as a SysLink's one link to `url` (a `<` or `>` in it would be markup: left out).
+fn link_markup(text: &str, url: &str) -> String {
+    let text: String = text.chars().filter(|c| !matches!(c, '<' | '>')).collect();
+    format!("<a href=\"{url}\">{text}</a>")
+}
+
 /// The template, and which label names which field ([`Builder::labels`]).
 fn build() -> (Vec<u16>, Vec<(u16, u16)>) {
     // the Scheduler page names the grid's class
@@ -1204,7 +1238,7 @@ fn build() -> (Vec<u16>, Vec<(u16, u16)>) {
     b.ctl(BUTTON, ID_APPEND_INCOMPLETE, CHECK, [8, 226, 290, 10], tr!(PrefAppendIncomplete));
 
     b.page(1);
-    b.group([0, 0, W, 102], tr!(PrefDisplay));
+    b.group([0, 0, W, 124], tr!(PrefDisplay));
     b.ctl(BUTTON, ID_CONFIRM_DELETE, CHECK, [8, 14, 290, 10], tr!(PrefConfirmDelete));
     b.label_for([8, 30, 100, 9], tr!(PrefTheme), ID_THEME);
     b.ctl(COMBOBOX, ID_THEME, COMBO, [112, 28, 180, 120], "");
@@ -1213,16 +1247,20 @@ fn build() -> (Vec<u16>, Vec<(u16, u16)>) {
     b.ctl(BUTTON, ID_ALT_ROWS, CHECK, [8, 56, 290, 10], tr!(PrefAlternateRows));
     b.ctl(BUTTON, ID_TITLE_SPEED, CHECK, [8, 70, 290, 10], tr!(PrefTitleSpeed));
     b.ctl(BUTTON, ID_BALLOONS, CHECK, [8, 84, 290, 10], tr!(PrefBalloons));
-    b.group([0, 108, W, 46], tr!(PrefTray));
-    b.ctl(BUTTON, ID_CLOSE_TRAY, CHECK, [8, 122, 290, 10], tr!(PrefCloseToTray));
-    b.ctl(BUTTON, ID_MIN_TRAY, CHECK, [8, 136, 290, 10], tr!(PrefMinimizeToTray));
-    b.group([0, 160, W, 89], tr!(PrefWhenAdding));
-    b.ctl(BUTTON, ID_ADD_STOPPED, CHECK, [8, 174, 290, 10], tr!(PrefDontStart));
-    b.ctl(BUTTON, ID_ACTIVATE, CHECK, [8, 188, 290, 10], tr!(PrefActivateWindow));
-    b.ctl(BUTTON, ID_SHOW_ADD, CHECK, [8, 202, 290, 10], tr!(PrefShowAddDialog));
+    // peer countries (D82), with DB-IP's attribution under it
+    b.ctl(BUTTON, ID_RESOLVE_COUNTRY, CHECK, [8, 98, 290, 10], tr!(PrefPeerCountries));
+    let (link_class, link_text) = geoip_link();
+    b.ctl(link_class, ID_GEOIP_LINK, TAB, [20, 111, 278, 9], &link_text);
+    b.group([0, 130, W, 46], tr!(PrefTray));
+    b.ctl(BUTTON, ID_CLOSE_TRAY, CHECK, [8, 144, 290, 10], tr!(PrefCloseToTray));
+    b.ctl(BUTTON, ID_MIN_TRAY, CHECK, [8, 158, 290, 10], tr!(PrefMinimizeToTray));
+    b.group([0, 182, W, 89], tr!(PrefWhenAdding));
+    b.ctl(BUTTON, ID_ADD_STOPPED, CHECK, [8, 196, 290, 10], tr!(PrefDontStart));
+    b.ctl(BUTTON, ID_ACTIVATE, CHECK, [8, 210, 290, 10], tr!(PrefActivateWindow));
+    b.ctl(BUTTON, ID_SHOW_ADD, CHECK, [8, 224, 290, 10], tr!(PrefShowAddDialog));
     // the patterns under their box (D74), greyed while it is off (`update_exclude_controls`)
-    b.ctl(BUTTON, ID_EXCLUDE, CHECK, [8, 216, 290, 10], tr!(PrefExcludeNames));
-    b.ctl(EDIT, ID_EXCLUDE_LIST, LINE, [20, 230, 282, 13], "");
+    b.ctl(BUTTON, ID_EXCLUDE, CHECK, [8, 238, 290, 10], tr!(PrefExcludeNames));
+    b.ctl(EDIT, ID_EXCLUDE_LIST, LINE, [20, 252, 282, 13], "");
 
     b.page(2);
     b.group([0, 0, W, 96], tr!(PrefDownloadLocation));
@@ -2540,6 +2578,10 @@ unsafe fn notify(dlg: HWND, st: &mut State<'_>, nm: &NMHDR) {
                 }
                 show_page(dlg, st, page);
             }
+            // DB-IP's attribution (D82): their site, by mouse or by Enter
+            (ID_GEOIP_LINK, code) if code == NM_CLICK || code == NM_RETURN => {
+                crate::app::open_url(dlg, GEOIP_URL);
+            }
             (ID_ADV_LIST, LVN_ITEMCHANGED) => {
                 let lv = &*(nm as *const NMHDR as *const NMLISTVIEW);
                 if lv.uChanged & LVIF_STATE != 0 && (lv.uNewState ^ lv.uOldState) & LVIS_SELECTED != 0 {
@@ -3453,6 +3495,33 @@ mod tests {
         let mut prefs = Prefs::default();
         o.store(&mut prefs);
         assert_eq!(Options::load(&prefs, "unused"), o);
+    }
+
+    /// Peer countries (D82): off by default; the UI page's box turns them on, with DB-IP's
+    /// attribution under it on the same page.
+    #[test]
+    fn the_ui_page_turns_peer_countries_on() {
+        let f = Fixture::new(defaults());
+        unsafe {
+            assert!(!checked(f.dlg, ID_RESOLVE_COUNTRY), "off by default");
+            let link = item(f.dlg, ID_GEOIP_LINK);
+            assert!(!link.is_null());
+            assert!(window_text(link).contains(tr!(GeoipAttribution)));
+        }
+        assert_eq!(page_of(ID_GEOIP_LINK), Some(PAGES.iter().position(|&p| p == S::PageUi).unwrap()));
+        assert_eq!(page_of(ID_RESOLVE_COUNTRY), page_of(ID_GEOIP_LINK));
+        f.check(ID_RESOLVE_COUNTRY, true);
+        f.click(ID_APPLY);
+        assert!(f.last_applied().gui.resolve_country);
+    }
+
+    #[test]
+    fn the_attribution_is_one_link_to_db_ip() {
+        assert_eq!(
+            link_markup("IP Geolocation by DB-IP", GEOIP_URL),
+            "<a href=\"https://db-ip.com\">IP Geolocation by DB-IP</a>"
+        );
+        assert_eq!(link_markup("a <b> c", "u"), "<a href=\"u\">a b c</a>");
     }
 
     #[test]

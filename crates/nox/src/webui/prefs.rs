@@ -320,6 +320,15 @@ pub(crate) static FIELDS: &[Field] = &[
         |w| Value::Bool(w.prefs.confirm_delete),
         |w, v| w.prefs.confirm_delete = boolean(&v)
     ),
+    // D82: the Peers tab's flags (its menu's Resolve Countries is the same option). A plain
+    // option, not a security field: the database's address is fixed in code
+    field!(
+        "peers.resolve_country",
+        Some(S::PrefPeerCountries),
+        Kind::Bool,
+        |w| Value::Bool(w.prefs.resolve_country),
+        |w, v| w.prefs.resolve_country = boolean(&v)
+    ),
     field!(
         "ui.add_stopped",
         Some(S::PrefDontStart),
@@ -1125,6 +1134,8 @@ fn pages(settings_dir: &Path, hosted: bool, run_open: bool) -> Vec<Json> {
                     Some(tr!(PrefDisplay)),
                     vec![
                         f("ui.confirm_delete"),
+                        // D82, as `frontend::pref_pages` places it
+                        f("peers.resolve_country"),
                         f("webui.theme"),
                         local("theme", tr!(PrefThemeBrowser), H::PrefThemeBrowser),
                     ],
@@ -2237,6 +2248,9 @@ fn commit_read(
     // so does the IP filter's list from an address (D75): a new address is fetched now
     shared.configure_ip_list(&st.prefs);
     shared.ip_list_tick(st);
+    // and peer countries (D82): on, the database is loaded or downloaded now; off, dropped
+    shared.configure_geoip(&st.prefs);
+    shared.geoip_tick(st);
     // the server's texts switch now; the page reloads for its own (`lang.js`); hosted, the
     // host's language is the process's and the host switches it
     if !st.hosted && w.prefs.language != old.prefs.language {
@@ -2448,6 +2462,8 @@ pub(crate) fn restore(shared: &Shared, st: &mut State, loaded_ip_filter: Option<
     if changed {
         shared.apply_limits(st);
     }
+    // peer countries (D82): the kept database in force before the first tick
+    shared.configure_geoip(&st.prefs);
     // the list from an address (D75) first
     shared.configure_ip_list(&st.prefs);
     // with the list from an address, the copy kept of it, so the filter is in force before any

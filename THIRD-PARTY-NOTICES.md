@@ -127,6 +127,20 @@ SHA-256. Adapted from LibTomCrypt. This code is Public Domain
 
 ---
 
+## Country flags (flag-icons)
+
+The peer-country flags (`assets/flags/flags-*.png`, embedded in the GUIs and served by the Web UI) are drawn from lipis/flag-icons 7.5.0's 4:3 SVGs (https://github.com/lipis/flag-icons), scaled and given a one-pixel outline by `assets/flags/build.cjs`. MIT license (the text is under "The MIT license" below):
+
+```text
+Copyright (c) 2013 Panayiotis Lipiridis
+```
+
+## Country data (DB-IP), downloaded at run time
+
+Not shipped. While "Show peer countries" is on, Rookparcel downloads DB-IP's free "IP to Country Lite" database from https://db-ip.com once a month and keeps a packed copy (`geoip.bin`) in its settings folder. The data is licensed under the Creative Commons Attribution 4.0 International License (https://creativecommons.org/licenses/by/4.0/): IP Geolocation by DB-IP (https://db-ip.com).
+
+---
+
 ## Rust crates linked into the binaries
 
 Each is used under the MIT license (where a crate also offers Apache-2.0 or the Unlicense, MIT is the one Rookparcel takes); the license text follows the table, and each crate's copyright notice is in it.

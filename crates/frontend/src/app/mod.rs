@@ -51,6 +51,7 @@ use crate::auto_shutdown::{Action, AutoShutdown, Step};
 use crate::detail::{Detail, Tab};
 use crate::exclude::Pending;
 use crate::export::Exports;
+use crate::geoip::{CountryTable, GeoIp};
 use crate::ip_filter_list::{self, IpFilterList};
 use crate::model::TorrentList;
 use crate::options::{GuiOptions, Options};
@@ -305,6 +306,10 @@ pub struct Core {
     /// The IP filter's list from the web (D75); `None` in a remote window, whose server keeps
     /// its own filter.
     ip_list: Option<IpFilterList>,
+    /// Peer countries (D82): DB-IP's list and its download while `peers.resolve_country` is
+    /// on. A remote window has one too: its peers are looked up here, with this Mac's copy of
+    /// the list. A demo's is the built-in table, never downloaded.
+    geoip: GeoIp,
     /// The programs started when a torrent is added or finishes (D67); `None` in a remote
     /// window, whose server starts its own, and in a demo, whose torrents are not real.
     run: Option<RunProgram>,
@@ -373,6 +378,15 @@ fn ip_list_config(gui: &GuiOptions, demo: bool) -> ip_filter_list::Config {
     ip_filter_list::Config { from_url: c.from_url && !demo, ..c }
 }
 
+/// Whether the country table in use is another than `before` (one came, went or replaced it).
+fn table_changed(before: Option<&Arc<CountryTable>>, now: Option<&Arc<CountryTable>>) -> bool {
+    match (before, now) {
+        (Some(a), Some(b)) => !Arc::ptr_eq(a, b),
+        (None, None) => false,
+        _ => true,
+    }
+}
+
 /// A remote window's preferences: the server's engine settings and default folder are the
 /// window's; the language is the local client's (`base`, its `rookparcel.ini`).
 pub fn adopt_server(prefs: &mut Prefs, hello: &rookparcel_core::remote::Hello, base: &Prefs) {
@@ -403,6 +417,12 @@ impl Core {
         let ip_list = remote.is_none().then(|| {
             IpFilterList::new((!demo).then(|| dirs.settings.clone()), ip_list_config(&opts.gui, demo))
         });
+        // lookups are local, so a remote window resolves its server's peers itself
+        let geoip = if demo {
+            GeoIp::demo(opts.gui.resolve_country)
+        } else {
+            GeoIp::of(Some(dirs.settings.clone()), &opts.gui)
+        };
         let run = (remote.is_none() && !demo).then(|| {
             let (added, finished) = opts.gui.run_commands();
             RunProgram::new(added, finished)
@@ -454,6 +474,7 @@ impl Core {
             trackers,
             extra_trackers: Vec::new(),
             ip_list,
+            geoip,
             run,
             update_result: Arc::new(Mutex::new(None)),
             fetched: Arc::new(Mutex::new(Vec::new())),
@@ -708,6 +729,48 @@ impl Core {
     pub fn update_ip_filter(&mut self) {
         if let Some(l) = &mut self.ip_list {
             l.refresh_now();
+        }
+    }
+
+    // ---- peer countries (D82) ------------------------------------------------------------------
+
+    /// Whether the Peers tab shows its peers' countries (`peers.resolve_country`): while on,
+    /// its first column has room for a flag, which [`Detail::peer_country`] gives once the
+    /// list is there.
+    pub fn resolve_countries(&self) -> bool {
+        self.geoip.enabled()
+    }
+
+    /// The Peers tab's Resolve Countries: the option stored (and saved) and put into effect,
+    /// as Preferences' check box does.
+    pub fn set_resolve_countries(&mut self, on: bool) -> Events {
+        self.prefs.set_bool("peers.resolve_country", on);
+        self.save_prefs();
+        self.configure_geoip(on);
+        self.take_events()
+    }
+
+    /// Peer countries on or off from now on; the detail tab redraws when that changes what the
+    /// Peers tab shows.
+    pub(super) fn configure_geoip(&mut self, on: bool) {
+        let (was, before) = (self.geoip.enabled(), self.geoip.table().cloned());
+        self.geoip.configure(on);
+        if was != on || table_changed(before.as_ref(), self.geoip.table()) {
+            self.ev.detail = true;
+        }
+    }
+
+    /// The timer's part: takes a downloaded list (the Peers tab redraws with it), starts a
+    /// download that is due, through the proxy the feeds use.
+    pub(super) fn geoip_timer(&mut self) {
+        let before = self.geoip.table().cloned();
+        let (prefs, save_path) = (&self.prefs, &self.save_path);
+        let lines = self.geoip.tick(|| FetchProxy::from_settings(&Options::load(prefs, save_path).settings));
+        if table_changed(before.as_ref(), self.geoip.table()) {
+            self.ev.detail = true;
+        }
+        for line in lines {
+            self.log(line);
         }
     }
 

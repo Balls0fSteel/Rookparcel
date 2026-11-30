@@ -12,10 +12,11 @@ use std::collections::HashMap;
 use objc2::rc::Retained;
 use objc2::{AnyThread, MainThreadMarker};
 use objc2_app_kit::{
-    NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
-    NSBitmapImageRep, NSImage, NSView,
+    NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua, NSBitmapFormat,
+    NSBitmapImageRep, NSDeviceRGBColorSpace, NSImage, NSView,
 };
 use objc2_foundation::{NSArray, NSData, NSSize, NSString};
+use rookparcel_frontend::geoip::Country;
 use rookparcel_frontend::icons::{self, Icon, StateIcon, UiIcon};
 
 use crate::commands::Command;
@@ -64,6 +65,64 @@ pub fn ui(icon: UiIcon, dark: bool) -> Retained<NSImage> {
 /// A toolbar PNG at 24 points (the fallback for a missing SF Symbol).
 pub fn toolbar(icon: Icon, dark: bool) -> Retained<NSImage> {
     cached((2, icon as u16, dark), || from_pngs(24.0, &[icon.png(24, dark), icon.png(48, dark)]))
+}
+
+/// A peer country's flag (D82): 16 × 12 points, with the 16 and the 32 pixel wide flags as
+/// its representations (`icons::flag_rgba`), the same in either appearance, described by the
+/// country's English name.
+pub fn flag(country: Country) -> Retained<NSImage> {
+    cached((3, country.index() as u16, false), || {
+        let size = NSSize::new(16.0, 12.0);
+        let image = NSImage::initWithSize(NSImage::alloc(), size);
+        // there is no Country column: VoiceOver reads the flag as the country's name
+        image.setAccessibilityDescription(Some(&NSString::from_str(country.name())));
+        for width in [16, 32] {
+            let (w, h, rgba) = icons::flag_rgba(country, width);
+            if let Some(rep) = bitmap(w, h, &rgba) {
+                rep.setSize(size);
+                image.addRepresentation(&rep);
+            }
+        }
+        image
+    })
+}
+
+/// A bitmap of `w` × `h` pixels from straight-alpha RGBA rows.
+fn bitmap(w: u32, h: u32, rgba: &[u8]) -> Option<Retained<NSBitmapImageRep>> {
+    let (w, h) = (w as usize, h as usize);
+    let row = w * 4;
+    if w == 0 || h == 0 || rgba.len() < row * h {
+        return None;
+    }
+    // SAFETY: no planes: AppKit allocates the pixels itself, 8-bit RGBA meshed (not planar),
+    // with straight alpha as the rows are; the colour space name is AppKit's constant.
+    let rep = unsafe {
+        NSBitmapImageRep::initWithBitmapDataPlanes_pixelsWide_pixelsHigh_bitsPerSample_samplesPerPixel_hasAlpha_isPlanar_colorSpaceName_bitmapFormat_bytesPerRow_bitsPerPixel(
+            NSBitmapImageRep::alloc(),
+            std::ptr::null_mut(),
+            w as isize,
+            h as isize,
+            8,
+            4,
+            true,
+            false,
+            NSDeviceRGBColorSpace,
+            NSBitmapFormat::AlphaNonpremultiplied,
+            row as isize,
+            32,
+        )
+    }?;
+    let data = rep.bitmapData();
+    let stride = usize::try_from(rep.bytesPerRow()).ok()?;
+    if data.is_null() || stride < row {
+        return None;
+    }
+    for (y, line) in rgba.chunks_exact(row).take(h).enumerate() {
+        // SAFETY: AppKit's buffer holds `h` rows of `stride` bytes; each gets `row <= stride`
+        // bytes from a line of that length, and the two do not overlap.
+        unsafe { std::ptr::copy_nonoverlapping(line.as_ptr(), data.add(y * stride), row) };
+    }
+    Some(rep)
 }
 
 /// The application icon at `points` points, from every exported size.

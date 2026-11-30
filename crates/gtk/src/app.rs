@@ -29,6 +29,7 @@ use rookparcel_frontend::detail::{
 };
 use rookparcel_frontend::exclude::Pending;
 use rookparcel_frontend::export::{self, ExportTarget, Exports};
+use rookparcel_frontend::geoip::GeoIp;
 use rookparcel_frontend::icons::{Icon, network_icon};
 use rookparcel_frontend::import::{self, Begin, Client};
 use rookparcel_frontend::integration::{Integration, MINIMIZED};
@@ -130,6 +131,10 @@ struct App {
     /// The IP filter's list from the web (D75, Preferences > BitTorrent); `None` in a remote
     /// window, whose server keeps its own filter.
     ip_list: Option<IpFilterList>,
+    /// The peers' countries (D82, `peers.resolve_country`): DB-IP's database, downloaded while
+    /// the option is on. A remote window has one too: the lookups are made here, in a cache of
+    /// its own server's settings folder.
+    geoip: GeoIp,
     /// The programs started when a torrent is added or finishes (D67, Preferences > Advanced >
     /// Run Program); `None` in a remote window, whose server starts its own.
     run: Option<RunProgram>,
@@ -1287,6 +1292,12 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
             request_detail();
             refresh_details();
         },
+        Rc::new(|widget, x, y| {
+            // the Peers menu (D82), off the notebook as the Files menu
+            if let Some(ui) = ui() {
+                popup_menu(&crate::detail::peers_menu(), ui.details.notebook.upcast_ref(), widget, x, y);
+            }
+        }),
         Rc::new(move |widget, x, y| {
             // the menu hangs off the notebook, which outlives the table's cells
             if let Some(ui) = ui() {
@@ -1654,6 +1665,7 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
             ip_list: remote.is_none().then(|| {
                 IpFilterList::new(Some(paths::settings_dir()), ip_filter_list::Config::of(&opts.gui))
             }),
+            geoip: GeoIp::of(Some(paths::settings_dir()), &opts.gui),
             exports: Exports::new(),
             excluded: Pending::new(),
         })
@@ -1671,6 +1683,8 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
     });
     // the Files tab's view as last left (D62): the toggle button and the menu's check mark
     show_files_tree(files_tree);
+    // the Peers menu's check mark (D82)
+    show_resolve_countries(opts.gui.resolve_country);
     // the Files tab's sort (D78): the headers show the stored one (the model has it, so the
     // signal this gives is no click)
     if let Some(ui) = self::ui() {
@@ -1710,6 +1724,7 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
             rss_timer(a);
             tracker_list_timer(a);
             ip_list_timer(a);
+            geoip_timer(a);
             let list = &a.list;
             let now = std::time::Instant::now();
             let step = a.auto_shutdown.check(list.ids().filter_map(|id| list.get(id)), now);
@@ -3052,6 +3067,14 @@ fn add_actions(window: &gtk::ApplicationWindow, list: &List) {
         set_files_tree(!tree);
     });
     window.add_action(&files_tree);
+    // the Peers menu's Resolve Countries check item (D82); its state follows
+    // `show_resolve_countries`
+    let countries = stateful_action("resolve-countries", None, &false.to_variant());
+    countries.connect_activate(|a, _| {
+        let on = a.state().and_then(|s| s.get::<bool>()).unwrap_or(false);
+        set_resolve_countries(!on);
+    });
+    window.add_action(&countries);
     let relocate = action("file-relocate", None);
     relocate.connect_activate(|_, _| {
         if let Some(row) = ui().and_then(|ui| ui.details.selected_files().first().copied()) {
@@ -4283,6 +4306,11 @@ fn apply_options(a: &mut App, o: &Options) {
             }
         }
     }
+    // peer countries (D82): the database loads or goes, the Peers menu's check mark follows
+    a.geoip.configure(o.gui.resolve_country);
+    if let Some(action) = a.window.lookup_action("resolve-countries") {
+        action.change_state(&o.gui.resolve_country.to_variant());
+    }
     // the list from the web (D75) follows the new fields, before the filter is loaded (a copy
     // kept of another address stays, unused, until a list of the new one is saved)
     if let Some(l) = &mut a.ip_list {
@@ -4331,6 +4359,45 @@ fn ip_list_timer(a: &mut App) {
     }
     for line in lines {
         a.detail.push_log(format!("{} {line}", now_hms()));
+    }
+}
+
+// ---- peer countries (D82) ---------------------------------------------------------------------
+
+/// Once a second: takes DB-IP's downloaded database (published for the Peers tab) and starts a
+/// download that is due, as [`ip_list_timer`] does.
+fn geoip_timer(a: &mut App) {
+    // the proxy the feeds use (`rss_proxy`), asked only when a download starts
+    let lines = a.geoip.tick(|| FetchProxy::from_settings(&Options::load(&a.prefs, &a.save_path).settings));
+    for line in lines {
+        a.detail.push_log(format!("{} {line}", now_hms()));
+    }
+}
+
+/// The Peers menu's Resolve Countries (D82): the option is stored and the database loads (or
+/// is dropped); the Peers tab shows the flags (or not) at once.
+fn set_resolve_countries(on: bool) {
+    let changed = with_app(|a| {
+        let mut gui = GuiOptions::load(&a.prefs, &a.save_path);
+        if gui.resolve_country == on {
+            return false;
+        }
+        gui.resolve_country = on;
+        gui.store(&mut a.prefs);
+        save_prefs(a);
+        a.geoip.configure(on);
+        true
+    });
+    show_resolve_countries(on);
+    if changed == Some(true) {
+        refresh_details();
+    }
+}
+
+/// The Peers menu's check mark shows whether peer countries are on.
+fn show_resolve_countries(on: bool) {
+    if let Some(a) = with_app(|a| a.window.lookup_action("resolve-countries")).flatten() {
+        a.change_state(&on.to_variant());
     }
 }
 

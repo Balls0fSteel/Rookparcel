@@ -654,6 +654,8 @@ impl Core {
         }
         // before the filter is loaded (D75; a copy kept of another address stays, unused)
         self.configure_ip_list(&o.gui);
+        // D82: the Peers tab's flags (also its menu's Resolve Countries)
+        self.configure_geoip(o.gui.resolve_country);
         let dir = self.dirs.settings.clone();
         let source = |g: &GuiOptions| {
             (g.ip_filter, g.ip_filter_file(&dir), g.ip_filter_from_url, g.ip_filter_url.trim().to_owned())

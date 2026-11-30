@@ -264,6 +264,9 @@ impl Client {
             .with("themes", Json::Arr(themes))
             // the page the Donate dialog opens (the page itself names no other site)
             .with("donate_url", rookparcel_frontend::update::DONATE_URL)
+            // the Peers tab's attribution link while peer countries are on (D82, DB-IP's
+            // CC BY 4.0 licence)
+            .with("geoip_url", super::GEOIP_ATTRIBUTION_URL)
             // a desktop client hosts the Web UI (docs/WEBUI.md)
             .with("hosted", st.hosted);
         // a newer Rookparcel nox's update check found (never hosted)
@@ -802,10 +805,18 @@ fn peers(e: &Entry, st: &State, msg: &mut Json) -> bool {
                 p.total_download.into(),
                 p.total_upload.into(),
             ];
-            row(cells, keys)
+            let mut r = row(cells, keys);
+            // its country (D82) for the flag before the address: [index in the flag strips,
+            // ISO code, English name]; left out while off, for a web seed, an unknown address
+            if let Some(c) = detail::peer_country(p) {
+                r.set("co", Json::Arr(vec![c.index().into(), c.code().into(), c.name().into()]));
+            }
+            r
         })
         .collect();
     msg.set("rows", Json::Arr(rows));
+    // Resolve Countries (D82): the menu's check and the attribution DB-IP's licence asks for
+    msg.set("countries", st.prefs.resolve_country);
     true
 }
 
@@ -1419,11 +1430,53 @@ mod tests {
         let hello = Client::new().hello(&st);
         let d = hello.get("detail").unwrap();
         let Some(Json::Arr(peers)) = d.get("peers") else { panic!() };
+        // the flag is drawn in the IP cell (D82): no column of its own
         assert_eq!(peers.len(), detail::PEER_COLUMNS.len());
+        assert_eq!(hello.get("geoip_url"), Some(&Json::from("https://db-ip.com")));
         assert_eq!(peers[0].get("title"), Some(&Json::from("IP")));
         assert_eq!(peers[3].get("right"), Some(&Json::from(true)));
         assert_eq!(d.get("trackers").map(|t| matches!(t, Json::Arr(v) if v.len() == 6)), Some(true));
         assert_eq!(d.get("files").map(|t| matches!(t, Json::Arr(v) if v.len() == 7)), Some(true));
+    }
+
+    /// Peer countries (D82): while on, each peer row carries its country (the strip index, the
+    /// code, the English name) beside its cells, and the message says the option is on (the
+    /// menu's check, the attribution); off, neither. The cells and sort keys stay as they were.
+    #[test]
+    fn peer_rows_carry_their_country_while_on() {
+        let _table = crate::webui::GEOIP_TABLE.lock().unwrap_or_else(|e| e.into_inner());
+        let (mut st, hash) = detail_state();
+        let peers = |c: &mut Client, st: &mut crate::webui::State| {
+            let r = c.on_message(&format!(r#"{{"t":"detail","id":"{hash}","tab":"peers"}}"#), st);
+            r.into_iter().next().expect("a peers message")
+        };
+        let m = peers(&mut Client::new(), &mut st);
+        assert_eq!(m.get("countries"), Some(&Json::Bool(false)));
+        let Some(Json::Arr(raw)) = m.get("rows") else { panic!() };
+        assert!(raw[0].get("co").is_none(), "off: no country");
+        let cells = raw[0].get("c").cloned();
+
+        let geoip = rookparcel_frontend::geoip::GeoIp::demo(true);
+        st.prefs.resolve_country = true;
+        let mut c = Client::new();
+        let m = peers(&mut c, &mut st);
+        assert_eq!(m.get("countries"), Some(&Json::Bool(true)));
+        let Some(Json::Arr(raw)) = m.get("rows") else { panic!() };
+        let de = rookparcel_frontend::geoip::Country::from_code("DE").unwrap();
+        assert_eq!(
+            raw[0].get("co"),
+            Some(&Json::Arr(vec![de.index().into(), "DE".into(), "Germany".into()])),
+            "192.0.2.5 is Germany in the demo table"
+        );
+        assert_eq!(raw[0].get("c").cloned(), cells, "the cells are unchanged");
+        assert!(c.on_tick(&mut st).is_empty(), "the same peers again: nothing");
+        // turned off: sent again, without countries
+        drop(geoip);
+        st.prefs.resolve_country = false;
+        let r = c.on_tick(&mut st);
+        let Some(Json::Arr(raw)) = r[0].get("rows") else { panic!() };
+        assert!(raw[0].get("co").is_none());
+        assert_eq!(r[0].get("countries"), Some(&Json::Bool(false)));
     }
 
     #[test]
@@ -1527,6 +1580,7 @@ mod tests {
 
     #[test]
     fn table_tabs_rows_and_keys() {
+        let _table = crate::webui::GEOIP_TABLE.lock().unwrap_or_else(|e| e.into_inner());
         let (mut st, hash) = detail_state();
         let mut c = Client::new();
         let r = c.on_message(&format!(r#"{{"t":"detail","id":"{hash}","tab":"trackers"}}"#), &mut st);

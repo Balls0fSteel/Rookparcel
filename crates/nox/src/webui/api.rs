@@ -14,7 +14,7 @@ use rookparcel_core::{
     DownloadPriority, EncPolicy, PeerFlags, PeerInfo, ProxyType, QueueMove, TorrentFlags, TorrentId,
     TrackerStatus, VERSION,
 };
-use rookparcel_frontend::detail::peer_flags;
+use rookparcel_frontend::detail::{peer_country, peer_flags};
 use rookparcel_frontend::seeding::SeedGoal;
 use rookparcel_frontend::{icons, lang, pref_pages};
 
@@ -40,8 +40,8 @@ pub const BANNED: &str = "Your IP address has been banned after too many failed 
 pub const HOST_REFUSED: &str = "Bad Request: unexpected Host header. Open the Web UI by IP address or localhost \
      and add this host name to Preferences > Web UI > Server domains (webui.domain_list).";
 
-/// The Web UI page: three static files and the favicon (the application icon's 32 px PNG,
-/// `frontend::icons::app_png`) embedded in the binary (docs/WEBUI.md goal 3) and the
+/// The Web UI page: three static files, the favicon (the application icon's 32 px PNG,
+/// `frontend::icons::app_png`) and the Peers tab's flag strips (D82) embedded in the binary (docs/WEBUI.md goal 3) and the
 /// string table in the server's language (`lang.js`, made again when the language changes),
 /// served with an `ETag` (a SHA-1 of the body) so a reload after an upgrade fetches them once
 /// and a `Cache-Control: no-cache` so the browser revalidates every time.
@@ -58,12 +58,17 @@ impl StaticFile {
     }
 }
 
-static STATIC_FILES: LazyLock<[StaticFile; 4]> = LazyLock::new(|| {
+static STATIC_FILES: LazyLock<[StaticFile; 7]> = LazyLock::new(|| {
     [
         StaticFile::new("/", "text/html; charset=UTF-8", include_bytes!("page.html")),
         StaticFile::new("/style.css", "text/css; charset=UTF-8", include_bytes!("style.css")),
         StaticFile::new("/app.js", "text/javascript; charset=UTF-8", include_bytes!("app.js")),
         StaticFile::new("/favicon.png", "image/png", icons::app_png(32).unwrap_or_default()),
+        // the Peers tab's flags (D82): every country's side by side (`icons::flag_strip_png`),
+        // picked by `style.css` for the screen's pixel ratio (1x, 1.5x, 2x)
+        StaticFile::new("/flags-16x12.png", "image/png", icons::flag_strip_png(16)),
+        StaticFile::new("/flags-24x18.png", "image/png", icons::flag_strip_png(24)),
+        StaticFile::new("/flags-32x24.png", "image/png", icons::flag_strip_png(32)),
     ]
 });
 
@@ -1167,6 +1172,8 @@ fn preferences(st: &State, shared: &Shared, local: bool) -> Json {
         // address (D75) has no qBittorrent key
         .with("ip_filter_enabled", p.ip_filter)
         .with("ip_filter_path", p.ip_filter_path.as_str())
+        // peer countries (D82): `sync/torrentPeers` fills `country` and `country_code` while on
+        .with("resolve_peer_countries", p.resolve_country)
         .with("listen_port", listen_port(s))
         .with("upnp", s.enable_upnp || s.enable_natpmp)
         .with("dl_limit", kib_or_unlimited(p.dl_limit))
@@ -1294,6 +1301,8 @@ fn shim_changes(v: &Json) -> Vec<prefs::Change> {
             "excluded_file_names" => one(pref_pages::EXCLUDE_LIST, val.as_str().map(Json::from)),
             // D77, the engine setting; the suffix is `.!ut`, not qBittorrent's `.!qB`
             "incomplete_files_ext" => one("append_incomplete_ext", Some(val.clone())),
+            // D82: a plain option (the database's address is fixed in code)
+            "resolve_peer_countries" => one("peers.resolve_country", Some(val.clone())),
             "dl_limit" => one("download_rate_limit", kib(val)),
             "up_limit" => one("upload_rate_limit", kib(val)),
             "alt_dl_limit" => one("alt_dl_limit", kib(val)),
@@ -1554,10 +1563,13 @@ pub struct PeersSnapshot {
     peers: HashMap<String, Json>,
 }
 
-/// One peer in `sync/torrentPeers`' documented shape (a subset of the fields: no country or
-/// relevance; `flags` are the µTorrent letters of the Peers tab, `connection` is `BT`, `uTP` or
-/// `Web`). A web seed's `ip` is its URL, as qBittorrent's is.
+/// One peer in `sync/torrentPeers`' documented shape (a subset of the fields: no relevance;
+/// `flags` are the µTorrent letters of the Peers tab, `connection` is `BT`, `uTP` or `Web`). A
+/// web seed's `ip` is its URL, as qBittorrent's is. `country_code` (lower case, as
+/// qBittorrent's) and `country` (the English name) while peer countries are on (D82), else
+/// empty, as for an address of no country.
 fn peer_fields(p: &PeerInfo) -> Json {
+    let country = peer_country(p);
     let connection = if p.is_web_seed {
         "Web"
     } else if p.flags.contains(PeerFlags::UTP_SOCKET) {
@@ -1572,8 +1584,8 @@ fn peer_fields(p: &PeerInfo) -> Json {
         .with("connection", connection)
         .with("flags", peer_flags(p))
         .with("flags_desc", "")
-        .with("country", "")
-        .with("country_code", "")
+        .with("country", country.map_or("", |c| c.name()))
+        .with("country_code", country.map_or(String::new(), |c| c.code().to_ascii_lowercase()))
         .with("progress", p.progress_ppm.min(1_000_000) as f64 / 1_000_000.0)
         .with("dl_speed", p.down_speed)
         .with("up_speed", p.up_speed)
@@ -2068,6 +2080,64 @@ mod tests {
         assert_eq!(f.get("client").and_then(Json::as_str), Some("nginx"));
         assert_eq!(f.get("port").and_then(Json::as_f64), Some(443.0));
         assert_eq!(peer_key(&seed), url);
+    }
+
+    /// Peer countries (D82) in the shim: `country_code` lower case as qBittorrent's, `country`
+    /// the English name, both empty while off, for a web seed and for an address of no country.
+    #[test]
+    fn peer_fields_carry_the_country_while_on() {
+        let _table = super::super::GEOIP_TABLE.lock().unwrap_or_else(|e| e.into_inner());
+        let peer = |ip: &str| PeerInfo {
+            ip: ip.parse().unwrap(),
+            client: String::new(),
+            flags: PeerFlags::empty(),
+            source: rookparcel_core::PeerSource::empty(),
+            progress_ppm: 0,
+            down_speed: 0,
+            up_speed: 0,
+            total_download: 0,
+            total_upload: 0,
+            download_queue_length: 0,
+            upload_queue_length: 0,
+            num_hashfails: 0,
+            is_web_seed: false,
+            url: None,
+        };
+        let country = |p: &PeerInfo| {
+            let f = peer_fields(p);
+            (
+                f.get("country_code").and_then(Json::as_str).unwrap().to_owned(),
+                f.get("country").and_then(Json::as_str).unwrap().to_owned(),
+            )
+        };
+        let jp = peer("198.51.100.7:6881");
+        assert_eq!(country(&jp), (String::new(), String::new()), "off");
+        let geoip = rookparcel_frontend::geoip::GeoIp::demo(true);
+        assert_eq!(country(&jp), ("jp".to_owned(), "Japan".to_owned()));
+        assert_eq!(country(&peer("203.0.113.9:1")), ("br".to_owned(), "Brazil".to_owned()));
+        assert_eq!(country(&peer("10.0.0.1:1")), (String::new(), String::new()), "a LAN address");
+        let seed = PeerInfo {
+            is_web_seed: true,
+            url: Some("https://192.0.2.1/x.iso".into()),
+            ..peer("192.0.2.1:443")
+        };
+        assert_eq!(country(&seed), (String::new(), String::new()), "a web seed");
+        drop(geoip);
+        assert_eq!(country(&jp), (String::new(), String::new()), "off again");
+    }
+
+    /// The Peers tab's flag strips (D82) are served like the favicon: same-origin PNGs (the
+    /// page's CSP allows no `data:`), the strip `icons::flag_strip_png` gives, and `style.css`
+    /// names each by a relative address.
+    #[test]
+    fn the_flag_strips_are_served() {
+        let css = include_str!("style.css");
+        for w in [16, 24, 32] {
+            let path = format!("/flags-{w}x{}.png", w * 3 / 4);
+            let f = static_file(&path).expect("served");
+            assert_eq!((f.content_type, f.body), ("image/png", icons::flag_strip_png(w)));
+            assert!(css.contains(&format!("url({})", &path[1..])), "{path} in style.css");
+        }
     }
 
     /// Bug hunt 2026-11-21, 19: `sync/torrentPeers` takes the lock again after the engine's

@@ -322,6 +322,12 @@ pub fn sidebar_tag_items() -> Vec<Item> {
     vec![c(Command::SidebarNewTag, tr!(MenuNewTag), None), c(Command::DeleteTag, tr!(MenuDeleteTag), None)]
 }
 
+/// The Peers tab's context menu (D82): Resolve Countries, checked while on (`app::state`), as
+/// µTorrent's Resolve IPs sat there.
+pub fn peer_items() -> Vec<Item> {
+    vec![c(Command::ResolveCountries, tr!(PeersResolveCountries), None)]
+}
+
 /// File > Profiles' items: each profile (`None`: the default one), then New Profile and Open
 /// Profile Folder.
 pub fn profiles(names: &[Option<String>]) -> Vec<Item> {
@@ -590,6 +596,7 @@ mod tests {
         let mut all = Vec::new();
         commands(&tree(), &mut all);
         commands(&status_item(true, false, true), &mut all);
+        commands(&peer_items(), &mut all);
         let have: std::collections::HashSet<Command> = all.iter().map(|(c, _)| *c).collect();
         // the search field's own, and the lists filled at run time
         let elsewhere = |c: Command| {
@@ -622,6 +629,8 @@ mod tests {
                     // D76: the sidebar's Tags rows' context menu
                     | Command::SidebarNewTag
                     | Command::DeleteTag
+                    // D82: the Peers tab's attribution link (a button)
+                    | Command::GeoipLink
             )
         };
         for c in crate::commands::ALL {
@@ -662,6 +671,15 @@ mod tests {
         walk(&locked_tree());
         walk(&tag_items(&["tv".into()]));
         walk(&sidebar_tag_items());
+        walk(&peer_items());
+    }
+
+    #[test]
+    fn the_peers_menu_resolves_countries() {
+        assert_eq!(cmds(&peer_items()), [Command::ResolveCountries]);
+        let Item::Cmd { title, key, .. } = &peer_items()[0] else { panic!() };
+        assert_eq!(title, &text(tr!(PeersResolveCountries)));
+        assert!(key.is_none(), "a context menu shows no shortcuts");
     }
 
     fn cmds(items: &[Item]) -> Vec<Command> {

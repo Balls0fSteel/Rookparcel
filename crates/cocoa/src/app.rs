@@ -597,6 +597,8 @@ pub fn run(cmd: Command) {
         }
         // D76: the sidebar's Tags rows' context menu
         SidebarNewTag | DeleteTag => crate::sidebar::run(cmd),
+        // D82: the Peers tab's menu and attribution link
+        ResolveCountries | GeoipLink => crate::detail::run_peers(cmd),
         FileFilter | FileOpen | FileOpenFolder | FileByOrder | FilePriority(_) | FileRelocate | FilesTree => {
             crate::detail::run(cmd)
         }
@@ -652,6 +654,8 @@ pub fn state(cmd: Command) -> (bool, Option<bool>) {
             let me = profile::menu(&paths::profiles_root()).get(i as usize).is_some_and(|(_, me)| *me);
             Some(me)
         }
+        // D82: checked while the Peers tab shows countries
+        Command::ResolveCountries => Some(peek(|c| c.resolve_countries()).unwrap_or(false)),
         _ => None,
     };
     let enabled = match cmd {

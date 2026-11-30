@@ -148,6 +148,27 @@ pub unsafe fn header(lv: HWND) -> HWND {
     unsafe { send(lv, LVM_GETHEADER, 0, 0) as HWND }
 }
 
+/// Gives report list view `lv` the small images `list`, or takes them away (`0`): its rows
+/// then have no room for one. The list must have `LVS_SHAREIMAGELISTS`.
+pub unsafe fn set_small_images(lv: HWND, list: isize) {
+    use windows_sys::Win32::UI::Controls::{
+        LV_VIEW_DETAILS, LV_VIEW_LIST, LVM_SETIMAGELIST, LVM_SETVIEW, LVSIL_SMALL,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::WM_SETREDRAW;
+    unsafe {
+        send(lv, LVM_SETIMAGELIST, LVSIL_SMALL as usize, list);
+        if list != 0 {
+            return;
+        }
+        // the list keeps the room the icons had until it lays its items out again, which a
+        // change of view makes it do
+        send(lv, WM_SETREDRAW, 0, 0);
+        send(lv, LVM_SETVIEW, LV_VIEW_LIST as usize, 0);
+        send(lv, LVM_SETVIEW, LV_VIEW_DETAILS as usize, 0);
+        send(lv, WM_SETREDRAW, 1, 0);
+    }
+}
+
 /// Sets the row count without scrolling or repainting everything.
 pub unsafe fn set_count(lv: HWND, n: usize) {
     unsafe {

@@ -14,6 +14,8 @@
 //!   palette, or its dark one while the desktop or the GTK theme is dark ([`setup`] follows
 //!   both; [`dark`] tells the drawn widgets which palette to use). The menus stay text only:
 //!   GTK 4's popover menus show an icon only in a row of buttons.
+//! - the peers' country flags ([`set_flag`], D82), from the frontend's flag strips at the
+//!   size the screen's scale wants.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -21,6 +23,7 @@ use std::path::{Path, PathBuf};
 
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
+use rookparcel_frontend::geoip::Country;
 use rookparcel_frontend::icons::{self, APP_SIZES, Icon, StateIcon, UiIcon};
 
 use crate::app::APP_ID;
@@ -39,6 +42,8 @@ thread_local! {
     static THEME_DIR: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
     /// The theme's icon per lower-case file extension ([`file_icon`]).
     static FILE_ICONS: RefCell<HashMap<String, gio::Icon>> = RefCell::default();
+    /// The flags made so far, by country and width in pixels ([`flag_texture`]).
+    static FLAGS: RefCell<HashMap<(Country, u32), gdk::Texture>> = RefCell::default();
 }
 
 /// The theme's icon for a folder (`Some(open)`) or a file named `name` (`None`), as the file
@@ -87,6 +92,51 @@ pub fn state_image() -> gtk::Image {
 /// Shows `icon` in `image` (nothing when it already does).
 pub fn set_state(image: &gtk::Image, icon: StateIcon) {
     let Some(tex) = state_texture(icon) else { return };
+    let shown = image.paintable().and_downcast::<gdk::Texture>();
+    if shown.as_ref() != Some(&tex) {
+        image.set_paintable(Some(&tex));
+    }
+}
+
+/// The width of the embedded flags to draw at a screen scale of `scale` (1.0, 1.5, 2.0 ...):
+/// [`STATE_PX`] scaled, rounded down to an embedded size ([`icons::flag_size`]).
+pub fn flag_width(scale: f64) -> u32 {
+    let want = (f64::from(STATE_PX) * scale.max(1.0)).round() as u32;
+    icons::flag_size(want).0
+}
+
+/// `country`'s flag `width` pixels wide (an embedded size), made once.
+pub fn flag_texture(country: Country, width: u32) -> gdk::Texture {
+    FLAGS.with(|f| {
+        f.borrow_mut()
+            .entry((country, width))
+            .or_insert_with(|| {
+                let (w, h, rgba) = icons::flag_rgba(country, width);
+                gdk::MemoryTexture::new(
+                    w as i32,
+                    h as i32,
+                    // straight alpha, as `flag_rgba` gives it
+                    gdk::MemoryFormat::R8g8b8a8,
+                    &glib::Bytes::from_owned(rgba),
+                    w as usize * 4,
+                )
+                .upcast()
+            })
+            .clone()
+    })
+}
+
+/// The scale of the screen `widget` is on: the surface's, which can be fractional (1.5),
+/// else the widget's whole-number one.
+fn screen_scale(widget: &impl IsA<gtk::Widget>) -> f64 {
+    widget.native().and_then(|n| n.surface()).map_or_else(|| f64::from(widget.scale_factor()), |s| s.scale())
+}
+
+/// Shows `country`'s flag in a [`state_image`] (nothing when it already does): 16 x 12
+/// logical pixels from the embedded flag that fits the screen's scale (32 x 24 at 2x), which
+/// the image draws without stretching it.
+pub fn set_flag(image: &gtk::Image, country: Country) {
+    let tex = flag_texture(country, flag_width(screen_scale(image)));
     let shown = image.paintable().and_downcast::<gdk::Texture>();
     if shown.as_ref() != Some(&tex) {
         image.set_paintable(Some(&tex));
@@ -263,4 +313,21 @@ pub fn app_pixmaps() -> Vec<(i32, i32, Vec<u8>)> {
             Some((w as i32, h as i32, out))
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn flags_follow_the_screen_scale() {
+        assert_eq!(flag_width(1.0), 16);
+        assert_eq!(flag_width(1.25), 16);
+        assert_eq!(flag_width(1.5), 24);
+        assert_eq!(flag_width(1.75), 24);
+        assert_eq!(flag_width(2.0), 32);
+        assert_eq!(flag_width(3.0), 32);
+        // a scale GDK has not set yet
+        assert_eq!(flag_width(0.0), 16);
+    }
 }

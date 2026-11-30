@@ -30,18 +30,23 @@ use rookparcel_frontend::icons::{self, StateIcon, UiIcon};
 const APP_ICON_ID: u16 = 1;
 
 unsafe fn dib(size: usize, bgra: &[u8]) -> HBITMAP {
+    unsafe { dib_wh(size, size, bgra) }
+}
+
+/// A top-down 32-bit DIB section of `w` x `h` pixels holding `bgra`.
+unsafe fn dib_wh(w: usize, h: usize, bgra: &[u8]) -> HBITMAP {
     unsafe {
         let mut bmi: BITMAPINFO = zeroed();
         bmi.bmiHeader.biSize = size_of::<BITMAPINFOHEADER>() as u32;
-        bmi.bmiHeader.biWidth = size as i32;
-        bmi.bmiHeader.biHeight = -(size as i32);
+        bmi.bmiHeader.biWidth = w as i32;
+        bmi.bmiHeader.biHeight = -(h as i32);
         bmi.bmiHeader.biPlanes = 1;
         bmi.bmiHeader.biBitCount = 32;
         bmi.bmiHeader.biCompression = BI_RGB;
         let mut bits: *mut c_void = null_mut();
         let bmp = CreateDIBSection(null_mut(), &bmi, DIB_RGB_COLORS, &mut bits, null_mut(), 0);
         if !bmp.is_null() && !bits.is_null() {
-            std::ptr::copy_nonoverlapping(bgra.as_ptr(), bits as *mut u8, bgra.len());
+            std::ptr::copy_nonoverlapping(bgra.as_ptr(), bits as *mut u8, bgra.len().min(w * h * 4));
         }
         bmp
     }
@@ -123,6 +128,46 @@ pub fn state_images(size: usize) -> (HIMAGELIST, usize) {
     }
 }
 
+/// Straight-alpha RGBA as premultiplied BGRA, the form a 32-bit image list blends.
+pub fn premultiplied_bgra(rgba: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(rgba.len());
+    for p in rgba.chunks_exact(4) {
+        let a = p[3] as u32;
+        let pre = |c: u8| ((c as u32 * a + 127) / 255) as u8;
+        out.extend_from_slice(&[pre(p[2]), pre(p[1]), pre(p[0]), p[3]]);
+    }
+    out
+}
+
+/// Every country's flag (D82) at [`icons::flag_size`]`(size)` (`size`: 16 scaled to the
+/// screen), in `geoip::COUNTRIES` order (`Country::index()` is a flag's index): the Peers tab's
+/// (`LVS_SHAREIMAGELISTS`), so the caller destroys it.
+pub fn flag_images(size: usize) -> HIMAGELIST {
+    let (w, h) = icons::flag_size(size as u32);
+    let (fw, fh, strip) = icons::flag_strip(w);
+    let (fw, fh) = (*fw as usize, *fh as usize);
+    let n = rookparcel_frontend::geoip::COUNTRIES.len();
+    let row = fw * n * 4;
+    unsafe {
+        // mirrored back in a right-to-left window, as the other lists' are; added one flag at a
+        // time, so a mirrored list keeps the countries' order
+        let flags = ILC_COLOR32 | crate::util::rtl(ILC_MIRROR);
+        let list = ImageList_Create(w as i32, h as i32, flags, n as i32, 0);
+        let mut rgba = Vec::with_capacity(fw * fh * 4);
+        for i in 0..n {
+            rgba.clear();
+            for y in 0..fh {
+                let at = y * row + i * fw * 4;
+                rgba.extend_from_slice(&strip[at..at + fw * 4]);
+            }
+            let bmp = dib_wh(fw, fh, &premultiplied_bgra(&rgba));
+            ImageList_Add(list, bmp, null_mut());
+            DeleteObject(bmp);
+        }
+        list
+    }
+}
+
 thread_local! {
     /// Menu bitmaps by symbol, pixel size, disabled look and palette (D64). A menu only borrows
     /// its items' bitmaps, so these stay for the life of the GUI thread: a few dozen per DPI in
@@ -198,5 +243,36 @@ pub fn ui_images(size: usize) -> HIMAGELIST {
             DestroyIcon(h);
         }
         list
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows_sys::Win32::UI::Controls::{
+        ImageList_Destroy, ImageList_GetIconSize, ImageList_GetImageCount,
+    };
+
+    #[test]
+    fn premultiplies_and_swaps_to_bgra() {
+        let rgba = [255, 0, 0, 128, 10, 20, 30, 255, 200, 100, 50, 0];
+        assert_eq!(premultiplied_bgra(&rgba), vec![0, 0, 128, 128, 30, 20, 10, 255, 0, 0, 0, 0]);
+    }
+
+    /// One flag per country (`Country::index()` is its index) at the strip size for each scale.
+    #[test]
+    fn the_flag_list_holds_every_country_at_the_scaled_size() {
+        for (size, want) in [(16, (16, 12)), (20, (16, 12)), (24, (24, 18)), (32, (32, 24))] {
+            let list = flag_images(size);
+            assert_ne!(list, 0);
+            let (mut w, mut h) = (0, 0);
+            unsafe {
+                ImageList_GetIconSize(list, &mut w, &mut h);
+                assert_eq!((w as u32, h as u32), want, "at {size} px");
+                let n = ImageList_GetImageCount(list) as usize;
+                assert_eq!(n, rookparcel_frontend::geoip::COUNTRIES.len());
+                ImageList_Destroy(list);
+            }
+        }
     }
 }

@@ -2090,6 +2090,28 @@
     let anchorKey = null; // the selection's anchor row
     let curKey = null; // the keyboard's row
     const typed = { typed: "", typedAt: 0 }; // the type-ahead's letters
+    // Peers: each address after its country's flag (D82, as µTorrent drew it), the list over
+    // DB-IP's attribution while Resolve Countries is on (the server's `countries`)
+    const peers = tab === "peers";
+    let countries = false;
+    let credit = null;
+    if (peers) {
+      root = document.createElement("div");
+      root.className = "peers-tab";
+      scroller = document.createElement("div");
+      scroller.className = "peers-list";
+      scroller.appendChild(el);
+      credit = document.createElement("div");
+      credit.className = "geoip-credit";
+      credit.hidden = true;
+      const a = document.createElement("a");
+      a.textContent = T("GeoipAttribution");
+      a.href = (hello && hello.geoip_url) || "";
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      credit.appendChild(a);
+      root.append(scroller, credit);
+    }
     if (files && filesCollapsed.id !== id) {
       filesCollapsed.id = id; // another torrent: every folder open again
       filesCollapsed.paths.clear();
@@ -2336,6 +2358,13 @@
               const tg = document.createElement("span");
               tg.className = "tg";
               td.append(tg, document.createElement("span"));
+            } else if (j === 0 && peers) {
+              // the flag: one cell of the strip (flags-*.png), named for a screen reader
+              const fl = document.createElement("span");
+              fl.className = "flag";
+              fl.setAttribute("role", "img");
+              fl.hidden = true;
+              td.append(fl, document.createElement("span"));
             }
             tr.appendChild(td);
           });
@@ -2353,6 +2382,27 @@
             if (td.style.paddingInlineStart !== pad) td.style.paddingInlineStart = pad;
             const tip = r.dir ? r.key : r.row.c[0] || "";
             if (td.title !== tip) td.title = tip;
+            return;
+          }
+          if (j === 0 && peers && td) {
+            // `co`: [index in the strip, code, English name]; none while off or unknown
+            const fl = td.firstChild;
+            const co = r.co;
+            const code = co ? co[1] : "";
+            if ((fl.dataset.cc || "") !== code) {
+              fl.dataset.cc = code;
+              fl.hidden = !co;
+              if (co) {
+                fl.style.backgroundPosition = -co[0] * 16 + "px 0";
+                fl.title = co[2];
+                fl.setAttribute("aria-label", co[2]);
+              } else {
+                fl.removeAttribute("title");
+                fl.removeAttribute("aria-label");
+              }
+            }
+            setTextIf(td.lastChild, text);
+            if (td.title !== text) td.title = text;
             return;
           }
           if (j === blocksCol) {
@@ -2452,6 +2502,31 @@
         );
       });
     }
+    const showCountries = (on) => {
+      countries = on;
+      credit.hidden = !on;
+    };
+    if (peers) {
+      // Resolve Countries (µTorrent's Resolve IPs spot): Preferences > UI Settings' option
+      scroller.addEventListener("contextmenu", (ev) => {
+        ev.preventDefault();
+        const on = !countries;
+        openMenu(
+          [
+            {
+              label: T("PeersResolveCountries"),
+              chk: countries,
+              run: () =>
+                pa("prefs", { "peers.resolve_country": on })
+                  .then(() => showCountries(on))
+                  .catch(() => {}),
+            },
+          ],
+          ev.clientX,
+          ev.clientY
+        );
+      });
+    }
     markSort();
     if (files) render(); // the count before the first rows
     return {
@@ -2460,6 +2535,7 @@
       el: root,
       update(m) {
         rows = m.rows || [];
+        if (peers) showCountries(!!m.countries);
         render();
       },
     };

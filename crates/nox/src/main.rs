@@ -1207,6 +1207,8 @@ fn start_webui(
     c.move_completed_dir = move_dir.clone();
     c.ip_filter = o.ip_filter.clone();
     c.remote_run_program = o.webui_remote_run_program;
+    // the simulated engine's peers get their countries from the demo table, never a download
+    c.geoip_demo = o.mock_library > 0;
     c.https = match (&o.webui_cert, o.webui_https) {
         (Some(cert), _) => Some(webui::https::Certificate::Files {
             cert: cert.clone(),

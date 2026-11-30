@@ -40,8 +40,8 @@ use windows_sys::Win32::UI::Controls::{
     LVM_SETCALLBACKMASK, LVM_SETCOLUMNWIDTH, LVM_SETEXTENDEDLISTVIEWSTYLE, LVM_SETIMAGELIST,
     LVM_SUBITEMHITTEST, LVN_GETDISPINFOW, LVN_KEYDOWN, LVN_ODFINDITEMW, LVS_EX_DOUBLEBUFFER,
     LVS_EX_FULLROWSELECT, LVS_EX_LABELTIP, LVS_OWNERDATA, LVS_REPORT, LVS_SHAREIMAGELISTS, LVS_SHOWSELALWAYS,
-    LVSIL_SMALL, LVSIL_STATE, NM_CLICK, NM_CUSTOMDRAW, NM_DBLCLK, NM_RETURN, NMHDR, NMITEMACTIVATE,
-    NMLVCUSTOMDRAW, NMLVDISPINFOW, NMLVKEYDOWN, TOOLTIPS_CLASSW, TTF_IDISHWND, TTF_SUBCLASS, TTM_ADDTOOLW,
+    LVSIL_STATE, NM_CLICK, NM_CUSTOMDRAW, NM_DBLCLK, NM_RETURN, NMHDR, NMITEMACTIVATE, NMLVCUSTOMDRAW,
+    NMLVDISPINFOW, NMLVKEYDOWN, TOOLTIPS_CLASSW, TTF_IDISHWND, TTF_SUBCLASS, TTM_ADDTOOLW,
     TTM_SETMAXTIPWIDTH, TTS_ALWAYSTIP, TTS_NOPREFIX, TTTOOLINFOW,
 };
 use windows_sys::Win32::UI::HiDpi::{GetDpiForWindow, OpenThemeDataForDpi};
@@ -622,24 +622,10 @@ impl ShellIcons {
     /// Gives report list view `lv` the icons (`on`) or takes them away (its rows then have no
     /// room for one). The list must have `LVS_SHAREIMAGELISTS`.
     pub(crate) unsafe fn set_on(&self, lv: HWND, on: bool) {
-        use windows_sys::Win32::UI::Controls::{LV_VIEW_DETAILS, LV_VIEW_LIST, LVM_SETVIEW};
-        use windows_sys::Win32::UI::WindowsAndMessaging::WM_SETREDRAW;
         if self.list == 0 {
             return;
         }
-        unsafe {
-            if on {
-                send(lv, LVM_SETIMAGELIST, LVSIL_SMALL as usize, self.list as LPARAM);
-                return;
-            }
-            send(lv, LVM_SETIMAGELIST, LVSIL_SMALL as usize, 0);
-            // the list keeps the room the icons had until it lays its items out again, which a
-            // change of view makes it do
-            send(lv, WM_SETREDRAW, 0, 0);
-            send(lv, LVM_SETVIEW, LV_VIEW_LIST as usize, 0);
-            send(lv, LVM_SETVIEW, LV_VIEW_DETAILS as usize, 0);
-            send(lv, WM_SETREDRAW, 1, 0);
-        }
+        unsafe { crate::controls::set_small_images(lv, if on { self.list as LPARAM } else { 0 }) }
     }
 
     /// A tree row's icon: a folder open or closed (`folder` as a tree row's), or the
