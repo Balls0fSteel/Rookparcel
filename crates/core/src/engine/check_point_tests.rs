@@ -139,8 +139,25 @@ fn a_stop_keeps_the_checks_progress() {
         assert!(!t.checked);
         let kept = t.check_point.as_deref().expect("kept").clone();
         assert!(kept.num_done() >= 13);
-        assert_eq!(t.resume_data().check_point, Some(kept));
+        assert_eq!(t.resume_data().check_point.as_ref(), Some(&kept));
         assert_eq!(t.resume_data().pieces, None, "nothing is taken as had before it is checked");
+        assert!(!t.is_finished() && t.total_done() == 0, "nor counted as had");
+
+        // the stopped torrent shows the good pieces it found, and so does its next check
+        // until the disk reports (no 0 % between)
+        let good = kept.have.count() as u32;
+        let st = t.status(0, 0, (0, 0, 0, 0), Instant::now());
+        assert_eq!(st.num_pieces, good);
+        assert!(
+            st.total_done > 0
+                && st.progress_ppm == (st.total_wanted_done * 1_000_000 / st.total_wanted) as u32
+        );
+        e.start_torrent(id);
+        let t = e.torrent(id).unwrap();
+        assert_eq!(t.checked_pieces, torrent::CHECK_QUEUED);
+        let st = t.status(0, 0, (0, 0, 0, 0), Instant::now());
+        assert_eq!(st.progress_ppm, (kept.num_done() as u64 * 1_000_000 / 17) as u32);
+        e.stop_torrent(id, false);
 
         // a progress of another torrent's shape is dropped at the start
         e.torrent(id).unwrap().check_point = Some(Box::new(Checkpoint::new(3, 1)));

@@ -70,6 +70,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.2.85" date="2026-11-30" type="stable">
+      <description>
+        <p>A torrent stopped in the middle of a check shows how far the check got instead of 0 %, and its next check starts from there.</p>
+      </description>
+    </release>
     <release version="1.2.84" date="2026-11-30" type="stable">
       <description>
         <p>A check of a torrent's files continues where it stopped after a stop, a restart, a crash or a reboot, instead of starting again; files changed meanwhile are checked again. Recheck still checks everything.</p>
