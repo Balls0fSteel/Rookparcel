@@ -4,6 +4,14 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-11-30_140432_1796043872: 1.2.82, the Windows column menu opens (issue #4); peer countries planned
+
+- **Issue #4** (steelunicorn) asked for a Downloaded column, an Added On column, a right-click menu to hide columns and peer countries with flags. The first three were there in all four front ends, but on Windows a right-click on the torrent list's header did nothing, and the owner found the same.
+- **Cause:** comctl32's list view hands its header's right-click to the main window as `WM_CONTEXTMENU` with the **list view** as the target, while `on_context_menu` opened `column_menu` only for the header's handle; the click fell to `torrent_menu`, which shows nothing without a selection and the torrent menu with one. Reproduced on a hidden demo copy of 1.2.81 (posted `WM_RBUTTONDOWN`/`UP` to the header: no menu, then the torrent menu). The old test built the menu directly and never routed a click.
+- **Fix:** `context_on_header` decides by the mouse point (inside the header's screen rectangle); Shift+F10 still gives the torrent menu, and the feeds view's header gives none. Unit test for the hits and misses, including a monitor left of the main one; the demo copy now shows the column menu with and without a selection.
+- **Other front ends tried by hand:** the Web UI's header menu in the built-in browser (mock nox) and GTK's on the Xubuntu VM (Xvfb, button 3) open. The Mac's was not tried by hand: on the owner's Mac (Apple silicon, macOS 27.2.1) Rust 1.100.1 is now installed under `/Volumes/eSSD/dev-local/rust` and `rookparcel-mac` builds there with its 27 tests passing, but the SSH account `x` has no desktop session, so the app gets no window. GTK lets Name be hidden, unlike the others (BACKLOG).
+- **Owner's choices:** keep the default columns; peer countries from DB-IP's free country data downloaded when turned on (off by default), not bundled (an estimated 2-3 MB per binary). Plan: `docs/PEER_COUNTRIES_PLAN.md` (D82 proposed, not built).
+
 ## 2026-11-28_164312_1795880592 - Local CodeGraph index
 
 - Excluded `.codegraph/` from the Mac VM transfer. The local-only index stays
@@ -64,14 +72,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
 - **On the owner's word** ("queue the tests on Hetzner with old versions too ... like an evolution"): `launch-hetzner.ps1 -Published` with the new `fetch.sh` downloads the published Linux releases and checks each against its `SHA256SUMS` (tested from Git Bash for 1.2.76 and 1.0.1; WSL is off and the Xubuntu VM was down). One CCX23 run, 5 h 15 min, about €0.95, self-deleted (0 servers, 0 keys): 1.2.76 against 1.2.69, 1.2.46, 1.2.29, 1.1.40 and 1.0.1; 109 of 110 runs (one rTorrent API timeout). BENCHMARKS.md "Version history, 2026-11-22".
 - **Website:** filled from that run; "Since 1.0.1" is back with six columns, the clients are published releases again, and the page says plainly that adding got slower and is being looked into.
 - **Found:** adding 10,000 torrents takes 5.3-5.4 s in 1.2.69 and 1.2.76 against 1.8 s up to 1.2.46 (1,000: 0.55 s against 0.17-0.19 s); qBittorrent 2.0 s. Not yet explained; bisecting plan in BACKLOG "Disk and storage".
-
-## 2026-11-22_210021_1795377621: the website's benchmarks now show the Hetzner run
-
-- **On the owner's word** ("update the benchmark on the site if you still have the VPS run results"): `site/benchmarks.html` filled with `summarize.py --fill` from the 2026-11-19 Hetzner CCX23 run, which replaces the 2026-11-11 VM run. The Rookparcel there was built from source (a 1.2.70 pre-release and the 1.2.69 tag), not a published tarball, and the page says so; 1.2.76 is not measured yet. Prose rechecked against the numbers: "Since 1.0.1" became "Against the previous release" (the older history points at BENCHMARKS.md), the method names the server, and a new limit says Rookparcel's download CPU depends on SHA extensions (about twice the others' on the Xeon run). Site tests pass.
-
-## 2026-11-22_224500_1795383900: the website in French, Spanish, German and Hungarian; the user guide linked
-
-- **Guide:** every page's toolbar has **Guide**, the wiki (each language's own wiki home); the Docs page opens with the user guide and its main pages instead of "a user guide is planned"; the FAQ's Windows search guide link goes to the wiki.
-- **Languages:** `site/fr|es|de|hu/` hold translated `index`, `download`, `install`, `faq`, `docs` and `donate` (eight Sonnet agents, two per language; UI names from the app's `.lng` tables); News, Benchmarks and 404 stay English and are linked with `hreflang="en"`. A language list in the top bar (`<!-- build:langs -->`) links the same page in each language, `<!-- build:alternates -->` adds `hreflang` links. The texts `build.py` writes go through `t()` with `site/i18n/<code>.json` (91 strings, dates per language); a test checks each table against `all_strings()`. `install.js` reads its button texts from `data-*` on `#guide`. Docs in WEBSITE.md "Languages".
-- **Checked:** 41 site tests, the build's link check (every local link, image and anchor in all five languages) with no warning, and the French install guide at phone width.
-

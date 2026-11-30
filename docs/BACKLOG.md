@@ -533,7 +533,7 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
   preference pages stay local; language is local and engine settings are remote.
 - Web UI on Android Chrome/iOS Safari: real-phone long press, multiselect,
   scrolling, detail/action sheets, drawer, sort and Back closing the top layer.
-  Desktop check: sorts, column drag/resize/chooser, context menu, Shift/Ctrl
+  Desktop check: sorts, column drag/resize (the chooser opened on 2026-11-30), context menu, Shift/Ctrl
   selection, Delete/Space, dark mode, preferences validation/apply and magnet
   dialogs. Try native Properties on the real engine and in Firefox.
 - Native Properties names individually selected torrents in GET URLs (about
@@ -1407,6 +1407,21 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
 - The `.bak` and `.damaged-` copies keep old secrets (the proxy password, the Web UI's hash), with the settings file's permissions. Pruning them after a password change, or leaving the secrets out of the copies, is open.
 - The search helper process (Jackett, Prowlarr) is not stopped by the hold; searches fail while held, an already running helper keeps running.
 - The auto-rate-limit's ping probes (D49) are not torrent traffic, so the hold does not stop them, just as the network rule does not bind them.
+
+## Column menu and peer countries (issue #4; 2026-11-30_140432_1796043872)
+
+- **The Windows header menu (fixed in 1.2.82):** a right-click on the torrent list's header arrives
+  as `WM_CONTEXTMENU` with the list view, not its header, as the target, so `column_menu` never
+  opened (the torrent menu did with a selection). `context_on_header` now decides by the point.
+  Tried: the Win32 demo copy (posted right-click, with and without a selection), the Web UI in a
+  browser and GTK on the Xubuntu VM (Xvfb, xdotool button 3) all open the menu. **Open:** the
+  Mac program's header menu by hand (the owner's Mac needs account `x` logged in at its screen;
+  or the Mac VM), and the
+  owner's own right-click on the 1.2.82 build.
+- GTK's header menu lets **Name** be hidden; Win32 greys it and the Mac leaves it out. Make GTK
+  match (no item, or an insensitive one) when the Peers work touches that file.
+- **Peer countries with flags:** planned in [PEER_COUNTRIES_PLAN.md](PEER_COUNTRIES_PLAN.md)
+  (D82 proposed; downloaded DB-IP data, off by default); not built.
 
 ## Validation and development environment
 

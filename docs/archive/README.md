@@ -1,6 +1,6 @@
 # Planning and changelog history
 
-Last updated: 2026-11-24_235917_1795561157
+Last updated: 2026-11-30_140432_1796043872
 
 Start with [PLAN.md](../../PLAN.md) and [CHANGELOG.md](../../CHANGELOG.md). Active decision rationale is in [DECISIONS.md](../DECISIONS.md); detailed unfinished work is in [BACKLOG.md](../BACKLOG.md).
 
@@ -107,3 +107,4 @@ Keep archives as plain Markdown so Git diffs, repository browsing and targeted s
 | [Changelog, 2026-11-21 (1.2.72 and 1.2.73)](CHANGELOG-2026-11-21-v1.2.72-v1.2.73-2026-11-24_235917_1795561157.md) | `2026-11-21_111517_1795256117` through `2026-11-21_235809_1795301889` | 3 entries moved verbatim from the root changelog on 2026-11-24_235917_1795561157: 1.2.72's low fixes and its GTK and macOS checks on the VMs, 1.2.73's bug-hunt follow-ups |
 | [Changelog, 2026-11-22 (1.2.74 and 1.2.75)](CHANGELOG-2026-11-22-v1.2.74-v1.2.75-2026-11-25_084558_1795592758.md) | `2026-11-22_005433_1795305273` and `2026-11-22_142957_1795354197` | 2 entries moved verbatim from the root changelog on 2026-11-25_084558_1795592758: 1.2.74, the macOS swarm flake's cause; 1.2.75, a torrent whose storage is gone is held, Recheck starts a stopped torrent |
 | [Changelog, 2026-11-22 (1.2.76 and the translated wikis)](CHANGELOG-2026-11-22-v1.2.76-wikis-2026-11-25_100735_1795597655.md) | `2026-11-22_184404_1795369444` and `2026-11-22_205639_1795377399` | 2 entries moved verbatim from the root changelog on 2026-11-25_100735_1795597655: 1.2.76, the release review's fixes and its notes; the wiki checked against 1.2.76 and its French, Spanish, German and Hungarian copies |
+| [Changelog, 2026-11-22 (the website's benchmarks and languages)](CHANGELOG-2026-11-22-website-benchmarks-languages-2026-11-30_140432_1796043872.md) | `2026-11-22_210021_1795377621` and `2026-11-22_224500_1795383900` | 2 entries moved verbatim from the root changelog on 2026-11-30_140432_1796043872: the website's benchmarks from the Hetzner run, and the website in French, Spanish, German and Hungarian. |
