@@ -70,6 +70,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.2.84" date="2026-11-30" type="stable">
+      <description>
+        <p>A check of a torrent's files continues where it stopped after a stop, a restart, a crash or a reboot, instead of starting again; files changed meanwhile are checked again. Recheck still checks everything.</p>
+      </description>
+    </release>
     <release version="1.2.83" date="2026-11-30" type="stable">
       <description>
         <p>Peer countries: with Resolve Countries on (off by default), each peer in the Peers tab gets its country's flag, from DB-IP's free database downloaded while it is on.</p>

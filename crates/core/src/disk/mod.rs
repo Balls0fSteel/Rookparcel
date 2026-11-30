@@ -96,6 +96,11 @@ pub(crate) struct Storage {
     /// Files whose failed rename to the name they should have was reported; reported again only
     /// after a rename of theirs worked.
     rename_reported: Mutex<Vec<bool>>,
+    /// D83: what a check that hashes the files has done so far. Set by the engine before the
+    /// check to continue an earlier one ([`Storage::set_check_point`]), kept up to date by the
+    /// check piece by piece, and read by the engine to save it ([`Storage::check_point`]) or
+    /// to keep it when the torrent stops ([`Storage::take_check_point`]).
+    check_point: Mutex<Option<Checkpoint>>,
 }
 
 /// D77: what a file's name carries after its own while the file is incomplete: µTorrent's
@@ -318,6 +323,7 @@ impl Storage {
             data_from: Mutex::new(None),
             probed: AtomicBool::new(false),
             rename_reported: Mutex::new(vec![false; n]),
+            check_point: Mutex::new(None),
         };
         storage.rebuild_clash();
         storage
@@ -654,6 +660,35 @@ impl Storage {
         log
     }
 
+    /// D83: the check of this storage continues `cp` (the engine's, from the torrent's last
+    /// run): what it hashed is trusted where its files are unchanged. Before the check.
+    pub fn set_check_point(&self, cp: Checkpoint) {
+        *self.lock_check_point() = Some(cp);
+    }
+
+    /// D83: a copy of the check's progress, when it hashed more than `known` pieces.
+    pub fn check_point(&self, known: u32) -> Option<Checkpoint> {
+        self.lock_check_point().as_ref().filter(|cp| cp.num_done() != known).cloned()
+    }
+
+    /// D83: the check's progress, taken for the torrent when it stops.
+    pub fn take_check_point(&self) -> Option<Checkpoint> {
+        self.lock_check_point().take()
+    }
+
+    fn lock_check_point(&self) -> MutexGuard<'_, Option<Checkpoint>> {
+        self.check_point.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// D83: the file a check reads file `file`'s blocks from (the part file for a skipped
+    /// file kept there), as it is now.
+    fn stamp(&self, file: usize) -> FileStamp {
+        match self.part_file_for(file) {
+            Some(_) => FileStamp::of(&self.part_file_path()),
+            None => FileStamp::of(&self.file_path(file)),
+        }
+    }
+
     fn skip_file(&self, file: usize) -> bool {
         let fs = self.info.files();
         fs.file_flags(file).intersects(FileFlags::PAD_FILE | FileFlags::SYMLINK)
@@ -703,6 +738,67 @@ impl Storage {
 
 /// libtorrent `default_priority`.
 const DEFAULT_PRIORITY: u8 = 4;
+
+/// D83: a file as a check found it before it first read it: its length and modification time
+/// (nanoseconds from the Unix epoch). A file that could not be looked at reads as
+/// [`FileStamp::ABSENT`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct FileStamp {
+    pub size: u64,
+    pub mtime: i64,
+}
+
+impl FileStamp {
+    /// (`i64::MIN` does not survive bencoding.)
+    pub const ABSENT: FileStamp = FileStamp { size: 0, mtime: i64::MIN + 1 };
+
+    pub(crate) fn of(path: &Path) -> FileStamp {
+        let Ok(meta) = std::fs::metadata(path) else { return FileStamp::ABSENT };
+        let mtime = match meta.modified() {
+            Ok(t) => match t.duration_since(std::time::UNIX_EPOCH) {
+                Ok(d) => d.as_nanos().min(i64::MAX as u128) as i64,
+                Err(e) => -(e.duration().as_nanos().min(i64::MAX as u128) as i64),
+            },
+            // a file system without modification times: the length alone
+            Err(_) => 0,
+        };
+        FileStamp { size: meta.len(), mtime }
+    }
+}
+
+/// D83: how far a check that hashes the files got, so a check stopped by a stop, the program
+/// closing, a crash or a reboot continues where it was: the pieces hashed, those of them that
+/// passed, and each file read as it was before the check first read it. A file found otherwise
+/// later loses its pieces, which are hashed again.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Checkpoint {
+    pub done: Bitfield,
+    /// The pieces of `done` that passed.
+    pub have: Bitfield,
+    /// Per file; `None` for a file no hashed piece has read.
+    pub stamps: Vec<Option<FileStamp>>,
+}
+
+impl Checkpoint {
+    pub fn new(num_pieces: u32, num_files: usize) -> Checkpoint {
+        Checkpoint {
+            done: Bitfield::new(num_pieces as usize, false),
+            have: Bitfield::new(num_pieces as usize, false),
+            stamps: vec![None; num_files],
+        }
+    }
+
+    /// Whether it is one of a torrent of this shape.
+    pub fn fits(&self, num_pieces: u32, num_files: usize) -> bool {
+        self.done.len() == num_pieces as usize
+            && self.have.len() == num_pieces as usize
+            && self.stamps.len() == num_files
+    }
+
+    pub fn num_done(&self) -> u32 {
+        self.done.count() as u32
+    }
+}
 
 #[derive(Debug)]
 pub(crate) enum CheckMode {
@@ -1671,6 +1767,11 @@ impl Worker {
                     ctx.send(Completion::CheckStarted { storage: storage.id });
                     let result =
                         check_files(&storage, ctx, mode, &mut || self.poll_during_check(&storage, ctx));
+                    // D83: a finished check has nothing to continue (a stopped one keeps its
+                    // progress for the engine, as does one that failed)
+                    if matches!(&result, Ok(r) if r.inconsistent.is_none()) && !aborted(&storage) {
+                        storage.take_check_point();
+                    }
                     ctx.send(Completion::Checked { storage: storage.id, result });
                 }
                 self.run_deferred(ctx);
@@ -2044,16 +2145,24 @@ fn check_files(
     // D77: every file under the name it has on disk, before anything looks at the files; the
     // lengths of those found serve the resume data's test below
     let mut sizes = vec![None; fs.num_files()];
-    let names = storage.probe(matches!(mode, CheckMode::Full), Some(&mut sizes));
+    let mut names = storage.probe(matches!(mode, CheckMode::Full), Some(&mut sizes));
 
     // D79: a resume check that finds none of the files its pieces are in (a drive pulled, a
     // share or mount not there, the save path gone) is a storage that is missing, not data
     // that was lost: the torrent stops with an error and keeps its pieces until it is back.
     // Before anything is created or exported, so an empty mount point gets nothing.
-    if let CheckMode::Resume(have) = &mode {
-        if let Some(path) = storage_gone(storage, have, &sizes) {
-            return Err((path, Error::Io { kind: io::ErrorKind::NotFound, message: STORAGE_GONE.into() }));
-        }
+    // D83: so is a check to continue whose good pieces are all in files that are gone: a day
+    // of hashing is not thrown away because a drive was not there
+    let continued = match &mode {
+        CheckMode::Resume(_) => None,
+        CheckMode::Full => storage.lock_check_point().as_ref().map(|cp| cp.have.clone()),
+    };
+    let claimed = match &mode {
+        CheckMode::Resume(have) => Some(have),
+        CheckMode::Full => continued.as_ref(),
+    };
+    if let Some(path) = claimed.and_then(|have| storage_gone(storage, have, &sizes)) {
+        return Err((path, Error::Io { kind: io::ErrorKind::NotFound, message: STORAGE_GONE.into() }));
     }
 
     // libtorrent `posix_storage::initialize`: a skipped file that exists keeps its blocks; the
@@ -2129,14 +2238,21 @@ fn check_files(
         }
     }
 
-    let mut have = Bitfield::new(num_pieces as usize, false);
     // Nothing on disk: nothing to hash. Stopped meanwhile: nobody wants the result.
     let any_file = storage.lock_files().part.as_ref().is_some_and(|p| !p.is_empty())
         || (0..fs.num_files()).any(|f| {
             !aborted(storage) && fs.file_size(f) > 0 && !storage.skip_file(f) && storage.file_path(f).exists()
         });
     if !any_file || aborted(storage) {
+        let have = Bitfield::new(num_pieces as usize, false);
         return Ok(CheckResult { have, resume_failed, inconsistent: None, missing: Vec::new(), names });
+    }
+    // D83: the check continues the one the engine gave it, where its files are as it read them
+    let cp = continue_check(storage, &mut names);
+    let mut done = cp.num_done();
+    *storage.lock_check_point() = Some(cp);
+    if done > 0 {
+        ctx.send(Completion::CheckProgress { storage: storage.id, checked: done });
     }
     let mut buf = vec![0u8; storage.info.piece_length() as usize];
     let report_every = (num_pieces / 100).max(16);
@@ -2151,11 +2267,28 @@ fn check_files(
     let pool = FilePool::new(8);
     let mut advised = std::collections::HashSet::new();
     let mut pacer = Pacer::new(&ctx.config, Instant::now());
+    let mut have = Bitfield::new(num_pieces as usize, false);
     for piece in 0..num_pieces {
         if aborted(storage) {
             break;
         }
         let size = storage.info.piece_size(piece) as usize;
+        // D83: a piece hashed before is not read again; a file read for the first time is
+        // looked at before it is read, so a change after that shows
+        {
+            let mut slot = storage.lock_check_point();
+            let Some(cp) = slot.as_mut() else { break };
+            if cp.done.get(piece as usize) {
+                have.set(piece as usize, cp.have.get(piece as usize));
+                continue;
+            }
+            for slice in fs.map_block(piece, 0, size as u64) {
+                let f = slice.file_index;
+                if !storage.skip_file(f) && cp.stamps[f].is_none() {
+                    cp.stamps[f] = Some(storage.stamp(f));
+                }
+            }
+        }
         let started = Instant::now();
         let read = read_slices(storage, &pool, piece, 0, &mut buf[..size]);
         if let Err((Some(f), e)) = &read {
@@ -2180,6 +2313,7 @@ fn check_files(
                 }
             }
         }
+        let mut passed = false;
         if read.is_ok() {
             let mut hasher = PieceHasher::new(&storage.info, piece);
             for block in buf[..size].chunks(BLOCK_SIZE as usize) {
@@ -2187,6 +2321,7 @@ fn check_files(
             }
             match hasher.verdict(&storage.info, piece, true) {
                 HashVerdict::Passed => {
+                    passed = true;
                     have.set(piece as usize, true);
                     storage.note_piece(piece);
                 }
@@ -2197,8 +2332,13 @@ fn check_files(
                 }
             }
         }
-        if (piece + 1) % report_every == 0 {
-            ctx.send(Completion::CheckProgress { storage: storage.id, checked: piece + 1 });
+        if let Some(cp) = storage.lock_check_point().as_mut() {
+            cp.done.set(piece as usize, true);
+            cp.have.set(piece as usize, passed);
+        }
+        done += 1;
+        if done % report_every == 0 {
+            ctx.send(Completion::CheckProgress { storage: storage.id, checked: done });
         }
         pause(storage, wait);
         poll();
@@ -2206,6 +2346,62 @@ fn check_files(
     // Checking may open hundreds of files; don't keep them all.
     ctx.pool.release(storage.id);
     Ok(CheckResult { have, resume_failed, inconsistent, missing: Vec::new(), names })
+}
+
+/// D83: the progress a check of `storage` starts from: the engine's checkpoint
+/// ([`Storage::set_check_point`]) less the pieces of each file that is not as the earlier check
+/// found it (another length or modification time, or the part file instead of the file), or a
+/// new one. A record that does not fit the torrent is dropped. Notes the Logger line in `log`
+/// and the kept pieces as ours (D77).
+fn continue_check(storage: &Storage, log: &mut Vec<String>) -> Checkpoint {
+    let fs = storage.info.files();
+    let num_pieces = storage.info.num_pieces();
+    let fresh = || Checkpoint::new(num_pieces, fs.num_files());
+    let Some(mut cp) = storage.take_check_point().filter(|cp| cp.fits(num_pieces, fs.num_files())) else {
+        return fresh();
+    };
+    let mut changed = 0;
+    for f in 0..fs.num_files() {
+        if storage.skip_file(f) {
+            cp.stamps[f] = None;
+            continue;
+        }
+        let Some(stamp) = cp.stamps[f] else { continue };
+        if storage.stamp(f) != stamp {
+            changed += 1;
+            cp.stamps[f] = None;
+        }
+    }
+    // every piece hashed must have had each of its files looked at first (and still be so)
+    for piece in 0..num_pieces {
+        if !cp.done.get(piece as usize) {
+            cp.have.set(piece as usize, false);
+            continue;
+        }
+        let size = storage.info.piece_size(piece) as u64;
+        if fs
+            .map_block(piece, 0, size)
+            .iter()
+            .any(|s| !storage.skip_file(s.file_index) && cp.stamps[s.file_index].is_none())
+        {
+            cp.done.set(piece as usize, false);
+            cp.have.set(piece as usize, false);
+        }
+    }
+    let done = cp.num_done();
+    if done == 0 {
+        return fresh();
+    }
+    storage.note_data(&|p| cp.have.get(p as usize), &[], None);
+    let pct = done as f64 * 100.0 / num_pieces.max(1) as f64;
+    log.push(match changed {
+        0 => format!("check continued: {done} of {num_pieces} pieces ({pct:.1} %) were checked before"),
+        n => format!(
+            "check continued: {done} of {num_pieces} pieces ({pct:.1} %) were checked before; \
+             {n} changed files are checked again"
+        ),
+    });
+    cp
 }
 
 /// The torrent was stopped or removed ([`DiskIo::async_fence`]), at shutdown too: a check
@@ -3773,6 +3969,192 @@ pub(crate) mod tests {
         while !matches!(next(&r.rx), Completion::Fenced { .. }) {}
         assert!(!part.exists(), "a released part file is not written back after the delete");
         drop(r.disk);
+        let _ = std::fs::remove_dir_all(&r.dir);
+    }
+
+    /// D83: a [`Ctx`] for calling [`check_files`] on this thread.
+    fn check_ctx() -> Ctx {
+        let (tx, _rx) = mpsc::channel();
+        Ctx {
+            pool: Arc::new(FilePool::new(4)),
+            done: tx,
+            wake: Arc::new(|| {}),
+            queued_write_bytes: Arc::new(AtomicU64::new(0)),
+            read_cache: Arc::default(),
+            stats: Arc::new(DiskStats::new(1)),
+            moves: Arc::default(),
+            config: Arc::default(),
+            drives: Arc::default(),
+            queues: Arc::new(OnceLock::new()),
+            index: 0,
+        }
+    }
+
+    /// D83: runs a full check of a new storage of `r`'s torrent with `priorities`, continuing
+    /// `from`; stops it after `stop_after` pieces when given. Returns the result, the pieces
+    /// hashed (each is read once) and what the storage kept of the check.
+    fn check_from(
+        r: &Rig,
+        priorities: Vec<u8>,
+        from: Option<Checkpoint>,
+        stop_after: Option<u32>,
+    ) -> (CheckResult, u32, Option<Checkpoint>) {
+        let ctx = check_ctx();
+        let s = Storage::new(83, r.storage.save_path(), r.storage.info.clone(), priorities, Arc::default());
+        if let Some(cp) = from {
+            s.set_check_point(cp);
+        }
+        // `poll` is called once before the hashing starts and once after each piece hashed
+        let mut polls = 0u32;
+        let res = check_files(&s, &ctx, CheckMode::Full, &mut || {
+            polls += 1;
+            if stop_after.is_some_and(|n| polls > n) {
+                s.abort.store(true, Ordering::Relaxed);
+            }
+        })
+        .unwrap();
+        ctx.pool.release(83);
+        (res, polls.saturating_sub(1), s.take_check_point())
+    }
+
+    /// `r`'s files on disk, piece `bad` spoilt.
+    fn write_files(r: &Rig, bad: Option<u32>) {
+        let mut all = torrent_bytes(&r.contents);
+        if let Some(p) = bad {
+            all[p as usize * r.storage.info.piece_length() as usize] ^= 0xff;
+        }
+        std::fs::create_dir_all(r.dir.join("test")).unwrap();
+        let mut start = 0;
+        for (i, (name, _)) in SKIP_MIDDLE.iter().enumerate() {
+            let len = r.contents[i].len();
+            std::fs::write(r.dir.join("test").join(name), &all[start..start + len]).unwrap();
+            start += len;
+        }
+    }
+
+    /// D83: a check stopped after 3 pieces continues with the other 5 (each read once), and
+    /// finds what a whole check finds: a spoilt piece in the part not yet hashed fails.
+    #[test]
+    fn a_stopped_check_continues_where_it_stopped() {
+        let r = rig("check-continue", SKIP_MIDDLE, BLOCK_SIZE);
+        write_files(&r, Some(6));
+        let (_, hashed, cp) = check_from(&r, Vec::new(), None, Some(3));
+        assert_eq!(hashed, 3);
+        let cp = cp.expect("the stopped check's progress is kept");
+        assert_eq!(wanted(&cp.done), [0, 1, 2]);
+        assert_eq!(wanted(&cp.have), [0, 1, 2]);
+        // piece 2 reads a and b; c was not read
+        assert!(cp.stamps[0].is_some() && cp.stamps[1].is_some() && cp.stamps[2].is_none());
+
+        let (res, hashed, left) = check_from(&r, Vec::new(), Some(cp), None);
+        assert_eq!(hashed, 5, "only the pieces not hashed before are read");
+        assert_eq!(wanted(&res.have), [0, 1, 2, 3, 4, 5, 7]);
+        assert!(res.names.iter().any(|l| l.starts_with("check continued: 3 of 8 pieces")), "{:?}", res.names);
+        assert_eq!(left.map(|cp| cp.num_done()), Some(8));
+
+        // a whole check agrees
+        let (whole, hashed, _) = check_from(&r, Vec::new(), None, None);
+        assert_eq!((whole.have, hashed), (res.have, 8));
+        let _ = std::fs::remove_dir_all(&r.dir);
+    }
+
+    /// D83: a file found otherwise than the stopped check read it (another modification time
+    /// or length) has its pieces hashed again; the other files' pieces are not.
+    #[test]
+    fn a_changed_file_has_its_pieces_hashed_again() {
+        let r = rig("check-continue-changed", SKIP_MIDDLE, BLOCK_SIZE);
+        write_files(&r, None);
+        let (_, _, cp) = check_from(&r, Vec::new(), None, Some(6));
+        let cp = cp.unwrap();
+        assert_eq!(cp.num_done(), 6);
+
+        // b (pieces 2 to 5) touched: those and the rest (6, 7) are hashed
+        let b = std::fs::File::options().write(true).open(r.dir.join("test/b")).unwrap();
+        b.set_modified(std::time::SystemTime::now() + Duration::from_secs(10)).unwrap();
+        drop(b);
+        let (res, hashed, _) = check_from(&r, Vec::new(), Some(cp), None);
+        assert_eq!(hashed, 6);
+        assert!(res.have.all_set());
+        assert!(res.names.iter().any(|l| l.contains("1 changed files")), "{:?}", res.names);
+
+        // a longer (pieces 0 to 2): hashed again, and they fail (the bytes moved along)
+        let (_, _, cp) = check_from(&r, Vec::new(), None, Some(6));
+        let mut a = r.contents[0].clone();
+        a.insert(0, 7);
+        std::fs::write(r.dir.join("test/a"), &a).unwrap();
+        let (res, hashed, _) = check_from(&r, Vec::new(), cp, None);
+        assert_eq!(hashed, 5, "pieces 0 to 2, 6 and 7");
+        assert_eq!(wanted(&res.have), [3, 4, 5, 6, 7]);
+        let _ = std::fs::remove_dir_all(&r.dir);
+    }
+
+    /// D83: a checkpoint is trusted only as far as it holds: one of another shape is dropped,
+    /// a passed piece that was not hashed does not count, and a piece hashed with a file not
+    /// looked at is hashed again.
+    #[test]
+    fn a_checkpoint_is_trusted_only_as_far_as_it_holds() {
+        let r = rig("check-continue-bad", SKIP_MIDDLE, BLOCK_SIZE);
+        write_files(&r, Some(5));
+        let (_, _, cp) = check_from(&r, Vec::new(), None, Some(3));
+        let cp = cp.unwrap();
+
+        let mut short = cp.clone();
+        short.done.resize(7, false);
+        let (res, hashed, _) = check_from(&r, Vec::new(), Some(short), None);
+        assert_eq!(hashed, 8, "another shape: a whole check");
+        assert!(!res.names.iter().any(|l| l.starts_with("check continued")));
+
+        // piece 5 claimed as passed but not hashed: hashed, and fails
+        let mut claims = cp.clone();
+        claims.have.set(5, true);
+        let (res, hashed, _) = check_from(&r, Vec::new(), Some(claims), None);
+        assert_eq!(hashed, 5);
+        assert_eq!(wanted(&res.have), [0, 1, 2, 3, 4, 6, 7]);
+
+        // b not looked at: piece 2 (a and b) is hashed again, 0 and 1 (a only) are not
+        let mut unstamped = cp;
+        unstamped.stamps[1] = None;
+        let (_, hashed, _) = check_from(&r, Vec::new(), Some(unstamped), None);
+        assert_eq!(hashed, 6);
+        let _ = std::fs::remove_dir_all(&r.dir);
+    }
+
+    /// D83 with D79: a check to continue whose good pieces' files are all gone is a missing
+    /// storage, and keeps what it was to continue.
+    #[test]
+    fn a_check_to_continue_without_its_files_waits_for_them() {
+        let r = rig("check-continue-gone", SKIP_MIDDLE, BLOCK_SIZE);
+        write_files(&r, None);
+        let (_, _, cp) = check_from(&r, Vec::new(), None, Some(3));
+        let cp = cp.unwrap();
+        std::fs::remove_dir_all(r.dir.join("test")).unwrap();
+        let ctx = check_ctx();
+        let s = Storage::new(84, r.storage.save_path(), r.storage.info.clone(), Vec::new(), Arc::default());
+        s.set_check_point(cp.clone());
+        match check_files(&s, &ctx, CheckMode::Full, &mut || {}) {
+            Err((_, Error::Io { kind: io::ErrorKind::NotFound, .. })) => {}
+            other => panic!("unexpected {other:?}"),
+        }
+        assert_eq!(s.take_check_point(), Some(cp), "kept for when the files are back");
+        let _ = std::fs::remove_dir_all(&r.dir);
+    }
+
+    /// D83: a skipped file's pieces were read from the part file; once the file is wanted
+    /// and on disk, they are hashed again from it.
+    #[test]
+    fn a_file_read_from_elsewhere_now_is_hashed_again() {
+        let r = rig("check-continue-part", SKIP_MIDDLE, BLOCK_SIZE);
+        write_files(&r, None);
+        std::fs::remove_file(r.dir.join("test/b")).unwrap();
+        let (_, _, cp) = check_from(&r, vec![4, 0, 4], None, Some(5));
+        let cp = cp.unwrap();
+        assert_eq!(cp.num_done(), 5);
+        assert_eq!(wanted(&cp.have), [0, 1]);
+
+        std::fs::write(r.dir.join("test/b"), &r.contents[1]).unwrap();
+        let (res, hashed, _) = check_from(&r, vec![4, 4, 4], Some(cp), None);
+        assert_eq!(hashed, 6, "b's pieces (2 to 5) and the rest");
+        assert!(res.have.all_set());
         let _ = std::fs::remove_dir_all(&r.dir);
     }
 

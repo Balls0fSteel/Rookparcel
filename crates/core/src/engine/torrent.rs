@@ -18,7 +18,7 @@ use super::picker::PiecePicker;
 use super::smart_ban::SmartBan;
 use super::tracker::TrackerEntry;
 use super::web_seed::WebSeeds;
-use crate::disk::{BLOCK_SIZE, Storage};
+use crate::disk::{BLOCK_SIZE, Checkpoint, Storage};
 use crate::metainfo::file_storage::FileFlags;
 use crate::metainfo::merkle_tree::MerkleTree;
 use crate::metainfo::{TorrentInfo, WebSeedKind, is_valid_tracker_url};
@@ -188,6 +188,10 @@ pub(crate) struct Torrent {
     /// Pieces checked so far; [`CHECK_QUEUED`] while the check waits for its drive (D48).
     /// (One field for both: a stopped torrent's size counts, D21.)
     pub checked_pieces: u32,
+    /// D83: how far an unfinished check that hashed the files got, so the next one continues
+    /// it: kept when the torrent stops, saved with the resume data (taken from the storage once
+    /// a minute while it runs), dropped by a finished check and by the user's Recheck.
+    pub check_point: Option<Box<Checkpoint>>,
     pub file_priority: Vec<u8>,
     /// The pieces a downloaded file touches, kept while `ti` is not loaded and some piece is
     /// not wanted (`None` otherwise, or when unknown): a stopped torrent's progress, size and
@@ -293,6 +297,7 @@ impl Torrent {
             checked: false,
             checking: false,
             checked_pieces: 0,
+            check_point: None,
             file_priority: Vec::new(),
             wanted_pieces: None,
             peers: Vec::new(),
@@ -939,6 +944,8 @@ impl Torrent {
             creation_date: self.created.as_ref().and_then(|c| c.creation_date),
             private: self.private,
             info: None,
+            // D83: only while the files are not known to be checked
+            check_point: self.check_point.as_deref().filter(|_| !self.checked).cloned(),
         }
     }
 
@@ -1469,10 +1476,10 @@ mod tests {
     #[test]
     fn a_stopped_torrent_stays_compact() {
         let size = std::mem::size_of::<Torrent>();
-        // 688: 664 plus the boxed `.torrent` text (`created`), which a stopped torrent keeps, the
-        // boxed seed-mode state (SEC-20) and the boxed `wanted_pieces`, which only a stopped one
-        // uses
-        assert!(size <= 688, "Torrent grew to {size} bytes: box what a stopped torrent does not use");
+        // 696: 664 plus the boxed `.torrent` text (`created`), which a stopped torrent keeps, the
+        // boxed seed-mode state (SEC-20), the boxed `wanted_pieces`, which only a stopped one
+        // uses, and the boxed progress of an unfinished check (D83), which a stopped one keeps
+        assert!(size <= 696, "Torrent grew to {size} bytes: box what a stopped torrent does not use");
         let mut t = Torrent::new(
             TorrentId::default(),
             InfoHashes::v1(crate::types::Sha1Hash([1; 20])),
