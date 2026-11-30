@@ -4,6 +4,12 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-11-30_185735_1796061455: 1.2.88, the help of Start and Recheck (D83)
+
+- **The owner asked** for BACKLOG's open item: the help texts did not say that Start continues a check stopped before it finished and Recheck starts over.
+- **Changed:** `help_en.rs` texts and source notes of `MenuStart`, `MenuForceStart`, `MenuStartAll`, `ToolStart` (the check continues: `start_torrent` -> `Storage::set_check_point`) and `MenuRecheck` (from the first piece; a stopped torrent is started, as `actions::recheck` does in all three GUIs and the Web UI; such a check starts over: `force_recheck` clears the checkpoint). `en.lng` and `docs/HELP_TEXTS.md` regenerated (`ROOKPARCEL_WRITE_LNG=1`). Help texts have no translations; every language shows the English.
+- **Checked:** frontend tests (the help table, en.lng, the deflated help-en.z equal to `help_en.rs`).
+
 ## 2026-11-30_171656_1796055416: 1.2.87, no placeholder row behind an add
 
 - **The owner asked** to fix the `forcedDL` 0 % reading seen once after a restart in 1.2.86's run. **Cause:** at nox's start, `--import` adds the other client's torrents again; the engine answers a duplicate with `TorrentAdded` for the existing torrent, and the Web UI (`webui/mod.rs`) makes a row for an id it has not seen from a default `TorrentStatus` (no flags: the shim reads it as forced, at 0 %) until the next `post_torrent_updates`. A new add showed the same for up to a second.

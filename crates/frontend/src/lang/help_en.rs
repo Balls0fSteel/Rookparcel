@@ -658,10 +658,10 @@ helps! {
     MenuOpenFolder = "Opens the folder that holds the selected item in the file manager, with the item selected where the file manager can.";
     /// win32 app.rs cmd::OPEN_FOLDER -> torrent_action -> open_folder_target, show_in_explorer
     MenuOpenFolderMany = "Opens the first selected torrent's download folder in the file manager, with its data selected once it exists.";
-    /// win32 app.rs cmd::FORCE_START -> torrent_action -> actions::force_start
-    MenuForceStart = "Starts the selected torrents now, outside the queue: they run even when the queue's limits on active torrents are reached.";
-    /// win32 app.rs cmd::START -> torrent_action -> actions::start
-    MenuStart = "Hands the selected torrents to the queue, which runs them as the limits on active torrents allow.";
+    /// win32 app.rs cmd::FORCE_START -> torrent_action -> actions::force_start; a check stopped before it finished: core engine start_torrent -> Storage::set_check_point (D83)
+    MenuForceStart = "Starts the selected torrents now, outside the queue: they run even when the queue's limits on active torrents are reached. A check of their files that was stopped before it finished continues where it stopped.";
+    /// win32 app.rs cmd::START -> torrent_action -> actions::start; a check stopped before it finished: core engine start_torrent -> Storage::set_check_point (D83)
+    MenuStart = "Hands the selected torrents to the queue, which runs them as the limits on active torrents allow. A check of their files that was stopped before it finished continues where it stopped.";
     /// win32 app.rs cmd::PAUSE -> torrent_action -> actions::stop, set_paused(true)
     MenuPause = "Halts the selected torrents and takes them out of the queue. They show as Paused, also after a restart, until started again.";
     /// win32 app.rs cmd::STOP -> torrent_action -> actions::stop, set_paused(false)
@@ -680,8 +680,8 @@ helps! {
     MenuRemoveAnd = "Removes the selected torrents from the list and also deletes their downloaded files.";
     /// win32 app.rs cmd::REMOVE_DATA -> remove_selected(true) -> RemoveFlags::DELETE_FILES
     MenuDeleteData = "Removes the selected torrents and deletes their downloaded files. The files are deleted for good, not moved to the Recycle Bin or the trash.";
-    /// win32 app.rs cmd::RECHECK -> torrent_action -> force_recheck
-    MenuRecheck = "Checks the selected torrents' files on disk piece by piece and counts only the pieces that are complete and correct.";
+    /// win32 app.rs cmd::RECHECK -> torrent_action -> actions::recheck (a stopped torrent is started) -> core engine force_recheck (check_point = None, D83)
+    MenuRecheck = "Checks the selected torrents' files on disk piece by piece, from the first piece, and counts only the pieces that are complete and correct. A stopped torrent is started for the check. A check that was stopped before it finished starts over.";
     /// win32 app.rs cmd::REANNOUNCE -> torrent_action -> force_reannounce
     MenuUpdateTracker = "Contacts the selected torrents' trackers now, without waiting for the next announce, to report progress and get more peers.";
     /// win32 app.rs torrent menu -> submenu_icon(menu, adv, MenuAdvanced)
@@ -734,8 +734,8 @@ helps! {
     MenuHide = "Hides the Rookparcel window; the torrents keep running and the tray icon brings the window back.";
     /// win32 app.rs cmd::TRAY_TOGGLE -> toggle_window -> show_window
     MenuShow = "Brings the Rookparcel window back on screen and to the front.";
-    /// win32 app.rs cmd::START_ALL -> actions::start on every torrent, set_paused(false)
-    MenuStartAll = "Hands every torrent in the list to the queue, which runs them as the limits on active torrents allow.";
+    /// win32 app.rs cmd::START_ALL -> actions::start on every torrent, set_paused(false); a check stopped before it finished: core engine start_torrent -> Storage::set_check_point (D83)
+    MenuStartAll = "Hands every torrent in the list to the queue, which runs them as the limits on active torrents allow. A check of their files that was stopped before it finished continues where it stopped.";
     /// win32 app.rs cmd::STOP_ALL -> actions::stop on every torrent, set_paused(false)
     MenuStopAll = "Stops every torrent in the list and takes them out of the queue until they are started again.";
 
@@ -748,8 +748,8 @@ helps! {
     ToolCreate = "Makes a new .torrent file from a file or folder on this computer, and can start seeding it at once.";
     /// win32 app.rs TOOLBAR cmd::REMOVE -> remove_selected(false)
     ToolRemove = "Removes the selected torrents from the list, asking first when Preferences says so. The downloaded files stay on disk; only the part file holding pieces of skipped files is deleted.";
-    /// win32 app.rs TOOLBAR cmd::START -> torrent_action -> actions::start
-    ToolStart = "Hands the selected torrents to the queue, which runs them as the limits on active torrents allow.";
+    /// win32 app.rs TOOLBAR cmd::START -> torrent_action -> actions::start; a check stopped before it finished: core engine start_torrent -> Storage::set_check_point (D83)
+    ToolStart = "Hands the selected torrents to the queue, which runs them as the limits on active torrents allow. A check of their files that was stopped before it finished continues where it stopped.";
     /// win32 app.rs TOOLBAR cmd::PAUSE -> torrent_action -> actions::stop, set_paused(true)
     ToolPause = "Halts the selected torrents and takes them out of the queue. They show as Paused until started again.";
     /// win32 app.rs TOOLBAR cmd::STOP -> torrent_action -> actions::stop, set_paused(false)
