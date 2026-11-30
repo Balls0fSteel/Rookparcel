@@ -12,6 +12,7 @@ slices share). Type-check on Windows first; one VM build or run at a time.
 | `build.sh SLICE [--release]` | VM | under the lock, `cargo build -j 1 -p rookparcel-mac` (at `nice 19`), then `macos_bundle.py native` makes `~/rp/SLICE/out/Rookparcel.app`, checked with `codesign --verify` and `plutil -lint` |
 | `run.sh SLICE [SECONDS] [SCRIPT] [-- ARGS]` | VM | under the lock, starts a portable copy with `ROOKPARCEL_SNAPSHOTS=~/rp/SLICE/shots`, runs the AppleScript half way, prints CPU and memory, quits the app |
 | `pull.sh SLICE DIR` | Windows (Git Bash) | copies `~/rp/SLICE/shots` into `DIR` |
+| `header-menu.applescript` | VM, through `run.sh` | right-clicks, then Control-clicks, the torrent table's Status header with real mouse events (`~/rp/L/mouse`) and saves `header-rclick.png` / `header-click.png` (issue #4's column menu) |
 | `menus.applescript` | VM, through `run.sh` | lists every menu (`menus.txt`) and tries Find, the Edit items in the search field, the View toggles, Full Screen, Minimize and Hide, keeping a snapshot per step |
 | `lib.sh` | VM | the paths and the lock, sourced by `build.sh` and `run.sh` |
 
