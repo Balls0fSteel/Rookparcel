@@ -15,6 +15,7 @@
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 
 use crate::bencode::{Entry, Node, bdecode};
+use crate::disk::{Checkpoint, FileStamp};
 use crate::error::Error;
 use crate::types::{InfoHashes, Sha1Hash, Sha256Hash};
 use crate::util::bitfield::Bitfield;
@@ -84,6 +85,10 @@ pub(crate) struct ResumeData {
     pub private: Option<bool>,
     /// The bencoded info dictionary, when embedded (libtorrent's `info` key).
     pub info: Option<Vec<u8>>,
+    /// D83: an unfinished check that hashed the files (`rp-check-done`, `rp-check-pieces`,
+    /// `rp-check-files`; written only while there is one). Never in `pieces`: a build that does
+    /// not know the keys checks every file.
+    pub check_point: Option<Checkpoint>,
 }
 
 impl ResumeData {
@@ -185,6 +190,22 @@ impl ResumeData {
         }
         if let Some(p) = self.private {
             *e.key("lt-private") = int(p as i64);
+        }
+        if let Some(cp) = &self.check_point {
+            *e.key("rp-check-done") = Entry::Bytes(cp.done.as_bytes().to_vec());
+            *e.key("rp-check-pieces") = Entry::Bytes(cp.have.as_bytes().to_vec());
+            // per file `[size, mtime]`, or an empty list for a file not read yet
+            *e.key("rp-check-files") = Entry::List(
+                cp.stamps
+                    .iter()
+                    .map(|st| match st {
+                        Some(st) => {
+                            Entry::List(vec![int(st.size.min(i64::MAX as u64) as i64), int(st.mtime)])
+                        }
+                        None => Entry::List(Vec::new()),
+                    })
+                    .collect(),
+            );
         }
         if let Some(info) = &self.info {
             // Verbatim, so the info-hash of the embedded dictionary is preserved exactly.
@@ -357,11 +378,40 @@ impl ResumeData {
         if let Some(info) = root.dict_find_dict("info") {
             r.info = Some(info.data_section().to_vec());
         }
+        r.check_point = read_check_point(root, r.num_pieces);
         if r.info_hashes.v1.is_none() && r.info_hashes.v2.is_none() {
             return Err(bad("missing info-hash"));
         }
         Ok(r)
     }
+}
+
+/// D83: the record's unfinished check, when its parts are all there and agree: both piece
+/// sets as long as `num_pieces` (our own records know it), passed pieces only among those
+/// hashed. Whether it fits the torrent is told when the torrent starts.
+fn read_check_point(root: Node<'_>, num_pieces: u32) -> Option<Checkpoint> {
+    let bits = |k: &str| {
+        let b = root.dict_find_string_value(k)?;
+        let mut bf = Bitfield::from_bytes(b, b.len() * 8)?;
+        cut_to_pieces(&mut bf, num_pieces);
+        (num_pieces > 0 && bf.len() == num_pieces as usize).then_some(bf)
+    };
+    let (done, mut have) = (bits("rp-check-done")?, bits("rp-check-pieces")?);
+    for p in 0..have.len() {
+        if have.get(p) && !done.get(p) {
+            have.set(p, false);
+        }
+    }
+    let mut stamps = Vec::new();
+    for f in root.dict_find_list("rp-check-files")?.list_iter() {
+        let n = |i| f.list_at(i).and_then(|n| n.try_int_value());
+        stamps.push(match (f.is_list(), f.list_size(), n(0), n(1)) {
+            (true, 0, _, _) => None,
+            (true, 2, Some(size), Some(mtime)) if size >= 0 => Some(FileStamp { size: size as u64, mtime }),
+            _ => return None,
+        });
+    }
+    Some(Checkpoint { done, have, stamps })
 }
 
 /// A bitfield read as whole bytes, cut to `num_pieces` when that ends in its last byte.
@@ -627,6 +677,56 @@ mod tests {
 
         assert!(ResumeData::decode(b"d11:file-format3:fooe").is_err());
         assert!(ResumeData::decode(b"d11:file-format22:libtorrent resume filee").is_err(), "no info-hash");
+    }
+
+    /// D83: an unfinished check is saved under its own keys, never in `pieces`; a record of
+    /// one whose parts do not agree loads without it, and an older record has none.
+    #[test]
+    fn a_check_point_round_trips_beside_the_pieces() {
+        let mut cp = Checkpoint::new(10, 3);
+        for p in [0, 1, 2, 9] {
+            cp.done.set(p, true);
+        }
+        cp.have.set(1, true);
+        cp.have.set(9, true);
+        cp.stamps[0] = Some(FileStamp { size: 40_000, mtime: 1_764_000_000_123_456_789 });
+        cp.stamps[2] = Some(FileStamp::ABSENT);
+        let r = ResumeData {
+            info_hashes: InfoHashes::v1(Sha1Hash([5; 20])),
+            num_pieces: 10,
+            check_point: Some(cp.clone()),
+            ..Default::default()
+        };
+        let bytes = r.encode();
+        assert_eq!(ResumeData::decode(&bytes).unwrap(), r);
+        let doc = bdecode(&bytes[..]).unwrap();
+        let root = doc.root().unwrap();
+        assert_eq!(root.dict_find_string_value("pieces"), None, "a build without D83 checks every file");
+        assert_eq!(root.dict_find_string_value("rp-check-done").unwrap(), &[0b1110_0000, 0b0100_0000]);
+        assert_eq!(root.dict_find_list("rp-check-files").unwrap().list_size(), 3);
+
+        // a passed piece that was not hashed is not taken
+        let mut e = r.to_entry();
+        *e.key("rp-check-pieces") = Entry::Bytes(vec![0b0100_1000, 0b0100_0000]);
+        assert_eq!(ResumeData::decode(&e.bencode()).unwrap().check_point, Some(cp.clone()));
+        // parts that do not agree: none
+        for (key, value) in [
+            ("rp-check-done", Entry::Bytes(vec![0xff; 3])),
+            ("rp-check-files", Entry::List(vec![Entry::Int(3)])),
+            ("rp-check-files", Entry::List(vec![Entry::List(vec![Entry::Int(-1), Entry::Int(0)])])),
+            ("rp-check-files", Entry::Int(0)),
+        ] {
+            let mut e = r.to_entry();
+            *e.key(key) = value;
+            assert_eq!(ResumeData::decode(&e.bencode()).unwrap().check_point, None, "{key}");
+        }
+        let mut e = r.to_entry();
+        e.dict_mut().remove("rp-check-pieces".as_bytes());
+        assert_eq!(ResumeData::decode(&e.bencode()).unwrap().check_point, None);
+        // without the piece count the sets cannot be told apart from whole bytes
+        let no_count = ResumeData { num_pieces: 0, ..r.clone() };
+        assert_eq!(ResumeData::decode(&no_count.encode()).unwrap().check_point, None);
+        assert_eq!(ResumeData::decode(&v1_record(&[1, 0], Some(2))).unwrap().check_point, None);
     }
 
     /// A record as 2.0.11 and our releases before file-version 2 wrote it.

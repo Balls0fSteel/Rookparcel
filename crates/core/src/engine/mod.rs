@@ -107,6 +107,8 @@ const BANDWIDTH_TICK: Duration = Duration::from_millis(100);
 /// tenth of a second of it is already a queue on a slow line.
 const BANDWIDTH_TICK_FINE: Duration = Duration::from_millis(25);
 const SAVE_INTERVAL: Duration = Duration::from_secs(30);
+/// D83: how often a running check's progress is saved.
+const CHECK_POINT_INTERVAL: Duration = Duration::from_secs(60);
 /// libtorrent `connect_seed_every_n_download` (default 10): one connection attempt in this
 /// many goes to a finished torrent while downloads want peers.
 const CONNECT_SEED_EVERY_N_DOWNLOAD: u32 = 10;
@@ -489,6 +491,8 @@ pub(crate) struct Engine {
     last_unchoke: Instant,
     last_optimistic: Instant,
     last_save: Instant,
+    /// D83: when the running checks' progress was last taken for the resume data.
+    check_points_at: Instant,
     /// All-time totals (D65) and the bytes thrown away this session (failed hash checks and
     /// blocks nobody asked for).
     lifetime: lifetime::Lifetime,
@@ -704,6 +708,7 @@ impl Engine {
             last_unchoke: now,
             last_optimistic: now,
             last_save: now,
+            check_points_at: now,
             lifetime: lifetime::Lifetime::default(),
             wasted: 0,
             last_auto_manage: now,
@@ -2742,6 +2747,15 @@ impl Engine {
             t.set_have(None);
             t.unfinished.clear();
         }
+        // D83: a check that hashes the files continues the last one that did not finish (also
+        // behind resume data that turns out not to match)
+        match t.check_point.as_deref() {
+            Some(cp) if cp.fits(ti.num_pieces(), ti.files().num_files()) => {
+                storage.set_check_point(cp.clone())
+            }
+            Some(_) => t.check_point = None,
+            None => {}
+        }
         t.picker = Some(Box::new(picker));
         t.storage = Some(storage.clone());
         t.checking = true;
@@ -2826,6 +2840,13 @@ impl Engine {
         t.fetch = None;
         t.layer_fetch = None;
         if let Some(storage) = t.storage.take() {
+            // D83: an unfinished check's progress is kept for the next one (a check still
+            // waiting for its drive hands back the one it was to continue)
+            if !t.checked {
+                if let Some(cp) = storage.take_check_point() {
+                    t.check_point = Some(Box::new(cp));
+                }
+            }
             self.disk.async_fence(&storage, FenceAction::Release);
         }
         let t = self.torrent(id).expect("exists");
@@ -2899,11 +2920,14 @@ impl Engine {
         t.unfinished.clear();
         t.checked = false;
         t.resume_dirty = true;
+        // D83: the user's Recheck hashes every piece again
+        t.check_point = None;
         if t.storage.is_some() {
             self.stop_torrent(id, false);
             self.reap_peers();
             if let Some(t) = self.torrent(id) {
                 t.set_have(None);
+                t.check_point = None;
             }
             self.start_torrent(id);
         }
@@ -2960,6 +2984,7 @@ impl Engine {
                 let t = self.torrent(id).expect("exists");
                 t.checked = true;
                 t.checked_pieces = t.num_pieces;
+                t.check_point = None;
                 if res.resume_failed {
                     // the files were hashed after all: nothing is taken on trust
                     t.seed_mode = None;
@@ -4481,8 +4506,21 @@ impl Engine {
         }
         let Some(store) = self.store.as_mut() else { return };
         let mut errors = Vec::new();
+        // D83: the running checks' progress, once a minute: what a crash or a power cut can cost
+        let now = Instant::now();
+        let check_points = now >= self.check_points_at + CHECK_POINT_INTERVAL;
+        if check_points {
+            self.check_points_at = now;
+        }
         for s in self.slots.iter_mut_untracked() {
             let Some(t) = s.torrent.as_deref_mut() else { continue };
+            if check_points && t.checking && !t.checked {
+                let known = t.check_point.as_ref().map_or(0, |cp| cp.num_done());
+                if let Some(cp) = t.storage.as_ref().and_then(|st| st.check_point(known)) {
+                    t.check_point = Some(Box::new(cp));
+                    t.resume_dirty = true;
+                }
+            }
             if t.resume_dirty || force {
                 t.resume_dirty = false;
                 if let Err(e) = store.put(&t.key(), &t.resume_data(), None) {
@@ -4674,6 +4712,8 @@ fn apply_resume(t: &mut Torrent, r: &ResumeData) {
             t.set_have(Some(p));
         }
     }
+    // D83: whether it fits the torrent is told when the check starts
+    t.check_point = r.check_point.clone().map(Box::new);
     t.prev_uploaded = r.total_uploaded;
     t.prev_downloaded = r.total_downloaded;
     t.active_secs = r.active_time as f64;
@@ -4767,6 +4807,9 @@ impl AnnounceSlots {
         AnnounceTo { dht: take(&mut self.dht), trackers: take(&mut self.trackers), lsd: take(&mut self.lsd) }
     }
 }
+
+#[cfg(test)]
+mod check_point_tests;
 
 #[cfg(test)]
 mod check_progress_tests;
