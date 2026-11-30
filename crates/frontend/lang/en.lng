@@ -1961,6 +1961,27 @@ PrefLockNote=The lock keeps your torrent list from others at this computer. It i
 # The title of the window that asks for the PIN when the box above is unticked.
 PinOffTitle=Turn Off the Lock
 
+# Preferences > UI Settings > Display: check box. DB-IP is a company's name: keep it.
+# While it is on, a free database of address ranges and their countries is downloaded from
+# DB-IP and each peer's address gets its country's flag.
+PrefPeerCountries=Show peer countries (downloads a free database from DB-IP)
+
+# The Peers tab's right-click menu: a check item that turns the same setting on and off.
+PeersResolveCountries=Resolve Countries
+
+# The attribution the database's licence asks for, shown as a link. Keep DB-IP.
+GeoipAttribution=IP Geolocation by DB-IP
+
+# Logger: the database was downloaded and read. {count} is a number of address ranges.
+LogGeoipLoaded=Peer countries: {count} address ranges from DB-IP ({month})
+
+# Logger: the download failed or was not such a database; {error} says why. The copy
+# downloaded before (if any) stays in use.
+LogGeoipError=Peer countries: the database could not be downloaded: {error}
+
+# Error: what was downloaded is not a list of address ranges and countries.
+GeoipErrNotList=the file is not an IP to country list
+
 # ---- Help texts (D55): tooltips, the Preferences description pane and F1, one to three
 # sentences each. Optional in a translation: a missing one shows in English.
 help.PrefUiLanguage=The language of menus, dialogs and the Web UI. The first choice follows the system's language. The desktop windows switch at their next start.
@@ -1979,6 +2000,7 @@ help.PrefThemeBrowser=A theme for this browser only, kept on this device and use
 help.PrefThemeDesktop=The window's colours. System follows Windows' "Choose your mode" for apps; Light and Dark fix them. Windows High Contrast keeps its own colours. Dark needs Windows 10 version 1809 or later.
 help.PrefAlternateRows=Shades every other row of the lists, so long rows are easier to follow.
 help.PrefTitleSpeed=Puts the current download and upload speeds at the start of the main window's title, which also shows on the taskbar.
+help.PrefPeerCountries=Shows each peer's country as a flag before its address in the Peers tab. While this is on, DB-IP's free IP to Country Lite database (about 7 MB) is downloaded through the proxy when one is set, and again once a month; addresses are looked up on this computer and sent nowhere. Off, nothing is downloaded and no flags are shown.
 help.PrefBalloons=Shows a notification at the tray icon, with the torrent's name, when a download completes.
 help.PrefCloseToTray=The window's close button hides Rookparcel in the tray instead of exiting, so transfers go on. Exit from the menu or the tray icon's menu.
 help.PrefMinimizeToTray=Minimizing hides the window in the tray instead of the taskbar. Click the tray icon to bring it back.

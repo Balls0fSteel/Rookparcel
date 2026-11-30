@@ -486,6 +486,14 @@ pub fn pages(features: Features) -> Vec<Page> {
         |o| o.gui.title_speed,
         |o, v| o.gui.title_speed = v,
     )));
+    // D82: the Peers tab's flags (its menu's Resolve Countries is the same setting)
+    ui.push(F(checkbox(
+        "peers.resolve_country",
+        S::PrefPeerCountries,
+        |o| o.gui.resolve_country,
+        |o, v| o.gui.resolve_country = v,
+    )
+    .help(H::PrefPeerCountries)));
     if features.tray {
         ui.extend([
             F(checkbox("ui.balloons", S::PrefBalloons, |o| o.gui.balloons, |o, v| o.gui.balloons = v)),

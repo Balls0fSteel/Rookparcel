@@ -428,32 +428,37 @@ fn to8(v: f32) -> u8 {
     (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8
 }
 
-/// Decodes the kind of PNG embedded here (8-bit RGBA, not interlaced, as the artwork pipeline
-/// writes them): width, height and straight-alpha RGBA rows. `None` for anything else.
+/// Decodes the kinds of PNG embedded here (8-bit, not interlaced: RGBA as the artwork pipeline
+/// writes them, or a palette with transparency as the flag strips are, D82): width, height and
+/// straight-alpha RGBA rows. `None` for anything else.
 pub fn decode_png(png: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
     let be = |b: &[u8]| u32::from_be_bytes([b[0], b[1], b[2], b[3]]);
     if png.get(..8)? != b"\x89PNG\r\n\x1a\n" {
         return None;
     }
     let (mut at, mut size, mut idat) = (8, None, Vec::new());
+    let (mut palette, mut alpha): (Option<&[u8]>, &[u8]) = (None, &[]);
     while at + 12 <= png.len() {
         let len = be(&png[at..]) as usize;
         let kind = &png[at + 4..at + 8];
         let data = png.get(at + 8..at + 8 + len)?;
         match kind {
-            // width, height, bit depth 8, colour type 6 (RGBA), no interlace
-            b"IHDR" if data.len() == 13 && data[8..] == [8, 6, 0, 0, 0] => {
-                size = Some((be(data), be(&data[4..])))
+            // width, height, bit depth 8, colour type 6 (RGBA) or 3 (palette), no interlace
+            b"IHDR" if data.len() == 13 && data[8] == 8 && matches!(data[9], 3 | 6) && data[10..] == [0, 0, 0] => {
+                size = Some((be(data), be(&data[4..]), data[9] == 3))
             }
             b"IHDR" => return None,
+            b"PLTE" if len % 3 == 0 && len <= 768 => palette = Some(data),
+            b"tRNS" => alpha = data,
             b"IDAT" => idat.extend_from_slice(data),
             b"IEND" => break,
             _ => {}
         }
         at += 12 + len;
     }
-    let (w, h) = size?;
-    let stride = w as usize * 4;
+    let (w, h, indexed) = size?;
+    let bpp = if indexed { 1 } else { 4 };
+    let stride = w as usize * bpp;
     let rows = h as usize * (stride + 1);
     // a zlib stream: a two-byte header (deflate, no preset dictionary), then raw deflate
     if idat.len() < 2 || idat[0] & 0x0f != 8 || idat[1] & 0x20 != 0 {
@@ -468,9 +473,9 @@ pub fn decode_png(png: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
         let filter = raw[y * (stride + 1)];
         let line = &raw[y * (stride + 1) + 1..][..stride];
         for x in 0..stride {
-            let a = if x >= 4 { out[y * stride + x - 4] } else { 0 };
+            let a = if x >= bpp { out[y * stride + x - bpp] } else { 0 };
             let b = if y > 0 { out[(y - 1) * stride + x] } else { 0 };
-            let c = if x >= 4 && y > 0 { out[(y - 1) * stride + x - 4] } else { 0 };
+            let c = if x >= bpp && y > 0 { out[(y - 1) * stride + x - bpp] } else { 0 };
             let predict = match filter {
                 0 => 0,
                 1 => a,
@@ -493,7 +498,66 @@ pub fn decode_png(png: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
             out[y * stride + x] = line[x].wrapping_add(predict);
         }
     }
-    Some((w, h, out))
+    if !indexed {
+        return Some((w, h, out));
+    }
+    let palette = palette?;
+    let mut rgba = Vec::with_capacity(out.len() * 4);
+    for &i in &out {
+        let i = usize::from(i);
+        rgba.extend_from_slice(palette.get(i * 3..i * 3 + 3)?);
+        rgba.push(alpha.get(i).copied().unwrap_or(255));
+    }
+    Some((w, h, rgba))
+}
+
+// ---- the peer-country flags (D82) -----------------------------------------------------------
+
+/// The flag sizes embedded, (width, height): 4:3, for 100 %, 150 % and 200 %.
+pub const FLAG_SIZES: [(u32, u32); 3] = [(16, 12), (24, 18), (32, 24)];
+
+/// The flag size to use for flags `want` pixels wide (16 scaled to the screen): the largest
+/// embedded size that fits, 16 at least.
+pub fn flag_size(want: u32) -> (u32, u32) {
+    FLAG_SIZES.iter().rev().copied().find(|&(w, _)| w <= want).unwrap_or(FLAG_SIZES[0])
+}
+
+/// One strip of every flag at `width` (a [`FLAG_SIZES`] width, else the smallest), the flags
+/// side by side in [`crate::geoip::COUNTRIES`]' order: a country's flag starts at
+/// `Country::index() * width` (`assets/flags`, built from lipis/flag-icons, MIT).
+pub fn flag_strip_png(width: u32) -> &'static [u8] {
+    match width {
+        24 => include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/flags/flags-24x18.png")),
+        32 => include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/flags/flags-32x24.png")),
+        _ => include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/flags/flags-16x12.png")),
+    }
+}
+
+/// The strip of [`flag_strip_png`] decoded once: (width of one flag, height, RGBA rows of the
+/// whole strip).
+pub fn flag_strip(width: u32) -> &'static (u32, u32, Vec<u8>) {
+    use std::sync::OnceLock;
+    static STRIPS: [OnceLock<(u32, u32, Vec<u8>)>; 3] = [OnceLock::new(), OnceLock::new(), OnceLock::new()];
+    let i = FLAG_SIZES.iter().position(|&(w, _)| w == width).unwrap_or(0);
+    STRIPS[i].get_or_init(|| {
+        let (w, h) = FLAG_SIZES[i];
+        let (_, sh, rgba) = decode_png(flag_strip_png(w)).expect("the embedded flag strip decodes");
+        debug_assert_eq!(sh, h);
+        (w, h, rgba)
+    })
+}
+
+/// `country`'s flag at `width` (a [`FLAG_SIZES`] width): (width, height, straight-alpha RGBA).
+pub fn flag_rgba(country: crate::geoip::Country, width: u32) -> (u32, u32, Vec<u8>) {
+    let (w, h, strip) = flag_strip(width);
+    let (w, h) = (*w as usize, *h as usize);
+    let row = w * crate::geoip::COUNTRIES.len() * 4;
+    let mut out = Vec::with_capacity(w * h * 4);
+    for y in 0..h {
+        let at = y * row + country.index() * w * 4;
+        out.extend_from_slice(&strip[at..at + w * 4]);
+    }
+    (w as u32, h as u32, out)
 }
 
 #[cfg(test)]
@@ -526,6 +590,30 @@ mod tests {
     fn toolbar_sizes_follow_the_scale() {
         let got: Vec<u32> = [8, 16, 24, 30, 36, 42, 48, 60].into_iter().map(toolbar_size).collect();
         assert_eq!(got, [16, 16, 24, 24, 32, 32, 48, 48]);
+    }
+
+    #[test]
+    fn the_flag_strips_hold_every_country() {
+        use crate::geoip::{COUNTRIES, Country};
+        for (w, h) in FLAG_SIZES {
+            let (fw, fh, strip) = flag_strip(w);
+            assert_eq!((*fw, *fh), (w, h));
+            assert_eq!(strip.len(), (w * h) as usize * COUNTRIES.len() * 4, "{w}x{h}");
+            let de = flag_rgba(Country::from_code("DE").unwrap(), w);
+            assert_eq!((de.0, de.1, de.2.len()), (w, h, (w * h * 4) as usize));
+            // Germany: black, red, gold bands; every pixel opaque
+            assert!(de.2.chunks(4).all(|p| p[3] == 255));
+            let mid = |y: u32| de.2[((y * w + w / 2) * 4) as usize..][..3].to_vec();
+            assert!(mid(h / 6).iter().all(|&c| c < 60), "{w}: top band black {:?}", mid(h / 6));
+            let red = mid(h / 2);
+            assert!(red[0] > 150 && red[1] < 60, "{w}: middle band red {red:?}");
+            let gold = mid(h - 2);
+            assert!(gold[0] > 180 && gold[1] > 140 && gold[2] < 60, "{w}: bottom band gold {gold:?}");
+        }
+        assert_eq!(flag_size(16), (16, 12));
+        assert_eq!(flag_size(20), (16, 12));
+        assert_eq!(flag_size(24), (24, 18));
+        assert_eq!(flag_size(40), (32, 24));
     }
 
     #[test]

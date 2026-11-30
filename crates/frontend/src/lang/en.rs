@@ -1707,4 +1707,22 @@ strings! {
     PrefLockNote = "The lock keeps your torrent list from others at this computer. It is for privacy, not security: it encrypts nothing, and the Web UI is not locked. This page acts at once, without OK. A forgotten PIN is removed by starting Rookparcel with --reset-lock (on Windows with Ctrl held, on a Mac with Option held).";
     /// The title of the window that asks for the PIN when the box above is unticked.
     PinOffTitle = "Turn Off the Lock";
+
+    // ---- Peer countries (D82)
+
+    /// Preferences > UI Settings > Display: check box. DB-IP is a company's name: keep it.
+    /// While it is on, a free database of address ranges and their countries is downloaded from
+    /// DB-IP and each peer's address gets its country's flag.
+    PrefPeerCountries = "Show peer countries (downloads a free database from DB-IP)";
+    /// The Peers tab's right-click menu: a check item that turns the same setting on and off.
+    PeersResolveCountries = "Resolve Countries";
+    /// The attribution the database's licence asks for, shown as a link. Keep DB-IP.
+    GeoipAttribution = "IP Geolocation by DB-IP";
+    /// Logger: the database was downloaded and read. {count} is a number of address ranges.
+    LogGeoipLoaded = "Peer countries: {count} address ranges from DB-IP ({month})";
+    /// Logger: the download failed or was not such a database; {error} says why. The copy
+    /// downloaded before (if any) stays in use.
+    LogGeoipError = "Peer countries: the database could not be downloaded: {error}";
+    /// Error: what was downloaded is not a list of address ranges and countries.
+    GeoipErrNotList = "the file is not an IP to country list";
 }

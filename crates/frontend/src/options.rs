@@ -85,6 +85,9 @@ pub struct GuiOptions {
     /// switch for both.
     pub ip_filter_from_url: bool,
     pub ip_filter_url: String,
+    /// Show the country of each peer, from DB-IP's free database downloaded while this is on
+    /// (`peers.resolve_country`, off by default; D82, [`crate::geoip`]).
+    pub resolve_country: bool,
     /// Preferences > Scheduler (`sched.*`).
     pub schedule: Schedule,
     /// Preferences > General "User interface" language (`ui.language`): a code of
@@ -160,6 +163,7 @@ impl GuiOptions {
             ip_filter_path: prefs.get("ipfilter.path").unwrap_or_default().to_owned(),
             ip_filter_from_url: prefs.get_bool("ipfilter.from_url", false),
             ip_filter_url: prefs.get("ipfilter.url").unwrap_or_default().trim().to_owned(),
+            resolve_country: prefs.get_bool("peers.resolve_country", false),
             schedule: Schedule::load(prefs),
             language: prefs.get("ui.language").unwrap_or_default().trim().to_owned(),
             theme: prefs.get("ui.theme").unwrap_or_default().trim().to_owned(),
@@ -231,6 +235,7 @@ impl GuiOptions {
         prefs.set_bool("run.added_enabled", self.run_added_on);
         prefs.set_bool("run.finished_enabled", self.run_finished_on);
         prefs.set_bool("ipfilter.from_url", self.ip_filter_from_url);
+        prefs.set_bool("peers.resolve_country", self.resolve_country);
         prefs.set_bool("files.exclude", self.exclude_names);
         for (key, value) in [
             ("trackers.list", crate::tracker_list::to_stored(&self.trackers_list)),
@@ -432,6 +437,7 @@ mod tests {
             run_finished: "/usr/local/bin/done.sh --path=%F".into(),
             ip_filter_from_url: true,
             ip_filter_url: "https://lists.example/level1.gz".into(),
+            resolve_country: true,
             exclude_names: true,
             exclude_list: "*.lnk; Thumbs.db; *sample*".into(),
         };
