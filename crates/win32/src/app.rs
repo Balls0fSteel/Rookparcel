@@ -6910,8 +6910,17 @@ mod search_tests {
             let peers = fmt::count(4321);
             assert!(!shown().contains(&peers));
             let stats = SessionStats { num_peers_connected: 4321, ..SessionStats::default() };
-            with_app(|a| a.alerts.push(Alert::SessionStats(stats)));
-            on_alerts(hwnd);
+            // the session's own figures (the mock answers the window's timer) are taken behind
+            // the posted ones and may replace them in the same batch: post again until the
+            // posted figures were the last
+            for _ in 0..20 {
+                with_app(|a| a.alerts.push(Alert::SessionStats(stats)));
+                on_alerts(hwnd);
+                if with_app(|a| a.stats.num_peers_connected) == Some(4321) {
+                    break;
+                }
+            }
+            assert_eq!(with_app(|a| a.stats.num_peers_connected), Some(4321));
             assert!(shown().contains(&peers), "{}", shown());
 
             // Run Program (D67): a window started as the tests start it has none, as a remote

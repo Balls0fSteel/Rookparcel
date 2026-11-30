@@ -4,6 +4,11 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-11-30_203820_1796067500: the Win32 Statistics test flake (test only)
+
+- **The owner asked** to fix the flake logged with 1.2.87: `the_drop_down_picks_a_source_and_enter_searches_and_adds` once found the Statistics window without the posted peer count. **Cause:** `on_alerts` (`properties::take_alerts`) appends the session's popped alerts behind the ones posted to `a.alerts`; the mock session answers the window's `PostSessionStats` timer with its own `SessionStats`, which, landing in the same batch, replaced the test's figures. **Fix:** the test posts its figures again (up to 20 times) until `a.stats` holds them, then checks the window. No program change, no version bump.
+- **Checked:** the test 20 of 20 alone; the full `cargo test -p rookparcel` three times (187 passed, 2 ignored each); clippy.
+
 ## 2026-11-30_185735_1796061455: 1.2.88, the help of Start and Recheck (D83)
 
 - **The owner asked** for BACKLOG's open item: the help texts did not say that Start continues a check stopped before it finished and Recheck starts over.
