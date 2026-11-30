@@ -4660,6 +4660,30 @@ unsafe fn menu_point(target: HWND, lparam: LPARAM) -> POINT {
     }
 }
 
+/// Whether a `WM_CONTEXTMENU` for the list view `lv` is a right-click on its column header.
+/// The list view passes its header's right-click on with its own handle as the target (issue
+/// #4: the header's menu never opened; the torrent menu did when a row was selected), so a
+/// mouse point inside the header's screen rectangle decides; the keyboard's (`-1`) never does.
+fn context_on_header(
+    target: HWND,
+    lv: HWND,
+    header: HWND,
+    header_rect: Option<RECT>,
+    lparam: LPARAM,
+) -> bool {
+    if !header.is_null() && target == header {
+        return true;
+    }
+    let Some(r) = header_rect else {
+        return false;
+    };
+    if target != lv || lparam == -1 {
+        return false;
+    }
+    let (x, y) = point_from_lparam(lparam);
+    x >= r.left && x < r.right && y >= r.top && y < r.bottom
+}
+
 unsafe fn on_context_menu(hwnd: HWND, target: HWND, lparam: LPARAM) {
     unsafe {
         // locked (D69): no menu of the hidden window (`popup` refuses them all the same)
@@ -4672,8 +4696,14 @@ unsafe fn on_context_menu(hwnd: HWND, target: HWND, lparam: LPARAM) {
             return;
         };
         let p = menu_point(target, lparam);
-        if target == controls::header(lv) && !feeds {
+        let header = controls::header(lv);
+        let mut header_rect: RECT = zeroed();
+        let header_shown = IsWindowVisible(header) != 0 && GetWindowRect(header, &mut header_rect) != 0;
+        let on_header = context_on_header(target, lv, header, header_shown.then_some(header_rect), lparam);
+        if on_header && !feeds {
             column_menu(hwnd, p);
+        } else if on_header {
+            // the feeds view's header has no menu, and its items' menu is not for the header
         } else if target == lv && feeds {
             feed_item_menu(hwnd, p);
         } else if target == lv {
@@ -9652,6 +9682,28 @@ mod tests {
 
     /// The Tags column (D76): its cell the torrent's tags in order, in the header's menu as the
     /// last column, off until picked.
+    /// Issue #4: a right-click on the torrent list's header arrives with the list view as its
+    /// target; the point decides between the column menu and the torrent menu.
+    #[test]
+    fn a_right_click_on_the_header_is_the_header_s() {
+        let (lv, header, other) = (10usize as HWND, 11usize as HWND, 12usize as HWND);
+        let r = RECT { left: 100, top: 200, right: 900, bottom: 224 };
+        let at = |x: i32, y: i32| ((y as u16 as usize) << 16 | x as u16 as usize) as LPARAM;
+        assert!(context_on_header(lv, lv, header, Some(r), at(150, 210)), "list view, point on the header");
+        assert!(context_on_header(lv, lv, header, Some(r), at(100, 200)), "its top left corner");
+        assert!(!context_on_header(lv, lv, header, Some(r), at(150, 224)), "the first row, just below");
+        assert!(!context_on_header(lv, lv, header, Some(r), at(900, 210)), "right of it");
+        assert!(!context_on_header(lv, lv, header, Some(r), -1), "Shift+F10 is the torrent menu");
+        assert!(context_on_header(header, lv, header, Some(r), -1), "the header itself");
+        assert!(!context_on_header(other, lv, header, Some(r), at(150, 210)), "another window");
+        assert!(!context_on_header(lv, lv, header, None, at(150, 210)), "no header shown");
+        let left = RECT { left: -1900, top: -50, right: -1000, bottom: -26 };
+        assert!(
+            context_on_header(lv, lv, header, Some(left), at(-1500, -40)),
+            "a monitor left of the main one"
+        );
+    }
+
     #[test]
     fn the_tags_column() {
         let l = tagged_list();
