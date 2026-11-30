@@ -6,8 +6,9 @@
 //! A count that grows adds rows at the end and one that shrinks drops them there, so the
 //! Logger keeps its scroll position while lines arrive.
 //!
-//! A column can have a state icon before its text ([`Table::with_icon`]), drawn as the torrent
-//! list's Name column draws its own: the Trackers tab's status icon.
+//! A column can have an image before its text ([`Table::with_icon`], [`CellImage`]): a state
+//! icon, drawn as the torrent list's Name column draws its own (the Trackers tab's status
+//! icon), or a country's flag (the Peers tab's address, D82).
 //!
 //! The first column can be a folder tree ([`Table::with_tree`], the Files tab, D62): indents,
 //! expander arrows and folder or file icons, as the Add dialog draws its own. A folder that
@@ -21,6 +22,7 @@ use gtk::prelude::*;
 use gtk::subclass::prelude::*;
 use gtk::{gio, glib};
 use rookparcel_frontend::detail::ColumnDef;
+use rookparcel_frontend::geoip::Country;
 use rookparcel_frontend::icons::StateIcon;
 use rookparcel_frontend::lang;
 
@@ -106,8 +108,22 @@ pub type CellPaint = Rc<dyn Fn(&gtk::Widget, &gtk::Snapshot, f32, f32, usize)>;
 /// Called for a right click on a row (after it was selected): the widget and where.
 pub type ContextMenu = Rc<dyn Fn(&gtk::Widget, f64, f64)>;
 
-/// The state icon before a row's text in the icon column, if any.
-pub type CellIcon = Rc<dyn Fn(usize) -> Option<StateIcon>>;
+/// What the icon column's cell shows before its text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CellImage {
+    /// Nothing, and no room kept for it: the text starts at the cell's edge (the Peers tab
+    /// while peer countries are off).
+    Hidden,
+    /// The room of an image, empty, so the texts line up.
+    Blank,
+    /// A state icon.
+    State(StateIcon),
+    /// A country's flag (D82).
+    Flag(Country),
+}
+
+/// The image before a row's text in the icon column.
+pub type CellIcon = Rc<dyn Fn(usize) -> CellImage>;
 
 /// A row of a folder tree in the first column ([`Table::with_tree`]): its depth and
 /// `Some(expanded)` for a folder, `None` for a file; `None` for a row of a plain list.
@@ -161,8 +177,7 @@ impl Table {
         Table::with_icon(columns, text, drawn, menu, None)
     }
 
-    /// As [`new`](Table::new), with column `icon.0` showing `icon.1`'s state icon before its
-    /// text.
+    /// As [`new`](Table::new), with column `icon.0` showing `icon.1`'s image before its text.
     pub fn with_icon(
         columns: &[ColumnDef],
         text: CellText,
@@ -237,7 +252,10 @@ impl Table {
                                 tree_cell(item, &label, expand.clone()).upcast()
                             } else if iconed {
                                 let named = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-                                named.append(&crate::icons::state_image());
+                                let image = crate::icons::state_image();
+                                // an empty image keeps its room ([`CellImage::Blank`])
+                                image.set_size_request(crate::icons::STATE_PX, -1);
+                                named.append(&image);
                                 label.set_hexpand(true);
                                 named.append(&label);
                                 named.upcast()
@@ -550,9 +568,19 @@ fn draw(widget: &gtk::Widget, text: &CellText, extras: &Extras, row: usize, colu
         if let (Some(image), Some((_, icon))) =
             (named.first_child().and_downcast::<gtk::Image>(), extras.icon.as_ref())
         {
-            match icon(row) {
-                Some(state) => crate::icons::set_state(&image, state),
-                None => image.clear(),
+            let shown = icon(row);
+            let visible = shown != CellImage::Hidden;
+            if image.is_visible() != visible {
+                image.set_visible(visible);
+            }
+            match shown {
+                CellImage::Hidden | CellImage::Blank => {
+                    if image.storage_type() != gtk::ImageType::Empty {
+                        image.clear();
+                    }
+                }
+                CellImage::State(state) => crate::icons::set_state(&image, state),
+                CellImage::Flag(country) => crate::icons::set_flag(&image, country),
             }
         }
         if let Some(l) = named.last_child().and_downcast::<gtk::Label>() {

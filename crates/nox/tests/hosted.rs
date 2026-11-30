@@ -956,6 +956,11 @@ fn the_login_and_labels_come_from_the_hosts_options_and_nothing_is_written() {
     assert_eq!(m.get("fields").unwrap().get("connections_limit").unwrap().get("value"), Some(&Json::Int(99)));
     assert_eq!(t.pa(&sid, "/pa/prefs", r#"{"ui.confirm_delete":false}"#).status, 204);
     assert_eq!(t.host.value_of("ui.confirm_delete"), Some(Some("0".to_owned())));
+    // peer countries (D82): the page's Resolve Countries reaches the host, which owns the
+    // database (the Web UI downloads none of its own)
+    assert_eq!(t.pa(&sid, "/pa/prefs", r#"{"peers.resolve_country":true}"#).status, 204);
+    assert_eq!(t.host.value_of("peers.resolve_country"), Some(Some("1".to_owned())));
+    assert!(!t.dir.join("state").join(rookparcel_frontend::geoip::CACHE_FILE).exists());
     assert!(t.host.value_of("ui.close_to_tray").is_none(), "{:?}", t.host.changes());
     assert!(t.host.value_of("webui.alt_enabled").is_none(), "{:?}", t.host.changes());
     // no state file, nothing else on disk

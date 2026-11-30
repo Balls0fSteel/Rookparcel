@@ -3,7 +3,8 @@
 //! torrent. Trackers, Peers, Files and Logger are [`Table`]s; General is a grid of labels
 //! under two drawn bars; Pieces is the piece map over the list of pieces being downloaded;
 //! Speed is the 600-second graph. Files shows the torrent's folder tree (D62) or, with its
-//! Tree View button released, 2.2.1's plain list of paths.
+//! Tree View button released, 2.2.1's plain list of paths. While peer countries are on (D82),
+//! Peers draws each peer's flag before its address, as µTorrent did, over DB-IP's credit.
 //!
 //! The widgets read the data through a [`Peek`] at the application state when they draw, so
 //! only the tab on screen costs anything.
@@ -19,6 +20,7 @@ use rookparcel_frontend::detail::{
     SPEED_SAMPLES, Tab,
 };
 use rookparcel_frontend::fmt;
+use rookparcel_frontend::geoip::{self, Country};
 use rookparcel_frontend::icons::{tab_icon, tracker_icon};
 use rookparcel_frontend::lang::{self, gtk_mnemonic};
 use rookparcel_frontend::palette::DrawPalette;
@@ -26,7 +28,11 @@ use rookparcel_frontend::tr;
 
 use crate::canvas::{self, Canvas, faded, fill, frame, rgb};
 use crate::icons;
-use crate::table::{ContextMenu, Table};
+use crate::table::{CellImage, ContextMenu, Table};
+
+/// DB-IP's page, which the credit under the Peers tab links to: its free country data is
+/// CC BY 4.0, whose attribution goes where the results are shown (D82).
+pub const DBIP_URL: &str = "https://db-ip.com";
 
 /// Runs the callback on the detail data and the selected torrent's status (with whether the
 /// user paused it), unless the application state is busy.
@@ -59,6 +65,8 @@ pub struct Details {
     general: General,
     trackers: Table,
     peers: Table,
+    /// "IP Geolocation by DB-IP" under the Peers list, shown while it shows countries.
+    peers_credit: gtk::LinkButton,
     files: Table,
     /// The Files tab's quick filter box (D50) at its top right; the window wires its signals.
     pub files_filter: gtk::SearchEntry,
@@ -94,12 +102,14 @@ struct General {
 pub type ExpandFolder = Rc<dyn Fn(usize, Option<bool>) -> bool>;
 
 impl Details {
-    /// `on_switch` gets the tab the user picks; `files_menu` opens the Files tab's menu;
-    /// `expand` opens and closes the Files tab's folders (their arrows, Right and Left).
+    /// `on_switch` gets the tab the user picks; `peers_menu` and `files_menu` open the Peers
+    /// and the Files tab's menus; `expand` opens and closes the Files tab's folders (their
+    /// arrows, Right and Left).
     pub fn new(
         peek: Peek,
         tab: Tab,
         on_switch: impl Fn(Tab) + 'static,
+        peers_menu: ContextMenu,
         files_menu: ContextMenu,
         expand: ExpandFolder,
     ) -> Rc<Details> {
@@ -112,7 +122,9 @@ impl Details {
         };
         // the status icon before the tracker's URL, as the Win32 tab shows it
         let status_icon: crate::table::CellIcon = Rc::new(move |row| {
-            with(peek, |d, _| d.trackers.get(row).map(|t| tracker_icon(t.status))).flatten()
+            with(peek, |d, _| d.trackers.get(row).map(|t| CellImage::State(tracker_icon(t.status))))
+                .flatten()
+                .unwrap_or(CellImage::Blank)
         });
         let trackers = Table::with_icon(
             Tab::Trackers.columns(),
@@ -121,7 +133,19 @@ impl Details {
             None,
             Some((0, status_icon)),
         );
-        let peers = Table::new(Tab::Peers.columns(), text(Tab::Peers), None, None);
+        // the peer's flag before its address (D82)
+        let flag: crate::table::CellIcon = Rc::new(move |row| {
+            peer_image(with(peek, |d, _| d.peer_country(row)).flatten(), countries_shown())
+        });
+        let peers =
+            Table::with_icon(Tab::Peers.columns(), text(Tab::Peers), None, Some(peers_menu), Some((0, flag)));
+        let peers_credit = gtk::LinkButton::with_label(DBIP_URL, tr!(GeoipAttribution));
+        peers_credit.set_halign(gtk::Align::End);
+        peers_credit.set_margin_end(4);
+        peers_credit.set_visible(false);
+        let peers_page = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        peers_page.append(&scrolled(&peers.view));
+        peers_page.append(&peers_credit);
         // the folder tree (D62): indents, arrows and icons in the Name column
         let tree_row: crate::table::CellTree = Rc::new(move |row| {
             with(peek, |d, _| d.file_tree_row(row).map(|r| (r.depth, r.folder))).flatten()
@@ -236,7 +260,7 @@ impl Details {
             let page: gtk::Widget = match t {
                 Tab::General => general.stack.clone().upcast(),
                 Tab::Trackers => scrolled(&trackers.view).upcast(),
-                Tab::Peers => scrolled(&peers.view).upcast(),
+                Tab::Peers => peers_page.clone().upcast(),
                 Tab::Pieces => pieces_page.clone().upcast(),
                 Tab::Files => files_page.clone().upcast(),
                 Tab::Speed => speed.clone().upcast(),
@@ -267,6 +291,7 @@ impl Details {
             general,
             trackers,
             peers,
+            peers_credit,
             files,
             files_filter,
             files_tree,
@@ -436,7 +461,13 @@ impl Details {
         match self.tab() {
             Tab::General => self.general.refresh(peek),
             Tab::Trackers => self.trackers.update(rows(peek, Tab::Trackers)),
-            Tab::Peers => self.peers.update(rows(peek, Tab::Peers)),
+            Tab::Peers => {
+                self.peers.update(rows(peek, Tab::Peers));
+                let shown = countries_shown();
+                if self.peers_credit.is_visible() != shown {
+                    self.peers_credit.set_visible(shown);
+                }
+            }
             Tab::Files => self.refresh_files(),
             Tab::Pieces => {
                 let (summary, n) = with(peek, |d, st| {
@@ -875,6 +906,33 @@ fn speed_graph(w: &gtk::Widget, s: &gtk::Snapshot, width: f32, height: f32, d: &
     }
 }
 
+/// Whether the Peers tab shows countries: peer countries are on and their table is loaded
+/// (none is published while they are off, nor before the first download came).
+fn countries_shown() -> bool {
+    geoip::current().is_some()
+}
+
+/// The image before a peer's address: its flag; while countries are shown, an empty room for
+/// a peer of no known country (a web seed, a local address), so the addresses line up; and
+/// nothing at all while they are not, so the address starts at the cell's edge as before.
+pub fn peer_image(country: Option<Country>, shown: bool) -> CellImage {
+    match country {
+        Some(c) => CellImage::Flag(c),
+        None if shown => CellImage::Blank,
+        None => CellImage::Hidden,
+    }
+}
+
+/// The Peers tab's menu: Resolve Countries (`win.resolve-countries`, a check item; D82), in
+/// µTorrent's Resolve IPs spot. A check item: the action's state is the option.
+pub fn peers_menu() -> gio::Menu {
+    let menu = gio::Menu::new();
+    let countries = gio::Menu::new();
+    countries.append(Some(&gtk_mnemonic(tr!(PeersResolveCountries))), Some("win.resolve-countries"));
+    menu.append_section(None, &countries);
+    menu
+}
+
 /// The Files tab's menu, as µTorrent 2.2.1's (but for Scan for Viruses: there is no scanner to
 /// run): Open and Open Containing Folder (`win.file-open`, `win.file-open-folder`) when the
 /// files are on this machine; Prioritize by File Order (`win.file-by-order`); the Priority
@@ -1064,5 +1122,24 @@ mod tests {
         let drawn = visible_rows(1000.0, 160.0, pad, step, cols, pieces).len() * cols * 2;
         assert_eq!(drawn, 21 * 49 * 2);
         assert!(drawn * 45 < pieces * 2);
+    }
+
+    #[test]
+    fn a_peer_shows_its_flag_or_keeps_its_room() {
+        let de = Country::from_code("DE").unwrap();
+        assert_eq!(peer_image(Some(de), true), CellImage::Flag(de));
+        // a web seed or a local address: room kept while the others show flags
+        assert_eq!(peer_image(None, true), CellImage::Blank);
+        // countries off: no gap before the address
+        assert_eq!(peer_image(None, false), CellImage::Hidden);
+    }
+
+    #[test]
+    fn the_peers_menu_toggles_resolve_countries() {
+        let menu = peers_menu();
+        let section = menu.item_link(0, gio::MENU_LINK_SECTION).and_downcast::<gio::MenuModel>().unwrap();
+        assert_eq!(section.n_items(), 1);
+        let action = section.item_attribute_value(0, gio::MENU_ATTRIBUTE_ACTION, None);
+        assert_eq!(action.and_then(|v| v.get::<String>()).as_deref(), Some("win.resolve-countries"));
     }
 }

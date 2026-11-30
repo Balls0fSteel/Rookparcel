@@ -26,6 +26,7 @@ use rookparcel_core::{
 use rookparcel_frontend::auto_shutdown::{self, AutoShutdown, Mode as AutoMode, Step};
 use rookparcel_frontend::columns::Column;
 use rookparcel_frontend::detail::{self, PRIORITIES};
+use rookparcel_frontend::geoip::{Country, GeoIp};
 use rookparcel_frontend::icons::{
     PRIORITY_ICONS, UiIcon, category_icon, network_icon, tab_icon, toolbar_size, tracker_icon,
 };
@@ -378,6 +379,8 @@ mod cmd {
     pub const TAG_NEW: u16 = 163;
     pub const TAG_CLEAR: u16 = 164;
     pub const TAG_DELETE: u16 = 165;
+    /// The Peers tab's menu: Resolve Countries (D82), `peers.resolve_country`.
+    pub const RESOLVE_COUNTRIES: u16 = 166;
     /// File > Profiles' list, by `profile::menu` index (at most 256 entries).
     pub const PROFILE_BASE: u16 = 3700;
     /// The torrent menu's Label list, by `App::menu_labels` index (at most `LABEL_COUNT`).
@@ -569,6 +572,15 @@ struct App {
     /// hands the engine each new list. `None` in a remote window, whose server has its own
     /// filter; a demo's is never fetched and keeps nothing ([`ip_list_config`]).
     ip_list: Option<IpFilterList>,
+    /// Peer countries (D82): DB-IP's database while `peers.resolve_country` is on, run from the
+    /// timer. In a remote window too (the lookups are this machine's); a demo's is the built-in
+    /// table. `None` only before the window is set up.
+    geoip: Option<GeoIp>,
+    /// The Peers tab's flags at the window's DPI ([`icons::flag_images`]), and the table they
+    /// were last drawn from (its address; 0: none): the Peers list has them only while there
+    /// is a table, so the IP cells have no empty room for one otherwise ([`sync_peer_flags`]).
+    flags: HIMAGELIST,
+    flags_table: usize,
     /// A `--demo` window: its engine is a mock, and it fetches no lists from the web.
     demo: bool,
     /// Magnets added without the Add New Torrent dialog, until their files are known (D74),
@@ -997,7 +1009,15 @@ pub fn run(args: Args) -> i32 {
                 let config = ip_list_config(&opts.gui, a.demo);
                 a.ip_list = Some(IpFilterList::new(local.then(|| dir.clone()), config));
             }
+            // peer countries (D82): a remote window resolves with its own copy; a demo's table
+            // is built in and nothing is fetched or kept
+            a.geoip = Some(if a.demo {
+                GeoIp::demo(opts.gui.resolve_country)
+            } else {
+                GeoIp::of(Some(dir.clone()), &opts.gui)
+            });
         });
+        sync_peer_flags();
         for p in lang_problems {
             log_line(&p);
         }
@@ -1567,6 +1587,9 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
             scrapes: Scrapes::default(),
             trackers: None,
             ip_list: None,
+            geoip: None,
+            flags: 0,
+            flags_table: 0,
             demo: false,
             excluded: exclude::Pending::new(),
             run_program: None,
@@ -1772,6 +1795,7 @@ unsafe fn apply_dpi(hwnd: HWND, dpi: u32) {
         let states = icons::state_images(state_px);
         let net_icons = [false, true].map(|on| icons::state_icon(network_icon(on), state_px));
         let nav_images = icons::ui_images(state_px);
+        let flags = icons::flag_images(state_px);
         let Some((old, old_states, controls_list, toolbar, trackers)) = with_app(|a| {
             // Keep column widths in 96-DPI units across the change.
             sync_columns(a);
@@ -1785,6 +1809,8 @@ unsafe fn apply_dpi(hwnd: HWND, dpi: u32) {
                 std::mem::replace(&mut a.states, states).0,
                 std::mem::replace(&mut a.net_icons, net_icons),
                 std::mem::replace(&mut a.nav_images, nav_images),
+                std::mem::replace(&mut a.flags, flags),
+                (a.pages[Page::Peers.index()], a.flags_table != 0),
             );
             a.net_shown = None;
             let mut list = vec![
@@ -1828,8 +1854,12 @@ unsafe fn apply_dpi(hwnd: HWND, dpi: u32) {
         send(tabs, TCM_SETIMAGELIST, 0, nav_images);
         rebuild_columns();
         update_status_bar();
-        let (old_states, old_net, old_nav) = old_states;
-        for list in [old_states, old_nav].into_iter().filter(|&l| l != 0) {
+        let (old_states, old_net, old_nav, old_flags, (peers, flags_shown)) = old_states;
+        // the Peers tab's flags (D82) while it shows them
+        if flags_shown {
+            send(peers, LVM_SETIMAGELIST, LVSIL_SMALL as usize, flags);
+        }
+        for list in [old_states, old_nav, old_flags].into_iter().filter(|&l| l != 0) {
             ImageList_Destroy(list);
         }
         for icon in old_net.into_iter().filter(|i| !i.is_null()) {
@@ -2615,12 +2645,15 @@ fn on_timer() {
         rss_timer(a);
         tracker_list_timer(a);
         ip_list_timer(a);
+        geoip_timer(a);
         sync_web(a);
         let list = &a.list;
         let now = std::time::Instant::now();
         let step = a.auto_shutdown.check(list.ids().filter_map(|id| list.get(id)), now);
         (a.hwnd, step, a.updates.due(now))
     });
+    // a database fetched meanwhile shows its flags (D82)
+    sync_peer_flags();
     request_detail();
     if let Some((hwnd, step, check)) = step {
         if check {
@@ -4219,6 +4252,7 @@ unsafe fn close_session(hwnd: HWND, end_session: bool) {
             ImageList_Destroy(app.images.1);
             ImageList_Destroy(app.states.0);
             ImageList_Destroy(app.nav_images);
+            ImageList_Destroy(app.flags);
             for icon in [app.icon_big, app.icon_small].into_iter().chain(app.net_icons) {
                 DestroyIcon(icon);
             }
@@ -4690,9 +4724,9 @@ unsafe fn on_context_menu(hwnd: HWND, target: HWND, lparam: LPARAM) {
         if is_locked() {
             return;
         }
-        let Some((lv, files_lv, tree, feeds)) =
-            with_app(|a| (a.lv, a.pages[Page::Files.index()], a.tree, a.feed_view.is_some()))
-        else {
+        let Some((lv, files_lv, peers_lv, tree, feeds)) = with_app(|a| {
+            (a.lv, a.pages[Page::Files.index()], a.pages[Page::Peers.index()], a.tree, a.feed_view.is_some())
+        }) else {
             return;
         };
         let p = menu_point(target, lparam);
@@ -4712,7 +4746,29 @@ unsafe fn on_context_menu(hwnd: HWND, target: HWND, lparam: LPARAM) {
             tree_menu(hwnd, tree, p, lparam == -1);
         } else if target == files_lv {
             files_menu(hwnd, files_lv, p);
+        } else if target == peers_lv {
+            peers_menu(hwnd, p);
         }
+    }
+}
+
+/// The Peers tab's menu (D82): Resolve Countries, checked while peer countries are on, where
+/// µTorrent 2.2.1 had Resolve IPs. Rows selected or not: it is the view's switch.
+unsafe fn peers_menu(hwnd: HWND, p: POINT) {
+    unsafe {
+        let on = with_app(|a| a.geoip.as_ref().is_some_and(GeoIp::enabled)).unwrap_or(false);
+        let id = popup(hwnd, build_peers_menu(on), p.x, p.y);
+        if id == cmd::RESOLVE_COUNTRIES {
+            on_command(hwnd, id);
+        }
+    }
+}
+
+unsafe fn build_peers_menu(resolve_countries: bool) -> HMENU {
+    unsafe {
+        let menu = CreatePopupMenu();
+        append_flags(menu, checked(resolve_countries), cmd::RESOLVE_COUNTRIES, tr!(PeersResolveCountries));
+        menu
     }
 }
 
@@ -5202,6 +5258,11 @@ unsafe fn on_command(hwnd: HWND, id: u16) {
             }
             cmd::TRAY_TOGGLE => toggle_window(hwnd),
             cmd::FILES_TREE => set_files_tree(with_app(|a| !a.detail.files_tree()).unwrap_or(true)),
+            cmd::RESOLVE_COUNTRIES => {
+                if let Some(on) = with_app(|a| a.geoip.as_ref().is_some_and(GeoIp::enabled)) {
+                    set_resolve_country(!on);
+                }
+            }
             cmd::SELECT_ALL => {
                 // in the Files tab: its rows, only those the filter shows (D50); the actions
                 // take a folder's files once each (`Detail::file_indexes`)
@@ -5903,6 +5964,7 @@ unsafe fn show_preferences_at(hwnd: HWND, page: usize) {
                 apply_options(a, o);
                 confirm_settings(a);
             });
+            sync_peer_flags();
         }),
         reload_ip_filter: Box::new(|path: &Path| {
             with_app(|a| {
@@ -6132,6 +6194,8 @@ fn apply_options_from(a: &mut App, old: &Options, o: &Options) {
     // the list from the web follows the new fields (D75; an applied Update Now trial becomes
     // the kept copy), before the filter is loaded
     configure_ip_list(a, &o.gui);
+    // peer countries (D82); the flags follow outside the borrow, or at the next tick
+    configure_geoip(a, &o.gui);
     let dir = data_dir();
     if ip_filter_source(&o.gui, &dir) != ip_filter_source(&old.gui, &dir) {
         if o.gui.ip_filter {
@@ -6334,6 +6398,64 @@ fn ip_list_timer(a: &mut App) {
     for line in lines {
         a.detail.push_log(format!("{} {line}", now_hms()));
     }
+}
+
+/// Peer countries follow `peers.resolve_country` (D82): on, the kept database is loaded and a
+/// fetch may be due; off, the table goes. [`sync_peer_flags`] then shows or hides the flags.
+fn configure_geoip(a: &mut App, gui: &GuiOptions) {
+    if let Some(g) = a.geoip.as_mut() {
+        g.configure(gui.resolve_country);
+    }
+}
+
+/// Once a second: takes a finished download of the country database and starts one that is
+/// due (on its own thread, through the proxy the feeds use), as [`ip_list_timer`] does.
+fn geoip_timer(a: &mut App) {
+    let Some(g) = a.geoip.as_mut() else { return };
+    let (prefs, save_path) = (&a.prefs, &a.save_path);
+    let lines = g.tick(|| FetchProxy::from_settings(&Options::load(prefs, save_path).settings));
+    for line in lines {
+        a.detail.push_log(format!("{} {line}", now_hms()));
+    }
+}
+
+/// The Peers tab's flags follow the country table (D82): the flags are given to the list when
+/// a table appears and taken away when it goes (so an address has no empty room before it),
+/// and the rows are drawn again whenever the table changes. Outside any `with_app`.
+fn sync_peer_flags() {
+    let Some((lv, list, now, changed)) = with_app(|a| {
+        let now = a.geoip.as_ref().and_then(|g| g.table()).map_or(0, |t| Arc::as_ptr(t) as usize);
+        let was = std::mem::replace(&mut a.flags_table, now);
+        (a.pages[Page::Peers.index()], a.flags, now, was != now)
+    }) else {
+        return;
+    };
+    if !changed || lv.is_null() {
+        return;
+    }
+    unsafe {
+        controls::set_small_images(lv, if now != 0 { list } else { 0 });
+        InvalidateRect(lv, null(), 1);
+    }
+}
+
+/// A Peers row's image in the IP column: its country's flag (`Country::index()` in
+/// [`icons::flag_images`]), or none.
+fn peer_flag_image(country: Option<Country>) -> i32 {
+    country.map_or(I_IMAGENONE, |c| c.index() as i32)
+}
+
+/// Turns peer countries on or off from the Peers tab's menu (D82): stored, and the database
+/// and the flags follow at once.
+fn set_resolve_country(on: bool) {
+    with_app(|a| {
+        a.prefs.set_bool("peers.resolve_country", on);
+        save_prefs_now(a);
+        if let Some(g) = a.geoip.as_mut() {
+            g.configure(on);
+        }
+    });
+    sync_peer_flags();
 }
 
 fn log_ip_filter(a: &mut App, path: &Path, r: &Result<usize, String>) {
@@ -8610,6 +8732,13 @@ unsafe fn on_notify(hwnd: HWND, nm: *const NMHDR) -> LRESULT {
                     .flatten()
                     .unwrap_or(I_IMAGENONE);
                 }
+                // the peer's country flag before its address (D82), as µTorrent drew it; the
+                // list has the flags only while there is a table (`sync_peer_flags`)
+                if page == Page::Peers && di.item.mask & LVIF_IMAGE != 0 && di.item.iSubItem == 0 {
+                    let country =
+                        with_app(|a| a.detail.peer_country(di.item.iItem.max(0) as usize)).flatten();
+                    di.item.iImage = peer_flag_image(country);
+                }
                 // the tree's rows: indented by depth, with the shell's folder and file icons
                 // (D62), as Add New Torrent draws them
                 if page == Page::Files
@@ -9481,6 +9610,36 @@ mod tests {
             assert_eq!(state(menu, cmd::COPY_MAGNET), 0, "a magnet link needs only the hash");
             DestroyMenu(menu);
         }
+    }
+
+    /// The Peers tab's menu (D82): Resolve Countries alone, checked while peer countries are on.
+    #[test]
+    fn the_peers_menu_resolves_countries() {
+        unsafe {
+            for on in [false, true] {
+                let menu = build_peers_menu(on);
+                assert_eq!(GetMenuItemCount(menu), 1);
+                let state = GetMenuState(menu, cmd::RESOLVE_COUNTRIES as u32, MF_BYCOMMAND);
+                assert_eq!(state & MF_CHECKED != 0, on);
+                assert_eq!(state & MF_GRAYED, 0);
+                assert_eq!(item_text(menu, cmd::RESOLVE_COUNTRIES), tr!(PeersResolveCountries));
+                DestroyMenu(menu);
+            }
+        }
+    }
+
+    /// A peer's image in the IP column is its country's flag, by `Country::index()` (the flag
+    /// list's order); without a country, none.
+    #[test]
+    fn a_peer_shows_its_country_s_flag() {
+        use rookparcel_frontend::geoip::COUNTRIES;
+        assert_eq!(peer_flag_image(None), I_IMAGENONE);
+        for code in ["DE", "JP", "BR"] {
+            let c = Country::from_code(code).unwrap();
+            assert_eq!(peer_flag_image(Some(c)), c.index() as i32);
+        }
+        let last = Country::from_code(COUNTRIES[COUNTRIES.len() - 1].0).unwrap();
+        assert_eq!(peer_flag_image(Some(last)), COUNTRIES.len() as i32 - 1);
     }
 
     /// Copy Magnet Link's lines end as Windows text does; an export to a chosen file that

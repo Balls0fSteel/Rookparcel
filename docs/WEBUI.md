@@ -194,7 +194,14 @@ four tables' column definitions (`detail.trackers` / `peers` / `pieces` / `files
 right).
 General: `bars` (Downloaded, Availability: label, text, fill in thousandths) and `groups`
 (Transfer, General: `[label, value]` pairs). Trackers / Peers / Files: `rows` of
-`{"c":[cells],"k":[sort keys]}` (a number per numeric column, null to sort by text), Files
+`{"c":[cells],"k":[sort keys]}` (a number per numeric column, null to sort by text). Peers
+(D82): the message has `"countries"` (whether `peers.resolve_country` is on: the right-click
+menu's **Resolve Countries** check mark and the "IP Geolocation by DB-IP" line under the tab,
+linking `hello.geoip_url`), and a row with a country has `"co": [index, "DE", "Germany"]`;
+the page draws that flag before the address from `/flags-16x12.png` (`-24x18` from 1.25 dppx,
+`-32x24` from 1.75), served before login like the favicon. The qBittorrent API's
+`sync/torrentPeers` fills `country_code` (lower case) and `country`, and `app/preferences`
+reads and writes `resolve_peer_countries`. Files
 rows also with `i` (the engine's file index), `p` (progress in thousandths) and `prio`. The
 page shows them as a folder tree by default (D62; the Tree view toggle beside the filter box
 and the menu's Tree View give the plain list back, kept as `pa.filesTree` in localStorage):

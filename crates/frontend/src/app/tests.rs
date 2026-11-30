@@ -965,3 +965,43 @@ fn the_ip_filter_comes_from_the_file_or_the_kept_list() {
     let core = s.start("ip-list-remote");
     assert!(core.ip_filter_list().is_none() && core.ip_filter_status().is_empty());
 }
+
+/// Peer countries (D82), off by default. Only the off paths: switched on, a `GeoIp` publishes
+/// its table process-wide, which `geoip`'s own test drives alone (it would race this one).
+#[test]
+fn peer_countries_stay_off_until_asked_for() {
+    let mut core = Setup::new().start("geoip-off");
+    assert!(!core.resolve_countries());
+    // Preferences without the box: still off
+    let o = core.options();
+    assert!(!o.gui.resolve_country);
+    core.apply_options(&o);
+    assert!(!core.resolve_countries());
+    core.events();
+    // the menu's Resolve Countries, off again: the option is stored
+    let ev = core.set_resolve_countries(false);
+    assert!(!ev.detail, "nothing changed");
+    assert_eq!(core.prefs().get("peers.resolve_country"), Some("0"));
+    assert!(!core.gui_options().resolve_country);
+    // ticks fetch nothing while off
+    core.tick(Instant::now());
+    assert!(!core.resolve_countries());
+
+    // a remote window has its own (lookups are local), off too; a demo's as well
+    let mut s = Setup::new();
+    s.remote = Some(Remote { label: "server:1".into() });
+    assert!(!s.start("geoip-remote").resolve_countries());
+    let mut s = Setup::new();
+    s.demo = true;
+    assert!(!s.start("geoip-demo").resolve_countries());
+}
+
+#[test]
+fn a_new_country_table_is_a_change() {
+    let a = Arc::new(crate::geoip::CountryTable::demo());
+    let b = Arc::new(crate::geoip::CountryTable::demo());
+    assert!(!table_changed(None, None));
+    assert!(table_changed(None, Some(&a)) && table_changed(Some(&a), None));
+    assert!(!table_changed(Some(&a), Some(&a.clone())));
+    assert!(table_changed(Some(&a), Some(&b)), "a newer list of the same content");
+}

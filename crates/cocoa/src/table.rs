@@ -51,6 +51,10 @@ pub enum CellKind {
     Text,
     /// An image before the text (the Name column's state icon).
     IconText,
+    /// [`CellKind::IconText`] whose image takes no room while the value is a
+    /// [`CellValue::Text`] (the Peers tab's flags while peer countries are off, D82, the
+    /// default); `CellValue::IconText(None, _)` keeps the room, so the texts line up.
+    OptionalIcon,
     /// A drawn bar (`canvas::Bar`).
     Bar,
     /// A canvas of this kind (`CellValue::Drawn`), as the Pieces list's Blocks cells.
@@ -538,6 +542,9 @@ impl RPTableSource {
             }
         };
         let value = (self.ivars().hooks.cell)(id, i, crate::images::is_dark(tv));
+        if spec.kind == CellKind::OptionalIcon {
+            icon_room(&view, matches!(value, CellValue::IconText(..)));
+        }
         fill_cell(&view, value);
         Some(view)
     }
@@ -770,19 +777,23 @@ fn make_cell(spec: &ColumnSpec, mtm: MainThreadMarker) -> Retained<NSView> {
     }
     let text = text_cell(spec, mtm);
     cell.addSubview(&text);
-    let leading = if spec.kind == CellKind::IconText {
+    let leading = if matches!(spec.kind, CellKind::IconText | CellKind::OptionalIcon) {
         let image = NSImageView::new(mtm);
         auto(&image);
         cell.addSubview(&image);
+        let width = image.widthAnchor().constraintEqualToConstant(ICON_WIDTH);
+        width.setIdentifier(Some(&NSString::from_str(ICON_WIDTH_ID)));
         activate(&[
             image.leadingAnchor().constraintEqualToAnchor_constant(&cell.leadingAnchor(), 2.0),
             image.centerYAnchor().constraintEqualToAnchor(&cell.centerYAnchor()),
-            image.widthAnchor().constraintEqualToConstant(16.0),
+            width,
             image.heightAnchor().constraintEqualToConstant(16.0),
         ]);
         // SAFETY: the image view is the cell's subview and lives with it.
         unsafe { cell.setImageView(Some(&image)) };
-        image.trailingAnchor().constraintEqualToAnchor_constant(&text.leadingAnchor(), -4.0)
+        let gap = image.trailingAnchor().constraintEqualToAnchor_constant(&text.leadingAnchor(), -ICON_GAP);
+        gap.setIdentifier(Some(&NSString::from_str(ICON_GAP_ID)));
+        gap
     } else {
         cell.leadingAnchor().constraintEqualToAnchor_constant(&text.leadingAnchor(), -2.0)
     };
@@ -792,6 +803,33 @@ fn make_cell(spec: &ColumnSpec, mtm: MainThreadMarker) -> Retained<NSView> {
     // SAFETY: the text field is the cell's subview and lives with it.
     unsafe { cell.setTextField(Some(&text)) };
     Retained::into_super(cell)
+}
+
+/// An icon cell's image width and the space after it, in points.
+const ICON_WIDTH: f64 = 16.0;
+const ICON_GAP: f64 = 4.0;
+/// The identifiers of those two constraints, found again by [`icon_room`].
+const ICON_WIDTH_ID: &str = "rp.icon.width";
+const ICON_GAP_ID: &str = "rp.icon.gap";
+
+/// Gives a [`CellKind::OptionalIcon`] cell's image its room (`room`), or none: its width and the
+/// gap after it go to 0, and the text starts where a plain text cell's does.
+fn icon_room(view: &NSView, room: bool) {
+    let Some(cell) = view.downcast_ref::<NSTableCellView>() else { return };
+    // SAFETY: the cell's own subview, set in `make_cell`.
+    let Some(image) = (unsafe { cell.imageView() }) else { return };
+    // the width sits on the image view, the gap on the cell (their common superview)
+    for c in image.constraints().iter().chain(cell.constraints().iter()) {
+        let Some(id) = c.identifier() else { continue };
+        let id = id.to_string();
+        let constant = match id.as_str() {
+            ICON_WIDTH_ID => ICON_WIDTH,
+            ICON_GAP_ID => -ICON_GAP,
+            _ => continue,
+        };
+        c.setConstant(if room { constant } else { 0.0 });
+    }
+    image.setHidden(!room);
 }
 
 fn fill_cell(view: &NSView, value: CellValue) {

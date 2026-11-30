@@ -10,6 +10,8 @@
 //!   selection change).
 //! - [`find`]: Edit > Find in the Files tab goes to its filter.
 //! - [`run`] and [`state`]: the Files tab's commands (its filter, its tree toggle and menu).
+//! - [`run_peers`]: the Peers tab's (D82: Resolve Countries in its menu, the DB-IP link under
+//!   it while countries are shown).
 //!
 //! Every read of `Core` is a shared borrow ([`crate::app::peek`]) dropped before AppKit is
 //! called; changes go through `with_core` and `app::apply`.
@@ -39,6 +41,8 @@ struct Tabs {
     general: general::General,
     trackers: tables::Table,
     peers: tables::Table,
+    /// The Peers table with the DB-IP attribution under it (D82).
+    peers_page: tables::PeersPage,
     pieces: pieces::Pieces,
     files: files::Files,
     speed: Retained<RPCanvas>,
@@ -70,10 +74,13 @@ pub fn install(ui: &Ui) {
     general::register();
     pieces::register();
     speed::register();
+    let peers = tables::Table::peers(mtm);
+    let peers_page = tables::PeersPage::new(&peers, mtm);
     let t = Tabs {
         general: general::General::new(mtm),
         trackers: tables::Table::trackers(mtm),
-        peers: tables::Table::peers(mtm),
+        peers,
+        peers_page,
         pieces: pieces::Pieces::new(mtm),
         files: files::Files::new(mtm),
         speed: speed::new(mtm),
@@ -83,7 +90,7 @@ pub fn install(ui: &Ui) {
         let content: Retained<NSView> = match tab {
             Tab::General => t.general.view.clone(),
             Tab::Trackers => Retained::into_super(t.trackers.scroll.clone()),
-            Tab::Peers => Retained::into_super(t.peers.scroll.clone()),
+            Tab::Peers => t.peers_page.view.clone(),
             Tab::Pieces => t.pieces.view.clone(),
             Tab::Files => t.files.view.clone(),
             Tab::Speed => Retained::into_super(t.speed.clone()),
@@ -118,7 +125,10 @@ pub fn refresh() {
     match tab {
         Tab::General => t.general.refresh(),
         Tab::Trackers => t.trackers.refresh(),
-        Tab::Peers => t.peers.refresh(),
+        Tab::Peers => {
+            t.peers_page.show_attribution(peek(|c| c.resolve_countries()).unwrap_or(false));
+            t.peers.refresh();
+        }
         Tab::Pieces => t.pieces.refresh(),
         Tab::Files => t.files.refresh(),
         Tab::Speed => speed::refresh(&t.speed),
@@ -141,6 +151,11 @@ pub fn find() -> bool {
 /// through its field editor, a subview of the field).
 fn focus_in(window: &NSWindow, view: &NSView) -> bool {
     window.firstResponder().and_then(|r| r.downcast::<NSView>().ok()).is_some_and(|v| v.isDescendantOf(view))
+}
+
+/// The Peers tab's commands (D82): Resolve Countries, the DB-IP link.
+pub fn run_peers(cmd: Command) {
+    tables::run_peers(cmd);
 }
 
 /// The Files tab's commands (slice D).

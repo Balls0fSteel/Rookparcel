@@ -57,6 +57,7 @@ use rookparcel_core::{
     SessionStats, Settings, TorrentFlags, TorrentId, TorrentStatus,
 };
 use rookparcel_frontend::exclude::Pending;
+use rookparcel_frontend::geoip::GeoIp;
 use rookparcel_frontend::ip_filter_list::{self, IpFilterList};
 use rookparcel_frontend::options::GuiOptions;
 use rookparcel_frontend::scheduler::{Mode, Schedule, Scheduler};
@@ -93,6 +94,15 @@ const SPEED_IDLE_TICKS: u64 = 600;
 /// (a hosting window's GUI thread), so few per tick; 100k such torrents take a quarter of an
 /// hour of ticks, once (the engine saves the answer).
 const META_PER_TICK: usize = 128;
+
+/// The address the Peers tab's "IP Geolocation by DB-IP" links to while peer countries are on
+/// (D82): DB-IP's licence (CC BY 4.0) asks web pages that show its results for it.
+pub const GEOIP_ATTRIBUTION_URL: &str = "https://db-ip.com";
+
+/// Unit tests that turn peer countries on (a process-wide table, `geoip::lookup`) or compare
+/// peer rows hold this, so one test's table never shows in another's rows.
+#[cfg(test)]
+pub(crate) static GEOIP_TABLE: Mutex<()> = Mutex::new(());
 
 /// How to start the Web UI.
 #[derive(Clone, Debug)]
@@ -132,6 +142,10 @@ pub struct Config {
     /// computer too (still only with the current password). Off unless the command line says
     /// so: it is never stored and no request can set it.
     pub remote_run_program: bool,
+    /// `--mock-library` (and the tests): peer countries (D82) come from the built-in demo
+    /// table (`GeoIp::demo`, the documentation ranges the mock engine's peers use) and nothing
+    /// is ever downloaded.
+    pub geoip_demo: bool,
 }
 
 /// A desktop client that hosts the Web UI over its own engine (D40: the Windows GUI, as
@@ -209,6 +223,7 @@ impl Config {
             hosted: None,
             helper_dir: None,
             remote_run_program: false,
+            geoip_demo: false,
         }
     }
 }
@@ -733,6 +748,13 @@ pub(crate) struct Shared {
     /// a fetched list handed to the engine. `None` hosted: the host keeps its own. Its lock is
     /// taken alone or after the State lock, never before it.
     pub(crate) ip_list: Option<Mutex<IpFilterList>>,
+    /// Peer countries (D82): DB-IP's database, downloaded while `Prefs::resolve_country` is on
+    /// and published process-wide (`geoip::lookup`, which the Peers rows and the shim read),
+    /// ticked with the IP filter's list ([`Shared::geoip_tick`]). The mock engine's
+    /// ([`Config::geoip_demo`]) is the built-in demo table. `None` hosted: the host owns its
+    /// own, whose table the rows read the same way. Its lock is taken alone or after the State
+    /// lock, never before it.
+    pub(crate) geoip: Option<Mutex<GeoIp>>,
     /// Run Program (D67): the daemon's one starter of the user's programs, fed every alert by
     /// [`WebUi::on_alerts`] and pointed at `Prefs::run_commands` there, so before the first
     /// alert after a commit. `None` hosted: the host runs its own. Only the alert thread takes
@@ -969,6 +991,33 @@ impl Shared {
         }
         let now = unix_now();
         for line in log {
+            st.push_log(None, line, now);
+        }
+    }
+
+    pub(crate) fn geoip(&self) -> Option<MutexGuard<'_, GeoIp>> {
+        self.geoip.as_ref().map(|g| g.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+
+    /// Peer countries (D82) follow the preference: at start and with a commit. On, the kept
+    /// database is loaded (and published) and a download is due unless it is this month's;
+    /// off, the table is dropped and nothing is fetched. Hosted: nothing (the host's own).
+    pub(crate) fn configure_geoip(&self, p: &Prefs) {
+        if let Some(mut g) = self.geoip() {
+            g.configure(p.resolve_country);
+        }
+    }
+
+    /// With [`Shared::ip_list_tick`]: a finished download of the country database is taken and
+    /// a due one started (through the session's proxy, held while the D70 guard holds the
+    /// transfers); its lines go to the Logger and the daemon's output.
+    pub(crate) fn geoip_tick(&self, st: &mut State) {
+        let Some(mut g) = self.geoip() else { return };
+        let log = g.tick(|| FetchProxy::from_settings(&st.settings));
+        drop(g);
+        let now = unix_now();
+        for line in log {
+            println!("* {line}");
             st.push_log(None, line, now);
         }
     }
@@ -1322,6 +1371,13 @@ impl WebUi {
                     ip_filter_list::Config::default(),
                 ))),
             },
+            // geoip.bin beside webui.json, none kept without a config directory; the mock
+            // engine's the demo table; hosted, the host's own. Configured by `prefs::restore`.
+            geoip: match hosted {
+                Some(_) => None,
+                None if config.geoip_demo => Some(Mutex::new(GeoIp::demo(false))),
+                None => Some(Mutex::new(GeoIp::new(config.state_dir.clone(), false))),
+            },
             // hosted, the host starts its own programs (D67): none here
             run_program: match hosted {
                 Some(_) => None,
@@ -1356,6 +1412,8 @@ impl WebUi {
                 // the IP filter's list from an address (D75), configured by `restore`: a due
                 // fetch starts here (the kept copy is in force already)
                 shared.ip_list_tick(&mut st);
+                // peer countries (D82), configured by `restore`: a due download starts here
+                shared.geoip_tick(&mut st);
                 // the Web UI's language (Preferences > General); ROOKPARCEL_LANG over it
                 for p in rookparcel_frontend::lang::init(&st.prefs.language) {
                     st.push_log(None, p, unix_now());
@@ -1734,6 +1792,8 @@ impl WebUi {
             self.shared.trackers_tick(&mut st);
             // the IP filter's list from an address (D75)
             self.shared.ip_list_tick(&mut st);
+            // peer countries' database (D82)
+            self.shared.geoip_tick(&mut st);
             found = autoload(&mut st, &self.shared.path_policy, now);
         }
         let meta_wanted: Vec<TorrentId> = if ticked {
@@ -2422,6 +2482,8 @@ impl State {
             this: Weak::new(),
             trackers: Some(Mutex::new(TrackerList::new(None, tracker_list::Config::default()))),
             ip_list: Some(Mutex::new(IpFilterList::new(None, ip_filter_list::Config::default()))),
+            // never a download in a test
+            geoip: Some(Mutex::new(GeoIp::demo(false))),
             run_program: Some(Mutex::new(RunPrograms::new())),
             remote_run_program: false,
         }

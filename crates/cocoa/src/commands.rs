@@ -160,6 +160,12 @@ pub enum Command {
     SidebarNewTag,
     /// Delete Tag on a tag's row, after its question.
     DeleteTag,
+    // peer countries (D82): the Peers tab
+    /// The Peers tab's context menu: Resolve Countries (a check mark), the same option as
+    /// Preferences' "Show peer countries".
+    ResolveCountries,
+    /// The Peers tab's "IP Geolocation by DB-IP" link (the data's CC BY 4.0 attribution).
+    GeoipLink,
 }
 
 /// The Files tab's commands (slice D), apart from [`ALL`], whose menus they are not in.
@@ -174,7 +180,7 @@ pub const FILES: [Command; 7] = [
 ];
 
 /// Every command: those without a value, then those with one (at index 0).
-pub const ALL: [Command; 76] = [
+pub const ALL: [Command; 78] = [
     Command::About,
     Command::CheckUpdates,
     Command::Preferences,
@@ -242,6 +248,8 @@ pub const ALL: [Command; 76] = [
     Command::ClearTags,
     Command::SidebarNewTag,
     Command::DeleteTag,
+    Command::ResolveCountries,
+    Command::GeoipLink,
     Command::Profile(0),
     Command::DownLimit(0),
     Command::UpLimit(0),
@@ -359,6 +367,9 @@ impl Command {
             ClearTags => (90, 0),
             SidebarNewTag => (91, 0),
             DeleteTag => (92, 0),
+            // peer countries (D82: kinds 93-94, after wave 3's)
+            ResolveCountries => (93, 0),
+            GeoipLink => (94, 0),
         }
     }
 
@@ -460,6 +471,9 @@ impl Command {
             90 => plain(ClearTags),
             91 => plain(SidebarNewTag),
             92 => plain(DeleteTag),
+            // peer countries
+            93 => plain(ResolveCountries),
+            94 => plain(GeoipLink),
             _ => None,
         }
     }
@@ -598,8 +612,8 @@ mod tests {
             assert!(c.needs_selection(), "{c:?} acts on the selected torrents");
             assert!(!c.works_locked(), "{c:?}");
         }
-        // the rest of the free range stays unknown (88-92 are wave 3's)
-        for kind in 93..=99 {
+        // the rest of the free range stays unknown (88-92 are wave 3's, 93-94 peer countries')
+        for kind in 95..=99 {
             assert_eq!(Command::from_tag(kind << SHIFT), None, "{kind}");
         }
     }
@@ -624,6 +638,19 @@ mod tests {
         assert_eq!(Command::from_tag(Tag(1023).tag()), Some(Tag(1023)));
         for c in [NewTag, ClearTags, SidebarNewTag, DeleteTag] {
             assert_eq!(Command::from_tag(c.tag() + 1), None, "{c:?}");
+        }
+    }
+
+    #[test]
+    fn the_peer_countries_kinds_are_their_own() {
+        use Command::*;
+        for (c, kind) in [(ResolveCountries, 93), (GeoipLink, 94)] {
+            assert_eq!(c.tag() >> SHIFT, kind, "{c:?}");
+            assert_eq!(Command::from_tag(c.tag()), Some(c));
+            assert_eq!(Command::from_tag(c.tag() + 1), None, "a plain command takes no value");
+            assert!(ALL.contains(&c));
+            assert!(!c.needs_selection(), "{c:?} acts on the Peers tab, not on the torrents");
+            assert!(!c.works_locked(), "{c:?}");
         }
     }
 

@@ -37,6 +37,9 @@ use rookparcel_frontend::ui_lock::{self, Form as LockForm};
 use crate::sched_grid::SchedGrid;
 use crate::table::Table;
 
+/// UI Settings' "Show peer countries" (D82), which gets DB-IP's credit beside it.
+const RESOLVE_COUNTRY: &str = "peers.resolve_country";
+
 /// Loads a block list: the number of rules or an error.
 pub type ReloadIpFilter = Box<dyn Fn(&Path) -> Result<usize, String>>;
 /// The Trackers page's status line for its "from the web" box and address.
@@ -1338,6 +1341,12 @@ impl Builder {
             row.append(&b);
             self.browse.push((b, f.key, kind));
         }
+        if f.key == RESOLVE_COUNTRY {
+            // where the countries come from: DB-IP's data is CC BY 4.0 (D82)
+            let credit = gtk::LinkButton::with_label(crate::detail::DBIP_URL, tr!(GeoipAttribution));
+            credit.set_valign(gtk::Align::Center);
+            row.append(&credit);
+        }
         target.append(&row);
         if f.fixed {
             // what a package manages: shown, never edited
@@ -1432,5 +1441,20 @@ mod tests {
         assert!(grey(&pages, IPFILTER_ENABLE).is_none() && grey(&pages, EXCLUDE_NAMES).is_none());
         assert!(Grey::Needs(&[SCHED_ENABLE]).enabled(on(&[SCHED_ENABLE])));
         assert!(!Grey::Needs(&[SCHED_ENABLE]).enabled(on(&[])));
+    }
+
+    /// UI Settings has the peer countries' box (D82), whose key gets DB-IP's credit beside it,
+    /// and it sets the option.
+    #[test]
+    fn the_peer_countries_box_is_there_and_applies() {
+        let pages = pref_pages::pages(Features { tray: true, alternate_rows: true, ..Features::default() });
+        let f = pref_pages::fields(&pages).find(|f| f.key == RESOLVE_COUNTRY).expect("the box is on a page");
+        assert!(matches!(f.control, Control::Check { .. }));
+        let mut o = Options::load(&rookparcel_frontend::prefs::Prefs::default(), "");
+        assert!(!o.gui.resolve_country, "off by default");
+        f.apply(&mut o, "true").unwrap();
+        assert!(o.gui.resolve_country);
+        f.apply(&mut o, "false").unwrap();
+        assert!(!o.gui.resolve_country);
     }
 }

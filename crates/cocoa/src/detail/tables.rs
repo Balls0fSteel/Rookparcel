@@ -1,7 +1,9 @@
 //! The Trackers, Peers and Logger tabs, and the table under the piece map and in the Files
 //! tab: virtual tables (`table.rs`) over `Detail::rows` and `Detail::cell` with the tab's
-//! columns (`Tab::columns`). Trackers shows each tracker's status icon before its URL; the
-//! Logger is one column, scrolled to its newest line while it was at the end.
+//! columns (`Tab::columns`). Trackers shows each tracker's status icon before its URL; Peers,
+//! while peer countries are on (D82), each peer's flag before its address, and DB-IP's
+//! attribution under the table ([`PeersPage`]); the Logger is one column, scrolled to its
+//! newest line while it was at the end.
 //!
 //! A click on a Trackers or Peers column's header sorts by it (D78, `Core::toggle_sort_of`):
 //! the column's natural direction, reversed, then the engine's order (no indicator); the sort
@@ -15,18 +17,23 @@ use std::rc::Rc;
 
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
-use objc2_app_kit::{NSScrollView, NSTableViewColumnAutoresizingStyle};
+use objc2_app_kit::{
+    NSColor, NSFont, NSLayoutConstraint, NSScrollView, NSStackView, NSTableViewColumnAutoresizingStyle,
+    NSView,
+};
 use rookparcel_core::TorrentId;
 use rookparcel_frontend::detail::{ColumnDef, FileSort, Tab, file_sort_pref, sort_key};
 use rookparcel_frontend::icons::tracker_icon;
-use rookparcel_frontend::lang;
+use rookparcel_frontend::{lang, tr};
 
 use crate::app::{apply, peek, with_core};
+use crate::commands::Command;
 use crate::images;
+use crate::menu;
 use crate::table::{
     self, Align, CellKind, CellValue, ColumnSpec, Hooks, RPTableSource, RPTableView, TableKind,
 };
-use crate::ui;
+use crate::ui::{self, layout};
 
 /// One detail table and what it showed last.
 pub struct Table {
@@ -113,9 +120,28 @@ impl Table {
         Table::sortable(Tab::Trackers, specs, hooks, mtm)
     }
 
-    /// The Peers tab.
+    /// The Peers tab: while peer countries are on (D82), each address has its country's flag
+    /// before it (room left empty for an address of no country, or until the list is there);
+    /// off, the addresses start at the edge as before. Its context menu has Resolve Countries.
     pub fn peers(mtm: MainThreadMarker) -> Table {
-        Table::sortable(Tab::Peers, specs(Tab::Peers.columns()), hooks(Tab::Peers), mtm)
+        let mut specs = specs(Tab::Peers.columns());
+        specs[0].kind = CellKind::OptionalIcon;
+        let mut hooks = hooks(Tab::Peers);
+        hooks.cell = Box::new(|row, col, _dark| {
+            peek(|c| {
+                let d = c.detail();
+                let text = d.cell(Tab::Peers, row as usize, col);
+                if col == 0 && c.resolve_countries() {
+                    CellValue::IconText(d.peer_country(row as usize).map(images::flag), text)
+                } else {
+                    CellValue::Text(text)
+                }
+            })
+            .unwrap_or(CellValue::Empty)
+        });
+        hooks.menu =
+            Some(Box::new(|_rows| Some(menu::build("", &menu::peer_items(), MainThreadMarker::new()?))));
+        Table::sortable(Tab::Peers, specs, hooks, mtm)
     }
 
     /// The Logger: one column across the width, no header.
@@ -216,6 +242,87 @@ impl Table {
         }
         // the rest of what the change asks for; this tab's refresh finds nothing moved
         apply(with_core(|c| c.events()));
+    }
+}
+
+/// DB-IP's site, which the attribution links to.
+const DB_IP_URL: &str = "https://db-ip.com";
+
+/// The Peers tab's page: its table, and under it while peer countries are on the line the
+/// country data's licence (CC BY 4.0) asks for, "IP Geolocation by DB-IP", a link to DB-IP.
+pub struct PeersPage {
+    pub view: Retained<NSView>,
+    bar: Retained<NSStackView>,
+    /// The table's bottom on the page's (no line) or on the line's top.
+    to_bottom: Retained<NSLayoutConstraint>,
+    to_bar: Retained<NSLayoutConstraint>,
+}
+
+impl PeersPage {
+    pub fn new(table: &Table, mtm: MainThreadMarker) -> PeersPage {
+        let view = NSView::new(mtm);
+        let scroll = &table.scroll;
+        scroll.setTranslatesAutoresizingMaskIntoConstraints(false);
+        view.addSubview(scroll);
+        // a link: borderless, small, in the link colour, as the status bar's update notice
+        let link = ui::button(&ui::text(tr!(GeoipAttribution)), Command::GeoipLink, mtm);
+        link.setBordered(false);
+        link.setFont(Some(&NSFont::systemFontOfSize(NSFont::smallSystemFontSize())));
+        link.setContentTintColor(Some(&NSColor::linkColor()));
+        ui::tooltip(&link, DB_IP_URL);
+        let spacer = layout::spacer(mtm);
+        let bar = layout::hstack(&[&spacer, &link], mtm);
+        layout::insets(&bar, 2.0, 8.0, 2.0, 8.0);
+        view.addSubview(&bar);
+        layout::activate(&[
+            scroll.topAnchor().constraintEqualToAnchor(&view.topAnchor()),
+            scroll.leadingAnchor().constraintEqualToAnchor(&view.leadingAnchor()),
+            scroll.trailingAnchor().constraintEqualToAnchor(&view.trailingAnchor()),
+            bar.leadingAnchor().constraintEqualToAnchor(&view.leadingAnchor()),
+            bar.trailingAnchor().constraintEqualToAnchor(&view.trailingAnchor()),
+            bar.bottomAnchor().constraintEqualToAnchor(&view.bottomAnchor()),
+        ]);
+        let to_bottom = scroll.bottomAnchor().constraintEqualToAnchor(&view.bottomAnchor());
+        let to_bar = scroll.bottomAnchor().constraintEqualToAnchor(&bar.topAnchor());
+        let page = PeersPage { view, bar, to_bottom, to_bar };
+        // off by default: no line
+        page.bar.setHidden(true);
+        page.to_bottom.setActive(true);
+        page.show_attribution(peek(|c| c.resolve_countries()).unwrap_or(false));
+        page
+    }
+
+    /// Shows the attribution line under the table while peer countries are on.
+    pub fn show_attribution(&self, on: bool) {
+        if self.bar.isHidden() != on {
+            return;
+        }
+        // the one going away first: both at once would contradict each other
+        if on {
+            self.to_bottom.setActive(false);
+            self.to_bar.setActive(true);
+        } else {
+            self.to_bar.setActive(false);
+            self.to_bottom.setActive(true);
+        }
+        self.bar.setHidden(!on);
+    }
+}
+
+/// The Peers tab's commands (D82): its menu's Resolve Countries switches peer countries on or
+/// off (stored, put into effect, the tab redrawn; an open Preferences window shows it too), its
+/// link opens DB-IP's site.
+pub fn run_peers(cmd: Command) {
+    match cmd {
+        Command::ResolveCountries => {
+            apply(with_core(|c| {
+                let on = !c.resolve_countries();
+                c.set_resolve_countries(on)
+            }));
+            crate::prefs::options_changed();
+        }
+        Command::GeoipLink => crate::mac::about::open_url(DB_IP_URL),
+        _ => {}
     }
 }
 
