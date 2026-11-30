@@ -1764,8 +1764,9 @@ impl Engine {
             }
             Command::PostPieceInfo(id) => {
                 if let Some(t) = self.torrent_ref(id) {
+                    // D83: a stopped check's good pieces are shown in the piece map
                     let have = t
-                        .have_bits()
+                        .shown_have()
                         .map(HaveRef::to_bitfield)
                         .unwrap_or_else(|| Bitfield::new(t.num_pieces as usize, false));
                     let (availability, downloading) = match &t.picker {

@@ -712,7 +712,7 @@ impl Torrent {
     /// D83: the pieces the status counts: those we have, or while a stopped torrent knows only
     /// an unfinished check, the pieces it found good. Only shown: a
     /// piece is had once the check that confirms it is done.
-    fn shown_have(&self) -> Option<HaveRef<'_>> {
+    pub(crate) fn shown_have(&self) -> Option<HaveRef<'_>> {
         match self.have_bits() {
             Some(h) => Some(h),
             None if self.picker.is_none() => self.shown_check_point().map(|cp| HaveRef::Bits(&cp.have)),
@@ -1015,9 +1015,9 @@ impl Torrent {
     }
 
     /// Completed bytes per file, at piece granularity (libtorrent `file_progress` with
-    /// `piece_granularity`).
+    /// `piece_granularity`), for the Files tab: a stopped check's good pieces count (D83).
     pub fn file_progress(&self) -> Vec<u64> {
-        let (Some(ti), Some(have)) = (&self.ti, self.have_bits()) else { return Vec::new() };
+        let (Some(ti), Some(have)) = (&self.ti, self.shown_have()) else { return Vec::new() };
         let fs = ti.files();
         let mut out = vec![0u64; fs.num_files()];
         for p in (0..have.len()).filter(|&p| have.get(p)) {
@@ -1509,7 +1509,8 @@ mod tests {
     /// shape shows nothing.
     #[test]
     fn a_stopped_check_shows_its_good_pieces() {
-        let (bytes, _) = make_torrent(&[("a", 100_000)], 16 * 1024);
+        // a: bytes 0-39,999 (pieces 0-2), b: 40,000-99,999 (pieces 2-6)
+        let (bytes, _) = make_torrent(&[("a", 40_000), ("b", 60_000)], 16 * 1024);
         let ti = Arc::new(TorrentInfo::from_bytes(&bytes).unwrap());
         let mut t = Torrent::new(
             TorrentId::default(),
@@ -1520,28 +1521,33 @@ mod tests {
         );
         t.set_metadata(ti);
         assert_eq!(t.num_pieces, 7);
-        let mut cp = Checkpoint::new(7, 1);
-        for p in 0..4 {
+        let mut cp = Checkpoint::new(7, 2);
+        for p in 0..5 {
             cp.done.set(p, true);
         }
-        cp.have.set(0, true);
-        cp.have.set(1, true);
-        t.check_point = Some(Box::new(cp));
+        for p in [0, 1, 3] {
+            cp.have.set(p, true);
+        }
+        t.check_point = Some(Box::new(cp.clone()));
         let st = t.status(0, 0, (0, 0, 0, 0), Instant::now());
-        assert_eq!((st.num_pieces, st.total_done, st.total_wanted_done), (2, 32_768, 32_768));
-        assert_eq!(st.progress_ppm, ppm(32_768, 100_000));
+        assert_eq!((st.num_pieces, st.total_done, st.total_wanted_done), (3, 49_152, 49_152));
+        assert_eq!(st.progress_ppm, ppm(49_152, 100_000));
+        // the Files tab: a's pieces 0 and 1, b's piece 3 (piece 2, which failed, is shared)
+        assert_eq!(t.file_progress(), [32_768, 16_384]);
+        assert!(t.shown_have().is_some_and(|h| (0..7).all(|p| h.get(p) == cp.have.get(p))), "the piece map");
         assert!(!st.is_finished);
         assert_eq!((t.num_have(), t.total_done(), t.bytes_left()), (0, 0, 100_000), "nothing is had");
         assert_eq!(t.resume_data().pieces, None);
         // the next check, queued, starts at the pieces hashed
         t.checking = true;
         t.checked_pieces = CHECK_QUEUED;
-        assert_eq!(t.checked_pieces_done(), 4);
+        assert_eq!(t.checked_pieces_done(), 5);
         t.checking = false;
 
-        t.check_point = Some(Box::new(Checkpoint::new(6, 1)));
+        t.check_point = Some(Box::new(Checkpoint::new(6, 2)));
         let st = t.status(0, 0, (0, 0, 0, 0), Instant::now());
         assert_eq!((st.num_pieces, st.total_done, st.progress_ppm), (0, 0, 0));
+        assert!(t.file_progress().is_empty() && t.shown_have().is_none());
     }
 
     /// A stopped torrent keeps none of the running parts (PLAN.md D21: 100,000 of them): no
