@@ -599,9 +599,8 @@ pub fn run(cmd: Command) {
         SidebarNewTag | DeleteTag => crate::sidebar::run(cmd),
         // D82: the Peers tab's menu and attribution link
         ResolveCountries | GeoipLink => crate::detail::run_peers(cmd),
-        FileFilter | FileOpen | FileOpenFolder | FileByOrder | FilePriority(_) | FileRelocate | FilesTree => {
-            crate::detail::run(cmd)
-        }
+        FileFilter | FileOpen | FileOpenFolder | FileByOrder | FilePriority(_) | FileRelocate | FilesTree
+        | FilesPieceBars => crate::detail::run(cmd),
         Dialog(v) => crate::dialogs::run(v),
         FeedAdd | FeedEdit | FeedToggle | FeedUpdate | FeedDelete | FeedRss | FeedDownload => {
             crate::rss::run(cmd)

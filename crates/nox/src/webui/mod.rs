@@ -550,6 +550,8 @@ pub(crate) enum Reply {
     /// Our pieces, the availability per piece, the pieces being downloaded with their blocks.
     Pieces(Bitfield, Vec<u32>, Vec<PartialPiece>),
     Peers(Vec<PeerInfo>),
+    /// Only our pieces (`post_piece_have`), for the Files tab's piece bars (D84).
+    Have(Bitfield),
     /// The torrent's `.torrent` file (`post_torrent_file`); `None` for a magnet whose metadata
     /// is not in yet. Cached only while an export waits for it, and taken out of the cache when
     /// the last one is done (`commands::torrent_file`, N4).
@@ -563,6 +565,7 @@ pub(crate) enum ReplyKind {
     Trackers,
     Pieces,
     Peers,
+    Have,
     TorrentFile,
 }
 
@@ -1763,6 +1766,10 @@ impl WebUi {
                     st.reply(*id, ReplyKind::Pieces, r);
                     replied = true;
                 }
+                Alert::PieceHave { id, have } => {
+                    st.reply(*id, ReplyKind::Have, Reply::Have(have.clone()));
+                    replied = true;
+                }
                 Alert::PeerInfo { id, peers } => {
                     st.reply(*id, ReplyKind::Peers, Reply::Peers(peers.clone()));
                     replied = true;
@@ -1953,6 +1960,7 @@ fn logged(a: &Alert) -> bool {
             | Alert::FileProgress { .. }
             | Alert::TrackerList { .. }
             | Alert::PieceInfo { .. }
+            | Alert::PieceHave { .. }
             | Alert::WebSeeds { .. }
             | Alert::TorrentFile { .. }
             | Alert::PortmapLog { .. }

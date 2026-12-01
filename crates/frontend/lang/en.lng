@@ -1597,6 +1597,13 @@ MenuFilesTree=&Tree View
 
 # The toggle's tooltip and help text.
 FilesTreeTip=Show the files in their folders, as Add New Torrent does; off: one list of paths
+
+# A checked item of the Files tab's right-click menu: on, each file gets a bar of its
+# pieces, filled where they are downloaded.
+MenuFilesPieceBars=Show &Piece Bars
+
+# The title of that bar's column.
+ColPieceBar=Pieces
 MenuImportQbt=Import from &qBittorrent...
 MenuImportUt=Import from &µTorrent...
 

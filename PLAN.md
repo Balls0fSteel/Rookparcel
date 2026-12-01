@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Last updated: 2026-11-30_185735_1796061455
+Last updated: 2026-12-01_012954_1796084994
 
 Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D83](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
@@ -19,7 +19,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Current status
 
-- **1.2.84-1.2.88 (built 2026-11-30, not released):** checks continue where they stopped; a stopped one shows its progress, files and pieces (D83, issue #5); no placeholder row after an add; Start and Recheck help. **1.2.83 (built, not released):** peer countries with flags on every platform (D82, issue #4). **1.2.82 (built, not released):** the Windows column menu opens on a header right-click. BACKLOG "Column menu and peer countries". **1.2.79-1.2.81 (published 2026-11-25):** the Gaming page (D80); `Version=1.0` in the desktop entry; the AppImages built on Ubuntu 22.04 (glibc 2.35; D81), accepted by the AppImage catalog (#12506). **1.2.70-1.2.77:** the release review's fixes, adding without a settings flush per torrent, the storage hold (D79), the 2026-11-21 bug hunt's fixes, remote `PROTOCOL` 21.
+- **1.2.89 (built 2026-12-01, not released):** piece bars in the Files tab, off by default (D84, issue #6; remote `PROTOCOL` 22). **1.2.84-1.2.88:** checks continue where they stopped and show their progress while stopped (D83, issue #5); Start and Recheck help. **1.2.83 (built, not released):** peer countries with flags on every platform (D82, issue #4). **1.2.82 (built, not released):** the Windows column menu opens on a header right-click. BACKLOG "Column menu and peer countries". **1.2.79-1.2.81 (published 2026-11-25):** the Gaming page (D80); `Version=1.0` in the desktop entry; the AppImages built on Ubuntu 22.04 (glibc 2.35; D81), accepted by the AppImage catalog (#12506). **1.2.70-1.2.77:** the release review's fixes, adding without a settings flush per torrent, the storage hold (D79), the 2026-11-21 bug hunt's fixes, remote `PROTOCOL` 21.
 - **Settings guard (D70, 1.2.55-1.2.57):** loss paths closed, the engine's hold (fetches too), the fixture test, a stamp compared at each start with backups; 1.2.57 has the release review's fixes. Hand checks: BACKLOG "Settings guard".
 - **Native macOS GUI (D52, D61, [MACOS_GUI.md](docs/MACOS_GUI.md)):** since 1.2.19; arm64 and Retina by hand are open (BACKLOG "macOS").
 - **Renamed PaTorrent to Rookparcel** (D59, 1.2.5). Open: upgrading a real PaTorrent 1.2 install on each platform.

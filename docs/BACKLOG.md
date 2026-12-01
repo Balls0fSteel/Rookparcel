@@ -1449,6 +1449,19 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   file replaced by one of the same length and modification time is trusted, as resume data is.
 - **Owner:** answer issue #5 once released.
 
+## Files tab piece bars (D84, issue #6; built 2026-12-01, 1.2.89)
+
+- **Built:** Show Piece Bars in the Files tab's menu (Win32, GTK, Mac, Web UI), off by default;
+  `PieceHave` asked for only while on, and then only when the count of pieces moved or every 10 s.
+- **Measured** (CHANGELOG 2026-12-01_012954_1796084994): off equals 1.2.88; on costs about 5 ms/s of GTK CPU while 2,000
+  files download, about 1 ms/s otherwise, and a few KiB/s on a remote link.
+- **Open:** the Win32 GUI's CPU cost (needs the planned Windows server snapshot; this PC's runs
+  were noise); the Mac app not seen running (account `x` has no window session); GTK redraws the
+  visible bars on every Files refresh even when the pieces stood still (about 1 ms/s); the Mac and
+  Web UI rebuild the list when the bars are turned on (scroll and selection reset); no tooltip on a
+  bar (no "x of y pieces" text in the tables yet).
+- **Owner:** answer issue #6 once released.
+
 ## Validation and development environment
 
 - **macOS CI flake, `a_download_stopped_midway_resumes_with_its_names_and_pieces` (D77, seen 2026-11-17 on `fd496301`):** after the restart the leech downloaded one 16 KiB block more than it lacked (payload 34,393 against 18,009 left, none counted redundant). The figures fit one half-done piece (1 of 2 blocks restored) downloaded whole: either the check lost the restored block (a resume check that fails hashes the files and keeps no partial blocks; it stays in CheckingResumeData, so the old "rechecked" test missed it) or a block came twice live. 1.2.70 makes the test tell: it watches the Logger's "did not match" line and asserts that the bytes done after the check are not fewer than before. 120 runs under parallel load on Windows passed; wait for a recurrence on macOS CI and read its message. **Recurred 2026-11-22 on `b43500fd` (1.2.73, CI run 44959959415):** "the check kept the restored blocks: 591449 done after it, 607833 before; Logger: []": exactly one 16 KiB block lost, with no "did not match" line, so the resume check passed and still dropped a restored partial block. **Fixed in 1.2.74 (2026-11-22_005433_1795305273):** the "before" figure was one block too high. A piece whose last block was still being written at the stop was hashed after it; the late `Hashed` for the released storage set the piece in `have` but left it in `unfinished`, so the saved data had it both had and partial. A late hash now takes the piece out of `unfinished`, and loading drops partial pieces that are also had. Reproduced 19/20 with a 200 ms delay on the second block's write, 0/20 after; deterministic tests `engine/stop_hash_tests.rs`.

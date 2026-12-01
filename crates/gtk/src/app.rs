@@ -24,8 +24,8 @@ use rookparcel_core::{
 use rookparcel_frontend::auto_shutdown::{self, AutoShutdown, Mode as AutoMode, Step};
 use rookparcel_frontend::columns::Column;
 use rookparcel_frontend::detail::{
-    Detail, FILES_SORT_KEY, FILES_TREE_KEY, FileMarks, FileSort, PRIORITIES, Tab, file_sort_from_pref,
-    file_sort_pref, on_disk_path, sort_from_pref_of, sort_key,
+    Detail, FILES_PIECE_BARS_KEY, FILES_SORT_KEY, FILES_TREE_KEY, FileMarks, FileSort, PRIORITIES, Tab,
+    file_sort_from_pref, file_sort_pref, on_disk_path, sort_from_pref_of, sort_key,
 };
 use rookparcel_frontend::exclude::Pending;
 use rookparcel_frontend::export::{self, ExportTarget, Exports};
@@ -701,6 +701,34 @@ fn show_files_tree(tree: bool) {
     }
     if let Some(ui) = ui() {
         ui.details.files_view_changed(tree);
+    }
+}
+
+/// Turns the Files tab's piece bars on or off (D84, `win.files-piece-bars`); the choice is kept
+/// as [`FILES_PIECE_BARS_KEY`]. Turned on, the pieces are asked for at once.
+fn set_files_piece_bars(on: bool) {
+    let changed = with_app(|a| {
+        let changed = a.detail.set_piece_bars(on);
+        if changed {
+            a.prefs.set_bool(FILES_PIECE_BARS_KEY, on);
+        }
+        changed
+    });
+    if changed == Some(true) {
+        show_files_piece_bars(on);
+        if on {
+            request_detail();
+        }
+    }
+}
+
+/// The Files menu's check mark and the piece bars' column follow the option.
+fn show_files_piece_bars(on: bool) {
+    if let Some(a) = with_app(|a| a.window.lookup_action("files-piece-bars")).flatten() {
+        a.change_state(&on.to_variant());
+    }
+    if let Some(ui) = ui() {
+        ui.details.files_piece_bars_changed(on);
     }
 }
 
@@ -1578,6 +1606,9 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
     let files_tree = prefs.get_bool(FILES_TREE_KEY, true);
     let mut detail = Detail::default();
     detail.set_files_tree(files_tree);
+    // the Files tab's piece bars (D84), off unless turned on before
+    let files_piece_bars = prefs.get_bool(FILES_PIECE_BARS_KEY, false);
+    detail.set_piece_bars(files_piece_bars);
     // the Files tab's sort as last left (D78); its headers show it once the state is there
     detail.set_file_sort(prefs.get(FILES_SORT_KEY).and_then(file_sort_from_pref));
     let files_sort = detail.file_sort();
@@ -1683,6 +1714,8 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
     });
     // the Files tab's view as last left (D62): the toggle button and the menu's check mark
     show_files_tree(files_tree);
+    // the Files menu's Show Piece Bars check mark and the column (D84)
+    show_files_piece_bars(files_piece_bars);
     // the Peers menu's check mark (D82)
     show_resolve_countries(opts.gui.resolve_country);
     // the Files tab's sort (D78): the headers show the stored one (the model has it, so the
@@ -2567,6 +2600,11 @@ fn on_alerts() {
                     a.detail.availability = availability;
                     a.detail.partial = downloading;
                 }
+                // the Files tab's piece bars (D84); the tab on screen is redrawn after the
+                // alerts in any case
+                Alert::PieceHave { id, have } if a.detail.id == Some(id) => {
+                    a.detail.set_have(have);
+                }
                 // standby and hibernation wait for the state on disk
                 Alert::ResumeDataSaved => suspend = a.suspend_pending.take(),
                 Alert::PeerInfo { .. }
@@ -2574,6 +2612,7 @@ fn on_alerts() {
                 | Alert::FileList { .. }
                 | Alert::FileProgress { .. }
                 | Alert::PieceInfo { .. }
+                | Alert::PieceHave { .. }
                 | Alert::TorrentFile { .. } => {}
                 // the mappers' step-by-step chatter stays out of the Logger, as in the Win32 one
                 Alert::PortmapLog { .. } => {}
@@ -2715,6 +2754,11 @@ fn request_detail() {
                     t.post_file_list();
                 }
                 t.post_file_progress();
+                // only while the piece bars are on (D84)
+                let had = a.list.get(id).map(|s| s.num_pieces);
+                if a.detail.piece_bars() && a.detail.piece_have_due(had) {
+                    t.post_piece_have();
+                }
             }
             Tab::Speed | Tab::Logger => {}
         }
@@ -3067,6 +3111,14 @@ fn add_actions(window: &gtk::ApplicationWindow, list: &List) {
         set_files_tree(!tree);
     });
     window.add_action(&files_tree);
+    // the Files menu's Show Piece Bars check item (D84); its state follows
+    // `show_files_piece_bars`
+    let piece_bars = stateful_action("files-piece-bars", None, &false.to_variant());
+    piece_bars.connect_activate(|a, _| {
+        let on = a.state().and_then(|s| s.get::<bool>()).unwrap_or(false);
+        set_files_piece_bars(!on);
+    });
+    window.add_action(&piece_bars);
     // the Peers menu's Resolve Countries check item (D82); its state follows
     // `show_resolve_countries`
     let countries = stateful_action("resolve-countries", None, &false.to_variant());

@@ -538,6 +538,12 @@ impl Mock {
                     self.out.push(Alert::PieceInfo { id, have, availability, downloading });
                 }
             }
+            Command::PostPieceHave(id) => {
+                if let Some(t) = self.get(id) {
+                    let have = have_for(t);
+                    self.out.push(Alert::PieceHave { id, have });
+                }
+            }
             Command::ApplySettings(s) => {
                 self.settings = *s;
                 self.needs_auto_manage = true;

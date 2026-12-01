@@ -114,6 +114,8 @@ pub enum Command {
     /// Files: the folder tree or the plain list (D62: the check box beside the filter, Tree
     /// View in the menu).
     FilesTree,
+    /// Files: Show Piece Bars (D84), the column of each file's pieces (off by default).
+    FilesPieceBars,
     // slice C
     /// The status bar's update notice: opens the release page, the notice goes away.
     UpdateNotice,
@@ -169,7 +171,7 @@ pub enum Command {
 }
 
 /// The Files tab's commands (slice D), apart from [`ALL`], whose menus they are not in.
-pub const FILES: [Command; 7] = [
+pub const FILES: [Command; 8] = [
     Command::FileFilter,
     Command::FileOpen,
     Command::FileOpenFolder,
@@ -177,6 +179,7 @@ pub const FILES: [Command; 7] = [
     Command::FileRelocate,
     Command::FilePriority(0),
     Command::FilesTree,
+    Command::FilesPieceBars,
 ];
 
 /// Every command: those without a value, then those with one (at index 0).
@@ -370,6 +373,8 @@ impl Command {
             // peer countries (D82: kinds 93-94, after wave 3's)
             ResolveCountries => (93, 0),
             GeoipLink => (94, 0),
+            // the Files tab's piece bars (D84: kind 95, after the peer countries')
+            FilesPieceBars => (95, 0),
         }
     }
 
@@ -437,6 +442,7 @@ impl Command {
             57 => Some(FilePriority(v)),
             58 => plain(FileRelocate),
             64 => plain(FilesTree),
+            95 => plain(FilesPieceBars),
             // slice C
             100 => plain(UpdateNotice),
             101 => plain(NetworkStatus),
@@ -612,8 +618,9 @@ mod tests {
             assert!(c.needs_selection(), "{c:?} acts on the selected torrents");
             assert!(!c.works_locked(), "{c:?}");
         }
-        // the rest of the free range stays unknown (88-92 are wave 3's, 93-94 peer countries')
-        for kind in 95..=99 {
+        // the rest of the free range stays unknown (88-92 are wave 3's, 93-94 peer countries',
+        // 95 the Files tab's piece bars)
+        for kind in 96..=99 {
             assert_eq!(Command::from_tag(kind << SHIFT), None, "{kind}");
         }
     }

@@ -38,6 +38,61 @@ unsafe fn text(hdc: HDC, s: &str, rc: &RECT, flags: u32) {
     unsafe { DrawTextW(hdc, w.as_ptr(), -1, &mut r, flags) };
 }
 
+/// A Files tab row's piece bar (D84) from [`rookparcel_frontend::detail::Detail::file_piece_runs`]:
+/// the frame and empty bar of [`piece_bar`], then each run in the Downloaded bar's blue at its
+/// strength.
+pub unsafe fn file_piece_bar(hdc: HDC, rc: &RECT, runs: &[(usize, usize, f32)]) {
+    unsafe {
+        FrameRect(hdc, rc, theme::brush(Brush::Border));
+        let inner = RECT { left: rc.left + 1, top: rc.top + 1, right: rc.right - 1, bottom: rc.bottom - 1 };
+        fill(hdc, &inner, theme::draw().bar_bg);
+        for &(col, len, v) in runs {
+            let r = RECT {
+                left: inner.left + col as i32,
+                top: inner.top,
+                right: (inner.left + (col + len) as i32).min(inner.right),
+                bottom: inner.bottom,
+            };
+            fill(hdc, &r, theme::draw().blend(theme::draw().bar_blue, v));
+        }
+    }
+}
+
+#[cfg(test)]
+mod file_bar_tests {
+    use windows_sys::Win32::Graphics::Gdi::{
+        CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, GetDC, GetPixel, ReleaseDC, SelectObject,
+    };
+
+    use std::ptr::null_mut;
+
+    use super::*;
+
+    /// D84: a file's runs are filled in the Downloaded blue inside the empty bar's frame.
+    #[test]
+    fn a_files_piece_bar_fills_its_runs() {
+        unsafe {
+            let screen = GetDC(null_mut());
+            let dc = CreateCompatibleDC(screen);
+            let bmp = CreateCompatibleBitmap(screen, 40, 10);
+            ReleaseDC(null_mut(), screen);
+            let old = SelectObject(dc, bmp);
+            let rc = RECT { left: 0, top: 0, right: 22, bottom: 10 };
+            // inner width 20: columns 0-4 full, 10-14 half
+            file_piece_bar(dc, &rc, &[(0, 5, 1.0), (10, 5, 0.5)]);
+            let at = |x| GetPixel(dc, x, 5);
+            let d = theme::draw();
+            assert_eq!(at(1 + 2), rgb(d.blend(d.bar_blue, 1.0)));
+            assert_eq!(at(1 + 7), rgb(d.bar_bg));
+            assert_eq!(at(1 + 12), rgb(d.blend(d.bar_blue, 0.5)));
+            assert_eq!(at(1 + 18), rgb(d.bar_bg));
+            SelectObject(dc, old);
+            DeleteObject(bmp);
+            DeleteDC(dc);
+        }
+    }
+}
+
 /// A horizontal bar with one cell per piece: `value(i)` in 0..=1 is the fill strength.
 unsafe fn piece_bar(hdc: HDC, rc: &RECT, pieces: usize, color: u32, value: impl Fn(usize) -> f32) {
     unsafe {

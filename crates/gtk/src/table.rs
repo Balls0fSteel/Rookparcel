@@ -164,6 +164,8 @@ pub struct Table {
     bound: Rc<RefCell<Vec<Bound>>>,
     text: CellText,
     extras: Extras,
+    /// The drawn column, which has no text to sort by.
+    drawn: Option<usize>,
 }
 
 impl Table {
@@ -191,14 +193,16 @@ impl Table {
     /// As [`new`](Table::new), with the first column drawn as a folder tree while `tree` gives
     /// its rows: the name indented by its depth after an expander arrow (folders only, which
     /// `expand` gets the clicks of) and the theme's folder or file icon. The text is the name.
+    /// `drawn` is a column drawn by `paint` instead of text (the Files tab's piece bars, D84).
     pub fn with_tree(
         columns: &[ColumnDef],
         text: CellText,
+        drawn: Option<(usize, CellPaint)>,
         menu: Option<ContextMenu>,
         tree: CellTree,
         expand: Expand,
     ) -> Table {
-        Table::build(columns, text, None, menu, Extras { icon: None, tree: Some(tree) }, Some(expand))
+        Table::build(columns, text, drawn, menu, Extras { icon: None, tree: Some(tree) }, Some(expand))
     }
 
     fn build(
@@ -216,6 +220,7 @@ impl Table {
         view.set_show_column_separators(true);
         view.add_css_class("data-table");
         let bound: Rc<RefCell<Vec<Bound>>> = Rc::default();
+        let drawn_column = drawn.as_ref().map(|(c, _)| *c);
         let last = columns.len().saturating_sub(1);
         for (column, &(title, width, right)) in columns.iter().enumerate() {
             let paint = drawn.as_ref().filter(|(c, _)| *c == column).map(|(_, p)| p.clone());
@@ -318,7 +323,28 @@ impl Table {
             col.set_expand(column == last);
             view.append_column(&col);
         }
-        Table { view, model, selection, bound, text, extras }
+        Table { view, model, selection, bound, text, extras, drawn: drawn_column }
+    }
+
+    /// Shows or hides column `column`; the last column shown takes the rest of the width. A
+    /// hidden column's cells are not drawn.
+    pub fn set_column_visible(&self, column: usize, visible: bool) {
+        let columns = self.view.columns();
+        let col = |i: u32| columns.item(i).and_downcast::<gtk::ColumnViewColumn>();
+        if let Some(c) = col(column as u32) {
+            if c.is_visible() != visible {
+                c.set_visible(visible);
+            }
+        }
+        let last = (0..columns.n_items()).rev().find(|&i| col(i).is_some_and(|c| c.is_visible()));
+        for i in 0..columns.n_items() {
+            if let Some(c) = col(i) {
+                let expand = Some(i) == last;
+                if c.expands() != expand {
+                    c.set_expand(expand);
+                }
+            }
+        }
     }
 
     /// Sets the row count and redraws the cells on screen.
@@ -409,10 +435,14 @@ impl Table {
 
     /// Lets the headers sort: each column gets a sorter that only shows the arrow (the rows are
     /// the frontend's, which sorts them itself). `changed` gets the headers' sort
-    /// ([`Table::sort`]) whenever it changed: a click, or [`Table::show_sort`].
+    /// ([`Table::sort`]) whenever it changed: a click, or [`Table::show_sort`]. A drawn column
+    /// gets no sorter: it has no text to sort by.
     pub fn set_sortable(&self, changed: impl Fn(Option<(usize, bool)>) + 'static) {
         let columns = self.view.columns();
         for i in 0..columns.n_items() {
+            if self.drawn == Some(i as usize) {
+                continue;
+            }
             if let Some(col) = columns.item(i).and_downcast::<gtk::ColumnViewColumn>() {
                 col.set_sorter(Some(&gtk::CustomSorter::new(|_, _| gtk::Ordering::Equal)));
             }

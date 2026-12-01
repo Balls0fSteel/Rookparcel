@@ -61,6 +61,7 @@ pub(crate) enum Command {
     PostFileProgress(TorrentId),
     PostTrackers(TorrentId),
     PostPieceInfo(TorrentId),
+    PostPieceHave(TorrentId),
     PostTorrentFile(TorrentId),
     /// [`TorrentHandle::metadata`]: answered on the channel (not over a remote session).
     GetMetadata(TorrentId, mpsc::Sender<Option<crate::status::TorrentMetadata>>),
@@ -616,6 +617,12 @@ impl TorrentHandle {
     /// Answered by [`Alert::PieceInfo`].
     pub fn post_piece_info(&self) {
         self.session.send(Command::PostPieceInfo(self.id));
+    }
+
+    /// Answered by [`Alert::PieceHave`]: only the pieces we have, for the Files tab's piece
+    /// bars (D84), without [`Alert::PieceInfo`]'s availability and blocks.
+    pub fn post_piece_have(&self) {
+        self.session.send(Command::PostPieceHave(self.id));
     }
 
     /// The torrent as a `.torrent` file, answered by [`Alert::TorrentFile`] (libtorrent

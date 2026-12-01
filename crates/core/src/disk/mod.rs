@@ -2361,15 +2361,15 @@ fn continue_check(storage: &Storage, log: &mut Vec<String>) -> Checkpoint {
         return fresh();
     };
     let mut changed = 0;
-    for f in 0..fs.num_files() {
+    for (f, slot) in cp.stamps.iter_mut().enumerate() {
         if storage.skip_file(f) {
-            cp.stamps[f] = None;
+            *slot = None;
             continue;
         }
-        let Some(stamp) = cp.stamps[f] else { continue };
+        let Some(stamp) = *slot else { continue };
         if storage.stamp(f) != stamp {
             changed += 1;
-            cp.stamps[f] = None;
+            *slot = None;
         }
     }
     // every piece hashed must have had each of its files looked at first (and still be so)

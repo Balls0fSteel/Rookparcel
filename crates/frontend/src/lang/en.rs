@@ -1420,6 +1420,14 @@ strings! {
     /// The toggle's tooltip and help text.
     FilesTreeTip = "Show the files in their folders, as Add New Torrent does; off: one list of paths";
 
+    // ---- The Files tab's piece bars (D84)
+
+    /// A checked item of the Files tab's right-click menu: on, each file gets a bar of its
+    /// pieces, filled where they are downloaded.
+    MenuFilesPieceBars = "Show &Piece Bars";
+    /// The title of that bar's column.
+    ColPieceBar = "Pieces";
+
     // ---- File > Import: torrents from another client; {client} is qBittorrent or µTorrent
 
     MenuImportQbt = "Import from &qBittorrent...";

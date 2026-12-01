@@ -2365,7 +2365,9 @@ fn native_detail_tabs_against_the_engine() {
     });
     let (mut ws, hello) = Ws::connect(&t, &sid);
     let defs = hello.get("detail").expect("the detail column definitions");
-    assert_eq!(defs.get("files").map(|v| matches!(v, Json::Arr(v) if v.len() == 7)), Some(true));
+    // with the piece bars' column last (D84), which the page drops while they are off
+    assert_eq!(defs.get("files").map(|v| matches!(v, Json::Arr(v) if v.len() == 8)), Some(true));
+    assert_eq!(defs.get("files_bar"), Some(&Json::Int(7)));
     ws.send_text(r#"{"t":"view","columns":["name"],"window":[0,10]}"#);
     assert_eq!(s(ws.recv_json().get("t")), "rows");
 
@@ -2416,6 +2418,19 @@ fn native_detail_tabs_against_the_engine() {
     let m = ws.detail_until("files");
     let rows = detail_rows(&m);
     assert_eq!(rows[1][6], "Don't Download", "{}", m.to_json());
+    assert!(m.get("rle").is_none(), "no pieces without the bars: {}", m.to_json());
+    // Show Piece Bars (D84): the tab again, our pieces with it once the engine's reply is in
+    ws.send_text(&format!(r#"{{"t":"detail","id":"{hash}","tab":"files","bars":true}}"#));
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let m = loop {
+        let m = ws.detail_until("files");
+        if m.get("rle").is_some() {
+            break m;
+        }
+        assert!(Instant::now() < deadline, "no pieces for the bars: {}", m.to_json());
+    };
+    assert_eq!((m.get("n"), m.get("rle")), (Some(&Json::Int(4)), Some(&Json::Arr(vec![Json::Int(4)]))));
+    assert_eq!(detail_rows(&m).len(), 2);
 
     // Pieces: four pieces, none had, none downloading (no peers)
     ws.send_text(&format!(r#"{{"t":"detail","id":"{hash}","tab":"pieces"}}"#));

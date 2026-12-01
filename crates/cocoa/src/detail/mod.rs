@@ -170,7 +170,12 @@ pub fn state(cmd: Command) -> Option<(bool, Option<bool>)> {
     if !crate::commands::FILES.iter().any(|c| std::mem::discriminant(c) == std::mem::discriminant(&cmd)) {
         return None;
     }
-    // Tree View carries a check mark while the tab shows the folder tree
-    let checked = (cmd == Command::FilesTree).then(|| peek(|c| c.detail().files_tree()).unwrap_or(true));
+    // Tree View carries a check mark while the tab shows the folder tree, Show Piece Bars
+    // while the bars are on (D84)
+    let checked = match cmd {
+        Command::FilesTree => Some(peek(|c| c.detail().files_tree()).unwrap_or(true)),
+        Command::FilesPieceBars => Some(peek(|c| c.detail().piece_bars()).unwrap_or(false)),
+        _ => None,
+    };
     Some((tabs().is_some_and(|t| t.files.state(cmd)), checked))
 }
