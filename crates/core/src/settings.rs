@@ -338,7 +338,8 @@ pub struct Settings {
     pub peer_turnover_cutoff: u32,
     pub peer_turnover_interval: u32,
     /// Socket buffer sizes in bytes (`SO_RCVBUF` / `SO_SNDBUF`) of peer connections and of the
-    /// listen and UDP tracker sockets; 0 keeps the OS default.
+    /// listen and UDP tracker sockets; 0 keeps the OS default, except on the UDP socket of uTP
+    /// and the DHT, which then asks for 4 MiB both ways (`net::sys::UDP_SOCKET_BUFFER`).
     pub recv_socket_buffer_size: i32,
     pub send_socket_buffer_size: i32,
     /// Largest info dictionary accepted from peers (ut_metadata), in bytes.

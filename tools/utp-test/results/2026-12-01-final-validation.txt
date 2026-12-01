@@ -1,0 +1,26 @@
+== stock linux
+stock control 1: "rate_MBps": 25.03 "peers": {"peer-1": "uTP"} RcvbufErrors': 93
+stock final 1: "rate_MBps": 54.45 "peers": {"peer-1": "uTP"} RcvbufErrors': 15
+stock control 2: "rate_MBps": 24.04 "peers": {"peer-1": "uTP"} RcvbufErrors': 47
+stock final 2: "rate_MBps": 72.9 "peers": {"peer-1": "uTP"} RcvbufErrors': 274
+stock control 3: "rate_MBps": 25.36 "peers": {"peer-1": "uTP"} RcvbufErrors': 2
+stock final 3: "rate_MBps": 39.9 "peers": {"peer-1": "uTP"} RcvbufErrors': 82
+== windows-like
+win control 1: "rate_MBps": 6.86 "peers": {"peer-1": "uTP"} RcvbufErrors': 316
+win final 1: "rate_MBps": 50.92 "peers": {"peer-1": "uTP"}
+win control 2: "rate_MBps": 8.99 "peers": {"peer-1": "uTP"} RcvbufErrors': 181 RcvbufErrors': 20
+win final 2: "rate_MBps": 100.34 "peers": {"peer-1": "uTP"}
+win control 3: "rate_MBps": 7.27 "peers": {"peer-1": "uTP"} RcvbufErrors': 243 RcvbufErrors': 3
+win final 3: "rate_MBps": 60.89 "peers": {"peer-1": "uTP"}
+== memory, leecher limited to 2 MB/s
+rss control: 13804 KiB
+mem control: "rate_MBps": 1.94 "peers": {"peer-1": "uTP"} RcvbufErrors': 176
+rss final: 16892 KiB
+mem final: "rate_MBps": 1.95 "peers": {"peer-1": "uTP"}
+== interop, final, verbose
+qbt>rp:utp,x.verbose=1: "rate_MBps": 35.96 "peers": {"peer-1": "uTP"} RcvbufErrors': 261  |
+rp>qbt:utp,x.verbose=1: "rate_MBps": 4.39 "peers": {"peer-1": "\u03bcTP"} RcvbufErrors': 278  |
+tr>rp:utp,x.verbose=1: "rate_MBps": 19.9 "peers": {"peer-1": "uTP"}  |
+rp>tr:utp,x.verbose=1: "rate_MBps": 6.62 "peers": {"peer-1": "uTP"}  |
+rp>rp:tcp: "rate_MBps": 120.93 "peers": {"peer-1": "BT"}  |
+ALL DONE

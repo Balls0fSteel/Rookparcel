@@ -1462,6 +1462,30 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   bar (no "x of y pieces" text in the tables yet).
 - **Owner:** answer issue #6 once released.
 
+## uTP and seeding (D85, D86, issue #8; 2026-12-01, 1.2.90)
+
+- **Built (D85):** 4 MiB UDP buffers, a 4 MiB uTP window, the selective ACK capped at 252 bytes.
+  Measured on Linux servers with Windows' buffer size emulated; not yet on a Windows machine
+  (the planned Windows server snapshot), nor on macOS or FreeBSD, where the OS caps the buffer.
+- **Memory:** a uTP peer the download limit keeps from being read holds up to 4 MiB (was 1): RSS +3 MiB with one such peer, so up to about 3 MiB more per busy uTP peer under a limit. A window that grows only while the application keeps up (as TCP autotuning does) would bound it.
+- **Open, D86:** the seeding defaults (`active_seeds`, `unchoke_slots_limit`) await the owner.
+- **Loss (not changed):** under 0.1 % random loss uTP managed 1.7 MB/s on a 36 ms path
+  (qBittorrent 2.5, TCP 13): LEDBAT halves per loss and grows 3,000 bytes per round trip.
+  `utp_loss_multiplier` and `utp_gain_factor` are settings; a run with them changed is in the
+  CHANGELOG entry. A larger gain on long paths, or a loss reaction closer to CUBIC, would be our
+  own congestion control and wants care (uTP exists to yield to other traffic).
+- **Fragile under bursts:** libtorrent counts fast resends toward `utp_num_resends` (3), so a
+  packet lost twice and then its ACK lost ends the connection at the next timeout. The simulator's
+  `bursts_of_loss_both_ways_never_corrupt_the_streams` loses most connections that way at about 1 %
+  bursty loss (`UTP_STRESS_SEEDS=300`). libutp gives up after 4 consecutive timeouts instead.
+- **Peers' side:** uploads to a libtorrent peer stay at its 1 MiB per round trip and drop with its
+  64 KiB buffers (5 MB/s from Rookparcel to qBittorrent with them). Trying TCP first for outgoing
+  connections to such peers, or `prefer_tcp` mixed mode (the default is `peer_proportional`,
+  which caps TCP while uTP peers are busy), was not measured.
+- **Also:** under 0.1 % loss `utp_loss_multiplier` 80 gave 3.7 MB/s, `utp_gain_factor` 15000 4.5, both 8.6 (default 1.5, TCP 13); one run each.
+- **Owner:** answer issue #8 and libtorrent issue 9031 with the figures once released (the
+  1 MiB window and the OS's 64 KiB UDP buffers explain 9031 too).
+
 ## Validation and development environment
 
 - **macOS CI flake, `a_download_stopped_midway_resumes_with_its_names_and_pieces` (D77, seen 2026-11-17 on `fd496301`):** after the restart the leech downloaded one 16 KiB block more than it lacked (payload 34,393 against 18,009 left, none counted redundant). The figures fit one half-done piece (1 of 2 blocks restored) downloaded whole: either the check lost the restored block (a resume check that fails hashes the files and keeps no partial blocks; it stays in CheckingResumeData, so the old "rechecked" test missed it) or a block came twice live. 1.2.70 makes the test tell: it watches the Logger's "did not match" line and asserts that the bytes done after the check are not fewer than before. 120 runs under parallel load on Windows passed; wait for a recurrence on macOS CI and read its message. **Recurred 2026-11-22 on `b43500fd` (1.2.73, CI run 44959959415):** "the check kept the restored blocks: 591449 done after it, 607833 before; Logger: []": exactly one 16 KiB block lost, with no "did not match" line, so the resume check passed and still dropped a restored partial block. **Fixed in 1.2.74 (2026-11-22_005433_1795305273):** the "before" figure was one block too high. A piece whose last block was still being written at the stop was hashed after it; the late `Hashed` for the released storage set the piece in `have` but left it in `unfinished`, so the saved data had it both had and partial. A late hash now takes the piece out of `unfinished`, and loading drops partial pieces that are also had. Reproduced 19/20 with a 200 ms delay on the second block's write, 0/20 after; deterministic tests `engine/stop_hash_tests.rs`.

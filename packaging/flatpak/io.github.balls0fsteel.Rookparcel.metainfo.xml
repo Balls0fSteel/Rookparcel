@@ -70,6 +70,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.2.90" date="2026-12-01" type="stable">
+      <description>
+        <p>uTP connections are much faster on fast lines, above all on Windows: bigger UDP buffers and a bigger receive window.</p>
+      </description>
+    </release>
     <release version="1.2.89" date="2026-12-01" type="stable">
       <description>
         <p>The Files tab can show each file's pieces: Show Piece Bars in its right-click menu (off by default).</p>
