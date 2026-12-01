@@ -4,6 +4,23 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-01_112301_1796120581: Windows test VMs on Hetzner, installed from scratch (tools only)
+
+- **The owner asked** for a way to deploy Windows on Hetzner Cloud through the API without the console. A snapshot only starts in its own location, so the owner wanted a fresh install per run.
+- **`tools/hetzner-windows`** (new):
+  - The server boots the rescue system with Hetzner's Server 2025 ISO attached, and the disk becomes its own installer.
+  - The virtio drivers come from Hetzner's virtio-win ISO and go into `boot.wim`. A `winpeshl.ini` runs `pe.cmd`, which runs `setup.exe` with an answer file.
+  - `post.ps1` sets up sshd with a key, RDP and the guest tools, gives the installer partition back to C:, and Administrator logs on automatically.
+  - A scheduled task deletes the server at a deadline, using the BENCH token.
+- **Problems found:**
+  - Hetzner's ISO storage often cannot read one MiB of the English ISO, in any location: LBAs 417280–417791, inside `MpAsBase.vdm`. `wimfix.py` zero-fills those sectors and copies the blob from the German ISO, matched by SHA-1. The fault is worth reporting to Hetzner.
+  - After an ISO swap, the rescue kernel needs a CD rescan.
+  - The Windows ISO needs a UDF mount.
+  - The API calls race unless each action is awaited.
+  - Server 2025's sshd firewall rule covers only the Private profile.
+  - CX33 capacity ran out in nbg1 and hel1 at times.
+- **Validation:** the final run went from start to SSH in 23 min, including a repair and a capacity retry. The reset-to-sshd part took 8 min. It cost about one cent on a CX33. Windows Server 2025 Standard came up with C: at 76 GB and the console logged on, and the server deleted itself at its deadline. 0 servers and 0 keys were left.
+
 ## 2026-12-01_093847_1796114327: 1.2.90, uTP keeps up on fast lines (D85; issue #8; D86 proposed)
 
 - **The owner asked** to investigate issue #8 (uploads far below Tixati's) and libtorrent issue 9031 (uTP 50-65 % slower than TCP in qBittorrent 5.3), test the theories on two Hetzner servers and fix what was found. Gemini and GPT were asked for causes first; both ranked UDP buffer drops and the 1 MiB window highest.
