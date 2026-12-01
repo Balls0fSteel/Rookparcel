@@ -4,11 +4,17 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-01_170727_1796141247: the 300 MB/s TCP ceiling is DigitalOcean's, not Rookparcel's (tools only)
+
+- **The owner asked** to investigate the 300 MB/s TCP seeding cap. Every DigitalOcean run at 300-307 MB/s had one connection; the runs at 540-613 (qBittorrent) had two, one over the droplets' private network. On a Hetzner CCX23 with two network namespaces and the same 0.44 ms round trip (`tc netem`), Rookparcel seeded 670-700 MB/s a second over one connection, as qBittorrent did. The 10 Gbps entry below and BACKLOG "uTP and seeding" are corrected.
+- **Found on the way:** `lt-swarm loopback` ran over uTP; `--tcp` now turns outgoing uTP off. With 0.5 ms of delay, 8 disk reads in flight per peer gave 755 MB/s and 64 gave 960-980 (BACKLOG). A 4 GiB loopback run does not fit an 8 GB tmpfs `/tmp`.
+- **Cost:** about €0.10 (one CCX23, about 35 min); 0 servers and 0 keys left.
+
 ## 2026-12-01_163534_1796139334: uTP and TCP at 10 Gbps on DigitalOcean (measurement only)
 
 - **The owner asked** for a 10 Gbps run on DigitalOcean. Two `g-4vcpu-16gb-intel` droplets in sfo3 (the 10 Gbps sizes are only in sfo3 and nyc2), 0.44 ms apart, an 8 GiB payload; 1.2.92 seeding throughout. A scratch launcher kept the token on this PC, with a local watchdog in place of a self-delete.
 - **uTP:** 1.2.92 177-182 MB/s with no receive-buffer drops; 1.2.89 7-8 MB/s with 2,700-3,800 drops (Ubuntu's default 208 KiB buffer); qBittorrent 5 10 MB/s with 5,100 drops. Not CPU-bound: the downloader's network thread at 31 %, the seeder's at 53 %.
-- **TCP:** Rookparcel 304-307 MB/s every time, both builds; qBittorrent 540. Crossed: qBittorrent to Rookparcel 613, Rookparcel to qBittorrent 300, so the cap is in Rookparcel's seeding. Not CPU, not `max_queued_disk_bytes` or `send_buffer_watermark` (BACKLOG "uTP and seeding").
+- **TCP:** Rookparcel 304-307 MB/s every time, both builds; qBittorrent 540 and 613, over two connections (corrected in the next entry: the path's limit per connection).
 - **Cost:** about $0.25 (two droplets, about 30 min); 0 droplets left, the run's key deleted.
 
 ## 2026-12-01_160204_1796137324: 1.2.92, queued seeds start by demand (D87); uTP measured on macOS and FreeBSD

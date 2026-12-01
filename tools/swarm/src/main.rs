@@ -37,7 +37,7 @@ USAGE:
     lt-swarm scale [--torrents N] [--active FRACTION] [--seconds N]
     lt-swarm gen --out DIR [--count N] [--seed N]
     lt-swarm parse DIR
-    lt-swarm loopback [--mb N] [--piece-kib N]
+    lt-swarm loopback [--mb N] [--piece-kib N] [--tcp]
     lt-swarm load [--count N] [--peers N] [--keep DIR [--reuse]] [--idle SECONDS]
     lt-swarm interop [--clients qbittorrent,transmission,deluge] [--mb N]
                      [--encryption forced|enabled|disabled] [--version v1|hybrid|v2]
@@ -91,9 +91,13 @@ fn main() -> ExitCode {
             }
         }
         Some("loopback") => {
-            let (mut mb, mut piece) = (256usize, 256usize);
+            let (mut mb, mut piece, mut tcp) = (256usize, 256usize, false);
             let mut it = args[1..].iter();
             while let Some(a) = it.next() {
+                if a == "--tcp" {
+                    tcp = true;
+                    continue;
+                }
                 let v = it.next().and_then(|v| v.parse().ok());
                 match (a.as_str(), v) {
                     ("--mb", Some(v)) => mb = v,
@@ -101,7 +105,7 @@ fn main() -> ExitCode {
                     _ => return usage(&format!("bad option {a}")),
                 }
             }
-            engine::loopback(mb.max(1), piece.clamp(16, 16 * 1024), cpu_time)
+            engine::loopback(mb.max(1), piece.clamp(16, 16 * 1024), tcp, cpu_time)
         }
         Some("load") => {
             let mut o = engine::LoadOptions { count: 1000, peers: 0, keep: None, reuse: false, idle_secs: 0 };

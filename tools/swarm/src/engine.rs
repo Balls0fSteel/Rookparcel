@@ -62,7 +62,8 @@ pub(crate) fn wait<T>(
     None
 }
 
-pub fn loopback(mb: usize, piece_kib: usize, cpu: fn() -> Option<Duration>) -> ExitCode {
+/// `tcp`: no outgoing uTP (otherwise the downloader connects over uTP first).
+pub fn loopback(mb: usize, piece_kib: usize, tcp: bool, cpu: fn() -> Option<Duration>) -> ExitCode {
     let size = mb << 20;
     let piece = piece_kib << 10;
     let seed_dir = temp_dir("loopback-seed");
@@ -96,7 +97,8 @@ pub fn loopback(mb: usize, piece_kib: usize, cpu: fn() -> Option<Duration>) -> E
     drop(data);
 
     let start = |dir: &Path| {
-        let s = Session::start(SessionParams { settings: settings(), state_dir: None, ..Default::default() })
+        let settings = Settings { enable_outgoing_utp: !tcp, ..settings() };
+        let s = Session::start(SessionParams { settings, state_dir: None, ..Default::default() })
             .expect("session");
         let h = s.handle();
         let port = wait(&h, Duration::from_secs(5), |a| match a {
@@ -158,7 +160,8 @@ pub fn loopback(mb: usize, piece_kib: usize, cpu: fn() -> Option<Duration>) -> E
     }
     println!();
     println!(
-        "{mb} MiB over loopback in {:.2} s: {mbps:.0} MB/s ({:.1} Gbit/s); seed check {:.2} s",
+        "{mb} MiB over loopback ({}) in {:.2} s: {mbps:.0} MB/s ({:.1} Gbit/s); seed check {:.2} s",
+        if tcp { "TCP" } else { "uTP" },
         elapsed.as_secs_f64(),
         mbps * 8.0 / 1000.0,
         check_time.as_secs_f64()
