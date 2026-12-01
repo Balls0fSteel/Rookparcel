@@ -156,15 +156,19 @@ fn a_stop_keeps_the_checks_progress() {
         e.out.clear();
         e.handle(Command::PostPieceInfo(id));
         e.handle(Command::PostFileProgress(id));
-        let (mut map, mut files) = (None, None);
+        e.handle(Command::PostPieceHave(id));
+        let (mut map, mut files, mut bars) = (None, None, None);
         for a in e.out.drain(..) {
             match a {
                 Alert::PieceInfo { have, .. } => map = Some(have),
                 Alert::FileProgress { done, .. } => files = Some(done),
+                Alert::PieceHave { have, .. } => bars = Some(have),
                 _ => {}
             }
         }
         assert_eq!(map, Some(kept.have.clone()));
+        // and the Files tab's piece bars (D84)
+        assert_eq!(bars, Some(kept.have.clone()));
         let files = files.expect("file progress");
         assert_eq!(files.iter().sum::<u64>(), good as u64 * PIECE as u64, "{files:?}");
         assert!(files[0] >= 12 * PIECE as u64, "{files:?}");

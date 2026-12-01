@@ -49,8 +49,9 @@ pub const VERSION_HEADER: &str = "X-Rookparcel-Remote";
 /// with the rename to Rookparcel (D59), whose token and header names changed; 17 with
 /// `TorrentStatus::private`; 18 with the all-time totals in `SessionStats` (D65); 19 with
 /// `hold_transfers` and `NetworkStatus::Held` (D70); 20 with `Settings::append_incomplete_ext`
-/// and `Alert::FileCompleted` (D77); 21 with `TorrentStatus::check_queued`.
-pub const PROTOCOL: u32 = 21;
+/// and `Alert::FileCompleted` (D77); 21 with `TorrentStatus::check_queued`; 22 with
+/// `Command::PostPieceHave` and `Alert::PieceHave` (D84).
+pub const PROTOCOL: u32 = 22;
 /// The largest frame either side accepts (a status update of 100,000 torrents is about
 /// 60 MB).
 pub const MAX_FRAME: usize = 256 << 20;

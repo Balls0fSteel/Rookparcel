@@ -1779,6 +1779,15 @@ impl Engine {
                     self.alert(Alert::PieceInfo { id, have, availability, downloading });
                 }
             }
+            Command::PostPieceHave(id) => {
+                if let Some(t) = self.torrent_ref(id) {
+                    let have = t
+                        .shown_have()
+                        .map(HaveRef::to_bitfield)
+                        .unwrap_or_else(|| Bitfield::new(t.num_pieces as usize, false));
+                    self.alert(Alert::PieceHave { id, have });
+                }
+            }
             Command::GetMetadata(id, tx) => {
                 // a stopped torrent's info dictionary is read for the call and not kept
                 let ti = match self.torrent_ref(id) {

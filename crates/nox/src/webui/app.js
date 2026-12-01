@@ -149,6 +149,13 @@
   let pendingCur = -1; // a focus moved outside the window, applied when its row arrives
   let detailTab = store.get("pa.tab", "general");
   let detailId = null;
+  // the Files tab's Show Piece Bars (D84), off by default, kept per browser: the server sends
+  // our pieces with the files only while it is on (`bars` in the subscription)
+  let filesBars = store.get("pa.filesPieceBars", false) === true;
+  /// Subscribes to the focused torrent's tab (`detailId` null: none).
+  function sendDetail() {
+    send({ t: "detail", id: detailId, tab: detailTab, bars: detailTab === "files" && filesBars });
+  }
   let labels = [];
   let labelCounts = new Map(); // label ("" for none) to its torrent count
   let tags = []; // the known tags (D76), in the server's order
@@ -522,7 +529,7 @@
     else sendView();
     // a fresh socket: the server sends the tab whole again, into a fresh view
     clearDetail();
-    if (detailId) send({ t: "detail", id: detailId, tab: detailTab });
+    if (detailId) sendDetail();
   }
 
   /// The view subscription for what the list shows right now. `window` follows the scroll
@@ -803,7 +810,7 @@
     if (id === detailId) return;
     detailId = id;
     clearDetail();
-    send({ t: "detail", id, tab: detailTab });
+    sendDetail();
   }
   function rowOf(target) {
     const el = target.closest(".row");
@@ -1968,6 +1975,19 @@
       tabBody.appendChild(detailView.el);
     }
     detailView.update(m);
+    detailView.last = m;
+  }
+  /// Show Piece Bars (D84): the Files tab is built again at once with or without the bars'
+  /// column from its last rows, and subscribed again so the server starts or stops sending
+  /// our pieces.
+  function setFilesBars(on) {
+    filesBars = on;
+    store.set("pa.filesPieceBars", on);
+    if (detailTab !== "files") return;
+    const last = detailView && detailView.tab === "files" ? detailView.last : null;
+    clearDetail();
+    if (last) onDetail(last);
+    if (detailId) sendDetail();
   }
   function buildTab(tab, id) {
     switch (tab) {
@@ -2056,7 +2076,13 @@
   // `blocksCol` is a column drawn from the row's block letters (the Pieces list) instead of text.
   // Files is the folder tree by default (D62), built here from the rows' paths on each update.
   function tableView(tab, id, blocksCol = -1) {
-    const cols = (hello && hello.detail && hello.detail[tab]) || [];
+    const allCols = (hello && hello.detail && hello.detail[tab]) || [];
+    // Files: the piece bars' column (D84, `files_bar`) only while Show Piece Bars is on
+    const barAt = tab === "files" && hello && hello.detail ? hello.detail.files_bar : undefined;
+    const hasBarCol = typeof barAt === "number" && barAt < allCols.length;
+    const cols = hasBarCol && !filesBars ? allCols.filter((_, i) => i !== barAt) : allCols;
+    const barCol = hasBarCol && filesBars ? barAt : -1;
+    let have = null; // our pieces for the bars, from the last message that carried them
     const keyOf = tab === "files" ? (r) => String(r.i) : (r) => r.c[0];
     const el = document.createElement("table");
     el.className = "dt";
@@ -2417,6 +2443,10 @@
             if (j === 0) td.title = text;
           }
         });
+        // a file's pieces after its cells (they are not one of them); a folder draws none
+        if (barCol >= 0 && tr.children[barCol]) {
+          drawFileBar(tr.children[barCol], treeMode ? (r.dir ? null : r.row) : r, have, cols[barCol].width);
+        }
         if (!treeMode) {
           const path = (r.c[0] || "").toLowerCase();
           tr.hidden = !words.every((w) => path.includes(w));
@@ -2445,6 +2475,7 @@
       const th = ev.target.closest("th");
       if (!th) return;
       const i = Number(th.dataset.i);
+      if (i === barCol) return; // the piece bars do not sort
       const [si, desc] = tabSort[tab];
       tabSort[tab] = si === i ? [i, !desc] : [i, false];
       markSort();
@@ -2496,6 +2527,7 @@
             ...PRIORITIES.map(([key, p]) => ({ label: T(key), dis: !idx.length, run: prio(p) })),
             "-",
             { label: T("MenuFilesTree"), hint: T("FilesTreeTip"), chk: filesTree, run: () => setTree(!filesTree) },
+            { label: T("MenuFilesPieceBars"), chk: filesBars, run: () => setFilesBars(!filesBars) },
           ],
           ev.clientX,
           ev.clientY
@@ -2536,6 +2568,7 @@
       update(m) {
         rows = m.rows || [];
         if (peers) showCountries(!!m.countries);
+        if (barCol >= 0 && Array.isArray(m.rle)) have = haveRuns(m.n, m.rle);
         render();
       },
     };
@@ -2580,6 +2613,93 @@
     }
     bar.style.backgroundImage = stops.length ? `linear-gradient(to right, ${stops.join(", ")})` : "";
     td.title = T("WebBlocksDone", { done: letters.split("f").length - 1, count: n });
+  }
+
+  // The Files tab's piece bars (D84): our pieces from the server's run lengths (missing
+  // first) as the have-runs' starts, ends and the count before each, so any range's share is
+  // a binary search; `seq` tells a row's bar its pieces changed.
+  let haveSeq = 0;
+  function haveRuns(n, rle) {
+    const starts = [];
+    const ends = [];
+    const before = [];
+    let at = 0;
+    let count = 0;
+    let v = false;
+    for (const len of rle) {
+      if (v && len > 0) {
+        starts.push(at);
+        ends.push(at + len);
+        before.push(count);
+        count += len;
+      }
+      at += len;
+      v = !v;
+    }
+    return { n: n || 0, starts, ends, before, seq: ++haveSeq };
+  }
+  /// How many of the pieces before `p` we have.
+  function haveBefore(h, p) {
+    let lo = 0;
+    let hi = h.starts.length; // the first run starting at or after p
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (h.starts[mid] < p) lo = mid + 1;
+      else hi = mid;
+    }
+    if (lo === 0) return 0;
+    const i = lo - 1;
+    return h.before[i] + Math.min(p, h.ends[i]) - h.starts[i];
+  }
+  /// One file's pieces as a bar (`row` null: none, as for a folder), at most a stop per pixel
+  /// of the column: blue had, grey missing, a column of several pieces shaded by the share we
+  /// have (as the Pieces tab's bar). The row's keys hold its piece count [4] and first [5].
+  function drawFileBar(td, row, h, width) {
+    const k = row && row.k;
+    const first = k ? k[5] : null;
+    const end = k && h && typeof first === "number" ? Math.min(first + (k[4] || 0), h.n) : 0;
+    const sig = end > first ? `${h.seq}:${first}:${end}` : "";
+    if (td.dataset.sig === sig) return;
+    td.dataset.sig = sig;
+    let bar = td.firstChild;
+    if (!sig) {
+      if (bar) bar.remove();
+      return;
+    }
+    if (!bar) {
+      bar = document.createElement("i");
+      bar.className = "blk";
+      td.appendChild(bar);
+    }
+    const len = end - first;
+    const cols = Math.max(1, Math.min(len, Math.floor(width) || 100));
+    const stops = [];
+    let runColor = null;
+    let runFrom = 0;
+    const close = (x) => {
+      if (runColor !== null) stops.push(`${runColor} ${((runFrom * 100) / cols).toFixed(2)}% ${((x * 100) / cols).toFixed(2)}%`);
+    };
+    // cols <= len: every column spans at least one piece
+    let p0 = first;
+    let prev = haveBefore(h, p0);
+    for (let x = 0; x < cols; x++) {
+      const p1 = first + Math.floor(((x + 1) * len) / cols);
+      const at = haveBefore(h, p1);
+      const share = (at - prev) / (p1 - p0);
+      prev = at;
+      p0 = p1;
+      let color;
+      if (share <= 0) color = "var(--bar-bg)";
+      else if (share >= 1) color = "var(--bar-dl)";
+      else color = `color-mix(in srgb, var(--bar-dl) ${Math.round(5 + 15 * share) * 5}%, var(--bar-bg))`;
+      if (color !== runColor) {
+        close(x);
+        runColor = color;
+        runFrom = x;
+      }
+    }
+    close(cols);
+    bar.style.backgroundImage = stops.length ? `linear-gradient(to right, ${stops.join(", ")})` : "";
   }
 
   // Pieces: one bar for the bitfield (blue = have, grey = missing, orange = being
@@ -2835,7 +2955,7 @@
     store.set("pa.tab", detailTab);
     for (const t of $("tabs").children) t.classList.toggle("on", t === b);
     clearDetail();
-    if (detailId) send({ t: "detail", id: detailId, tab: detailTab });
+    if (detailId) sendDetail();
   });
   for (const t of $("tabs").children) t.classList.toggle("on", t.dataset.tab === detailTab);
 

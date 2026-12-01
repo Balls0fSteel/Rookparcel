@@ -672,6 +672,20 @@ mod tests {
         walk(&tag_items(&["tv".into()]));
         walk(&sidebar_tag_items());
         walk(&peer_items());
+        walk(&crate::detail::files::menu_items(true));
+    }
+
+    #[test]
+    fn the_files_menu_ends_with_its_views() {
+        for local in [true, false] {
+            let items = crate::detail::files::menu_items(local);
+            let c = cmds(&items);
+            // D62's Tree View, then D84's Show Piece Bars
+            assert_eq!(c[c.len() - 2..], [Command::FilesTree, Command::FilesPieceBars], "{local}");
+            let Some(Item::Cmd { title, key, .. }) = items.last() else { panic!() };
+            assert_eq!(title, &text(tr!(MenuFilesPieceBars)));
+            assert!(!title.contains('&') && key.is_none());
+        }
     }
 
     #[test]

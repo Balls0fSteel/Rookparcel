@@ -16,8 +16,8 @@ use gtk::prelude::*;
 use gtk::{gio, glib};
 use rookparcel_core::TorrentStatus;
 use rookparcel_frontend::detail::{
-    self, BlockKind, Detail, FileSort, PIECE_BLOCKS_COLUMN, PIECE_COLUMNS, PRIORITIES, PieceShade,
-    SPEED_SAMPLES, Tab,
+    self, BlockKind, Detail, FILE_COLUMNS_WITH_BARS, FILE_PIECE_BAR_COLUMN, FileSort, PIECE_BLOCKS_COLUMN,
+    PIECE_COLUMNS, PRIORITIES, PieceShade, SPEED_SAMPLES, Tab,
 };
 use rookparcel_frontend::fmt;
 use rookparcel_frontend::geoip::{self, Country};
@@ -156,8 +156,34 @@ impl Details {
                 expand(row, None);
             })
         };
-        let files =
-            Table::with_tree(Tab::Files.columns(), text(Tab::Files), Some(files_menu), tree_row, arrow);
+        // each file's pieces in the last column while Show Piece Bars is on (D84); the column is
+        // hidden while it is off, so its cells are not drawn
+        let piece_bars: crate::table::CellPaint = Rc::new(move |w, s, width, height, row| {
+            with(peek, |d, _| {
+                if !d.piece_bars() {
+                    return;
+                }
+                let rect = (1.0, 2.0, width - 2.0, height - 4.0);
+                let inner = (rect.2 - 2.0).max(0.0) as usize;
+                if inner == 0 || rect.3 <= 2.0 {
+                    return;
+                }
+                // none for a folder row
+                if let Some(runs) = d.file_piece_runs(row, inner) {
+                    let pal = DrawPalette::for_dark(icons::dark());
+                    canvas::piece_runs_bar(w, s, rect, &runs, pal, pal.bar_blue);
+                }
+            });
+        });
+        let files = Table::with_tree(
+            &FILE_COLUMNS_WITH_BARS,
+            text(Tab::Files),
+            Some((FILE_PIECE_BAR_COLUMN, piece_bars)),
+            Some(files_menu),
+            tree_row,
+            arrow,
+        );
+        files.set_column_visible(FILE_PIECE_BAR_COLUMN, false);
         files.view.add_controller(folder_keys(peek, &files, expand));
         let logger = Table::new(Tab::Logger.columns(), text(Tab::Logger), None, None);
         logger.view.set_show_column_separators(false);
@@ -350,6 +376,14 @@ impl Details {
         let n = rows(self.peek, Tab::Files);
         self.files.replace_all(n);
         self.refresh_files();
+    }
+
+    /// The Files tab's piece bars (D84) turned on or off: their column shows or hides.
+    pub fn files_piece_bars_changed(&self, on: bool) {
+        self.files.set_column_visible(FILE_PIECE_BAR_COLUMN, on);
+        if on {
+            self.refresh_files();
+        }
     }
 
     /// Presses the toggle button for the tree (or releases it for the plain list).
@@ -937,7 +971,8 @@ pub fn peers_menu() -> gio::Menu {
 /// run): Open and Open Containing Folder (`win.file-open`, `win.file-open-folder`) when the
 /// files are on this machine; Prioritize by File Order (`win.file-by-order`); the Priority
 /// submenu and Don't Download (`win.file-prio-N`, N into [`PRIORITIES`]); Relocate
-/// (`win.file-relocate`) when local; then Tree View (`win.files-tree`, D62).
+/// (`win.file-relocate`) when local; then Tree View (`win.files-tree`, D62) and Show Piece Bars
+/// (`win.files-piece-bars`, D84).
 pub fn files_menu(local: bool) -> gio::Menu {
     let menu = gio::Menu::new();
     let item = |section: &gio::Menu, text: &str, action: &str| {
@@ -966,9 +1001,11 @@ pub fn files_menu(local: bool) -> gio::Menu {
         item(&relocate, tr!(MenuRelocate), "win.file-relocate");
         menu.append_section(None, &relocate);
     }
-    // a check item: the action's state is whether the tab shows the folder tree (D62)
+    // check items: the actions' states are whether the tab shows the folder tree (D62) and the
+    // piece bars (D84)
     let view = gio::Menu::new();
     item(&view, tr!(MenuFilesTree), "win.files-tree");
+    item(&view, tr!(MenuFilesPieceBars), "win.files-piece-bars");
     menu.append_section(None, &view);
     menu
 }

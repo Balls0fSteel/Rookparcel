@@ -746,6 +746,43 @@ fn node_named(core: &Core, name: &str) -> usize {
     panic!("no node {name}")
 }
 
+/// D84: the Files tab asks for the pieces only while its piece bars are on; the switch is kept.
+#[test]
+fn piece_bars_ask_for_pieces_only_while_on() {
+    let mut core = Setup::new().start("piece-bars");
+    let save = temp("piece-bars-save");
+    let files: [(&[&str], u64); 2] = [(&["a.bin"], 1000), (&["b.bin"], 3000)];
+    let AddStep::Dialog(r) = core.add_file(multi_torrent("Bars", &files)) else { panic!("no dialog") };
+    core.finish_add(r, Some(AddChoice { save_path: save.to_string_lossy().into_owned(), ..choice() }));
+    pump(&mut core, "the torrent", |c| c.list().len() == 1);
+    let id = core.list().ids().next().unwrap();
+    // the Files tab first: General would ask for the pieces at the selection
+    core.show_tab(Tab::Files);
+    core.select(&[id]);
+    // off: the files and their progress, never the pieces
+    for _ in 0..3 {
+        core.tick(Instant::now());
+        pump(&mut core, "the files", |c| {
+            c.detail().file_tree().is_some() && !c.detail().file_done().is_empty()
+        });
+    }
+    assert!(!core.detail().piece_bars());
+    assert!(core.detail().have.is_none(), "no pieces asked for");
+
+    // on: asked for at once, and kept
+    assert!(core.set_piece_bars(true));
+    assert!(!core.set_piece_bars(true));
+    pump(&mut core, "the pieces", |c| c.detail().have.is_some());
+    assert_eq!(core.detail().file_piece_runs(1, 4).map(|r| r.len() <= 4), Some(true));
+    assert_eq!(core.prefs.get(crate::detail::FILES_PIECE_BARS_KEY), Some("1"));
+
+    // a start with the preference on has them on
+    let mut s = Setup::new();
+    s.prefs.set_bool(crate::detail::FILES_PIECE_BARS_KEY, true);
+    assert!(s.start("piece-bars-again").detail().piece_bars());
+    let _ = std::fs::remove_dir_all(save);
+}
+
 #[test]
 fn the_files_tree_acts_on_nodes() {
     use rookparcel_core::DownloadPriority;

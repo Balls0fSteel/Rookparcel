@@ -819,6 +819,7 @@ pub(crate) fn encode_command(c: &Command, e: &mut Enc) -> bool {
         Command::PostFileProgress(id) => message!(e, "post_file_progress", id),
         Command::PostTrackers(id) => message!(e, "post_trackers", id),
         Command::PostPieceInfo(id) => message!(e, "post_piece_info", id),
+        Command::PostPieceHave(id) => message!(e, "post_piece_have", id),
         Command::PostTorrentFile(id) => message!(e, "post_torrent_file", id),
         Command::ApplySettings(s) => message!(e, "apply_settings", **s),
         Command::PauseSession => message!(e, "pause_session"),
@@ -877,6 +878,7 @@ pub(crate) fn decode_command(frame: &[u8]) -> Option<Command> {
             "post_file_progress" => Command::PostFileProgress(f.next()?),
             "post_trackers" => Command::PostTrackers(f.next()?),
             "post_piece_info" => Command::PostPieceInfo(f.next()?),
+            "post_piece_have" => Command::PostPieceHave(f.next()?),
             "post_torrent_file" => Command::PostTorrentFile(f.next()?),
             "apply_settings" => Command::ApplySettings(Box::new(f.next()?)),
             "pause_session" => Command::PauseSession,
@@ -959,6 +961,7 @@ pub(crate) fn encode_alert(a: &Alert, e: &mut Enc) {
         Alert::PieceInfo { id, have, availability, downloading } => {
             message!(e, "PieceInfo", id, have, availability, downloading)
         }
+        Alert::PieceHave { id, have } => message!(e, "PieceHave", id, have),
         Alert::WebSeeds { id, url_seeds, http_seeds } => message!(e, "WebSeeds", id, url_seeds, http_seeds),
         Alert::TorrentFile { id, data } => message!(e, "TorrentFile", id, data),
         Alert::Log { id, message } => message!(e, "Log", id, message),
@@ -1063,6 +1066,7 @@ pub(crate) fn decode_alert(frame: &[u8]) -> Option<Alert> {
                 availability: f.next()?,
                 downloading: f.next()?,
             },
+            "PieceHave" => Alert::PieceHave { id: f.next()?, have: f.next()? },
             "WebSeeds" => Alert::WebSeeds { id: f.next()?, url_seeds: f.next()?, http_seeds: f.next()? },
             "TorrentFile" => Alert::TorrentFile { id: f.next()?, data: f.next()? },
             "Log" => Alert::Log { id: f.next()?, message: f.next()? },

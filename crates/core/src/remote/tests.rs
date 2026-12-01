@@ -28,6 +28,27 @@ fn encoded(a: &Alert) -> Vec<u8> {
     wire::to_bytes(|e| wire::encode_alert(a, e))
 }
 
+/// D84: what a remote window receives each second for a 100,000-piece torrent, half had: the
+/// Files tab's piece bars (`PieceHave`) against the General and Pieces tabs' `PieceInfo`.
+#[test]
+fn a_piece_have_is_a_small_part_of_piece_info() {
+    let n = 100_000;
+    let mut have = Bitfield::new(n, false);
+    for i in (0..n).step_by(2) {
+        have.set(i, true);
+    }
+    let id = TorrentId::from_raw(1);
+    let light = encoded(&Alert::PieceHave { id, have: have.clone() }).len();
+    let downloading = (0..8)
+        .map(|p| PartialPiece { piece: 2 * p + 1, size: 1 << 20, blocks: vec![BlockState::Requested(3); 64] })
+        .collect();
+    let availability = (0..n).map(|i| (i % 40) as u32).collect();
+    let full = encoded(&Alert::PieceInfo { id, have, availability, downloading }).len();
+    println!("100,000 pieces: PieceHave {light} bytes, PieceInfo {full} bytes");
+    assert!(light < n / 8 + 64, "{light}");
+    assert!(light * 10 < full, "{light} vs {full}");
+}
+
 fn hashes() -> InfoHashes {
     InfoHashes { v1: Some(Sha1Hash([7; 20])), v2: Some(Sha256Hash([9; 32])) }
 }
@@ -224,6 +245,7 @@ fn every_alert() -> Vec<Alert> {
                 fails: 2,
             }],
         },
+        Alert::PieceHave { id, have: Bitfield::from_bytes(&[0b0110_0000], 3).unwrap() },
         Alert::PieceInfo {
             id,
             have: Bitfield::from_bytes(&[0b1010_0000], 3).unwrap(),
@@ -337,6 +359,7 @@ fn commands_round_trip() {
         Command::PostFileProgress(id),
         Command::PostTrackers(id),
         Command::PostPieceInfo(id),
+        Command::PostPieceHave(id),
         Command::PostTorrentFile(id),
         Command::ApplySettings(Box::new(settings)),
         Command::PauseSession,

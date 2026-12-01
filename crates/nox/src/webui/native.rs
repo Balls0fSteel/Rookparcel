@@ -115,6 +115,11 @@ struct Detail {
     id: TorrentId,
     hash: String,
     tab: Tab,
+    /// The Files tab draws its piece bars (D84, the client's `bars`): the engine is asked for
+    /// our pieces and the files message carries them; off, neither.
+    bars: bool,
+    /// Ticks since the pieces were last asked for (`detail::piece_have_due`).
+    have_ticks: std::cell::Cell<u64>,
     /// A hash of the content last sent, so an unchanged tab sends nothing on a tick; for Speed
     /// and Logger just a mark that the first message went out.
     sent: Option<u64>,
@@ -248,7 +253,9 @@ impl Client {
             .with("trackers", defs(&detail::TRACKER_COLUMNS))
             .with("peers", defs(&detail::PEER_COLUMNS))
             .with("pieces", defs(&detail::PIECE_COLUMNS))
-            .with("files", defs(&detail::FILE_COLUMNS));
+            // with the piece bars' column (D84), which the page leaves out while they are off
+            .with("files", defs(&detail::FILE_COLUMNS_WITH_BARS))
+            .with("files_bar", detail::FILE_PIECE_BAR_COLUMN);
         let mut hello = Json::obj()
             .with("t", "hello")
             .with("version", rookparcel_frontend::BUILD)
@@ -307,10 +314,22 @@ impl Client {
                     self.detail = None;
                     return Vec::new();
                 };
-                if self.detail.as_ref().is_some_and(|d| d.id == id && d.tab == tab) {
+                // the Files tab's piece bars (D84); a change sends the tab whole again
+                let bars = tab == Tab::Files && msg.get("bars").and_then(Json::as_bool).unwrap_or(false);
+                if self.detail.as_ref().is_some_and(|d| d.id == id && d.tab == tab && d.bars == bars) {
                     return Vec::new();
                 }
-                self.detail = Some(Detail { id, hash, tab, sent: None, speed_seq: 0, scale: 0, log_seq: 0 });
+                self.detail = Some(Detail {
+                    id,
+                    hash,
+                    tab,
+                    bars,
+                    have_ticks: Default::default(),
+                    sent: None,
+                    speed_seq: 0,
+                    scale: 0,
+                    log_seq: 0,
+                });
                 self.detail_message(st).into_iter().collect()
             }
             Some("idle") => {
@@ -353,6 +372,26 @@ impl Client {
             Tab::Pieces => t.post_piece_info(),
             Tab::Files => {
                 t.post_file_list();
+                // only while this client draws the piece bars (D84)
+                if d.bars {
+                    // again only when the torrent's count of pieces moved (or every ten ticks)
+                    let ticks = d.have_ticks.get() + 1;
+                    let due = {
+                        let st = shared.lock();
+                        let known = match st.cached(d.id, ReplyKind::Have) {
+                            Some(Reply::Have(have)) => Some(have),
+                            _ => None,
+                        };
+                        let had = st.torrents.get(&d.id).map(|e| e.status.num_pieces);
+                        detail::piece_have_due(known, had, ticks)
+                    };
+                    if due {
+                        d.have_ticks.set(0);
+                        t.post_piece_have();
+                    } else {
+                        d.have_ticks.set(ticks);
+                    }
+                }
                 t.post_file_progress();
             }
             Tab::Speed | Tab::Logger => {}
@@ -435,7 +474,7 @@ impl Client {
                     Tab::Trackers => trackers(e, st, &mut msg),
                     Tab::Peers => peers(e, st, &mut msg),
                     Tab::Pieces => pieces(e, st, &mut msg),
-                    Tab::Files => files(e, st, &mut msg),
+                    Tab::Files => files(e, st, d.bars, &mut msg),
                     Tab::Speed | Tab::Logger => unreachable!(),
                 };
                 if !built {
@@ -820,13 +859,9 @@ fn peers(e: &Entry, st: &State, msg: &mut Json) -> bool {
     true
 }
 
-/// The piece bitfield run-length encoded as alternating run lengths, a run of missing pieces
-/// first (possibly empty), plus the pieces being downloaded: their indices for the bar and the
-/// list's rows, each with its blocks as one letter per block (`detail::BlockKind::letter`).
-fn pieces(e: &Entry, st: &State, msg: &mut Json) -> bool {
-    let Some(Reply::Pieces(have, _, downloading)) = st.cached(e.status.id, ReplyKind::Pieces) else {
-        return false;
-    };
+/// A piece bitfield run-length encoded as alternating run lengths, a run of missing pieces
+/// first (possibly empty).
+fn have_runs(have: &rookparcel_core::Bitfield) -> Json {
     let mut runs: Vec<Json> = Vec::new();
     let mut value = false;
     let mut run = 0usize;
@@ -840,9 +875,19 @@ fn pieces(e: &Entry, st: &State, msg: &mut Json) -> bool {
         }
     }
     runs.push(run.into());
+    Json::Arr(runs)
+}
+
+/// The piece bitfield as [`have_runs`], plus the pieces being downloaded: their indices for the
+/// bar and the list's rows, each with its blocks as one letter per block
+/// (`detail::BlockKind::letter`).
+fn pieces(e: &Entry, st: &State, msg: &mut Json) -> bool {
+    let Some(Reply::Pieces(have, _, downloading)) = st.cached(e.status.id, ReplyKind::Pieces) else {
+        return false;
+    };
     msg.set("n", have.len());
     msg.set("have", have.count());
-    msg.set("rle", Json::Arr(runs));
+    msg.set("rle", have_runs(have));
     msg.set("downloading", Json::Arr(downloading.iter().map(|p| Json::from(p.piece)).collect()));
     let rows: Vec<Json> = downloading
         .iter()
@@ -864,8 +909,10 @@ fn pieces(e: &Entry, st: &State, msg: &mut Json) -> bool {
 }
 
 /// The file list with the Files tab's columns, each file's progress in thousandths and its
-/// priority, pad files left out; the index is the engine's, for the priority command.
-fn files(e: &Entry, st: &State, msg: &mut Json) -> bool {
+/// priority, pad files left out; the index is the engine's, for the priority command. With
+/// `bars` (D84) the message also carries our pieces once, `n` and `rle` as the Pieces tab's,
+/// when the engine's reply is in; each row's pieces are its keys' first piece and count.
+fn files(e: &Entry, st: &State, bars: bool, msg: &mut Json) -> bool {
     let Some(Reply::Files(list)) = st.cached(e.status.id, ReplyKind::Files) else { return false };
     let done: &[u64] = match st.cached(e.status.id, ReplyKind::Progress) {
         Some(Reply::Progress(d)) => d,
@@ -896,6 +943,11 @@ fn files(e: &Entry, st: &State, msg: &mut Json) -> bool {
         })
         .collect();
     msg.set("rows", Json::Arr(rows));
+    let have = if bars { st.cached(e.status.id, ReplyKind::Have) } else { None };
+    if let Some(Reply::Have(have)) = have {
+        msg.set("n", have.len());
+        msg.set("rle", have_runs(have));
+    }
     true
 }
 
@@ -1436,7 +1488,11 @@ mod tests {
         assert_eq!(peers[0].get("title"), Some(&Json::from("IP")));
         assert_eq!(peers[3].get("right"), Some(&Json::from(true)));
         assert_eq!(d.get("trackers").map(|t| matches!(t, Json::Arr(v) if v.len() == 6)), Some(true));
-        assert_eq!(d.get("files").map(|t| matches!(t, Json::Arr(v) if v.len() == 7)), Some(true));
+        // the piece bars' column last (D84); the page drops it while they are off
+        let Some(Json::Arr(files)) = d.get("files") else { panic!() };
+        assert_eq!(files.len(), 8);
+        assert_eq!(d.get("files_bar"), Some(&Json::from(7usize)));
+        assert_eq!(files[7].get("title"), Some(&Json::from("Pieces")));
     }
 
     /// Peer countries (D82): while on, each peer row carries its country (the strip index, the
@@ -1680,6 +1736,122 @@ mod tests {
         let r = c.on_tick(&mut st);
         assert_eq!(r[0].get("rle"), Some(&Json::Arr(vec![0usize.into(), 7usize.into(), 1usize.into()])));
         assert_eq!(rows_of(&r[0]), [["7", "1.91 MB", "3", "", "0"]]);
+    }
+
+    /// D84: the Files tab carries our pieces only for a client that draws the piece bars,
+    /// once per message (the rows keep their first piece and count in their keys); turning
+    /// them on or off sends the tab whole again.
+    #[test]
+    fn files_carry_the_pieces_only_with_bars() {
+        let (mut st, hash) = detail_state();
+        let id = TorrentId::from_raw(7);
+        let mut have = rookparcel_core::Bitfield::new(8, false);
+        for p in [0, 1, 2, 6] {
+            have.set(p, true);
+        }
+        st.reply(id, ReplyKind::Have, Reply::Have(have));
+        let files = |bars: bool| format!(r#"{{"t":"detail","id":"{hash}","tab":"files","bars":{bars}}}"#);
+
+        // off (the default, also with no `bars` at all): no pieces, though the cache has them
+        let mut off = Client::new();
+        let r = off.on_message(&format!(r#"{{"t":"detail","id":"{hash}","tab":"files"}}"#), &mut st);
+        assert!(r[0].get("rle").is_none() && r[0].get("n").is_none());
+        assert!(!off.detail.as_ref().unwrap().bars);
+
+        // on: the runs once, missing first; the rows as before
+        let mut on = Client::new();
+        let r = on.on_message(&files(true), &mut st);
+        assert_eq!(r[0].get("n"), Some(&Json::from(8usize)));
+        let runs: Vec<Json> = [0usize, 3, 3, 1, 1].iter().map(|&n| n.into()).collect();
+        assert_eq!(r[0].get("rle"), Some(&Json::Arr(runs)));
+        assert_eq!(rows_of(&r[0]).len(), 2);
+        let Json::Arr(raw) = r[0].get("rows").unwrap() else { panic!() };
+        assert!(raw.iter().all(|row| row.get("rle").is_none()));
+        // the other client's choice is its own
+        assert!(off.on_tick(&mut st).is_empty());
+
+        // a change of mind on the same torrent sends the tab whole again; the same, nothing
+        assert!(on.on_message(&files(true), &mut st).is_empty());
+        let r = on.on_message(&files(false), &mut st);
+        assert!(r[0].get("rle").is_none());
+        // `bars` is the Files tab's alone
+        let r =
+            on.on_message(&format!(r#"{{"t":"detail","id":"{hash}","tab":"pieces","bars":true}}"#), &mut st);
+        assert!(!on.detail.as_ref().unwrap().bars);
+        assert_eq!(r[0].get("have"), Some(&Json::from(2usize)), "the Pieces tab's own reply");
+
+        // on before the engine's reply is in: the rows now, the pieces when they land
+        st.replies.retain(|(_, k), _| *k != ReplyKind::Have);
+        let mut early = Client::new();
+        let r = early.on_message(&files(true), &mut st);
+        assert_eq!(rows_of(&r[0]).len(), 2);
+        assert!(r[0].get("rle").is_none());
+        st.reply(id, ReplyKind::Have, Reply::Have(rookparcel_core::Bitfield::new(8, true)));
+        let r = early.on_tick(&mut st);
+        assert_eq!(r[0].get("rle"), Some(&Json::Arr(vec![0usize.into(), 8usize.into()])));
+    }
+
+    /// D84: the engine is asked for our pieces each tick only while the client draws the bars.
+    #[test]
+    fn piece_have_is_asked_for_only_with_bars() {
+        use rookparcel_core::{Alert, MockConfig, Session, Settings};
+        use std::time::{Duration, Instant};
+        let session = Session::start_mock(
+            Settings { tick_interval: 50, ..Settings::default() },
+            MockConfig { initial_torrents: 1, ..MockConfig::default() },
+        );
+        let h = session.handle();
+        let wait_for = |f: &mut dyn FnMut(&Alert) -> bool| -> Vec<Alert> {
+            let deadline = Instant::now() + Duration::from_secs(10);
+            let mut seen = Vec::new();
+            while Instant::now() < deadline {
+                let mut alerts = Vec::new();
+                h.pop_alerts(&mut alerts);
+                for a in alerts {
+                    let done = f(&a);
+                    seen.push(a);
+                    if done {
+                        return seen;
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            panic!("timed out waiting for an alert");
+        };
+        h.post_torrent_updates();
+        let mut id = None;
+        wait_for(&mut |a| {
+            if let Alert::StateUpdate(list) = a {
+                id = list.first().map(|s| s.id);
+            }
+            id.is_some()
+        });
+        let id = id.unwrap();
+        let shared = State::shared_for_tests(h.clone(), std::env::temp_dir());
+        let mut c = Client::new();
+        let hash = "ab".repeat(20);
+        c.detail = Some(Detail {
+            id,
+            hash: hash.clone(),
+            tab: Tab::Files,
+            bars: false,
+            have_ticks: Default::default(),
+            sent: None,
+            speed_seq: 0,
+            scale: 0,
+            log_seq: 0,
+        });
+        // off: the file progress, posted after where the pieces would be, arrives without them
+        c.request_detail(&shared);
+        let seen = wait_for(&mut |a| matches!(a, Alert::FileProgress { id: x, .. } if *x == id));
+        assert!(!seen.iter().any(|a| matches!(a, Alert::PieceHave { .. })));
+        assert!(seen.iter().any(|a| matches!(a, Alert::FileList { .. })));
+
+        // on: asked for
+        c.detail.as_mut().unwrap().bars = true;
+        c.request_detail(&shared);
+        let seen = wait_for(&mut |a| matches!(a, Alert::PieceHave { id: x, .. } if *x == id));
+        assert!(matches!(seen.last(), Some(Alert::PieceHave { have, .. }) if !have.is_empty()));
     }
 
     #[test]

@@ -430,6 +430,8 @@ impl Core {
         let w = wake.clone();
         let mut list = TorrentList::new();
         crate::tags::load_into(&mut list, &prefs);
+        let mut detail = Detail::default();
+        detail.set_piece_bars(prefs.get_bool(crate::detail::FILES_PIECE_BARS_KEY, false));
         let mut core = Core {
             session: Some(session),
             handle: handle.clone(),
@@ -446,7 +448,7 @@ impl Core {
             known: HashSet::new(),
             downloading: HashSet::new(),
             alerts: Vec::new(),
-            detail: Detail::default(),
+            detail,
             tab,
             files_requested: None,
             awaiting,

@@ -426,6 +426,22 @@ impl Core {
         changed
     }
 
+    /// The Files tab's Show Piece Bars (D84), kept in [`crate::detail::FILES_PIECE_BARS_KEY`];
+    /// true when it changed (the view adds or removes the column). Turned on, the pieces are
+    /// asked for at once.
+    pub fn set_piece_bars(&mut self, on: bool) -> bool {
+        let changed = self.detail.set_piece_bars(on);
+        if changed {
+            self.prefs.set_bool(crate::detail::FILES_PIECE_BARS_KEY, on);
+            self.save_prefs();
+            self.ev.detail = true;
+            if on {
+                self.request_detail();
+            }
+        }
+        changed
+    }
+
     /// The Files tab's sort (D78; `None`: the torrent's order); true when it changed (the rows
     /// moved). The GUI keeps it as [`crate::detail::FILES_SORT_KEY`].
     pub fn set_file_sort(&mut self, sort: Option<crate::detail::FileSort>) -> bool {

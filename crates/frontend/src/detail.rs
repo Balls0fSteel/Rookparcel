@@ -92,6 +92,10 @@ impl Tab {
 /// 2.2.1's plain list), read with `Prefs::get_bool(FILES_TREE_KEY, true)` (D62).
 pub const FILES_TREE_KEY: &str = "ui.files_tree";
 
+/// The preference that keeps the Files tab's piece bars on (D84: `1`; off, the default, the
+/// column is not there and nothing is asked of the engine for it).
+pub const FILES_PIECE_BARS_KEY: &str = "ui.files_piece_bars";
+
 /// The preference that keeps the Files tab's sort ([`file_sort_pref`]); none is the torrent's
 /// order.
 pub const FILES_SORT_KEY: &str = "ui.files_sort";
@@ -213,6 +217,10 @@ pub struct Detail {
     flat_files: bool,
     /// The Files tab's folder tree, while it shows one and the file list is known.
     tree: Option<FileTree>,
+    /// The Files tab draws each file's pieces in [`FILE_PIECE_BAR_COLUMN`] (D84).
+    piece_bars: bool,
+    /// Ticks since the piece bars last asked for the pieces ([`Detail::piece_have_due`]).
+    have_ticks: u64,
     /// The Files tab's sort; `None` is the torrent's order.
     file_sort: Option<FileSort>,
     /// Counts the times the Files tab's rows were put in a new order, so a view can tell when
@@ -325,6 +333,10 @@ impl Detail {
     /// and a third goes back to the torrent's order, which "Prioritize by File Order" follows.
     /// Returns the new sort.
     pub fn toggle_file_sort(&mut self, col: usize) -> Option<FileSort> {
+        // the piece bars' column (D84) and anything past the text columns do not sort
+        if col >= FILE_COLUMNS.len() {
+            return self.file_sort;
+        }
         let next = next_sort(self.file_sort, col, file_sort_starts_descending(col));
         self.set_file_sort(next);
         self.file_sort
@@ -562,6 +574,53 @@ impl Detail {
             self.sort_files();
         }
         true
+    }
+
+    /// Whether the Files tab shows its piece bars (D84): the column of
+    /// [`file_columns`]`(true)` and the engine's `PieceHave` while the tab is shown.
+    pub fn piece_bars(&self) -> bool {
+        self.piece_bars
+    }
+
+    /// Turns the Files tab's piece bars on or off; true when it changed (the view adds or
+    /// removes the column).
+    pub fn set_piece_bars(&mut self, on: bool) -> bool {
+        if self.piece_bars == on {
+            return false;
+        }
+        self.piece_bars = on;
+        true
+    }
+
+    /// The tick's question for the piece bars ([`piece_have_due`]), counting the ticks:
+    /// `pieces_had` is the selected torrent's `TorrentStatus::num_pieces`.
+    pub fn piece_have_due(&mut self, pieces_had: Option<u32>) -> bool {
+        self.have_ticks += 1;
+        let due = piece_have_due(self.have.as_ref(), pieces_had, self.have_ticks);
+        if due {
+            self.have_ticks = 0;
+        }
+        due
+    }
+
+    /// The engine's pieces of the selected torrent ([`rookparcel_core::Alert::PieceHave`] or
+    /// the `have` of `PieceInfo`); true when they differ from those known, so a view that shows
+    /// only them need not redraw a torrent whose pieces stand still.
+    pub fn set_have(&mut self, have: Bitfield) -> bool {
+        if self.have.as_ref() == Some(&have) {
+            return false;
+        }
+        self.have = Some(have);
+        true
+    }
+
+    /// The piece bar of the Files tab row `row` drawn `columns` wide, as
+    /// [`crate::app::drawn::piece_bar_runs`]: the file's pieces from its first to its last (a
+    /// piece shared with the next file counts in both), each 1 when we have it. `None` for a
+    /// folder row; no runs while the pieces are not known.
+    pub fn file_piece_runs(&self, row: usize, columns: usize) -> Option<Vec<(usize, usize, f32)>> {
+        let f = self.files.as_ref()?.get(self.file_index(row)? as usize)?;
+        Some(file_piece_runs(f, self.have.as_ref(), columns))
     }
 
     /// The Files tab's tree while it shows one, for views that draw indents and expanders or
@@ -1313,6 +1372,59 @@ pub const FILE_COLUMNS: [ColumnDef; 7] = [
     (S::ColPriority, 90, false),
 ];
 
+/// [`FILE_COLUMNS`] and, last, the drawn piece bar of each file (D84), while it is on.
+pub const FILE_COLUMNS_WITH_BARS: [ColumnDef; 8] = [
+    (S::ColName, 300, false),
+    (S::ColSize, 75, true),
+    (S::ColDone, 75, true),
+    (S::ColPercent, 50, true),
+    (S::ColPieceCount, 60, true),
+    (S::ColFirstPiece, 70, true),
+    (S::ColPriority, 90, false),
+    (S::ColPieceBar, 200, false),
+];
+
+/// The Files tab's drawn piece bar column in [`FILE_COLUMNS_WITH_BARS`] (no text, no sort).
+pub const FILE_PIECE_BAR_COLUMN: usize = 7;
+
+/// The Files tab's columns: with the piece bars' column when they are on (D84).
+pub fn file_columns(piece_bars: bool) -> &'static [ColumnDef] {
+    if piece_bars { &FILE_COLUMNS_WITH_BARS } else { &FILE_COLUMNS }
+}
+
+/// Every how many ticks the Files tab's piece bars ask for the pieces though their count stood
+/// still ([`piece_have_due`]).
+pub const PIECE_HAVE_REFRESH: u64 = 10;
+
+/// D84: whether a tick asks the engine for the pieces again for the Files tab's piece bars: when
+/// none are known, when the torrent's count of pieces had (`TorrentStatus::num_pieces`, `None`:
+/// not known) differs from theirs, and every [`PIECE_HAVE_REFRESH`]th tick (a piece lost and
+/// another gained between two ticks leave the count). A stopped or finished torrent's bars so
+/// cost a request every ten seconds, not one a second.
+pub fn piece_have_due(known: Option<&Bitfield>, pieces_had: Option<u32>, tick: u64) -> bool {
+    match (known, pieces_had) {
+        (Some(have), Some(n)) => have.count() != n as usize || tick % PIECE_HAVE_REFRESH == 0,
+        _ => true,
+    }
+}
+
+/// A file's piece bar `columns` wide (see [`Detail::file_piece_runs`]).
+pub fn file_piece_runs(f: &FileEntry, have: Option<&Bitfield>, columns: usize) -> Vec<(usize, usize, f32)> {
+    let Some((have, range)) = have.and_then(|h| Some((h, file_piece_range(f, h.len())?))) else {
+        return Vec::new();
+    };
+    let first = *range.start();
+    crate::app::drawn::piece_bar_runs(range.count(), columns, |i| if have.get(first + i) { 1.0 } else { 0.0 })
+}
+
+/// The pieces of a file's bar (D84) in a torrent of `pieces` pieces: its first to its last,
+/// a piece shared with a neighbour included; `None` when the list does not reach the file.
+pub fn file_piece_range(f: &FileEntry, pieces: usize) -> Option<std::ops::RangeInclusive<usize>> {
+    let first = f.first_piece as usize;
+    let last = (f.last_piece as usize).min(pieces.checked_sub(1)?);
+    (first <= last).then_some(first..=last)
+}
+
 /// `done` is the file's completed bytes, if known.
 pub fn file_cell(f: &FileEntry, done: Option<u64>, col: usize) -> String {
     match col {
@@ -1592,6 +1704,61 @@ mod tests {
         assert!(many.windows(2).all(|w| w[0].1 >= w[1].1));
         assert_eq!((many[0].1, many[99].1), (7, 1), "never Don't Download");
         assert_eq!(priority_text(DownloadPriority(6)), "High");
+    }
+
+    /// D84: a file's bar is its own pieces, a piece shared with the next file in both; a
+    /// folder row has none, and pieces not yet known draw an empty bar.
+    #[test]
+    fn a_files_piece_bar_is_its_pieces() {
+        let entry = |path: &str, first, last| FileEntry {
+            path: path.into(),
+            size: 10,
+            offset: 0,
+            first_piece: first,
+            last_piece: last,
+            pad_file: false,
+            priority: DownloadPriority::NORMAL,
+        };
+        let (a, b) = (entry("t/x/a", 0, 2), entry("t/b", 2, 3));
+        let have = Bitfield::from_bytes(&[0b1011_0000], 4).unwrap();
+        assert_eq!(file_piece_runs(&a, Some(&have), 3), [(0, 1, 1.0), (2, 1, 1.0)]);
+        assert_eq!(file_piece_runs(&b, Some(&have), 2), [(0, 2, 1.0)]);
+        // wider than its pieces, narrower: the share of each column
+        assert_eq!(file_piece_runs(&a, Some(&have), 6), [(0, 2, 1.0), (4, 2, 1.0)]);
+        assert_eq!(file_piece_runs(&entry("t/c", 0, 3), Some(&have), 2), [(0, 1, 0.5), (1, 1, 1.0)]);
+        assert!(file_piece_runs(&a, None, 3).is_empty());
+        // a list that does not reach the file (an empty or short bitfield) draws nothing
+        assert!(file_piece_runs(&entry("t/d", 5, 6), Some(&have), 3).is_empty());
+
+        assert_eq!(file_columns(false), &FILE_COLUMNS[..]);
+        assert_eq!(&file_columns(true)[..FILE_COLUMNS.len()], &FILE_COLUMNS[..]);
+        assert_eq!(file_columns(true)[FILE_PIECE_BAR_COLUMN].0, S::ColPieceBar);
+
+        let mut d = Detail::default();
+        assert!(!d.piece_bars() && d.set_piece_bars(true) && !d.set_piece_bars(true));
+        d.set_files(Arc::from(vec![a, b]));
+        let tree_rows = d.rows(Tab::Files);
+        assert_eq!(tree_rows, 3, "the folder x, its file and the other file");
+        assert_eq!(d.file_piece_runs(0, 3), None, "the folder");
+        assert_eq!(d.file_piece_runs(1, 3), Some(Vec::new()), "no pieces known yet");
+        assert!(d.set_have(have.clone()));
+        assert!(!d.set_have(have), "the same pieces again: nothing to redraw");
+        assert_eq!(d.file_piece_runs(1, 3), Some(vec![(0, 1, 1.0), (2, 1, 1.0)]));
+        assert!(d.set_files_tree(false));
+        assert_eq!(d.file_piece_runs(1, 2), Some(vec![(0, 2, 1.0)]));
+        // asked for again when the count moves, else every tenth tick
+        let have = d.have.clone();
+        assert!(piece_have_due(None, Some(3), 1));
+        assert!(piece_have_due(have.as_ref(), None, 1));
+        assert!(!piece_have_due(have.as_ref(), Some(3), 1));
+        assert!(piece_have_due(have.as_ref(), Some(4), 1));
+        assert!(piece_have_due(have.as_ref(), Some(3), PIECE_HAVE_REFRESH));
+        let due: Vec<bool> = (0..20).map(|_| d.piece_have_due(Some(3))).collect();
+        assert_eq!(due.iter().filter(|&&b| b).count(), 2, "{due:?}");
+        // the bar's column does not sort
+        assert_eq!(d.toggle_file_sort(FILE_PIECE_BAR_COLUMN), None);
+        assert_eq!(d.toggle_file_sort(1), Some((1, false)));
+        assert_eq!(d.toggle_file_sort(FILE_PIECE_BAR_COLUMN), Some((1, false)));
     }
 
     fn file(path: &str, pad_file: bool) -> FileEntry {

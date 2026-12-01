@@ -68,6 +68,11 @@ impl Core {
                     t.post_file_list();
                 }
                 t.post_file_progress();
+                // D84: only while the bars are on
+                let had = self.list.get(id).map(|s| s.num_pieces);
+                if self.detail.piece_bars() && self.detail.piece_have_due(had) {
+                    t.post_piece_have();
+                }
             }
             Tab::Speed | Tab::Logger => {}
         }

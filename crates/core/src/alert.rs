@@ -379,6 +379,11 @@ pub enum Alert {
         availability: Vec<u32>,
         downloading: Vec<PartialPiece>,
     },
+    /// Our pieces alone, as in [`Alert::PieceInfo`] (D84: the Files tab's piece bars).
+    PieceHave {
+        id: TorrentId,
+        have: Bitfield,
+    },
     /// The torrent's web seeds, banned ones left out (libtorrent `url_seeds()` and
     /// `http_seeds()`).
     WebSeeds {
@@ -436,6 +441,7 @@ impl Alert {
             | FileProgress { .. }
             | TrackerList { .. }
             | PieceInfo { .. }
+            | PieceHave { .. }
             | WebSeeds { .. }
             | TorrentFile { .. }
             | AlertsDropped { .. }
@@ -521,6 +527,7 @@ impl Alert {
             | FileProgress { .. }
             | TrackerList { .. }
             | PieceInfo { .. }
+            | PieceHave { .. }
             | WebSeeds { .. }
             | TorrentFile { .. }
             | AlertsDropped { .. }
@@ -575,6 +582,7 @@ impl Alert {
             | FileProgress { id, .. }
             | TrackerList { id, .. }
             | PieceInfo { id, .. }
+            | PieceHave { id, .. }
             | UrlSeed { id, .. }
             | WebSeeds { id, .. }
             | TorrentFile { id, .. } => Some(id),
@@ -665,7 +673,9 @@ impl Alert {
             FileList { files, .. } => write!(s, "{} files", files.len()),
             FileProgress { done, .. } => write!(s, "progress for {} files", done.len()),
             TrackerList { trackers, .. } => write!(s, "{} trackers", trackers.len()),
-            PieceInfo { have, .. } => write!(s, "{} of {} pieces", have.count(), have.len()),
+            PieceInfo { have, .. } | PieceHave { have, .. } => {
+                write!(s, "{} of {} pieces", have.count(), have.len())
+            }
             Log { message, .. } => write!(s, "{message}"),
             AlertsDropped { count } => write!(s, "{count} alerts dropped (queue full)"),
             RemoteDisconnected { message } => write!(s, "disconnected from the remote session: {message}"),

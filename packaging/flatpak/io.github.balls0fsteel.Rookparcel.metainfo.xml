@@ -70,6 +70,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.2.89" date="2026-12-01" type="stable">
+      <description>
+        <p>The Files tab can show each file's pieces: Show Piece Bars in its right-click menu (off by default).</p>
+      </description>
+    </release>
     <release version="1.2.88" date="2026-11-30" type="stable">
       <description>
         <p>The help of Start and Force Re-Check says what each does with a check that was stopped before it finished.</p>

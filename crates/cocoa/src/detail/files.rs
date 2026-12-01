@@ -7,11 +7,13 @@
 //!
 //! Its menu, as µTorrent 2.2.1's (but for Scan for Viruses): Open and Open Containing Folder
 //! when the files are on this Mac; Prioritize by File Order and Priority ▸; Don't Download;
-//! Relocate (one file, on this Mac); Tree View. In the tree a folder stands for its (shown)
-//! files, and Open and Open Containing Folder take the folder itself. A double click opens a
-//! file (in the tree, it opens or closes a folder); Return opens a file in the plain list; ⌘A
-//! selects the files the filter shows (the table's own Select All); ⌘F in the tab goes to the
-//! field.
+//! Relocate (one file, on this Mac); Tree View; Show Piece Bars (D84, off by default: a last
+//! column, "Pieces", drawing each file's pieces as the General tab's Downloaded bar; folders
+//! draw none; off, the column is not there and nothing is asked for it). In the tree a folder
+//! stands for its (shown) files, and Open and Open Containing Folder take the folder itself. A
+//! double click opens a file (in the tree, it opens or closes a folder); Return opens a file in
+//! the plain list; ⌘A selects the files the filter shows (the table's own Select All); ⌘F in the
+//! tab goes to the field.
 //!
 //! A click on a column's header sorts by it (D78, `Core::toggle_file_sort`): in the column's
 //! natural direction first (descending for Done, % and Priority), reversed by a second click,
@@ -37,15 +39,18 @@ use objc2_app_kit::{
 use objc2_foundation::{NSArray, NSNotFound, NSNumber, NSString, NSURL};
 use rookparcel_core::TorrentId;
 use rookparcel_frontend::detail::{
-    FILES_SORT_KEY, FILES_TREE_KEY, FileMarks, FileSort, PRIORITIES, Tab, file_sort_pref, priority_text,
+    Detail, FILE_PIECE_BAR_COLUMN, FILES_SORT_KEY, FILES_TREE_KEY, FileMarks, FileSort, PRIORITIES, Tab,
+    file_columns, file_piece_range, file_sort_pref, priority_text,
 };
 use rookparcel_frontend::tr;
 
+use super::general::PieceBar;
 use super::tables::{self, Table};
 use crate::app::{apply, peek, with_core};
+use crate::canvas::Kind;
 use crate::commands::Command;
 use crate::menu::{self, Item, Role};
-use crate::table::{self, CellValue, ColumnSpec, Hooks, Key, RPTableSource, TableKind};
+use crate::table::{self, CellKind, CellValue, ColumnSpec, Hooks, Key, RPTableSource, TableKind};
 use crate::ui::{self, layout};
 
 /// The tab's views.
@@ -172,6 +177,8 @@ pub fn menu_items(local: bool) -> Vec<Item> {
     items.push(Item::Sep);
     // checked while the tab shows the tree (`detail::state`)
     items.push(c(Command::FilesTree, tr!(MenuFilesTree)));
+    // checked while the piece bars are on (D84)
+    items.push(c(Command::FilesPieceBars, tr!(MenuFilesPieceBars)));
     items
 }
 
@@ -179,13 +186,40 @@ fn local() -> bool {
     peek(|c| !c.is_remote()).unwrap_or(false)
 }
 
-/// The Files tab's columns, each sortable by a click on its header.
+/// The Files tab's columns, each sortable by a click on its header; while the piece bars are
+/// on (D84), the drawn bar column last, which neither sorts nor hides (the menu turns it off).
 fn specs() -> Vec<ColumnSpec> {
-    let mut specs = tables::specs(Tab::Files.columns());
-    for s in &mut specs {
-        s.sortable = true;
+    let bars = peek(|c| c.detail().piece_bars()).unwrap_or(false);
+    let mut specs = tables::specs(file_columns(bars));
+    for (i, s) in specs.iter_mut().enumerate() {
+        if i == FILE_PIECE_BAR_COLUMN {
+            s.kind = CellKind::Drawn(Kind::PieceBar);
+            s.hideable = false;
+        } else {
+            s.sortable = true;
+        }
     }
     specs
+}
+
+/// The piece bar cell of torrent file `file` (D84): its pieces from its first to its last (a
+/// piece shared with the next file counts in both), each 1 when we have it, drawn as the
+/// General tab's Downloaded bar; an empty bar while the pieces are not known. A folder row
+/// (`None`) draws nothing.
+fn bar_cell(d: &Detail, file: Option<usize>) -> CellValue {
+    let Some(f) = file.and_then(|i| d.files.as_ref()?.get(i)) else {
+        return CellValue::Drawn(Box::new(()), String::new());
+    };
+    let pieces: Vec<f32> = match d.have.as_ref().and_then(|h| Some((h, file_piece_range(f, h.len())?))) {
+        Some((have, range)) => range.map(|i| if have.get(i) { 1.0 } else { 0.0 }).collect(),
+        None => Vec::new(),
+    };
+    let text = if pieces.is_empty() {
+        String::new()
+    } else {
+        format!("{} / {}", pieces.iter().filter(|&&v| v > 0.0).count(), pieces.len())
+    };
+    CellValue::Drawn(Box::new(PieceBar { pieces, green: false }), text)
 }
 
 /// A click on the header of column `col` (either view): the next sort of its cycle.
@@ -199,6 +233,15 @@ fn sort_clicked(col: usize) {
 fn flat_list(mtm: MainThreadMarker) -> Flat {
     let moves = Rc::new(Moves::new());
     let mut hooks = tables::hooks(Tab::Files);
+    let text = std::mem::replace(&mut hooks.cell, Box::new(|_, _, _| CellValue::Empty));
+    hooks.cell = Box::new(move |row, col, dark| {
+        if col == FILE_PIECE_BAR_COLUMN {
+            let file = |d: &Detail| d.file_index(row as usize).map(|f| f as usize);
+            peek(|c| bar_cell(c.detail(), file(c.detail()))).unwrap_or(CellValue::Empty)
+        } else {
+            text(row, col, dark)
+        }
+    });
     hooks.sort_click = Some(Box::new(sort_clicked));
     let m = moves.clone();
     hooks.selection = Some(Box::new(move |ids| {
@@ -266,7 +309,15 @@ impl Tree {
             || 0,
             |item, col, _dark| {
                 let Some(n) = node_of(item) else { return CellValue::Empty };
-                peek(|c| CellValue::Text(c.detail().file_node_cell(n, col))).unwrap_or(CellValue::Empty)
+                peek(|c| {
+                    let d = c.detail();
+                    if col == FILE_PIECE_BAR_COLUMN {
+                        bar_cell(d, d.file_tree().and_then(|t| t.node(n)?.file))
+                    } else {
+                        CellValue::Text(d.file_node_cell(n, col))
+                    }
+                })
+                .unwrap_or(CellValue::Empty)
             },
         );
         hooks.sort_click = Some(Box::new(sort_clicked));
@@ -506,12 +557,28 @@ impl Files {
             c.set_files_tree(on)
         });
         ui::set_checked(&self.toggle, on);
-        if changed != Some(true) {
-            return;
+        if changed == Some(true) {
+            self.replace_list(on, mtm);
         }
+    }
+
+    /// Show Piece Bars (the menu, D84): the list or tree again with or without the bar column;
+    /// the choice is kept (`Core::set_piece_bars`, which asks for the pieces when on).
+    fn toggle_piece_bars(&self) {
+        let Some(mtm) = MainThreadMarker::new() else { return };
+        let on = !peek(|c| c.detail().piece_bars()).unwrap_or(false);
+        if with_core(|c| c.set_piece_bars(on)) == Some(true) {
+            let tree = peek(|c| c.detail().files_tree()).unwrap_or(true);
+            self.replace_list(tree, mtm);
+        }
+    }
+
+    /// A new list or tree (`tree`) in place of the one shown, with the columns of now (the
+    /// tree with every folder open), keeping the focus; then the model's events.
+    fn replace_list(&self, tree: bool, mtm: MainThreadMarker) {
         let window = self.view.window();
         let had_focus = window.as_deref().is_some_and(|w| super::focus_in(w, self.list.borrow().scroll()));
-        let old = self.list.replace(List::new(on, mtm));
+        let old = self.list.replace(List::new(tree, mtm));
         old.detach();
         drop(old);
         self.place();
@@ -569,7 +636,7 @@ impl Files {
             Targets::Nodes(nodes) => (nodes.len(), nodes.len() == 1 && is_folder(nodes[0]) == Some(false)),
         };
         match cmd {
-            Command::FileFilter | Command::FilesTree => true,
+            Command::FileFilter | Command::FilesTree | Command::FilesPieceBars => true,
             Command::FileOpen | Command::FileOpenFolder => local && n > 0,
             // Relocate takes one file, as in µTorrent
             Command::FileRelocate => local && one_file,
@@ -582,6 +649,7 @@ impl Files {
         match cmd {
             Command::FileFilter => return self.filter_changed(),
             Command::FilesTree => return self.toggle_tree(),
+            Command::FilesPieceBars => return self.toggle_piece_bars(),
             _ => {}
         }
         // no borrow of the list while the command runs: it redraws the list

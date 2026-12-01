@@ -169,3 +169,26 @@ pub fn piece_bar(
         col = end;
     }
 }
+
+/// [`piece_bar`] from runs already worked out for its inside, one column per pixel
+/// (`(first column, columns, strength)`, as `Detail::file_piece_runs` gives them for a width of
+/// `w - 2`): the Files tab's piece bars (D84). No runs: the empty framed bar.
+pub fn piece_runs_bar(
+    widget: &gtk::Widget,
+    s: &gtk::Snapshot,
+    (x, y, w, h): (f32, f32, f32, f32),
+    runs: &[(usize, usize, f32)],
+    pal: &DrawPalette,
+    color: u32,
+) {
+    fill(s, x, y, w, h, &rgb(pal.bar_bg));
+    frame(s, x, y, w, h, &faded(widget, 0.45));
+    let inner = (w - 2.0).max(0.0);
+    for &(col, len, v) in runs {
+        let left = col as f32;
+        let width = (len as f32).min(inner - left);
+        if v > 0.0 && width > 0.0 {
+            fill(s, x + 1.0 + left, y + 1.0, width, h - 2.0, &rgb(pal.blend(color, v)));
+        }
+    }
+}

@@ -381,6 +381,8 @@ mod cmd {
     pub const TAG_DELETE: u16 = 165;
     /// The Peers tab's menu: Resolve Countries (D82), `peers.resolve_country`.
     pub const RESOLVE_COUNTRIES: u16 = 166;
+    /// The Files tab's menu: Show Piece Bars (D84), `ui.files_piece_bars`.
+    pub const FILES_PIECE_BARS: u16 = 167;
     /// File > Profiles' list, by `profile::menu` index (at most 256 entries).
     pub const PROFILE_BASE: u16 = 3700;
     /// The torrent menu's Label list, by `App::menu_labels` index (at most `LABEL_COUNT`).
@@ -1450,6 +1452,7 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
         crate::theme::check_box(files_tree_box);
         let mut detail = Detail::default();
         detail.set_files_tree(prefs.get_bool(detail::FILES_TREE_KEY, true));
+        detail.set_piece_bars(prefs.get_bool(detail::FILES_PIECE_BARS_KEY, false));
         // the Files, Trackers and Peers tabs' sorts, before their pages show rows (D78)
         for page in SORTED_PAGES {
             let sort = detail::sort_key(page)
@@ -1614,10 +1617,13 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
         apply_dpi(hwnd, dpi);
         with_app(|a| theme_controls(a));
         build_tree();
+        let bars = with_app(|a| a.detail.piece_bars()).unwrap_or(false);
         for page in Page::ALL {
             if page.is_list() {
-                let cols: Vec<(&str, i32, bool)> =
-                    page.columns().iter().map(|&(t, w, r)| (lang::text(t), scale(w, dpi), r)).collect();
+                let cols: Vec<(&str, i32, bool)> = page_columns(page, bars)
+                    .iter()
+                    .map(|&(t, w, r)| (lang::text(t), scale(w, dpi), r))
+                    .collect();
                 controls::set_columns(pages[page.index()], &cols);
             }
         }
@@ -1866,14 +1872,16 @@ unsafe fn apply_dpi(hwnd: HWND, dpi: u32) {
             DestroyIcon(icon);
         }
         // Detail list columns scale too.
-        let (pages, piece_list) = with_app(|a| (a.pages, a.piece_list)).unwrap_or_default();
+        let (pages, piece_list, bars) =
+            with_app(|a| (a.pages, a.piece_list, a.detail.piece_bars())).unwrap_or_default();
         for page in Page::ALL {
             if page.is_list() {
                 let lv = pages[page.index()];
-                let n = page.columns().len();
+                let columns = page_columns(page, bars);
+                let n = columns.len();
                 for (i, (_, w)) in controls::column_layout(lv, n).into_iter().enumerate() {
                     let _ = w;
-                    let base = page.columns()[i].1;
+                    let base = columns[i].1;
                     send(lv, LVM_SETCOLUMNWIDTH, i, scale(base, dpi) as isize);
                 }
             }
@@ -2556,10 +2564,21 @@ fn request_detail() {
                     t.post_file_list();
                 }
                 t.post_file_progress();
+                // D84: the pieces only while the bars are on
+                let had = a.list.get(id).map(|s| s.num_pieces);
+                if a.detail.piece_bars() && a.detail.piece_have_due(had) {
+                    t.post_piece_have();
+                }
             }
             Page::Speed | Page::Logger => {}
         }
     });
+}
+
+/// A detail list's columns: the Files tab's with its piece bars' column while they are on
+/// (D84).
+fn page_columns(page: Page, piece_bars: bool) -> &'static [detail::ColumnDef] {
+    if page == Page::Files { detail::file_columns(piece_bars) } else { page.columns() }
 }
 
 unsafe fn update_detail_lists() {
@@ -3063,6 +3082,34 @@ fn set_files_tree(on: bool) {
             controls::set_state(lv, Some(0), false, true);
             send(lv, LVM_ENSUREVISIBLE, 0, 0);
         }
+        InvalidateRect(lv, null(), 1);
+    }
+}
+
+/// Show Piece Bars (the Files tab's menu, D84): each file's pieces in a column of their own,
+/// kept as `ui.files_piece_bars`. Off, the column goes and the engine is asked for nothing.
+fn set_piece_bars(on: bool) {
+    let Some((changed, lv, dpi, sort)) = with_app(|a| {
+        let changed = a.detail.set_piece_bars(on);
+        a.prefs.set_bool(detail::FILES_PIECE_BARS_KEY, on);
+        (changed, a.pages[Page::Files.index()], a.dpi, a.detail.sort_of(Page::Files))
+    }) else {
+        return;
+    };
+    if !changed {
+        return;
+    }
+    unsafe {
+        let cols: Vec<(&str, i32, bool)> = page_columns(Page::Files, on)
+            .iter()
+            .map(|&(t, w, r)| (lang::text(t), scale(w, dpi), r))
+            .collect();
+        controls::set_columns(lv, &cols);
+        controls::set_sort_arrow(lv, cols.len(), sort.map(|s| s.0), sort.is_some_and(|s| s.1));
+        if on {
+            request_detail();
+        }
+        update_detail_lists();
         InvalidateRect(lv, null(), 1);
     }
 }
@@ -3625,11 +3672,16 @@ unsafe fn on_alerts(hwnd: HWND) {
                     repaint_page = true;
                     lists_changed = true;
                 }
+                // D84: the Files tab's piece bars; pieces that stand still redraw nothing
+                Alert::PieceHave { id, have } if a.detail.id == Some(id) => {
+                    lists_changed |= a.detail.set_have(have);
+                }
                 Alert::PeerInfo { .. }
                 | Alert::TrackerList { .. }
                 | Alert::FileList { .. }
                 | Alert::FileProgress { .. }
                 | Alert::PieceInfo { .. }
+                | Alert::PieceHave { .. }
                 | Alert::TorrentFile { .. } => {}
                 // the mappers' step-by-step chatter (SOAP bodies included) stays out of the
                 // logger; the mapped ports, failures and the external address still show
@@ -4984,19 +5036,20 @@ unsafe fn build_torrent_menu(m: &TorrentMenu) -> HMENU {
 unsafe fn files_menu(hwnd: HWND, files_lv: HWND, p: POINT) {
     unsafe {
         let rows = controls::selected(files_lv);
-        let Some((tree, relocatable)) = with_app(|a| {
+        let Some((tree, bars, relocatable)) = with_app(|a| {
             // Relocate moves one file: not a folder of the tree
             let one_file = rows.len() == 1 && a.detail.file_index(rows[0]).is_some();
-            (a.detail.files_tree(), one_file)
+            (a.detail.files_tree(), a.detail.piece_bars(), one_file)
         }) else {
             return;
         };
         let menu = CreatePopupMenu();
         if rows.is_empty() {
-            // nothing to act on: only the view's toggle
+            // nothing to act on: only the view's toggles
             append_flags(menu, checked(tree), cmd::FILES_TREE, tr!(MenuFilesTree));
+            append_flags(menu, checked(bars), cmd::FILES_PIECE_BARS, tr!(MenuFilesPieceBars));
             let id = popup(hwnd, menu, p.x, p.y);
-            if id == cmd::FILES_TREE {
+            if id == cmd::FILES_TREE || id == cmd::FILES_PIECE_BARS {
                 on_command(hwnd, id);
             }
             return;
@@ -5024,13 +5077,14 @@ unsafe fn files_menu(hwnd: HWND, files_lv: HWND, p: POINT) {
         }
         separator(menu);
         append_flags(menu, checked(tree), cmd::FILES_TREE, tr!(MenuFilesTree));
+        append_flags(menu, checked(bars), cmd::FILES_PIECE_BARS, tr!(MenuFilesPieceBars));
         let id = popup(hwnd, menu, p.x, p.y);
         let prio = match id {
             cmd::FILE_OPEN | cmd::FILE_OPEN_FOLDER => {
                 return open_file(hwnd, rows[0], id == cmd::FILE_OPEN_FOLDER);
             }
             cmd::FILE_RELOCATE => return relocate_file(hwnd, rows[0]),
-            cmd::FILES_TREE => return on_command(hwnd, id),
+            cmd::FILES_TREE | cmd::FILES_PIECE_BARS => return on_command(hwnd, id),
             cmd::FILE_BY_ORDER => None,
             _ => match PRIORITIES.get(id.wrapping_sub(cmd::FILE_PRIO_BASE) as usize) {
                 Some(&(_, prio)) => Some(prio),
@@ -5258,6 +5312,7 @@ unsafe fn on_command(hwnd: HWND, id: u16) {
             }
             cmd::TRAY_TOGGLE => toggle_window(hwnd),
             cmd::FILES_TREE => set_files_tree(with_app(|a| !a.detail.files_tree()).unwrap_or(true)),
+            cmd::FILES_PIECE_BARS => set_piece_bars(with_app(|a| !a.detail.piece_bars()).unwrap_or(false)),
             cmd::RESOLVE_COUNTRIES => {
                 if let Some(on) = with_app(|a| a.geoip.as_ref().is_some_and(GeoIp::enabled)) {
                     set_resolve_country(!on);
@@ -7196,6 +7251,94 @@ mod search_tests {
         }
     }
 
+    /// Show Piece Bars (D84): off at first, no column and no pieces asked for; the menu's item
+    /// adds the column, asks for the pieces and keeps the choice; off again, the column goes.
+    #[test]
+    fn the_files_tabs_piece_bars_come_only_when_asked() {
+        use windows_sys::Win32::UI::Controls::HDM_GETITEMCOUNT;
+        unsafe {
+            let icc = INITCOMMONCONTROLSEX {
+                dwSize: size_of::<INITCOMMONCONTROLSEX>() as u32,
+                dwICC: ICC_WIN95_CLASSES
+                    | ICC_BAR_CLASSES
+                    | ICC_TAB_CLASSES
+                    | ICC_LISTVIEW_CLASSES
+                    | ICC_TREEVIEW_CLASSES,
+            };
+            InitCommonControlsEx(&icc);
+            let instance = GetModuleHandleW(null());
+            let mut wc: WNDCLASSEXW = zeroed();
+            wc.cbSize = size_of::<WNDCLASSEXW>() as u32;
+            wc.lpfnWndProc = Some(wndproc);
+            wc.hInstance = instance;
+            wc.lpszClassName = w!("RookparcelPieceBarsTestWnd");
+            RegisterClassExW(&wc);
+            wc.lpfnWndProc = Some(panel_proc);
+            wc.lpszClassName = PANEL_CLASS;
+            RegisterClassExW(&wc);
+            let hwnd = CreateWindowExW(
+                0,
+                w!("RookparcelPieceBarsTestWnd"),
+                w!("Rookparcel piece bars test"),
+                WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+                0,
+                0,
+                900,
+                600,
+                null_mut(),
+                null_mut(),
+                instance,
+                null(),
+            );
+            assert!(!hwnd.is_null());
+            let window = TestWindow(hwnd);
+            let session = Session::start_mock(
+                Settings::default(),
+                MockConfig { initial_torrents: 1, active_fraction: 1.0, ..MockConfig::default() },
+            );
+            let mut prefs = Prefs::default();
+            prefs.set_bool("ui.show_add_dialog", false);
+            prefs.set("dir.download", std::env::temp_dir().to_string_lossy());
+            init(hwnd, session, prefs);
+            select_page(Page::Files);
+            let lv = with_app(|a| a.pages[Page::Files.index()]).unwrap();
+            let columns = || send(controls::header(lv), HDM_GETITEMCOUNT, 0, 0);
+            let pump = |done: &dyn Fn() -> bool| {
+                let until = Instant::now() + Duration::from_secs(10);
+                while !done() && Instant::now() < until {
+                    with_app(|a| a.handle.post_torrent_updates());
+                    std::thread::sleep(Duration::from_millis(20));
+                    on_alerts(hwnd);
+                }
+                done()
+            };
+            assert!(pump(&|| with_app(|a| a.list.len()) == Some(1)), "the mock's torrent");
+            let id = with_app(|a| a.list.ids().next()).flatten().unwrap();
+            with_app(|a| a.detail.select(Some(id)));
+            assert_eq!(with_app(|a| a.detail.piece_bars()), Some(false));
+            assert_eq!(columns(), detail::FILE_COLUMNS.len() as isize);
+            for _ in 0..3 {
+                request_detail();
+                assert!(pump(&|| with_app(|a| a.detail.files.is_some() && !a.detail.file_done().is_empty())
+                    == Some(true)));
+            }
+            assert!(with_app(|a| a.detail.have.is_none()).unwrap(), "no pieces asked for while off");
+
+            on_command(hwnd, cmd::FILES_PIECE_BARS);
+            assert_eq!(columns(), detail::FILE_COLUMNS_WITH_BARS.len() as isize);
+            assert!(pump(&|| with_app(|a| a.detail.have.is_some()) == Some(true)), "asked for at once");
+            assert_eq!(with_app(|a| a.prefs.get_bool(detail::FILES_PIECE_BARS_KEY, false)), Some(true));
+            // a click on the bars' header sorts nothing
+            files_sort_click(detail::FILE_PIECE_BAR_COLUMN);
+            assert_eq!(with_app(|a| a.detail.sort_of(Page::Files)), Some(None));
+
+            on_command(hwnd, cmd::FILES_PIECE_BARS);
+            assert_eq!(columns(), detail::FILE_COLUMNS.len() as isize);
+            assert_eq!(with_app(|a| a.prefs.get_bool(detail::FILES_PIECE_BARS_KEY, true)), Some(false));
+            drop(window);
+        }
+    }
+
     /// The Files tab's folder tree (D62), through the window's own messages: the default view,
     /// indents and icons, Left / Right, a click on a folder's icon and an activation (double
     /// click, Enter) folding folders, Left on a file going to its folder, type-ahead by name,
@@ -8728,6 +8871,13 @@ unsafe fn on_notify(hwnd: HWND, nm: *const NMHDR) -> LRESULT {
                 })
                 .unwrap_or(-1)
             }
+            // the Files tab's piece bars (D84), only while they are on
+            (i, NM_CUSTOMDRAW)
+                if i == IDC_PAGE + Page::Files.index()
+                    && with_app(|a| a.detail.piece_bars()) == Some(true) =>
+            {
+                files_custom_draw(&mut *(nm as *mut NMLVCUSTOMDRAW))
+            }
             (i, NM_CUSTOMDRAW) if (IDC_PAGE..IDC_PAGE + Page::ALL.len()).contains(&i) => {
                 controls::selection_custom_draw(&mut *(nm as *mut NMLVCUSTOMDRAW))
             }
@@ -8897,6 +9047,56 @@ unsafe fn list_custom_draw(cd: &mut NMLVCUSTOMDRAW) -> LRESULT {
                     DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
                 );
                 SelectObject(hdc, old);
+                CDRF_DODEFAULT as LRESULT
+            }
+            _ => CDRF_DODEFAULT as LRESULT,
+        }
+    }
+}
+
+/// Draws the Files tab's piece bars column (D84, see [`crate::details::file_piece_bar`]);
+/// the rest as [`controls::selection_custom_draw`] does.
+unsafe fn files_custom_draw(cd: &mut NMLVCUSTOMDRAW) -> LRESULT {
+    const ITEM_SUB_PRE: u32 = CDDS_ITEMPREPAINT | CDDS_SUBITEM;
+    const ITEM_SUB_POST: u32 = CDDS_ITEMPOSTPAINT | CDDS_SUBITEM;
+    unsafe {
+        match cd.nmcd.dwDrawStage {
+            CDDS_PREPAINT => CDRF_NOTIFYITEMDRAW as LRESULT,
+            CDDS_ITEMPREPAINT => controls::selection_pre_paint(cd) | CDRF_NOTIFYSUBITEMDRAW as LRESULT,
+            CDDS_ITEMPOSTPAINT => {
+                controls::selection_post_paint(cd);
+                CDRF_DODEFAULT as LRESULT
+            }
+            ITEM_SUB_PRE => {
+                controls::selection_cell_colours(cd);
+                if cd.iSubItem as usize == detail::FILE_PIECE_BAR_COLUMN && controls::is_paint(cd) {
+                    CDRF_NOTIFYPOSTPAINT as LRESULT
+                } else {
+                    controls::dark_cell_text(cd).unwrap_or(CDRF_DODEFAULT as LRESULT)
+                }
+            }
+            ITEM_SUB_POST => {
+                let _timing = bench::span("files_piece_bar");
+                let row = cd.nmcd.dwItemSpec;
+                with_app(|a| {
+                    let lv = a.pages[Page::Files.index()];
+                    let cell = controls::cell_rect(lv, row, detail::FILE_PIECE_BAR_COLUMN);
+                    let m = scale(3, a.dpi).max(1);
+                    let bar = RECT {
+                        left: cell.left + m,
+                        top: cell.top + m,
+                        right: cell.right - m,
+                        bottom: cell.bottom - m,
+                    };
+                    if bar.right <= bar.left + 2 || bar.bottom <= bar.top + 2 {
+                        return;
+                    }
+                    let inner = (bar.right - bar.left - 2) as usize;
+                    // a folder of the tree has no bar
+                    if let Some(runs) = a.detail.file_piece_runs(row, inner) {
+                        crate::details::file_piece_bar(cd.nmcd.hdc, &bar, &runs);
+                    }
+                });
                 CDRF_DODEFAULT as LRESULT
             }
             _ => CDRF_DODEFAULT as LRESULT,

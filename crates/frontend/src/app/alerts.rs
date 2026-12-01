@@ -186,6 +186,10 @@ impl Core {
                 self.detail.set_file_done(done);
                 self.ev.detail = true;
             }
+            Alert::PieceHave { id, have } if shown(id) => {
+                // a torrent whose pieces stand still is not redrawn for them
+                self.ev.detail |= self.detail.set_have(have);
+            }
             Alert::PieceInfo { id, have, availability, downloading } if shown(id) => {
                 self.detail.have = Some(have);
                 self.detail.availability = availability;
@@ -203,6 +207,7 @@ impl Core {
             | Alert::FileList { .. }
             | Alert::FileProgress { .. }
             | Alert::PieceInfo { .. }
+            | Alert::PieceHave { .. }
             | Alert::TorrentFile { .. } => {}
             // the mappers' step-by-step chatter stays out of the Logger, as in the Win32 one
             Alert::PortmapLog { .. } => {}
