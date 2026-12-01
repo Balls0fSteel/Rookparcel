@@ -1,0 +1,26 @@
+== stock linux
+stock control 1: "rate_MBps": 25.03 "peers": {"78.47.91.138:50413": "uTP"} RcvbufErrors': 93 
+stock final 1: "rate_MBps": 54.45 "peers": {"78.47.91.138:50413": "uTP"} RcvbufErrors': 15 
+stock control 2: "rate_MBps": 24.04 "peers": {"78.47.91.138:50413": "uTP"} RcvbufErrors': 47 
+stock final 2: "rate_MBps": 72.9 "peers": {"78.47.91.138:50413": "uTP"} RcvbufErrors': 274 
+stock control 3: "rate_MBps": 25.36 "peers": {"78.47.91.138:50413": "uTP"} RcvbufErrors': 2 
+stock final 3: "rate_MBps": 39.9 "peers": {"78.47.91.138:50413": "uTP"} RcvbufErrors': 82 
+== windows-like
+win control 1: "rate_MBps": 6.86 "peers": {"78.47.91.138:50413": "uTP"} RcvbufErrors': 316 
+win final 1: "rate_MBps": 50.92 "peers": {"78.47.91.138:50413": "uTP"} 
+win control 2: "rate_MBps": 8.99 "peers": {"78.47.91.138:50413": "uTP"} RcvbufErrors': 181 RcvbufErrors': 20 
+win final 2: "rate_MBps": 100.34 "peers": {"78.47.91.138:50413": "uTP"} 
+win control 3: "rate_MBps": 7.27 "peers": {"78.47.91.138:50413": "uTP"} RcvbufErrors': 243 RcvbufErrors': 3 
+win final 3: "rate_MBps": 60.89 "peers": {"78.47.91.138:50413": "uTP"} 
+== memory, leecher limited to 2 MB/s
+rss control: 13804 KiB
+mem control: "rate_MBps": 1.94 "peers": {"78.47.91.138:50413": "uTP"} RcvbufErrors': 176 
+rss final: 16892 KiB
+mem final: "rate_MBps": 1.95 "peers": {"78.47.91.138:50413": "uTP"} 
+== interop, final, verbose
+qbt>rp:utp,x.verbose=1: "rate_MBps": 35.96 "peers": {"78.47.91.138:50413": "uTP"} RcvbufErrors': 261  |  
+rp>qbt:utp,x.verbose=1: "rate_MBps": 4.39 "peers": {"78.47.91.138:50413": "\u03bcTP"} RcvbufErrors': 278  |  
+tr>rp:utp,x.verbose=1: "rate_MBps": 19.9 "peers": {"78.47.91.138:50413": "uTP"}  |  
+rp>tr:utp,x.verbose=1: "rate_MBps": 6.62 "peers": {"78.47.91.138:50413": "uTP"}  |  
+rp>rp:tcp: "rate_MBps": 120.93 "peers": {"78.47.91.138:50413": "BT"}  |  
+ALL DONE

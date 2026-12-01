@@ -1,8 +1,8 @@
 # Rookparcel plan
 
-Last updated: 2026-12-01_012954_1796084994
+Last updated: 2026-12-01_093847_1796114327
 
-Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D83](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
+Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D86](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
 ## Vision
 
@@ -19,7 +19,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Current status
 
-- **1.2.89 (built 2026-12-01, not released):** piece bars in the Files tab, off by default (D84, issue #6; remote `PROTOCOL` 22). **1.2.84-1.2.88:** checks continue where they stopped and show their progress while stopped (D83, issue #5); Start and Recheck help. **1.2.83 (built, not released):** peer countries with flags on every platform (D82, issue #4). **1.2.82 (built, not released):** the Windows column menu opens on a header right-click. BACKLOG "Column menu and peer countries". **1.2.79-1.2.81 (published 2026-11-25):** the Gaming page (D80); `Version=1.0` in the desktop entry; the AppImages built on Ubuntu 22.04 (glibc 2.35; D81), accepted by the AppImage catalog (#12506). **1.2.70-1.2.77:** the release review's fixes, adding without a settings flush per torrent, the storage hold (D79), the 2026-11-21 bug hunt's fixes, remote `PROTOCOL` 21.
+- **1.2.82-1.2.90 (built 2026-11-30 to 2026-12-01, not released):** 1.2.90 uTP keeps up on fast lines (D85, issue #8; peer ID `-RP1015-`; seeding defaults proposed as D86; BACKLOG "uTP and seeding"); 1.2.89 piece bars, off by default (D84, issue #6; remote `PROTOCOL` 22); 1.2.84-1.2.88 checks continue where they stopped (D83, issue #5); 1.2.83 peer countries (D82, issue #4); 1.2.82 the Windows column menu. **1.2.79-1.2.81 (published 2026-11-25):** the Gaming page (D80); AppImages on Ubuntu 22.04 (D81). **1.2.70-1.2.77:** review and bug-hunt fixes, the storage hold (D79), remote `PROTOCOL` 21.
 - **Settings guard (D70, 1.2.55-1.2.57):** loss paths closed, the engine's hold (fetches too), the fixture test, a stamp compared at each start with backups; 1.2.57 has the release review's fixes. Hand checks: BACKLOG "Settings guard".
 - **Native macOS GUI (D52, D61, [MACOS_GUI.md](docs/MACOS_GUI.md)):** since 1.2.19; arm64 and Retina by hand are open (BACKLOG "macOS").
 - **Renamed PaTorrent to Rookparcel** (D59, 1.2.5). Open: upgrading a real PaTorrent 1.2 install on each platform.
@@ -34,7 +34,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Next steps
 
-**Issues #4 and #5 (2026-11-30):** 1.2.82 (column menu), 1.2.83 (peer countries, D82) and 1.2.84-1.2.88 (check progress kept, D83) are built and tried; release them (RELEASING.md), then the open items in BACKLOG "Column menu and peer countries" and "Check progress kept".
+**Issue #8 (2026-12-01):** the owner decides D86 (seed without the queue caps by default); then release 1.2.90 with 1.2.82-1.2.89 and answer issue #8 and libtorrent issue 9031. **Issues #4 and #5 (2026-11-30):** 1.2.82 (column menu), 1.2.83 (peer countries, D82) and 1.2.84-1.2.88 (check progress kept, D83) are built and tried; release them (RELEASING.md), then the open items in BACKLOG "Column menu and peer countries" and "Check progress kept".
 
 **Open from releases 1.2.29-1.2.54** (notes in `docs/releases/`, full paragraphs in the [2026-11-13 snapshot](docs/archive/PLAN-2026-11-13.md)): RELEASING.md step 5 by hand (setup, zip, AppImages, Flatpaks, dmg and image on the VMs; updates from 1.2.30 and from an installed 1.2.46-1.2.54, the owner's copy starting with one "setup.exe is missing" line and no long check; the UI lock); the machine translations of 1.2.34-1.2.43 and D69; 1.2.44's GTK line and frontend change on the VMs; 1.2.33's fix with the installed client; a real Logger with private torrents; the owner's look at the GTK sizes; the dmg step and real Macs for the first-run guide; the Docker image's first push; then dropping the Mac's legacy notification centre. BACKLOG: "Themes", "Files tab folder tree", "Localisation", "GTK desktop checks", "macOS", "Statistics, trackers and Run Program", "Seeding goals", "Disk and storage", "UI lock".
 

@@ -584,8 +584,9 @@ impl Engine {
     /// DHT). Returns its address.
     fn register_udp(&mut self, u: std::net::UdpSocket, v4: bool) -> io::Result<SocketAddr> {
         let token = if v4 { UDP4_LISTEN_TOKEN } else { UDP6_LISTEN_TOKEN };
-        // libtorrent `setup_listener`: a refused size is reported, the socket kept
-        if let Err(e) = sys::set_socket_buffer_size(
+        // libtorrent `setup_listener`: a refused size is reported, the socket kept; with no sizes
+        // set, big buffers so that a busy moment of this thread does not drop uTP's packets
+        if let Err(e) = sys::set_udp_socket_buffers(
             &u,
             self.settings.send_socket_buffer_size,
             self.settings.recv_socket_buffer_size,

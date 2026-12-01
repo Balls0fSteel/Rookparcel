@@ -29,6 +29,16 @@ struct Net {
     max_datagram: usize,
     /// Everything this side sends is lost.
     drop_from: Option<SocketAddr>,
+    /// Random burst loss: (xorshift state, chance per mille that a burst starts, longest burst).
+    bursts: Option<(u64, u64, u64)>,
+    burst_left: u64,
+}
+
+fn xorshift(x: &mut u64) -> u64 {
+    *x ^= *x << 13;
+    *x ^= *x >> 7;
+    *x ^= *x << 17;
+    *x
 }
 
 impl Net {
@@ -42,6 +52,8 @@ impl Net {
             blocked: false,
             max_datagram: 0,
             drop_from: None,
+            bursts: None,
+            burst_left: 0,
         }
     }
 }
@@ -68,6 +80,16 @@ impl UtpIo for NetIo<'_> {
         {
             self.net.dropped += 1;
             return SendOutcome::Sent;
+        }
+        if let Some((ref mut x, per_mille, longest)) = self.net.bursts {
+            if self.net.burst_left == 0 && xorshift(x) % 1000 < per_mille {
+                self.net.burst_left = 1 + xorshift(x) % longest;
+            }
+            if self.net.burst_left > 0 {
+                self.net.burst_left -= 1;
+                self.net.dropped += 1;
+                return SendOutcome::Sent;
+            }
         }
         self.net.queue.push((self.from, to, data.to_vec()));
         SendOutcome::Sent
@@ -168,6 +190,12 @@ impl Sim {
         let now = self.now;
         let (m, mut io) = self.side(who);
         m.write_some(id, data, &mut io, now).unwrap()
+    }
+
+    fn try_write(&mut self, who: SocketAddr, id: SockId, data: &[u8]) -> Result<usize, UtpError> {
+        let now = self.now;
+        let (m, mut io) = self.side(who);
+        m.write_some(id, data, &mut io, now)
     }
 
     fn read_all(&mut self, who: SocketAddr, id: SockId, out: &mut Vec<u8>) -> ReadOutcome {
@@ -303,6 +331,155 @@ fn survives_packet_loss() {
     let c = sim.a.counters();
     assert!(c.packet_resend > 0, "{c:?}");
     assert!(c.packet_loss > 0 || c.timeout > 0, "{c:?}");
+}
+
+fn outcome(o: &ReadOutcome) -> String {
+    match o {
+        ReadOutcome::Data(n) => format!("data {n}"),
+        ReadOutcome::WouldBlock => "would block".into(),
+        ReadOutcome::Eof => "eof".into(),
+        ReadOutcome::Error(e) => format!("error: {e}"),
+    }
+}
+
+/// Bulk data one way and small writes (BitTorrent requests) the other, under random bursts of
+/// loss in both directions (a receiver's UDP buffer overflowing), the bulk receiver reading
+/// only now and then: both byte streams must arrive intact. Returns false if the connection
+/// timed out, which uTP's rules allow once a packet was sent `num_resends` times.
+fn stress(seed: u64, per_mille: u64, longest: u64) -> bool {
+    let mut sim = Sim::new();
+    let (sa, sb) = sim.connect();
+    sim.net.bursts = Some((seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1, per_mille, longest));
+    let mut rng = seed ^ 0xdead_beef;
+    let bulk = payload(3_000_000);
+    let small: Vec<u8> = (0..60_000u32).map(|i| (i.wrapping_mul(2_654_435_761) >> 24) as u8).collect();
+    let (mut sent_a, mut sent_b) = (0, 0);
+    let (mut got_a, mut got_b) = (Vec::new(), Vec::new());
+    for round in 0..400_000 {
+        if sent_a < bulk.len() {
+            match sim.try_write(addr(A), sa, &bulk[sent_a..]) {
+                Ok(n) => sent_a += n,
+                Err(UtpError::TimedOut) => return false,
+                Err(e) => panic!("seed {seed}: A write: {e}"),
+            }
+        }
+        if sent_b < small.len() && xorshift(&mut rng) % 3 == 0 {
+            let n = [17, 13, 5, 9, 17, 17][(xorshift(&mut rng) % 6) as usize].min(small.len() - sent_b);
+            match sim.try_write(addr(B), sb, &small[sent_b..sent_b + n]) {
+                Ok(k) => sent_b += k,
+                Err(UtpError::TimedOut) => return false,
+                Err(e) => panic!("seed {seed}: B write: {e}"),
+            }
+        }
+        sim.step();
+        if xorshift(&mut rng) % 4 != 0 {
+            match sim.read_all(addr(B), sb, &mut got_b) {
+                ReadOutcome::WouldBlock => {}
+                ReadOutcome::Error(UtpError::TimedOut) => return false,
+                other => panic!(
+                    "seed {seed}: B read {} after {} bytes, round {round}",
+                    outcome(&other),
+                    got_b.len()
+                ),
+            }
+        }
+        match sim.read_all(addr(A), sa, &mut got_a) {
+            ReadOutcome::WouldBlock => {}
+            ReadOutcome::Error(UtpError::TimedOut) => return false,
+            other => {
+                panic!("seed {seed}: A read {} after {} bytes, round {round}", outcome(&other), got_a.len())
+            }
+        }
+        let n = got_a.len().min(small.len());
+        if got_a[..n] != small[..n] {
+            let at = (0..n).find(|&i| got_a[i] != small[i]).unwrap();
+            panic!("seed {seed}: A's stream corrupt at byte {at} of {n}, round {round}");
+        }
+        let n = got_b.len().min(bulk.len());
+        if got_b[..n] != bulk[..n] {
+            let at = (0..n).find(|&i| got_b[i] != bulk[i]).unwrap();
+            panic!("seed {seed}: B's stream corrupt at byte {at} of {n}, round {round}");
+        }
+        if got_b.len() == bulk.len() && got_a.len() == small.len() {
+            return true;
+        }
+    }
+    panic!(
+        "seed {seed}: incomplete: B {} of {}, A {} of {}",
+        got_b.len(),
+        bulk.len(),
+        got_a.len(),
+        small.len()
+    );
+}
+
+/// `UTP_STRESS_SEEDS`, `UTP_STRESS_P` (burst starts per mille) and `UTP_STRESS_L` (longest
+/// burst) run more of it by hand.
+#[test]
+fn bursts_of_loss_both_ways_never_corrupt_the_streams() {
+    let env = |k: &str, d: u64| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
+    let (seeds, p, l) = (env("UTP_STRESS_SEEDS", 4), env("UTP_STRESS_P", 2), env("UTP_STRESS_L", 12));
+    let timeouts = (1..=seeds).filter(|&seed| !stress(seed, p, l)).count();
+    println!("{timeouts} of {seeds} connections timed out");
+}
+
+/// One data packet lost again and again while the window is wide open: the receiver holds
+/// thousands of packets past the hole, and its selective ACK, whose length is one byte on the
+/// wire, must stop at `MAX_SACK_BYTES`. Past 255 the length wrapped and the rest of the bitfield
+/// (mostly 0xff) was read as payload, which a peer took for a 4 GiB message (2026-12-01).
+#[test]
+fn a_selective_ack_never_outgrows_its_length_byte() {
+    let mut sim = Sim::new();
+    let (sa, sb) = sim.connect();
+    // open the window
+    sim.transfer(addr(A), sa, sb, &payload(4_000_000), 20_000);
+    let bulk = payload(8_000_000);
+    let small: Vec<u8> = (0..4_000u32).map(|i| (i * 7) as u8).collect();
+    let (mut sent_a, mut sent_b) = (0, 0);
+    let (mut got_a, mut got_b) = (Vec::new(), Vec::new());
+    let mut hole = None;
+    let mut max_sack = 0;
+    for round in 0..40_000 {
+        if sent_a < bulk.len() {
+            sent_a += sim.write(addr(A), sa, &bulk[sent_a..]);
+        }
+        if sent_b < small.len() && round % 2 == 0 {
+            sent_b += sim.write(addr(B), sb, &small[sent_b..(sent_b + 17).min(small.len())]);
+        }
+        // the first data packet of this part and its fast resend: the hole stays open until the
+        // retransmission timer sends it a third time
+        sim.net.queue.retain(|(from, _, d)| {
+            if *from != addr(A) {
+                return true;
+            }
+            let Some(h) = Header::parse(d) else { return true };
+            if h.type_ != header::ST_DATA {
+                return true;
+            }
+            let (seq, lost) = hole.get_or_insert((h.seq_nr, 0));
+            if h.seq_nr == *seq && *lost < 2 {
+                *lost += 1;
+                return false;
+            }
+            true
+        });
+        for (from, _, d) in &sim.net.queue {
+            if *from == addr(B) && d[1] == header::EXT_SACK {
+                max_sack = max_sack.max(d[header::SIZE + 1] as usize);
+            }
+        }
+        sim.step();
+        assert!(matches!(sim.read_all(addr(B), sb, &mut got_b), ReadOutcome::WouldBlock));
+        assert!(matches!(sim.read_all(addr(A), sa, &mut got_a), ReadOutcome::WouldBlock), "A's stream broke");
+        assert!(got_a[..] == small[..got_a.len()], "A's stream corrupt");
+        if got_b.len() == bulk.len() && got_a.len() == small.len() {
+            break;
+        }
+    }
+    assert_eq!(got_b.len(), bulk.len());
+    assert!(got_b == bulk);
+    assert_eq!(got_a, small);
+    assert_eq!(max_sack, super::socket::MAX_SACK_BYTES, "the bitfield reached its cap");
 }
 
 #[test]
@@ -1142,4 +1319,57 @@ fn an_accepted_syn_through_the_filter_is_answered_and_connects() {
     assert_eq!(m.write_some(sb, b"world", &mut io, now), Ok(5));
     let h = io.last();
     assert_eq!((h.type_, h.connection_id), (header::ST_DATA, P_ID));
+}
+
+#[test]
+fn a_lost_request_is_resent_while_the_peer_sends_bulk() {
+    // A uploads without a break; B sends a small message now and then (a request). One of B's
+    // data packets is lost once: it must be sent again and arrive.
+    let mut sim = Sim::new();
+    let (sa, sb) = sim.connect();
+    let bulk = payload(4_000_000);
+    let (mut sent_a, mut sent_b) = (0, 0);
+    let (mut got_a, mut got_b) = (Vec::new(), Vec::new());
+    let small: Vec<u8> = (0..2_000u32).map(|i| i as u8).collect();
+    let mut lost = None;
+    for round in 0..20_000 {
+        if sent_a < bulk.len() {
+            sent_a += sim.write(addr(A), sa, &bulk[sent_a..]);
+        }
+        if sent_b < small.len() && round % 3 == 0 {
+            sent_b += sim.write(addr(B), sb, &small[sent_b..(sent_b + 17).min(small.len())]);
+        }
+        if lost.is_none() && round > 200 {
+            let i = sim.net.queue.iter().position(|(from, _, d)| {
+                *from == addr(B)
+                    && Header::parse(d).is_some_and(|h| h.type_ == header::ST_DATA && d.len() > header::SIZE)
+            });
+            if let Some(i) = i {
+                let (_, _, d) = sim.net.queue.remove(i);
+                lost = Some((round, Header::parse(&d).unwrap().seq_nr));
+            }
+        }
+        sim.step();
+        let rb = sim.read_all(addr(B), sb, &mut got_b);
+        let ra = sim.read_all(addr(A), sa, &mut got_a);
+        if !matches!(ra, ReadOutcome::WouldBlock) || !matches!(rb, ReadOutcome::WouldBlock) {
+            panic!(
+                "round {round}: A {} B {} (lost {lost:?}), A has {} of B's, counters B {:?}",
+                outcome(&ra),
+                outcome(&rb),
+                got_a.len(),
+                sim.b.counters()
+            );
+        }
+        if got_a.len() == small.len() {
+            assert_eq!(got_a, small);
+            return;
+        }
+    }
+    panic!(
+        "A has {} of {} bytes of B's (lost {lost:?}), counters B {:?}",
+        got_a.len(),
+        small.len(),
+        sim.b.counters()
+    );
 }

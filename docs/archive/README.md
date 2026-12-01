@@ -1,6 +1,6 @@
 # Planning and changelog history
 
-Last updated: 2026-11-30_151111_1796047871
+Last updated: 2026-12-01_093847_1796114327
 
 Start with [PLAN.md](../../PLAN.md) and [CHANGELOG.md](../../CHANGELOG.md). Active decision rationale is in [DECISIONS.md](../DECISIONS.md); detailed unfinished work is in [BACKLOG.md](../BACKLOG.md).
 
@@ -111,3 +111,4 @@ Keep archives as plain Markdown so Git diffs, repository browsing and targeted s
 | [Changelog, 2026-11-23 (1.2.77 and the benchmarks)](CHANGELOG-2026-11-23-v1.2.77-benchmarks-2026-11-30_151111_1796047871.md) | `2026-11-23_023517_1795397717` through `2026-11-23_133237_1795437157` | 4 entries moved verbatim from the root changelog on 2026-11-30_151111_1796047871: the website's benchmarks of six releases, 1.2.77's adding without a settings flush per torrent, its Hetzner measurement and the benchmark charts. |
 | [Changelog, 2026-11-24 (1.2.78 and 1.2.79, the Gaming page)](CHANGELOG-2026-11-24-v1.2.78-v1.2.79-gaming-2026-11-30_162335_1796052215.md) | `2026-11-24_235917_1795561157` and `2026-11-25_004722_1795564042` | 2 entries moved verbatim from the root changelog on 2026-11-30_162335_1796052215: 1.2.78, a Gaming page in Preferences and gentle checks off by default (D80); 1.2.79, the Gaming page checked on the Linux and macOS VMs |
 | [Changelog, 2026-11-25 (1.2.79 to 1.2.81)](CHANGELOG-2026-11-25-v1.2.79-v1.2.81-appimages-2026-11-30_171656_1796055416.md) | `2026-11-25_084558_1795592758` and `2026-11-25_100735_1795597655` | 2 entries moved verbatim from the root changelog on 2026-11-30_171656_1796055416: 1.2.79 tried on the VMs and 1.2.80, the desktop entry at Version=1.0; 1.2.81, the AppImages built on Ubuntu 22.04 (D81) |
+| [Changelog, 2026-11-28 to 2026-11-30 (CodeGraph, 1.2.82 to 1.2.84)](CHANGELOG-2026-11-28-v1.2.82-v1.2.84-2026-12-01_093847_1796114327.md) | `2026-11-28_164312_1795880592` through `2026-11-30_164832_1796053712` | 4 entries moved verbatim from the root changelog on 2026-12-01_093847_1796114327: the local CodeGraph index; 1.2.82, the Windows column menu; 1.2.83, peer countries (D82); 1.2.84, a check continues where it stopped (D83) |

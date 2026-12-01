@@ -157,6 +157,32 @@ pub(crate) fn set_socket_buffer_size(s: &impl RawSock, send: i32, recv: i32) -> 
     result
 }
 
+/// What the UDP socket shared by uTP and the DHT asks for when `send_socket_buffer_size` and
+/// `recv_socket_buffer_size` are both 0. Windows gives a UDP socket 64 KiB, about 45 full packets:
+/// at 100 MB/s that overflows within half a millisecond of the network thread being busy, and uTP
+/// halves its window at each loss (measured 2026-12-01: 2-10 MB/s instead of 28-106 MB/s). Not in
+/// libtorrent 2.0, which leaves the OS's sizes; 1.0's `set_sock_buf` raised them as needed.
+pub(crate) const UDP_SOCKET_BUFFER: i32 = 4 << 20;
+/// The smallest size the fallback tries before keeping the OS's (FreeBSD refuses more than
+/// `kern.ipc.maxsockbuf`, 2 MiB less bookkeeping by default; Linux quietly caps at `rmem_max`).
+const UDP_SOCKET_BUFFER_MIN: i32 = 256 << 10;
+
+/// The UDP listen socket's buffer sizes: the user's when either setting is above 0, else
+/// [`UDP_SOCKET_BUFFER`] both ways, halved while the OS refuses it.
+pub(crate) fn set_udp_socket_buffers(s: &impl RawSock, send: i32, recv: i32) -> io::Result<()> {
+    if send > 0 || recv > 0 {
+        return set_socket_buffer_size(s, send, recv);
+    }
+    let mut size = UDP_SOCKET_BUFFER;
+    loop {
+        match set_socket_buffer_size(s, size, size) {
+            Ok(()) => return Ok(()),
+            Err(_) if size > UDP_SOCKET_BUFFER_MIN => size /= 2,
+            Err(e) => return Err(e),
+        }
+    }
+}
+
 /// A socket's (send, receive) buffer sizes as the OS reports them (Linux reports twice the
 /// size set, for its bookkeeping).
 #[cfg(test)]
@@ -1030,6 +1056,25 @@ mod tests {
         set_socket_buffer_size(&t, 64 * 1024, 128 * 1024).unwrap();
         let (send, recv) = socket_buffer_sizes(&t).unwrap();
         assert!(near(send, 64 * 1024) && near(recv, 128 * 1024), "{send} {recv}");
+    }
+
+    #[test]
+    fn the_udp_socket_asks_for_big_buffers_unless_the_user_set_sizes() {
+        let u = udp_socket("127.0.0.1:0".parse().unwrap(), false).unwrap();
+        let (send0, recv0) = socket_buffer_sizes(&u).unwrap();
+        set_udp_socket_buffers(&u, 0, 0).unwrap();
+        let (send, recv) = socket_buffer_sizes(&u).unwrap();
+        // Windows (64 KiB) and macOS give exactly the size; Linux caps it at `rmem_max` and
+        // reports twice what it keeps, which is still more than its default
+        assert!(send > send0 && recv > recv0, "{send0} {recv0} -> {send} {recv}");
+        if cfg!(windows) {
+            assert_eq!((send, recv), (UDP_SOCKET_BUFFER, UDP_SOCKET_BUFFER));
+        }
+        // the user's sizes win
+        let u = udp_socket("127.0.0.1:0".parse().unwrap(), false).unwrap();
+        set_udp_socket_buffers(&u, 0, 80 * 1024).unwrap();
+        let (send, recv) = socket_buffer_sizes(&u).unwrap();
+        assert!(send == send0 && (recv == 80 * 1024 || recv == 160 * 1024), "{send} {recv}");
     }
 
     #[test]

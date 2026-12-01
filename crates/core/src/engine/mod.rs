@@ -4261,7 +4261,7 @@ impl Engine {
         let (send, recv) = (self.settings.send_socket_buffer_size, self.settings.recv_socket_buffer_size);
         let mut errors = Vec::new();
         for u in &self.udp {
-            if let Err(e) = sys::set_socket_buffer_size(&u.sock, send, recv) {
+            if let Err(e) = sys::set_udp_socket_buffers(&u.sock, send, recv) {
                 errors.push(format!("listen socket buffer size [ udp {} ] {e}", u.local));
             }
         }

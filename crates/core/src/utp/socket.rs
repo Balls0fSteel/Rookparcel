@@ -48,6 +48,13 @@ const PKT_FIN: u8 = 2;
 const MAX_OUTSTANDING: u16 = 0x4000;
 /// The largest congestion window, fixed point (2 GiB): bounds the LEDBAT arithmetic.
 const MAX_CWND: i64 = (i32::MAX as i64) << 16;
+/// The receive window a socket advertises: the bytes it holds for the application, in order or
+/// not. libtorrent's 1 MiB capped one peer at 1 MiB per round trip (29 MB/s at 36 ms, measured
+/// 2026-12-01 against 117 MB/s over TCP on the same path); 4 MiB reached 40-100 MB/s there.
+pub(super) const RECEIVE_WINDOW: i32 = 4 * 1024 * 1024;
+/// The longest selective ACK bitfield sent: its length is a byte on the wire, and BEP 29 wants
+/// a multiple of 4 bytes (2,016 packets past the cumulative ACK).
+pub(super) const MAX_SACK_BYTES: usize = 252;
 /// How long a socket the upper layer let go may wait for its FIN to be acknowledged and its
 /// data to drain before it is deleted (libtorrent keeps it while packets keep coming).
 const DETACHED_LINGER: Duration = Duration::from_secs(60);
@@ -311,7 +318,7 @@ impl UtpSocket {
             reply_micro: 0,
             adv_wnd: super::ETHERNET_MTU as u32,
             bytes_in_flight: 0,
-            receive_buffer_capacity: 1024 * 1024,
+            receive_buffer_capacity: RECEIVE_WINDOW,
             delay_sample_hist: [u32::MAX; 3],
             delay_sample_idx: 0,
             in_packets: 0,
@@ -813,8 +820,11 @@ impl UtpSocket {
         let mut sack = 0usize;
         if !self.inbuf.is_empty() {
             let max_sack_size = effective_mtu - header::SIZE - 2; // 2 for sack padding/header
-            // the SACK bitfield should ideally fit all the pieces we have successfully received
-            sack = (self.inbuf.span() as usize).div_ceil(8).min(max_sack_size);
+            // the SACK bitfield should ideally fit all the pieces we have successfully received,
+            // but its length is one byte on the wire: past 255 it wrapped, and the receiver read
+            // the rest of the bitfield as payload (not in libtorrent: its 1 MiB window holds 953
+            // packets past a hole, 120 bytes of bitfield)
+            sack = (self.inbuf.span() as usize).div_ceil(8).min(max_sack_size).min(MAX_SACK_BYTES);
         }
         let header_size = header::SIZE + if sack > 0 { sack + 2 } else { 0 };
 
