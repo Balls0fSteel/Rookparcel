@@ -185,7 +185,6 @@ pub(crate) fn set_udp_socket_buffers(s: &impl RawSock, send: i32, recv: i32) -> 
 
 /// A socket's (send, receive) buffer sizes as the OS reports them (Linux reports twice the
 /// size set, for its bookkeeping).
-#[cfg(test)]
 pub(crate) fn socket_buffer_sizes(s: &impl RawSock) -> io::Result<(i32, i32)> {
     Ok((imp::getsockopt_int(s, SOL_SOCKET, SO_SNDBUF)?, imp::getsockopt_int(s, SOL_SOCKET, SO_RCVBUF)?))
 }

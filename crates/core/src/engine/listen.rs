@@ -593,10 +593,20 @@ impl Engine {
         ) {
             self.out.push(Alert::Log { id: None, message: format!("UDP socket buffer size: {e}") });
         }
+        // what the OS granted (Linux caps a request at rmem_max / wmem_max and reports double)
+        let granted = sys::socket_buffer_sizes(&u);
         u.set_nonblocking(true)?;
         let mut u = UdpSocket::from_std(u);
         self.poll.registry().register(&mut u, token, Interest::READABLE | Interest::WRITABLE)?;
         let local = u.local_addr()?;
+        if let Ok((send, recv)) = granted {
+            self.out.push(Alert::Log {
+                id: None,
+                message: format!(
+                    "UDP socket on {local}: send buffer {send} bytes, receive buffer {recv} bytes"
+                ),
+            });
+        }
         self.out.push(Alert::ListenSucceeded { address: local, protocol: Protocol::Udp });
         let proxy = self.udp_proxy_policy();
         self.udp.push(UdpListen { v4, sock: u, local, proxy });

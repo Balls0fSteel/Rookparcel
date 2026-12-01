@@ -70,6 +70,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.2.91" date="2026-12-01" type="stable">
+      <description>
+        <p>Every finished torrent seeds, and the global limit of upload slots is gone, by default: Rookparcel uses all the upload bandwidth you allow.</p>
+      </description>
+    </release>
     <release version="1.2.90" date="2026-12-01" type="stable">
       <description>
         <p>uTP connections are much faster on fast lines, above all on Windows: bigger UDP buffers and a bigger receive window.</p>

@@ -460,7 +460,9 @@ impl Default for Settings {
             auto_limit_delay_ms: 15,
             auto_limit_probe_hosts: "1.1.1.1,8.8.8.8,9.9.9.9".to_owned(),
             active_downloads: 3,
-            active_seeds: 5,
+            // libtorrent 5 and 8: every finished torrent seeds, and every interested peer can be
+            // uploaded to, within the per-torrent slots (D86, issue #8)
+            active_seeds: -1,
             active_checking: 4,
             active_dht_limit: 88,
             active_tracker_limit: 1600,
@@ -474,7 +476,7 @@ impl Default for Settings {
             connections_limit: 200,
             connection_speed: 30,
             max_retry_port_bind: 10,
-            unchoke_slots_limit: 8,
+            unchoke_slots_limit: -1,
             max_peerlist_size: 3000,
             no_connect_privileged_ports: false,
             max_failcount: 3,

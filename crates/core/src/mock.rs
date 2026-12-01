@@ -1646,8 +1646,9 @@ mod tests {
     #[test]
     fn state_updates_only_carry_changed_torrents() {
         // 1,000 synthetic torrents, ~2% force-started: after the first full update, later updates
-        // must only contain the torrents that are actually moving.
-        let s = session(1000, Settings::default());
+        // must only contain the torrents that are actually moving (a seed limit keeps most of them
+        // queued; without one every finished torrent runs, up to active_limit).
+        let s = session(1000, Settings { active_seeds: 5, ..Settings::default() });
         let h = s.handle();
         h.post_torrent_updates();
         let first = wait_for(&h, |a| match a {

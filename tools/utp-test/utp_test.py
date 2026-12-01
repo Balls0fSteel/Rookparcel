@@ -414,6 +414,50 @@ def seed(client, transport, opts):
     print(json.dumps({"ready": True, "pid": p.pid}))
 
 
+def leech(client, transport, torrent, opts):
+    """On A: start `client` downloading `torrent` into LEECH, from a peer the tracker names (a
+    machine that is driven from outside, such as Windows in win_test.py)."""
+    stop_local()
+    subprocess.run(f"rm -rf {LEECH}/*", shell=True)
+    with open(torrent, "rb") as f:
+        t = f.read()
+    c = CLIENTS[client](transport, opts)
+    p = c.start(LEECH)
+    c.add(t, LEECH, False)
+    print(json.dumps({"ready": True, "pid": p.pid}))
+
+
+def leech_many(per_torrent_kib):
+    """On A: qBittorrent (no queue, no slot limits) downloads every torrent of prepare_many into
+    LEECH at `per_torrent_kib` KiB/s each, from whichever machine seeds them."""
+    stop_local()
+    subprocess.run(f"rm -rf {LEECH}/*", shell=True)
+    c = Qbittorrent("both", {})
+    c.start(LEECH)
+    c.call("app/setPreferences", {"json": json.dumps({"max_uploads": -1, "max_uploads_per_torrent": -1,
+                                                      "max_connec": -1, "max_connec_per_torrent": -1,
+                                                      "queueing_enabled": False})})
+    d = os.path.join(W, "many")
+    hashes = []
+    for n in sorted(os.listdir(d)):
+        with open(os.path.join(d, n), "rb") as f:
+            t = f.read()
+        c.add(t, LEECH, False)
+        hashes.append(info_hash(t))
+    time.sleep(2)
+    c.call("torrents/setDownloadLimit", {"hashes": "|".join(hashes), "limit": per_torrent_kib * 1024})
+    print(json.dumps({"ready": True}))
+
+
+def leech_status():
+    """On A: the leecher's download rate and how many torrents are receiving."""
+    c = Qbittorrent("both", {})
+    c.login()
+    info = json.loads(c.call("torrents/info"))
+    print(json.dumps({"leech_MBps": round(sum(i["dlspeed"] for i in info) / 1e6, 2),
+                      "leech_receiving": sum(1 for i in info if i["dlspeed"] > 50_000)}))
+
+
 def seed_stats(pid):
     print(json.dumps({"counters": counters(), "cpu": cpu_of(int(pid))}))
 
@@ -611,6 +655,13 @@ def main():
         tracker()
     elif a[0] == "seed":
         seed(a[1], a[2], parse_opts(a[3:]))
+    elif a[0] == "leech":
+        # leech CLIENT TRANSPORT TORRENT [KEY=VAL...]
+        leech(a[1], a[2], a[3], parse_opts(a[4:]))
+    elif a[0] == "leechmany":
+        leech_many(int(a[1]))
+    elif a[0] == "leechstatus":
+        leech_status()
     elif a[0] == "seedstats":
         seed_stats(a[1])
     elif a[0] == "stop":
