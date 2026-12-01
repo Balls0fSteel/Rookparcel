@@ -1471,14 +1471,14 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   and 1,044 full-buffer drops; default `recvspace` 42080), TCP 64-98, 4 MiB granted, no drops.
   Windows counts no UDP receive errors for a full socket buffer (AFD drops after the UDP layer
   counted the datagram; only Winsock-AFD ETW event 1033 shows them, `tools/utp-test/README.md`).
-- **Seeding caps one TCP peer at about 300 MB/s** (found 2026-12-01_163534_1796139334, two DigitalOcean 10 Gbps droplets
-  in sfo3, 0.44 ms): Rookparcel to Rookparcel 304-307 MB/s in every run, 1.2.89 and 1.2.92 alike, and
-  Rookparcel to qBittorrent 300; qBittorrent to Rookparcel 613, qBittorrent to qBittorrent 540. Not
-  CPU (the seeder's busiest thread, the network thread, at 16-53 %), not `max_queued_disk_bytes`
-  16 MiB nor `send_buffer_watermark` 4 MiB. Look at the upload path: disk reads in flight per peer,
-  the send loop's wake-ups, the socket write size. uTP on the same pair: 177-182 MB/s (1.2.89: 7-8,
-  qBittorrent 10, both with receive-buffer drops); Rookparcel to qBittorrent over uTP moved nothing
-  (not looked at). `tools/utp-test/results/2026-12-01-digitalocean-10g-results.jsonl`.
+- **10 Gbps (DigitalOcean, 2026-12-01):** uTP 177-182 MB/s (1.2.89: 7-8, qBittorrent 10, both
+  with receive-buffer drops). TCP stopped at 300-307 MB/s per connection for every client: the
+  runs at 540-613 had two connections, one over the droplets' private network. So it is the
+  path's limit per connection, not ours (corrected 2026-12-01_170727_1796141247): two namespaces on a Hetzner CCX23
+  with the same 0.44 ms round trip seed 670-700 MB/s a second over one connection, as qBittorrent
+  does. `lt-swarm loopback --tcp` with 0.5 ms delay: 755 MB/s with 8 disk reads in flight per peer
+  (`MAX_READS_IN_FLIGHT`), 960-980 with 64 (over uTP 64 was slower, 258 against 284; not
+  changed). Rookparcel to qBittorrent over uTP moved nothing in one run (not looked at).
 - **Memory:** a uTP peer the download limit keeps from being read holds up to 4 MiB (was 1): RSS +3 MiB with one such peer, so up to about 3 MiB more per busy uTP peer under a limit. A window that grows only while the application keeps up (as TCP autotuning does) would bound it.
 - **Built (D86, 1.2.91):** `active_seeds` and `unchoke_slots_limit` -1 by default. **1.2.92:**
   libtorrent's `seed_rank` order of seeds and the auto-scrape of queued torrents, with the seed
