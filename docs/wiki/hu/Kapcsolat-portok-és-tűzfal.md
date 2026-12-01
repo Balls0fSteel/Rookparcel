@@ -142,7 +142,7 @@ A BitTorrent oldalon az **Alapvető BitTorrent-funkciók** alatt, alapértelmez�
 | **DHT-hálózat bekapcsolása** | A DHT-n, a BitTorrent-kliensek hálózatán keresztül talál peereket, tracker nélkül. A legtöbb magnet hivatkozáshoz szükséges. |
 | **Helyi peerkeresés bekapcsolása** | Ugyanezekhez a torrentekhez keres peereket a helyi hálózaton, így azok közvetlenül, hálózati sebességgel cserélnek adatot. |
 | **Peercsere bekapcsolása** | Lehetővé teszi, hogy a csatlakozott peerek további peerekről értesítsék egymást. A módosítás minden torrentre érvényes. |
-| **uTP bekapcsolása (UDP-átvitel sávszélesség-kezeléssel)** | A TCP mellett uTP-n, egy UDP-átvitelen át is csatlakozik peerekhez és fogad peereket; az uTP lassít, amikor a hálózat foglalt. |
+| **uTP bekapcsolása (UDP-átvitel sávszélesség-kezeléssel)** | A TCP mellett uTP-n, egy UDP-átvitelen át is csatlakozik peerekhez és fogad peereket; az uTP lassít, amikor a hálózat foglalt. Kikapcsolva csak TCP-t használ: ez gyorsabb a legalább 1 Gbit/s-os és a csomagokat vesztő vonalakon, de a torrentek többé nem engednek maguktól utat az Ön egyéb forgalmának, és a csak uTP-t elfogadó peerek nem tudnak csatlakozni. A számokat a [beállítási útmutató](Első-indítás#3-oldal-az-ön-kapcsolata) írja le. |
 
 A privát torrentek soha nem használják a DHT-t, a peercserét vagy a Helyi peerkeresést, bármit mondanak is ezek a négyzetek. Egy torrent Jellemzői egyedül arra a torrentre kapcsolhatják ki a DHT-t és a peercserét (**DHT bekapcsolása** és **Peercsere** az **Egyéb beállítások** alatt).
 

@@ -980,6 +980,7 @@ pub fn pages(features: Features) -> Vec<Page> {
                     |o| o.settings.enable_outgoing_utp || o.settings.enable_incoming_utp,
                     |o, v| (o.settings.enable_outgoing_utp, o.settings.enable_incoming_utp) = (v, v),
                 )),
+                Note(|| tr_owned(S::PrefUtpNote)),
                 Group(S::PrefEncryption),
                 F(field(
                     "enc.out",

@@ -140,7 +140,7 @@ Under **Basic BitTorrent Features** on the BitTorrent page, all on by default:
 | **Enable DHT Network** | Finds peers through the DHT, a network of BitTorrent clients, without a tracker. Most magnet links need it. |
 | **Enable Local Peer Discovery** | Finds peers for the same torrents on your local network, so they exchange data directly at network speed. |
 | **Enable Peer Exchange** | Lets connected peers tell each other about more peers. A change applies to every torrent. |
-| **Enable uTP (UDP transport with bandwidth management)** | Connects to and accepts peers over uTP, a UDP transport that slows down when the network is busy, as well as over TCP. |
+| **Enable uTP (UDP transport with bandwidth management)** | Connects to and accepts peers over uTP, a UDP transport that slows down when the network is busy, as well as over TCP. Unticked, only TCP is used: faster on lines of 1 Gbit/s or more and on lines that lose packets, but torrents no longer give way to your other traffic by themselves, and peers that accept only uTP cannot connect. The [Setup Guide](First-start-and-the-Setup-Guide#page-3-your-connection) has the figures. |
 
 Private torrents never use the DHT, Peer Exchange or Local Peer Discovery, whatever these boxes say. A torrent's Properties can switch the DHT and Peer Exchange off for that torrent alone (**Enable DHT** and **Peer Exchange** under **Other Settings**).
 

@@ -70,6 +70,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.2.93" date="2026-12-01" type="stable">
+      <description>
+        <p>The Setup Guide asks what kind of connection you have and explains what uTP and TCP each give and give up; Preferences explains it under Enable uTP.</p>
+      </description>
+    </release>
     <release version="1.2.92" date="2026-12-01" type="stable">
       <description>
         <p>With a limit on active seeds, the seeds that start first are the ones peers need most, as in libtorrent.</p>

@@ -1274,6 +1274,10 @@ PrefWhenDownloading=When Downloading
 # Check box (µTorrent 2.2.1's text): a file still downloading is named like "film.mkv.!ut"
 # until it is complete. Keep ".!ut" as it is; & marks the mnemonic.
 PrefAppendIncomplete=Append .!&ut to incomplete files
+
+# Preferences > BitTorrent, under "Enable uTP": what turning it off changes. Keep ping low
+# is the name of a check box on the Gaming page (PrefKeepPingLow); 1 Gbit/s is a line speed.
+PrefUtpNote=uTP gives way by itself when other traffic needs the line, and suits home and mobile connections. Unticked, Rookparcel uses TCP only: faster on lines of 1 Gbit/s or more, but torrents no longer give way to other traffic by themselves (a speed limit or Keep ping low does that), and peers that accept only uTP cannot connect.
 RssTitle=RSS Downloader
 RssAddFeed=Add RSS Feed
 RssEditFeed=Edit RSS Feed
@@ -1845,6 +1849,19 @@ GuideDisksNote=Per-drive tuning is on from the start; the box adds gentle checks
 GuidePageComputer=This computer
 GuideComputerText=Rookparcel can start when you sign in, and open .torrent files and magnet: links from your browser and file manager. Preferences > General changes this later.
 
+# Page 3 (before the disks): which transports to use. uTP and TCP are protocol names:
+# keep them.
+GuidePageConnection=Your connection
+GuideConnectionText=Rookparcel reaches peers over TCP and over uTP. uTP gives way by itself when your browsing, calls or games need the line; TCP gets the most out of very fast lines.
+
+# The question above the two answers below. 4G/5G are mobile networks; 1 Gbit/s a line speed.
+GuideConnection=What kind of connection is this?
+GuideConnectionHome=Home, office or mobile (4G/5G): uTP and TCP
+GuideConnectionFast=Fiber of 1 Gbit/s or more, or a server: TCP only
+
+# Keep ping low is a check box on Preferences > Gaming (PrefKeepPingLow).
+GuideConnectionNote=In our tests uTP was as fast as TCP on a home line of several hundred Mbit/s, while on 1 Gbit/s server lines TCP was 1.5 to 2 times faster. On a line that loses packets, as some mobile and Wi-Fi links do, uTP slows down far more than TCP: if downloads stay slow there, try TCP only. TCP only does not give way to other traffic by itself (a speed limit or Keep ping low does that), and peers that accept only uTP cannot connect. Preferences > BitTorrent > Enable uTP changes this later.
+
 # The menu bar's Edit menu.
 MacMenuEdit=Edit
 
@@ -2055,7 +2072,7 @@ help.PrefUseAltRates=Switches to the alternative rate limits until you switch ba
 help.PrefDht=Finds peers through the DHT, a network of BitTorrent clients, without a tracker; most magnet links need it. Private torrents never use it.
 help.PrefLsd=Finds peers for the same torrents on your local network, so they exchange data directly at network speed. Private torrents never use it.
 help.PrefPex=Lets connected peers tell each other about more peers for the same torrent. A change applies to every torrent; private torrents never use it.
-help.PrefUtp=Connects to and accepts peers over uTP, a UDP transport that slows down when the network is busy, as well as over TCP. bt.transp_disposition on the Advanced page sets each direction separately.
+help.PrefUtp=Connects to and accepts peers over uTP, a UDP transport that slows down when the network is busy, as well as over TCP. Unticked, only TCP is used: on lines of 1 Gbit/s or more TCP moved 1.5 to 2 times as much in our tests, and on lines that lose packets far more, but nothing then gives way to other traffic by itself. bt.transp_disposition on the Advanced page sets each direction separately.
 help.PrefOutgoing=How the connections Rookparcel opens are encrypted. Disabled: never. Enabled: plain and encrypted attempts alternate per peer, keeping what worked. Forced: encrypted only, losing peers that cannot encrypt.
 help.PrefLegacy=Accepts incoming connections that are not encrypted. Off, only encrypted incoming connections are accepted, which loses peers that cannot encrypt.
 help.PrefIpFilterEnable=Blocks peers whose addresses are in the block list below, in eMule ipfilter.dat or PeerGuardian P2P format, or CIDR lines such as 10.0.0.0/8; an empty path means ipfilter.dat in the settings folder. Loaded at start and when Apply changes the box or the path; Reload reads an edited list.
@@ -2123,6 +2140,7 @@ help.PrefLockSetPin=Asks for a new lock PIN of 4 to 6 digits, twice. Only while 
 help.PrefLockChangePin=Asks for the current lock PIN, then a new one twice. Saved at once.
 help.PrefLockRemovePin=Asks for the current lock PIN, then removes it. Lock Rookparcel then asks for a new PIN before it locks.
 help.GuideRouter=The older choice lowers the connections to 100 in all, 40 per new torrent and 8 new connection attempts a second, so a small router keeps up. The modern choice keeps the defaults: 200, no limit per torrent and 30 a second.
+help.GuideConnection=uTP and TCP connects to and accepts peers over both, as before; TCP only turns uTP off both ways, as unticking Enable uTP on Preferences > BitTorrent does. Nothing else changes.
 help.GuideSmartDisk=Turns on gentle checks, per-drive tuning and the slow-down of downloads and uploads while a disk answers slowly. It shows ticked only while all four are on; unticking it then turns them off.
 help.AdvUserAgent=The program name sent to HTTP trackers, web seeds and UPnP routers. Routers also show it as the description of the port mapping, except in a named profile, whose mapping is described as Rookparcel (profile name). Some private trackers only accept certain clients; otherwise it rarely needs changing.
 help.AdvPeerFingerprint=The prefix of the peer ID that tells other peers and trackers which client this is. A new peer ID is drawn from it at each start, so a change applies at the next start. Rarely needs changing.

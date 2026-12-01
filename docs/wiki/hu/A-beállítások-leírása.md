@@ -128,7 +128,7 @@ További információ: [Sebességkorlátok és ütemező](Sebességkorlátok-és
 | **DHT-hálózat bekapcsolása** | Tracker nélkül, a DHT-n át talál peereket; a legtöbb magnet hivatkozásnak szüksége van rá. A privát torrentek sosem használják. |
 | **Helyi peerkeresés bekapcsolása** | Peereket talál ugyanezekhez a torrentekhez a helyi hálózaton. A privát torrentek sosem használják. |
 | **Peercsere bekapcsolása** | Lehetővé teszi, hogy a csatlakozott peerek további peereket mondjanak egymásnak. A privát torrentek sosem használják. |
-| **uTP bekapcsolása (UDP-átvitel sávszélesség-kezeléssel)** | A TCP mellett uTP-n is csatlakozik peerekhez és fogadja őket. Az uTP lassít, ha a hálózat foglalt. |
+| **uTP bekapcsolása (UDP-átvitel sávszélesség-kezeléssel)** | A TCP mellett uTP-n is csatlakozik peerekhez és fogadja őket. Az uTP lassít, ha a hálózat foglalt. Kikapcsolva csak TCP: gyorsabb a nagyon gyors vagy csomagokat vesztő vonalakon, de semmi sem enged magától utat a többi forgalomnak (lásd: [a beállítási útmutató](Első-indítás#3-oldal-az-ön-kapcsolata)). |
 | **Kimenő:** (Protokolltitkosítás) | **Kikapcsolva**: sosem titkosít. **Bekapcsolva**: a sima és a titkosított próbálkozások peerenként váltakoznak, a bevált marad. **Kényszerítve**: csak titkosítva, a nem titkosítani tudó peerek elvesznek. |
 | **Titkosítatlan bejövő kapcsolatok engedélyezése** | Fogadja a nem titkosított bejövő kapcsolatokat. Kikapcsolva csak a titkosítottakat fogadja. |
 | **IP-szűrő bekapcsolása** | Blokkolja azokat a peereket, amelyeknek a címe a tiltólistán szerepel; a lista lehet eMule `ipfilter.dat`, PeerGuardian P2P formátumú, vagy CIDR-sorok, például `10.0.0.0/8`. Az üres útvonal a beállítási mappa `ipfilter.dat` fájlját jelenti. |

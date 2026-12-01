@@ -2,7 +2,7 @@
 
 # Első indítás és a beállítási útmutató
 
-Ez az oldal azt írja le, mi történik a Rookparcel első indításakor: a beállítási útmutatót, egy rövid, négy kérdéses ablakot, azt, hogy az egyes válaszok mit állítanak be, és hogyan nyithatja meg újra az útmutatót később.
+Ez az oldal azt írja le, mi történik a Rookparcel első indításakor: a beállítási útmutatót, egy rövid, öt kérdéses ablakot, azt, hogy az egyes válaszok mit állítanak be, és hogyan nyithatja meg újra az útmutatót később.
 
 *Új az 1.1.62-ben.* Az 1.1.40-ig nincs útmutató: a Rookparcel az alapértelmezett beállításaival nyílik meg, és minden, amit alább leírunk, a **Beállítások > Tulajdonságok** oldalon állítható.
 
@@ -16,7 +16,7 @@ Magától nem nyílik meg annak, aki már használt egy régebbi verziót: a be�
 
 ## Mozgás az útmutatóban
 
-Minden oldalon van egy cím, fölötte az „1/4. lépés” felirat, egy rövid szöveg és a hozzá tartozó beállítások. A gombok:
+Minden oldalon van egy cím, fölötte az „1/5. lépés” felirat, egy rövid szöveg és a hozzá tartozó beállítások. A gombok:
 
 | Gomb | Mit csinál |
 |---|---|
@@ -53,7 +53,32 @@ A régebbi routerre vonatkozó válasz kiindulópont. Ezeket a számokat későb
 
 Ugyanezen az oldalon található az **Alacsony ping megtartása (a sebességek automatikus korlátozása)** beállítás. Jelölje be, ha játszik vagy hívásokat bonyolít, miközben a Rookparcel fut: lent tartja a sebességeket, amíg a vonala foglalt. Lásd: [Alacsony ping](Alacsony-ping). A **Beállítások > Tulajdonságok > Játék** oldalon is megtalálható.
 
-## 3. oldal: Az Ön lemezei
+## 3. oldal: Az Ön kapcsolata
+
+*Új az 1.2.93-ban.* A Rookparcel két átvitelen, TCP-n és uTP-n éri el a peereket. Az uTP magától utat enged, amikor a böngészésnek, a hívásoknak vagy a játékoknak szüksége van a vonalra; a TCP a nagyon gyors vonalakból hozza ki a legtöbbet.
+
+**Milyen kapcsolat ez?**
+
+- **Otthoni, irodai vagy mobil (4G/5G): uTP és TCP:** mindkét átvitel, ahogy eddig.
+- **Legalább 1 Gbit/s-os optika vagy szerver: csak TCP:** az uTP mindkét irányban kikapcsol.
+
+Amit mértünk (két gép, egy letöltés, egy kapcsolat; lásd: [uTP-mérések](https://github.com/Balls0fSteel/Rookparcel/blob/main/tools/utp-test/README.md)):
+
+| Vonal | uTP | TCP |
+|---|---|---|
+| otthoni vonal a routere mögött, 55 ms távolságban | 79-80 MB/s | 61-69 MB/s |
+| szerverek Németországban és Finnországban, 24-36 ms | 45-100 MB/s | 64-121 MB/s |
+| egymástól 0,44 ms-ra lévő szerverek, 10 Gbit/s | 177-182 MB/s | 300-307 MB/s |
+| útvonal, amely a csomagjai 0,1 %-át elveszíti | 1,7 MB/s | 13 MB/s |
+
+Amiről az egyes választások lemondanak:
+
+- **uTP és TCP:** a nagyon gyors vonalakon és a csomagokat vesztő vonalakon, amilyenek egyes mobil- és Wi-Fi-kapcsolatok, az uTP lassabb a TCP-nél. Ha egy ilyen vonalon a letöltések lassúak maradnak, próbálja ki a csak TCP-t.
+- **Csak TCP:** a torrentek többé nem engednek maguktól utat az Ön egyéb forgalmának. Ezt helyette egy sebességkorlát vagy a **Beállítások > Tulajdonságok > Játék** oldal **Alacsony ping megtartása** beállítása végzi. A csak uTP-t elfogadó peerek nem tudnak csatlakozni.
+
+A **Beállítások > Tulajdonságok > BitTorrent > uTP bekapcsolása** később módosítja ezt: kikapcsolva csak TCP.
+
+## 4. oldal: Az Ön lemezei
 
 Az **Okos lemez I/O használata** reszponzívan tartja a számítógépet, miközben a Rookparcel olvas és ír:
 
@@ -63,7 +88,7 @@ Az **Okos lemez I/O használata** reszponzívan tartja a számítógépet, mikö
 
 A meghajtónkénti hangolás kezdettől be van kapcsolva. A jelölőnégyzet a kíméletes ellenőrzéseket és a lassítást adja hozzá, amíg egy lemez foglalt. Az ellenőrzések tovább tartanak, amíg valami más is használja a lemezt. A **Beállítások > Tulajdonságok > Játék** oldal mindegyik részt külön állítja. Lásd: [Lemez és tárolás](Lemez-és-tárolás).
 
-## 4. oldal: Ez a számítógép
+## 5. oldal: Ez a számítógép
 
 A Rookparcel elindulhat, amikor bejelentkezik, és megnyithatja a `.torrent` fájlokat és a `magnet:` hivatkozásokat a böngészőből és a fájlkezelőből.
 
@@ -77,8 +102,8 @@ A **Beállítások > Tulajdonságok > Általános** oldalon ezeket később mód
 
 Ez az oldal kimarad, ahol nem értelmezhető:
 
-- **A Windows-telepítő** már rákérdezett a társításokra, ezért egy telepített példány az első indításkor három oldalt mutat. Az oldal ott van, ha az útmutatót a menüből nyitja meg.
-- **Egy távoli `rookparcel-nox`-hoz csatlakozott ablak** három oldalt mutat, ha az útmutatót a menüből nyitja meg.
+- **A Windows-telepítő** már rákérdezett a társításokra, ezért egy telepített példány az első indításkor négy oldalt mutat. Az oldal ott van, ha az útmutatót a menüből nyitja meg.
+- **Egy távoli `rookparcel-nox`-hoz csatlakozott ablak** négy oldalt mutat, ha az útmutatót a menüből nyitja meg.
 - **A Flatpak** csak az indítás jelölőnégyzetét mutatja: az asztali környezet dönti el, melyik program nyitja meg a `.torrent` fájlokat és a `magnet:` hivatkozásokat. Ugyanez a helyzet a macOS-en, ahol a Rookparcel nem tudja maga beállítani a társításokat (nevesített profil, vagy a `Rookparcel.app`-on kívüli puszta bináris fájl).
 
 ## Az útmutató újbóli megnyitása

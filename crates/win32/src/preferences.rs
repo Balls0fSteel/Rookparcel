@@ -1332,27 +1332,29 @@ fn build() -> (Vec<u16>, Vec<(u16, u16)>) {
     b.label([0, 208, W, 9], tr!(PrefPerTorrentNote));
 
     b.page(5);
-    b.group([0, 0, W, 72], tr!(PrefBasicFeatures));
+    b.group([0, 0, W, 126], tr!(PrefBasicFeatures));
     b.ctl(BUTTON, ID_DHT, CHECK, [8, 13, 290, 10], tr!(PrefDht));
     b.ctl(BUTTON, ID_LSD, CHECK, [8, 27, 290, 10], tr!(PrefLsd));
     b.ctl(BUTTON, ID_PEX, CHECK, [8, 41, 290, 10], tr!(PrefPex));
     b.ctl(BUTTON, ID_UTP, CHECK, [8, 55, 290, 10], tr!(PrefUtp));
-    b.group([0, 78, W, 46], tr!(PrefEncryption));
-    b.label_for([8, 93, 36, 9], tr!(PrefOutgoing), ID_ENC_OUT);
-    b.ctl(COMBOBOX, ID_ENC_OUT, COMBO, [46, 91, 80, 60], "");
-    b.ctl(BUTTON, ID_ENC_LEGACY, CHECK, [8, 108, 290, 10], tr!(PrefLegacy));
+    // what TCP only gives up (D88); six lines in English, the longest translations need them all
+    b.label([20, 68, 282, 54], tr!(PrefUtpNote));
+    b.group([0, 132, W, 46], tr!(PrefEncryption));
+    b.label_for([8, 147, 36, 9], tr!(PrefOutgoing), ID_ENC_OUT);
+    b.ctl(COMBOBOX, ID_ENC_OUT, COMBO, [46, 145, 80, 60], "");
+    b.ctl(BUTTON, ID_ENC_LEGACY, CHECK, [8, 162, 290, 10], tr!(PrefLegacy));
     // the file, or the list from an address instead (D75) on a row of its own (its box's text
     // is long in every language), each with its button; greyed by `update_ip_filter_controls`
-    b.group([0, 130, W, 92], tr!(PrefIpFilter));
-    b.ctl(BUTTON, ID_IPF, CHECK, [8, 143, 290, 10], tr!(PrefIpFilterEnable));
-    b.ctl(EDIT, ID_IPF_PATH, LINE, [8, 157, 224, 13], "");
-    b.ctl(BUTTON, ID_IPF_BROWSE, PUSH, [236, 157, 18, 13], "...");
-    b.ctl(BUTTON, ID_IPF_RELOAD, PUSH, [258, 156, 44, 14], tr!(PrefReload));
-    b.ctl(BUTTON, ID_IPF_FROM_URL, CHECK, [8, 175, 294, 10], tr!(PrefIpFilterFromUrl));
-    b.ctl(EDIT, ID_IPF_URL, LINE, [8, 188, 246, 13], "");
-    b.ctl(BUTTON, ID_IPF_UPDATE, PUSH, [258, 187, 44, 14], tr!(PrefTrackersUpdate));
+    b.group([0, 184, W, 92], tr!(PrefIpFilter));
+    b.ctl(BUTTON, ID_IPF, CHECK, [8, 197, 290, 10], tr!(PrefIpFilterEnable));
+    b.ctl(EDIT, ID_IPF_PATH, LINE, [8, 211, 224, 13], "");
+    b.ctl(BUTTON, ID_IPF_BROWSE, PUSH, [236, 211, 18, 13], "...");
+    b.ctl(BUTTON, ID_IPF_RELOAD, PUSH, [258, 210, 44, 14], tr!(PrefReload));
+    b.ctl(BUTTON, ID_IPF_FROM_URL, CHECK, [8, 229, 294, 10], tr!(PrefIpFilterFromUrl));
+    b.ctl(EDIT, ID_IPF_URL, LINE, [8, 242, 246, 13], "");
+    b.ctl(BUTTON, ID_IPF_UPDATE, PUSH, [258, 241, 44, 14], tr!(PrefTrackersUpdate));
     // wraps inside a path or an address too (`SS_EDITCONTROL`): they have no spaces to break at
-    b.ctl(STATIC, ID_IPF_STATUS, C | SS_NOPREFIX | crate::fit::SS_EDITCONTROL, [8, 206, 294, 9], "");
+    b.ctl(STATIC, ID_IPF_STATUS, C | SS_NOPREFIX | crate::fit::SS_EDITCONTROL, [8, 260, 294, 9], "");
 
     b.page(6);
     b.group([0, 0, W, 78], tr!(PrefQueue));
