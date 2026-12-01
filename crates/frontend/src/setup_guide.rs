@@ -7,9 +7,11 @@
 //! 2. the router: modern or not sure, or older or the internet provider's basic box, whose
 //!    small connection table wants fewer connections ([`OLDER_CONNECTIONS`] and the rest);
 //!    Keep ping low (D49) beside it for games;
-//! 3. the disks: smart disk I/O (D48: `check_gently`, `tune_for_drive`, the busy-disk
+//! 3. the connection (D88): uTP and TCP, or TCP only for lines of 1 Gbit/s or more, with what
+//!    each gives up (the Enable uTP box on Preferences > BitTorrent);
+//! 4. the disks: smart disk I/O (D48: `check_gently`, `tune_for_drive`, the busy-disk
 //!    throttles) in one box; Preferences > Gaming (D80) sets each one;
-//! 4. this computer: starting with the system and the `.torrent` and `magnet:` associations,
+//! 5. this computer: starting with the system and the `.torrent` and `magnet:` associations,
 //!    only where the toolkit offers them ([`Features::desktop`]; a package's associations are
 //!    its own, [`Features::packaged`]).
 //!
@@ -38,6 +40,10 @@ pub const OLDER_CONNECTION_SPEED: i32 = 8;
 pub const ROUTER: &str = "guide.router";
 pub const MODERN: &str = "modern";
 pub const OLDER: &str = "older";
+/// The connection question's field and its two answers.
+pub const CONNECTION: &str = "guide.connection";
+pub const UTP_AND_TCP: &str = "utp";
+pub const TCP_ONLY: &str = "tcp";
 /// The disks page's "Use smart disk I/O" box.
 pub const SMART_DISK: &str = "guide.smart_disk";
 
@@ -104,6 +110,7 @@ pub fn page_text(page: &Page) -> S {
     match page.key {
         "guide.downloads" => S::GuideDownloadsText,
         "guide.router" => S::GuideRouterText,
+        "guide.connection" => S::GuideConnectionText,
         "guide.disks" => S::GuideDisksText,
         _ => S::GuideComputerText,
     }
@@ -178,6 +185,29 @@ fn router_set(o: &mut Options, v: String) {
     }
 }
 
+fn connection_choices(_: &Options) -> Vec<(String, String)> {
+    vec![
+        (UTP_AND_TCP.to_owned(), crate::tr!(GuideConnectionHome).to_owned()),
+        (TCP_ONLY.to_owned(), crate::tr!(GuideConnectionFast).to_owned()),
+    ]
+}
+
+/// "tcp" while uTP is off both ways; any uTP, as the Enable uTP box shows it, is "utp".
+fn connection_get(o: &Options) -> String {
+    let utp = o.settings.enable_outgoing_utp || o.settings.enable_incoming_utp;
+    (if utp { UTP_AND_TCP } else { TCP_ONLY }).to_owned()
+}
+
+/// Both uTP directions, as the Enable uTP box sets them.
+fn connection_set(o: &mut Options, v: String) {
+    let utp = v != TCP_ONLY;
+    (o.settings.enable_outgoing_utp, o.settings.enable_incoming_utp) = (utp, utp);
+}
+
+fn connection_note() -> String {
+    crate::tr!(GuideConnectionNote).to_owned()
+}
+
 /// Smart disk I/O: ticked while gentle checks, per-drive tuning and both busy-disk throttles
 /// are all on.
 fn smart_get(o: &Options) -> bool {
@@ -234,6 +264,29 @@ pub fn pages(features: Features) -> Vec<Page> {
                 }),
                 Item::Note(router_note),
                 field("auto_rate_limit"),
+            ],
+        },
+        Page {
+            key: "guide.connection",
+            title: S::GuidePageConnection,
+            parent: None,
+            items: vec![
+                Item::Field(Field {
+                    key: CONNECTION,
+                    label: Some(S::GuideConnection),
+                    control: Control::Choice {
+                        choices: connection_choices,
+                        get: connection_get,
+                        set: connection_set,
+                    },
+                    indent: false,
+                    beside: false,
+                    needs: &[],
+                    unless: &[],
+                    fixed: false,
+                    help: None,
+                }),
+                Item::Note(connection_note),
             ],
         },
         Page {
@@ -301,11 +354,20 @@ mod tests {
     fn the_pages_and_their_help() {
         let pages = pages(ALL);
         let keys: Vec<&str> = pages.iter().map(|p| p.key).collect();
-        assert_eq!(keys, ["guide.downloads", "guide.router", "guide.disks", "guide.computer"]);
+        assert_eq!(
+            keys,
+            ["guide.downloads", "guide.router", "guide.connection", "guide.disks", "guide.computer"]
+        );
         let texts: Vec<S> = pages.iter().map(page_text).collect();
         assert_eq!(
             texts,
-            [S::GuideDownloadsText, S::GuideRouterText, S::GuideDisksText, S::GuideComputerText]
+            [
+                S::GuideDownloadsText,
+                S::GuideRouterText,
+                S::GuideConnectionText,
+                S::GuideDisksText,
+                S::GuideComputerText
+            ]
         );
         let mut seen = std::collections::HashSet::new();
         for f in pref_pages::fields(&pages) {
@@ -321,6 +383,10 @@ mod tests {
             pref_pages::fields(&pages).find(|f| f.key == SMART_DISK).unwrap().help_key(),
             Some(H::GuideSmartDisk)
         );
+        assert_eq!(
+            pref_pages::fields(&pages).find(|f| f.key == CONNECTION).unwrap().help_key(),
+            Some(H::GuideConnection)
+        );
         // every control a field needs is on its page
         for p in &pages {
             for i in &p.items {
@@ -334,7 +400,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(step_text(1, 4), "Step 2 of 4");
+        assert_eq!(step_text(1, 5), "Step 2 of 5");
         let router = pref_pages::fields(&pages).find(|f| f.key == ROUTER).unwrap();
         assert_eq!(as_options(&router.control, &opts()).map(|c| c.len()), Some(2));
         assert!(router_note().contains("100") && router_note().contains('8'));
@@ -343,11 +409,11 @@ mod tests {
     #[test]
     fn the_last_page_only_where_offered() {
         let none = pages(Features { desktop: false, ..ALL });
-        assert_eq!(none.len(), 3);
+        assert_eq!(none.len(), 4);
         let packaged = pages(Features { packaged: true, ..ALL });
-        let keys: Vec<&str> = pref_pages::fields(&packaged[3..]).map(|f| f.key).collect();
+        let keys: Vec<&str> = pref_pages::fields(&packaged[4..]).map(|f| f.key).collect();
         assert_eq!(keys, ["assoc.autostart"]);
-        let keys: Vec<&str> = pref_pages::fields(&pages(ALL)[3..]).map(|f| f.key).collect();
+        let keys: Vec<&str> = pref_pages::fields(&pages(ALL)[4..]).map(|f| f.key).collect();
         assert_eq!(keys, ["assoc.autostart", "assoc.torrent", "assoc.magnet"]);
     }
 
@@ -414,6 +480,32 @@ mod tests {
         assert_eq!(finish(&older, &[(ROUTER, MODERN)]).unwrap(), o);
         // keep ping low on the same page
         assert!(finish(&o, &[("auto_rate_limit", "true")]).unwrap().settings.auto_rate_limit);
+    }
+
+    #[test]
+    fn the_connection_turns_utp_on_or_off() {
+        let o = opts();
+        assert_eq!(connection_get(&o), UTP_AND_TCP, "uTP is on by default");
+        let tcp = finish(&o, &[(CONNECTION, TCP_ONLY)]).unwrap();
+        assert!(!tcp.settings.enable_outgoing_utp && !tcp.settings.enable_incoming_utp);
+        assert!(tcp.settings.enable_outgoing_tcp && tcp.settings.enable_incoming_tcp);
+        assert_eq!(tcp.gui, o.gui);
+        assert_eq!(connection_get(&tcp), TCP_ONLY);
+        // as the Enable uTP box shows it
+        assert_eq!(pref_field("utp").shown(&tcp), "false");
+        // back to both
+        assert_eq!(finish(&tcp, &[(CONNECTION, UTP_AND_TCP)]).unwrap(), o);
+        // one direction off still counts as uTP, and an untouched page leaves it so
+        let mut one = opts();
+        one.settings.enable_incoming_utp = false;
+        assert_eq!(connection_get(&one), UTP_AND_TCP);
+        assert_eq!(finish(&one, &[]).unwrap(), one);
+        let as_options = as_options(&pref_field_of(CONNECTION).control, &o).unwrap();
+        assert_eq!(as_options.iter().map(|(v, _)| v.as_str()).collect::<Vec<_>>(), [UTP_AND_TCP, TCP_ONLY]);
+    }
+
+    fn pref_field_of(key: &str) -> Field {
+        *pref_pages::fields(&pages(ALL)).find(|f| f.key == key).unwrap()
     }
 
     #[test]

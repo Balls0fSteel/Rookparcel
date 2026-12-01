@@ -1236,7 +1236,7 @@ fn pages(settings_dir: &Path, hosted: bool, run_open: bool) -> Vec<Json> {
             vec![
                 group(
                     Some(tr!(PrefBasicFeatures)),
-                    vec![f("enable_dht"), f("enable_lsd"), f("bt.pex"), f("utp")],
+                    vec![f("enable_dht"), f("enable_lsd"), f("bt.pex"), f("utp"), note(tr!(PrefUtpNote))],
                 ),
                 group(Some(tr!(PrefEncryption)), vec![f("enc_out"), f("enc_legacy")]),
                 group(Some(tr!(PrefIpFilter)), ip_filter),

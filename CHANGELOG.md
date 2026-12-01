@@ -4,6 +4,13 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-01_172634_1796142394: 1.2.93, the Setup Guide asks for the connection; Preferences explains uTP (D88)
+
+- **The owner asked** to put the uTP/TCP choice in the start wizard and explain it in the settings ("home, 4G/5G ... uTP, high-speed fiber (above 1gbps) ... TCP"), worded so users have full knowledge and choose.
+- **Built (D88):** Setup Guide page 3 "Your connection" (now five pages): "Home, office or mobile (4G/5G): uTP and TCP" or "Fiber of 1 Gbit/s or more, or a server: TCP only", setting both uTP directions as the Enable uTP box does. Its note gives the measured trade-offs, including the caveat the measurements forced on the mobile answer (uTP suffers far more from packet loss: try TCP only if downloads stay slow) and what TCP only gives up (no yielding to other traffic; peers that accept only uTP). A note under Enable uTP in every GUI and the Web UI, and fuller help text for the box. 34 translations (subagent), wiki pages in English, French, Spanish, German and Hungarian.
+- **Problems:** a new help entry placed between another entry and its source note failed `help_texts_are_set_and_shipped`; Win32's guide tests counted four pages.
+- **Checked:** frontend 477 and the Win32 tests on the hidden desktop (`lower_integrity_processes_cannot_forward` fails there only: a low-integrity child cannot start on that desktop, 0xC0000142); the guide page and Preferences > BitTorrent pictured in English and audited for cut-off text in every language; core, nox, clippy, fmt.
+
 ## 2026-12-01_170727_1796141247: the 300 MB/s TCP ceiling is DigitalOcean's, not Rookparcel's (tools only)
 
 - **The owner asked** to investigate the 300 MB/s TCP seeding cap. Every DigitalOcean run at 300-307 MB/s had one connection; the runs at 540-613 (qBittorrent) had two, one over the droplets' private network. On a Hetzner CCX23 with two network namespaces and the same 0.44 ms round trip (`tc netem`), Rookparcel seeded 670-700 MB/s a second over one connection, as qBittorrent did. The 10 Gbps entry below and BACKLOG "uTP and seeding" are corrected.

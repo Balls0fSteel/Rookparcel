@@ -2,7 +2,7 @@
 
 # Primer inicio y la Guía de configuración
 
-Esta página explica qué ocurre la primera vez que inicia Rookparcel: la Guía de configuración, una ventana breve con cuatro preguntas, qué ajusta cada respuesta y cómo abrir la guía de nuevo más adelante.
+Esta página explica qué ocurre la primera vez que inicia Rookparcel: la Guía de configuración, una ventana breve con cinco preguntas, qué ajusta cada respuesta y cómo abrir la guía de nuevo más adelante.
 
 *Nuevo en la 1.1.62.* Hasta la 1.1.40 no hay guía: Rookparcel se abre con sus ajustes predeterminados, y todo lo que sigue se ajusta en cambio en **Opciones > Preferencias**.
 
@@ -16,7 +16,7 @@ No se abre sola para quien ya usó una versión anterior: los ajustes ya existen
 
 ## Moverse por la guía
 
-Cada página tiene un título, «Paso 1 de 4» encima, un texto breve y sus ajustes. Los botones:
+Cada página tiene un título, «Paso 1 de 5» encima, un texto breve y sus ajustes. Los botones:
 
 | Botón | Qué hace |
 |---|---|
@@ -53,7 +53,32 @@ La opción de un router más antiguo es un punto de partida. Puede cambiar estos
 
 La misma página tiene **Mantener el ping bajo (limitar las velocidades automáticamente)**. Márquela si juega o hace llamadas mientras Rookparcel se ejecuta: mantiene las velocidades bajas mientras su línea está ocupada. Consulte [Mantener el ping bajo](Mantener-el-ping-bajo). También está en **Opciones > Preferencias > Juegos**.
 
-## Página 3: Sus discos
+## Página 3: Su conexión
+
+*Nuevo en la 1.2.93.* Rookparcel llega a los pares por dos transportes, TCP y uTP. uTP cede el paso por sí solo cuando su navegación, sus llamadas o sus juegos necesitan la línea; TCP saca el máximo partido de las líneas muy rápidas.
+
+**¿Qué tipo de conexión es esta?**
+
+- **Hogar, oficina o móvil (4G/5G): uTP y TCP:** ambos transportes, como antes.
+- **Fibra de 1 Gbit/s o más, o un servidor: solo TCP:** uTP se desactiva en ambos sentidos.
+
+Lo que medimos (dos máquinas, una descarga, una conexión; consulte las [mediciones de uTP](https://github.com/Balls0fSteel/Rookparcel/blob/main/tools/utp-test/README.md)):
+
+| Línea | uTP | TCP |
+|---|---|---|
+| una línea doméstica detrás de su router, a 55 ms | 79-80 MB/s | 61-69 MB/s |
+| servidores en Alemania y Finlandia, 24-36 ms | 45-100 MB/s | 64-121 MB/s |
+| servidores a 0.44 ms entre sí, 10 Gbit/s | 177-182 MB/s | 300-307 MB/s |
+| una ruta que pierde el 0.1 % de sus paquetes | 1.7 MB/s | 13 MB/s |
+
+A qué renuncia cada opción:
+
+- **uTP y TCP:** en las líneas muy rápidas y en las que pierden paquetes, como algunos enlaces móviles y Wi-Fi, uTP es más lento que TCP. Si las descargas siguen lentas en una línea así, pruebe solo TCP.
+- **Solo TCP:** los torrents ya no ceden el paso por sí solos al resto de su tráfico. Un límite de velocidad, o **Mantener el ping bajo** en **Opciones > Preferencias > Juegos**, lo hace en su lugar. Los pares que solo aceptan uTP no pueden conectarse.
+
+**Opciones > Preferencias > BitTorrent > Activar uTP** lo cambia más adelante: desmarcada, es solo TCP.
+
+## Página 4: Sus discos
 
 **Usar E/S de disco inteligente** mantiene el equipo ágil mientras Rookparcel lee y escribe:
 
@@ -63,7 +88,7 @@ La misma página tiene **Mantener el ping bajo (limitar las velocidades automát
 
 El ajuste por unidad está activo desde el principio. La casilla añade las comprobaciones suaves y la ralentización mientras un disco está ocupado. Las comprobaciones tardan más mientras otra cosa usa el disco. **Opciones > Preferencias > Juegos** configura cada parte por separado. Consulte [Disco y almacenamiento](Disco-y-almacenamiento).
 
-## Página 4: Este equipo
+## Página 5: Este equipo
 
 Rookparcel puede iniciarse cuando usted inicia sesión y abrir los archivos `.torrent` y los enlaces `magnet:` desde su navegador y su administrador de archivos.
 
@@ -77,8 +102,8 @@ Rookparcel puede iniciarse cuando usted inicia sesión y abrir los archivos `.to
 
 Esta página se omite donde no procede:
 
-- **El instalador de Windows** ya preguntó por las asociaciones, así que una copia instalada muestra tres páginas en su primer inicio. La página aparece cuando abre la guía desde el menú.
-- **Una ventana conectada a un `rookparcel-nox` remoto** muestra tres páginas cuando abre la guía desde el menú.
+- **El instalador de Windows** ya preguntó por las asociaciones, así que una copia instalada muestra cuatro páginas en su primer inicio. La página aparece cuando abre la guía desde el menú.
+- **Una ventana conectada a un `rookparcel-nox` remoto** muestra cuatro páginas cuando abre la guía desde el menú.
 - **El Flatpak** muestra solo la casilla de inicio: el escritorio decide qué programa abre los archivos `.torrent` y los enlaces `magnet:`. Lo mismo ocurre en macOS donde Rookparcel no puede establecer las asociaciones por sí mismo (un perfil con nombre, o un binario suelto fuera de `Rookparcel.app`).
 
 ## Abrir la guía de nuevo

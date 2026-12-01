@@ -142,7 +142,7 @@ Unter **Grundlegende BitTorrent-Funktionen** auf der Seite „BitTorrent“, all
 | **DHT-Netzwerk aktivieren** | Findet Peers über das DHT, ein Netzwerk von BitTorrent-Clients, ohne Tracker. Die meisten Magnet-Links brauchen es. |
 | **Lokale Peer-Erkennung aktivieren** | Findet Peers für dieselben Torrents in Ihrem lokalen Netzwerk, sodass sie Daten direkt mit Netzwerkgeschwindigkeit austauschen. |
 | **Peer-Austausch aktivieren** | Lässt verbundene Peers einander von weiteren Peers erzählen. Eine Änderung gilt für jeden Torrent. |
-| **uTP aktivieren (UDP-Transport mit Bandbreitensteuerung)** | Verbindet sich mit Peers und akzeptiert sie über uTP, einen UDP-Transport, der langsamer wird, wenn das Netzwerk ausgelastet ist, ebenso wie über TCP. |
+| **uTP aktivieren (UDP-Transport mit Bandbreitensteuerung)** | Verbindet sich mit Peers und akzeptiert sie über uTP, einen UDP-Transport, der langsamer wird, wenn das Netzwerk ausgelastet ist, ebenso wie über TCP. Nicht angehakt wird nur TCP verwendet: schneller auf Leitungen ab 1 Gbit/s und auf Leitungen, die Pakete verlieren, aber Torrents weichen Ihrem übrigen Datenverkehr nicht mehr von selbst aus, und Peers, die nur uTP annehmen, können sich nicht verbinden. Der [Einrichtungsassistent](Erster-Start#seite-3-ihre-verbindung) nennt die Zahlen. |
 
 Private Torrents verwenden nie das DHT, den Peer-Austausch oder die Lokale Peer-Erkennung, was diese Kästchen auch sagen. Die Eigenschaften eines Torrents können das DHT und den Peer-Austausch für diesen Torrent allein ausschalten (**DHT aktivieren** und **Peer-Austausch** unter **Sonstige Einstellungen**).
 

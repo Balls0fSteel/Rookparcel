@@ -126,7 +126,7 @@ More: [Speed limits and scheduler](Speed-limits-and-scheduler).
 | **Enable DHT Network** | Finds peers through the DHT, without a tracker; most magnet links need it. Private torrents never use it. |
 | **Enable Local Peer Discovery** | Finds peers for the same torrents on your local network. Private torrents never use it. |
 | **Enable Peer Exchange** | Lets connected peers tell each other about more peers. Private torrents never use it. |
-| **Enable uTP (UDP transport with bandwidth management)** | Connects to and accepts peers over uTP as well as TCP. uTP slows down when the network is busy. |
+| **Enable uTP (UDP transport with bandwidth management)** | Connects to and accepts peers over uTP as well as TCP. uTP slows down when the network is busy. Unticked, only TCP: faster on very fast or lossy lines, but nothing gives way to other traffic by itself (see [the Setup Guide](First-start-and-the-Setup-Guide#page-3-your-connection)). |
 | **Outgoing:** (Protocol Encryption) | **Disabled**: never encrypt. **Enabled**: plain and encrypted attempts alternate per peer, keeping what worked. **Forced**: encrypted only, losing peers that cannot encrypt. |
 | **Allow incoming legacy connections** | Accepts incoming connections that are not encrypted. Off, only encrypted ones are accepted. |
 | **Enable IP filter** | Blocks peers whose addresses are in the block list, in eMule `ipfilter.dat` or PeerGuardian P2P format, or CIDR lines such as `10.0.0.0/8`. An empty path means `ipfilter.dat` in the settings folder. |

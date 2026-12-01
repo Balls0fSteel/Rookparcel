@@ -2,7 +2,7 @@
 
 # Premier démarrage et assistant de configuration
 
-Cette page décrit ce qui se passe la première fois que vous lancez Rookparcel : l'assistant de configuration, une courte fenêtre de quatre questions, ce que fixe chaque réponse, et comment rouvrir l'assistant plus tard.
+Cette page décrit ce qui se passe la première fois que vous lancez Rookparcel : l'assistant de configuration, une courte fenêtre de cinq questions, ce que fixe chaque réponse, et comment rouvrir l'assistant plus tard.
 
 *Nouveau dans la 1.1.62.* Jusqu'à la 1.1.40, il n'y a pas d'assistant : Rookparcel s'ouvre avec ses réglages par défaut, et tout ce qui suit se règle dans **Options > Préférences**.
 
@@ -16,7 +16,7 @@ Il ne s'ouvre pas tout seul pour quelqu'un qui a déjà utilisé une version plu
 
 ## Se déplacer dans l'assistant
 
-Chaque page a un titre, « Étape 1 sur 4 » au-dessus, un court texte et ses réglages. Les boutons :
+Chaque page a un titre, « Étape 1 sur 5 » au-dessus, un court texte et ses réglages. Les boutons :
 
 | Bouton | Ce qu'il fait |
 |---|---|
@@ -53,7 +53,32 @@ La réponse « Ancien » est un point de départ. Vous pouvez changer ces nomb
 
 La même page propose **Garder un ping bas (limiter les vitesses automatiquement)**. Cochez-la si vous jouez ou téléphonez pendant que Rookparcel tourne : elle freine les vitesses tant que votre ligne est chargée. Voir [Garder un ping bas](Garder-un-ping-bas). Elle se trouve aussi dans **Options > Préférences > Jeux**.
 
-## Page 3 : vos disques
+## Page 3 : votre connexion
+
+*Nouveau dans la 1.2.93.* Rookparcel joint les pairs par deux transports, TCP et uTP. uTP s'efface de lui-même quand votre navigation, vos appels ou vos jeux ont besoin de la ligne ; TCP tire le meilleur des lignes très rapides.
+
+**De quel type de connexion s'agit-il ?**
+
+- **Domicile, bureau ou mobile (4G/5G) : uTP et TCP :** les deux transports, comme avant.
+- **Fibre de 1 Gbit/s ou plus, ou serveur : TCP seul :** uTP est désactivé dans les deux sens.
+
+Ce que nous avons mesuré (deux machines, un téléchargement, une connexion ; voir les [mesures uTP](https://github.com/Balls0fSteel/Rookparcel/blob/main/tools/utp-test/README.md)) :
+
+| Ligne | uTP | TCP |
+|---|---|---|
+| une ligne domestique derrière son routeur, à 55 ms | 79-80 Mo/s | 61-69 Mo/s |
+| des serveurs en Allemagne et en Finlande, 24-36 ms | 45-100 Mo/s | 64-121 Mo/s |
+| des serveurs à 0.44 ms l'un de l'autre, 10 Gbit/s | 177-182 Mo/s | 300-307 Mo/s |
+| un chemin qui perd 0.1 % de ses paquets | 1.7 Mo/s | 13 Mo/s |
+
+Ce à quoi chaque choix renonce :
+
+- **uTP et TCP :** sur les lignes très rapides et sur les lignes qui perdent des paquets, comme certaines liaisons mobiles et Wi-Fi, uTP est plus lent que TCP. Si les téléchargements restent lents sur une telle ligne, essayez TCP seul.
+- **TCP seul :** les torrents ne cèdent plus d'eux-mêmes la place à votre autre trafic. Une limite de vitesse, ou **Garder un ping bas** dans **Options > Préférences > Jeux**, s'en charge à la place. Les pairs qui n'acceptent que uTP ne peuvent pas se connecter.
+
+**Options > Préférences > BitTorrent > Activer uTP** change cela plus tard : décochée, c'est TCP seul.
+
+## Page 4 : vos disques
 
 **Utiliser les E/S disque intelligentes** garde l'ordinateur réactif pendant que Rookparcel lit et écrit :
 
@@ -63,7 +88,7 @@ La même page propose **Garder un ping bas (limiter les vitesses automatiquement
 
 Le réglage par lecteur est actif dès le départ. La case ajoute les vérifications en douceur et le ralentissement quand un disque est occupé. Les vérifications durent plus longtemps quand autre chose utilise le disque. **Options > Préférences > Jeux** règle chaque élément séparément. Voir [Disque et stockage](Disque-et-stockage).
 
-## Page 4 : cet ordinateur
+## Page 5 : cet ordinateur
 
 Rookparcel peut démarrer à l'ouverture de votre session, et ouvrir les fichiers `.torrent` et les liens `magnet:` depuis votre navigateur et votre gestionnaire de fichiers.
 
@@ -77,8 +102,8 @@ Rookparcel peut démarrer à l'ouverture de votre session, et ouvrir les fichier
 
 Cette page est omise là où elle ne s'applique pas :
 
-- **L'installeur Windows** a déjà posé la question des associations, donc une copie installée affiche trois pages à son premier démarrage. La page est là quand vous ouvrez l'assistant depuis le menu.
-- **Une fenêtre connectée à un `rookparcel-nox` distant** affiche trois pages quand vous ouvrez l'assistant depuis le menu.
+- **L'installeur Windows** a déjà posé la question des associations, donc une copie installée affiche quatre pages à son premier démarrage. La page est là quand vous ouvrez l'assistant depuis le menu.
+- **Une fenêtre connectée à un `rookparcel-nox` distant** affiche quatre pages quand vous ouvrez l'assistant depuis le menu.
 - **Le Flatpak** n'affiche que la case du démarrage : c'est le bureau qui décide quel programme ouvre les fichiers `.torrent` et les liens `magnet:`. Il en va de même sous macOS là où Rookparcel ne peut pas poser lui-même les associations (un profil nommé, ou un binaire seul en dehors de `Rookparcel.app`).
 
 ## Rouvrir l'assistant

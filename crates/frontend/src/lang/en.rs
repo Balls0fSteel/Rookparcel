@@ -1112,6 +1112,9 @@ strings! {
     /// Check box (µTorrent 2.2.1's text): a file still downloading is named like "film.mkv.!ut"
     /// until it is complete. Keep ".!ut" as it is; & marks the mnemonic.
     PrefAppendIncomplete = "Append .!&ut to incomplete files";
+    /// Preferences > BitTorrent, under "Enable uTP": what turning it off changes. Keep ping low
+    /// is the name of a check box on the Gaming page (PrefKeepPingLow); 1 Gbit/s is a line speed.
+    PrefUtpNote = "uTP gives way by itself when other traffic needs the line, and suits home and mobile connections. Unticked, Rookparcel uses TCP only: faster on lines of 1 Gbit/s or more, but torrents no longer give way to other traffic by themselves (a speed limit or Keep ping low does that), and peers that accept only uTP cannot connect.";
 
     // ---- RSS Downloader
 
@@ -1617,6 +1620,16 @@ strings! {
     /// Page 4: starting with the system and opening .torrent files and magnet: links.
     GuidePageComputer = "This computer";
     GuideComputerText = "Rookparcel can start when you sign in, and open .torrent files and magnet: links from your browser and file manager. Preferences > General changes this later.";
+    /// Page 3 (before the disks): which transports to use. uTP and TCP are protocol names:
+    /// keep them.
+    GuidePageConnection = "Your connection";
+    GuideConnectionText = "Rookparcel reaches peers over TCP and over uTP. uTP gives way by itself when your browsing, calls or games need the line; TCP gets the most out of very fast lines.";
+    /// The question above the two answers below. 4G/5G are mobile networks; 1 Gbit/s a line speed.
+    GuideConnection = "What kind of connection is this?";
+    GuideConnectionHome = "Home, office or mobile (4G/5G): uTP and TCP";
+    GuideConnectionFast = "Fiber of 1 Gbit/s or more, or a server: TCP only";
+    /// Keep ping low is a check box on Preferences > Gaming (PrefKeepPingLow).
+    GuideConnectionNote = "In our tests uTP was as fast as TCP on a home line of several hundred Mbit/s, while on 1 Gbit/s server lines TCP was 1.5 to 2 times faster. On a line that loses packets, as some mobile and Wi-Fi links do, uTP slows down far more than TCP: if downloads stay slow there, try TCP only. TCP only does not give way to other traffic by itself (a speed limit or Keep ping low does that), and peers that accept only uTP cannot connect. Preferences > BitTorrent > Enable uTP changes this later.";
 
     // ---- macOS menus: the Mac GUI's own items, as macOS names them (no &: Mac menus have no mnemonics)
 

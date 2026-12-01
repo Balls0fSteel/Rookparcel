@@ -179,7 +179,7 @@ helps! {
     /// frontend: crates/frontend/src/options.rs (DISABLE_PEX on new torrents), crates/win32/src/app.rs (set on every torrent when changed), core engine/pex.rs (private excluded)
     PrefPex = "Lets connected peers tell each other about more peers for the same torrent. A change applies to every torrent; private torrents never use it.";
     /// engine: crates/core/src/settings.rs (enable_outgoing_utp, enable_incoming_utp), crates/frontend/src/settings.rs (bt.transp_disposition)
-    PrefUtp = "Connects to and accepts peers over uTP, a UDP transport that slows down when the network is busy, as well as over TCP. bt.transp_disposition on the Advanced page sets each direction separately.";
+    PrefUtp = "Connects to and accepts peers over uTP, a UDP transport that slows down when the network is busy, as well as over TCP. Unticked, only TCP is used: on lines of 1 Gbit/s or more TCP moved 1.5 to 2 times as much in our tests, and on lines that lose packets far more, but nothing then gives way to other traffic by itself. bt.transp_disposition on the Advanced page sets each direction separately.";
     /// engine: crates/core/src/engine/pe.rs (start_outgoing_handshake), crates/frontend/src/settings.rs (set_encryption: Forced is RC4 only)
     PrefOutgoing = "How the connections Rookparcel opens are encrypted. Disabled: never. Enabled: plain and encrypted attempts alternate per peer, keeping what worked. Forced: encrypted only, losing peers that cannot encrypt.";
     /// engine: crates/frontend/src/settings.rs (allow_legacy_incoming: in_enc_policy Enabled or Forced), crates/core/src/engine/wire.rs
@@ -330,6 +330,8 @@ helps! {
     // ---- Options > Setup Guide (D53)
     /// frontend setup_guide.rs (router_choice: OLDER_CONNECTIONS, OLDER_PER_TORRENT, OLDER_CONNECTION_SPEED; Settings connections_limit, connection_speed; GuiOptions max_peers_per_torrent)
     GuideRouter = "The older choice lowers the connections to 100 in all, 40 per new torrent and 8 new connection attempts a second, so a small router keeps up. The modern choice keeps the defaults: 200, no limit per torrent and 30 a second.";
+    /// frontend setup_guide.rs (connection: Settings enable_outgoing_utp, enable_incoming_utp), the Enable uTP box on Preferences > BitTorrent
+    GuideConnection = "uTP and TCP connects to and accepts peers over both, as before; TCP only turns uTP off both ways, as unticking Enable uTP on Preferences > BitTorrent does. Nothing else changes.";
     /// frontend setup_guide.rs (smart_disk: check_gently, tune_for_drive, disk_slow_downloads, disk_slow_uploads), docs/DISKIO.md
     GuideSmartDisk = "Turns on gentle checks, per-drive tuning and the slow-down of downloads and uploads while a disk answers slowly. It shows ticked only while all four are on; unticking it then turns them off.";
 

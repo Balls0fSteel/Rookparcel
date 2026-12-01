@@ -142,7 +142,7 @@ En **Funciones básicas de BitTorrent** en la página BitTorrent, todas activada
 | **Activar la red DHT** | Encuentra pares a través de DHT, una red de clientes BitTorrent, sin un tracker. La mayoría de los enlaces magnet la necesitan. |
 | **Activar el descubrimiento de pares locales** | Encuentra pares de los mismos torrents en su red local, de modo que intercambian datos directamente a la velocidad de la red. |
 | **Activar el intercambio de pares** | Permite que los pares conectados se informen entre sí de más pares. Un cambio se aplica a todos los torrents. |
-| **Activar uTP (transporte UDP con gestión del ancho de banda)** | Se conecta con pares y los acepta mediante uTP, un transporte UDP que reduce su velocidad cuando la red está ocupada, además de mediante TCP. |
+| **Activar uTP (transporte UDP con gestión del ancho de banda)** | Se conecta con pares y los acepta mediante uTP, un transporte UDP que reduce su velocidad cuando la red está ocupada, además de mediante TCP. Desmarcada, solo se usa TCP: más rápido en líneas de 1 Gbit/s o más y en líneas que pierden paquetes, pero los torrents ya no ceden el paso por sí solos al resto de su tráfico, y los pares que solo aceptan uTP no pueden conectarse. La [Guía de configuración](Primer-inicio#página-3-su-conexión) tiene las cifras. |
 
 Los torrents privados nunca usan DHT, el intercambio de pares ni el descubrimiento de pares locales, digan lo que digan estas casillas. Las Propiedades de un torrent pueden desactivar DHT y el intercambio de pares solo para ese torrent (**Activar DHT** e **Intercambio de pares** en **Otros ajustes**).
 

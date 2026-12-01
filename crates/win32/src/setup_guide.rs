@@ -659,7 +659,7 @@ mod tests {
 
     use rookparcel_frontend::prefs::Prefs;
     use rookparcel_frontend::setup_guide::{
-        OLDER, OLDER_CONNECTION_SPEED, OLDER_CONNECTIONS, OLDER_PER_TORRENT, ROUTER, SMART_DISK,
+        CONNECTION, OLDER, OLDER_CONNECTION_SPEED, OLDER_CONNECTIONS, OLDER_PER_TORRENT, ROUTER, SMART_DISK,
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         CreateDialogIndirectParamW, DestroyWindow, GWL_STYLE, GetWindowLongW, SendMessageW,
@@ -740,7 +740,7 @@ mod tests {
     #[test]
     fn every_page_and_control_exists() {
         let f = Fixture::new(defaults(), ALL);
-        assert_eq!(f.st.rows.len(), 4);
+        assert_eq!(f.st.rows.len(), 5);
         for id in [ID_STEP, ID_BACK, ID_NEXT, ID_FINISH, ID_SKIP] {
             assert!(!unsafe { item(f.dlg, id) }.is_null(), "control {id}");
         }
@@ -753,6 +753,7 @@ mod tests {
                 "dir.completed",
                 ROUTER,
                 "auto_rate_limit",
+                CONNECTION,
                 SMART_DISK,
                 "assoc.autostart",
                 "assoc.torrent",
@@ -767,10 +768,12 @@ mod tests {
         let router = f.st.ctl(ROUTER).unwrap();
         assert!(router.kind == Kind::Options && router.values.len() == 2);
         assert!(!unsafe { item(f.dlg, router.id + 1) }.is_null());
+        let connection = f.st.ctl(CONNECTION).unwrap();
+        assert!(connection.kind == Kind::Options && connection.values.len() == 2);
         let smart = f.ctl(SMART_DISK);
         assert_eq!(unsafe { window_text(item(f.dlg, smart + BELOW)) }, lang::help(H::GuideSmartDisk));
-        // without the desktop page: three pages
-        assert_eq!(Fixture::new(defaults(), Features { desktop: false, ..ALL }).st.rows.len(), 3);
+        // without the desktop page: four pages
+        assert_eq!(Fixture::new(defaults(), Features { desktop: false, ..ALL }).st.rows.len(), 4);
     }
 
     #[test]
@@ -778,16 +781,16 @@ mod tests {
         let mut f = Fixture::new(defaults(), ALL);
         assert_eq!(f.st.page, 0);
         assert!(!f.enabled(ID_BACK) && f.enabled(ID_NEXT));
-        assert_eq!(unsafe { window_text(item(f.dlg, ID_STEP)) }, "Step 1 of 4");
+        assert_eq!(unsafe { window_text(item(f.dlg, ID_STEP)) }, "Step 1 of 5");
         assert!(shown(&f, f.ctl("dir.download")) && !shown(&f, f.ctl(SMART_DISK)));
-        for page in 1..4 {
+        for page in 1..5 {
             f.click(ID_NEXT);
             assert_eq!(f.st.page, page);
         }
         assert!(f.enabled(ID_BACK) && !f.enabled(ID_NEXT));
         assert!(shown(&f, f.ctl("assoc.magnet")) && !shown(&f, f.ctl("dir.download")));
         f.click(ID_BACK);
-        assert_eq!(f.st.page, 2);
+        assert_eq!(f.st.page, 3);
         assert!(shown(&f, f.ctl(SMART_DISK)));
         // the completed folder is greyed until Move is ticked
         let completed = f.ctl("dir.completed");
