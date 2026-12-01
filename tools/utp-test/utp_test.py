@@ -36,15 +36,21 @@ import urllib.request
 import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-W = "/root/ut"
+# overridable for a downloader that is not a rented Linux server (FreeBSD, a Mac): the work and
+# download folders, the key that reaches A, and where utp_test.py lies on A
+W = os.environ.get("UT_W", "/root/ut")
 PAY = "/srv/pay"
-LEECH = "/srv/leech"
+LEECH = os.environ.get("UT_LEECH", "/srv/leech")
+REMOTE = os.environ.get("UT_REMOTE_DIR", "/root/utp-test")
+REMOTE_W = "/root/ut"  # A's work folder
 NOX = os.environ.get("UT_NOX", "/root/src/target/release/rookparcel-nox")
 TRACKER_PORT = 6969
 PEER_PORT = 50413
 API_PORT = 18080
 PASSWORD = "benchpass123"
-SSH = ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new", "-i", "/root/.ssh/id_ut"]
+SSH = ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new", "-i", os.environ.get("UT_SSH_KEY", "/root/.ssh/id_ut")]
+if os.environ.get("UT_SSH_KNOWN"):
+    SSH[1:1] = ["-o", f"UserKnownHostsFile={os.environ['UT_SSH_KNOWN']}"]
 
 
 # ------------------------------------------------------------------------------- bencoding
@@ -356,7 +362,18 @@ CLIENTS = {"rp": Rookparcel, "qbt": Qbittorrent, "tr": Transmission}
 
 
 def counters():
-    """Kernel UDP/TCP counters of this machine (nstat names)."""
+    """Kernel UDP/TCP counters of this machine (nstat names; on the BSDs and macOS, which have no
+    nstat, `netstat -s -p udp`'s "dropped due to full socket buffers" as UdpRcvbufErrors)."""
+    if not shutil.which("nstat"):
+        out = subprocess.run(["netstat", "-s", "-p", "udp"], capture_output=True, text=True).stdout
+        c = {}
+        for line in out.splitlines():
+            f = line.split()
+            if "dropped due to full socket buffers" in line and f and f[0].isdigit():
+                c["UdpRcvbufErrors"] = int(f[0])
+            elif line.strip().endswith("datagrams received") and f and f[0].isdigit():
+                c["UdpInDatagrams"] = int(f[0])
+        return c
     out = subprocess.run(["nstat", "-az"], capture_output=True, text=True).stdout
     want = ("UdpInDatagrams", "UdpOutDatagrams", "UdpRcvbufErrors", "UdpSndbufErrors", "UdpInErrors",
             "Udp6RcvbufErrors", "TcpRetransSegs", "TcpOutSegs", "TcpExtTCPLostRetransmit")
@@ -390,6 +407,9 @@ def stop_local():
             time.sleep(0.1)
         os.killpg(pid, signal.SIGKILL)
     except ProcessLookupError:
+        pass
+    except PermissionError:
+        # macOS: the group of an exited (zombie, unreaped) child refuses signals
         pass
     os.remove(os.path.join(W, "pid"))
 
@@ -463,7 +483,7 @@ def seed_stats(pid):
 
 
 def run(a_ip, cases, seconds):
-    t = subprocess.run(SSH + [f"root@{a_ip}", "cat", f"{W}/pay.torrent"], capture_output=True, check=True).stdout
+    t = subprocess.run(SSH + [f"root@{a_ip}", "cat", f"{REMOTE_W}/pay.torrent"], capture_output=True, check=True).stdout
     ih = info_hash(t)
     out = open(os.path.join(W, "results.jsonl"), "a")
     for case in cases:
@@ -473,8 +493,8 @@ def run(a_ip, cases, seconds):
         opts = parse_opts(extra)
         print(f"== {time.strftime('%H:%M:%S')} {case}", flush=True)
         stop_local()
-        subprocess.run(SSH + [f"root@{a_ip}", "python3", f"{HERE}/utp_test.py", "stop"], check=False)
-        r = subprocess.run(SSH + [f"root@{a_ip}", "python3", f"{HERE}/utp_test.py", "seed", seed_c, transport]
+        subprocess.run(SSH + [f"root@{a_ip}", "python3", f"{REMOTE}/utp_test.py", "stop"], check=False)
+        r = subprocess.run(SSH + [f"root@{a_ip}", "python3", f"{REMOTE}/utp_test.py", "seed", seed_c, transport]
                            + extra, capture_output=True, text=True)
         if r.returncode:
             print("seed failed:", r.stdout[-2000:], r.stderr[-2000:], flush=True)
@@ -483,7 +503,7 @@ def run(a_ip, cases, seconds):
         shutil.rmtree(LEECH, ignore_errors=True) if False else subprocess.run(f"rm -rf {LEECH}/*", shell=True)
         c = CLIENTS[leech_c](transport, opts)
         p = c.start(LEECH)
-        a0 = json.loads(subprocess.run(SSH + [f"root@{a_ip}", "python3", f"{HERE}/utp_test.py", "seedstats",
+        a0 = json.loads(subprocess.run(SSH + [f"root@{a_ip}", "python3", f"{REMOTE}/utp_test.py", "seedstats",
                                               str(seed_pid)], capture_output=True, text=True).stdout)
         b0, cpu0 = counters(), cpu_of(p.pid)
         c.add(t, LEECH, False)
@@ -507,7 +527,7 @@ def run(a_ip, cases, seconds):
                 done = True
                 break
         elapsed = time.monotonic() - t0
-        a1 = json.loads(subprocess.run(SSH + [f"root@{a_ip}", "python3", f"{HERE}/utp_test.py", "seedstats",
+        a1 = json.loads(subprocess.run(SSH + [f"root@{a_ip}", "python3", f"{REMOTE}/utp_test.py", "seedstats",
                                               str(seed_pid)], capture_output=True, text=True).stdout)
         b1, cpu1 = counters(), cpu_of(p.pid)
         # the rate after the first byte arrived plus 3 s of ramp-up, to the last sample
@@ -541,7 +561,7 @@ def run(a_ip, cases, seconds):
         out.write(json.dumps(res) + "\n")
         out.flush()
         stop_local()
-        subprocess.run(SSH + [f"root@{a_ip}", "python3", f"{HERE}/utp_test.py", "stop"], check=False)
+        subprocess.run(SSH + [f"root@{a_ip}", "python3", f"{REMOTE}/utp_test.py", "stop"], check=False)
     subprocess.run(f"rm -rf {LEECH}/*", shell=True)
 
 
@@ -597,13 +617,13 @@ def many_status():
 def run_many(a_ip, label, opts, seconds, per_torrent_kib):
     """On B: qBittorrent (no queue, no slot limits) downloads every torrent of A at
     `per_torrent_kib` KiB/s each; samples A's state and upload every 5 s."""
-    names = subprocess.run(SSH + [f"root@{a_ip}", "ls", f"{W}/many"], capture_output=True, text=True,
+    names = subprocess.run(SSH + [f"root@{a_ip}", "ls", f"{REMOTE_W}/many"], capture_output=True, text=True,
                            check=True).stdout.split()
-    torrents = [subprocess.run(SSH + [f"root@{a_ip}", "cat", f"{W}/many/{n}"], capture_output=True,
+    torrents = [subprocess.run(SSH + [f"root@{a_ip}", "cat", f"{REMOTE_W}/many/{n}"], capture_output=True,
                                check=True).stdout for n in names]
     stop_local()
-    subprocess.run(SSH + [f"root@{a_ip}", "python3", f"{HERE}/utp_test.py", "stop"], check=False)
-    r = subprocess.run(SSH + [f"root@{a_ip}", "python3", f"{HERE}/utp_test.py", "seedmany"]
+    subprocess.run(SSH + [f"root@{a_ip}", "python3", f"{REMOTE}/utp_test.py", "stop"], check=False)
+    r = subprocess.run(SSH + [f"root@{a_ip}", "python3", f"{REMOTE}/utp_test.py", "seedmany"]
                        + [f"{k}={v}" for k, v in opts.items()], capture_output=True, text=True)
     if r.returncode:
         print("seed failed:", r.stdout[-2000:], r.stderr[-2000:], flush=True)
@@ -622,7 +642,7 @@ def run_many(a_ip, label, opts, seconds, per_torrent_kib):
     samples = []
     while time.monotonic() - t0 < seconds:
         time.sleep(5)
-        s = json.loads(subprocess.run(SSH + [f"root@{a_ip}", "python3", f"{HERE}/utp_test.py", "manystatus"],
+        s = json.loads(subprocess.run(SSH + [f"root@{a_ip}", "python3", f"{REMOTE}/utp_test.py", "manystatus"],
                                       capture_output=True, text=True).stdout)
         info = json.loads(c.call("torrents/info"))
         s["t"] = round(time.monotonic() - t0)
@@ -639,7 +659,7 @@ def run_many(a_ip, label, opts, seconds, per_torrent_kib):
     with open(os.path.join(W, "results.jsonl"), "a") as f:
         f.write(json.dumps(res) + "\n")
     stop_local()
-    subprocess.run(SSH + [f"root@{a_ip}", "python3", f"{HERE}/utp_test.py", "stop"], check=False)
+    subprocess.run(SSH + [f"root@{a_ip}", "python3", f"{REMOTE}/utp_test.py", "stop"], check=False)
     subprocess.run(f"rm -rf {LEECH}/*", shell=True)
 
 

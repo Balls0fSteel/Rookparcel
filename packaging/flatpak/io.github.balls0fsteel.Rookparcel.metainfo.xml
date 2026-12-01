@@ -70,6 +70,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.2.92" date="2026-12-01" type="stable">
+      <description>
+        <p>With a limit on active seeds, the seeds that start first are the ones peers need most, as in libtorrent.</p>
+      </description>
+    </release>
     <release version="1.2.91" date="2026-12-01" type="stable">
       <description>
         <p>Every finished torrent seeds, and the global limit of upload slots is gone, by default: Rookparcel uses all the upload bandwidth you allow.</p>

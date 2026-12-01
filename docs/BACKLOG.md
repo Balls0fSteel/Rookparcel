@@ -780,8 +780,7 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
 - LSD: same-host clients are found on many interfaces; duplicate IDs prevent
   multiple connections but retries continue. A shared-ID/address hint could
   reduce them. Test another machine
-  on a real Linux/FreeBSD LAN; `lo` may lack multicast flags. Auto-managed seeds
-  take announce slots in list order rather than libtorrent `seed_rank`.
+  on a real Linux/FreeBSD LAN; `lo` may lack multicast flags.
 - PEX: three-client interop should confirm our messages (interop disables PEX
   today); the Debian swarm did not drop us. Outgoing flags cover seed/encryption/
   uTP; received holepunch flags are discarded. Encryption support hints come
@@ -1466,14 +1465,18 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
 
 - **Built (D85):** 4 MiB UDP buffers, a 4 MiB uTP window, the selective ACK capped at 252 bytes.
   Measured on Linux servers and on a Hetzner Windows Server 2025 (`tools/utp-test/win_test.py`:
-  uTP downloads 45-70 MB/s against 1.2.89's 6.0-6.5); not yet on macOS or FreeBSD, where the OS
-  caps the buffer, nor on a home line through a consumer router.
+  uTP downloads 45-70 MB/s against 1.2.89's 6.0-6.5). **1.2.92:** macOS over the owner's home line
+  behind its router (55 ms): uTP 79-80 MB/s against 1.2.89's 15 (1 MiB per round trip), TCP 61-69,
+  4 MiB granted, no drops; FreeBSD 15.1 (Hetzner, 24 ms): uTP 48-54 against 1.2.89's 1.1-7.8 (476
+  and 1,044 full-buffer drops; default `recvspace` 42080), TCP 64-98, 4 MiB granted, no drops.
+  Windows counts no UDP receive errors for a full socket buffer (AFD drops after the UDP layer
+  counted the datagram; only Winsock-AFD ETW event 1033 shows them, `tools/utp-test/README.md`).
 - **Memory:** a uTP peer the download limit keeps from being read holds up to 4 MiB (was 1): RSS +3 MiB with one such peer, so up to about 3 MiB more per busy uTP peer under a limit. A window that grows only while the application keeps up (as TCP autotuning does) would bound it.
-- **Built (D86, 1.2.91):** `active_seeds` and `unchoke_slots_limit` -1 by default. Still missing
-  from the port's queue (it matters only to users who keep a seed limit): libtorrent's `seed_rank`
-  ordering of seeds (scrape counts, recently started first) and the auto-scrape of queued torrents
-  (`auto_scrape_interval` 1800 s / `auto_scrape_min_interval` 300 s); seeds take their slots in
-  list order. `seed_rank` also reads the ratio limits PORTING.md lists as not ported (D68).
+- **Built (D86, 1.2.91):** `active_seeds` and `unchoke_slots_limit` -1 by default. **1.2.92:**
+  libtorrent's `seed_rank` order of seeds and the auto-scrape of queued torrents, with the seed
+  limits and scrape intervals as constants at libtorrent's defaults (settings would change the
+  remote protocol; make them settings at the next protocol bump if anyone asks). The first
+  auto-scrape comes 180 s after the start, so no test covers its timing.
 - **Loss (not changed):** under 0.1 % random loss uTP managed 1.7 MB/s on a 36 ms path
   (qBittorrent 2.5, TCP 13): LEDBAT halves per loss and grows 3,000 bytes per round trip.
   `utp_loss_multiplier` and `utp_gain_factor` are settings; a run with them changed is in the

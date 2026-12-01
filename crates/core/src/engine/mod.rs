@@ -107,6 +107,11 @@ const BANDWIDTH_TICK: Duration = Duration::from_millis(100);
 /// tenth of a second of it is already a queue on a slow line.
 const BANDWIDTH_TICK_FINE: Duration = Duration::from_millis(25);
 const SAVE_INTERVAL: Duration = Duration::from_secs(30);
+/// libtorrent's `auto_scrape_interval` and `auto_scrape_min_interval` at their defaults, in
+/// seconds (constants, as the seed limits in `torrent.rs`: a setting would change the remote
+/// protocol).
+const AUTO_SCRAPE_INTERVAL: u32 = 1800;
+const AUTO_SCRAPE_MIN_INTERVAL: u32 = 300;
 /// D83: how often a running check's progress is saved.
 const CHECK_POINT_INTERVAL: Duration = Duration::from_secs(60);
 /// libtorrent `connect_seed_every_n_download` (default 10): one connection attempt in this
@@ -500,6 +505,10 @@ pub(crate) struct Engine {
     last_auto_manage: Instant,
     /// When peer turnover runs next (libtorrent `m_disconnect_time_scaler`).
     next_turnover: Instant,
+    /// When the next queued torrent is scraped, and which (libtorrent `m_auto_scrape_time_scaler`,
+    /// `m_next_scrape_torrent`).
+    next_auto_scrape: Instant,
+    next_scrape_torrent: usize,
     store_flush_due: Option<Instant>,
     dht: dht::DhtSession,
     lsd: lsd::LsdSession,
@@ -714,6 +723,9 @@ impl Engine {
             last_auto_manage: now,
             // libtorrent's first turnover comes 90 s after the start; a shorter interval sooner
             next_turnover: now + Duration::from_secs(settings.peer_turnover_interval.clamp(1, 90) as u64),
+            // libtorrent's first auto-scrape comes 180 s after the start
+            next_auto_scrape: now + Duration::from_secs(180),
+            next_scrape_torrent: 0,
             store_flush_due: None,
             dht: dht::DhtSession::new(now),
             lsd: lsd::LsdSession::new(),
@@ -3360,6 +3372,35 @@ impl Engine {
         }
     }
 
+    /// libtorrent's scrape of paused auto-managed torrents (`session_impl::on_tick`,
+    /// `torrent_want_scrape`): one at a time, in turn, every [`AUTO_SCRAPE_INTERVAL`] divided
+    /// among them but at most every [`AUTO_SCRAPE_MIN_INTERVAL`], so that a queued seed's swarm
+    /// counts are known to [`Torrent::seed_rank`]. Not while the session is paused.
+    fn auto_scrape(&mut self, now: Instant) {
+        if now < self.next_auto_scrape {
+            return;
+        }
+        let want: Vec<TorrentId> = self
+            .torrent_ids()
+            .into_iter()
+            .filter(|&id| {
+                self.torrent_ref(id).is_some_and(|t| {
+                    t.flags.contains(TorrentFlags::AUTO_MANAGED | TorrentFlags::PAUSED) && t.error.is_none()
+                })
+            })
+            .collect();
+        let every = (AUTO_SCRAPE_INTERVAL / want.len().max(1) as u32).max(AUTO_SCRAPE_MIN_INTERVAL);
+        self.next_auto_scrape = now + Duration::from_secs(u64::from(every));
+        if want.is_empty() || self.session_paused {
+            return;
+        }
+        if self.next_scrape_torrent >= want.len() {
+            self.next_scrape_torrent = 0;
+        }
+        self.scrape_tracker(want[self.next_scrape_torrent], None);
+        self.next_scrape_torrent += 1;
+    }
+
     /// libtorrent `session_impl::recalculate_auto_managed_torrents`, simplified: auto-managed
     /// torrents run in queue order up to `active_downloads` / `active_seeds` / `active_limit`
     /// and are paused beyond that. Errored torrents don't take a slot. Of the ones that run,
@@ -3397,15 +3438,22 @@ impl Engine {
             decisions.push((id, run));
         }
         let mut active_seeds = 0;
-        for id in self.torrent_ids() {
+        // seeds in libtorrent's order: the highest `seed_rank` first, ties in list order
+        let mut seeds: Vec<(TorrentId, u32)> = self
+            .torrent_ids()
+            .into_iter()
+            .filter_map(|id| {
+                let t = self.torrent_ref(id).expect("listed");
+                // `queue_position` mirrors membership of `queue` (a scan of it was quadratic)
+                let seed = t.queue_position.is_none()
+                    && t.flags.contains(TorrentFlags::AUTO_MANAGED)
+                    && t.error.is_none();
+                seed.then(|| (id, t.seed_rank()))
+            })
+            .collect();
+        seeds.sort_by_key(|&(_, rank)| std::cmp::Reverse(rank));
+        for (id, _) in seeds {
             let t = self.torrent_ref(id).expect("listed");
-            // `queue_position` mirrors membership of `queue` (a scan of it here was quadratic)
-            if t.queue_position.is_some()
-                || !t.flags.contains(TorrentFlags::AUTO_MANAGED)
-                || t.error.is_some()
-            {
-                continue;
-            }
             if self.rechecks.contains(&id) {
                 decisions.push((id, true));
                 continue;
@@ -3891,6 +3939,7 @@ impl Engine {
                 now + Duration::from_secs(self.settings.peer_turnover_interval.max(1) as u64);
             self.peer_turnover();
         }
+        self.auto_scrape(now);
         if self.needs_auto_manage
             || now.duration_since(self.last_auto_manage)
                 >= Duration::from_secs(self.settings.auto_manage_interval.max(1) as u64)

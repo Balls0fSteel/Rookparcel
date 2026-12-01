@@ -26,6 +26,20 @@ speed over uTP and TCP between two rented Linux servers, for Rookparcel, qBittor
   `many LABEL BUILD SECONDS KIB [lt.KEY=VAL...]` (Windows seeds the 16 torrents to qBittorrent on
   Linux, `leechmany` there). Windows' nox is started through WMI so that it outlives the SSH
   session, and reached through an SSH tunnel; its log shows the UDP buffers Windows granted.
+  `udpdrops COUNT [BUFFER]` sends COUNT 1200-byte datagrams from Linux at a .NET socket on
+  Windows that reads only after 6 s, and prints how many arrived against netstat's counters.
+- **Windows does not count these drops.** A datagram that finds the socket's buffer full is
+  dropped in AFD (afd.sys) after the UDP layer counted it as received, so `netstat -s -p udp`
+  "Receive Errors", the `\UDPv4\Datagrams Received Errors` counter and pktmon all stay 0 (with
+  the default 128 KiB buffer 110 of about 2,400 arrived datagrams reached the program, errors 0).
+  Only an ETW trace shows them, event 1033 "Insufficient local buffer space":
+  `logman start afd -p Microsoft-Windows-Winsock-AFD -o C:\ut\afd.etl -ets`, then
+  `logman stop afd -ets` and count event 1033 with `Get-WinEvent -Path C:\ut\afd.etl -Oneline`
+  (slow; the trace also slows a fast receiver about twofold).
+- Elsewhere (`run` on macOS or FreeBSD, where `nstat` is missing, counters come from
+  `netstat -s -p udp`): `UT_NOX` (the nox binary), `UT_W` (work folder), `UT_LEECH` (download
+  folder), `UT_REMOTE_DIR` (this folder on A), `UT_SSH_KEY` and `UT_SSH_KNOWN`.
+  `tools/hetzner-freebsd` makes a FreeBSD 15.1 server.
 - `utp_pcap.py capture.pcap`: reassembles one direction of a uTP connection from tcpdump
   (`tcpdump -s 256 -w cap.pcap udp and src host B and dst port 50413` on A) and reports resends
   whose bytes differ, the extension chains and where 0xffffffff appears in the stream.
