@@ -14,6 +14,8 @@ param(
     [string[]]$Types = @('ccx23', 'ccx33'),
     [string]$LocationA = 'fsn1',
     [string]$LocationB = 'hel1',
+    # 'a' alone: one Linux server (a seeder or peer for a machine of another kind, e.g. Windows)
+    [string[]]$Roles = @('a', 'b'),
     [string]$Image = 'ubuntu-26.04',
     [double]$DeadlineHours = 4,
     [string]$RunName = "$(Get-Date -Format yyyy-MM-dd-HHmm)-utp-test",
@@ -65,7 +67,7 @@ $ssh = @('-i', $key, '-o', 'StrictHostKeyChecking=accept-new', '-o', "UserKnownH
 $keyId = (Invoke-Hcloud POST /v1/ssh_keys @{ name = $RunName; public_key = (Get-Content -Raw "$key.pub").Trim() }).ssh_key.id
 $servers = @{}
 try {
-    foreach ($role in 'a', 'b') {
+    foreach ($role in $Roles) {
         $loc = if ($role -eq 'a') { $LocationA } else { $LocationB }
         $made = $null
         foreach ($t in $Types) {
@@ -80,15 +82,15 @@ try {
         if (-not $made) { throw "no server for $role" }
         $servers[$role] = $made.id
     }
-    $state = @{ servers = @($servers.a, $servers.b); key_id = $keyId; key = $key; run = $RunName }
+    $state = @{ servers = @($Roles | ForEach-Object { $servers[$_] }); key_id = $keyId; key = $key; run = $RunName }
     $ips = @{}
-    foreach ($role in 'a', 'b') {
+    foreach ($role in $Roles) {
         do { Start-Sleep 5; $s = (Invoke-Hcloud GET "/v1/servers/$($servers[$role])").server } while ($s.status -ne 'running')
         $ips[$role] = $s.public_net.ipv4.ip
     }
     $state.a = $ips.a; $state.b = $ips.b
     $state | ConvertTo-Json | Set-Content $stateFile
-    foreach ($role in 'a', 'b') {
+    foreach ($role in $Roles) {
         $ip = $ips[$role]
         for ($i = 0; $i -lt 40; $i++) { ssh @ssh "root@$ip" true 2>$null; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep 5 }
         ssh @ssh "root@$ip" 'mkdir -p /root/utp-test /root/.ssh'
@@ -113,9 +115,11 @@ systemctl daemon-reload && systemctl enable --now bench-deadline.timer >/dev/nul
 "@ | ssh @ssh "root@$ip" 'tr -d "\r" | bash'
         if ($LASTEXITCODE) { throw "arming the deadline on $role failed" }
     }
-    # B reaches A with the run's key
-    scp @ssh $key "root@$($ips.b):/root/.ssh/id_ut"
-    ssh @ssh "root@$($ips.b)" 'chmod 600 /root/.ssh/id_ut'
+    if ($Roles -contains 'b') {
+        # B reaches A with the run's key
+        scp @ssh $key "root@$($ips.b):/root/.ssh/id_ut"
+        ssh @ssh "root@$($ips.b)" 'chmod 600 /root/.ssh/id_ut'
+    }
     scp @ssh $tar "root@$($ips.a):/root/src.tar"
     "A $($ips.a)  B $($ips.b)"
     "ssh -i $key -o UserKnownHostsFile=$WorkDir\known_hosts root@<ip>"

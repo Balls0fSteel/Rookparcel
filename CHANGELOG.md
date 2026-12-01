@@ -4,6 +4,14 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-01_130625_1796126785: 1.2.91, seeding without the queue's caps (D86, issue #8); uTP measured on Windows
+
+- **The owner asked** to fix the queue bug and run the uTP test, using the new Windows servers ("we can change the defaults too if you think that could help").
+- **Queue:** the port's `auto_manage` matches libtorrent's `auto_manage_torrents`, pausing (inactive flag cleared) included; only `seed_rank` ordering and the auto-scrape of queued seeds are missing (BACKLOG). So the cause of #8 was libtorrent's defaults, 5 active seeds and 8 global upload slots. **D86 built:** both -1; the 4 per-torrent slots and `active_limit` 500 stay; with unlimited global slots one optimistic slot still rotates among peers their torrent's `max_uploads` keeps choked (was none; libtorrent's optimistic unchoke also ignores `max_uploads`). Users at the defaults move to the new ones (D70 stores only changed settings).
+- **Also:** the UDP socket logs the buffer sizes the OS granted. The mock's 1,000-torrent update test pins `active_seeds` 5 (with no limit all seeds run). Settings fixture 1.2.91.
+- **Measured** (`tools/utp-test/win_test.py`, new; `launch-hetzner.ps1 -Roles a`): a Windows Server 2025 CX33 in fsn1 (`tools/hetzner-windows`, 25 min to SSH, the ISO repair again) against a CCX23 in hel1, 36 ms. Linux to Windows over uTP, 60 s, three runs each: 1.2.89 6.0-6.5 MB/s, 1.2.91 45-70 (Windows granted 4 MiB both ways); TCP 111 and 93. Windows to Linux over uTP: 31-40 MB/s for both builds (two runs each), TCP 102. Windows seeding 16 torrents to qBittorrent taking 1 MiB/s each, two runs each: 1.2.91's defaults 16 of 16 at 16.4-16.9 MB/s; the old limits on the same build 5 uploading, 11 "queuedUP", 5.2-5.3. Windows' `netstat` UDP "Receive Errors" stayed 0 throughout, the old build's 6 MB/s included, so it does not count these drops. About €0.15; 0 servers and 0 keys left. Results in `tools/utp-test/results/2026-12-01-windows-*`.
+- **Checked:** core, frontend and nox suites, clippy, fmt.
+
 ## 2026-12-01_112301_1796120581: Windows test VMs on Hetzner, installed from scratch (tools only)
 
 - **The owner asked** for a way to deploy Windows on Hetzner Cloud through the API without the console. A snapshot only starts in its own location, so the owner wanted a fresh install per run.

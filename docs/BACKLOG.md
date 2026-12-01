@@ -1462,13 +1462,18 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   bar (no "x of y pieces" text in the tables yet).
 - **Owner:** answer issue #6 once released.
 
-## uTP and seeding (D85, D86, issue #8; 2026-12-01, 1.2.90)
+## uTP and seeding (D85, D86, issue #8; 2026-12-01, 1.2.90-1.2.91)
 
 - **Built (D85):** 4 MiB UDP buffers, a 4 MiB uTP window, the selective ACK capped at 252 bytes.
-  Measured on Linux servers with Windows' buffer size emulated; not yet on a Windows machine
-  (the planned Windows server snapshot), nor on macOS or FreeBSD, where the OS caps the buffer.
+  Measured on Linux servers and on a Hetzner Windows Server 2025 (`tools/utp-test/win_test.py`:
+  uTP downloads 45-70 MB/s against 1.2.89's 6.0-6.5); not yet on macOS or FreeBSD, where the OS
+  caps the buffer, nor on a home line through a consumer router.
 - **Memory:** a uTP peer the download limit keeps from being read holds up to 4 MiB (was 1): RSS +3 MiB with one such peer, so up to about 3 MiB more per busy uTP peer under a limit. A window that grows only while the application keeps up (as TCP autotuning does) would bound it.
-- **Open, D86:** the seeding defaults (`active_seeds`, `unchoke_slots_limit`) await the owner.
+- **Built (D86, 1.2.91):** `active_seeds` and `unchoke_slots_limit` -1 by default. Still missing
+  from the port's queue (it matters only to users who keep a seed limit): libtorrent's `seed_rank`
+  ordering of seeds (scrape counts, recently started first) and the auto-scrape of queued torrents
+  (`auto_scrape_interval` 1800 s / `auto_scrape_min_interval` 300 s); seeds take their slots in
+  list order. `seed_rank` also reads the ratio limits PORTING.md lists as not ported (D68).
 - **Loss (not changed):** under 0.1 % random loss uTP managed 1.7 MB/s on a 36 ms path
   (qBittorrent 2.5, TCP 13): LEDBAT halves per loss and grows 3,000 bytes per round trip.
   `utp_loss_multiplier` and `utp_gain_factor` are settings; a run with them changed is in the

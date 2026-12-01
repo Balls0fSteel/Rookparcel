@@ -4383,8 +4383,11 @@ impl Engine {
             candidates.push((slot, rank));
         }
         candidates.sort_by_key(|&(slot, rank)| (std::cmp::Reverse(rank), slot));
+        // without a global limit, one optimistic slot still rotates among the peers that their
+        // torrent's `max_uploads` keeps choked (libtorrent's optimistic unchoke ignores it too),
+        // so a choked peer, whose rate is 0, can still show it is faster (D86)
         let (regular, optimistic) = if slots_limit < 0 {
-            (candidates.len(), 0)
+            (candidates.len(), 1)
         } else {
             let s = slots_limit.max(1) as usize;
             if s >= 2 { (s - 1, 1) } else { (s, 0) }

@@ -18,6 +18,14 @@ speed over uTP and TCP between two rented Linux servers, for Rookparcel, qBittor
   seeding of many torrents to peers capped at KIB each. Results go to `/root/ut/results.jsonl`:
   rate, per-second rates, the transport of each peer connection, UDP receive-buffer drops and
   retransmits on both machines, CPU time.
+- `win_test.py`: Windows against one Linux server (`launch-hetzner.ps1 -Roles a`, which has run
+  `prepare`, `preparemany 16 256` and `tracker`), on a Windows Server made by
+  `tools/hetzner-windows/new-windows-vm.ps1`. It runs on the PC that launched both: `setup` copies
+  nox builds (`--build NAME=PATH`) and opens the peer port in the firewall; `down` (Linux seeds,
+  Windows downloads), `up` (Windows seeds the payload a `down` case completed), `fetchmany` and
+  `many LABEL BUILD SECONDS KIB [lt.KEY=VAL...]` (Windows seeds the 16 torrents to qBittorrent on
+  Linux, `leechmany` there). Windows' nox is started through WMI so that it outlives the SSH
+  session, and reached through an SSH tunnel; its log shows the UDP buffers Windows granted.
 - `utp_pcap.py capture.pcap`: reassembles one direction of a uTP connection from tcpdump
   (`tcpdump -s 256 -w cap.pcap udp and src host B and dst port 50413` on A) and reports resends
   whose bytes differ, the extension chains and where 0xffffffff appears in the stream.
@@ -28,4 +36,4 @@ bookkeeping in the buffer, so 96 KB holds about what Windows' 64 KiB does), larg
 program that asks with `net.core.rmem_max=33554432 net.core.wmem_max=33554432`, random loss with
 `tc qdisc add dev eth0 root netem loss 0.1% limit 100000` on A.
 
-Findings and figures: CHANGELOG entry 2026-12-01 (1.2.90) and DECISIONS D85.
+Findings and figures: CHANGELOG entries 2026-12-01 (1.2.90, 1.2.91) and DECISIONS D85, D86.

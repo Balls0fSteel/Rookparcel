@@ -1,0 +1,34 @@
+== 12:26:45 down old:utp
+{"case": "down:old:utp", "dir": "linux>windows", "done": false, "bytes": 355467264, "first_byte_s": 2.41, "steady_MBps": 6.23, "peers": {"5.222.49.19:50413": "uTP"}, "win_udp_receive_errors": 0, "buffers": ["* UDP socket on 0.0.0.0:50413: send buffer 4194304 bytes, receive buffer 4194304 bytes", "* UDP socket on [::]:50413: send buffer 4194304 bytes, receive buffer 4194304 bytes"]}
+== 12:28:49 down new:utp
+{"case": "down:new:utp", "dir": "linux>windows", "done": false, "bytes": 2656043008, "first_byte_s": 2.34, "steady_MBps": 45.09, "peers": {"5.222.49.19:50413": "uTP"}, "win_udp_receive_errors": 0, "buffers": ["* UDP socket on 0.0.0.0:50413: send buffer 4194304 bytes, receive buffer 4194304 bytes", "* UDP socket on [::]:50413: send buffer 4194304 bytes, receive buffer 4194304 bytes"]}
+== 12:30:43 down old:utp
+{"case": "down:old:utp", "dir": "linux>windows", "done": false, "bytes": 370147328, "first_byte_s": 2.36, "steady_MBps": 6.46, "peers": {"5.222.49.19:50413": "uTP"}, "win_udp_receive_errors": 0, "buffers": ["* UDP socket on 0.0.0.0:50413: send buffer 4194304 bytes, receive buffer 4194304 bytes", "* UDP socket on [::]:50413: send buffer 4194304 bytes, receive buffer 4194304 bytes"]}
+== 12:32:33 down new:utp
+{"case": "down:new:utp", "dir": "linux>windows", "done": false, "bytes": 2715811840, "first_byte_s": 1.2, "steady_MBps": 46.27, "peers": {"5.222.49.19:50413": "uTP"}, "win_udp_receive_errors": 0, "buffers": ["* UDP socket on 0.0.0.0:50413: send buffer 4194304 bytes, receive buffer 4194304 bytes", "* UDP socket on [::]:50413: send buffer 4194304 bytes, receive buffer 4194304 bytes"]}
+== 12:34:28 down old:utp
+{"case": "down:old:utp", "dir": "linux>windows", "done": false, "bytes": 359661568, "first_byte_s": 1.75, "steady_MBps": 6.01, "peers": {"5.222.49.19:50413": "uTP"}, "win_udp_receive_errors": 0, "buffers": ["* UDP socket on 0.0.0.0:50413: send buffer 4194304 bytes, receive buffer 4194304 bytes", "* UDP socket on [::]:50413: send buffer 4194304 bytes, receive buffer 4194304 bytes"]}
+== 12:36:13 down new:utp
+{"case": "down:new:utp", "dir": "linux>windows", "done": false, "bytes": 4152360960, "first_byte_s": 2.63, "steady_MBps": 69.97, "peers": {"5.222.49.19:50413": "uTP"}, "win_udp_receive_errors": 0, "buffers": ["* UDP socket on 0.0.0.0:50413: send buffer 4194304 bytes, receive buffer 4194304 bytes", "* UDP socket on [::]:50413: send buffer 4194304 bytes, receive buffer 4194304 bytes"]}
+== 12:37:58 down old:tcp
+{"case": "down:old:tcp", "dir": "linux>windows", "done": true, "bytes": 4294967296, "first_byte_s": 1.83, "steady_MBps": 110.51, "peers": {"5.222.49.19:50413": "BT"}, "win_udp_receive_errors": 0, "buffers": ["* UDP socket on 0.0.0.0:50413: send buffer 4194304 bytes, receive buffer 4194304 bytes", "* UDP socket on [::]:50413: send buffer 4194304 bytes, receive buffer 4194304 bytes"]}
+== 12:39:34 down new:tcp
+{"case": "down:new:tcp", "dir": "linux>windows", "done": true, "bytes": 4294967296, "first_byte_s": 1.76, "steady_MBps": 92.68, "peers": {"5.222.49.19:50413": "BT"}, "win_udp_receive_errors": 0, "buffers": ["* UDP socket on 0.0.0.0:50413: send buffer 4194304 bytes, receive buffer 4194304 bytes", "* UDP socket on [::]:50413: send buffer 4194304 bytes, receive buffer 4194304 bytes"]}
+DOWN DONE
+== 12:41:23 up old:utp
+{"case": "up:old:utp", "dir": "windows>linux", "done": false, "bytes": 2216935424, "first_byte_s": 1.74, "steady_MBps": 38.49, "peers": {"5.222.49.19:50413": "uTP"}, "buffers": ["* UDP socket on 0.0.0.0:50413: send buffer 4194304 bytes, receive buffer 4194304 bytes", "* UDP socket on [::]:50413: send buffer 4194304 bytes, receive buffer 4194304 bytes"]}
+== 12:43:02 up new:utp
+{"case": "up:new:utp", "dir": "windows>linux", "done": false, "bytes": 1822195712, "first_byte_s": 1.31, "steady_MBps": 31.21, "peers": {"5.222.49.19:50413": "uTP"}, "buffers": ["* UDP socket on 0.0.0.0:50413: send buffer 4194304 bytes, receive buffer 4194304 bytes", "* UDP socket on [::]:50413: send buffer 4194304 bytes, receive buffer 4194304 bytes"]}
+== 12:44:42 up old:utp
+{"case": "up:old:utp", "dir": "windows>linux", "done": false, "bytes": 1946681344, "first_byte_s": 1.21, "steady_MBps": 33.11, "peers": {"5.222.49.19:50413": "uTP"}, "buffers": ["* UDP socket on 0.0.0.0:50413: send buffer 4194304 bytes, receive buffer 4194304 bytes", "* UDP socket on [::]:50413: send buffer 4194304 bytes, receive buffer 4194304 bytes"]}
+== 12:46:22 up new:utp
+{"case": "up:new:utp", "dir": "windows>linux", "done": false, "bytes": 2313158656, "first_byte_s": 1.21, "steady_MBps": 39.94, "peers": {"5.222.49.19:50413": "uTP"}, "buffers": ["* UDP socket on 0.0.0.0:50413: send buffer 4194304 bytes, receive buffer 4194304 bytes", "* UDP socket on [::]:50413: send buffer 4194304 bytes, receive buffer 4194304 bytes"]}
+== 12:48:00 up new:tcp
+{"case": "up:new:tcp", "dir": "windows>linux", "done": true, "bytes": 4294967296, "first_byte_s": 1.2, "steady_MBps": 101.77, "peers": {"5.222.49.19:56952": "BT"}, "buffers": ["* UDP socket on 0.0.0.0:50413: send buffer 4194304 bytes, receive buffer 4194304 bytes", "* UDP socket on [::]:50413: send buffer 4194304 bytes, receive buffer 4194304 bytes"]}
+UP DONE
+fetched 16
+{"case": "many:defaults-1.2.91", "build": "new", "opts": {}, "per_torrent_kib": 1024, "avg_up_MBps_2nd_half": 16.94, "avg_receiving_2nd_half": 16.0}
+{"case": "many:limits-5-8", "build": "new", "opts": {"lt.active_seeds": "5", "lt.unchoke_slots_limit": "8"}, "per_torrent_kib": 1024, "avg_up_MBps_2nd_half": 5.34, "avg_receiving_2nd_half": 5.0}
+{"case": "many:defaults-1.2.91", "build": "new", "opts": {}, "per_torrent_kib": 1024, "avg_up_MBps_2nd_half": 16.4, "avg_receiving_2nd_half": 15.7}
+{"case": "many:limits-5-8", "build": "new", "opts": {"lt.active_seeds": "5", "lt.unchoke_slots_limit": "8"}, "per_torrent_kib": 1024, "avg_up_MBps_2nd_half": 5.2, "avg_receiving_2nd_half": 5.0}
+MANY DONE
