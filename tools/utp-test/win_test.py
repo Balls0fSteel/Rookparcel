@@ -385,6 +385,48 @@ def main():
                 "samples": samples})
         win.stop()
         linux(lbox, "stop", check=False)
+    elif a.cmd == "udpdrops":
+        # udpdrops COUNT [BUFFER]: a receiver on Windows with BUFFER bytes of SO_RCVBUF (0: the
+        # default) that reads nothing for 6 s while Linux sends COUNT 1200-byte datagrams; then
+        # it drains. Shows what arrived against Windows' own UDP counters.
+        count, buffer = int(a.rest[0]), int(a.rest[1]) if len(a.rest) > 1 else 0
+        port = 50500
+        wbox.run(f"if (-not (Get-NetFirewallRule -DisplayName ut-drops -ErrorAction SilentlyContinue)) {{ "
+                 f"New-NetFirewallRule -DisplayName ut-drops -Direction Inbound -Protocol UDP -LocalPort {port} "
+                 f"-Action Allow -Profile Any | Out-Null }}")
+        ps = (
+            "$s = New-Object System.Net.Sockets.Socket([Net.Sockets.AddressFamily]::InterNetwork, "
+            "[Net.Sockets.SocketType]::Dgram, [Net.Sockets.ProtocolType]::Udp); "
+            "'default_rcvbuf ' + $s.ReceiveBufferSize; "
+            f"if ({buffer} -gt 0) {{ $s.ReceiveBufferSize = {buffer} }}; 'rcvbuf ' + $s.ReceiveBufferSize; "
+            f"$s.Bind((New-Object Net.IPEndPoint([Net.IPAddress]::Any, {port}))); "
+            "$c0 = Get-Counter '\\UDPv4\\Datagrams Received Errors','\\UDPv4\\Datagrams Received/sec' -ErrorAction SilentlyContinue; "
+            "$n0 = (netstat -s -p udp | Select-String 'Receive Errors|Datagrams Received') -join ' | '; "
+            "'before ' + $n0; 'ready'; [Console]::Out.Flush(); Start-Sleep 6; "
+            "$s.ReceiveTimeout = 1500; $b = New-Object byte[] 65536; $n = 0; "
+            "try { while ($true) { [void]$s.Receive($b); $n++ } } catch {}; 'received ' + $n; "
+            "$n1 = (netstat -s -p udp | Select-String 'Receive Errors|Datagrams Received') -join ' | '; "
+            "'after ' + $n1; "
+            "(Get-Counter '\\UDPv4\\Datagrams Received Errors').CounterSamples | ForEach-Object { 'perf ' + $_.Path + ' ' + $_.CookedValue }"
+        )
+        recv = subprocess.Popen(["ssh"] + wbox.opts + [wbox.dest, ps], stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True)
+        lines = []
+        for line in recv.stdout:
+            lines.append(line.rstrip())
+            if line.strip() == "ready":
+                break
+        send = (f"python3 -c \"import socket,time;s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);"
+                f"d=b'x'*1200;t=time.time()\n"
+                f"for i in range({count}): s.sendto(d,('{a.w_ip}',{port}))\n"
+                f"print('sent',{count},'in',round(time.time()-t,3),'s')\"")
+        lines.append(lbox.run(send).strip())
+        lines += [l.rstrip() for l in recv.stdout]
+        recv.wait()
+        res = {"case": f"udpdrops:{count}:{buffer}", "lines": lines}
+        print("\n".join(lines), flush=True)
+        out.write(json.dumps(res) + "\n")
+        out.flush()
     else:
         raise SystemExit(f"unknown command {a.cmd}")
 

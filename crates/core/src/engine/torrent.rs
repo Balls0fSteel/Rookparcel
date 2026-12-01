@@ -251,6 +251,14 @@ pub(crate) struct Torrent {
 /// [`Torrent::checked_pieces`] of a check the disk has not taken up yet.
 pub const CHECK_QUEUED: u32 = u32::MAX;
 
+/// libtorrent's seed limits (`share_ratio_limit`, `seed_time_ratio_limit`, `seed_time_limit`) at
+/// their defaults: they only rank seeds in the queue ([`Torrent::seed_rank`]) and stop nothing, so
+/// they are constants here, not settings (a setting would change the remote protocol; the
+/// seeding goals that stop or limit a torrent are the frontend's, D68).
+pub const SEED_RATIO_LIMIT_PERCENT: u64 = 200;
+pub const SEED_TIME_RATIO_LIMIT_PERCENT: u64 = 700;
+pub const SEED_TIME_LIMIT_SECS: u64 = 24 * 60 * 60;
+
 impl Torrent {
     /// Pieces checked so far; while the check waits for its drive, those of the check it
     /// continues (D83), else none.
@@ -599,6 +607,55 @@ impl Torrent {
     /// `is_inactive`).
     pub fn is_inactive(&self, s: &Settings) -> bool {
         s.dont_count_slow_torrents && self.inactive
+    }
+
+    /// How much a finished torrent wants to seed, for the auto-manager's order of seeds (libtorrent
+    /// `torrent::seed_rank`): first those below the seed limits, then those just started (no
+    /// oscillation), then those whose swarm has no other seed, then the most downloaders per seed
+    /// (scrape counts, else the peer list). The limits are libtorrent's defaults, not settings:
+    /// [`SEED_RATIO_LIMIT_PERCENT`], [`SEED_TIME_RATIO_LIMIT_PERCENT`], [`SEED_TIME_LIMIT_SECS`].
+    pub fn seed_rank(&self) -> u32 {
+        const SEED_RATIO_NOT_MET: u32 = 0x4000_0000;
+        const NO_SEEDS: u32 = 0x2000_0000;
+        const RECENTLY_STARTED: u32 = 0x1000_0000;
+        const PRIO_MASK: u32 = 0x0fff_ffff;
+        if !self.is_finished() {
+            return 0;
+        }
+        let scale: u64 = if self.is_seed() { 1000 } else { 500 };
+        let mut ret = 0;
+        let (act, fin) = (self.active_secs as u64, self.finished_secs as u64);
+        let download_time = act.saturating_sub(fin);
+        // downloaded may be 0 for a torrent added as a seed: its size stands in
+        let downloaded = (self.prev_downloaded + self.stat().download_payload.total).max(self.total_size);
+        let uploaded = self.prev_uploaded + self.stat().upload_payload.total;
+        if fin < SEED_TIME_LIMIT_SECS
+            && download_time > 1
+            && fin * 100 / download_time < SEED_TIME_RATIO_LIMIT_PERCENT
+            && downloaded > 0
+            && uploaded.saturating_mul(100) / downloaded < SEED_RATIO_LIMIT_PERCENT
+        {
+            ret |= SEED_RATIO_NOT_MET;
+        }
+        if !self.is_paused() && act < 30 * 60 {
+            ret |= RECENTLY_STARTED;
+        }
+        // a running seed counts itself in the tracker's figure
+        let self_seed = u32::from(self.is_seed() && !self.is_paused());
+        let seeds = match self.num_complete {
+            Some(c) => c.saturating_sub(self_seed),
+            None => self.peer_list.num_seeds() as u32,
+        };
+        let downloaders = match self.num_incomplete {
+            Some(i) => i,
+            None => self.peer_list.len().saturating_sub(self.peer_list.num_seeds()) as u32,
+        };
+        if seeds == 0 {
+            ret |= NO_SEEDS | (downloaders & PRIO_MASK);
+        } else {
+            ret |= ((1 + u64::from(downloaders)) * scale / u64::from(seeds)).min(u64::from(PRIO_MASK)) as u32;
+        }
+        ret
     }
 
     /// The payload rate is below the inactivity threshold of its direction (libtorrent
@@ -1200,6 +1257,45 @@ mod tests {
         t.active_secs = 59.5;
         assert!(t.add_running_time(1.0));
         assert_eq!(t.seeding_secs, 130.0);
+    }
+
+    /// libtorrent `torrent::seed_rank`: a download ranks 0; then the seed limits, a recent
+    /// start and an empty swarm of seeds come first, in that order, and else the downloaders
+    /// per seed decide.
+    #[test]
+    fn seed_rank_orders_as_libtorrents() {
+        let (bytes, _) = make_torrent(&[("a", 20_000)], 16 * 1024);
+        let ti = Arc::new(TorrentInfo::from_bytes(&bytes).unwrap());
+        let mut t = Torrent::new(
+            TorrentId::default(),
+            ti.info_hashes(),
+            String::new(),
+            "/x".into(),
+            TorrentFlags::DEFAULT,
+        );
+        t.set_metadata(ti);
+        t.have = Some(Bitfield::new(2, false));
+        assert_eq!(t.seed_rank(), 0, "a download");
+        t.have = Some(Bitfield::new(2, true));
+        assert!(t.is_paused());
+        // queued, no scrape, empty peer list: no other seed, no downloaders
+        assert_eq!(t.seed_rank(), 0x2000_0000);
+        // the tracker's counts: 4 seeds, 7 downloading
+        (t.num_complete, t.num_incomplete) = (Some(4), Some(7));
+        assert_eq!(t.seed_rank(), 8 * 1000 / 4);
+        (t.num_complete, t.num_incomplete) = (Some(0), Some(7));
+        assert_eq!(t.seed_rank(), 0x2000_0000 | 7);
+        // downloaded for an hour, seeding for one: below the 7x seed-time ratio and 2x share
+        (t.active_secs, t.finished_secs) = (7200.0, 3600.0);
+        assert_eq!(t.seed_rank(), 0x4000_0000 | 0x2000_0000 | 7);
+        // uploaded twice its size: the share ratio is met
+        t.prev_uploaded = 2 * t.total_size;
+        assert_eq!(t.seed_rank(), 0x2000_0000 | 7);
+        // running and started less than 30 minutes ago; the tracker counts this seed itself
+        t.flags.remove(TorrentFlags::PAUSED);
+        (t.active_secs, t.finished_secs) = (600.0, 600.0);
+        (t.num_complete, t.num_incomplete) = (Some(1), Some(7));
+        assert_eq!(t.seed_rank(), 0x1000_0000 | 0x2000_0000 | 7);
     }
 
     /// libtorrent `second_tick` / `on_inactivity_tick` with 2.0.14's 51e2d70dcd: a torrent

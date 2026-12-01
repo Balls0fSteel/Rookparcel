@@ -263,3 +263,94 @@ fn scrape_trackers_sends_one_request_and_fills_the_status() {
     assert_eq!(seen[&bare], (None, None, 0));
     s.shutdown();
 }
+
+/// libtorrent's seed order (`seed_rank`): with one seed slot, the queued seed whose swarm has
+/// downloaders and no other seed starts, not the one listed first whose swarm is all seeds.
+#[test]
+fn the_seed_with_demand_takes_the_one_seed_slot() {
+    let (x, x_hash) = fixture(200);
+    let (y, y_hash) = fixture(201);
+    // x: five other seeds, nobody downloading; y: no seed, three downloading
+    let counts = HashMap::from([(x_hash, (5, 0)), (y_hash, (0, 3))]);
+    let (url, _tracker) = udp_tracker(counts, 2);
+    let dir = std::env::temp_dir().join(format!("lt-seed-rank-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for tag in [200, 201] {
+        std::fs::write(dir.join(format!("scrape-{tag}.bin")), [0u8; 1000]).unwrap();
+    }
+    let settings = Settings {
+        listen_interfaces: "127.0.0.1:0".into(),
+        tick_interval: 100,
+        enable_dht: false,
+        enable_lsd: false,
+        enable_upnp: false,
+        enable_natpmp: false,
+        active_downloads: 0,
+        active_seeds: 0,
+        dont_count_slow_torrents: false,
+        ..Settings::default()
+    };
+    let s =
+        Session::start(SessionParams { settings: settings.clone(), state_dir: None, ..Default::default() })
+            .expect("session starts");
+    let h = s.handle();
+    let mut backlog = VecDeque::new();
+    for t in [&x, &y] {
+        let mut p = AddTorrentParams::new(TorrentSource::TorrentFile(t.clone()), dir.to_string_lossy());
+        p.flags = TorrentFlags::DEFAULT;
+        p.trackers = vec![url.clone()];
+        h.add_torrent(p);
+    }
+    let mut ids = Vec::new();
+    wait(&h, &mut backlog, 10, "adds", |a| {
+        if let Alert::TorrentAdded { id, .. } = a {
+            ids.push(*id);
+        }
+        ids.len() == 2
+    });
+    let (xid, yid) = (ids[0], ids[1]);
+    // both queued: checked without a slot, they become queued seeds
+    for &id in &ids {
+        h.torrent(id).force_recheck();
+    }
+    let mut checked = Vec::new();
+    wait(&h, &mut backlog, 15, "checks", |a| {
+        if let Alert::TorrentChecked { id } = a {
+            checked.push(*id);
+        }
+        checked.len() == 2
+    });
+    for &id in &ids {
+        h.torrent(id).scrape_tracker(None);
+    }
+    let mut scraped = 0;
+    wait(&h, &mut backlog, 15, "scrape replies", |a| {
+        match a {
+            Alert::ScrapeReply { .. } => scraped += 1,
+            Alert::ScrapeFailed { message, .. } => panic!("scrape failed: {message}"),
+            _ => {}
+        }
+        scraped == 2
+    });
+    h.apply_settings(Settings { active_seeds: 1, ..settings });
+    let mut resumed = None;
+    wait(&h, &mut backlog, 10, "a seed to start", |a| {
+        if let Alert::TorrentResumed { id } = a {
+            resumed = Some(*id);
+        }
+        resumed.is_some()
+    });
+    assert_eq!(resumed, Some(yid), "the seed with downloaders and no other seed starts");
+    // and the other stays queued
+    let mut other_started = false;
+    let until = Instant::now() + Duration::from_secs(2);
+    while Instant::now() < until {
+        let mut alerts = Vec::new();
+        h.pop_alerts(&mut alerts);
+        other_started |= alerts.iter().any(|a| matches!(a, Alert::TorrentResumed { id } if *id == xid));
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(!other_started, "one seed slot");
+    s.shutdown();
+    let _ = std::fs::remove_dir_all(dir);
+}
