@@ -4,6 +4,14 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-02_084916_1796197756: 1.2.96's files tried by hand (RELEASING.md step 5)
+
+- **The owner asked** for the step 5 checks ("you check. if its okay, we good"), on the published files.
+- **Linux (Xubuntu VM, Xvfb):** checksums; the x86_64 tarball (its files, `rookparcel-nox --version`, nox with its Web UI: login, stop with "* stopped"; `rookparcel-gtk` opens the five-page Setup Guide); the GTK AppImage (the guide); the nox AppImage (`--version`, the Web UI, Ctrl+C and SIGTERM to its process group both end with "* stopped"); the Flatpak (installed beside GNOME 51 from Flathub, the guide, uninstalled). Two first failures were my script's: a signal to the AppImage launcher alone, and a scratch `HOME` that hid the user's Flatpak installation.
+- **Docker (Xubuntu):** `ghcr.io/balls0fsteel/rookparcel-nox:1.2.96` pulled; the temporary password is in `docker logs` and logs in; `docker stop -t 60` ends with "* stopped"; `ROOKPARCEL_WEBUI_PASS` logs in.
+- **macOS:** on the owner's Apple-silicon Mac (no GUI session for `x`): checksums, the dmg holds the app and "How to open Rookparcel.html", `codesign --verify --deep --strict` passes, the app is universal (x86_64, arm64), minimum 11.0, links only system libraries, `--version` 1.2.96; the arm64 nox tarball runs its Web UI and stops. On the Intel macOS 15.8 VM the app from the dmg, portable, opens the Setup Guide (screenshot) and quits.
+- **Not done: Windows.** The clean-machine setup test and the update from 1.2.81 need the encrypted Windows VM (the owner's password) or a Hetzner Windows server (refused by the permission classifier). The zip was tried on this PC's hidden desktop before publishing.
+
 ## 2026-12-02_082950_1796196590: 1.2.96 published
 
 - **The owner asked** to plan the release and go ahead. Done as RELEASING.md: the security review (1.2.96's two fixes), CI green, tag `v1.2.96`, the Release run (all 15 jobs green, 14 files), the draft checked, published as Latest, the site's news pushed after it, the wiki pushed (30 pages: the connection page in five languages and the version lines).
