@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Last updated: 2026-12-02_073759_1796193479
+Last updated: 2026-12-02_082950_1796196590
 
 Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D89](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
@@ -19,22 +19,22 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Current status
 
-- **1.2.82-1.2.96 (built 2026-11-30 to 2026-12-02, not released):** 1.2.96 the security review's fixes; 1.2.95 the country list's GitHub mirror (D89); 1.2.94 the release review's fixes (BACKLOG "Release review 1.2.93"); 1.2.93 the Setup Guide's connection question and the uTP note (D88); 1.2.92 seeds by demand (D87), uTP on macOS and FreeBSD; 1.2.91 seeds without the queue caps by default (D86, issue #8); 1.2.90 uTP keeps up on fast lines (D85, measured on Windows too; peer ID `-RP1015-`; BACKLOG "uTP and seeding"); 1.2.89 piece bars, off by default (D84, issue #6; remote `PROTOCOL` 22); 1.2.84-1.2.88 checks continue where they stopped (D83, issue #5); 1.2.83 peer countries (D82, issue #4); 1.2.82 the Windows column menu. **1.2.79-1.2.81 (published 2026-11-25):** the Gaming page (D80); AppImages on Ubuntu 22.04 (D81). **1.2.70-1.2.77:** review and bug-hunt fixes, the storage hold (D79), remote `PROTOCOL` 21.
+- **1.2.96 (published 2026-12-02; carries 1.2.82-1.2.95, never published on their own):** 1.2.96 the security review's fixes; 1.2.95 the country list's GitHub mirror (D89); 1.2.94 the release review's fixes (BACKLOG "Release review 1.2.93"); 1.2.93 the Setup Guide's connection question and the uTP note (D88); 1.2.92 seeds by demand (D87), uTP on macOS and FreeBSD; 1.2.91 seeds without the queue caps by default (D86, issue #8); 1.2.90 uTP keeps up on fast lines (D85, measured on Windows too; peer ID `-RP1015-`; BACKLOG "uTP and seeding"); 1.2.89 piece bars, off by default (D84, issue #6; remote `PROTOCOL` 22); 1.2.84-1.2.88 checks continue where they stopped (D83, issue #5); 1.2.83 peer countries (D82, issue #4); 1.2.82 the Windows column menu. **1.2.79-1.2.81 (published 2026-11-25):** the Gaming page (D80); AppImages on Ubuntu 22.04 (D81). **1.2.70-1.2.77:** review and bug-hunt fixes, the storage hold (D79), remote `PROTOCOL` 21.
 - **Settings guard (D70, 1.2.55-1.2.57):** loss paths closed, the engine's hold (fetches too), the fixture test, a stamp compared at each start with backups; 1.2.57 has the release review's fixes. Hand checks: BACKLOG "Settings guard".
 - **Native macOS GUI (D52, D61, [MACOS_GUI.md](docs/MACOS_GUI.md)):** since 1.2.19; arm64 and Retina by hand are open (BACKLOG "macOS").
 - **Renamed PaTorrent to Rookparcel** (D59, 1.2.5). Open: upgrading a real PaTorrent 1.2 install on each platform.
 - **Artwork:** the Postal Rook won ([small marks](docs/art/postal-rook-small-2026-11-05/README.md)); the [96 UI icon studies](docs/art/rookparcel-ui-2026-11-05/README.md) await selection and 16/20/24 px redraws.
-- **Releases:** 1.0.1 to 1.2.81 published ([notes](docs/releases/)); the feature history is in the notes and CHANGELOG. RELEASING.md step 5 by hand is open for 1.2.63-1.2.69. Open in BACKLOG: those features' sections, "Security review 1.2.63", "Files tab sort and the unfocused selection" (the owner's retest), "Trackers and Peers tab sort", a macOS swarm-test flake ("Validation").
-- **Version texts:** the README, `docs/wiki` (pushed to the GitHub wiki) and the site's news are at 1.2.81. At each release: update the version lines in `docs/wiki/Home.md`, `Installing-Rookparcel.md` and their fr/es/de/hu copies (`grep -rl 1.2.81 docs/wiki`). A small nox add race is in BACKLOG "Remote mode and Web UI".
+- **Releases:** 1.0.1 to 1.2.81 and 1.2.96 published ([notes](docs/releases/)); the feature history is in the notes and CHANGELOG. RELEASING.md step 5 by hand is open for 1.2.63-1.2.69. Open in BACKLOG: those features' sections, "Security review 1.2.63", "Files tab sort and the unfocused selection" (the owner's retest), "Trackers and Peers tab sort", a macOS swarm-test flake ("Validation").
+- **Version texts:** the README, `docs/wiki` (pushed to the GitHub wiki) and the site's news are at 1.2.96. At each release: update the version lines in `docs/wiki/Home.md`, `Installing-Rookparcel.md` and their fr/es/de/hu copies (`grep -rl 1.2.96 docs/wiki`). A small nox add race is in BACKLOG "Remote mode and Web UI".
 - **UI lock (D69, released in 1.2.54; D71's off switch in 1.2.63):** a 4-6 digit PIN hides all three GUIs' windows in the tray; Ctrl or Option at start, or `--reset-lock`, removes a forgotten one; wiki page `Locking-Rookparcel`. Open: BACKLOG "UI lock".
 - **Benchmarks:** the website shows [the version history](docs/BENCHMARKS.md) on a Hetzner CCX23 (`launch-hetzner.ps1 -Published`): 10,000 torrents use 67.5 MB after restart (qBittorrent 612 MB), idle 0.03 %; adding 10,000 takes 1.59 s in 1.2.77 (1.2.57-1.2.76 were 3x slower, a flushed settings write per add; qBittorrent 2.16 s). Win32 lists 100,000 in 1.37-1.49 s (2026-11-11). BACKLOG "Disk and storage" has the SHA-1 suspect on CPUs without SHA-NI and an unreproduced 10,000-listing delay.
-- CI, FreeBSD and Fuzz green for `5e0e1c9d` (1.2.95, 2026-12-02, first try on every platform); GeoIP mirror run 1 green.
+- CI, FreeBSD and Fuzz green for `cadb9b84` and `63fc9a87` (1.2.96); the GeoIP mirror's two-job run green.
 - Scale baselines on this PC: [plan snapshot](docs/archive/PLAN-2026-11-13.md), [BENCHMARKS.md](docs/BENCHMARKS.md); the low-end-machine gate remains open.
 - The app icon is the Postal Rook (D60): drawn marks below 48 px, the generated stamp from 48 px (`assets/rookparcel-icons`).
 
 ## Next steps
 
-**Release 1.2.96** (RELEASING.md, with 1.2.82-1.2.95), then answer issues #8 and libtorrent 9031 with the figures, and #4-#6; then BACKLOG "Column menu and peer countries", "Check progress kept", "uTP and seeding".
+**After 1.2.96:** RELEASING.md step 5 by hand (below); answer issues #8 and libtorrent 9031 with the figures, and #4-#6; then BACKLOG "Column menu and peer countries", "Check progress kept", "uTP and seeding".
 
 **Open from releases 1.2.29-1.2.54** (notes in `docs/releases/`, full paragraphs in the [2026-11-13 snapshot](docs/archive/PLAN-2026-11-13.md)): RELEASING.md step 5 by hand (setup, zip, AppImages, Flatpaks, dmg and image on the VMs; updates from 1.2.30 and from an installed 1.2.46-1.2.54, the owner's copy starting with one "setup.exe is missing" line and no long check; the UI lock); the machine translations of 1.2.34-1.2.43 and D69; 1.2.44's GTK line and frontend change on the VMs; 1.2.33's fix with the installed client; a real Logger with private torrents; the owner's look at the GTK sizes; the dmg step and real Macs for the first-run guide; the Docker image's first push; then dropping the Mac's legacy notification centre. BACKLOG: "Themes", "Files tab folder tree", "Localisation", "GTK desktop checks", "macOS", "Statistics, trackers and Run Program", "Seeding goals", "Disk and storage", "UI lock".
 
