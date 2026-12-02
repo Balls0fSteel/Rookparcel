@@ -360,6 +360,48 @@ cited lines here. Nothing critical or high.
   `posted.rs`; `app.js`, `secure_transport.rs`, `ip_filter.rs`, `web_seed.rs`, `mock.rs`,
   `pref_pages.rs`, `rss/episode.rs`, `rss/feed.rs`; the `merkle_*` helpers' bodies.
 
+## Release 1.2.96 (since v1.2.81)
+
+Date: 2026-12-02_073759_1796193479. Scope: `git diff v1.2.81..HEAD -- crates .github/workflows/geoip-mirror.yml`
+(1.2.82-1.2.95): peer countries (`frontend::geoip`: the download from DB-IP and its GitHub
+mirror, `parse_csv`, the packed cache), the mirror workflow, the check point of an interrupted
+check (`resume.rs` `read_check_point`, `disk` `continue_check`), remote protocol 22's
+`PostPieceHave` / `PieceHave`, the Web UI's and the qBittorrent API's new fields, palette PNGs
+for the flags, the uTP window. One read-only reviewer, its findings checked against the code
+here. Nothing critical or high.
+
+### Found and fixed
+
+| Severity | Where | Problem | Fix | Test |
+|---|---|---|---|---|
+| Medium | `.github/workflows/geoip-mirror.yml` | `GH_TOKEN` (`contents: write`) was set for the whole job, so the cargo build of the checker, every dependency's build script and proc macro, could read it, and `actions/checkout` kept it in `.git/config`. A compromised crate or a moved action tag could have pushed to branches or replaced any release's files, on a daily schedule nobody starts. | Two jobs: `fetch` (`contents: read`, `persist-credentials: false`) downloads, builds and checks and passes the files as an artifact; `publish` (`contents: write`) runs only `gh` on them, its checkout sparse and without credentials. | the workflow's next run |
+| Low | `utp/socket.rs` `RECEIVE_WINDOW` | D85's 4 MiB window applied from the SYN: a peer that opened sockets (about 400 at the default `connections_limit` 200) and sent data past a hole pinned 4 MiB in each before any BitTorrent handshake, about 1.6 GB (400 MB with libtorrent's 1 MiB). | A socket starts at `INITIAL_RECEIVE_WINDOW` (1 MiB) and gets `RECEIVE_WINDOW` once the application has read `RECEIVE_WINDOW_AFTER` (1 MiB) from it in order. | `utp::tests::the_receive_window_grows_once_the_application_reads` |
+
+### Reviewed and judged fine
+
+- The GeoIP addresses are constants (no setting moves them), with `no_downgrade`; answers are
+  capped at 32 MiB, inflating to 256 MiB, at most `MAX_RANGES` per family, on a worker thread.
+  `parse_csv` refuses out-of-order and overlapping lines and a list with more bad lines than
+  ranges; `CountryTable::from_bytes` checks exact lengths, increasing starts and country bytes.
+  The cache goes through `private_file::write`; a `.part` is removed after a failure or when the
+  feature was turned off meanwhile. The mirror is unsigned but serves only country labels, read
+  through the same checks.
+- The workflow interpolates only values it makes itself (`date`, file names); a bad DB-IP file
+  is mirrored only after `geoip_check` reads it whole with at least 100,000 ranges.
+- `read_check_point` needs both bitfields at `num_pieces` (more than 0), keeps only passed pieces
+  that were hashed, refuses negative sizes and drops the record on anything malformed; `fits()`
+  is checked before any index. Trusting a file's size and time is no wider than trusting resume
+  `pieces`; Recheck clears it.
+- Protocol 22: `PieceHave` uses the frame limits and `Bitfield` decoding, is smaller than
+  `PostPieceInfo` and needs the authenticated remote. `file_piece_range` clamps to the bitfield,
+  so a short one cannot reach `Bitfield::get`'s assert.
+- Web UI: country names, codes, flag positions and the attribution go through `textContent` and
+  attributes; the preference goes through the authenticated, CSRF-checked path; the public flag
+  PNGs are embedded. `decode_png` sees only embedded assets.
+- Side notes, not changed: 256 MiB of inflation is generous for a 30 MB list, but only the two
+  TLS sources can send it; the third-party actions are pinned by tag, as in the other workflows,
+  and now run without a token that can write.
+
 ## Release 1.2.69 (since v1.2.67)
 
 Date: 2026-11-17_211440_1794946480. Scope: `git diff v1.2.67..HEAD -- crates` (1.2.68): the Trackers and Peers tab

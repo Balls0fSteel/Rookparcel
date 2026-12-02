@@ -70,6 +70,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.2.96" date="2026-12-02" type="stable">
+      <description>
+        <p>Peer countries, checks that continue where they stopped, piece bars in the Files tab, much faster uTP and every finished torrent seeding by default; a new uTP connection holds less memory until its peer has sent real data.</p>
+      </description>
+    </release>
     <release version="1.2.95" date="2026-12-02" type="stable">
       <description>
         <p>When DB-IP's site cannot be reached, the list of peer countries comes from Rookparcel's own copy on GitHub.</p>

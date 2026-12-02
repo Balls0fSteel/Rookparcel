@@ -8,37 +8,46 @@ name: GeoIP mirror
 # A day with nothing missing ends after one API call. The release is a pre-release whose tag is not
 # a version, so the website, the update check and "Latest" all pass it by; and a release made with
 # the workflow's own token starts no other workflow.
+#
+# Two jobs, so that no build ever sees a token that can write (the release review of 1.2.95): the
+# `fetch` job downloads, compiles the checker (every crate's build script runs there) and checks
+# with a read-only token; the `publish` job has the write token and runs only `gh`, on the files
+# `fetch` handed over as an artifact.
 on:
   schedule:
     - cron: "23 4 * * *" # daily, 04:23 UTC; DB-IP publishes a month's file on or near its first day
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: geoip-mirror
   cancel-in-progress: false
 
+env:
+  TAG: geoip
+
 jobs:
-  mirror:
+  fetch:
     if: github.repository == 'Balls0fSteel/Rookparcel'
     runs-on: ubuntu-24.04
-    env:
-      GH_TOKEN: ${{ github.token }}
-      TAG: geoip
+    permissions:
+      contents: read
+    outputs:
+      files: ${{ steps.dl.outputs.files }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-      - name: The release, and the months it lacks
+      - name: The months the release lacks
         id: need
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --title "Country list mirror (DB-IP)" \
-              --notes-file .github/geoip-mirror.md --prerelease --latest=false --target "$GITHUB_SHA"
-          fi
-          have=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          have=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null || true)
           this=$(date -u +%Y-%m)
           last=$(date -u -d "$(date -u +%Y-%m-01) -1 month" +%Y-%m)
           months=""
@@ -77,10 +86,43 @@ jobs:
         if: steps.dl.outputs.files == 'yes'
         run: cargo run --release -p rookparcel-frontend --example geoip_check -- dl/*.csv.gz
 
+      - if: steps.dl.outputs.files == 'yes'
+        uses: actions/upload-artifact@v7
+        with:
+          name: geoip
+          path: dl/*.csv.gz
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    needs: fetch
+    if: needs.fetch.outputs.files == 'yes'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      # for the release's notes only; nothing from the repository runs here
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/geoip-mirror.md
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: geoip
+          path: dl
+
       - name: Upload, and keep the three newest months
-        if: steps.dl.outputs.files == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release upload "$TAG" dl/*.csv.gz
-          gh release view "$TAG" --json assets --jq '.assets[].name' | grep '^dbip-country-lite-' | sort |
-            head -n -3 | while read -r old; do gh release delete-asset "$TAG" "$old" --yes; done
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Country list mirror (DB-IP)" \
+              --notes-file .github/geoip-mirror.md --prerelease --latest=false --target "$GITHUB_SHA"
+          fi
+          ls -l dl
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" dl/*.csv.gz
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' |
+            grep '^dbip-country-lite-' | sort | head -n -3 |
+            while read -r old; do gh release delete-asset "$TAG" "$old" --repo "$GITHUB_REPOSITORY" --yes; done

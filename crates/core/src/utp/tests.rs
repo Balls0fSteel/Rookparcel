@@ -1186,6 +1186,22 @@ fn sockets_are_found_by_id_after_their_slots_are_reused() {
     sim.transfer(addr(B), sb3, sa3, &data, 10_000);
 }
 
+/// A new socket holds libtorrent's 1 MiB for its peer, in order or not, and the bigger window
+/// only once the application has read 1 MiB from it: a peer that opens sockets and sends past a
+/// hole without a handshake pins 1 MiB in each, not 4.
+#[test]
+fn the_receive_window_grows_once_the_application_reads() {
+    let mut sim = Sim::new();
+    let (sa, sb) = sim.connect();
+    assert_eq!(sim.b.get(sb).unwrap().receive_window(), super::socket::INITIAL_RECEIVE_WINDOW);
+    sim.transfer(addr(A), sa, sb, &payload(512 << 10), 10_000);
+    assert_eq!(sim.b.get(sb).unwrap().receive_window(), super::socket::INITIAL_RECEIVE_WINDOW);
+    sim.transfer(addr(A), sa, sb, &payload(512 << 10), 10_000);
+    assert_eq!(sim.b.get(sb).unwrap().receive_window(), super::socket::RECEIVE_WINDOW);
+    // the other direction has read nothing yet
+    assert_eq!(sim.a.get(sa).unwrap().receive_window(), super::socket::INITIAL_RECEIVE_WINDOW);
+}
+
 #[test]
 fn no_more_than_a_quarter_of_the_sequence_space_is_in_flight() {
     // A receiver advertising a huge window, with a congestion window grown to match, while no

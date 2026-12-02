@@ -52,6 +52,14 @@ const MAX_CWND: i64 = (i32::MAX as i64) << 16;
 /// not. libtorrent's 1 MiB capped one peer at 1 MiB per round trip (29 MB/s at 36 ms, measured
 /// 2026-12-01 against 117 MB/s over TCP on the same path); 4 MiB reached 40-100 MB/s there.
 pub(super) const RECEIVE_WINDOW: i32 = 4 * 1024 * 1024;
+/// The window a socket starts with, libtorrent's: [`RECEIVE_WINDOW`] only once the application
+/// has read [`RECEIVE_WINDOW_AFTER`] bytes from it. A peer that opens sockets and sends past a
+/// hole, before or instead of a BitTorrent handshake, then pins at most 1 MiB in each (the
+/// release review of 1.2.95).
+pub(super) const INITIAL_RECEIVE_WINDOW: i32 = 1024 * 1024;
+/// In-order bytes the application reads from a socket before its window grows: a peer the upper
+/// layer kept past its handshake and a few blocks.
+pub(super) const RECEIVE_WINDOW_AFTER: u64 = 1024 * 1024;
 /// The longest selective ACK bitfield sent: its length is a byte on the wire, and BEP 29 wants
 /// a multiple of 4 bytes (2,016 packets past the cumulative ACK).
 pub(super) const MAX_SACK_BYTES: usize = 252;
@@ -175,8 +183,11 @@ pub struct UtpSocket {
     adv_wnd: u32,
     /// Un-acked bytes sent, not counting packets that failed to send or were lost.
     bytes_in_flight: i32,
-    /// Max bytes to hold for the application.
+    /// Max bytes to hold for the application: [`INITIAL_RECEIVE_WINDOW`], then
+    /// [`RECEIVE_WINDOW`].
     receive_buffer_capacity: i32,
+    /// Bytes the application has read.
+    bytes_read: u64,
     /// The last three corrected delay measurements; the lowest feeds the congestion
     /// controller, so one outlier can't close the window.
     delay_sample_hist: [u32; 3],
@@ -243,6 +254,11 @@ impl UtpSocket {
     /// Bytes allocated for the receive buffer.
     pub fn receive_buffer_allocated(&self) -> usize {
         self.receive_buffer.capacity()
+    }
+
+    /// The most bytes held for the application, in order or not.
+    pub fn receive_window(&self) -> i32 {
+        self.receive_buffer_capacity
     }
 
     /// Sequence numbers sent and not acknowledged.
@@ -318,7 +334,8 @@ impl UtpSocket {
             reply_micro: 0,
             adv_wnd: super::ETHERNET_MTU as u32,
             bytes_in_flight: 0,
-            receive_buffer_capacity: RECEIVE_WINDOW,
+            receive_buffer_capacity: INITIAL_RECEIVE_WINDOW,
+            bytes_read: 0,
             delay_sample_hist: [u32::MAX; 3],
             delay_sample_idx: 0,
             in_packets: 0,
@@ -442,6 +459,10 @@ impl UtpSocket {
             self.receive_buffer.drain(..total);
             if self.receive_buffer.is_empty() {
                 self.receive_buffer.shrink_to(RECEIVE_BUFFER_KEEP);
+            }
+            self.bytes_read += total as u64;
+            if self.bytes_read >= RECEIVE_WINDOW_AFTER {
+                self.receive_buffer_capacity = RECEIVE_WINDOW;
             }
             return ReadOutcome::Data(total);
         }
