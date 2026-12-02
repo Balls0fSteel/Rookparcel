@@ -3100,9 +3100,17 @@ fn set_piece_bars(on: bool) {
         return;
     }
     unsafe {
+        // the bar column is the last: the others keep the widths they were dragged to
+        let mut kept = vec![0; page_columns(Page::Files, !on).len()];
+        for (i, w) in controls::column_layout(lv, kept.len()) {
+            kept[i] = w;
+        }
         let cols: Vec<(&str, i32, bool)> = page_columns(Page::Files, on)
             .iter()
-            .map(|&(t, w, r)| (lang::text(t), scale(w, dpi), r))
+            .enumerate()
+            .map(|(i, &(t, w, r))| {
+                (lang::text(t), kept.get(i).copied().filter(|&w| w > 0).unwrap_or_else(|| scale(w, dpi)), r)
+            })
             .collect();
         controls::set_columns(lv, &cols);
         controls::set_sort_arrow(lv, cols.len(), sort.map(|s| s.0), sort.is_some_and(|s| s.1));
@@ -7255,7 +7263,7 @@ mod search_tests {
     /// adds the column, asks for the pieces and keeps the choice; off again, the column goes.
     #[test]
     fn the_files_tabs_piece_bars_come_only_when_asked() {
-        use windows_sys::Win32::UI::Controls::HDM_GETITEMCOUNT;
+        use windows_sys::Win32::UI::Controls::{HDM_GETITEMCOUNT, LVM_GETCOLUMNWIDTH, LVM_SETCOLUMNWIDTH};
         unsafe {
             let icc = INITCOMMONCONTROLSEX {
                 dwSize: size_of::<INITCOMMONCONTROLSEX>() as u32,
@@ -7323,9 +7331,13 @@ mod search_tests {
                     == Some(true)));
             }
             assert!(with_app(|a| a.detail.have.is_none()).unwrap(), "no pieces asked for while off");
+            // a width the user dragged survives the bars coming and going
+            send(lv, LVM_SETCOLUMNWIDTH, 0, 123);
+            let width0 = || send(lv, LVM_GETCOLUMNWIDTH, 0, 0);
 
             on_command(hwnd, cmd::FILES_PIECE_BARS);
             assert_eq!(columns(), detail::FILE_COLUMNS_WITH_BARS.len() as isize);
+            assert_eq!(width0(), 123);
             assert!(pump(&|| with_app(|a| a.detail.have.is_some()) == Some(true)), "asked for at once");
             assert_eq!(with_app(|a| a.prefs.get_bool(detail::FILES_PIECE_BARS_KEY, false)), Some(true));
             // a click on the bars' header sorts nothing
@@ -7334,6 +7346,7 @@ mod search_tests {
 
             on_command(hwnd, cmd::FILES_PIECE_BARS);
             assert_eq!(columns(), detail::FILE_COLUMNS.len() as isize);
+            assert_eq!(width0(), 123);
             assert_eq!(with_app(|a| a.prefs.get_bool(detail::FILES_PIECE_BARS_KEY, true)), Some(false));
             drop(window);
         }

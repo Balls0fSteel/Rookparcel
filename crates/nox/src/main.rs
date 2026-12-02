@@ -878,6 +878,15 @@ fn run(mut o: Opts, mode: Mode) -> ExitCode {
         w => w.and_then(Result::ok),
     };
     let mut pending = 0usize;
+    // the per-torrent upload slots a GUI or the Web UI gives a new torrent: with the global ones
+    // unlimited (D86) they are what bounds the peers a seed serves at once
+    let upload_slots = web.as_ref().map_or_else(
+        || {
+            let prefs = rookparcel_frontend::prefs::Prefs::default();
+            rookparcel_frontend::options::GuiOptions::load(&prefs, &save).upload_slots_per_torrent
+        },
+        webui::WebUi::upload_slots_per_torrent,
+    );
     for src in &o.sources {
         let source = if src.starts_with("magnet:") {
             TorrentSource::Magnet(src.clone())
@@ -893,6 +902,7 @@ fn run(mut o: Opts, mode: Mode) -> ExitCode {
         let mut p = AddTorrentParams::new(source, save.clone());
         // Started right away, outside the queue (µTorrent's "Force Start").
         p.flags = TorrentFlags::APPLY_IP_FILTER;
+        p.max_uploads = (upload_slots > 0).then_some(upload_slots);
         if o.super_seed {
             // dropped by the engine once the check finds the torrent incomplete
             p.flags |= TorrentFlags::SUPER_SEEDING;

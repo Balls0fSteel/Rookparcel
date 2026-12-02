@@ -1,6 +1,6 @@
 # Detailed backlog
 
-Last updated: 2026-11-21_002110_1795216870 (Europe/Budapest).
+Last updated: 2026-12-02_054308_1796186588 (Europe/Budapest).
 
 Start with [PLAN.md](../PLAN.md) for priorities and release gates. Load only the
 topic needed here. These are open checks, known limitations and conditional
@@ -8,6 +8,36 @@ improvements; their presence does not make every item a 1.0 blocker. Completed
 work and the original wording remain in the [dated plan](archive/PLAN-2026-10-23.md).
 Approved constraints are in [DECISIONS.md](DECISIONS.md); implementation differences
 belong in [PORTING.md](PORTING.md); document deliberate setting-default changes.
+
+## Release review 1.2.93 (2026-12-02)
+
+- 2026-12-02_054308_1796186588: a read-only review of `v1.2.81..35714c1d` (1.2.82-1.2.93) by
+  five parallel reviewers, each finding checked against the source. None of these 23 commits had
+  been through CI.
+  1. **Blocker:** `crates/cocoa/src/menu.rs` tests call `crate::detail::files::menu_items`, but
+     `detail` is macOS-only (`main.rs`): `cargo test --workspace` stops compiling on Windows,
+     Linux and FreeBSD (from 1.2.89).
+  2. D87: a running seed whose check is queued or running has a fresh, empty picker, so
+     `seed_rank` is 0 and `auto_manage` pauses it for queued seeds while a seed limit binds
+     (a set `active_seeds`, or more than `active_limit` 500); those then check and rank 0 in turn.
+  3. GeoIP: once this month's list is in, `next` stays `None`: a process running past the month's
+     end never fetches the new list (the help promises once a month).
+  4. Auto-scrape checks `session_paused` only, not `session_halted()`: under a network-rule hold
+     it fails every 5+ min, and through an HTTP proxy it goes out.
+  5. Minor: the check holds the check-point mutex across `stamp`'s file metadata calls (the engine
+     thread waits on it in `stop_torrent` and `save_resume`); `CheckStarted` shows the old check
+     point's count until the first progress report, even when the check point is dropped;
+     at a month's start every start re-fetches last month's list already cached; an IPv6 range
+     starting inside the previous range's last /64 and running past it is dropped; Win32's Show
+     Piece Bars resets the Files columns' widths; `nox <torrent>` adds get no per-torrent upload
+     slot limit (D86's unlimited global slots then unchoke every interested peer); the doc line of
+     `changed_status` sits above `post_status_now`.
+  **2026-12-02_054308_1796186588:** 1-5 fixed in 1.2.94 with tests (the owner: "fix all").
+  Left as they are: Linux caps the UDP buffers at `rmem_max`/`wmem_max` (208 KiB by default)
+  unless raised, which the granted-size log shows; the Web UI's Peers menu replaces the browser's.
+  Clean: networking and uTP, `PROTOCOL` 22, the Web UI and qBittorrent shim, Win32 handles and
+  IDs, GTK and Cocoa. Checked: clippy, fmt, every suite outside the Mac crate, Win32 on the hidden
+  desktop, cross-clippy for macOS, Linux and FreeBSD.
 
 ## Bug hunt findings (2026-11-21)
 

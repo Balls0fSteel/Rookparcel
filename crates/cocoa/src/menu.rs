@@ -672,9 +672,12 @@ mod tests {
         walk(&tag_items(&["tv".into()]));
         walk(&sidebar_tag_items());
         walk(&peer_items());
+        // the Files tab's menu is built next to its macOS-only table
+        #[cfg(target_os = "macos")]
         walk(&crate::detail::files::menu_items(true));
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn the_files_menu_ends_with_its_views() {
         for local in [true, false] {
