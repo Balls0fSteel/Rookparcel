@@ -327,10 +327,14 @@ pub fn parse_csv(body: &[u8], month: u32) -> Result<CountryTable, Reject> {
                     b4.add(u32::from(a), u32::from(z), country, u32::MAX).then_some(())
                 }
                 (IpAddr::V6(a), IpAddr::V6(z)) => {
-                    let (a, z) = ((u128::from(a) >> 64) as u64, (u128::from(z) >> 64) as u64);
-                    // a range inside one /64 after another in it: the /64 keeps the first
-                    if b6.end == Some(z) && a == z {
-                        return Some(());
+                    let (mut a, z) = ((u128::from(a) >> 64) as u64, (u128::from(z) >> 64) as u64);
+                    // a range starting in the /64 another one ended in: that /64 keeps the
+                    // first, and the rest of this range starts after it
+                    if b6.end == Some(a) {
+                        if z == a {
+                            return Some(());
+                        }
+                        a += 1;
                     }
                     b6.add(a, z, country, u64::MAX).then_some(())
                 }
@@ -395,12 +399,21 @@ type Fetcher = fn(u32, Option<FetchProxy>) -> Result<Vec<u8>, Reject>;
 /// A finished fetch: the table, and whether the transfers were held when it failed.
 type Fetched = (Result<CountryTable, Reject>, bool);
 
-/// The worker's part: this month's list, or last month's while this month's is not out.
-fn fetch_latest(now_month: u32, fetcher: Fetcher, proxy: Option<FetchProxy>) -> Result<CountryTable, Reject> {
+/// The worker's part: this month's list, or last month's while this month's is not out, unless
+/// `kept` (the month of the list in use) is last month already: then [`Reject::NotFound`].
+fn fetch_latest(
+    now_month: u32,
+    kept: Option<u32>,
+    fetcher: Fetcher,
+    proxy: Option<FetchProxy>,
+) -> Result<CountryTable, Reject> {
     let (body, month) = match fetcher(now_month, proxy.clone()) {
         Ok(b) => (b, now_month),
         Err(Reject::NotFound) => {
             let before = month_before(now_month);
+            if kept.is_some_and(|k| k >= before) {
+                return Err(Reject::NotFound);
+            }
             (fetcher(before, proxy)?, before)
         }
         Err(e) => return Err(e),
@@ -476,7 +489,8 @@ impl GeoIp {
             self.table = None;
             self.error = None;
             self.next = None;
-            self.running = None;
+            // a fetch under way runs out (`tick` drops its list): one turned on again waits for
+            // it instead of starting a second
             publish(None);
             return;
         }
@@ -516,13 +530,25 @@ impl GeoIp {
             match rx.try_recv() {
                 Ok((result, held)) => {
                     self.running = None;
-                    self.fetch_done(result, held, &mut log);
+                    if self.enabled {
+                        self.fetch_done(result, held, &mut log);
+                    } else if let Some(part) = self.cache().map(part_of) {
+                        // turned off meanwhile: nobody wants this list
+                        let _ = std::fs::remove_file(part);
+                    }
                 }
                 Err(mpsc::TryRecvError::Empty) => return log,
                 Err(mpsc::TryRecvError::Disconnected) => {
                     self.running = None;
-                    self.next = Some(Instant::now() + RETRY);
+                    self.next = self.enabled.then(|| Instant::now() + RETRY);
                 }
+            }
+        }
+        // this month's list in use since a month ago: the next month's is due now
+        if self.enabled && !self.demo && self.next.is_none() && self.running.is_none() {
+            let current = month_of((self.now)());
+            if self.table.as_ref().is_some_and(|t| t.month < current) {
+                self.next = Some(Instant::now());
             }
         }
         if !self.enabled || self.running.is_some() || self.next.is_none_or(|t| Instant::now() < t) {
@@ -533,10 +559,11 @@ impl GeoIp {
         }
         self.next = None;
         let (tx, rx) = mpsc::channel();
+        let kept = self.table.as_ref().map(|t| t.month);
         let (proxy, fetcher, held, month, part) =
             (proxy(), self.fetcher, self.held, month_of((self.now)()), self.cache().map(part_of));
         let spawned = std::thread::Builder::new().name("geoip".into()).spawn(move || {
-            let result = fetch_latest(month, fetcher, proxy).inspect(|t| {
+            let result = fetch_latest(month, kept, fetcher, proxy).inspect(|t| {
                 // a `.part` this table could not be written to must not stand in for it
                 if let Some(p) = part.filter(|p| private_file::write(p, &t.to_bytes()).is_err()) {
                     let _ = std::fs::remove_file(p);
@@ -574,6 +601,12 @@ impl GeoIp {
             }
             // the hold came meanwhile: tried again once it is lifted
             Err(_) if held => self.next = Some(Instant::now()),
+            // this month's is not out yet and last month's is in use: tried again tomorrow
+            Err(Reject::NotFound)
+                if self.table.as_ref().is_some_and(|t| t.month >= month_before(current)) =>
+            {
+                self.next = Some(Instant::now() + REFRESH);
+            }
             Err(e) => {
                 log.push(tr!(LogGeoipError, error = e.text()));
                 self.error = Some(e);
@@ -970,6 +1003,18 @@ mod tests {
     }
 
     #[test]
+    fn a_v6_range_starting_in_the_last_ones_64_keeps_the_rest() {
+        let csv = "2a01::,2a01::ffff,DE
+2a01::1:0,2a01:0:0:5::,FR
+2a01:0:0:6::,2a01:0:0:6::ff,IT
+";
+        let t = parse_csv(csv.as_bytes(), 1).unwrap();
+        assert_eq!(code(&t, "2a01::5"), Some("DE"), "the /64 keeps the first");
+        assert_eq!(code(&t, "2a01:0:0:3::1"), Some("FR"), "the rest of the second range");
+        assert_eq!(code(&t, "2a01:0:0:6::1"), Some("IT"));
+    }
+
+    #[test]
     fn what_is_not_a_list_is_refused() {
         assert_eq!(parse_csv(b"<html><body>404 Not Found</body></html>\n", 1).unwrap_err(), Reject::NotAList);
         assert_eq!(parse_csv(b"", 1).unwrap_err(), Reject::NotAList);
@@ -1012,6 +1057,21 @@ mod tests {
         if ym == 202_611 { Err(Reject::NotFound) } else { Ok(CSV.as_bytes().to_vec()) }
     }
 
+    static FETCHES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    use std::sync::atomic::Ordering;
+
+    fn december_not_out(ym: u32, _: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
+        assert_eq!(ym, 202_612, "November's is kept");
+        FETCHES.fetch_add(1, Ordering::SeqCst);
+        Err(Reject::NotFound)
+    }
+
+    fn slow_csv_now(ym: u32, p: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
+        FETCHES.fetch_add(1, Ordering::SeqCst);
+        std::thread::sleep(Duration::from_millis(200));
+        csv_now(ym, p)
+    }
+
     fn html(_: u32, _: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
         Ok(b"<!DOCTYPE html><html>maintenance</html>".to_vec())
     }
@@ -1026,6 +1086,10 @@ mod tests {
 
     fn nov_2026() -> i64 {
         1_796_043_872
+    }
+
+    fn dec_2026() -> i64 {
+        1_796_186_588
     }
 
     fn geo(dir: Option<PathBuf>, fetcher: Fetcher) -> GeoIp {
@@ -1067,6 +1131,17 @@ mod tests {
         assert!(dir.join(CACHE_FILE).is_file() && !dir.join("geoip.bin.part").exists());
         assert!(g.next.is_none(), "this month's list waits for next month");
 
+        // a program left running into the next month asks for its list; not out yet, last
+        // month's is the one in use: it is not fetched again, and nothing is logged
+        g.now = dec_2026;
+        g.fetcher = december_not_out;
+        assert!(run(&mut g).is_empty());
+        assert_eq!(FETCHES.load(Ordering::SeqCst), 1, "December's only");
+        assert!(g.next.is_some_and(|t| t > Instant::now() + REFRESH / 2), "tried again tomorrow");
+        assert_eq!(g.error(), None);
+        assert_eq!(lookup(ip("5.6.7.8")).map(Country::code), Some("DE"));
+        g.now = nov_2026;
+
         // off drops the table, the file stays; on again loads it without a fetch
         g.configure(false);
         assert!(current().is_none());
@@ -1093,6 +1168,23 @@ mod tests {
         let log = run(&mut g);
         assert_eq!(log.len(), 1);
         assert_eq!(g.error(), Some(&Reject::NotAList));
+        assert_eq!(lookup(ip("5.6.7.8")).map(Country::code), Some("DE"));
+        drop(g);
+        let _ = std::fs::remove_dir_all(dir);
+
+        // turned off and on during a fetch: no second fetch starts beside it, and its list is
+        // used once it is in
+        let dir = temp("offon");
+        FETCHES.store(0, Ordering::SeqCst);
+        let mut g = geo(Some(dir.clone()), slow_csv_now);
+        g.configure(true);
+        assert!(g.tick(|| None).is_empty() && g.running.is_some());
+        g.configure(false);
+        assert!(g.tick(|| None).is_empty());
+        g.configure(true);
+        let log = run(&mut g);
+        assert_eq!(log.len(), 1, "{log:?}");
+        assert_eq!(FETCHES.load(Ordering::SeqCst), 1);
         assert_eq!(lookup(ip("5.6.7.8")).map(Country::code), Some("DE"));
         drop(g);
         let _ = std::fs::remove_dir_all(dir);

@@ -3375,7 +3375,7 @@ impl Engine {
     /// libtorrent's scrape of paused auto-managed torrents (`session_impl::on_tick`,
     /// `torrent_want_scrape`): one at a time, in turn, every [`AUTO_SCRAPE_INTERVAL`] divided
     /// among them but at most every [`AUTO_SCRAPE_MIN_INTERVAL`], so that a queued seed's swarm
-    /// counts are known to [`Torrent::seed_rank`]. Not while the session is paused.
+    /// counts are known to [`Torrent::seed_rank`]. Not while the session is paused or held.
     fn auto_scrape(&mut self, now: Instant) {
         if now < self.next_auto_scrape {
             return;
@@ -3391,7 +3391,8 @@ impl Engine {
             .collect();
         let every = (AUTO_SCRAPE_INTERVAL / want.len().max(1) as u32).max(AUTO_SCRAPE_MIN_INTERVAL);
         self.next_auto_scrape = now + Duration::from_secs(u64::from(every));
-        if want.is_empty() || self.session_paused {
+        // nor while a network rule holds the transfers (a scrape through a proxy would go out)
+        if want.is_empty() || self.session_halted() {
             return;
         }
         if self.next_scrape_torrent >= want.len() {
@@ -4631,7 +4632,6 @@ impl Engine {
         self.alert(Alert::StateUpdate(out));
     }
 
-    /// The status of the torrent in slot `i` if it changed, clearing `status_dirty`.
     /// The torrent's status, posted now behind its `TorrentAdded` (in the same batch of
     /// alerts): a front end that makes a row at `TorrentAdded` gets its real state and progress
     /// at once, not a default one (no flags: read as forced, at 0 %) until the next
@@ -4650,6 +4650,7 @@ impl Engine {
         }
     }
 
+    /// The status of the torrent in slot `i` if it changed, clearing `status_dirty`.
     fn changed_status(&mut self, i: usize, now: Instant) -> Option<TorrentStatus> {
         {
             let t = self.slots.get(i)?.torrent.as_deref()?;

@@ -1539,6 +1539,12 @@ impl WebUi {
         true
     }
 
+    /// The upload slots a new torrent gets (`bt.upload_slots`, 0 = no limit), for the command
+    /// line's torrents.
+    pub fn upload_slots_per_torrent(&self) -> u32 {
+        self.shared.lock().prefs.upload_slots_per_torrent
+    }
+
     /// A torrent's label (`None`: none, or not in the lists yet), for "Append the torrent's
     /// label" ([`MoveCompleted::on_alert`]).
     pub fn label_of(&self, id: TorrentId) -> Option<String> {

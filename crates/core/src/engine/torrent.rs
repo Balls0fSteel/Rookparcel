@@ -619,10 +619,15 @@ impl Torrent {
         const NO_SEEDS: u32 = 0x2000_0000;
         const RECENTLY_STARTED: u32 = 0x1000_0000;
         const PRIO_MASK: u32 = 0x0fff_ffff;
-        if !self.is_finished() {
+        // A seed being checked has a fresh picker that knows no piece until the check ends: it
+        // ranks as the seed it is listed as, or the auto-manager would pause it for a queued
+        // seed, whose check would then rank it 0 in turn. libtorrent keeps checking torrents
+        // out of its seed list altogether.
+        if !self.is_finished() && !self.checking {
             return 0;
         }
-        let scale: u64 = if self.is_seed() { 1000 } else { 500 };
+        let seed = self.is_seed() || self.checking;
+        let scale: u64 = if seed { 1000 } else { 500 };
         let mut ret = 0;
         let (act, fin) = (self.active_secs as u64, self.finished_secs as u64);
         let download_time = act.saturating_sub(fin);
@@ -641,7 +646,7 @@ impl Torrent {
             ret |= RECENTLY_STARTED;
         }
         // a running seed counts itself in the tracker's figure
-        let self_seed = u32::from(self.is_seed() && !self.is_paused());
+        let self_seed = u32::from(seed && !self.is_paused());
         let seeds = match self.num_complete {
             Some(c) => c.saturating_sub(self_seed),
             None => self.peer_list.num_seeds() as u32,
@@ -1295,6 +1300,11 @@ mod tests {
         t.flags.remove(TorrentFlags::PAUSED);
         (t.active_secs, t.finished_secs) = (600.0, 600.0);
         (t.num_complete, t.num_incomplete) = (Some(1), Some(7));
+        assert_eq!(t.seed_rank(), 0x1000_0000 | 0x2000_0000 | 7);
+        // its check under way: the new picker knows no piece yet, but it still ranks as a seed
+        t.have = Some(Bitfield::new(2, false));
+        assert_eq!(t.seed_rank(), 0, "a download");
+        t.checking = true;
         assert_eq!(t.seed_rank(), 0x1000_0000 | 0x2000_0000 | 7);
     }
 
