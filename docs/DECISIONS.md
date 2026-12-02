@@ -105,4 +105,4 @@ Owner's answers of 2026-11-04_224953_1793828993 to the assumed answers above: D5
 
 ## Proposed (not approved)
 
-None open.
+- **D91, icon packs** (proposed 2026-12-02_234352_1796251432; follows D56, touches D27, D61, D90): a pack is a folder of PNGs in our own export layout under `icons/<id>/` in the application root, any subset, falling back icon by icon; chosen per profile with `ui.icon_pack` in Preferences > General and applied at once; covers the toolbar, state and navigation icons on Win32 and GTK, the states, sidebar and (when the pack has them) the toolbar on the Mac, nothing in the Web UI; read only when chosen, through a hardened `decode_png` with caps and a fuzz target; µTorrent skins through an offline converter. Design and four open choices: [ICON-PACKS.md](ICON-PACKS.md).

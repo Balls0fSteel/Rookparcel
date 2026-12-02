@@ -85,7 +85,7 @@ The approved decisions D1-D40 remain active in [DECISIONS.md](docs/DECISIONS.md)
 Q1-Q15 are resolved; their answers and the original Q10 interop setup are in the [plan snapshot](docs/archive/PLAN-2026-10-23.md). Current testing constraints and setup notes are in [BACKLOG.md](docs/BACKLOG.md#validation-and-development-environment).
 
 - Compare Properties > Advanced, `rss.*`, the Add dialog's wording and all 15 Preferences pages with the owner's µTorrent 2.2.1 captures in `z_exclude_uTorrent/` (BACKLOG "Win32 layout and dialogs"; Road to 1.0 item 9).
-- D46 and D50-D90 are settled; no decision is proposed.
+- D46 and D50-D90 are settled. Proposed: D91, icon packs ([ICON-PACKS.md](docs/ICON-PACKS.md)), with four choices for the owner.
 - Flathub (item 7): the owner will not submit (2026-12-02), given Flathub's Generative AI policy; a volunteer may, with [docs/FLATHUB.md](docs/FLATHUB.md). Agents keep the GitHub bundle building and never open Flathub PRs.
 
 ## V1.1
