@@ -4,6 +4,10 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-02_093638_1796200598: Flathub submission stopped at its AI policy
+
+- **The owner asked** to go ahead with Flathub. Flathub's current requirements (Generative AI policy) bar AI-generated or AI-assisted content in the manifest, bar AI tools from opening or writing submission PRs, and require disclosing AI-generated code, with acceptance at the reviewers' discretion. No submission material was prepared; RELEASING.md and PLAN.md record the terms, and the decision stays with the owner. The GitHub `.flatpak` bundles are unaffected.
+
 ## 2026-12-02_084916_1796197756: 1.2.96's files tried by hand (RELEASING.md step 5)
 
 - **The owner asked** for the step 5 checks ("you check. if its okay, we good"), on the published files.

@@ -86,7 +86,7 @@ Q1-Q15 are resolved; their answers and the original Q10 interop setup are in the
 - UI artwork (D27-D30): the bold family is integrated (gate 10). Optional: hand-drawn 20 px globe and pylon, dedicated 48/64 px drawings, and a web-ui globe matching the network globe.
 - Compare Properties > Advanced, `rss.*`, the Add dialog's wording and all 15 Preferences pages with the owner's µTorrent 2.2.1 captures in `z_exclude_uTorrent/` (BACKLOG "Win32 layout and dialogs"; Road to 1.0 item 9).
 - D46 and D50-D78 are settled; no decision is proposed.
-- Decide the Flathub permission/submission approach (item 7); the recorded exception policy requires the owner's own text.
+- Flathub (item 7): its Generative AI policy (RELEASING.md, Flathub submission) bars an AI-written manifest and AI-written submission PRs and requires disclosing AI-generated code, so a submission is the owner's own hand work and may be rejected; agents keep the GitHub bundle. The owner decides whether to submit.
 
 ## V1.1
 
