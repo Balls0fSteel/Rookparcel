@@ -1,0 +1,13 @@
+Helper run for another agent. Use only the image generator, no shell commands or file tools. Generate one square image: a toolbar icon set sheet. The set is the 11 toolbar buttons of a desktop BitTorrent client, in this exact order, left to right, top to bottom on a 4 by 3 grid (the twelfth cell stays empty):
+1 Add Torrent (a document page with a plus badge),
+2 Add Torrent from URL (a chain link with a plus badge),
+3 Create New Torrent (a document page with a pencil or sparkle),
+4 Remove (a trash can),
+5 Start (a play triangle),
+6 Pause (two vertical bars),
+7 Stop (a square),
+8 Move Up Queue (an upward arrow over stacked lines),
+9 Move Down Queue (a downward arrow over stacked lines),
+10 RSS Downloader (the RSS feed symbol),
+11 Preferences (a gear). Each icon sits centred in its own cell on a plain flat white background, with generous even spacing, no labels, no text, no numbers, no frames or tiles behind the icons, no drop shadows.
+The icons must stay crisp and readable when scaled down to 24 and 16 pixels: simple silhouettes, few details, strong contrast, consistent stroke weight and optical size across the whole set, all drawn in one consistent style as a family. Style: classic Windows XP / 7 era desktop toolbar icons, as in old download managers: small, slightly glossy, colourful filled shapes with a thin darker outline and a subtle top highlight, very legible at 16 pixels. Green play, orange pause, dark grey stop, red trash, blue page shapes.
