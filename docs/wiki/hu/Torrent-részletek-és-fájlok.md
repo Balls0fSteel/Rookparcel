@@ -66,7 +66,7 @@ A peerek, amelyekhez csatlakozik. A webes seed a címét az **IP** oszlopban mut
 
 | Oszlop | Jelentése |
 |---|---|
-| **IP** | a peer címe |
+| **IP** | a peer címe, utána [uTP], ha a kapcsolat uTP-t használ *(új az 1.2.97-ben)* |
 | **Kliens** | a peer BitTorrent-programja |
 | **Jelzők** | lásd lent |
 | **%** | a torrent mekkora részével rendelkezik a peer |

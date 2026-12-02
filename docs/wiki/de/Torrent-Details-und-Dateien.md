@@ -66,7 +66,7 @@ Die Peers, mit denen Sie verbunden sind. Ein Webseed zeigt seine Adresse in der 
 
 | Spalte | Bedeutung |
 |---|---|
-| **IP** | die Adresse des Peers |
+| **IP** | die Adresse des Peers, gefolgt von [uTP], wenn die Verbindung uTP nutzt *(neu in 1.2.97)* |
 | **Client** | das BitTorrent-Programm des Peers |
 | **Flags** | siehe unten |
 | **%** | wie viel vom Torrent der Peer hat |

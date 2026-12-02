@@ -66,7 +66,7 @@ Los pares a los que está conectado. Una semilla web muestra su dirección en la
 
 | Columna | Significado |
 |---|---|
-| **IP** | la dirección del par |
+| **IP** | la dirección del par, seguida de [uTP] cuando la conexión usa uTP *(nuevo en 1.2.97)* |
 | **Cliente** | el programa BitTorrent del par |
 | **Indicadores** | véase más abajo |
 | **%** | qué parte del torrent tiene el par |

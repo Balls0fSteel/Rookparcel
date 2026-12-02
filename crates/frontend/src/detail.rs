@@ -1239,10 +1239,15 @@ pub fn peer_country(p: &PeerInfo) -> Option<crate::geoip::Country> {
 }
 
 /// A peer's cell. A web seed shows its URL in the IP column (its `client` is the server's
-/// `Server` header), as µTorrent did.
+/// `Server` header), as µTorrent did; a uTP peer's address ends with " [uTP]", as in µTorrent
+/// (issue #10). Only the shown text: sorting and finding the row again use the address.
 pub fn peer_cell(p: &PeerInfo, col: usize) -> String {
     match col {
-        0 => p.url.clone().unwrap_or_else(|| p.ip.to_string()),
+        0 => match &p.url {
+            Some(url) => url.clone(),
+            None if p.flags.contains(PeerFlags::UTP_SOCKET) => format!("{} [uTP]", p.ip),
+            None => p.ip.to_string(),
+        },
         1 => p.client.clone(),
         2 => peer_flags(p),
         3 => format!("{:.1}", p.progress_ppm as f64 / 10_000.0),
@@ -1522,6 +1527,10 @@ mod tests {
         assert_eq!(peer_cell(&p, 3), "50.0");
         assert_eq!(peer_cell(&p, 6), "3 | 0");
         assert_eq!(peer_cell(&p, 0), "10.0.0.1:6881");
+        // a uTP peer: µTorrent's " [uTP]" after the address (issue #10), and the P flag
+        let u = PeerInfo { flags: p.flags | PeerFlags::UTP_SOCKET, ..p.clone() };
+        assert_eq!(peer_cell(&u, 0), "10.0.0.1:6881 [uTP]");
+        assert_eq!(peer_flags(&u), "dEP");
         // a web seed: the URL in the IP column, the server header as the client
         let w = PeerInfo {
             is_web_seed: true,
