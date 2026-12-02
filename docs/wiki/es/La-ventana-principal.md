@@ -46,6 +46,8 @@ De izquierda a derecha:
 
 Deje el puntero sobre un botón para ver su nombre. Desde la 1.1.57, la barra de estado también muestra una línea sobre lo que hace el botón bajo el puntero o el elemento de menú resaltado. Lo que significan Iniciar, Pausa y Detener está en [Gestionar torrents](Gestionar-torrents#iniciar-pausa-detener-y-forzar-inicio).
 
+*Nuevo en 1.2.99:* los botones tienen iconos más marcados, de un color cada uno, en una versión clara y otra oscura. La app de Mac muestra en su lugar los símbolos del sistema.
+
 ### El cuadro de búsqueda
 
 El cuadro del extremo derecho de la barra de herramientas hace dos trabajos, que se eligen con la pequeña flecha que tiene al lado:

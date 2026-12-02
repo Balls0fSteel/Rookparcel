@@ -180,10 +180,12 @@ the dark palette, an error jumping to a Preferences page selecting its row); Win
 125–200 % (the Preferences list is made once at the dialog's DPI), RTL (mirrored menus may
 mirror the bitmaps) and the tray menu on screen; the Web UI (`nox`) was not audited.
 
-Toolbar redesign (2026-12-02): the owner finds the bold toolbar icons hard to read ("still
-look very potato"); four generated styles wait for a choice in
-[docs/art/toolbar-candidates-2026-12-02](art/toolbar-candidates-2026-12-02/README.md), then a
-vector redraw with light and dark colours. Optional (moved from PLAN.md): hand-drawn 20 px
+Toolbar redesign (2026-12-02, 1.2.99, D90): the owner found the bold toolbar icons hard to
+read ("still look very potato") and chose candidate C of
+[docs/art/toolbar-candidates-2026-12-02](art/toolbar-candidates-2026-12-02/README.md), redrawn in
+`assets/toolbar-icons`. Open: a look in the real GTK window (light, dark, 2x) and at 125/150 %
+in Win32; the menus and category list still use the bold set, so a matching restyle of those
+is a possible follow-up if the owner wants one family. Optional (moved from PLAN.md): hand-drawn 20 px
 globe and pylon, dedicated 48/64 px drawings, a Web UI globe matching the network globe.
 
 ## Win32 layout and dialogs

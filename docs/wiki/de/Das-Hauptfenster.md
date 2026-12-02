@@ -46,6 +46,8 @@ Von links nach rechts:
 
 Zeigen Sie auf eine Schaltfläche, um ihren Namen zu sehen. Ab 1.1.57 zeigt die Statusleiste außerdem eine Zeile dazu, was die Schaltfläche unter dem Mauszeiger oder der markierte Menüeintrag tut. Was Starten, Anhalten und Stoppen bedeuten, steht unter [Torrents verwalten](Torrents-verwalten#starten-anhalten-stoppen-und-start-erzwingen).
 
+*Neu in 1.2.99:* Die Schaltflächen haben kräftigere Symbole in je einer Farbe, in einer hellen und einer dunklen Fassung. Die Mac-App zeigt stattdessen die Symbole des Systems.
+
 ### Das Suchfeld
 
 Das Feld am rechten Ende der Symbolleiste hat zwei Aufgaben, die Sie mit dem kleinen Pfeil daneben wählen:

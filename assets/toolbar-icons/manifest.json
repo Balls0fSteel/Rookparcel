@@ -1,0 +1,104 @@
+{
+  "source": "docs/art/toolbar-candidates-2026-12-02 (candidate C)",
+  "sizes": [
+    16,
+    20,
+    24,
+    32,
+    48
+  ],
+  "themes": [
+    "light",
+    "dark"
+  ],
+  "palettes": {
+    "light": {
+      "blue": "#1f6fd1",
+      "teal": "#0d8775",
+      "red": "#d43a2f",
+      "green": "#2e9a49",
+      "amber": "#d29a0c",
+      "grey": "#6b7280",
+      "orange": "#e8700a"
+    },
+    "dark": {
+      "blue": "#6ea9ff",
+      "teal": "#3cc8b2",
+      "red": "#ff7468",
+      "green": "#5fc977",
+      "amber": "#f4bf3c",
+      "grey": "#aeb6c2",
+      "orange": "#ff9b45"
+    }
+  },
+  "toolbar": [
+    "add-torrent",
+    "add-url",
+    "create-torrent",
+    "remove",
+    "start",
+    "pause",
+    "stop",
+    "queue-up",
+    "queue-down",
+    "rss",
+    "preferences"
+  ],
+  "icons": [
+    {
+      "id": "add-torrent",
+      "label": "Add Torrent",
+      "color": "blue"
+    },
+    {
+      "id": "add-url",
+      "label": "Add Torrent from URL",
+      "color": "blue"
+    },
+    {
+      "id": "create-torrent",
+      "label": "Create New Torrent",
+      "color": "teal"
+    },
+    {
+      "id": "remove",
+      "label": "Remove",
+      "color": "red"
+    },
+    {
+      "id": "start",
+      "label": "Start",
+      "color": "green"
+    },
+    {
+      "id": "pause",
+      "label": "Pause",
+      "color": "amber"
+    },
+    {
+      "id": "stop",
+      "label": "Stop",
+      "color": "grey"
+    },
+    {
+      "id": "queue-up",
+      "label": "Move Up Queue",
+      "color": "blue"
+    },
+    {
+      "id": "queue-down",
+      "label": "Move Down Queue",
+      "color": "blue"
+    },
+    {
+      "id": "rss",
+      "label": "RSS Downloader",
+      "color": "orange"
+    },
+    {
+      "id": "preferences",
+      "label": "Preferences",
+      "color": "grey"
+    }
+  ]
+}
