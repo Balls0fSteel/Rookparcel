@@ -64,7 +64,7 @@ The peers you are connected to. A web seed shows its address in the **IP** colum
 
 | Column | Meaning |
 |---|---|
-| **IP** | the peer's address |
+| **IP** | the peer's address, followed by [uTP] when the connection uses uTP *(new in 1.2.97)* |
 | **Client** | the peer's BitTorrent program |
 | **Flags** | see below |
 | **%** | how much of the torrent the peer has |

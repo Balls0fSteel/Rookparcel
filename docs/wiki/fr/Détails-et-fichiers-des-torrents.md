@@ -66,7 +66,7 @@ Les pairs auxquels vous êtes connecté. Une source web affiche son adresse dans
 
 | Colonne | Signification |
 |---|---|
-| **IP** | l'adresse du pair |
+| **IP** | l'adresse du pair, suivie de [uTP] quand la connexion utilise uTP *(nouveau dans la 1.2.97)* |
 | **Client** | le programme BitTorrent du pair |
 | **Drapeaux** | voir ci-dessous |
 | **%** | la part du torrent que le pair possède |

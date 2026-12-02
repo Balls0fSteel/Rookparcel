@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Last updated: 2026-12-02_082950_1796196590
+Last updated: 2026-12-02_214826_1796244506
 
 Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D89](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
@@ -19,6 +19,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Current status
 
+- **1.2.97 (not published):** uTP peers show "[uTP]" after their address in the Peers tab (issue #10; answer it at release).
 - **1.2.96 (published 2026-12-02; carries 1.2.82-1.2.95, never published on their own):** 1.2.96 the security review's fixes; 1.2.95 the country list's GitHub mirror (D89); 1.2.94 the release review's fixes (BACKLOG "Release review 1.2.93"); 1.2.93 the Setup Guide's connection question and the uTP note (D88); 1.2.92 seeds by demand (D87), uTP on macOS and FreeBSD; 1.2.91 seeds without the queue caps by default (D86, issue #8); 1.2.90 uTP keeps up on fast lines (D85, measured on Windows too; peer ID `-RP1015-`; BACKLOG "uTP and seeding"); 1.2.89 piece bars, off by default (D84, issue #6; remote `PROTOCOL` 22); 1.2.84-1.2.88 checks continue where they stopped (D83, issue #5); 1.2.83 peer countries (D82, issue #4); 1.2.82 the Windows column menu. **1.2.79-1.2.81 (published 2026-11-25):** the Gaming page (D80); AppImages on Ubuntu 22.04 (D81). **1.2.70-1.2.77:** review and bug-hunt fixes, the storage hold (D79), remote `PROTOCOL` 21.
 - **Settings guard (D70, 1.2.55-1.2.57):** loss paths closed, the engine's hold (fetches too), the fixture test, a stamp compared at each start with backups; 1.2.57 has the release review's fixes. Hand checks: BACKLOG "Settings guard".
 - **Native macOS GUI (D52, D61, [MACOS_GUI.md](docs/MACOS_GUI.md)):** since 1.2.19; arm64 and Retina by hand are open (BACKLOG "macOS").
