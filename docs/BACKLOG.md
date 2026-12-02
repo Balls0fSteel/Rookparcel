@@ -1515,7 +1515,9 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   order was seen there. GTK's last shown column takes the spare width, so a right-aligned one
   moved there (First Piece) puts its numbers at the far edge, as the Peers tab's last column
   already does. The Web UI's General tab aligns its label columns to the longest label, which
-  leaves the hash less room on a narrow page (it ends in "..." at 800 px; the tooltip has it).
+  leaves the hash less room on a narrow page (it ends in "..." at 800 px; the tooltip has it). At the phone layout the label column stops
+  at 60 % of the width, so a label over about 215 px ends in "..." there (pseudo-locale's
+  address label does; English fits).
 
 ## uTP and seeding (D85, D86, issue #8; 2026-12-01, 1.2.90-1.2.91)
 
