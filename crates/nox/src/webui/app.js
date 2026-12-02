@@ -2534,7 +2534,7 @@
             }
           }
         };
-        const up = () => {
+        const up = (e) => {
           thead.removeEventListener("pointermove", move);
           thead.removeEventListener("pointerup", up);
           thead.removeEventListener("pointercancel", up);
@@ -2545,6 +2545,8 @@
           ghost.remove();
           if (!target) return;
           target.classList.remove("drop-before", "drop-after");
+          // a cancelled gesture (the browser took it for scrolling) moves nothing
+          if (e.type === "pointercancel") return;
           const to = Number(target.dataset.i);
           if (to === from) return;
           const next = ord.filter((j) => j !== from);

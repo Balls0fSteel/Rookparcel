@@ -968,7 +968,9 @@ div.pg { border: 0; padding: 0 8px; }
 
   #statusbar { font-size: 12px; }
   #st-dht { display: none; }
-  .gen .pairs { grid-template-columns: minmax(135px, max-content) minmax(0, 1fr); }
+  /* labels whole up to 60 % of the width; a longer one ends in an ellipsis so the values keep room */
+  .gen .pairs { grid-template-columns: fit-content(60%) minmax(0, 1fr); }
+  .gen .pair b { min-width: 135px; }
   /* the Files bar: the box takes the room left, finger-sized with the Tree view toggle */
   .files-bar { padding: 4px 8px; }
   .files-bar input { flex: 1 1 auto; width: auto; min-width: 6em; max-width: none; min-height: 34px; }
