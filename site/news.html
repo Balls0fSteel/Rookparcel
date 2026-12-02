@@ -48,6 +48,24 @@
     <!-- Newest first. site/build.py makes news.atom and the home page's latest-news line from
          these articles: keep the id, data-date, news-title and news-lede (docs/WEBSITE.md). -->
 
+    <article class="news-entry" id="v1.2.96" data-date="2026-12-02" aria-labelledby="v1.2.96-h">
+      <h2 id="v1.2.96-h"><a href="#v1.2.96"><time datetime="2026-12-02">Wed 2 Dec 2026</time> — <span class="news-title">Rookparcel 1.2.96</span></a></h2>
+      <p class="news-lede">Flags for peer countries, checks that continue where they stopped, piece bars in the Files tab, much faster uTP on fast lines, and every finished torrent seeding by default.</p>
+      <ul class="changes">
+        <li><span class="tag tag-new">New</span><span class="vh">:</span> <span>Peer countries: Resolve Countries in the Peers tab's menu, or Preferences &gt; UI Settings &gt; Show peer countries, puts a flag before each peer's address. Off by default; the free DB-IP list it downloads comes from Rookparcel's own copy on GitHub when db-ip.com cannot be reached.</span></li>
+        <li><span class="tag tag-new">New</span><span class="vh">:</span> <span>A check of a torrent's files that was stopped, closed or cut off continues where it stopped instead of starting over; files changed meanwhile are checked again. Recheck still checks every piece.</span></li>
+        <li><span class="tag tag-new">New</span><span class="vh">:</span> <span>Show Piece Bars in the Files tab's menu draws a bar for each file, filled where its pieces are downloaded. Off by default.</span></li>
+        <li><span class="tag tag-area">Engine</span><span class="vh">:</span> <span>uTP keeps up on fast lines: one download between servers 36 ms apart went from 6 to 45-70 MB/s on Windows, and to 79-80 MB/s on a Mac over a home line.</span></li>
+        <li><span class="tag tag-area">Engine</span><span class="vh">:</span> <span>Every finished torrent seeds: the old limits of 5 active seeds and 8 upload slots in all become no limit (each torrent still serves 4 peers at a time). With a limit of your own, the seeds peers need most start first.</span></li>
+        <li><span class="tag tag-new">New</span><span class="vh">:</span> <span>The Setup Guide asks what kind of connection you have (home or mobile: uTP and TCP; fiber of 1 Gbit/s or a server: TCP only), and Preferences explains the choice under Enable uTP.</span></li>
+        <li><span class="tag tag-plat">Windows</span><span class="vh">:</span> <span>A right-click on the torrent list's column header now opens the column menu.</span></li>
+        <li><span class="tag tag-sec">Security</span><span class="vh">:</span> <span>A new uTP connection holds at most 1 MiB for its peer until real data has been read from it, so many connections without a handshake cannot pin 4 MiB each.</span></li>
+        <li><span class="tag tag-fix">Fix</span><span class="vh">:</span> <span>Fixes from a review before the release, among them seeds being checked keeping their place among the active seeds and a program left running getting each month's country list.</span></li>
+      </ul>
+      <p class="news-note">A remote window and the rookparcel-nox it drives must both run 1.2.89 or newer (remote protocol 22). The versions 1.2.82 to 1.2.95 were not published.</p>
+      <p class="news-links"><a href="https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.2.96">Download 1.2.96 on GitHub</a> · <a href="https://github.com/Balls0fSteel/Rookparcel/blob/main/docs/releases/1.2.96.md">Full release notes</a></p>
+    </article>
+
     <article class="news-entry" id="v1.2.81" data-date="2026-11-25" aria-labelledby="v1.2.81-h">
       <h2 id="v1.2.81-h"><a href="#v1.2.81"><time datetime="2026-11-25">Wed 25 Nov 2026</time> — <span class="news-title">Rookparcel 1.2.81</span></a></h2>
       <p class="news-lede">The Linux AppImages now run on older systems too: Ubuntu 22.04, Debian 12 and their relatives.</p>
