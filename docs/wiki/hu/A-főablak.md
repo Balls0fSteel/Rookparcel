@@ -46,6 +46,8 @@ Balról jobbra:
 
 Ha az egeret egy gomb fölé viszi, megjelenik a neve. Az 1.1.57-től az állapotsor azt is egy sorban kiírja, mit csinál a mutató alatti gomb vagy a kiemelt menüelem. Azt, hogy az Indítás, a Szünet és a Leállítás mit jelent, a [Torrentek kezelése](Torrentek-kezelése#indítás-szünet-leállítás-és-kényszerített-indítás) oldal írja le.
 
+*Új az 1.2.99-ben:* a gombok ikonjai erőteljesebbek, mindegyik egyszínű, világos és sötét változatban. A Mac-alkalmazás helyettük a rendszer saját szimbólumait mutatja.
+
 ### A keresőmező
 
 Az eszköztár jobb végén lévő mező két feladatot lát el, amelyet a mellette lévő kis nyíllal választhat ki:

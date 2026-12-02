@@ -1,8 +1,9 @@
 //! The GUIs' icons, shared by the Win32 and GTK clients.
 //!
-//! - The state icons ([`StateIcon`]) and the toolbar images ([`Icon`]): the bold UI artwork's
-//!   PNG exports (`assets/ui-icon-explorations/png{,-dark}/bold/<size>/<id>.png`, decisions
-//!   D27-D30), embedded. Which state icon a torrent, tracker or the network indicator shows is
+//! - The state icons ([`StateIcon`]): the bold UI artwork's PNG exports
+//!   (`assets/ui-icon-explorations/png{,-dark}/bold/<size>/<id>.png`, decisions D27-D30),
+//!   embedded. The toolbar images ([`Icon`]): the toolbar set's exports
+//!   (`assets/toolbar-icons/png{,-dark}/<size>/<id>.png`, candidate C of 2026-12-02). Which state icon a torrent, tracker or the network indicator shows is
 //!   [`crate::status::status_icon`], [`tracker_icon`] and [`network_icon`]; this table (state
 //!   to asset name) is the same for both GUIs. Each comes in the light palette and the dark one
 //!   (for a dark GTK theme). The Win32 toolbar wants pixels, so [`toolbar_bgra`] decodes its
@@ -329,10 +330,26 @@ pub fn toolbar_size(want: u32) -> u32 {
     TOOLBAR_SIZES.iter().rev().copied().find(|&s| s <= want).unwrap_or(TOOLBAR_SIZES[0])
 }
 
+/// One export of the toolbar set: `$dir` is `png` (light palette) or `png-dark`.
+macro_rules! toolbar_png {
+    ($dir:literal, $size:literal, $file:literal) => {
+        include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/toolbar-icons/",
+            $dir,
+            "/",
+            $size,
+            "/",
+            $file,
+            ".png"
+        ))
+    };
+}
+
 macro_rules! toolbar_icons {
     ($($variant:ident => $file:literal,)*) => {
         /// Toolbar images, in image-list order, named after their artwork IDs (`manifest.json`'s
-        /// `toolbar` list in `assets/ui-icon-explorations`).
+        /// `toolbar` list in `assets/toolbar-icons`).
         #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
         pub enum Icon {
             $($variant,)*
@@ -355,18 +372,18 @@ macro_rules! toolbar_icons {
                 let all: [[&'static [u8]; 5]; 2] = match self {
                     $(Icon::$variant => [
                         [
-                            bold_png!("png", 16, $file),
-                            bold_png!("png", 20, $file),
-                            bold_png!("png", 24, $file),
-                            bold_png!("png", 32, $file),
-                            bold_png!("png", 48, $file),
+                            toolbar_png!("png", 16, $file),
+                            toolbar_png!("png", 20, $file),
+                            toolbar_png!("png", 24, $file),
+                            toolbar_png!("png", 32, $file),
+                            toolbar_png!("png", 48, $file),
                         ],
                         [
-                            bold_png!("png-dark", 16, $file),
-                            bold_png!("png-dark", 20, $file),
-                            bold_png!("png-dark", 24, $file),
-                            bold_png!("png-dark", 32, $file),
-                            bold_png!("png-dark", 48, $file),
+                            toolbar_png!("png-dark", 16, $file),
+                            toolbar_png!("png-dark", 20, $file),
+                            toolbar_png!("png-dark", 24, $file),
+                            toolbar_png!("png-dark", 32, $file),
+                            toolbar_png!("png-dark", 48, $file),
                         ],
                     ],)*
                 };
@@ -680,9 +697,8 @@ mod tests {
         }
     }
 
-    /// The names in the artwork manifest's `key` list (`"key": [ "a", "b", ... ]`).
-    fn manifest_list(key: &str) -> Vec<String> {
-        let manifest = include_str!("../../../assets/ui-icon-explorations/manifest.json");
+    /// The names in an artwork manifest's `key` list (`"key": [ "a", "b", ... ]`).
+    fn manifest_list(manifest: &str, key: &str) -> Vec<String> {
         let start = manifest.find(&format!("\"{key}\": [")).expect(key);
         let list = &manifest[start..];
         let list = &list[list.find('[').unwrap() + 1..list.find(']').unwrap()];
@@ -692,9 +708,11 @@ mod tests {
     #[test]
     fn icons_are_the_manifests() {
         let state: Vec<&str> = StateIcon::ALL.iter().map(|i| i.name()).collect();
-        assert_eq!(state, manifest_list("runtime"));
+        let bold = include_str!("../../../assets/ui-icon-explorations/manifest.json");
+        assert_eq!(state, manifest_list(bold, "runtime"));
         let mut toolbar: Vec<&str> = Icon::ALL.iter().map(|i| i.name()).collect();
-        let mut listed = manifest_list("toolbar");
+        let toolbar_set = include_str!("../../../assets/toolbar-icons/manifest.json");
+        let mut listed = manifest_list(toolbar_set, "toolbar");
         toolbar.sort_unstable();
         listed.sort_unstable();
         assert_eq!(toolbar, listed);

@@ -44,6 +44,8 @@ From left to right:
 
 Hover a button to see its name. From 1.1.57 on, the status bar also shows a line on what the button under the pointer, or the highlighted menu item, does. What Start, Pause and Stop mean is on [Managing torrents](Managing-torrents#start-pause-stop-and-force-start).
 
+*New in 1.2.99:* the buttons have bolder icons, one colour each, in a light and a dark set. The Mac app shows the system's own symbols instead.
+
 ### The search box
 
 The box at the right end of the toolbar does two jobs, chosen with the small arrow beside it:

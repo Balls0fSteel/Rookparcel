@@ -37,7 +37,11 @@ What the previews show:
   "D" and the add-URL magnet that reads as headphones (the 2026-11-05 review in
   `docs/art/rookparcel-ui-2026-11-05/README.md`).
 
-## Next step, once a direction is chosen
+## Chosen: C (2026-12-02, D90)
+
+The owner chose C. It is redrawn as vectors in `assets/toolbar-icons` and is the toolbar from 1.2.99 on.
+
+## Next step, once a direction is chosen (as planned before the choice)
 
 Redraw the chosen set as vectors in the existing pipeline (`assets/ui-icon-explorations`,
 `build.cjs`), with light and dark colours, and check real 16/20/24 px exports on every

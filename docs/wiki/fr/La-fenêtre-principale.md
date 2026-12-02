@@ -46,6 +46,8 @@ De gauche à droite :
 
 Survolez un bouton pour voir son nom. À partir de la 1.1.57, la barre d'état affiche aussi une ligne sur ce que fait le bouton sous le pointeur, ou l'élément de menu en surbrillance. Ce que signifient Démarrer, Pause et Arrêter est expliqué sur [Gérer les torrents](Gérer-les-torrents#démarrer-pause-arrêter-et-forcer-le-démarrage).
 
+*Nouveau dans la 1.2.99 :* les boutons ont des icônes plus nettes, d'une couleur chacune, en version claire et sombre. L'app Mac affiche plutôt les symboles du système.
+
 ### La case de recherche
 
 La case à l'extrémité droite de la barre d'outils a deux usages, choisis avec la petite flèche à côté :
