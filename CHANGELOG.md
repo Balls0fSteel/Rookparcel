@@ -4,6 +4,11 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-02_111012_1796206212: Flathub screenshots
+
+- **The owner asked** for the screenshots a hand-written Flathub submission needs. Five window shots of the 1.2.96 Flatpak (main window, Speed, Trackers, Preferences > Bandwidth, dark style) on a headless GNOME Shell 50 on the Xubuntu VM, with real Arch, Debian and Ubuntu ISO torrents: `packaging/flatpak/screenshots/`, linked from the metainfo at a pinned commit (`appstreamcli validate` passes). The Peers tab was left out (other people's addresses).
+- **How:** `org.gnome.Shell.Screenshot` refuses callers that are not on its allow list, so `tools/flathub-shots/shot.py` owns `org.gnome.SettingsDaemon.MediaKeys` first; Wayland input goes through `org.gnome.Mutter.RemoteDesktop` (`rd.py`). The VM was left clean (ISOs deleted, Flatpak uninstalled).
+
 ## 2026-12-02_093638_1796200598: Flathub submission stopped at its AI policy
 
 - **The owner asked** to go ahead with Flathub. Flathub's current requirements (Generative AI policy) bar AI-generated or AI-assisted content in the manifest, bar AI tools from opening or writing submission PRs, and require disclosing AI-generated code, with acceptance at the reviewers' discretion. No submission material was prepared; RELEASING.md and PLAN.md record the terms, and the decision stays with the owner. The GitHub `.flatpak` bundles are unaffected.

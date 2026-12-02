@@ -34,6 +34,31 @@
 
   <launchable type="desktop-id">io.github.balls0fsteel.Rookparcel.desktop</launchable>
 
+  <!-- Window shots of the 1.2.96 Flatpak on GNOME 50 (packaging/flatpak/screenshots,
+       docs/RELEASING.md "Screenshots"); Flathub wants the links pinned to a commit or tag -->
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/Balls0fSteel/Rookparcel/e1a6225ddffc5b445f054cabc8425d15326d4584/packaging/flatpak/screenshots/main.png</image>
+      <caption>Torrents downloading and seeding, with the selected one's details below</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/Balls0fSteel/Rookparcel/e1a6225ddffc5b445f054cabc8425d15326d4584/packaging/flatpak/screenshots/speed.png</image>
+      <caption>Download and upload speeds over time</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/Balls0fSteel/Rookparcel/e1a6225ddffc5b445f054cabc8425d15326d4584/packaging/flatpak/screenshots/trackers.png</image>
+      <caption>A torrent's trackers and their status</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/Balls0fSteel/Rookparcel/e1a6225ddffc5b445f054cabc8425d15326d4584/packaging/flatpak/screenshots/preferences.png</image>
+      <caption>Speed limits and connection counts in Preferences</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/Balls0fSteel/Rookparcel/e1a6225ddffc5b445f054cabc8425d15326d4584/packaging/flatpak/screenshots/dark.png</image>
+      <caption>The same window in the desktop's dark style</caption>
+    </screenshot>
+  </screenshots>
+
   <url type="homepage">https://github.com/Balls0fSteel/Rookparcel</url>
   <url type="bugtracker">https://github.com/Balls0fSteel/Rookparcel/issues</url>
   <url type="vcs-browser">https://github.com/Balls0fSteel/Rookparcel</url>

@@ -369,8 +369,12 @@ becomes the `flathub/io.github.balls0fsteel.Rookparcel` repository, holding:
 
 - this manifest, with the `dir` source replaced by the release's `git` source (`url` the
   repository, `tag` and `commit`) and `cargo-sources.json` beside it;
-- the metainfo, which must pass Flathub's `flatpak-builder-lint` (screenshots taken of the GTK
-  GUI, at URLs on the repository, are needed there and are not in the file yet);
+- the metainfo, which must pass Flathub's `flatpak-builder-lint`. Its five screenshots
+  (2026-12-02, `packaging/flatpak/screenshots/`, window shots of the 1.2.96 Flatpak on GNOME
+  Shell 50 made with `tools/flathub-shots`) are linked at a pinned commit on GitHub, so they
+  resolve only once that commit is pushed. Flathub mirrors them itself at build time
+  (`--mirror-screenshots-url`). Retake them when the main window changes visibly. The captions
+  were written by an agent, so the owner should reword or disclose them;
 - exceptions for the two linter errors the manifest keeps, `finish-args-home-filesystem-access`
   and `finish-args-login1-system-talk-name` (below; the manifest has no `--own-name`, which
   Flathub's linter would refuse, see the table).
