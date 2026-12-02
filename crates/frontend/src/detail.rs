@@ -1109,8 +1109,9 @@ pub fn tracker_status(t: &AnnounceEntry) -> String {
     }
 }
 
+/// The IP column fits a country flag, the longest IPv4 address with its port and " [uTP]".
 pub const PEER_COLUMNS: [ColumnDef; 9] = [
-    (S::ColIp, 160, false),
+    (S::ColIp, 190, false),
     (S::ColClient, 130, false),
     (S::ColFlags, 60, false),
     (S::ColPercent, 50, true),
