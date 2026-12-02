@@ -28,7 +28,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - **Version texts:** the README, `docs/wiki` (pushed to the GitHub wiki) and the site's news are at 1.2.81. At each release: update the version lines in `docs/wiki/Home.md`, `Installing-Rookparcel.md` and their fr/es/de/hu copies (`grep -rl 1.2.81 docs/wiki`). A small nox add race is in BACKLOG "Remote mode and Web UI".
 - **UI lock (D69, released in 1.2.54; D71's off switch in 1.2.63):** a 4-6 digit PIN hides all three GUIs' windows in the tray; Ctrl or Option at start, or `--reset-lock`, removes a forgotten one; wiki page `Locking-Rookparcel`. Open: BACKLOG "UI lock".
 - **Benchmarks:** the website shows [the version history](docs/BENCHMARKS.md) on a Hetzner CCX23 (`launch-hetzner.ps1 -Published`): 10,000 torrents use 67.5 MB after restart (qBittorrent 612 MB), idle 0.03 %; adding 10,000 takes 1.59 s in 1.2.77 (1.2.57-1.2.76 were 3x slower, a flushed settings write per add; qBittorrent 2.16 s). Win32 lists 100,000 in 1.37-1.49 s (2026-11-11). BACKLOG "Disk and storage" has the SHA-1 suspect on CPUs without SHA-NI and an unreproduced 10,000-listing delay.
-- CI, FreeBSD and Fuzz last green for `f679efc8` (after 1.2.81); 1.2.82-1.2.95 not pushed yet.
+- CI, FreeBSD and Fuzz green for `5e0e1c9d` (1.2.95, 2026-12-02, first try on every platform); GeoIP mirror run 1 green.
 - Scale baselines on this PC: [plan snapshot](docs/archive/PLAN-2026-11-13.md), [BENCHMARKS.md](docs/BENCHMARKS.md); the low-end-machine gate remains open.
 - The app icon is the Postal Rook (D60): drawn marks below 48 px, the generated stamp from 48 px (`assets/rookparcel-icons`).
 
