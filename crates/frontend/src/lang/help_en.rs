@@ -75,7 +75,7 @@ helps! {
     /// frontend: crates/win32/src/app.rs (fmt::title_speed), crates/gtk/src/app.rs
     PrefTitleSpeed = "Puts the current download and upload speeds at the start of the main window's title, which also shows on the taskbar.";
     /// frontend: crates/frontend/src/geoip.rs (GuiOptions::resolve_country; D82)
-    PrefPeerCountries = "Shows each peer's country as a flag before its address in the Peers tab. While this is on, DB-IP's free IP to Country Lite database (about 7 MB) is downloaded through the proxy when one is set, and again once a month; addresses are looked up on this computer and sent nowhere. Off, nothing is downloaded and no flags are shown.";
+    PrefPeerCountries = "Shows each peer's country as a flag before its address in the Peers tab. While this is on, DB-IP's free IP to Country Lite database (about 5 MB) is downloaded through the proxy when one is set, and again once a month, from db-ip.com, or from Rookparcel's copy on GitHub when db-ip.com cannot be reached; addresses are looked up on this computer and sent nowhere. Off, nothing is downloaded and no flags are shown.";
     /// frontend: crates/win32/src/app.rs (tray::balloon BalloonComplete after the alerts)
     PrefBalloons = "Shows a notification at the tray icon, with the torrent's name, when a download completes.";
     /// frontend: crates/win32/src/app.rs (WM_CLOSE hides the window), crates/gtk/src/app.rs

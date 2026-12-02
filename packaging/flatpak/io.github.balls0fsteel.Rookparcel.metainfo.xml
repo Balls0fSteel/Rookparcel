@@ -70,6 +70,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.2.95" date="2026-12-02" type="stable">
+      <description>
+        <p>When DB-IP's site cannot be reached, the list of peer countries comes from Rookparcel's own copy on GitHub.</p>
+      </description>
+    </release>
     <release version="1.2.94" date="2026-12-02" type="stable">
       <description>
         <p>Seeds being checked keep their place among the active seeds, a program left running gets each month's list of peer countries, and the automatic tracker scrape waits while a network rule holds the transfers.</p>

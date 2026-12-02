@@ -1,0 +1,3 @@
+Not a Rookparcel release. These files are copies of DB-IP's free **IP to Country Lite** database, one per month, unchanged. Rookparcel downloads them only when "Show peer countries" is on and DB-IP's own address (https://db-ip.com) fails or does not answer with the list (decision D89). The workflow `.github/workflows/geoip-mirror.yml` adds each month's file after reading it whole with the program's own reader, and keeps the three newest months.
+
+The data is licensed under the Creative Commons Attribution 4.0 International License (https://creativecommons.org/licenses/by/4.0/): **IP Geolocation by DB-IP** (https://db-ip.com).

@@ -137,7 +137,7 @@ Copyright (c) 2013 Panayiotis Lipiridis
 
 ## Country data (DB-IP), downloaded at run time
 
-Not shipped. While "Show peer countries" is on, Rookparcel downloads DB-IP's free "IP to Country Lite" database from https://db-ip.com once a month and keeps a packed copy (`geoip.bin`) in its settings folder. The data is licensed under the Creative Commons Attribution 4.0 International License (https://creativecommons.org/licenses/by/4.0/): IP Geolocation by DB-IP (https://db-ip.com).
+Not shipped. While "Show peer countries" is on, Rookparcel downloads DB-IP's free "IP to Country Lite" database from https://db-ip.com once a month (or, when that fails, the same file unchanged from the `geoip` release of https://github.com/Balls0fSteel/Rookparcel, which mirrors it) and keeps a packed copy (`geoip.bin`) in its settings folder. The data is licensed under the Creative Commons Attribution 4.0 International License (https://creativecommons.org/licenses/by/4.0/): IP Geolocation by DB-IP (https://db-ip.com).
 
 ---
 

@@ -10,8 +10,10 @@
 //! ([`current`]), where [`crate::detail::Detail`] and the Web UI find it; switched off, it is
 //! dropped.
 //!
-//! The address is fixed in the program ([`url_for`], the month's file, the month before when it
-//! is not out yet), so no setting can point the download elsewhere. What comes back is data
+//! The addresses are fixed in the program, so no setting can point the download elsewhere: DB-IP's
+//! ([`url_for`]), and when that fails or does not answer with a list, our copy of the same file
+//! on GitHub ([`mirror_url_for`], D89; `.github/workflows/geoip-mirror.yml` puts it there each
+//! month). The month's file, the month before when it is not out yet. What comes back is data
 //! only: gzip at most [`MAX_BYTES`], inflating to at most [`MAX_INFLATED`], lines of
 //! `first,last,CC` with both addresses of one family, in order and not overlapping, and a
 //! two-letter code; an answer with more other lines than such ranges is refused whole, and the
@@ -50,7 +52,39 @@ const MAGIC: &[u8; 8] = b"RPGEOIP1";
 
 /// DB-IP's file of the month `ym` (`yyyymm`).
 pub fn url_for(ym: u32) -> String {
-    format!("https://download.db-ip.com/free/dbip-country-lite-{}-{:02}.csv.gz", ym / 100, ym % 100)
+    format!("https://download.db-ip.com/free/{}", file_name(ym))
+}
+
+/// The release of this repository that holds the mirror (D89).
+pub const MIRROR_TAG: &str = "geoip";
+
+/// Our copy of DB-IP's file of the month `ym`, a file of the release [`MIRROR_TAG`]: tried when
+/// DB-IP's own fails (D89).
+pub fn mirror_url_for(ym: u32) -> String {
+    format!("{}/releases/download/{MIRROR_TAG}/{}", env!("CARGO_PKG_REPOSITORY"), file_name(ym))
+}
+
+/// The file name of month `ym`'s list, on DB-IP's site and in the mirror alike.
+pub fn file_name(ym: u32) -> String {
+    format!("dbip-country-lite-{}-{:02}.csv.gz", ym / 100, ym % 100)
+}
+
+/// Where a list comes from, in the order tried.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    DbIp,
+    Mirror,
+}
+
+impl Source {
+    pub const ALL: [Source; 2] = [Source::DbIp, Source::Mirror];
+
+    pub fn url(self, ym: u32) -> String {
+        match self {
+            Source::DbIp => url_for(ym),
+            Source::Mirror => mirror_url_for(ym),
+        }
+    }
 }
 
 /// The month (`yyyymm`, UTC) of Unix time `unix`.
@@ -379,8 +413,8 @@ fn publish(table: Option<Arc<CountryTable>>) {
 
 // ---- the download and its schedule --------------------------------------------------------------
 
-/// Fetches DB-IP's list of month `ym` (blocking: call it on a worker thread).
-pub fn fetch(ym: u32, proxy: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
+/// Fetches month `ym`'s list from `source` (blocking: call it on a worker thread).
+pub fn fetch(source: Source, ym: u32, proxy: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
     let opts = FetchOptions {
         proxy,
         max_size: MAX_BYTES,
@@ -388,14 +422,14 @@ pub fn fetch(ym: u32, proxy: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
         no_downgrade: true,
         ..FetchOptions::default()
     };
-    match http_get(&url_for(ym), &opts) {
+    match http_get(&source.url(ym), &opts) {
         Ok(resp) => Ok(resp.body),
         Err(FetchError::Status(404, _)) => Err(Reject::NotFound),
         Err(e) => Err(Reject::Fetch(e.to_string())),
     }
 }
 
-type Fetcher = fn(u32, Option<FetchProxy>) -> Result<Vec<u8>, Reject>;
+type Fetcher = fn(Source, u32, Option<FetchProxy>) -> Result<Vec<u8>, Reject>;
 /// A finished fetch: the table, and whether the transfers were held when it failed.
 type Fetched = (Result<CountryTable, Reject>, bool);
 
@@ -407,18 +441,34 @@ fn fetch_latest(
     fetcher: Fetcher,
     proxy: Option<FetchProxy>,
 ) -> Result<CountryTable, Reject> {
-    let (body, month) = match fetcher(now_month, proxy.clone()) {
-        Ok(b) => (b, now_month),
+    match fetch_month(now_month, fetcher, proxy.clone()) {
         Err(Reject::NotFound) => {
             let before = month_before(now_month);
             if kept.is_some_and(|k| k >= before) {
                 return Err(Reject::NotFound);
             }
-            (fetcher(before, proxy)?, before)
+            fetch_month(before, fetcher, proxy)
         }
-        Err(e) => return Err(e),
-    };
-    parse_csv(&body, month)
+        other => other,
+    }
+}
+
+/// Month `ym`'s list from the first [`Source`] that answers with one (D89). [`Reject::NotFound`]
+/// when a source said the month is not there, so that the month before is tried; else the first
+/// source's error.
+fn fetch_month(ym: u32, fetcher: Fetcher, proxy: Option<FetchProxy>) -> Result<CountryTable, Reject> {
+    let mut not_found = false;
+    let mut first = None;
+    for source in Source::ALL {
+        match fetcher(source, ym, proxy.clone()).and_then(|body| parse_csv(&body, ym)) {
+            Ok(t) => return Ok(t),
+            Err(Reject::NotFound) => not_found = true,
+            Err(e) => {
+                first.get_or_insert(e);
+            }
+        }
+    }
+    Err(if not_found { Reject::NotFound } else { first.unwrap_or(Reject::NotFound) })
 }
 
 /// The database and its download schedule, for one program.
@@ -944,6 +994,10 @@ mod tests {
         assert_eq!(month_before(202_601), 202_512);
         assert_eq!(month_before(202_611), 202_610);
         assert_eq!(url_for(202_611), "https://download.db-ip.com/free/dbip-country-lite-2026-11.csv.gz");
+        assert_eq!(
+            mirror_url_for(202_611),
+            "https://github.com/Balls0fSteel/Rookparcel/releases/download/geoip/dbip-country-lite-2026-11.csv.gz"
+        );
     }
 
     #[test]
@@ -1014,6 +1068,47 @@ mod tests {
         assert_eq!(code(&t, "2a01:0:0:6::1"), Some("IT"));
     }
 
+    /// D89: DB-IP first; the mirror when DB-IP fails or answers with something else than a
+    /// list; "not out" from either moves on to the month before.
+    #[test]
+    fn the_mirror_stands_in_for_db_ip() {
+        fn blocked(s: Source, _: u32, _: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
+            match s {
+                Source::DbIp => Err(Reject::Fetch("HTTP 403 Forbidden".into())),
+                Source::Mirror => Ok(CSV.as_bytes().to_vec()),
+            }
+        }
+        fn challenge(s: Source, _: u32, _: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
+            match s {
+                Source::DbIp => Ok(b"<!DOCTYPE html><title>Just a moment</title>".to_vec()),
+                Source::Mirror => Ok(CSV.as_bytes().to_vec()),
+            }
+        }
+        fn db_ip_only(s: Source, _: u32, _: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
+            assert_eq!(s, Source::DbIp, "the mirror is not asked when DB-IP answers");
+            Ok(CSV.as_bytes().to_vec())
+        }
+        fn mirror_behind(s: Source, ym: u32, _: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
+            // DB-IP unreachable, the mirror without this month's file yet
+            match (s, ym) {
+                (Source::DbIp, _) => Err(Reject::Fetch("timed out".into())),
+                (Source::Mirror, 202_611) => Err(Reject::NotFound),
+                (Source::Mirror, _) => Ok(CSV.as_bytes().to_vec()),
+            }
+        }
+        fn both_down(s: Source, _: u32, _: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
+            Err(Reject::Fetch(format!("{s:?} down")))
+        }
+        for f in [blocked as Fetcher, challenge, db_ip_only] {
+            assert_eq!(fetch_latest(202_611, None, f, None).unwrap().month, 202_611);
+        }
+        assert_eq!(fetch_latest(202_611, None, mirror_behind, None).unwrap().month, 202_610);
+        assert_eq!(
+            fetch_latest(202_611, None, both_down, None).unwrap_err(),
+            Reject::Fetch("DbIp down".into())
+        );
+    }
+
     #[test]
     fn what_is_not_a_list_is_refused() {
         assert_eq!(parse_csv(b"<html><body>404 Not Found</body></html>\n", 1).unwrap_err(), Reject::NotAList);
@@ -1048,35 +1143,35 @@ mod tests {
         assert_eq!(CountryTable::from_bytes(&order), None, "starts out of order");
     }
 
-    fn csv_now(ym: u32, _: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
+    fn csv_now(_: Source, ym: u32, _: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
         assert_eq!(ym, 202_611);
         Ok(CSV.as_bytes().to_vec())
     }
 
-    fn csv_last_month(ym: u32, _: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
+    fn csv_last_month(_: Source, ym: u32, _: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
         if ym == 202_611 { Err(Reject::NotFound) } else { Ok(CSV.as_bytes().to_vec()) }
     }
 
     static FETCHES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     use std::sync::atomic::Ordering;
 
-    fn december_not_out(ym: u32, _: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
+    fn december_not_out(_: Source, ym: u32, _: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
         assert_eq!(ym, 202_612, "November's is kept");
         FETCHES.fetch_add(1, Ordering::SeqCst);
         Err(Reject::NotFound)
     }
 
-    fn slow_csv_now(ym: u32, p: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
+    fn slow_csv_now(_: Source, ym: u32, p: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
         FETCHES.fetch_add(1, Ordering::SeqCst);
         std::thread::sleep(Duration::from_millis(200));
-        csv_now(ym, p)
+        csv_now(Source::DbIp, ym, p)
     }
 
-    fn html(_: u32, _: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
+    fn html(_: Source, _: u32, _: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
         Ok(b"<!DOCTYPE html><html>maintenance</html>".to_vec())
     }
 
-    fn never(_: u32, _: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
+    fn never(_: Source, _: u32, _: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
         panic!("fetched");
     }
 
@@ -1136,7 +1231,7 @@ mod tests {
         g.now = dec_2026;
         g.fetcher = december_not_out;
         assert!(run(&mut g).is_empty());
-        assert_eq!(FETCHES.load(Ordering::SeqCst), 1, "December's only");
+        assert_eq!(FETCHES.load(Ordering::SeqCst), 2, "December's only, from DB-IP and the mirror");
         assert!(g.next.is_some_and(|t| t > Instant::now() + REFRESH / 2), "tried again tomorrow");
         assert_eq!(g.error(), None);
         assert_eq!(lookup(ip("5.6.7.8")).map(Country::code), Some("DE"));
