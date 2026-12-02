@@ -8,4 +8,5 @@
 contrib/** text eol=lf
 tools/closing-test/** text eol=lf
 tools/mac-vm/** text eol=lf
+tools/flathub-shots/** text eol=lf
 tools/bench/cloud/*.sh text eol=lf
