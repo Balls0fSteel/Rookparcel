@@ -1,0 +1,86 @@
+name: GeoIP mirror
+
+# D89: a copy of DB-IP's free "IP to Country Lite" list (CC BY 4.0) as files of this repository's
+# release `geoip`, which the programs fetch when DB-IP's own address fails or does not answer with
+# a list (`frontend::geoip::mirror_url_for`). Each day it looks for this month's and last month's
+# file there; one that is missing is downloaded from DB-IP, read whole by the programs' own reader
+# (`crates/frontend/examples/geoip_check.rs`) and uploaded unchanged. The three newest months stay.
+# A day with nothing missing ends after one API call. The release is a pre-release whose tag is not
+# a version, so the website, the update check and "Latest" all pass it by; and a release made with
+# the workflow's own token starts no other workflow.
+on:
+  schedule:
+    - cron: "23 4 * * *" # daily, 04:23 UTC; DB-IP publishes a month's file on or near its first day
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: geoip-mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    if: github.repository == 'Balls0fSteel/Rookparcel'
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: geoip
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: The release, and the months it lacks
+        id: need
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "Country list mirror (DB-IP)" \
+              --notes-file .github/geoip-mirror.md --prerelease --latest=false --target "$GITHUB_SHA"
+          fi
+          have=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          this=$(date -u +%Y-%m)
+          last=$(date -u -d "$(date -u +%Y-%m-01) -1 month" +%Y-%m)
+          months=""
+          for m in "$this" "$last"; do
+            grep -qxF "dbip-country-lite-$m.csv.gz" <<<"$have" || months="$months $m"
+          done
+          echo "missing:${months:- none}"
+          echo "months=${months# }" >> "$GITHUB_OUTPUT"
+
+      - name: Download from DB-IP
+        id: dl
+        if: steps.need.outputs.months != ''
+        run: |
+          set -euo pipefail
+          mkdir -p dl
+          for m in ${{ steps.need.outputs.months }}; do
+            f="dbip-country-lite-$m.csv.gz"
+            if curl -fsSL --retry 3 --max-time 300 -o "dl/$f" "https://download.db-ip.com/free/$f"; then
+              echo "$f: $(stat -c %s "dl/$f") bytes"
+            else
+              rm -f "dl/$f"
+              echo "::notice::$f is not on DB-IP's site (yet)"
+            fi
+          done
+          if compgen -G "dl/*.csv.gz" >/dev/null; then echo "files=yes" >> "$GITHUB_OUTPUT"; fi
+
+      - if: steps.dl.outputs.files == 'yes'
+        uses: dtolnay/rust-toolchain@stable
+      - if: steps.dl.outputs.files == 'yes'
+        uses: Swatinem/rust-cache@v2
+      # the engine links the system OpenSSL on Linux (PLAN.md D9)
+      - if: steps.dl.outputs.files == 'yes'
+        run: sudo apt-get update && sudo apt-get install -y libssl-dev
+
+      - name: Read each file as the programs will
+        if: steps.dl.outputs.files == 'yes'
+        run: cargo run --release -p rookparcel-frontend --example geoip_check -- dl/*.csv.gz
+
+      - name: Upload, and keep the three newest months
+        if: steps.dl.outputs.files == 'yes'
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" dl/*.csv.gz
+          gh release view "$TAG" --json assets --jq '.assets[].name' | grep '^dbip-country-lite-' | sort |
+            head -n -3 | while read -r old; do gh release delete-asset "$TAG" "$old" --yes; done

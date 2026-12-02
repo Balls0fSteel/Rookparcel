@@ -1458,6 +1458,12 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   box (`GeoIp` has no `status()` yet); "Resolve Countries" has no status-bar help on Win32; a log
   line when the kept copy is loaded at start; memory while on (the table is ~5 MB).
 
+- **GeoIP mirror (D89, 2026-12-02_065958_1796191198):** after the push, run the "GeoIP mirror" workflow by hand and
+  check that the `geoip` release is a pre-release, not "Latest", with two files; that the Pages
+  run and the update check ignore it; and that a program with db-ip.com blocked (a hosts entry)
+  gets its flags from the mirror. Open: whether GitHub's runners are ever refused by DB-IP (the
+  run then leaves a notice and the month waits for the next day).
+
 ## Check progress kept (D83, issue #5; built 2026-11-30, 1.2.84)
 
 - **Built:** a full check (also behind resume data that did not match) keeps a checkpoint; a stop,

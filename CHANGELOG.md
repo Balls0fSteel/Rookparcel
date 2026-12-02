@@ -4,6 +4,12 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-02_065958_1796191198: 1.2.95, a GitHub mirror of the country list as a fallback (D89)
+
+- **The owner asked** for the country data to be mirrored ("i swear it won't work for some by default ... do it as a fallback"). The flags were never at risk (embedded in each binary); DB-IP's download was the one outside dependency.
+- **Built (D89):** `.github/workflows/geoip-mirror.yml`, daily: this month's and last month's file missing from the release `geoip` (pre-release, tag not a version) is downloaded from DB-IP, read whole by `crates/frontend/examples/geoip_check.rs` (the programs' `parse_csv`, at least 100,000 ranges, DB-IP's file name) and uploaded unchanged; the three newest months stay. `geoip::fetch_month` tries `Source::DbIp`, then `Source::Mirror` when DB-IP fails or answers with no list; "not found" from either moves to the month before. Help text and THIRD-PARTY-NOTICES name the mirror; the release notes carry DB-IP's attribution.
+- **Checked:** the checker on DB-IP's real 2026-12 and 2026-11 files (711,085 and 732,642 ranges, about 4.5 MB each) and refusing a renamed and a truncated one; a test of the source order; the updater already downloads GitHub release files through the same `http_get` (redirects to GitHub's file host). Not run yet: the workflow itself (it needs the push and a manual first run).
+
 ## 2026-12-02_054308_1796186588: 1.2.94, the release review of 1.2.82-1.2.93 and its fixes
 
 - **The owner asked** for a check of the new code before the release ("We have to make sure the release is solid"), then to note the findings and fix them all. Five parallel reviewers each read one area of `v1.2.81..35714c1d`; every finding was checked against the source. The list: BACKLOG "Release review 1.2.93".
