@@ -396,7 +396,22 @@ documentation. **Flathub asks that exception requests are not written with an LL
 that exceptions which open the sandbox, `home` among them, are not granted when there are signs
 of LLM use in the software or in the request.** So the reasons and the pull request must be the
 owner's own words, and the owner should weigh that policy against how this project is made
-before asking for `home` at all (the alternative is below). The facts a reason can draw on:
+before asking for `home` at all (the alternative is below).
+
+**Flathub's Generative AI policy (read 2026-12-02_093638_1796200598,
+[requirements](https://docs.flathub.org/docs/for-app-authors/requirements)) goes further and
+blocks an agent-prepared submission:** the submitter must disclose AI-generated code,
+documentation and packaging in the app, naming the parts and their extent; disclosed material is
+judged at the reviewers' discretion and may be rejected without review; the Flathub manifest
+must contain no AI-generated or AI-assisted content, disclosed or not; and AI tools must not
+open, write or reply in the submission pull request (the linter page adds that an exception can
+be denied for good if an LLM touched the exceptions PR). Undisclosed AI material can bring a
+ban. For this project that means: the manifest in `packaging/flatpak/` (written with agents)
+cannot be the submitted one, so the owner would write Flathub's manifest by hand; the disclosure
+would cover most of the code; and an agent may not write the PR, its replies or the exception
+reasons. Agents can still keep the bundle on GitHub Releases building, and could take the GTK
+screenshots (captures of the program). Whether to submit under these terms is the owner's
+decision. The facts a reason can draw on:
 
 - *Home.* The engine writes each torrent's files into whatever folder the user chose for it
   (Preferences > Directories, the Add dialog's Save In, a label's folder), keeps writing there
