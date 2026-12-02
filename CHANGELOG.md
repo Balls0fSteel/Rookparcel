@@ -4,6 +4,13 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-02_073759_1796193479: 1.2.96, the release's security review and its two fixes
+
+- **The owner asked** to plan the release and carry it out. RELEASING.md and the per-release security review first: a fresh reviewer read `v1.2.81..HEAD` (crates and the mirror workflow) for what an attacker controls; SECURITY-REVIEW.md "Release 1.2.96" has the findings and what was judged fine. No critical or high.
+- **Medium, fixed:** `geoip-mirror.yml` gave `GH_TOKEN` with `contents: write` to the whole job, the cargo build of the checker (every dependency's build script) included, and checkout kept the token in `.git/config`. Now two jobs: `fetch` (read-only token, `persist-credentials: false`) downloads, builds and checks, and hands the files over as an artifact; `publish` has the write token and runs only `gh`.
+- **Low, fixed:** with the 4 MiB uTP window (D85) each accepted socket could hold 4 MiB of out-of-order data before any BitTorrent handshake (about 400 sockets at the default limit: 1.6 GB). A socket now starts at libtorrent's 1 MiB and grows to 4 MiB once the application has read 1 MiB from it in order. `-RP1015-` was never published, so the peer ID stays.
+- **Release texts:** `docs/releases/1.2.96.md` sums up 1.2.82-1.2.96 for users of 1.2.81 (none of them was published); README and the wiki name 1.2.96.
+
 ## 2026-12-02_065958_1796191198: 1.2.95, a GitHub mirror of the country list as a fallback (D89)
 
 - **The owner asked** for the country data to be mirrored ("i swear it won't work for some by default ... do it as a fallback"). The flags were never at risk (embedded in each binary); DB-IP's download was the one outside dependency.
