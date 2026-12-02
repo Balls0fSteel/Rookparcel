@@ -115,6 +115,8 @@ A torrent fájljai a mappáikban, ahogy az [Új torrent hozzáadása ablak](Torr
 
 A mappasor összeadja a fájljainak **Méret** és **Kész** értékét; részoszlopai nincsenek.
 
+Egy oszlop fejlécét oldalra húzva az oszlop áthelyezhető, az ablakokban és a webes felületen is. A Rookparcel megjegyzi a sorrendet (a webes felület böngészőnként), a **Darabok** oszlopét is, amíg a darabsávok látszanak. *Új az 1.2.98-ban.*
+
 ### A fájllista rendezése
 
 *Új az 1.2.65-ben a Windows-ablakban; a GTK-ablakban és a macOS-alkalmazásban új az 1.2.67-ben.*

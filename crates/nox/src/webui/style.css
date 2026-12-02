@@ -307,6 +307,18 @@ body.drag-size { cursor: col-resize; user-select: none; }
   cursor: default;
 }
 .dt th:hover { background: var(--bg2); }
+/* Files: where a dragged header lands (::after is the sort mark) */
+.dt th.drop-before::before, .dt th.drop-after::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--accent);
+}
+.dt th.drop-before::before { inset-inline-start: 0; }
+.dt th.drop-after::before { inset-inline-end: 0; }
+.dt th.dragging { opacity: 0.4; }
 .dt th.r, .dt td.r { text-align: end; font-variant-numeric: tabular-nums; }
 .dt th.r { padding-inline-end: 14px; position: sticky; }
 .dt th.sort { position: sticky; }
@@ -332,10 +344,16 @@ body.drag-size { cursor: col-resize; user-select: none; }
 .gen .pbar i { display: block; height: 100%; width: 0; background: var(--bar-dl); }
 .gen .pbar.avail i { background: var(--bar-seed); }
 .gen h4 { margin: 10px 0 2px; font-size: 12px; font-weight: 600; border-bottom: 1px solid var(--line); }
-.gen .pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
-.gen .pair { display: grid; grid-template-columns: 105px minmax(0, 1fr); line-height: 18px; }
-.gen .pair b { font-weight: 600; white-space: nowrap; }
-.gen .pair span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* two label/value columns; a label column grows to its longest label ("Your address as
+   trackers see it:"), so the values under it stay in line */
+.gen .pairs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(105px, max-content) minmax(0, 1fr));
+  line-height: 18px;
+}
+.gen .pair { display: contents; }
+.gen .pair b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-inline-end: 6px; }
+.gen .pair span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-inline-end: 16px; }
 
 /* Files: the filter box at the top right, always in sight; the list scrolls under it (D50) */
 .files-tab { position: absolute; inset: 0; display: flex; flex-direction: column; outline: none; }
@@ -950,8 +968,7 @@ div.pg { border: 0; padding: 0 8px; }
 
   #statusbar { font-size: 12px; }
   #st-dht { display: none; }
-  .gen .pairs { grid-template-columns: minmax(0, 1fr); }
-  .gen .pair { grid-template-columns: 135px minmax(0, 1fr); }
+  .gen .pairs { grid-template-columns: minmax(135px, max-content) minmax(0, 1fr); }
   /* the Files bar: the box takes the room left, finger-sized with the Tree view toggle */
   .files-bar { padding: 4px 8px; }
   .files-bar input { flex: 1 1 auto; width: auto; min-width: 6em; max-width: none; min-height: 34px; }

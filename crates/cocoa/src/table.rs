@@ -214,6 +214,8 @@ pub struct Ivars {
     restoring: Cell<bool>,
     /// Set while [`RPTableSource::set_sort`] sets the sort descriptors: not a header click.
     sorting: Cell<bool>,
+    /// Set while [`RPTableSource::set_column_order`] moves the columns: not the user's drag.
+    ordering: Cell<bool>,
     /// A tree's items: one `NSNumber` per id, so AppKit sees the same object each time.
     items: RefCell<HashMap<u64, Retained<NSNumber>>>,
     /// A tree's children as last counted, by parent (`None`: the top). `numberOfChildrenOfItem:`
@@ -391,6 +393,18 @@ define_class!(
             self.selection_did_change();
         }
 
+        /// An outline tells its delegate of a dragged or resized column under these names,
+        /// not the table view's.
+        #[unsafe(method(outlineViewColumnDidMove:))]
+        fn outline_column_moved(&self, _n: &NSNotification) {
+            self.layout_changed();
+        }
+
+        #[unsafe(method(outlineViewColumnDidResize:))]
+        fn outline_column_resized(&self, _n: &NSNotification) {
+            self.layout_changed();
+        }
+
         /// Type-select in the outline, by item.
         #[unsafe(method_id(outlineView:typeSelectStringForTableColumn:item:))]
         fn type_select_item(
@@ -438,6 +452,7 @@ impl RPTableSource {
             selected: RefCell::new(Vec::new()),
             restoring: Cell::new(false),
             sorting: Cell::new(false),
+            ordering: Cell::new(false),
             items: RefCell::new(HashMap::new()),
             counted: RefCell::new(HashMap::new()),
         });
@@ -603,7 +618,25 @@ impl RPTableSource {
         self.ivars().sorting.set(false);
     }
 
+    /// Puts the columns in display `order` (spec indexes, left to right), without telling the
+    /// layout hook: the order comes from the preferences.
+    pub fn set_column_order(&self, order: &[usize]) {
+        let Some(tv) = self.table() else { return };
+        let columns = self.ivars().columns.borrow().clone();
+        self.ivars().ordering.set(true);
+        for (pos, c) in order.iter().filter_map(|&i| columns.get(i)).enumerate() {
+            let now = tv.tableColumns().iter().position(|t| std::ptr::eq(&*t, &**c));
+            if let Some(now) = now.filter(|&now| now != pos) {
+                tv.moveColumn_toColumn(now as isize, pos as isize);
+            }
+        }
+        self.ivars().ordering.set(false);
+    }
+
     fn layout_changed(&self) {
+        if self.ivars().ordering.get() {
+            return;
+        }
         let Some(f) = &self.ivars().hooks.layout else { return };
         let Some(tv) = self.table() else { return };
         let columns = tv.tableColumns();
@@ -958,6 +991,8 @@ pub fn tree_table(
         // SAFETY: the column is the outline's own, kept by the source.
         unsafe { ov.setOutlineTableColumn(Some(c)) };
     }
+    // the columns can be dragged into another order; the triangles stay with the first column
+    ov.setAllowsColumnReordering(true);
     ov.setStyle(NSTableViewStyle::FullWidth);
     ov.setAllowsMultipleSelection(true);
     ov.setUsesAlternatingRowBackgroundColors(true);

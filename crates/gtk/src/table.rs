@@ -166,6 +166,9 @@ pub struct Table {
     extras: Extras,
     /// The drawn column, which has no text to sort by.
     drawn: Option<usize>,
+    /// The columns by index (the order of the `columns` given), wherever they are shown: a
+    /// reorderable table's ([`Table::set_reorderable`]) can be dragged elsewhere.
+    cols: Rc<Vec<gtk::ColumnViewColumn>>,
 }
 
 impl Table {
@@ -222,6 +225,7 @@ impl Table {
         let bound: Rc<RefCell<Vec<Bound>>> = Rc::default();
         let drawn_column = drawn.as_ref().map(|(c, _)| *c);
         let last = columns.len().saturating_sub(1);
+        let mut cols = Vec::with_capacity(columns.len());
         for (column, &(title, width, right)) in columns.iter().enumerate() {
             let paint = drawn.as_ref().filter(|(c, _)| *c == column).map(|(_, p)| p.clone());
             let iconed = extras.icon.as_ref().is_some_and(|(c, _)| *c == column);
@@ -322,29 +326,49 @@ impl Table {
             // the last column takes the rest of the width
             col.set_expand(column == last);
             view.append_column(&col);
+            cols.push(col);
         }
-        Table { view, model, selection, bound, text, extras, drawn: drawn_column }
+        Table { view, model, selection, bound, text, extras, drawn: drawn_column, cols: Rc::new(cols) }
+    }
+
+    /// Lets the headers be dragged into another order, starting from `order` (column indexes,
+    /// left to right: [`rookparcel_frontend::detail::column_order`]). `changed` gets the new
+    /// order after each drag. The cells, the sort and the shown columns go by index, so they
+    /// follow their columns.
+    pub fn set_reorderable(&self, order: &[usize], changed: impl Fn(Vec<usize>) + 'static) {
+        for (pos, col) in order.iter().filter_map(|&c| self.cols.get(c)).enumerate() {
+            // an existing column moves
+            self.view.insert_column(pos as u32, col);
+        }
+        fit_last(&self.view);
+        self.view.set_reorderable(true);
+        let (view, cols) = (self.view.downgrade(), self.cols.clone());
+        self.view.columns().connect_items_changed(move |columns, _, _, _| {
+            // a drag takes the column out and puts it back: report once it is back
+            if columns.n_items() as usize != cols.len() {
+                return;
+            }
+            let Some(view) = view.upgrade() else { return };
+            fit_last(&view);
+            let order = (0..columns.n_items())
+                .filter_map(|i| {
+                    let item = columns.item(i)?;
+                    cols.iter().position(|c| c.upcast_ref::<glib::Object>() == &item)
+                })
+                .collect();
+            changed(order);
+        });
     }
 
     /// Shows or hides column `column`; the last column shown takes the rest of the width. A
     /// hidden column's cells are not drawn.
     pub fn set_column_visible(&self, column: usize, visible: bool) {
-        let columns = self.view.columns();
-        let col = |i: u32| columns.item(i).and_downcast::<gtk::ColumnViewColumn>();
-        if let Some(c) = col(column as u32) {
+        if let Some(c) = self.cols.get(column) {
             if c.is_visible() != visible {
                 c.set_visible(visible);
             }
         }
-        let last = (0..columns.n_items()).rev().find(|&i| col(i).is_some_and(|c| c.is_visible()));
-        for i in 0..columns.n_items() {
-            if let Some(c) = col(i) {
-                let expand = Some(i) == last;
-                if c.expands() != expand {
-                    c.set_expand(expand);
-                }
-            }
-        }
+        fit_last(&self.view);
     }
 
     /// Sets the row count and redraws the cells on screen.
@@ -438,27 +462,23 @@ impl Table {
     /// ([`Table::sort`]) whenever it changed: a click, or [`Table::show_sort`]. A drawn column
     /// gets no sorter: it has no text to sort by.
     pub fn set_sortable(&self, changed: impl Fn(Option<(usize, bool)>) + 'static) {
-        let columns = self.view.columns();
-        for i in 0..columns.n_items() {
-            if self.drawn == Some(i as usize) {
-                continue;
-            }
-            if let Some(col) = columns.item(i).and_downcast::<gtk::ColumnViewColumn>() {
+        for (i, col) in self.cols.iter().enumerate() {
+            if self.drawn != Some(i) {
                 col.set_sorter(Some(&gtk::CustomSorter::new(|_, _| gtk::Ordering::Equal)));
             }
         }
         let Some(sorter) = self.view.sorter() else { return };
-        let view = self.view.downgrade();
+        let (view, cols) = (self.view.downgrade(), Rc::downgrade(&self.cols));
         sorter.connect_changed(move |_, _| {
-            if let Some(view) = view.upgrade() {
-                changed(header_sort(&view));
+            if let (Some(view), Some(cols)) = (view.upgrade(), cols.upgrade()) {
+                changed(header_sort(&view, &cols));
             }
         });
     }
 
     /// The column whose header shows the sort arrow, and whether it points down.
     pub fn sort(&self) -> Option<(usize, bool)> {
-        header_sort(&self.view)
+        header_sort(&self.view, &self.cols)
     }
 
     /// Shows `sort`'s arrow on its column's header, or none (`None`).
@@ -466,8 +486,7 @@ impl Table {
         if self.sort() == sort {
             return;
         }
-        let col = sort
-            .and_then(|(c, _)| self.view.columns().item(c as u32).and_downcast::<gtk::ColumnViewColumn>());
+        let col = sort.and_then(|(c, _)| self.cols.get(c).cloned());
         let order =
             if sort.is_some_and(|s| s.1) { gtk::SortType::Descending } else { gtk::SortType::Ascending };
         self.view.sort_by_column(col.as_ref(), order);
@@ -482,14 +501,28 @@ impl Table {
     }
 }
 
-/// The column (its index) whose header shows `view`'s sort, and whether it is descending.
-fn header_sort(view: &gtk::ColumnView) -> Option<(usize, bool)> {
+/// The column (its index in `cols`) whose header shows `view`'s sort, and whether it is
+/// descending.
+fn header_sort(view: &gtk::ColumnView, cols: &[gtk::ColumnViewColumn]) -> Option<(usize, bool)> {
     let sorter = view.sorter().and_downcast::<gtk::ColumnViewSorter>()?;
     let col = sorter.primary_sort_column()?;
+    let index = cols.iter().position(|c| *c == col)?;
+    Some((index, sorter.primary_sort_order() == gtk::SortType::Descending))
+}
+
+/// The last column shown, left to right, takes the rest of the width; the others keep theirs.
+fn fit_last(view: &gtk::ColumnView) {
     let columns = view.columns();
-    let col: &glib::Object = col.upcast_ref();
-    let index = (0..columns.n_items()).find(|&i| columns.item(i).as_ref() == Some(col))?;
-    Some((index as usize, sorter.primary_sort_order() == gtk::SortType::Descending))
+    let col = |i: u32| columns.item(i).and_downcast::<gtk::ColumnViewColumn>();
+    let last = (0..columns.n_items()).rev().find(|&i| col(i).is_some_and(|c| c.is_visible()));
+    for i in 0..columns.n_items() {
+        if let Some(c) = col(i) {
+            let expand = Some(i) == last;
+            if c.expands() != expand {
+                c.set_expand(expand);
+            }
+        }
+    }
 }
 
 /// Marks the row holding `item`'s cell `pa-alt` when it is an odd one, for the alternate row

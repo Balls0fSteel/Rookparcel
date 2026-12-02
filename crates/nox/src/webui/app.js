@@ -2084,26 +2084,48 @@
     const barCol = hasBarCol && filesBars ? barAt : -1;
     let have = null; // our pieces for the bars, from the last message that carried them
     const keyOf = tab === "files" ? (r) => String(r.i) : (r) => r.c[0];
+    // Files: the columns in the order they were dragged into (`pa.filesOrder`: indexes of all
+    // the columns, as frontend::detail::FILES_ORDER_KEY keeps them); cells and sorting go by
+    // the column's index, whatever its place
+    const colIndex = cols.map((c) => allCols.indexOf(c));
+    let ord =
+      tab === "files"
+        ? columnOrder(store.get("pa.filesOrder", null), allCols.length)
+            .map((a) => colIndex.indexOf(a))
+            .filter((j) => j >= 0)
+        : cols.map((_, j) => j);
     const el = document.createElement("table");
     el.className = "dt";
     const colgroup = document.createElement("colgroup");
     const thead = document.createElement("thead");
     const hr = document.createElement("tr");
+    const colEls = [];
+    const thEls = [];
     cols.forEach((c, i) => {
       const col = document.createElement("col");
       col.style.width = c.width + "px";
-      colgroup.appendChild(col);
+      colEls.push(col);
       const th = document.createElement("th");
       th.textContent = c.title;
       th.title = c.title;
       if (c.right) th.className = "r";
       th.dataset.i = i;
-      hr.appendChild(th);
+      thEls.push(th);
     });
     thead.appendChild(hr);
     const tbody = document.createElement("tbody");
     el.append(colgroup, thead, tbody);
     const byKey = new Map();
+    // the header and every row's cells in display order; a row keeps its cells by column
+    // index in `_cells`
+    const placeColumns = () => {
+      for (const j of ord) {
+        colgroup.appendChild(colEls[j]);
+        hr.appendChild(thEls[j]);
+      }
+      for (const tr of byKey.values()) for (const j of ord) tr.appendChild(tr._cells[j]);
+    };
+    placeColumns();
     let rows = [];
     // Files: the table under a bar with the filter box and "12 of 3,400 files" (D50)
     const files = tab === "files";
@@ -2376,6 +2398,7 @@
         if (!tr) {
           tr = document.createElement("tr");
           tr.dataset.key = key;
+          tr._cells = [];
           cols.forEach((c, j) => {
             const td = document.createElement("td");
             if (c.right) td.className = "r";
@@ -2392,14 +2415,15 @@
               fl.hidden = true;
               td.append(fl, document.createElement("span"));
             }
-            tr.appendChild(td);
+            tr._cells.push(td);
           });
+          for (const j of ord) tr.appendChild(tr._cells[j]);
           byKey.set(key, tr);
         }
         tr._name = treeMode ? r.name : r.c[0] || "";
         if (treeMode) tr.classList.toggle("dir", r.dir);
         r.c.forEach((text, j) => {
-          const td = tr.children[j];
+          const td = tr._cells[j];
           if (j === 0 && treeMode && td) {
             // the name under its folder's toggle, indented by depth; the path as the tip
             setTextIf(td.firstChild, r.dir ? (treeShown || r.expanded ? "▾" : "▸") : "");
@@ -2444,8 +2468,8 @@
           }
         });
         // a file's pieces after its cells (they are not one of them); a folder draws none
-        if (barCol >= 0 && tr.children[barCol]) {
-          drawFileBar(tr.children[barCol], treeMode ? (r.dir ? null : r.row) : r, have, cols[barCol].width);
+        if (barCol >= 0 && tr._cells[barCol]) {
+          drawFileBar(tr._cells[barCol], treeMode ? (r.dir ? null : r.row) : r, have, cols[barCol].width);
         }
         if (!treeMode) {
           const path = (r.c[0] || "").toLowerCase();
@@ -2471,7 +2495,75 @@
         }
       }
     };
+    // Files: a header dragged past a few pixels moves its column, as the torrent list's do
+    let dragged = false;
+    if (files) {
+      thead.addEventListener("pointerdown", (ev) => {
+        dragged = false;
+        if (ev.button !== 0) return;
+        const th = ev.target.closest("th");
+        if (!th) return;
+        const from = Number(th.dataset.i);
+        const x0 = ev.clientX;
+        let ghost = null;
+        let target = null;
+        let after = false;
+        const move = (e) => {
+          if (!ghost) {
+            if (Math.abs(e.clientX - x0) < 5) return;
+            thead.setPointerCapture(ev.pointerId);
+            document.body.classList.add("drag-col");
+            th.classList.add("dragging");
+            ghost = document.createElement("div");
+            ghost.id = "ghost";
+            ghost.textContent = th.textContent;
+            document.body.appendChild(ghost);
+          }
+          ghost.style.left = e.clientX + 8 + "px";
+          ghost.style.top = e.clientY - 10 + "px";
+          if (target) target.classList.remove("drop-before", "drop-after");
+          target = null;
+          for (const h of hr.children) {
+            const r = h.getBoundingClientRect();
+            if (e.clientX >= r.left && e.clientX < r.right) {
+              target = h;
+              const right = e.clientX > (r.left + r.right) / 2;
+              after = RTL ? !right : right;
+              h.classList.add(after ? "drop-after" : "drop-before");
+              break;
+            }
+          }
+        };
+        const up = () => {
+          thead.removeEventListener("pointermove", move);
+          thead.removeEventListener("pointerup", up);
+          thead.removeEventListener("pointercancel", up);
+          if (!ghost) return;
+          dragged = true; // the click that follows sorts nothing
+          document.body.classList.remove("drag-col");
+          th.classList.remove("dragging");
+          ghost.remove();
+          if (!target) return;
+          target.classList.remove("drop-before", "drop-after");
+          const to = Number(target.dataset.i);
+          if (to === from) return;
+          const next = ord.filter((j) => j !== from);
+          next.splice(next.indexOf(to) + (after ? 1 : 0), 0, from);
+          ord = next;
+          placeColumns();
+          const shown = ord.map((j) => colIndex[j]);
+          store.set("pa.filesOrder", columnOrderPref(shown, store.get("pa.filesOrder", null)));
+        };
+        thead.addEventListener("pointermove", move);
+        thead.addEventListener("pointerup", up);
+        thead.addEventListener("pointercancel", up);
+      });
+    }
     thead.addEventListener("click", (ev) => {
+      if (dragged) {
+        dragged = false;
+        return;
+      }
       const th = ev.target.closest("th");
       if (!th) return;
       const i = Number(th.dataset.i);
@@ -2576,6 +2668,37 @@
 
   /// The detail tables' order of two rows by column `si`: numbers by value (blanks first), text
   /// naturally, ties by the first column.
+  /// frontend::detail::column_order: a saved display order of `n` columns (their indexes,
+  /// each once, below `n`), then the columns it does not name in index order.
+  function columnOrder(saved, n) {
+    const out = [];
+    for (const c of Array.isArray(saved) ? saved : []) {
+      if (Number.isInteger(c) && c >= 0 && c < n && !out.includes(c)) out.push(c);
+    }
+    for (let c = 0; c < n; c++) if (!out.includes(c)) out.push(c);
+    return out;
+  }
+  /// frontend::detail::column_order_pref: the order `shown`, with a saved column not shown
+  /// now (the piece bars' while off) kept after the column it followed; null for the table's
+  /// own order.
+  function columnOrderPref(shown, saved) {
+    const old = (Array.isArray(saved) ? saved : []).filter((c) => Number.isInteger(c));
+    const out = shown.slice();
+    old.forEach((c, pos) => {
+      if (out.includes(c)) return;
+      let at = 0;
+      for (let p = pos - 1; p >= 0; p--) {
+        const i = out.indexOf(old[p]);
+        if (i >= 0) {
+          at = i + 1;
+          break;
+        }
+      }
+      out.splice(at, 0, c);
+    });
+    return out.every((c, i) => c === i) ? null : out;
+  }
+
   function cmpCells(a, b, si) {
     const ka = a.k && a.k[si];
     const kb = b.k && b.k[si];

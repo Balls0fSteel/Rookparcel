@@ -115,6 +115,8 @@ Les fichiers du torrent dans leurs dossiers, comme les montre la [fenêtre Ajout
 
 Une ligne de dossier additionne la **Taille** et le **Fait** de ses fichiers ; elle n'a pas de colonnes de pièces.
 
+Faites glisser un en-tête de colonne sur le côté pour déplacer sa colonne, dans les fenêtres et dans l'interface Web. Rookparcel retient l'ordre (l'interface Web dans chaque navigateur), y compris celui de la colonne **Pièces** quand les barres de pièces sont affichées. *Nouveau dans la 1.2.98.*
+
 ### Trier la liste des fichiers
 
 *Nouveau dans la 1.2.65 dans la fenêtre Windows ; dans la fenêtre GTK et l'application macOS, nouveau dans la 1.2.67.*

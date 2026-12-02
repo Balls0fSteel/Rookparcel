@@ -1407,7 +1407,8 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
             item.iImage = tab_icon(page) as i32;
             send(tabs, TCM_INSERTITEMW, i, &item as *const _ as LPARAM);
             pages[i] = if page.is_list() {
-                controls::create_report(hwnd, IDC_PAGE + i, false)
+                // the Files tab's headers can be dragged into another order
+                controls::create_report(hwnd, IDC_PAGE + i, page == Page::Files)
             } else {
                 let p = child(
                     hwnd,
@@ -1627,6 +1628,7 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
                 controls::set_columns(pages[page.index()], &cols);
             }
         }
+        apply_files_order();
         // the columns are new, so the stored sorts' arrows go on them now
         for page in SORTED_PAGES {
             if let Some(sort) = with_app(|a| a.detail.sort_of(page)) {
@@ -3099,6 +3101,8 @@ fn set_piece_bars(on: bool) {
     if !changed {
         return;
     }
+    // the order the columns were dragged into, the bars' place kept while they are off
+    with_app(save_files_order);
     unsafe {
         // the bar column is the last: the others keep the widths they were dragged to
         let mut kept = vec![0; page_columns(Page::Files, !on).len()];
@@ -3113,12 +3117,38 @@ fn set_piece_bars(on: bool) {
             })
             .collect();
         controls::set_columns(lv, &cols);
+        apply_files_order();
         controls::set_sort_arrow(lv, cols.len(), sort.map(|s| s.0), sort.is_some_and(|s| s.1));
         if on {
             request_detail();
         }
         update_detail_lists();
         InvalidateRect(lv, null(), 1);
+    }
+}
+
+/// Puts the Files tab's columns in the order they were dragged into (`ui.files_order`).
+fn apply_files_order() {
+    let Some((lv, order)) = with_app(|a| {
+        let n = page_columns(Page::Files, a.detail.piece_bars()).len();
+        (a.pages[Page::Files.index()], detail::column_order(a.prefs.get(detail::FILES_ORDER_KEY), n))
+    }) else {
+        return;
+    };
+    unsafe { controls::set_column_order(lv, &order) };
+}
+
+/// Keeps the order the Files tab's columns were dragged into (`ui.files_order`); a column not
+/// shown now (the piece bars') keeps its place in it.
+fn save_files_order(a: &mut App) {
+    let lv = a.pages[Page::Files.index()];
+    // the columns the list has (Show Piece Bars changes the model before the list)
+    let n = unsafe { send(controls::header(lv), windows_sys::Win32::UI::Controls::HDM_GETITEMCOUNT, 0, 0) }
+        .max(0) as usize;
+    let shown: Vec<usize> = unsafe { controls::column_layout(lv, n) }.into_iter().map(|(c, _)| c).collect();
+    match detail::column_order_pref(&shown, a.prefs.get(detail::FILES_ORDER_KEY)) {
+        Some(v) => a.prefs.set(detail::FILES_ORDER_KEY, v),
+        None => a.prefs.remove(detail::FILES_ORDER_KEY),
     }
 }
 
@@ -4276,6 +4306,7 @@ unsafe fn close_session(hwnd: HWND, end_session: bool) {
         KillTimer(hwnd, TIMER_REFRESH);
         with_app(|a| {
             sync_columns(a);
+            save_files_order(a);
             save_placement(a);
             let cols = a.columns.clone();
             a.prefs.set_columns(&cols);
@@ -7307,10 +7338,15 @@ mod search_tests {
             let mut prefs = Prefs::default();
             prefs.set_bool("ui.show_add_dialog", false);
             prefs.set("dir.download", std::env::temp_dir().to_string_lossy());
+            // the columns were dragged into another order before: Priority first
+            prefs.set(detail::FILES_ORDER_KEY, "6,0");
             init(hwnd, session, prefs);
             select_page(Page::Files);
             let lv = with_app(|a| a.pages[Page::Files.index()]).unwrap();
             let columns = || send(controls::header(lv), HDM_GETITEMCOUNT, 0, 0);
+            let order =
+                |n: usize| controls::column_layout(lv, n).into_iter().map(|(c, _)| c).collect::<Vec<_>>();
+            assert_eq!(order(7), [6, 0, 1, 2, 3, 4, 5], "the saved order at start");
             let pump = |done: &dyn Fn() -> bool| {
                 let until = Instant::now() + Duration::from_secs(10);
                 while !done() && Instant::now() < until {
@@ -7344,10 +7380,22 @@ mod search_tests {
             files_sort_click(detail::FILE_PIECE_BAR_COLUMN);
             assert_eq!(with_app(|a| a.detail.sort_of(Page::Files)), Some(None));
 
+            // the bars' column came last; dragged second, it keeps that place while it is off
+            assert_eq!(order(8), [6, 0, 1, 2, 3, 4, 5, 7]);
+            controls::set_column_order(lv, &[6, 7, 0, 1, 2, 3, 4, 5]);
+
             on_command(hwnd, cmd::FILES_PIECE_BARS);
             assert_eq!(columns(), detail::FILE_COLUMNS.len() as isize);
             assert_eq!(width0(), 123);
             assert_eq!(with_app(|a| a.prefs.get_bool(detail::FILES_PIECE_BARS_KEY, true)), Some(false));
+            assert_eq!(order(7), [6, 0, 1, 2, 3, 4, 5]);
+            on_command(hwnd, cmd::FILES_PIECE_BARS);
+            assert_eq!(order(8), [6, 7, 0, 1, 2, 3, 4, 5]);
+            on_command(hwnd, cmd::FILES_PIECE_BARS);
+            // the table's own order again removes the key
+            controls::set_column_order(lv, &[0, 1, 2, 3, 4, 5, 6]);
+            with_app(save_files_order);
+            assert_eq!(with_app(|a| a.prefs.get(detail::FILES_ORDER_KEY).map(str::to_owned)), Some(None));
             drop(window);
         }
     }

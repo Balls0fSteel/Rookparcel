@@ -400,6 +400,12 @@ impl Details {
         self.files.set_sortable(changed);
     }
 
+    /// Lets the Files tab's headers be dragged into another order, starting from `order`
+    /// (indexes of [`FILE_COLUMNS_WITH_BARS`], left to right); `changed` gets each new order.
+    pub fn connect_files_order(&self, order: &[usize], changed: impl Fn(Vec<usize>) + 'static) {
+        self.files.set_reorderable(order, changed);
+    }
+
     /// Shows the Files tab's sort (`None`: the torrent's order) on its headers.
     pub fn show_files_sort(&self, sort: Option<FileSort>) {
         self.files.show_sort(sort);

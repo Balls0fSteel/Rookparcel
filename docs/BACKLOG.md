@@ -180,6 +180,12 @@ the dark palette, an error jumping to a Preferences page selecting its row); Win
 125–200 % (the Preferences list is made once at the dialog's DPI), RTL (mirrored menus may
 mirror the bitmaps) and the tray menu on screen; the Web UI (`nox`) was not audited.
 
+Toolbar redesign (2026-12-02): the owner finds the bold toolbar icons hard to read ("still
+look very potato"); four generated styles wait for a choice in
+[docs/art/toolbar-candidates-2026-12-02](art/toolbar-candidates-2026-12-02/README.md), then a
+vector redraw with light and dark colours. Optional (moved from PLAN.md): hand-drawn 20 px
+globe and pylon, dedicated 48/64 px drawings, a Web UI globe matching the network globe.
+
 ## Win32 layout and dialogs
 
 - The system-message-font change needs visual checks on Properties, RSS,
@@ -1497,6 +1503,19 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   Web UI rebuild the list when the bars are turned on (scroll and selection reset); no tooltip on a
   bar (no "x of y pieces" text in the tables yet).
 - **Owner:** answer issue #6 once released.
+
+## Files tab column order (2026-12-02, 1.2.98)
+
+- **Built:** the Files tab's headers drag into another order in Win32, GTK, the Mac and the Web
+  UI; `ui.files_order` keeps it (indexes of `FILE_COLUMNS_WITH_BARS`, the bars' column kept in
+  place while off; `frontend::detail::column_order`, `column_order_pref`); the Web UI keeps it
+  in the browser (`pa.filesOrder`).
+- **Open:** a drag in the GTK window by hand: xdotool drags do not move GTK 4.22 columns on the
+  Xubuntu VM, not even in a bare `GtkColumnView` (`set_reorderable(true)`), so only the restored
+  order was seen there. GTK's last shown column takes the spare width, so a right-aligned one
+  moved there (First Piece) puts its numbers at the far edge, as the Peers tab's last column
+  already does. The Web UI's General tab aligns its label columns to the longest label, which
+  leaves the hash less room on a narrow page (it ends in "..." at 800 px; the tooltip has it).
 
 ## uTP and seeding (D85, D86, issue #8; 2026-12-01, 1.2.90-1.2.91)
 

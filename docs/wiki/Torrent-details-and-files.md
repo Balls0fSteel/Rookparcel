@@ -113,6 +113,8 @@ The torrent's files in their folders, as the [Add New Torrent window](Adding-tor
 
 A folder row adds up its files' **Size** and **Done**; it has no piece columns.
 
+Drag a column header sideways to move its column, in the windows and the Web UI. Rookparcel remembers the order (the Web UI in each browser), the **Pieces** column too while piece bars are on. *New in 1.2.98.*
+
 ### Sorting the file list
 
 *New in 1.2.65 in the Windows window; in the GTK window and the macOS app new in 1.2.67.*
