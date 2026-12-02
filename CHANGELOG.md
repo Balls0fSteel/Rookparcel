@@ -4,6 +4,10 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-02_213606_1796243766: Flathub left to a volunteer
+
+- **The owner decided** not to submit to Flathub ("I don't want to fight anti-LLM folks"). `docs/FLATHUB.md` is a help-wanted guide: Flathub's AI policy and what it means for this project, what a volunteer writes by hand (manifest, permission reasons, PRs), what the repository provides (tags, metainfo, screenshots, icons), and the open questions for the owner (licence, upstream's own Flatpak, verification). Linked from the README's "How can I help?", RELEASING.md and PLAN.md.
+
 ## 2026-12-02_111012_1796206212: Flathub screenshots
 
 - **The owner asked** for the screenshots a hand-written Flathub submission needs. Five window shots of the 1.2.96 Flatpak (main window, Speed, Trackers, Preferences > Bandwidth, dark style) on a headless GNOME Shell 50 on the Xubuntu VM, with real Arch, Debian and Ubuntu ISO torrents: `packaging/flatpak/screenshots/`, linked from the metainfo at a pinned commit (`appstreamcli validate` passes). The Peers tab was left out (other people's addresses).

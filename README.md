@@ -19,6 +19,7 @@ They heavily helped out, yes. Several LLM models were used to ensure speed and s
 ## How can I help?
 
 - Test, test, test! If you encounter any issues, please open a ticket and include all the details, reproduction tests.
+- Want Rookparcel on Flathub? The Flatpak exists, but someone else has to submit and look after it there: [docs/FLATHUB.md](docs/FLATHUB.md).
 - If you are a company who rents out Apple machines (such as Mac Mini), please contact me. I'd love to have a remote Mac for testing.
 - If you are a seedbox company - just contact me. Our license do not allow just stealing the code or hosting Rookparcel, but I'm more than willing to allow this. It's our goal to make it the best client out there. Just contact me, we will work something out. Even a tiny percentage, or a donation if there is enough users - anything works. Just to keep the project alive and help pay us the bills.
 

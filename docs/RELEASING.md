@@ -363,7 +363,8 @@ read back later, so it is kept in `background.ini` in the settings folder
 (`~/.var/app/io.github.balls0fsteel.Rookparcel/config/rookparcel/gtk/`) and the boxes show it.
 Apply does not wait for the answer; a refusal or failure shows the desktop-integration error.
 
-**Flathub submission.** Flathub builds from the public source (D25), so a submission is a pull
+**Flathub submission.** The owner will not submit (2026-12-02): it is left to a volunteer, and
+[FLATHUB.md](FLATHUB.md) is their guide. Flathub builds from the public source (D25), so a submission is a pull
 request to [flathub/flathub](https://github.com/flathub/flathub) (the `new-pr` branch) that
 becomes the `flathub/io.github.balls0fsteel.Rookparcel` repository, holding:
 
