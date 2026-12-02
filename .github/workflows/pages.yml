@@ -39,6 +39,9 @@ concurrency:
 
 jobs:
   build:
+    # A release whose tag is not a version (the country list's mirror, `geoip`, D89) changes
+    # nothing on the site, and the environment would refuse to deploy from its tag.
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
     runs-on: ubuntu-24.04
     steps:
       # A release event's run is on the release's tag; the site is built from main's site/ all
