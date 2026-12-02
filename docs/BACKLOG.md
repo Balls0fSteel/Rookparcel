@@ -183,8 +183,7 @@ mirror the bitmaps) and the tray menu on screen; the Web UI (`nox`) was not audi
 Toolbar redesign (2026-12-02, 1.2.99, D90): the owner found the bold toolbar icons hard to
 read ("still look very potato") and chose candidate C of
 [docs/art/toolbar-candidates-2026-12-02](art/toolbar-candidates-2026-12-02/README.md), redrawn in
-`assets/toolbar-icons`. Open: a look in the real GTK window (light, dark, 2x) and at 125/150 %
-in Win32; the menus and category list still use the bold set, so a matching restyle of those
+`assets/toolbar-icons`. Seen in Win32 (light, dark) and GTK (light, dark, 2x). Open: 125/150 % in Win32; the menus and category list still use the bold set, so a matching restyle of those
 is a possible follow-up if the owner wants one family. Optional (moved from PLAN.md): hand-drawn 20 px
 globe and pylon, dedicated 48/64 px drawings, a Web UI globe matching the network globe.
 
