@@ -1721,6 +1721,19 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
     // the Files tab's sort (D78): the headers show the stored one (the model has it, so the
     // signal this gives is no click)
     if let Some(ui) = self::ui() {
+        // the order the Files tab's columns were dragged into (the bars' column is always
+        // there, hidden while off, so it keeps its place)
+        use rookparcel_frontend::detail::{
+            FILE_COLUMNS_WITH_BARS, FILES_ORDER_KEY, column_order, column_order_pref,
+        };
+        let n = FILE_COLUMNS_WITH_BARS.len();
+        let order = with_app(|a| column_order(a.prefs.get(FILES_ORDER_KEY), n));
+        ui.details.connect_files_order(&order.unwrap_or_default(), |order| {
+            with_app(|a| match column_order_pref(&order, None) {
+                Some(v) => a.prefs.set(FILES_ORDER_KEY, v),
+                None => a.prefs.remove(FILES_ORDER_KEY),
+            });
+        });
         ui.details.connect_files_sort(files_sort_changed);
         ui.details.show_files_sort(files_sort);
         for (tab, sort) in list_sorts {

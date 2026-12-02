@@ -4,6 +4,15 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-02_224821_1796248101: 1.2.98, Files tab columns move; the General tab's address label fits; toolbar icon candidates
+
+- **The owner asked** for re-orderable Files tab columns, for the cut-off "Your address as tra..." label, for Gemini/GPT candidates for the "very potato" toolbar icons, and for a check on every platform.
+- **Column order:** `ui.files_order` (`frontend::detail::column_order`, `column_order_pref`: indexes of `FILE_COLUMNS_WITH_BARS`, the hidden bars' column kept after its neighbour, removed when back to the table's own order). Win32: `LVS_EX_HEADERDRAGDROP`, read from the header's item count (the list has 7 columns while bars are off: reading 8 failed and reset the order). GTK: `ColumnView` reorderable, columns found by index, not position. Mac: `setAllowsColumnReordering`, restored with the layout hook muted (the build's resizes would have saved the default order). The Web UI keeps it per browser (`pa.filesOrder`), rows keep their cells by index.
+- **Bug found on the Mac VM:** the tree view (the default) is an `NSOutlineView`, whose delegate gets `outlineViewColumnDidMove:`/`DidResize:`, not the table's names: the drag moved the column but saved nothing. Both added.
+- **Address label:** Win32 measured it (`wide_pair`) and gives that row's label its width; the Web UI let it run into its value, now its label columns grow to their longest label (aligned, also in pseudo-locale). GTK and the Mac size their label column to the widest label already (seen).
+- **Icons:** three Gemini styles (agy) and one GPT sheet (Codex), sliced and previewed at 16-32 px on light and dark beside the current set: `docs/art/toolbar-candidates-2026-12-02/` (C and D read best at 16 px). Nothing integrated; the choice is the owner's.
+- **Checked:** frontend and nox tests; Win32 tests on the hidden desktop, one thread, 188 pass, `lower_integrity_processes_cannot_forward` only (as before); clippy on Windows, GTK and Mac targets; Win32 `--demo`: a saved order restored, the label whole. Web UI (mock nox, browser): drag, sort after it, reload, piece bars on, Trackers unaffected. Mac VM: drag saved `0,1,2,3,4,6,5`, restored after a restart, label whole. GTK (Xubuntu): a saved order restored with cells following, label whole; **a GTK drag was not seen**: xdotool drags move no GTK 4.22 column, not even in a bare `GtkColumnView`. Open items: BACKLOG "Files tab column order".
+
 ## 2026-12-02_214826_1796244506: 1.2.97, uTP peers marked in the Peers tab (issue #10)
 
 - **The owner asked** to plan and implement [issue #10](https://github.com/Balls0fSteel/Rookparcel/issues/10) "if it causes no trouble": show "[uTP]" after a uTP peer's address, as µTorrent does.

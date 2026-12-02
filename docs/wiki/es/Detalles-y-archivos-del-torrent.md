@@ -115,6 +115,8 @@ Los archivos del torrent en sus carpetas, tal como los muestra la [ventana Añad
 
 Una fila de carpeta suma el **Tamaño** y lo **Hecho** de sus archivos; no tiene columnas de piezas.
 
+Arrastre el encabezado de una columna hacia un lado para moverla, en las ventanas y en la interfaz web. Rookparcel recuerda el orden (la interfaz web en cada navegador), también el de la columna **Piezas** mientras se muestran las barras de piezas. *Nuevo en 1.2.98.*
+
 ### Ordenar la lista de archivos
 
 *Nuevo en 1.2.65 en la ventana de Windows; en la ventana GTK y en la aplicación de macOS, nuevo en 1.2.67.*

@@ -39,8 +39,9 @@ use objc2_app_kit::{
 use objc2_foundation::{NSArray, NSNotFound, NSNumber, NSString, NSURL};
 use rookparcel_core::TorrentId;
 use rookparcel_frontend::detail::{
-    Detail, FILE_PIECE_BAR_COLUMN, FILES_SORT_KEY, FILES_TREE_KEY, FileMarks, FileSort, PRIORITIES, Tab,
-    file_columns, file_piece_range, file_sort_pref, priority_text,
+    Detail, FILE_PIECE_BAR_COLUMN, FILES_ORDER_KEY, FILES_SORT_KEY, FILES_TREE_KEY, FileMarks, FileSort,
+    PRIORITIES, Tab, column_order, column_order_pref, file_columns, file_piece_range, file_sort_pref,
+    priority_text,
 };
 use rookparcel_frontend::tr;
 
@@ -222,6 +223,34 @@ fn bar_cell(d: &Detail, file: Option<usize>) -> CellValue {
     CellValue::Drawn(Box::new(PieceBar { pieces, green: false }), text)
 }
 
+thread_local! {
+    /// The columns' display order since [`List::new`] put them in the saved one; `None` while a
+    /// list is being built (its columns resize before they are put in order, which is no drag).
+    static SHOWN_ORDER: RefCell<Option<Vec<usize>>> = const { RefCell::new(None) };
+}
+
+/// Keeps the order the columns were dragged into (`FILES_ORDER_KEY`, either view); the piece
+/// bars' column keeps its place in it while it is off. A resize, which leaves the order, and
+/// the list's own building change nothing.
+fn keep_order(layout: Vec<table::ColumnState>) {
+    let shown: Vec<usize> = layout.iter().map(|&(i, _, _)| i).collect();
+    let moved = SHOWN_ORDER.with(|o| {
+        let mut o = o.borrow_mut();
+        let moved = o.as_ref().is_some_and(|o| *o != shown);
+        if moved {
+            *o = Some(shown.clone());
+        }
+        moved
+    });
+    if !moved {
+        return;
+    }
+    with_core(|c| match column_order_pref(&shown, c.prefs().get(FILES_ORDER_KEY)) {
+        Some(v) => c.prefs_mut().set(FILES_ORDER_KEY, v),
+        None => c.prefs_mut().remove(FILES_ORDER_KEY),
+    });
+}
+
 /// A click on the header of column `col` (either view): the next sort of its cycle.
 fn sort_clicked(col: usize) {
     if let Some(t) = super::tabs() {
@@ -243,6 +272,7 @@ fn flat_list(mtm: MainThreadMarker) -> Flat {
         }
     });
     hooks.sort_click = Some(Box::new(sort_clicked));
+    hooks.layout = Some(Box::new(keep_order));
     let m = moves.clone();
     hooks.selection = Some(Box::new(move |ids| {
         let rows: Vec<usize> = ids.iter().map(|&r| r as usize).collect();
@@ -321,6 +351,7 @@ impl Tree {
             },
         );
         hooks.sort_click = Some(Box::new(sort_clicked));
+        hooks.layout = Some(Box::new(keep_order));
         hooks.children = Some(Box::new(|parent| {
             let parent = match parent {
                 None => None,
@@ -421,10 +452,16 @@ fn shape() -> Shape {
 }
 
 impl List {
-    /// The list or the tree, its header showing the model's sort.
+    /// The list or the tree, its header showing the model's sort and its columns in the order
+    /// they were dragged into (`FILES_ORDER_KEY`).
     fn new(tree: bool, mtm: MainThreadMarker) -> List {
+        SHOWN_ORDER.with(|o| *o.borrow_mut() = None);
         let list = if tree { List::Tree(Tree::new(mtm)) } else { List::Flat(flat_list(mtm)) };
         list.show_sort(peek(|c| c.detail().file_sort()).flatten());
+        let n = specs().len();
+        let order = peek(|c| column_order(c.prefs().get(FILES_ORDER_KEY), n)).unwrap_or_default();
+        list.source().set_column_order(&order);
+        SHOWN_ORDER.with(|o| *o.borrow_mut() = Some(order));
         list
     }
 

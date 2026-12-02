@@ -96,6 +96,52 @@ pub const FILES_TREE_KEY: &str = "ui.files_tree";
 /// column is not there and nothing is asked of the engine for it).
 pub const FILES_PIECE_BARS_KEY: &str = "ui.files_piece_bars";
 
+/// The preference that keeps the order the Files tab's columns were dragged into: their indexes
+/// in [`FILE_COLUMNS_WITH_BARS`], left to right ("0,6,1,2"; [`column_order_pref`]). None is
+/// that table's order. The sort and the piece bars name columns by index, not by place.
+pub const FILES_ORDER_KEY: &str = "ui.files_order";
+
+/// The display order of a table's `n` columns from a saved order (`FILES_ORDER_KEY`'s value):
+/// the saved indexes below `n`, each once, then any column it does not name in index order.
+/// So a column added since (the piece bars' column turned on) comes last, and a column not
+/// shown now (the bars turned off) is skipped.
+pub fn column_order(saved: Option<&str>, n: usize) -> Vec<usize> {
+    let mut out: Vec<usize> = saved_order(saved).into_iter().filter(|&c| c < n).collect();
+    let rest: Vec<usize> = (0..n).filter(|c| !out.contains(c)).collect();
+    out.extend(rest);
+    out
+}
+
+/// The column indexes a saved order names, each once, in its order (at most 64, below 64).
+fn saved_order(saved: Option<&str>) -> Vec<usize> {
+    let mut out = Vec::new();
+    for c in saved.unwrap_or("").split(',').filter_map(|s| s.trim().parse::<usize>().ok()).take(64) {
+        if c < 64 && !out.contains(&c) {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// The value to keep for the columns `shown` in this display order: a column of the `saved`
+/// order that is not shown now (the piece bars' column while they are off) keeps its place,
+/// after the column it followed. `None` (remove the key) for the tables' own order.
+pub fn column_order_pref(shown: &[usize], saved: Option<&str>) -> Option<String> {
+    let mut out = shown.to_vec();
+    let old = saved_order(saved);
+    for (pos, &c) in old.iter().enumerate() {
+        if out.contains(&c) {
+            continue;
+        }
+        let at = old[..pos].iter().rev().find_map(|p| out.iter().position(|x| x == p)).map_or(0, |i| i + 1);
+        out.insert(at, c);
+    }
+    if out.iter().enumerate().all(|(i, &c)| i == c) {
+        return None;
+    }
+    Some(out.iter().map(usize::to_string).collect::<Vec<_>>().join(","))
+}
+
 /// The preference that keeps the Files tab's sort ([`file_sort_pref`]); none is the torrent's
 /// order.
 pub const FILES_SORT_KEY: &str = "ui.files_sort";
@@ -1995,6 +2041,31 @@ mod tests {
         d.set_files(Arc::from(odd));
         assert!(d.set_file_sort(Some((4, false))));
         assert!(d.set_files_tree(false));
+    }
+
+    #[test]
+    fn the_files_column_order_preference() {
+        // nothing saved, or nothing usable: the table's order
+        assert_eq!(column_order(None, 7), (0..7).collect::<Vec<_>>());
+        assert_eq!(column_order(Some("x,,9"), 3), vec![0, 1, 2]);
+        // a dragged order; doubles and unknown columns are left out, the rest come after
+        assert_eq!(column_order(Some("6,0,6,99,2"), 7), vec![6, 0, 2, 1, 3, 4, 5]);
+        // saved with the piece bars on, shown with them off: the bars' column is skipped
+        assert_eq!(column_order(Some("0,7,6,1"), 7), vec![0, 6, 1, 2, 3, 4, 5]);
+        // the bars turned on after an order saved without them: their column comes last
+        assert_eq!(column_order(Some("6,0"), 8), vec![6, 0, 1, 2, 3, 4, 5, 7]);
+        // the table's own order removes the key
+        assert_eq!(column_order_pref(&[0, 1, 2], None), None);
+        assert_eq!(column_order_pref(&[1, 0, 2], Some("0,1,2")).as_deref(), Some("1,0,2"));
+        // a column not shown now keeps its place after the one it followed
+        assert_eq!(
+            column_order_pref(&[6, 0, 1, 2, 3, 4, 5], Some("0,7,6,1")).as_deref(),
+            Some("6,0,7,1,2,3,4,5")
+        );
+        // and the round trip gives the shown order back
+        let kept = column_order_pref(&[6, 0, 1, 2, 3, 4, 5], Some("0,7,6,1"));
+        assert_eq!(column_order(kept.as_deref(), 7), vec![6, 0, 1, 2, 3, 4, 5]);
+        assert_eq!(column_order(kept.as_deref(), 8), vec![6, 0, 7, 1, 2, 3, 4, 5]);
     }
 
     #[test]

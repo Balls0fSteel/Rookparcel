@@ -115,6 +115,8 @@ Die Dateien des Torrents in ihren Ordnern, so wie das [Fenster „Torrent hinzuf
 
 Eine Ordnerzeile addiert **Größe** und **Fertig** ihrer Dateien; sie hat keine Teile-Spalten.
 
+Ziehen Sie eine Spaltenüberschrift zur Seite, um die Spalte zu verschieben, in den Fenstern und in der Web-Oberfläche. Rookparcel merkt sich die Reihenfolge (die Web-Oberfläche in jedem Browser), auch die der Spalte **Stücke**, solange die Stückbalken angezeigt werden. *Neu in 1.2.98.*
+
 ### Dateiliste sortieren
 
 *Neu in 1.2.65 im Windows-Fenster; im GTK-Fenster und in der macOS-App neu in 1.2.67.*

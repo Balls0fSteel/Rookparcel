@@ -11,7 +11,7 @@ use rookparcel_frontend::{columns::RowExtra, fmt, tr};
 use windows_sys::Win32::Foundation::POINT;
 use windows_sys::Win32::Foundation::{COLORREF, RECT};
 use windows_sys::Win32::Graphics::Gdi::{
-    CreatePen, CreateSolidBrush, DT_END_ELLIPSIS, DT_LEFT, DT_NOPREFIX, DT_RIGHT, DT_RTLREADING,
+    CreatePen, CreateSolidBrush, DT_CALCRECT, DT_END_ELLIPSIS, DT_LEFT, DT_NOPREFIX, DT_RIGHT, DT_RTLREADING,
     DT_SINGLELINE, DT_VCENTER, DeleteObject, DrawTextW, FillRect, FrameRect, HDC, HFONT, LineTo, MoveToEx,
     PS_SOLID, Polyline, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
 };
@@ -227,7 +227,7 @@ unsafe fn general(c: &PaintCtx<'_>) {
             }
             y += line;
         }
-        pair(c, left, y, right - left, g.status.0, &g.status.1);
+        wide_pair(c, left, y, right - left, g.status.0, &g.status.1);
         y += line + c.s(6);
 
         y = section(c, tr!(GenGeneral), y);
@@ -237,11 +237,11 @@ unsafe fn general(c: &PaintCtx<'_>) {
             pair(c, left + half, y, right - left - half, l2, v2);
             y += line;
         }
-        pair(c, left, y, right - left, g.hash.0, &g.hash.1);
+        wide_pair(c, left, y, right - left, g.hash.0, &g.hash.1);
         y += line;
         // the session's address as trackers see it (D54)
         let (label, value) = rookparcel_frontend::network::general_row();
-        pair(c, left, y, right - left, label, &value);
+        wide_pair(c, left, y, right - left, label, &value);
     }
 }
 
@@ -265,8 +265,25 @@ unsafe fn section(c: &PaintCtx<'_>, title: &str, y: i32) -> i32 {
 }
 
 unsafe fn pair(c: &PaintCtx<'_>, x: i32, y: i32, w: i32, label: &str, value: &str) {
+    unsafe { pair_at(c, x, y, w, c.s(105), label, value) }
+}
+
+/// A [`pair`] on a row of its own: a label longer than the others' column ("Your address as
+/// trackers see it:", a long translation) gets the room it needs, up to half the row.
+unsafe fn wide_pair(c: &PaintCtx<'_>, x: i32, y: i32, w: i32, label: &str, value: &str) {
+    unsafe {
+        let old = SelectObject(c.hdc, c.bold);
+        let s = wide(label);
+        let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+        DrawTextW(c.hdc, s.as_ptr(), -1, &mut r, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
+        SelectObject(c.hdc, old);
+        pair_at(c, x, y, w, c.s(105).max(r.right - r.left + c.s(8)), label, value)
+    }
+}
+
+unsafe fn pair_at(c: &PaintCtx<'_>, x: i32, y: i32, w: i32, label_w: i32, label: &str, value: &str) {
     let line = c.s(18);
-    let label_w = c.s(105).min(w / 2);
+    let label_w = label_w.min(w / 2);
     unsafe {
         let old = SelectObject(c.hdc, c.bold);
         text(c.hdc, label, &RECT { left: x, top: y, right: x + label_w, bottom: y + line }, DT_LEFT);
