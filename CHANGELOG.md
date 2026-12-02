@@ -4,6 +4,12 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-02_234352_1796251432: 1.2.99 on the Mac VM; icon packs planned (D91 proposed)
+
+- **The owner asked** to test on the Mac VM, then to explore and plan icon pack theming.
+- **Mac VM (macOS 15.8, demo of 40):** 1.2.99 built and ran; the toolbar shows SF Symbols in light and dark (the new PNGs are only its fallback), the General tab's address label is whole, a saved `ui.files_order` came back (# Pieces after Name). The screen was unlocked after a fresh boot, with display sleep and the screen saver already off.
+- **Icon packs:** a survey of every icon kind and loader (subagent, checked against the source), then [ICON-PACKS.md](docs/ICON-PACKS.md): PNG folders in our export layout, per-icon fallback, `ui.icon_pack` per profile, Win32/GTK/Mac scope, no Web UI, and a hardened decoder first: today's `decode_png` has no size cap (a small file can ask for gigabytes) and reads only RGBA and palette PNGs. Four choices wait for the owner.
+
 ## 2026-12-02_232012_1796250012: 1.2.99, the toolbar's new icons (candidate C, D90)
 
 - **The owner chose** candidate C of the toolbar candidates ("I like the Gemini bold glyph") and asked for it as the toolbar on Windows, GTK and the Mac.
