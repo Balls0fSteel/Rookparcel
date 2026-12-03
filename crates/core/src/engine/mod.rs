@@ -17,6 +17,7 @@ mod auto_limit;
 mod dht;
 mod disk_limit;
 mod external_ip;
+mod interest;
 mod ip_filter;
 mod lifetime;
 mod listen;
@@ -1265,9 +1266,26 @@ impl Engine {
                     (Ok(None), Ok(_)) => {
                         // through a proxy: its handshake first
                         if let Some(t) = p.proxy.as_mut() {
+                            let token = Token(PEER_TOKEN_BASE + slot);
                             match t.drive(sock) {
-                                Ok(None) => return,
-                                Ok(Some(_)) => p.proxy = None,
+                                // While it waits for the proxy's reply the socket is registered
+                                // READABLE alone: mio on Windows would otherwise wake it for its
+                                // writability after every read (issue #9).
+                                Ok(None) => {
+                                    let want = interest::interest(t.wants_write());
+                                    if let Err(e) = self.poll.registry().reregister(sock, token, want) {
+                                        p.close(format!("connect failed: {e}"), true);
+                                    }
+                                    return;
+                                }
+                                Ok(Some(_)) => {
+                                    p.proxy = None;
+                                    let both = interest::interest(true);
+                                    if let Err(e) = self.poll.registry().reregister(sock, token, both) {
+                                        p.close(format!("connect failed: {e}"), true);
+                                        return;
+                                    }
+                                }
                                 Err(e) => {
                                     p.close(format!("connect failed: {e}"), true);
                                     return self.proxy_connection_failed(&e);

@@ -4,6 +4,14 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-03_110322_1796292202: 1.2.102, no busy wait on Windows while a connection waits for a reply (issue #9)
+
+- **Report:** "I/O other" in Task Manager climbing fast with one torrent. The issue's GIF shows a steady ~59,000 a second, CPU flat at 13 % (one core of eight) and memory unchanged: a spin, not traffic.
+- **Cause:** mio on Windows emulates edge triggering. Every call that returns `WouldBlock` re-arms the socket's whole registered interest, and a connected TCP socket is nearly always writable. Web seeds, HTTP trackers, UPnP's HTTP requests, proxy handshakes and the SOCKS5 UDP associate were registered `READABLE | WRITABLE`, and their handlers read to `WouldBlock` on every event, so each read brought an immediate writable event and another round. That lasted until the reply came, and the SOCKS5 associate never ends. Each round re-submits an AFD poll and makes a `recv`, both "I/O other". epoll and kqueue report writability once, so only Windows had it.
+- **Fixed:** `engine::interest::WriteInterest`. Those connections are registered `WRITABLE` only while they connect or have bytes waiting (`Tunnel::wants_write`, `TlsStream::wants_write`: ciphertext out, or request bytes once the handshake is over), and `READABLE` alone otherwise. The associate is `READABLE` once up, and a peer is `READABLE` while it waits for its proxy's reply. Peer connections already read only on readable events and were not affected.
+- **Measured (nox, this PC):** a web seed on a loopback server that never answers made 375,000 ops/s at one full core before the fix and 10/s at 0 ms/s after. Debian 13.8 netinst (764 MB; the torrent has a `url-list`) took 3.84 M "other" ops before and 185 k after; over TCP alone, 1.6 M before and 378 k after, at about half the CPU time (different swarm peers each run). On a fresh Hetzner Windows Server 2025 (CX33, deleted after), the silent web seed cost the published 1.2.96 nox 11,000 ops/s and 878 ms/s of CPU, and the fixed build 10/s and 6 ms/s.
+- **Checked:** the new Windows test `idle_wait.rs` (a web seed and a tracker on a silent loopback server, the process's `OtherOperationCount` over one second, in a test binary of its own) fails without the fix and passes with it; core tests; clippy; fmt. `docs/releases/1.2.102.md`.
+
 ## 2026-12-03_100227_1796288547: 1.2.101, a new listen port when UDP is refused on the kept one
 
 - **The owner asked** to fix the engine gap behind the Windows CI flake below ("now we have a proper CI").

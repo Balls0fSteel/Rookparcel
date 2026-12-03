@@ -29,6 +29,7 @@ use std::time::{Duration, Instant};
 use mio::net::TcpStream;
 use mio::{Interest, Token};
 
+use super::interest::WriteInterest;
 use super::peer_class::{DOWNLOAD, PeerClassSet, Requester, SocketType, UPLOAD};
 use super::proxy::Tunnel;
 use super::smart_ban::Trust;
@@ -255,6 +256,15 @@ impl Stream {
             Stream::Tls(s) => s.get_mut(),
         }
     }
+
+    /// Whether the stream needs the socket's writability, with `unsent` request bytes
+    /// ([`TlsStream::wants_write`]).
+    fn wants_write(&mut self, unsent: bool) -> bool {
+        match self {
+            Stream::Plain(_) => unsent,
+            Stream::Tls(s) => s.wants_write(unsent),
+        }
+    }
 }
 
 impl Read for Stream {
@@ -290,6 +300,8 @@ pub(crate) struct WebConn {
     https: bool,
     stream: Stream,
     connecting: bool,
+    /// The stream's registration: `WRITABLE` only while connecting or writing (issue #9).
+    interest: WriteInterest,
     /// The proxy handshake, after the TCP connect and before anything else.
     tunnel: Option<Tunnel>,
     proto: WebPeer,
@@ -725,6 +737,7 @@ impl Engine {
             https,
             stream,
             connecting: true,
+            interest: WriteInterest::connecting(),
             tunnel,
             proto,
             have: Bitfield::default(),
@@ -775,7 +788,7 @@ impl Engine {
             // through a proxy: its handshake on the bare socket, before TLS or a request
             if let Some(t) = c.tunnel.as_mut() {
                 match t.drive(c.stream.tcp()) {
-                    Ok(None) => return,
+                    Ok(None) => return self.web_interest(slot),
                     Ok(Some(_)) => c.tunnel = None,
                     Err(e) => {
                         let (id, url) = (c.torrent, c.proto.url().to_owned());
@@ -895,6 +908,28 @@ impl Engine {
         }
         if let Some(e) = failed {
             self.remove_web_conn(slot, &format!("write error: {e}"), Close::Failure);
+        } else {
+            self.web_interest(slot);
+        }
+    }
+
+    /// Registers the connection `WRITABLE` only while it connects or has something to write:
+    /// otherwise mio on Windows wakes it at once after every read, as long as it waits for the
+    /// server ([`super::interest`], issue #9).
+    fn web_interest(&mut self, slot: usize) {
+        let Engine { web, poll, .. } = self;
+        let Some(c) = web.conns.get_mut(slot) else { return };
+        // `connecting` holds until a proxy's tunnel is up too; the tunnel's first bytes wait from
+        // the start, so they ask for the TCP connect's writability as well
+        let want = match &c.tunnel {
+            Some(t) => t.wants_write(),
+            None => {
+                let unsent = !c.proto.out().is_empty();
+                c.connecting || c.stream.wants_write(unsent)
+            }
+        };
+        if let Err(e) = c.interest.set(poll.registry(), c.stream.tcp(), Token(WEB_TOKEN_BASE + slot), want) {
+            self.remove_web_conn(slot, &format!("register failed: {e}"), Close::Failure);
         }
     }
 

@@ -391,6 +391,13 @@ impl<S: Read + Write, T: TlsSession> TlsStream<S, T> {
         &mut self.sock
     }
 
+    /// Whether only the socket's writability can move the stream on: ciphertext is waiting to
+    /// go out, or `unsent` application data can be written once the handshake is over. While
+    /// the handshake waits for the server's reply, only that reply can.
+    pub fn wants_write(&mut self, unsent: bool) -> bool {
+        !self.tls.outgoing().is_empty() || (unsent && !self.tls.handshaking())
+    }
+
     /// Runs the handshake to its end: see [`Stream::handshake`].
     pub fn handshake(&mut self) -> io::Result<()> {
         self.check_failed()?;
