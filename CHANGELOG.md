@@ -4,6 +4,13 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-03_231915_1796336355: 1.2.103, a View button over the Files and Peers tabs; the Files strip no longer smears (Win32)
+
+- **The owner asked** how users are meant to find options that only a right-click reaches ("usability wise I don't feel like we are on top of our game"). Issue #4 had asked for a column menu and columns that already existed. Gemini (neon-high) was asked for a second opinion. Its top three were a View menu, a column button on the list header and buttons in the Files tab's filter strip. The owner picked a button at the left end of that strip, with the strip added to the Peers tab too.
+- **Built (Win32):** **View ▾** (`IDC_DETAIL_VIEW`, `DetailView`, tooltip `DetailViewTip`, 34 translations) at the left of a strip over the Files and Peers tabs. It opens that tab's display options under it: Tree View and Show Piece Bars on Files, Resolve Countries on Peers. These are the same items as the right-click menus, which keep them.
+- **Fixed (the owner's report):** dragging the window's edge left trails of the Tree View check box and the filter box across the strip until the window was minimized. The strip's controls are now placed with `SWP_NOCOPYBITS`, and the strip (the tab control's body and every control on it) is repainted whole after each layout. Not reproduced on the hidden desktop (no DWM there; synthetic resizes drew cleanly before and after), so the fix rests on the cause read from the code; the owner's own drag is the check.
+- **Checked:** Win32 on the hidden desktop in light: the button on both tabs, both menus, narrow and wide windows. Frontend tests (the translations complete), Win32 tests. Not done: GTK, Mac and Web UI (BACKLOG "Discoverability").
+
 ## 2026-12-03_141201_1796303521: 1.2.102 released
 
 - **The owner asked** to release 1.2.102 (it carries the unpublished 1.2.97-1.2.101).

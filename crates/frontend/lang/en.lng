@@ -1614,6 +1614,13 @@ MenuFilesPieceBars=Show &Piece Bars
 
 # The title of that bar's column.
 ColPieceBar=Pieces
+
+# A button at the strip's left end (Win32): a ▾ follows it, and a click opens a menu of
+# the tab's display options (Tree View, Show Piece Bars; Resolve Countries).
+DetailView=View
+
+# Its tooltip.
+DetailViewTip=Display options for this tab
 MenuImportQbt=Import from &qBittorrent...
 MenuImportUt=Import from &µTorrent...
 

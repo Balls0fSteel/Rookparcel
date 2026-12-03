@@ -1435,6 +1435,14 @@ strings! {
     /// The title of that bar's column.
     ColPieceBar = "Pieces";
 
+    // ---- The View button over the Files and Peers tabs
+
+    /// A button at the strip's left end (Win32): a ▾ follows it, and a click opens a menu of
+    /// the tab's display options (Tree View, Show Piece Bars; Resolve Countries).
+    DetailView = "View";
+    /// Its tooltip.
+    DetailViewTip = "Display options for this tab";
+
     // ---- File > Import: torrents from another client; {client} is qBittorrent or µTorrent
 
     MenuImportQbt = "Import from &qBittorrent...";
