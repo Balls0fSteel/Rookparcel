@@ -360,6 +360,34 @@ cited lines here. Nothing critical or high.
   `posted.rs`; `app.js`, `secure_transport.rs`, `ip_filter.rs`, `web_seed.rs`, `mock.rs`,
   `pref_pages.rs`, `rss/episode.rs`, `rss/feed.rs`; the `merkle_*` helpers' bodies.
 
+## Release 1.2.102 (since v1.2.96)
+
+Date: 2026-12-03_141201_1796303521. Scope: `git diff v1.2.96..main -- crates` (1.2.97-1.2.102):
+icon packs (`frontend::icon_pack`, the capped decoder `decode_png_limited`, the three GUIs'
+loaders), the engine's write interest (issue #9: `engine::interest`, web seeds, trackers, UPnP,
+proxies), the listen port move (`listen.rs`), the Web UI's Files column order and "[uTP]" mark,
+`ui.files_order`. One read-only reviewer, its finding checked against the code here. Nothing
+critical, high or medium.
+
+- **Low, open (BACKLOG "Icon skins"):** `Pack::open` takes a size folder by `parse::<u32>()`, so
+  `016` or `+16` counts as 16, and is checked (`real_dir`, the file and byte caps) under its own
+  name, while `make` reads `<kind>/16/` rebuilt from the number, a folder never checked: a pack
+  with `016/` and a `16` link or junction is read through the link, against "no links followed".
+  Only files the user can read, at most 1 MiB each, decoded as PNGs of at most 256 px and shown
+  locally; aliases also let a kind folder hold 2,000 size folders instead of 256. Fix: take a
+  size folder only when `px.to_string()` equals its name (or keep its path).
+- **Judged fine:** the decoder (signature, `checked_add` chunk lengths, IHDR first and once,
+  sides against the cap before allocating, `checked_mul` sizes, the zlib check, inflate capped
+  at the declared rows, filters, palette and `tRNS` bounds; fuzzed and mutation-tested); the
+  pack id (`[a-z0-9-]`, 40 characters) and file names (known ids only), links refused, reads
+  capped, `pack.ini` 4 KiB; `ui.icon_pack` only from local settings (remote windows keep the
+  local value); every timeout of the waiting connections runs from the tick, so a silent server
+  still times out, and a failed re-register closes the connection; the port move recurses at
+  most once and only with no port configured; the Web UI's stored order is sanitised and peer
+  text set with `textContent`; `ui.files_order` capped at 64 entries below 64.
+- **Not checked:** mio's AFD flags for a peer closing an associate registered `READABLE` alone
+  (from memory of mio, not its source); Win32 menu bitmaps on a pack switch (a display matter).
+
 ## Release 1.2.96 (since v1.2.81)
 
 Date: 2026-12-02_073759_1796193479. Scope: `git diff v1.2.81..HEAD -- crates .github/workflows/geoip-mirror.yml`
