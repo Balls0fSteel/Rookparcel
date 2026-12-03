@@ -48,6 +48,22 @@
     <!-- Newest first. site/build.py makes news.atom and the home page's latest-news line from
          these articles: keep the id, data-date, news-title and news-lede (docs/WEBSITE.md). -->
 
+    <article class="news-entry" id="v1.2.102" data-date="2026-12-03" aria-labelledby="v1.2.102-h">
+      <h2 id="v1.2.102-h"><a href="#v1.2.102"><time datetime="2026-12-03">Thu 3 Dec 2026</time> — <span class="news-title">Rookparcel 1.2.102</span></a></h2>
+      <p class="news-lede">No more busy waiting on Windows, icon packs and new toolbar icons, movable Files tab columns, and uTP peers marked in the Peers tab.</p>
+      <ul class="changes">
+        <li><span class="tag tag-plat">Windows</span><span class="vh">:</span> <span>While waiting for a web seed, a tracker, a router or a SOCKS5 proxy, Rookparcel no longer keeps a processor core busy or makes Task Manager's "I/O other" count climb by tens of thousands a second. Thanks to zinalili for the report.</span></li>
+        <li><span class="tag tag-new">New</span><span class="vh">:</span> <span>Icon packs: Preferences &gt; UI Settings &gt; Icons chooses a folder of your own PNG pictures for the toolbar, the torrent states and the lists. Two packs come with the release: Bold 1.2 (the earlier toolbar) and every built-in icon.</span></li>
+        <li><span class="tag tag-new">New</span><span class="vh">:</span> <span>The toolbar has new, bolder icons in a light and a dark set, sharp from 100 % to 200 %. The Mac app keeps the system's symbols.</span></li>
+        <li><span class="tag tag-new">New</span><span class="vh">:</span> <span>The Files tab's columns can be dragged into the order you like, in every window and the Web UI.</span></li>
+        <li><span class="tag tag-new">New</span><span class="vh">:</span> <span>A peer connected over uTP shows "[uTP]" after its address in the Peers tab, as in µTorrent.</span></li>
+        <li><span class="tag tag-fix">Fix</span><span class="vh">:</span> <span>"Your address as trackers see it" in the General tab is no longer cut short in Windows or run into its value in the Web UI.</span></li>
+        <li><span class="tag tag-area">Engine</span><span class="vh">:</span> <span>Switching the DHT on later no longer leaves it without its UDP socket when Windows has reserved the listen port for UDP; a port you set yourself never moves.</span></li>
+      </ul>
+      <p class="news-note">The versions 1.2.97 to 1.2.101 were not published.</p>
+      <p class="news-links"><a href="https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.2.102">Download 1.2.102 on GitHub</a> · <a href="https://github.com/Balls0fSteel/Rookparcel/blob/main/docs/releases/1.2.102.md">Full release notes</a></p>
+    </article>
+
     <article class="news-entry" id="v1.2.96" data-date="2026-12-02" aria-labelledby="v1.2.96-h">
       <h2 id="v1.2.96-h"><a href="#v1.2.96"><time datetime="2026-12-02">Wed 2 Dec 2026</time> — <span class="news-title">Rookparcel 1.2.96</span></a></h2>
       <p class="news-lede">Flags for peer countries, checks that continue where they stopped, piece bars in the Files tab, much faster uTP on fast lines, and every finished torrent seeding by default.</p>
