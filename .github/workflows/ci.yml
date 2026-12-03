@@ -1,9 +1,26 @@
 name: CI
 
+# A push or pull request that changes only documentation runs nothing: docs/ and the root's
+# Markdown files are skipped, except the ones the build or the tests read (later patterns win).
+# freebsd.yml has the same list; keep the two in step.
 on:
   push:
     branches: [main]
+    paths:
+      - "**"
+      - "!docs/**"
+      - "!*.md"
+      - "docs/HELP_TEXTS.md"
+      - "LICENSE.md"
+      - "THIRD-PARTY-NOTICES.md"
   pull_request:
+    paths:
+      - "**"
+      - "!docs/**"
+      - "!*.md"
+      - "docs/HELP_TEXTS.md"
+      - "LICENSE.md"
+      - "THIRD-PARTY-NOTICES.md"
   workflow_dispatch:
 
 concurrency:
@@ -128,9 +145,9 @@ jobs:
           test "$(docker inspect nox --format '{{.State.ExitCode}}')" = 0
 
   # the release build, its slow tests and reports, and the installer that release.yml makes
-  # (built, installed and uninstalled here too, so installer breakage shows before a tag)
+  # (built, installed and uninstalled here too, so installer breakage shows before a tag). It runs
+  # beside the tests, not after them, so a run takes about as long as this job alone.
   release-windows:
-    needs: test
     runs-on: windows-latest
     env:
       # NSIS as release.yml pins it (see there); keep the two in step
