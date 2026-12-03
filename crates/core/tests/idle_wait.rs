@@ -169,7 +169,8 @@ fn waiting_web_seed_and_tracker_leave_the_engine_idle() {
     let (port, asked) = silent_server();
     let dir = std::env::temp_dir().join(format!("rookparcel-idle-wait-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let s = Session::start(SessionParams { settings: quiet(), ..Default::default() }).expect("session starts");
+    let s =
+        Session::start(SessionParams { settings: quiet(), ..Default::default() }).expect("session starts");
     let h = s.handle();
     let t = torrent(
         &format!("http://127.0.0.1:{port}/announce"),
