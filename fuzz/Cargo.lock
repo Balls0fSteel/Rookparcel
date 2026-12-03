@@ -95,7 +95,7 @@ checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 
 [[package]]
 name = "rookparcel-core"
-version = "1.2.2"
+version = "1.2.100"
 dependencies = [
  "mio",
  "windows-sys",
@@ -103,7 +103,7 @@ dependencies = [
 
 [[package]]
 name = "rookparcel-frontend"
-version = "1.2.2"
+version = "1.2.100"
 dependencies = [
  "rookparcel-core",
  "windows-sys",
@@ -121,7 +121,7 @@ dependencies = [
 
 [[package]]
 name = "rookparcel-nox"
-version = "1.2.2"
+version = "1.2.100"
 dependencies = [
  "rookparcel-core",
  "rookparcel-frontend",
