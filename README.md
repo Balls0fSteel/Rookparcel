@@ -8,6 +8,16 @@ Thank you for your interest in the project! You can see our project goals below 
 
 Before the very first public release the client has been thoroughly tested. It passes all interop tests (transfer to/from other clients) and regular tests. I've been using it since the first binary and had no issues whatsoever. But, for safety, we do use our own peerID.
 
+What Rookparcel tells trackers and other peers about itself:
+
+| What | Value |
+|---|---|
+| Peer ID | `-RP1015-` and 12 random characters, new at every start. `RP` is Rookparcel's client code. The four digits are not the version: they are a counter that goes up only when the engine's behaviour on the wire changes. Before the rename to Rookparcel it was `-PA…` (PaTorrent). |
+| User-Agent (trackers, web seeds) | `Rookparcel/<version>`, for example `Rookparcel/1.2.105` |
+| Client name in the peer handshake (BEP 10 `v`) | `Rookparcel <version>` |
+
+Rookparcel never pretends to be another client. If you run a tracker and want to allow it, these are the values to match.
+
 ## Is it safe to use?
 
 Security is utmost importance for us. It has been designed with security in mind, but we also run proactive scans on the codebase as well. Still, if you have attack Claude access for example, feel free to comb through our code (please) and contact me on the security email address. I will be sure to fix any issues ASAP.

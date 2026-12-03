@@ -157,8 +157,11 @@ Once, before the first tag after the rename:
    `crates/win32/res/rookparcel.exe.manifest` (`assemblyIdentity version`, four numbers), so a
    release usually only confirms the current one. Add it as the first `<release>` of the
    Flatpak metainfo ([Flatpak](#flatpak)). `PEER_ID_PREFIX` in `crates/core/src/version.rs` is
-   a separate counter (`-PA1010-` went out with 1.0.1, `-PA1011-` with 1.1.0, `-PA1013-` with 1.2.0): bump it by one only when the release
-   carries an engine change that alters how the client behaves on the wire. Builds that are not
+   a separate counter (`-PA1010-` went out with 1.0.1, `-PA1011-` with 1.1.0, `-PA1013-` with 1.2.0,
+   `-RP1014-` with the rename to Rookparcel, `-RP1015-` after it): bump it by one only when the release
+   carries an engine change that alters how the client behaves on the wire. A bump also changes
+   the value written in `README.md`, `site/faq.html` (and its `de`, `es`, `fr`, `hu` copies) and
+   the wiki's Troubleshooting-and-FAQ page in every language. Builds that are not
    tagged show `<version>-dev.<commit>` (and `.dirty` from `1_build.bat`) in their title bars,
    About boxes and `--version`; the tagged build shows the plain version.
 2. Give it a heading in `CHANGELOG.md` with what is in it since the last release, and write

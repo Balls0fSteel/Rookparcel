@@ -73,7 +73,7 @@ Annak ellenőrzéséhez, hogy egy fájl az, amit közzétettek, vesse össze a c
 
 ## Használhatom a Rookparcelt privát trackereken?
 
-Még nem. A privát trackerek csak az általuk engedélyezett klienseket fogadják el, a Rookparcel kliensazonosítója pedig (a peer ID-je `-PA`-val kezdődik, és a trackereknek `Rookparcel/<version>` adja meg magát) sehol sincs még engedélyezve. A Rookparcel mindig őszintén Rookparcelként mutatkozik be, ezért egy privát trackeren való használata bajba sodorhatja a fiókját. Előbb nézze meg a trackere engedélyezett kliensek listáját.
+Még nem. A privát trackerek csak az általuk engedélyezett klienseket fogadják el, a Rookparcel kliensazonosítója pedig (a peer ID-je `-RP1015-`-tel kezdődik, utána véletlen karakterek jönnek; a trackereknek `Rookparcel/<version>`, a peereknek `Rookparcel <version>` néven mutatkozik be) sehol sincs még engedélyezve. A peer ID négy számjegye nem a verziószám: csak akkor nő, ha a motor hálózati viselkedése megváltozik. A Rookparcel mindig őszintén Rookparcelként mutatkozik be, ezért egy privát trackeren való használata bajba sodorhatja a fiókját. Előbb nézze meg a trackere engedélyezett kliensek listáját.
 
 A privátként megjelölt torrentek soha nem használják a DHT-t, a helyi peerkeresést és a peercserét, akármit mondanak a Tulajdonságok.
 
