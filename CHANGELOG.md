@@ -4,6 +4,12 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-03_095251_1796287971: CI skips documentation; the release build runs beside the tests
+
+- **The owner asked** for both after "the CI takes like forever": a run took about 17 minutes (the Windows tests, about 6, then `release-windows`, about 10, which waited for them), and every docs-only push ran it all.
+- **Changed:** `ci.yml` and `freebsd.yml` run only when something besides `docs/` and the root's Markdown files changes; `docs/HELP_TEXTS.md` (a test compares it), `LICENSE.md` and `THIRD-PARTY-NOTICES.md` (built in) still count. `release-windows` no longer `needs: test`.
+- **Flake on the push before:** `the_dht_is_switched_on_and_off_in_a_running_session` failed once on the Windows runner (UDP bind 10013 on the kept TCP port) and passed on a re-run; see BACKLOG "Windows CI runner flake". The macOS job of `3899c3de` was cancelled for want of a runner, not a failure.
+
 ## 2026-12-03_054548_1796273148: icon packs' open checks; µTorrent `.btskin` looked up
 
 - **The owner asked** to install the fuzzer's runtime, to use the Windows VM for 125/150 %, to look up `.btskin` (the only µTorrent skins still around, which "change way more"), and to check the rest.

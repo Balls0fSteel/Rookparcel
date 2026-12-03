@@ -1671,3 +1671,10 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   failed within 4 s with "failed to listen on 127.0.0.1:0 (Tcp) ... os error 10013" (WSAEACCES on
   an ephemeral port); the next commit's run passed. Watch for a recurrence; if it comes back,
   retry a bind that fails with 10013 in those tests.
+  Again on 2026-12-03 (CI run 47064891693, `df4f6ba3`, passed on a re-run), a different path:
+  `swarm::the_dht_is_switched_on_and_off_in_a_running_session` (uTP off) starts TCP-only on an
+  ephemeral port; switching the DHT on reopens the listen socket on the kept port, and UDP there
+  failed with 10013 (Windows reserves UDP port blocks), so the DHT did not start. The first bind
+  already moves to a port UDP picks (`udp_first` in `engine/listen.rs`), the reopen (`!first`,
+  one try) does not. Possible fix: when the configured port is 0 and UDP is refused on the kept
+  port, pick a new port for both. Only an ephemeral configured port is affected.

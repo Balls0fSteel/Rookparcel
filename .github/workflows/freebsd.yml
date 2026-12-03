@@ -4,6 +4,14 @@ name: FreeBSD
 on:
   push:
     branches: [main]
+    # documentation alone runs nothing: the list of ci.yml, kept in step with it
+    paths:
+      - "**"
+      - "!docs/**"
+      - "!*.md"
+      - "docs/HELP_TEXTS.md"
+      - "LICENSE.md"
+      - "THIRD-PARTY-NOTICES.md"
   schedule:
     - cron: "17 4 * * 1"
   workflow_dispatch:
