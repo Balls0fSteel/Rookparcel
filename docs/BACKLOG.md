@@ -1676,5 +1676,7 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   ephemeral port; switching the DHT on reopens the listen socket on the kept port, and UDP there
   failed with 10013 (Windows reserves UDP port blocks), so the DHT did not start. The first bind
   already moves to a port UDP picks (`udp_first` in `engine/listen.rs`), the reopen (`!first`,
-  one try) does not. Possible fix: when the configured port is 0 and UDP is refused on the kept
-  port, pick a new port for both. Only an ephemeral configured port is affected.
+  one try) does not. Fixed in 1.2.101: with no port configured and every socket replaced, UDP
+  refused on the kept port draws a new port for both (test
+  `udp_refused_on_the_kept_port_moves_both_to_a_new_one`). Still open: a kept listener that only
+  gains its UDP socket (`open_udp_for`) keeps its port when UDP is refused there.

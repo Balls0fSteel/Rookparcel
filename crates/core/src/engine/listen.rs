@@ -564,6 +564,16 @@ impl Engine {
             self.out.push(Alert::ListenFailed { address: addr_str, protocol, error });
             return false;
         };
+        // the kept port is free for TCP but refused for UDP: with no port configured, draw a new
+        // one for both, as the first bind does. A port TCP drew while UDP was off (the DHT and
+        // uTP switched off) can lie in a block Windows reserves for UDP (Hyper-V, WinNAT).
+        if reuse && configured == 0 && want_udp && !sock.udp {
+            let message = format!("UDP refused on port {}: listening on a new port", sock.local.port());
+            self.out.push(Alert::Log { id: None, message });
+            self.close_listen_socket(sock);
+            self.listen_port = 0;
+            return self.open_listen_socket(ep, want_tcp, want_udp, ifs);
+        }
         // a failure of one protocol is reported even when the other one bound
         if let Some((Protocol::Udp, e)) = last_err.filter(|_| want_udp && !sock.udp) {
             self.out.push(Alert::ListenFailed {
@@ -949,6 +959,60 @@ mod session_tests {
             assert_eq!(tcp.port(), udp.port());
             PENDING.with_borrow_mut(|p| p.clear());
         }
+    }
+
+    /// The CI runner's failure (run 47064891693): a session started with TCP alone (the DHT
+    /// and uTP off) drew a TCP port Windows reserves for UDP; switching the DHT on reopened the
+    /// sockets on that kept port and UDP was refused, so the DHT never started. A UDP socket of
+    /// the test's own on the port stands in for the reservation: both protocols move to a new port.
+    #[test]
+    fn udp_refused_on_the_kept_port_moves_both_to_a_new_one() {
+        let tcp_only = Settings {
+            listen_interfaces: "127.0.0.1:0".into(),
+            tick_interval: 100,
+            aio_threads: 2,
+            enable_dht: false,
+            dht_bootstrap_nodes: String::new(),
+            enable_incoming_utp: false,
+            enable_outgoing_utp: false,
+            enable_lsd: false,
+            enable_upnp: false,
+            enable_natpmp: false,
+            ..Settings::default()
+        };
+        // a UDP port held by someone else (the test above holds blocks of them) may go free
+        // before the switch: a session whose port the test cannot take is started again
+        let (s, old, _taken) = (0..10)
+            .find_map(|_| {
+                let s = Session::start(SessionParams {
+                    settings: tcp_only.clone(),
+                    state_dir: None,
+                    ..Default::default()
+                })
+                .expect("session starts");
+                let old = wait(&s.handle(), 5, "the TCP listener", listening(Protocol::Tcp));
+                PENDING.with_borrow_mut(|p| p.clear());
+                let taken = std::net::UdpSocket::bind(old).ok()?;
+                Some((s, old, taken))
+            })
+            .expect("the test takes UDP on the session's port");
+        let h = s.handle();
+        h.apply_settings(Settings { enable_dht: true, ..tcp_only });
+        let moved = format!("UDP refused on port {}", old.port());
+        wait(&h, 5, "the move to a new port", |a| match a {
+            Alert::ListenFailed { protocol: Protocol::Udp, error, .. } => panic!("no UDP socket: {error}"),
+            Alert::Log { message, .. } if message.contains(&moved) => Some(()),
+            _ => None,
+        });
+        let tcp = wait(&h, 5, "the new TCP listener", listening(Protocol::Tcp));
+        let udp = wait(&h, 5, "the UDP socket", |a| match a {
+            Alert::ListenSucceeded { address, protocol: Protocol::Udp } => Some(*address),
+            Alert::ListenFailed { protocol: Protocol::Udp, error, .. } => panic!("no UDP socket: {error}"),
+            _ => None,
+        });
+        assert_ne!(tcp.port(), old.port());
+        assert_eq!(tcp.port(), udp.port());
+        PENDING.with_borrow_mut(|p| p.clear());
     }
 
     #[test]
