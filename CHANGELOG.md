@@ -4,6 +4,12 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-03_100227_1796288547: 1.2.101, a new listen port when UDP is refused on the kept one
+
+- **The owner asked** to fix the engine gap behind the Windows CI flake below ("now we have a proper CI").
+- **Fixed:** `open_listen_socket` reopening every socket on the kept port with no port configured (`:0`) now draws a new port for TCP and UDP when UDP is refused there, as the first bind already did (`udp_first`), with a Logger line "UDP refused on port N: listening on a new port". A session started with the DHT and uTP off could draw a TCP port in a block Windows reserves for UDP, and switching the DHT on then left it without a UDP socket. A configured port never moves. Not covered: a kept listener that only gains UDP (`open_udp_for`; BACKLOG).
+- **Checked:** the new test `udp_refused_on_the_kept_port_moves_both_to_a_new_one` (the test holds UDP on the session's port, a stand-in for the reservation; a session whose port it cannot take is started again, since the Windows-only test beside it holds blocks of UDP ports) fails without the fix with the CI run's error and passes with it; core (lib and integration, the swarm DHT switch included), frontend and nox tests; clippy on the workspace; fmt. `docs/releases/1.2.101.md`.
+
 ## 2026-12-03_095251_1796287971: CI skips documentation; the release build runs beside the tests
 
 - **The owner asked** for both after "the CI takes like forever": a run took about 17 minutes (the Windows tests, about 6, then `release-windows`, about 10, which waited for them), and every docs-only push ran it all.
