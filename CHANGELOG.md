@@ -4,6 +4,13 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-03_141201_1796303521: 1.2.102 released
+
+- **The owner asked** to release 1.2.102 (it carries the unpublished 1.2.97-1.2.101).
+- **Release review** (SECURITY-REVIEW.md "Release 1.2.102"): nothing critical, high or medium; one Low in icon packs (a size folder named `016` is checked, `16/` is read), left for the next version (BACKLOG "Icon skins").
+- **CI:** the first push failed only `fmt` (a line in `idle_wait.rs` that the earlier fmt check predated); after the fix every job passed except macOS, which GitHub never gave a runner ("capacity constraints"); macOS had passed on the commit before, whose code differs by that line alone. Tagged `cff53571`.
+- **Also:** Flatpak metainfo, site news (pushed after publishing), README and wiki version lines.
+
 ## 2026-12-03_110322_1796292202: 1.2.102, no busy wait on Windows while a connection waits for a reply (issue #9)
 
 - **Report:** "I/O other" in Task Manager climbing fast with one torrent. The issue's GIF shows a steady ~59,000 a second, CPU flat at 13 % (one core of eight) and memory unchanged: a spin, not traffic.
