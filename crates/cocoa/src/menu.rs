@@ -328,6 +328,16 @@ pub fn peer_items() -> Vec<Item> {
     vec![c(Command::ResolveCountries, tr!(PeersResolveCountries), None)]
 }
 
+/// The Files tab's display options, at the end of its context menu and under its View pull-down
+/// (`detail::view_button`): Tree View (D62), checked while the tab shows the folder tree, and
+/// Show Piece Bars (D84), checked while the bars are on (`detail::state`).
+pub fn files_view_items() -> Vec<Item> {
+    vec![
+        c(Command::FilesTree, tr!(MenuFilesTree), None),
+        c(Command::FilesPieceBars, tr!(MenuFilesPieceBars), None),
+    ]
+}
+
 /// File > Profiles' items: each profile (`None`: the default one), then New Profile and Open
 /// Profile Folder.
 pub fn profiles(names: &[Option<String>]) -> Vec<Item> {
@@ -672,6 +682,7 @@ mod tests {
         walk(&tag_items(&["tv".into()]));
         walk(&sidebar_tag_items());
         walk(&peer_items());
+        walk(&files_view_items());
         // the Files tab's menu is built next to its macOS-only table
         #[cfg(target_os = "macos")]
         walk(&crate::detail::files::menu_items(true));
@@ -688,7 +699,26 @@ mod tests {
             let Some(Item::Cmd { title, key, .. }) = items.last() else { panic!() };
             assert_eq!(title, &text(tr!(MenuFilesPieceBars)));
             assert!(!title.contains('&') && key.is_none());
+            // the same items as under the tab's View pull-down
+            assert_eq!(items[items.len() - 2..], files_view_items()[..], "{local}");
         }
+    }
+
+    /// The View pull-downs over the Files and Peers tabs offer what their context menus end
+    /// with: Tree View and Show Piece Bars; Resolve Countries. No shortcuts, as in a context
+    /// menu.
+    #[test]
+    fn the_view_pull_downs_hold_the_tabs_display_options() {
+        assert_eq!(cmds(&files_view_items()), [Command::FilesTree, Command::FilesPieceBars]);
+        let titles: Vec<String> = files_view_items()
+            .into_iter()
+            .map(|i| match i {
+                Item::Cmd { title, key: None, .. } => title,
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        assert_eq!(titles, [text(tr!(MenuFilesTree)), text(tr!(MenuFilesPieceBars))]);
+        assert_eq!(cmds(&peer_items()), [Command::ResolveCountries]);
     }
 
     #[test]

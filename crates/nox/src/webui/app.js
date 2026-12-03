@@ -2131,7 +2131,6 @@
     const files = tab === "files";
     let root = el;
     let count = null;
-    let treeBtn = null;
     let scroller = null;
     let tree = null; // the Files tab's folder tree as last drawn; null in the plain list
     let treeShown = null; // its filter's flags, null while not filtering
@@ -2143,9 +2142,29 @@
     const peers = tab === "peers";
     let countries = false;
     let credit = null;
+    // View ▾ at the left of the bar over the Files and Peers tabs: the tab's display options,
+    // as in its right-click menu (`viewItems`, set below)
+    let viewItems = () => [];
+    const viewButton = () => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "view-btn";
+      b.textContent = T("DetailView") + " ▾";
+      b.title = T("DetailViewTip");
+      b.setAttribute("aria-haspopup", "menu");
+      b.addEventListener("click", () => {
+        const r = b.getBoundingClientRect();
+        openMenu(viewItems(), RTL ? r.right : r.left, r.bottom);
+      });
+      return b;
+    };
     if (peers) {
       root = document.createElement("div");
       root.className = "peers-tab";
+      const bar = document.createElement("div");
+      bar.className = "tab-bar";
+      bar.appendChild(viewButton());
+      root.appendChild(bar);
       scroller = document.createElement("div");
       scroller.className = "peers-list";
       scroller.appendChild(el);
@@ -2169,7 +2188,7 @@
       root.className = "files-tab";
       root.tabIndex = -1; // a click in the list focuses it, for Ctrl+F and Ctrl+A
       const bar = document.createElement("div");
-      bar.className = "files-bar";
+      bar.className = "tab-bar files-bar";
       count = document.createElement("span");
       const box = document.createElement("input");
       box.type = "search";
@@ -2180,14 +2199,8 @@
       scroller = document.createElement("div");
       scroller.className = "files-list";
       scroller.appendChild(el);
-      // the Tree view toggle beside the box, also a checked item of the right-click menu
-      treeBtn = document.createElement("button");
-      treeBtn.type = "button";
-      treeBtn.className = "files-tree";
-      treeBtn.textContent = T("FilesTree");
-      treeBtn.title = T("FilesTreeTip");
-      treeBtn.addEventListener("click", () => setTree(!filesTree));
-      bar.append(count, box, treeBtn);
+      // View ▾ (Tree View, Show Piece Bars) at the bar's left; the count and the box at its end
+      bar.append(viewButton(), count, box);
       root.append(bar, scroller);
       box.addEventListener("input", () => {
         filesFilter = box.value;
@@ -2383,10 +2396,6 @@
       } else {
         tree = treeShown = null;
         list = sorted();
-      }
-      if (treeBtn) {
-        treeBtn.classList.toggle("on", treeMode);
-        treeBtn.setAttribute("aria-pressed", String(treeMode));
       }
       const keep = new Set();
       // the Files filter: every word of the box in the path, case-insensitive (FileFilter)
@@ -2607,7 +2616,11 @@
       markSel();
     });
     if (files) {
-      // the priorities for the selected files (a folder: its shown files), then Tree View
+      viewItems = () => [
+        { label: T("MenuFilesTree"), hint: T("FilesTreeTip"), chk: filesTree, run: () => setTree(!filesTree) },
+        { label: T("MenuFilesPieceBars"), chk: filesBars, run: () => setFilesBars(!filesBars) },
+      ];
+      // the priorities for the selected files (a folder: its shown files), then View's items
       scroller.addEventListener("contextmenu", (ev) => {
         ev.preventDefault();
         const idx = selectedFiles();
@@ -2620,8 +2633,7 @@
           [
             ...PRIORITIES.map(([key, p]) => ({ label: T(key), dis: !idx.length, run: prio(p) })),
             "-",
-            { label: T("MenuFilesTree"), hint: T("FilesTreeTip"), chk: filesTree, run: () => setTree(!filesTree) },
-            { label: T("MenuFilesPieceBars"), chk: filesBars, run: () => setFilesBars(!filesBars) },
+            ...viewItems(),
           ],
           ev.clientX,
           ev.clientY
@@ -2634,23 +2646,22 @@
     };
     if (peers) {
       // Resolve Countries (µTorrent's Resolve IPs spot): Preferences > UI Settings' option
+      viewItems = () => {
+        const on = !countries;
+        return [
+          {
+            label: T("PeersResolveCountries"),
+            chk: countries,
+            run: () =>
+              pa("prefs", { "peers.resolve_country": on })
+                .then(() => showCountries(on))
+                .catch(() => {}),
+          },
+        ];
+      };
       scroller.addEventListener("contextmenu", (ev) => {
         ev.preventDefault();
-        const on = !countries;
-        openMenu(
-          [
-            {
-              label: T("PeersResolveCountries"),
-              chk: countries,
-              run: () =>
-                pa("prefs", { "peers.resolve_country": on })
-                  .then(() => showCountries(on))
-                  .catch(() => {}),
-            },
-          ],
-          ev.clientX,
-          ev.clientY
-        );
+        openMenu(viewItems(), ev.clientX, ev.clientY);
       });
     }
     markSort();

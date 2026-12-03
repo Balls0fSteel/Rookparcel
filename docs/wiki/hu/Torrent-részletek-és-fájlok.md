@@ -117,6 +117,8 @@ A mappasor összeadja a fájljainak **Méret** és **Kész** értékét; részos
 
 Egy oszlop fejlécét oldalra húzva az oszlop áthelyezhető, az ablakokban és a webes felületen is. A Rookparcel megjegyzi a sorrendet (a webes felület böngészőnként), a **Darabok** oszlopét is, amíg a darabsávok látszanak. *Új az 1.2.98-ban.*
 
+A Fájlok lap fölötti sáv bal szélén a **Nézet ▾** a lap megjelenítési beállításait tartalmazza: **Fanézet** és **Darabsávok megjelenítése**. A Partnerek lap fölött az **Országok megállapítása** van benne. A jobb gombos menükben is megmaradnak. *Új az 1.2.103-ban a Windows-ablakban, az 1.2.105-ben a GTK-ablakban, a macOS-alkalmazásban és a webes felületen; a szűrőmező melletti Fanézet gombot váltja fel.*
+
 ### A fájllista rendezése
 
 *Új az 1.2.65-ben a Windows-ablakban; a GTK-ablakban és a macOS-alkalmazásban új az 1.2.67-ben.*
@@ -132,7 +134,7 @@ Kattintson egy oszlopfejlécre, hogy eszerint rendezze a fájlokat; a fejlécben
 
 *Új az 1.2.21-ben.*
 
-A szűrőmező melletti **Fanézet** gomb, illetve a jobb gombos menü **Fanézet** parancsa a mappák és a µTorrent 2.2.1 egyetlen útvonallistája között vált (a torrent saját mappájával együtt). A Rookparcel megjegyzi a választást. A fában:
+A **Nézet ▾ > Fanézet**, illetve a jobb gombos menü **Fanézet** parancsa a mappák és a µTorrent 2.2.1 egyetlen útvonallistája között vált (a torrent saját mappájával együtt). A Rookparcel megjegyzi a választást. A fában:
 
 - Kattintson a nyílra, kattintson duplán egy mappára, vagy nyomja meg a <kbd>Right</kbd> / <kbd>Left</kbd> billentyűt a megnyitásához vagy bezárásához. A <kbd>Left</kbd> egy fájlon a mappájára ugrik.
 - A mappák nyitva vagy zárva maradnak a lista frissülése közben és a prioritások módosítása után. Egy másik torrent kijelölése újra megnyit minden mappát.

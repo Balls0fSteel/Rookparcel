@@ -117,6 +117,8 @@ Una fila de carpeta suma el **Tamaño** y lo **Hecho** de sus archivos; no tiene
 
 Arrastre el encabezado de una columna hacia un lado para moverla, en las ventanas y en la interfaz web. Rookparcel recuerda el orden (la interfaz web en cada navegador), también el de la columna **Piezas** mientras se muestran las barras de piezas. *Nuevo en 1.2.98.*
 
+**Ver ▾**, a la izquierda de la franja sobre la pestaña Archivos, tiene las opciones de visualización de la pestaña: **Vista de árbol** y **Mostrar barras de piezas**. Sobre la pestaña Pares tiene **Resolver países**. Los menús contextuales también las conservan. *Nuevo en 1.2.103 en la ventana de Windows, y en 1.2.105 en la ventana GTK, la aplicación de macOS y la interfaz web; sustituye al botón Vista de árbol que estaba junto al cuadro de filtro.*
+
 ### Ordenar la lista de archivos
 
 *Nuevo en 1.2.65 en la ventana de Windows; en la ventana GTK y en la aplicación de macOS, nuevo en 1.2.67.*
@@ -132,7 +134,7 @@ Haga clic en el encabezado de una columna para ordenar los archivos por ella; un
 
 *Nuevo en 1.2.21.*
 
-El botón **Vista de árbol** junto al cuadro de filtro, o **Vista de árbol** en el menú contextual, alterna entre las carpetas y la lista única de rutas de µTorrent 2.2.1 (con la carpeta propia del torrent incluida). Rookparcel recuerda la elección. En el árbol:
+**Ver ▾ > Vista de árbol**, o **Vista de árbol** en el menú contextual, alterna entre las carpetas y la lista única de rutas de µTorrent 2.2.1 (con la carpeta propia del torrent incluida). Rookparcel recuerda la elección. En el árbol:
 
 - Haga clic en la flecha, haga doble clic en una carpeta o pulse <kbd>Right</kbd> / <kbd>Left</kbd> para abrirla o cerrarla. <kbd>Left</kbd> sobre un archivo va a su carpeta.
 - Las carpetas siguen abiertas o cerradas mientras se actualiza la lista y después de cambiar las prioridades. Al seleccionar otro torrent se vuelven a abrir todas las carpetas.

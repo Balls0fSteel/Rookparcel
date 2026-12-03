@@ -9,9 +9,11 @@
 //! - [`refresh`] redraws the tab on screen (`app::apply` after `Events::detail`, and after a
 //!   selection change).
 //! - [`find`]: Edit > Find in the Files tab goes to its filter.
-//! - [`run`] and [`state`]: the Files tab's commands (its filter, its tree toggle and menu).
-//! - [`run_peers`]: the Peers tab's (D82: Resolve Countries in its menu, the DB-IP link under
-//!   it while countries are shown).
+//! - [`run`] and [`state`]: the Files tab's commands (its filter, its menu and its View
+//!   pull-down's Tree View and Show Piece Bars).
+//! - [`run_peers`]: the Peers tab's (D82: Resolve Countries in its menu and under its View
+//!   pull-down, the DB-IP link under it while countries are shown).
+//! - `view_button`: the View pull-down at the left of the strip over the Files and Peers tabs.
 //!
 //! Every read of `Core` is a shared borrow ([`crate::app::peek`]) dropped before AppKit is
 //! called; changes go through `with_core` and `app::apply`.
@@ -26,14 +28,18 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use objc2::MainThreadMarker;
+use objc2::MainThreadOnly;
 use objc2::rc::Retained;
-use objc2_app_kit::{NSView, NSWindow};
+use objc2_app_kit::{NSMenuItem, NSPopUpButton, NSView, NSWindow};
+use objc2_foundation::NSRect;
 use rookparcel_frontend::detail::Tab;
+use rookparcel_frontend::tr;
 
 use crate::app::{apply, peek, with_core};
 use crate::canvas::RPCanvas;
 use crate::commands::Command;
-use crate::ui::layout;
+use crate::menu::{self, Item};
+use crate::ui::{self, layout};
 use crate::window::Ui;
 
 /// The tabs' views.
@@ -65,6 +71,25 @@ fn page(content: &NSView, mtm: MainThreadMarker) -> Retained<NSView> {
     page.addSubview(content);
     layout::pin(content, &page, 0.0);
     page
+}
+
+/// The View pull-down at the left of the strip over the Files and Peers tabs: the tab's display
+/// options (`items`, the same as at the end of its context menu), as Finder's view options sit in
+/// a pull-down. The items run their commands through `RPTarget`, whose `validateMenuItem:` puts
+/// their check marks as in the context menus; the button keeps its title, View.
+fn view_button(items: &[Item], mtm: MainThreadMarker) -> Retained<NSPopUpButton> {
+    let button = NSPopUpButton::initWithFrame_pullsDown(NSPopUpButton::alloc(mtm), NSRect::ZERO, true);
+    let menu = menu::build("", items, mtm);
+    // a pull-down's first item is its title, not shown in the menu
+    let title = NSMenuItem::new(mtm);
+    title.setTitle(&ui::ns(&ui::text(tr!(DetailView))));
+    menu.insertItem_atIndex(&title, 0);
+    button.setMenu(Some(&menu));
+    // the check marks are the validation's, not the last item picked
+    button.setAltersStateOfSelectedItem(false);
+    ui::tooltip(&button, &ui::text(tr!(DetailViewTip)));
+    ui::auto(&button);
+    button
 }
 
 /// Builds the tabs into the window's tab view (after the window is built, before it shows

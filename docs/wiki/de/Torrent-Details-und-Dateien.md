@@ -117,6 +117,8 @@ Eine Ordnerzeile addiert **Größe** und **Fertig** ihrer Dateien; sie hat keine
 
 Ziehen Sie eine Spaltenüberschrift zur Seite, um die Spalte zu verschieben, in den Fenstern und in der Web-Oberfläche. Rookparcel merkt sich die Reihenfolge (die Web-Oberfläche in jedem Browser), auch die der Spalte **Stücke**, solange die Stückbalken angezeigt werden. *Neu in 1.2.98.*
 
+**Ansicht ▾** links in der Leiste über der Registerkarte „Dateien“ enthält deren Anzeigeoptionen: **Baumansicht** und **Stückbalken anzeigen**. Über der Registerkarte „Peers“ enthält es **Länder ermitteln**. Die Kontextmenüs behalten sie ebenfalls. *Neu in 1.2.103 im Windows-Fenster, im GTK-Fenster, in der macOS-App und in der Web-Oberfläche in 1.2.105; es ersetzt die Schaltfläche „Baumansicht“ neben dem Filterfeld.*
+
 ### Dateiliste sortieren
 
 *Neu in 1.2.65 im Windows-Fenster; im GTK-Fenster und in der macOS-App neu in 1.2.67.*
@@ -132,7 +134,7 @@ Klicken Sie auf eine Spaltenüberschrift, um die Dateien danach zu sortieren; ei
 
 *Neu in 1.2.21.*
 
-Die Schaltfläche **Baumansicht** neben dem Filterfeld oder **Baumansicht** im Kontextmenü wechselt zwischen den Ordnern und der einzelnen Liste von Pfaden aus µTorrent 2.2.1 (der eigene Ordner des Torrents eingeschlossen). Rookparcel merkt sich die Wahl. In der Baumansicht:
+**Ansicht ▾ > Baumansicht** oder **Baumansicht** im Kontextmenü wechselt zwischen den Ordnern und der einzelnen Liste von Pfaden aus µTorrent 2.2.1 (der eigene Ordner des Torrents eingeschlossen). Rookparcel merkt sich die Wahl. In der Baumansicht:
 
 - Klicken Sie auf den Pfeil, doppelklicken Sie auf einen Ordner oder drücken Sie <kbd>Right</kbd> / <kbd>Left</kbd>, um ihn zu öffnen oder zu schließen. <kbd>Left</kbd> auf einer Datei springt zu ihrem Ordner.
 - Ordner bleiben offen oder geschlossen, während die Liste aktualisiert wird und nachdem Sie Prioritäten geändert haben. Wenn Sie einen anderen Torrent auswählen, öffnen sich wieder alle Ordner.

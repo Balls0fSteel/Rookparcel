@@ -115,7 +115,7 @@ A folder row adds up its files' **Size** and **Done**; it has no piece columns.
 
 Drag a column header sideways to move its column, in the windows and the Web UI. Rookparcel remembers the order (the Web UI in each browser), the **Pieces** column too while piece bars are on. *New in 1.2.98.*
 
-In the Windows window, **View ▾** at the left of the strip over the Files tab has the tab's display options: **Tree View** and **Show Piece Bars**. Over the Peers tab it has **Resolve Countries**. The right-click menus keep them too. *New in 1.2.103; since 1.2.104 Tree View is no longer a check box beside the filter in the Windows window.*
+**View ▾** at the left of the strip over the Files tab has the tab's display options: **Tree View** and **Show Piece Bars**. Over the Peers tab it has **Resolve Countries**. The right-click menus keep them too. *New in 1.2.103 in the Windows window, in the GTK window, the macOS app and the Web UI in 1.2.105; it replaces the Tree view button that sat beside the filter box.*
 
 ### Sorting the file list
 
@@ -132,7 +132,7 @@ Click a column header to sort the files by it; an arrow in the header shows the 
 
 *New in 1.2.21.*
 
-The **Tree view** button beside the filter box (in the Windows window: **View ▾ > Tree View**), or **Tree View** in the right-click menu, switches between the folders and µTorrent 2.2.1's single list of paths (the torrent's own folder included). Rookparcel remembers the choice. In the tree:
+**View ▾ > Tree View**, or **Tree View** in the right-click menu, switches between the folders and µTorrent 2.2.1's single list of paths (the torrent's own folder included). Rookparcel remembers the choice. In the tree:
 
 - Click the arrow, double-click a folder, or press <kbd>Right</kbd> / <kbd>Left</kbd> to open or close it. <kbd>Left</kbd> on a file goes to its folder.
 - Folders stay open or closed while the list updates and after you change priorities. Selecting another torrent opens every folder again.
