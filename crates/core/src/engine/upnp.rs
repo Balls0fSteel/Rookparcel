@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 use mio::net::{TcpStream, UdpSocket};
 use mio::{Interest, Registry, Token};
 
+use super::interest::WriteInterest;
 use super::portmap::{Action, PortmapEvent};
 use crate::alert::Protocol;
 use crate::net::enum_net::match_addr_mask;
@@ -79,6 +80,8 @@ struct HttpConn {
     /// Keeps its place in `buf` across reads.
     parser: http::ResponseParser,
     connected: bool,
+    /// The stream's registration: `WRITABLE` only while connecting or writing (issue #9).
+    interest: WriteInterest,
     deadline: Instant,
 }
 
@@ -625,6 +628,7 @@ impl Upnp {
                     buf: Vec::new(),
                     parser: http::ResponseParser::default(),
                     connected: false,
+                    interest: WriteInterest::connecting(),
                     deadline: now + timeout,
                 });
             }
@@ -698,6 +702,18 @@ impl Upnp {
 
     /// A reactor event on device `di`'s HTTP connection.
     pub fn on_http_event(&mut self, di: usize, registry: &Registry, now: Instant) {
+        self.http_step(di, registry, now);
+        // the device's connection now, which may be the next request's
+        let token = Token(self.http_token_base + di);
+        let Some(c) = self.devices.get_mut(di).and_then(|d| d.conn.as_mut()) else { return };
+        let want = !c.connected || c.request.is_empty() || c.written < c.request.len();
+        if let Err(e) = c.interest.set(registry, &mut c.stream, token, want) {
+            self.finish_request(di, Err(HttpError::Failed(e.to_string())), registry, now);
+        }
+    }
+
+    /// Connects, writes the request and reads the response as far as the socket allows.
+    fn http_step(&mut self, di: usize, registry: &Registry, now: Instant) {
         let Some(d) = self.devices.get_mut(di) else { return };
         let Some(c) = d.conn.as_mut() else { return };
         if !c.connected {

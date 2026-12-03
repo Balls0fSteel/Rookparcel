@@ -25,6 +25,7 @@ use std::time::{Duration, Instant};
 use mio::net::TcpStream;
 use mio::{Interest, Token};
 
+use super::interest::WriteInterest;
 use super::{Engine, UdpListen};
 use crate::alert::{Alert, ProxyOperation};
 use crate::net::resolver::Resolved;
@@ -173,6 +174,11 @@ impl Tunnel {
         let mut out = Vec::new();
         hs.start(&mut out);
         Tunnel { hs, out }
+    }
+
+    /// Bytes of the handshake wait to be written; otherwise it waits for the proxy's reply.
+    pub fn wants_write(&self) -> bool {
+        !self.out.is_empty()
     }
 
     /// Goes as far as the socket allows. `Ok(None)`: waiting for the socket; `Ok(Some(bound))`:
@@ -343,11 +349,12 @@ enum Assoc {
         sock: TcpStream,
         tunnel: Box<Tunnel>,
         connected: bool,
+        /// `WRITABLE` only while connecting or writing the handshake (issue #9).
+        interest: WriteInterest,
         deadline: Instant,
     },
-    Active {
-        sock: TcpStream,
-    },
+    /// Registered `READABLE` alone: it only waits for the proxy to close it.
+    Active { sock: TcpStream },
     /// The proxy refused us for good (authentication, protocol): no retry until the settings
     /// change (libtorrent closes the socket without `retry_connection`).
     Stopped,
@@ -604,6 +611,7 @@ impl Engine {
                     sock,
                     tunnel,
                     connected: false,
+                    interest: WriteInterest::connecting(),
                     deadline: now + CONNECT_TIMEOUT,
                 });
             }
@@ -615,7 +623,7 @@ impl Engine {
     pub(super) fn on_proxy_udp_event(&mut self) {
         let now = Instant::now();
         match &mut self.proxy.assoc {
-            Some(Assoc::Connecting { sock, tunnel, connected, .. }) => {
+            Some(Assoc::Connecting { sock, tunnel, connected, interest, .. }) => {
                 if !*connected {
                     match (sock.take_error(), sock.peer_addr()) {
                         (Ok(None), Ok(_)) => *connected = true,
@@ -631,7 +639,13 @@ impl Engine {
                     }
                 }
                 match tunnel.drive(sock) {
-                    Ok(None) => {}
+                    // waiting for the proxy's reply: no wakeups for writability meanwhile
+                    Ok(None) => {
+                        let want = tunnel.wants_write();
+                        if let Err(e) = interest.set(self.poll.registry(), sock, PROXY_UDP_TOKEN, want) {
+                            self.udp_associate_failed(ProxyOperation::Connect, e.to_string(), true, now);
+                        }
+                    }
                     Ok(Some(bound)) => self.udp_associate_up(bound),
                     Err(e) => {
                         let retry = !e.is_proxy_fault();
@@ -662,7 +676,10 @@ impl Engine {
 
     fn udp_associate_up(&mut self, bound: Option<Bound>) {
         let Some(proxy) = self.proxy.addr() else { return };
-        let Some(Assoc::Connecting { sock, .. }) = self.proxy.assoc.take() else { return };
+        let Some(Assoc::Connecting { mut sock, .. }) = self.proxy.assoc.take() else { return };
+        // it lives as long as the associate, only to see it closed: READABLE alone, or mio on
+        // Windows wakes the engine for its writability after every read, without end (issue #9)
+        let _ = self.poll.registry().reregister(&mut sock, PROXY_UDP_TOKEN, Interest::READABLE);
         let relay = match bound {
             Some(Bound::Addr(a)) if !a.ip().is_unspecified() => a,
             Some(Bound::Addr(a)) => SocketAddr::new(proxy.ip(), a.port()),

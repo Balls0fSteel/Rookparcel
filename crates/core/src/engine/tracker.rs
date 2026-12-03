@@ -27,6 +27,7 @@ use mio::net::{TcpStream, UdpSocket};
 use mio::{Interest, Registry, Token};
 
 use super::Slab;
+use super::interest::WriteInterest;
 use super::proxy::{ProxyConfig, Tunnel};
 use crate::net::bind::{Binding, connect_tcp, outgoing_from};
 use crate::net::ip_filter::IpFilter;
@@ -374,6 +375,15 @@ impl Stream {
             Stream::Tls(s) => s.get_mut(),
         }
     }
+
+    /// Whether the stream needs the socket's writability, with `unsent` request bytes
+    /// ([`TlsStream::wants_write`]).
+    fn wants_write(&mut self, unsent: bool) -> bool {
+        match self {
+            Stream::Plain(_) => unsent,
+            Stream::Tls(s) => s.wants_write(unsent),
+        }
+    }
 }
 
 impl Read for Stream {
@@ -413,6 +423,8 @@ struct HttpConn {
     ip: Option<IpAddr>,
     stream: Option<Stream>,
     connected: bool,
+    /// The stream's registration: `WRITABLE` only while connecting or writing (issue #9).
+    interest: WriteInterest,
     request: Vec<u8>,
     written: usize,
     buf: Vec<u8>,
@@ -769,6 +781,7 @@ impl TrackerManager {
             ip: None,
             stream: None,
             connected: false,
+            interest: WriteInterest::connecting(),
             request,
             written: 0,
             buf: Vec::new(),
@@ -865,6 +878,7 @@ impl TrackerManager {
                     // its `external ip` is no vote
                     c.ip = if proxy.is_some() { None } else { Some(addr.ip()) };
                     c.connected = false;
+                    c.interest = WriteInterest::connecting();
                     c.written = 0;
                     c.buf.clear();
                     c.parser = http::ResponseParser::default();
@@ -878,6 +892,20 @@ impl TrackerManager {
 
     pub fn on_http_event(&mut self, token: Token, resolver: &Resolver, registry: &Registry, now: Instant) {
         let slot = token.0 - HTTP_TOKEN_BASE;
+        self.http_step(slot, resolver, registry, now);
+        // the connection in the slot now, which may be a redirect's new one
+        let Some(c) = self.http.get_mut(slot) else { return };
+        let Some(s) = c.stream.as_mut() else { return };
+        let want = !c.connected
+            || c.tunnel.as_ref().is_some_and(Tunnel::wants_write)
+            || s.wants_write(c.tunnel.is_none() && c.written < c.request.len());
+        if let Err(e) = c.interest.set(registry, s.tcp(), token, want) {
+            self.http_done(slot, Err(e.to_string()), resolver, registry, now);
+        }
+    }
+
+    /// Connects, writes the request and reads the response as far as the socket allows.
+    fn http_step(&mut self, slot: usize, resolver: &Resolver, registry: &Registry, now: Instant) {
         let Some(c) = self.http.get_mut(slot) else { return };
         let Some(s) = c.stream.as_mut() else { return };
         if !c.connected {
