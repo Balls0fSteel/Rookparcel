@@ -1656,9 +1656,8 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   `-RP1014-` with the rename (D59), now `-RP1015-`; bump it only for a wire-behaviour
   change). Make release notes/tagged draft artifacts and request `RP`
   recognition from libtorrent, Transmission, webtorrent's peer-id parser and
-  the BEP20 list. The DHT's `v` key (`dht/mod.rs` `version_bytes`) still sends
-  `PA` (PaTorrent) plus a version whose minor and patch are capped at 15, so
-  1.2.105 goes out as 1.2.15; changing it is a wire change. Keep stats/intervals/identity honest for private trackers;
+  the BEP20 list. The DHT's `v` key follows the peer ID (`RP` and the counter,
+  since 1.2.106; before, `PA` and a version capped at 15 per part). Keep stats/intervals/identity honest for private trackers;
   staff need a stable tagged release and may never whitelist a new client.
 - The abandoned vcpkg cache (about 2 GB under `%LOCALAPPDATA%/vcpkg`) is an
   optional user cleanup only if no other project needs it.

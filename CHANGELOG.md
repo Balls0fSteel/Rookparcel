@@ -4,6 +4,13 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-04_005033_1796341833: 1.2.106, the DHT names Rookparcel; the peer ID documented
+
+- **The owner asked** where the peer ID was documented: nowhere for users, and the wiki FAQ (five languages) still said `-PA`. README now has a table of what goes to trackers and peers (peer ID `-RP1015-`, User-Agent, BEP 10 `v`, DHT `v`); the wiki and site FAQs (five languages each) give the full peer ID; RELEASING lists these pages for the next counter bump.
+- **Fixed:** the DHT's `v` key still sent `PA` (PaTorrent) plus `major, minor << 4 | tiny` with each part capped at 15 (1.2.105 went out as 1.2.15). It now sends `RP` and the peer ID's counter as a big-endian u16, both read from `PEER_ID_PREFIX`. libtorrent's nibble layout cannot hold D37 versions, so the bytes carry the counter instead.
+- **Peer ID not bumped:** D37 bumps it for a change in engine behaviour on the wire; this changes only the DHT's self-label, and the peer ID itself is unchanged. `-RP1015-` stays.
+- **Checked:** core lib 1019 passed (`version_key` now checks the bytes against `PEER_ID_PREFIX`), clippy `-D warnings` and fmt clean on the core crate, site tests 41.
+
 ## 2026-12-04_002712_1796340432: 1.2.105, View ▾ in the GTK window, the macOS app and the Web UI
 
 - **The owner asked** for View ▾ in every front end, the Mac included: there it is a pull-down in the tab, not a menu-bar item, since the menu bar is for things that act on the whole app (the owner: people expect universal things there).

@@ -15,6 +15,7 @@ What Rookparcel tells trackers and other peers about itself:
 | Peer ID | `-RP1015-` and 12 random characters, new at every start. `RP` is Rookparcel's client code. The four digits are not the version: they are a counter that goes up only when the engine's behaviour on the wire changes. Before the rename to Rookparcel it was `-PA…` (PaTorrent). |
 | User-Agent (trackers, web seeds) | `Rookparcel/<version>`, for example `Rookparcel/1.2.105` |
 | Client name in the peer handshake (BEP 10 `v`) | `Rookparcel <version>` |
+| DHT messages (BEP 5 `v`) | `RP` and the peer ID's counter as two bytes (1015 is `03 F7`) |
 
 Rookparcel never pretends to be another client. If you run a tracker and want to allow it, these are the values to match.
 
