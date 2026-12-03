@@ -2,6 +2,8 @@
 
 Two scripts for a clean Windows 10 or 11 machine (the test VM, reached over SSH), run on a draft release's files before publishing it ([RELEASING.md](../../docs/RELEASING.md) step 5). They cover what the release job's own install test cannot: a machine that never had Rookparcel, the default folders, an upgrade, and the all-users mode. First run 2026-10-29 on 1.1.2, all passed.
 
+Use a clean Windows test VM with SSH configured locally.
+
 Copy the draft's `rookparcel-<version>-windows-x64.zip` and `-setup.exe` (checked against `SHA256SUMS`), the previous release's setup and the two scripts into one folder on the machine (default `$HOME\patest`), then:
 
 ```powershell
