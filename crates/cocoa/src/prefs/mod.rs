@@ -91,8 +91,9 @@ pub(crate) enum Ctl {
     Text(Retained<NSTextField>),
     /// A multi-line box (`TextKind::Lines`): the text view and the scroll view around it.
     Lines(Retained<NSTextView>, Retained<NSScrollView>),
-    /// A pop-up and its choices' values.
-    Choice(Retained<NSPopUpButton>, Vec<String>),
+    /// A pop-up and its choices' values (the icon packs' are listed again as the window opens,
+    /// [`relist`]).
+    Choice(Retained<NSPopUpButton>, RefCell<Vec<String>>),
 }
 
 impl Ctl {
@@ -102,7 +103,9 @@ impl Ctl {
             Ctl::Check(b) => ui::checked(b).to_string(),
             Ctl::Text(t) => ui::value(t),
             Ctl::Lines(t, _) => t.string().to_string(),
-            Ctl::Choice(p, values) => ui::chosen(p).and_then(|i| values.get(i)).cloned().unwrap_or_default(),
+            Ctl::Choice(p, values) => {
+                ui::chosen(p).and_then(|i| values.borrow().get(i).cloned()).unwrap_or_default()
+            }
         }
     }
 
@@ -112,7 +115,8 @@ impl Ctl {
             Ctl::Text(t) => t.setStringValue(&NSString::from_str(value)),
             Ctl::Lines(t, _) => t.setString(&NSString::from_str(value)),
             Ctl::Choice(p, values) => {
-                p.selectItemAtIndex(values.iter().position(|v| v == value).unwrap_or(0) as isize)
+                let i = values.borrow().iter().position(|v| v == value).unwrap_or(0);
+                p.selectItemAtIndex(i as isize)
             }
         }
     }
@@ -265,6 +269,8 @@ fn build(mtm: MainThreadMarker) -> State {
         alternate_rows: true,
         // macOS follows the system appearance (D61); no drop-down of its own
         theme: false,
+        // D91: the state icons, the sidebar and a pack's toolbar (`images`)
+        icon_packs: true,
     });
     if !crate::mac::associations_settable() {
         // outside the bundle or in another profile: no bundle id to register (autostart works)
@@ -503,6 +509,7 @@ fn refresh(st: &State) {
     let mut now = peek(|c| c.options()).unwrap_or_else(|| st.applied.borrow().clone());
     now.integration = crate::mac::integration();
     let _ = st.live.borrow_mut().revert();
+    relist(st, "ui.icon_pack", &now);
     let values = st.live.borrow_mut().write(&st.pages, &now);
     *st.applied.borrow_mut() = now;
     write_values(st, &values);
@@ -510,6 +517,24 @@ fn refresh(st: &State) {
     update_ip_status(st, None);
     update_tracker_status(st);
     update_lock(st);
+}
+
+/// Lists the pop-up `key`'s choices again (the window is built once: the icon packs installed
+/// meanwhile appear, D91); its value is written after this.
+fn relist(st: &State, key: &str, o: &Options) {
+    let Some(f) = st.fields.get(key) else { return };
+    let (Ctl::Choice(p, values), Control::Choice { choices, .. }) = (&f.ctl, f.field.control) else { return };
+    let list = choices(o);
+    let keys: Vec<String> = list.iter().map(|(v, _)| v.clone()).collect();
+    if *values.borrow() == keys {
+        return;
+    }
+    p.removeAllItems();
+    for (_, text) in &list {
+        // (as `ui::popup` adds them)
+        p.addItemWithTitle(&ui::ns(text));
+    }
+    *values.borrow_mut() = keys;
 }
 
 /// Whether `view` has the window's focus (a multi-line box being typed in).
@@ -679,6 +704,7 @@ pub(crate) fn apply(st: &State, o: Options) {
     now.integration = crate::mac::integration();
     let values = st.live.borrow_mut().write(&st.pages, &now);
     let language = now.gui.language != old.gui.language;
+    let icon_pack = (now.gui.icon_pack != old.gui.icon_pack).then(|| now.gui.icon_pack.clone());
     let ip_source = |o: &Options| {
         (o.gui.ip_filter_path.clone(), o.gui.ip_filter_from_url, o.gui.ip_filter_url.trim().to_owned())
     };
@@ -690,6 +716,11 @@ pub(crate) fn apply(st: &State, o: Options) {
     }
     update_tracker_status(st);
     crate::app::apply(ev);
+    if let Some(id) = icon_pack {
+        // D91: at once, no restart
+        crate::remote::keep_icon_pack(&id);
+        crate::app::select_icon_pack(&id);
+    }
     if language {
         // the windows are built in the language of the start
         sheet(st, ui::Style::Info, tr!(LangRestart));

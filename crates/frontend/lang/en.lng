@@ -1453,6 +1453,12 @@ PrefBadTheme=A theme name is 1 to 40 lower-case letters, digits and dashes.
 # Under the Windows program's Theme drop-down when this Windows cannot show dark mode.
 PrefThemeUnavailable=This Windows cannot show the dark theme; the light one is used.
 
+# Preferences > UI Settings in the three GUIs (D91): the icon pack in use.
+PrefIconPack=Icons:
+
+# The Icons list's first entry: Rookparcel's own icons.
+IconPackBuiltIn=Built-in
+
 # Copy Magnet Link when the browser does not let the page use the clipboard (a page not
 # opened over https or from this computer): a small window shows the links, selected, to
 # copy with Ctrl+C.
@@ -2022,6 +2028,7 @@ help.PrefConfirmDelete=Asks before removing torrents from the list, saying wheth
 help.PrefTheme=The page's colours for everyone who opens this Web UI. System follows the browser's light or dark setting. Your own themes: CSS files in the webui/themes folder under the settings folder, listed here by name.
 help.PrefThemeBrowser=A theme for this browser only, kept on this device and used instead of the server's choice. Server default follows the server's theme again.
 help.PrefThemeDesktop=The window's colours. System follows Windows' "Choose your mode" for apps; Light and Dark fix them. Windows High Contrast keeps its own colours. Dark needs Windows 10 version 1809 or later.
+help.PrefIconPack=The icons of the toolbar, the torrent states and the lists. Built-in is Rookparcel's own. Icon packs are folders of PNG files in the icons folder beside the settings, listed here by name; an icon a pack does not have stays the built-in one. The change shows at once.
 help.PrefAlternateRows=Shades every other row of the lists, so long rows are easier to follow.
 help.PrefTitleSpeed=Puts the current download and upload speeds at the start of the main window's title, which also shows on the taskbar.
 help.PrefPeerCountries=Shows each peer's country as a flag before its address in the Peers tab. While this is on, DB-IP's free IP to Country Lite database (about 5 MB) is downloaded through the proxy when one is set, and again once a month, from db-ip.com, or from Rookparcel's copy on GitHub when db-ip.com cannot be reached; addresses are looked up on this computer and sent nowhere. Off, nothing is downloaded and no flags are shown.

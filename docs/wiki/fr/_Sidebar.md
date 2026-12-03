@@ -36,6 +36,7 @@
 **Référence**
 - [Préférences](Référence-des-préférences)
 - [Mode sombre](Mode-sombre)
+- [Packs d'icônes](Packs-d-icônes)
 - [Raccourcis clavier](Raccourcis-clavier)
 - [Zone de notification et démarrage](Zone-de-notification-et-démarrage)
 - [Verrouiller Rookparcel](Verrouiller-Rookparcel)

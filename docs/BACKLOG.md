@@ -389,7 +389,7 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
   dragged over the empty area, flicker while a column or the window is resized, and 150/200 %
   (the lines' width there was not measured). **Status bar (1.2.32):** the dark bar draws its
   simple-mode help text; to see by hand with the pointer over a toolbar button.
-- **Icon skins:** planned in [ICON-PACKS.md](ICON-PACKS.md) (D91, proposed 2026-12-02). 2.2.1 read replacement images from its settings folder (`toolbar.bmp`,
+- **Icon skins:** icon packs are built (1.2.100, [ICON-PACKS.md](ICON-PACKS.md), D91); open: the µTorrent converter, once the owner has a sample skin. Earlier notes: 2.2.1 read replacement images from its settings folder (`toolbar.bmp`,
   `tstatus.bmp` and, from memory, others: confirm against the owner's copy; its exe is
   UPX-packed, so the names were not read from it) and people shared packs. We would load PNG
   strips from the settings folder at start, falling back to the built-in icons; nothing is

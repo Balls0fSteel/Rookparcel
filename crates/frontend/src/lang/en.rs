@@ -1267,6 +1267,10 @@ strings! {
     PrefBadTheme = "A theme name is 1 to 40 lower-case letters, digits and dashes.";
     /// Under the Windows program's Theme drop-down when this Windows cannot show dark mode.
     PrefThemeUnavailable = "This Windows cannot show the dark theme; the light one is used.";
+    /// Preferences > UI Settings in the three GUIs (D91): the icon pack in use.
+    PrefIconPack = "Icons:";
+    /// The Icons list's first entry: Rookparcel's own icons.
+    IconPackBuiltIn = "Built-in";
     /// Copy Magnet Link when the browser does not let the page use the clipboard (a page not
     /// opened over https or from this computer): a small window shows the links, selected, to
     /// copy with Ctrl+C.

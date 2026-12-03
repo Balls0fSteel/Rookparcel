@@ -474,6 +474,18 @@ impl Ui {
         !self.status.stack.isHidden()
     }
 
+    /// Sets the toolbar items' images again: another icon pack (D91), or another appearance
+    /// while a pack's toolbar icons show (they are not templates AppKit tints).
+    pub fn refresh_toolbar_images(&self) {
+        let mtm = MainThreadMarker::from(&*self.window);
+        for item in self.toolbar.items().iter() {
+            let id = item.itemIdentifier().to_string();
+            let Some(cmd) = TOOLBAR.iter().flatten().copied().find(|&c| item_id(c) == id) else { continue };
+            let text = ui::text(tool_text(cmd));
+            item.setImage(crate::images::command(cmd, &text, mtm).as_deref());
+        }
+    }
+
     /// Puts back the kept layout, before the window shows: the frame, the View toggles, the
     /// toolbar's items and mode, the detail tab. The split sizes follow in [`Ui::apply_sizes`].
     pub fn apply_layout(&self, l: &Layout) {

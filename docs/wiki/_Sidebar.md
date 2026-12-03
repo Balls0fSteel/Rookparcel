@@ -36,6 +36,7 @@
 **Reference**
 - [Preferences](Preferences-reference)
 - [Dark mode](Dark-mode)
+- [Icon packs](Icon-packs)
 - [Keyboard shortcuts](Keyboard-shortcuts)
 - [Tray and startup](Tray-notifications-and-startup)
 - [Locking Rookparcel](Locking-Rookparcel)

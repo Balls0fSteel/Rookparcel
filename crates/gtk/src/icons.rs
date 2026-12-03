@@ -13,7 +13,9 @@
 //!   list, the detail tabs and the Preferences pages ([`ui_image`]): the artwork's light
 //!   palette, or its dark one while the desktop or the GTK theme is dark ([`setup`] follows
 //!   both; [`dark`] tells the drawn widgets which palette to use). The menus stay text only:
-//!   GTK 4's popover menus show an icon only in a row of buttons.
+//!   GTK 4's popover menus show an icon only in a row of buttons. The icon pack in use (D91,
+//!   `rookparcel_frontend::icon_pack`) replaces any of these, image by image ([`pack_changed`]
+//!   redraws them when it changes).
 //! - the peers' country flags ([`set_flag`], D82), from the frontend's flag strips at the
 //!   size the screen's scale wants.
 
@@ -24,6 +26,7 @@ use std::path::{Path, PathBuf};
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
 use rookparcel_frontend::geoip::Country;
+use rookparcel_frontend::icon_pack::Image;
 use rookparcel_frontend::icons::{self, APP_SIZES, Icon, StateIcon, UiIcon};
 
 use crate::app::APP_ID;
@@ -69,14 +72,31 @@ fn texture(png: &'static [u8]) -> Option<gdk::Texture> {
     gdk::Texture::from_bytes(&glib::Bytes::from_static(png)).ok()
 }
 
-/// A state icon, decoded once per theme. It is the 32 px export, which GTK draws at
-/// [`STATE_PX`] logical pixels: sharp at a scale of 2.
+/// An icon pack's image (D91) as a texture. The frontend decoded it to straight RGBA with its
+/// own capped decoder; GDK's loaders, which take other formats, never see a pack's files.
+fn pack_texture(img: &Image) -> gdk::Texture {
+    gdk::MemoryTexture::new(
+        img.width as i32,
+        img.height as i32,
+        gdk::MemoryFormat::R8g8b8a8,
+        &glib::Bytes::from_owned(img.rgba.clone()),
+        img.width as usize * 4,
+    )
+    .upcast()
+}
+
+/// A state icon, made once per theme and icon pack. It is 32 px (the pack's image, else the
+/// export), which GTK draws at [`STATE_PX`] logical pixels: sharp at a scale of 2.
 pub fn state_texture(icon: StateIcon) -> Option<gdk::Texture> {
     TEXTURES.with(|t| {
         if let Some(tex) = t.borrow().get(&icon) {
             return Some(tex.clone());
         }
-        let tex = texture(icon.themed_png(32, DARK.get()))?;
+        let dark = DARK.get();
+        let tex = match icon.from_pack(32, dark) {
+            Some(img) => pack_texture(&img),
+            None => texture(icon.themed_png(32, dark))?,
+        };
         t.borrow_mut().insert(icon, tex.clone());
         Some(tex)
     })
@@ -151,25 +171,50 @@ enum Art {
 }
 
 impl Art {
-    /// The 32 px export, in the dark palette with `dark`.
-    fn png(self, dark: bool) -> &'static [u8] {
-        match self {
-            Art::Toolbar(icon) => icon.png(32, dark),
-            Art::Ui(icon) => icon.themed_png(32, dark),
+    /// The 32 px image, in the dark palette with `dark`: the icon pack's when it has one, else
+    /// the export.
+    fn texture(self, dark: bool) -> Option<gdk::Texture> {
+        let (pack, png) = match self {
+            Art::Toolbar(icon) => (icon.from_pack(32, dark), icon.png(32, dark)),
+            Art::Ui(icon) => (icon.from_pack(32, dark), icon.themed_png(32, dark)),
+        };
+        match pack {
+            Some(img) => Some(pack_texture(&img)),
+            None => texture(png),
         }
     }
 }
 
 /// `art` drawn at [`STATE_PX`] logical pixels, as the state icons are, in the theme's palette
-/// (kept so when the theme changes).
+/// (kept so when the theme or the icon pack changes).
 fn themed_image(art: Art) -> gtk::Image {
     let image = gtk::Image::new();
     image.set_pixel_size(STATE_PX);
-    if let Some(tex) = texture(art.png(DARK.get())) {
+    if let Some(tex) = art.texture(DARK.get()) {
         image.set_paintable(Some(&tex));
     }
     THEMED.with(|t| t.borrow_mut().push((art, image.downgrade())));
     image
+}
+
+/// Draws every live themed image again in the palette `dark` (forgetting the closed ones).
+fn redraw_themed(dark: bool) {
+    THEMED.with(|t| {
+        t.borrow_mut().retain(|(art, image)| {
+            let Some(image) = image.upgrade() else { return false };
+            if let Some(tex) = art.texture(dark) {
+                image.set_paintable(Some(&tex));
+            }
+            true
+        })
+    });
+}
+
+/// After `icon_pack::select` changed the pack (D91): the themed images are set again here, and
+/// the state icons follow at their next redraw, as on a theme change ([`follow_theme`]).
+pub fn pack_changed() {
+    TEXTURES.with(|t| t.borrow_mut().clear());
+    redraw_themed(DARK.get());
 }
 
 /// A toolbar button's image.
@@ -219,15 +264,7 @@ fn follow_theme(settings: &gtk::Settings) {
         return;
     }
     TEXTURES.with(|t| t.borrow_mut().clear());
-    THEMED.with(|t| {
-        t.borrow_mut().retain(|(art, image)| {
-            let Some(image) = image.upgrade() else { return false };
-            if let Some(tex) = texture(art.png(dark)) {
-                image.set_paintable(Some(&tex));
-            }
-            true
-        })
-    });
+    redraw_themed(dark);
 }
 
 /// Writes `path` unless it already holds `data`.

@@ -36,6 +36,7 @@
 **Referencia**
 - [Beállítások](A-beállítások-leírása)
 - [Sötét mód](Sötét-mód)
+- [Ikoncsomagok](Ikoncsomagok)
 - [Billentyűparancsok](Billentyűparancsok)
 - [Tálca és indítás](Tálca-értesítések-és-indítás)
 - [A Rookparcel zárolása](A-Rookparcel-zárolása)

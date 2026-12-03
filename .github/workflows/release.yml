@@ -692,6 +692,11 @@ jobs:
         with:
           merge-multiple: true
           path: files
+      # the icon packs beside the programs (D91): the built-in icons to start from, Bold 1.2
+      - name: Icon packs
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: python3 tools/icon-packs/make_packs.py --out files --version "$VERSION"
       - run: cd files && sha256sum rookparcel-* Rookparcel-* > SHA256SUMS && cat SHA256SUMS
       - name: Draft release
         env:

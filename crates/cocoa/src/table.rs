@@ -1145,6 +1145,8 @@ define_class!(
             if let Some(s) = self.source() {
                 s.reload_visible();
             }
+            // and an icon pack's toolbar icons (D91)
+            crate::app::appearance_changed();
         }
     }
 );

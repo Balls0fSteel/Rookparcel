@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-02_222935_1796246975
 
-Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D89](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
+Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D91](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
 ## Vision
 
@@ -19,7 +19,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Current status
 
-- **1.2.97-1.2.99 (not published):** 1.2.99 the toolbar's new icons (candidate C, D90, `assets/toolbar-icons`; seen in Win32 light/dark and GTK light/dark/2x); 1.2.98 the Files tab's columns move by drag in all three windows and the Web UI (`ui.files_order`; the Web UI's `pa.filesOrder` per browser), and the General tab's "Your address as trackers see it:" fits (Win32, Web UI); 1.2.97 "[uTP]" after uTP peers' addresses in the Peers tab (issue #10; answer it at release).
+- **1.2.97-1.2.100 (not published):** 1.2.100 icon packs (D91, [ICON-PACKS.md](docs/ICON-PACKS.md); the µTorrent converter waits for a sample skin); 1.2.99 the toolbar's new icons (candidate C, D90, `assets/toolbar-icons`; seen in Win32 light/dark and GTK light/dark/2x); 1.2.98 the Files tab's columns move by drag (`ui.files_order`; Web UI `pa.filesOrder`), the General tab's address label fits; 1.2.97 "[uTP]" after uTP peers' addresses in the Peers tab (issue #10; answer it at release).
 - **1.2.96 (published 2026-12-02; carries the unpublished 1.2.82-1.2.95, see its notes):** security fixes; the country list's mirror (D89); the Setup Guide's connection question (D88); seeding by demand, without the queue caps (D86-D87, issue #8); uTP on fast lines (D85, peer ID `-RP1015-`; BACKLOG "uTP and seeding"); piece bars (D84, issue #6; remote `PROTOCOL` 22); checks that continue (D83, issue #5); peer countries (D82, issue #4); the Windows column menu. **1.2.79-1.2.81 (2026-11-25):** the Gaming page (D80); AppImages on Ubuntu 22.04 (D81). **1.2.70-1.2.77:** review fixes, the storage hold (D79), `PROTOCOL` 21.
 - **Settings guard (D70, 1.2.55-1.2.57):** loss paths closed, the engine's hold (fetches too), the fixture test, a stamp compared at each start with backups; 1.2.57 has the release review's fixes. Hand checks: BACKLOG "Settings guard".
 - **Native macOS GUI (D52, D61, [MACOS_GUI.md](docs/MACOS_GUI.md)):** since 1.2.19; arm64 and Retina by hand are open (BACKLOG "macOS").
@@ -29,7 +29,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - **Version texts:** the README, `docs/wiki` (pushed to the GitHub wiki) and the site's news are at 1.2.96. At each release: update the version lines in `docs/wiki/Home.md`, `Installing-Rookparcel.md` and their fr/es/de/hu copies (`grep -rl 1.2.96 docs/wiki`). A small nox add race is in BACKLOG "Remote mode and Web UI".
 - **UI lock (D69, released in 1.2.54; D71's off switch in 1.2.63):** a 4-6 digit PIN hides all three GUIs' windows in the tray; Ctrl or Option at start, or `--reset-lock`, removes a forgotten one; wiki page `Locking-Rookparcel`. Open: BACKLOG "UI lock".
 - **Benchmarks:** [BENCHMARKS.md](docs/BENCHMARKS.md) (on the website), on a Hetzner CCX23: 10,000 torrents use 67.5 MB after restart (qBittorrent 612 MB), idle 0.03 %, adding 10,000 takes 1.59 s (qBittorrent 2.16 s); Win32 lists 100,000 in 1.37-1.49 s. BACKLOG "Disk and storage": the SHA-1 suspect without SHA-NI, an unreproduced 10,000-listing delay.
-- CI, FreeBSD and Fuzz green for 1.2.96 (`cadb9b84`, `63fc9a87`) and the GeoIP mirror's run.
+- CI, FreeBSD and Fuzz green for 1.2.96 and the GeoIP mirror's run.
 - Scale baselines on this PC: [plan snapshot](docs/archive/PLAN-2026-11-13.md); the low-end gate (item 5) is open.
 - The app icon is the Postal Rook (D60): drawn marks below 48 px, the generated stamp from 48 px (`assets/rookparcel-icons`).
 
@@ -85,7 +85,7 @@ The approved decisions D1-D40 remain active in [DECISIONS.md](docs/DECISIONS.md)
 Q1-Q15 are resolved; their answers and the original Q10 interop setup are in the [plan snapshot](docs/archive/PLAN-2026-10-23.md). Current testing constraints and setup notes are in [BACKLOG.md](docs/BACKLOG.md#validation-and-development-environment).
 
 - Compare Properties > Advanced, `rss.*`, the Add dialog's wording and all 15 Preferences pages with the owner's µTorrent 2.2.1 captures in `z_exclude_uTorrent/` (BACKLOG "Win32 layout and dialogs"; Road to 1.0 item 9).
-- D46 and D50-D90 are settled. Proposed: D91, icon packs ([ICON-PACKS.md](docs/ICON-PACKS.md)), with four choices for the owner.
+- D46 and D50-D91 are settled.
 - Flathub (item 7): the owner will not submit (2026-12-02), given Flathub's Generative AI policy; a volunteer may, with [docs/FLATHUB.md](docs/FLATHUB.md). Agents keep the GitHub bundle building and never open Flathub PRs.
 
 ## V1.1

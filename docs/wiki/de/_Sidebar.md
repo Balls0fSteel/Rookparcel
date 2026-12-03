@@ -36,6 +36,7 @@
 **Referenz**
 - [Einstellungen](Einstellungen-im-Überblick)
 - [Dunkler Modus](Dunkler-Modus)
+- [Symbolpakete](Symbolpakete)
 - [Tastenkürzel](Tastenkürzel)
 - [Infobereich und Autostart](Infobereich-Benachrichtigungen-und-Autostart)
 - [Rookparcel sperren](Rookparcel-sperren)

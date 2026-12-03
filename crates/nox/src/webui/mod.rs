@@ -400,6 +400,7 @@ impl Prefs {
         GuiOptions {
             download_dir: self.save_path.clone(),
             theme: String::new(),
+            icon_pack: String::new(),
             move_completed: self.move_completed,
             completed_dir: self.completed_dir.clone(),
             move_only_default: self.move_only_default,
@@ -463,6 +464,7 @@ impl Prefs {
         *g = GuiOptions {
             alternate_rows: g.alternate_rows,
             theme: g.theme.clone(),
+            icon_pack: g.icon_pack.clone(),
             title_speed: g.title_speed,
             check_association: g.check_association,
             close_to_tray: g.close_to_tray,

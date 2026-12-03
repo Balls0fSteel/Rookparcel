@@ -150,6 +150,7 @@ mod tests {
             updates: true,
             alternate_rows: true,
             theme: true,
+            icon_packs: true,
         })
     }
 

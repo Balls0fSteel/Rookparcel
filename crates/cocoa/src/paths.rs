@@ -21,6 +21,15 @@ pub fn data_dir() -> PathBuf {
     dirs().config
 }
 
+/// The folder whose `icons/` holds the icon packs (D91): the default profile's settings folder,
+/// in every profile, so a pack is installed once.
+pub fn icon_packs_root() -> PathBuf {
+    let p = rookparcel_frontend::profile::current();
+    let os = rookparcel_frontend::app::Os::current();
+    rookparcel_frontend::app::dirs_for(GUI, os, None, p.portable_root.as_deref(), |k| std::env::var_os(k))
+        .config
+}
+
 /// The folder whose `profiles/` holds the named profiles (File > Profiles lists them).
 pub fn profiles_root() -> PathBuf {
     dirs().root

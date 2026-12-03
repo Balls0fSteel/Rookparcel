@@ -54,6 +54,10 @@ const PROBED: u8 = 4;
 /// The connection finished (on its thread).
 const CONNECTED: u8 = 5;
 
+/// The icon pack's key (D91): one choice for every window of the profile, kept in the local
+/// client's settings.
+pub const ICON_PACK: &str = "ui.icon_pack";
+
 /// Whether this process is a remote window (`--remote` among its arguments).
 pub fn requested(args: &[String]) -> bool {
     connect_ui::requested(args)
@@ -79,8 +83,8 @@ pub struct Connected {
 }
 
 /// The remote window's folders, preferences and options (GTK `build`'s remote part): the
-/// server's engine settings and default folder are the window's; the language is the local
-/// client's.
+/// server's engine settings and default folder are the window's; the language and the icon pack
+/// (D91) are the local client's.
 pub fn prepare(c: &Connected) -> (Dirs, Prefs, Options) {
     let dirs = paths::dirs().for_remote(&c.label);
     if let Err(e) = rookparcel_core::util::private_file::create_dir_all(&dirs.settings) {
@@ -89,8 +93,29 @@ pub fn prepare(c: &Connected) -> (Dirs, Prefs, Options) {
     let mut prefs = Prefs::load(dirs.settings.join("rookparcel.ini"));
     let base = Prefs::load(dirs.config.join("rookparcel.ini"));
     fapp::adopt_server(&mut prefs, &c.hello, &base);
+    // the icon pack too (D91): `main` chose this computer's, which Preferences shows
+    match base.get(ICON_PACK) {
+        Some(id) => prefs.set(ICON_PACK, id),
+        None => prefs.remove(ICON_PACK),
+    }
     let (opts, _) = fapp::prepare_options(&mut prefs, &paths::downloads(), true);
     (dirs, prefs, opts)
+}
+
+/// Preferences changed the icon pack in a remote window (D91): it goes into the local client's
+/// settings, as `Core::apply_options` does with the language, so every window keeps it.
+pub fn keep_icon_pack(id: &str) {
+    let Some(config) = crate::app::peek(|c| c.is_remote().then(|| c.dirs().config.clone())).flatten() else {
+        return;
+    };
+    let mut base = Prefs::load(config.join("rookparcel.ini"));
+    match id.trim() {
+        "" => base.remove(ICON_PACK),
+        id => base.set(ICON_PACK, id),
+    }
+    if let Err(e) = base.save() {
+        crate::app::log_line(&tr!(LogPrefsNotSaved, error = e));
+    }
 }
 
 /// The end of `app::start` in a remote window: the status item and the window's own start

@@ -1,8 +1,8 @@
-# Icon packs (plan, 2026-12-02; proposed as D91)
+# Icon packs (D91, approved 2026-12-03)
 
 The owner's wish (PLAN item H, D56): included and third-party icon sets, with no extra resource
-use for anyone who does not use one. This is the design to approve before any code. Nothing
-here is built yet.
+use for anyone who does not use one. The owner approved this design as proposed
+(D91); slices 1-5 are built (1.2.100). The µTorrent converter waits for a sample skin.
 
 ## What there is today
 
@@ -46,8 +46,9 @@ icons/<pack-id>/
 - **Any subset.** A missing icon, size or dark variant falls back to the built-in one, icon by
   icon. A pack of toolbar icons alone is valid.
 - **Sizes.** The programs take the exact size when it is there. Otherwise they take the
-  nearest larger size and shrink it (a box filter; this needs a scaler, which we do not have
-  yet), or a smaller one centred. One 32 px set covers every DPI acceptably.
+  nearest larger size and shrink it (area averaging in premultiplied alpha, `icon_pack::fit`); with only smaller sizes, the largest is enlarged (a 16 px image centred in a 32 px
+  slot would draw at half size on a Retina or 200 % screen). One 32 px set covers every DPI
+  acceptably.
 - **Dark.** Without `-dark` files the light ones are used in both themes. The author decides
   whether that is readable.
 - **The IDs** are the artwork IDs (`start`, `seeding`, `all-torrents` …). The author's guide lists
@@ -61,7 +62,7 @@ icons/<pack-id>/
   profile's settings folder), so a pack is installed once.
 - **The choice.** `ui.icon_pack`, kept per profile as `ui.theme` is (`base_data_dir`), and taken
   over by remote windows as the theme is, so a remote window shows the icons this computer
-  chose. Pick it in **Preferences > General**, next to Theme: "Icons: Built-in / <each pack's
+  chose. Pick it on **Preferences > UI Settings**, beside Theme where there is one: "Icons: Built-in / <each pack's
   name>". It applies at once, through the same rebuild a theme change does.
 - **No pack, no cost.** With "Built-in" chosen nothing is read; the folder is listed only
   while Preferences is open. A chosen pack's PNGs are read once, decoded at the sizes in use
@@ -116,7 +117,7 @@ order first.
    guide with the ID sheet; a built-in icons zip; one example pack. Optionally, the
    µTorrent converter, once a skin is at hand.
 
-## Open choices for the owner
+## The owner's choices (approved as proposed)
 
 1. **Scope of the first version:** toolbar, states and navigation, as proposed; or the toolbar
    alone, which is about a third of the work.

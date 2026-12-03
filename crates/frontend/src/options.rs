@@ -97,6 +97,9 @@ pub struct GuiOptions {
     /// Preferences > UI Settings "Theme" (`ui.theme`, the Win32 client, D64): `system` (follow
     /// Windows, the default, stored as nothing), `light` or `dark`; the Web UI's theme ids.
     pub theme: String,
+    /// Preferences > UI Settings "Icons" (`ui.icon_pack`, D91): the ID of the icon pack in
+    /// use, empty for the built-in icons ([`crate::icon_pack`]).
+    pub icon_pack: String,
     /// Preferences > General > Privacy: "Check for updates automatically" (`update.check`, on
     /// by default as in µTorrent) and "Update to beta versions" (`update.beta`), see
     /// [`crate::update`].
@@ -167,6 +170,7 @@ impl GuiOptions {
             schedule: Schedule::load(prefs),
             language: prefs.get("ui.language").unwrap_or_default().trim().to_owned(),
             theme: prefs.get("ui.theme").unwrap_or_default().trim().to_owned(),
+            icon_pack: prefs.get("ui.icon_pack").unwrap_or_default().trim().to_owned(),
             check_updates: prefs.get_bool("update.check", true),
             update_beta: prefs.get_bool("update.beta", false),
             trackers_append: prefs.get_bool("trackers.append", false),
@@ -227,6 +231,10 @@ impl GuiOptions {
         match self.theme.trim() {
             "" | "system" => prefs.remove("ui.theme"),
             theme => prefs.set("ui.theme", theme),
+        }
+        match self.icon_pack.trim() {
+            "" => prefs.remove("ui.icon_pack"),
+            pack => prefs.set("ui.icon_pack", pack),
         }
         prefs.set_bool("update.check", self.check_updates);
         prefs.set_bool("update.beta", self.update_beta);
@@ -423,6 +431,7 @@ mod tests {
             schedule: crate::scheduler::Schedule { enabled: true, limited_up_kib: 25, ..Default::default() },
             language: "en".into(),
             theme: "dark".into(),
+            icon_pack: "bold-1-2".into(),
             check_updates: false,
             update_beta: true,
             trackers_append: true,

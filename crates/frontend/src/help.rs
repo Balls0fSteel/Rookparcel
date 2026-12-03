@@ -52,6 +52,7 @@ fn page_settings() -> &'static HashMap<&'static str, H> {
             updates: true,
             alternate_rows: true,
             theme: true,
+            icon_packs: true,
         };
         let pages = pref_pages::pages(all);
         pref_pages::fields(&pages).filter_map(|f| f.help_key().map(|h| (f.key, h))).collect()

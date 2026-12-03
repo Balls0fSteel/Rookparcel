@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
 
 use rookparcel_core::{EncPolicy, ProxyType};
+use rookparcel_frontend::icon_pack;
 use rookparcel_frontend::icons::{UiIcon, page_icon};
 use rookparcel_frontend::lang::{self, H, S};
 use rookparcel_frontend::network;
@@ -147,6 +148,8 @@ const ID_RESOLVE_COUNTRY: u16 = id(1, 14);
 const ID_GEOIP_LINK: u16 = id(1, 15);
 /// Where the attribution leads.
 const GEOIP_URL: &str = "https://db-ip.com";
+/// The Icons drop-down (`ui.icon_pack`, D91), beside Theme.
+const ID_ICON_PACK: u16 = id(1, 16);
 // Directories
 const ID_DL_DIR: u16 = id(2, 1);
 const ID_DL_BROWSE: u16 = id(2, 2);
@@ -319,6 +322,7 @@ impl Field {
 const FIELD_KEYS: &[(u16, &str)] = &[
     (ID_LANG, "ui.language"),
     (ID_THEME, "ui.theme"),
+    (ID_ICON_PACK, "ui.icon_pack"),
     (ID_ASSOC_TORRENT, "assoc.torrent"),
     (ID_ASSOC_MAGNET, "assoc.magnet"),
     (ID_CHECK_ASSOC, "ui.check_assoc"),
@@ -476,6 +480,7 @@ fn control_help(labels: &[(u16, u16)]) -> Vec<(u16, H)> {
         updates: true,
         alternate_rows: true,
         theme: true,
+        icon_packs: true,
     };
     let pages = pref_pages::pages(all);
     let mut out: Vec<(u16, H)> = FIELD_KEYS
@@ -1049,6 +1054,10 @@ struct State<'a> {
     languages: Vec<(String, String)>,
     /// The UI Settings page's Theme list: `(ui.theme value, text)` (D64).
     themes: Vec<(String, String)>,
+    /// Its Icons list: `(ui.icon_pack value, text)`, Built-in first (D91).
+    icon_packs: Vec<(String, String)>,
+    /// The icon pack's [`icon_pack::generation`] the page tree's symbols were drawn with.
+    icons_drawn: u64,
     /// The Connection page's "Network" drop-down: `(rule choice, text)` (`network::rule_choices`).
     networks: Vec<(String, String)>,
     /// The page tree's symbols ([`rookparcel_frontend::icons::UiIcon`] order).
@@ -1104,6 +1113,8 @@ impl<'a> State<'a> {
             ip_status: None,
             languages: Vec::new(),
             themes: Vec::new(),
+            icon_packs: Vec::new(),
+            icons_drawn: 0,
             networks: Vec::new(),
             images: 0,
             tips: None,
@@ -1240,10 +1251,14 @@ fn build() -> (Vec<u16>, Vec<(u16, u16)>) {
     b.page(1);
     b.group([0, 0, W, 124], tr!(PrefDisplay));
     b.ctl(BUTTON, ID_CONFIRM_DELETE, CHECK, [8, 14, 290, 10], tr!(PrefConfirmDelete));
-    b.label_for([8, 30, 100, 9], tr!(PrefTheme), ID_THEME);
-    b.ctl(COMBOBOX, ID_THEME, COMBO, [112, 28, 180, 120], "");
+    // Theme and the icon pack (D91) share a row, so the page keeps its height; Theme wide
+    // enough for its longest translation ("System (light or dark)" in Russian)
+    b.label_for([8, 30, 40, 9], tr!(PrefTheme), ID_THEME);
+    b.ctl(COMBOBOX, ID_THEME, COMBO, [50, 28, 130, 120], "");
+    b.label_for([186, 30, 36, 9], tr!(PrefIconPack), ID_ICON_PACK);
+    b.ctl(COMBOBOX, ID_ICON_PACK, COMBO, [224, 28, 78, 120], "");
     // the note when this Windows cannot show dark (D64); empty otherwise
-    b.ctl(STATIC, ID_THEME_NOTE, C, [112, 44, 190, 9], "");
+    b.ctl(STATIC, ID_THEME_NOTE, C, [50, 44, 252, 9], "");
     b.ctl(BUTTON, ID_ALT_ROWS, CHECK, [8, 56, 290, 10], tr!(PrefAlternateRows));
     b.ctl(BUTTON, ID_TITLE_SPEED, CHECK, [8, 70, 290, 10], tr!(PrefTitleSpeed));
     b.ctl(BUTTON, ID_BALLOONS, CHECK, [8, 84, 290, 10], tr!(PrefBalloons));
@@ -1618,12 +1633,39 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
     }
 }
 
+/// The Icons drop-down's entries (D91): the choices of the `pref_pages` field, Built-in and
+/// the installed packs, read from the packs' folder each time the dialog opens.
+fn icon_pack_choices(o: &Options) -> Vec<(String, String)> {
+    let pages = pref_pages::pages(Features { icon_packs: true, ..Features::default() });
+    let choices =
+        pref_pages::fields(&pages).find(|f| f.key == "ui.icon_pack").and_then(|f| match f.control {
+            pref_pages::Control::Choice { choices, .. } => Some(choices(o)),
+            _ => None,
+        });
+    choices.unwrap_or_default()
+}
+
+/// The page tree's symbols at the dialog's DPI, from the icon pack in use (D91); replaces and
+/// destroys the list it had.
+unsafe fn tree_images(dlg: HWND, st: &mut State<'_>) {
+    unsafe {
+        st.icons_drawn = icon_pack::generation();
+        let images = crate::icons::ui_images(scale(16, GetDpiForWindow(dlg)) as usize);
+        let tree = item(dlg, ID_TREE);
+        send(tree, TVM_SETIMAGELIST, TVSIL_NORMAL as usize, images);
+        let old = std::mem::replace(&mut st.images, images);
+        if old != 0 {
+            ImageList_Destroy(old);
+        }
+        windows_sys::Win32::Graphics::Gdi::InvalidateRect(tree, null(), 1);
+    }
+}
+
 unsafe fn init(dlg: HWND, st: &mut State<'_>) {
     unsafe {
         set_text(dlg, tr!(PrefTitle));
         let tree = item(dlg, ID_TREE);
-        st.images = crate::icons::ui_images(scale(16, GetDpiForWindow(dlg)) as usize);
-        send(tree, TVM_SETIMAGELIST, TVSIL_NORMAL as usize, st.images);
+        tree_images(dlg, st);
         let mut parent = TVI_ROOT;
         for (i, title) in PAGES.iter().enumerate() {
             let nested = matches!(i, PAGE_DISK_CACHE | PAGE_TRACKERS | PAGE_RUN_PROGRAM | PAGE_UI_LOCK);
@@ -1646,6 +1688,11 @@ unsafe fn init(dlg: HWND, st: &mut State<'_>) {
         for (_, name) in &st.themes {
             let w = wide(name);
             send(item(dlg, ID_THEME), CB_ADDSTRING, 0, w.as_ptr() as LPARAM);
+        }
+        st.icon_packs = icon_pack_choices(&st.opts);
+        for (_, name) in &st.icon_packs {
+            let w = wide(name);
+            send(item(dlg, ID_ICON_PACK), CB_ADDSTRING, 0, w.as_ptr() as LPARAM);
         }
         if !crate::theme::available() {
             let note = wide(tr!(PrefThemeUnavailable));
@@ -1889,6 +1936,9 @@ unsafe fn write_controls(dlg: HWND, st: &mut State<'_>) {
         let theme = st.themes.iter().position(|(c, _)| c == mode).unwrap_or(0);
         send(item(dlg, ID_THEME), CB_SETCURSEL, theme, 0);
         st.shown.push((ID_THEME, theme.to_string()));
+        let pack = st.icon_packs.iter().position(|(k, _)| *k == st.opts.gui.icon_pack.trim()).unwrap_or(0);
+        send(item(dlg, ID_ICON_PACK), CB_SETCURSEL, pack, 0);
+        st.shown.push((ID_ICON_PACK, pack.to_string()));
         let (kind, auth) = proxy_to_ui(&st.opts.settings);
         send(item(dlg, ID_PROXY_TYPE), CB_SETCURSEL, kind, 0);
         st.shown.push((ID_PROXY_TYPE, kind.to_string()));
@@ -2334,6 +2384,12 @@ unsafe fn read_controls(dlg: HWND, st: &mut State<'_>) -> Result<(), (u16, Strin
                 o.gui.theme.clone_from(key);
             }
         }
+        let pack = send(item(dlg, ID_ICON_PACK), CB_GETCURSEL, 0, 0).max(0) as usize;
+        if shown(ID_ICON_PACK) != Some(pack.to_string().as_str()) {
+            if let Some((id, _)) = st.icon_packs.get(pack) {
+                o.gui.icon_pack.clone_from(id);
+            }
+        }
         let table = sched_table(dlg);
         let text: String = table.iter().map(|m| m.code()).collect();
         if shown(ID_SCHED_GRID) != Some(text.as_str()) {
@@ -2446,6 +2502,10 @@ unsafe fn apply(dlg: HWND, st: &mut State<'_>) -> bool {
         }
         (st.hooks.apply)(&st.opts);
         st.applied = true;
+        // another icon pack (D91): the page tree's symbols follow at once, as the main window's
+        if st.icons_drawn != icon_pack::generation() {
+            tree_images(dlg, st);
+        }
         // the Web UI last: a server that cannot start holds none of the other settings back;
         // its failure keeps the dialog open once, with the reason on its page
         let web_started = web.is_none_or(|e| apply_webui(dlg, st, &e));
@@ -3197,6 +3257,7 @@ mod tests {
             updates: true,
             alternate_rows: true,
             theme: true,
+            icon_packs: true,
         };
         let pages = pref_pages::pages(all);
         for f in pref_pages::fields(&pages) {
@@ -3515,6 +3576,35 @@ mod tests {
         f.check(ID_RESOLVE_COUNTRY, true);
         f.click(ID_APPLY);
         assert!(f.last_applied().gui.resolve_country);
+    }
+
+    /// The Icons drop-down (D91) shares Theme's row: Built-in first, a chosen pack that is no
+    /// longer installed kept as an entry, and another choice applied as `ui.icon_pack`.
+    #[test]
+    fn the_icons_drop_down_sets_the_icon_pack() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{CB_GETCOUNT, GetWindowRect};
+        let mut o = defaults();
+        o.gui.icon_pack = "gone-pack".into();
+        let f = Fixture::new(o);
+        assert_eq!(page_of(ID_ICON_PACK), page_of(ID_THEME));
+        let rect = |id: u16| unsafe {
+            let mut r: RECT = std::mem::zeroed();
+            GetWindowRect(item(f.dlg, id), &mut r);
+            r
+        };
+        let (theme, icons, note) = (rect(ID_THEME), rect(ID_ICON_PACK), rect(ID_THEME_NOTE));
+        assert!(theme.right < icons.left && theme.top == icons.top, "one row, side by side");
+        assert!(note.top >= theme.bottom.max(icons.bottom) && rect(ID_ALT_ROWS).top >= note.bottom);
+        unsafe {
+            let combo = item(f.dlg, ID_ICON_PACK);
+            assert_eq!(send(combo, CB_GETCOUNT, 0, 0) as usize, f.st.icon_packs.len());
+            assert_eq!(f.st.icon_packs[0].0, "");
+            let gone = f.st.icon_packs.iter().position(|(k, _)| k == "gone-pack").expect("kept");
+            assert_eq!(send(combo, CB_GETCURSEL, 0, 0) as usize, gone);
+            send(combo, CB_SETCURSEL, 0, 0);
+        }
+        f.click(ID_APPLY);
+        assert_eq!(f.last_applied().gui.icon_pack, "");
     }
 
     #[test]

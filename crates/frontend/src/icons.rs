@@ -16,8 +16,16 @@
 //!   `assets/patina-icons/app-icon.txt` (see `assets/patina-icons/INTEGRATION.md`).
 //!
 //! Otherwise the PNGs are decoded by the toolkits (Windows' icon loader, GDK's texture loader).
+//!
+//! An icon pack (D91, [`crate::icon_pack`]) replaces any of the toolbar, state and navigation
+//! icons: each GUI asks `from_pack` first and draws the embedded image when it gets `None`.
+//! Pack files are decoded here only ([`decode_png_limited`]), never by the toolkits' loaders.
+
+use std::sync::Arc;
 
 use rookparcel_core::TrackerStatus;
+
+use crate::icon_pack::{self, Image, Kind};
 
 use crate::detail::Tab;
 use crate::lang::S;
@@ -408,18 +416,33 @@ toolbar_icons! {
 }
 
 /// A toolbar image, `size` pixels square: BGRA bytes, premultiplied, top-down; `gray` for the
-/// disabled look, `dark` for the dark palette. The image at [`toolbar_size`]`(size)`, centred
-/// when that is smaller than `size`.
+/// disabled look, `dark` for the dark palette. The icon pack's image when the pack in use has
+/// one (D91), else the embedded image at [`toolbar_size`]`(size)`, centred when that is
+/// smaller than `size`.
 pub fn toolbar_bgra(icon: Icon, size: usize, gray: bool, dark: bool) -> Vec<u8> {
+    if let Some(img) = icon.from_pack(size as u32, dark) {
+        return bgra_of(img.width, img.height, &img.rgba, size, gray);
+    }
     bgra(icon.png(size as u32, dark), size, gray)
 }
 
 /// `png` as a `size` pixels square image: BGRA bytes, premultiplied, top-down, centred when
 /// smaller; `gray` for the disabled look (grey at half opacity).
 pub fn bgra(png: &[u8], size: usize, gray: bool) -> Vec<u8> {
+    match decode_png(png) {
+        Some((w, h, rgba)) => bgra_of(w, h, &rgba, size, gray),
+        None => vec![0u8; size * size * 4],
+    }
+}
+
+/// Straight-alpha RGBA rows of `w` x `h` as a `size` pixels square image: BGRA bytes,
+/// premultiplied, top-down, centred when smaller; `gray` for the disabled look.
+pub fn bgra_of(w: u32, h: u32, rgba: &[u8], size: usize, gray: bool) -> Vec<u8> {
     let mut out = vec![0u8; size * size * 4];
-    let Some((w, h, rgba)) = decode_png(png) else { return out };
     let (w, h) = (w as usize, h as usize);
+    if rgba.len() < w * h * 4 {
+        return out;
+    }
     let (x0, y0) = (size.saturating_sub(w) / 2, size.saturating_sub(h) / 2);
     for y in 0..h.min(size) {
         for x in 0..w.min(size) {
@@ -441,63 +464,163 @@ pub fn bgra(png: &[u8], size: usize, gray: bool) -> Vec<u8> {
     out
 }
 
+// ---- icon packs (D91) -------------------------------------------------------------------------
+
+impl Icon {
+    /// This toolbar icon from the icon pack in use, `px` pixels square, if the pack has it.
+    pub fn from_pack(self, px: u32, dark: bool) -> Option<Arc<Image>> {
+        icon_pack::image(Kind::Toolbar, self.name(), px, dark)
+    }
+}
+
+impl StateIcon {
+    /// This state icon from the icon pack in use, `px` pixels square, if the pack has it.
+    pub fn from_pack(self, px: u32, dark: bool) -> Option<Arc<Image>> {
+        icon_pack::image(Kind::State, self.name(), px, dark)
+    }
+}
+
+impl UiIcon {
+    /// This navigation icon from the icon pack in use, `px` pixels square, if the pack has it.
+    pub fn from_pack(self, px: u32, dark: bool) -> Option<Arc<Image>> {
+        icon_pack::image(Kind::Ui, self.name(), px, dark)
+    }
+}
+
 fn to8(v: f32) -> u8 {
     (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8
 }
 
-/// Decodes the kinds of PNG embedded here (8-bit, not interlaced: RGBA as the artwork pipeline
-/// writes them, or a palette with transparency as the flag strips are, D82): width, height and
-/// straight-alpha RGBA rows. `None` for anything else.
+/// Why [`decode_png_limited`] refused a PNG.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PngError {
+    /// No PNG signature.
+    NotPng,
+    /// A chunk or the image data ends early, or there is no header.
+    Truncated,
+    /// A header, palette, filter or data stream that breaks the format.
+    Corrupt,
+    /// Wider or taller than the limit asked for.
+    TooLarge,
+    /// 16 bits per channel (not read: icons do not need them).
+    SixteenBit,
+    /// Adam7 interlacing (not read).
+    Interlaced,
+}
+
+/// The widest or tallest embedded image ([`decode_png`]): the flag strips are 250 flags wide.
+const MAX_EMBEDDED_SIDE: u32 = 16384;
+
+/// Decodes the PNGs embedded here: [`decode_png_limited`] without its reasons. `None` for
+/// anything it refuses.
 pub fn decode_png(png: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
+    decode_png_limited(png, MAX_EMBEDDED_SIDE).ok()
+}
+
+/// Decodes a PNG of at most `max_side` pixels each way: width, height and straight-alpha RGBA
+/// rows. Reads 8-bit RGBA, RGB, grey and grey with alpha, and palette and grey images of 1, 2,
+/// 4 or 8 bits, with `tRNS` transparency; refuses 16-bit and interlaced images. Every size is
+/// checked before memory is taken, and the inflated data is capped at the size the header
+/// declares, so a hostile file (an icon pack's, D91) costs no more than its declared image.
+pub fn decode_png_limited(png: &[u8], max_side: u32) -> Result<(u32, u32, Vec<u8>), PngError> {
     let be = |b: &[u8]| u32::from_be_bytes([b[0], b[1], b[2], b[3]]);
-    if png.get(..8)? != b"\x89PNG\r\n\x1a\n" {
-        return None;
+    if png.get(..8) != Some(b"\x89PNG\r\n\x1a\n".as_slice()) {
+        return Err(PngError::NotPng);
     }
-    let (mut at, mut size, mut idat) = (8, None, Vec::new());
-    let (mut palette, mut alpha): (Option<&[u8]>, &[u8]) = (None, &[]);
-    while at + 12 <= png.len() {
+    // (width, height, bit depth, colour type)
+    let mut header: Option<(u32, u32, u8, u8)> = None;
+    let (mut palette, mut trns): (Option<&[u8]>, &[u8]) = (None, &[]);
+    let mut idat = Vec::new();
+    let mut at = 8usize;
+    while png.len() - at >= 12 {
         let len = be(&png[at..]) as usize;
         let kind = &png[at + 4..at + 8];
-        let data = png.get(at + 8..at + 8 + len)?;
+        let end = at.checked_add(12).and_then(|e| e.checked_add(len)).ok_or(PngError::Truncated)?;
+        if end > png.len() {
+            return Err(PngError::Truncated);
+        }
+        let data = &png[at + 8..end - 4];
         match kind {
-            // width, height, bit depth 8, colour type 6 (RGBA) or 3 (palette), no interlace
-            b"IHDR"
-                if data.len() == 13
-                    && data[8] == 8
-                    && matches!(data[9], 3 | 6)
-                    && data[10..] == [0, 0, 0] =>
-            {
-                size = Some((be(data), be(&data[4..]), data[9] == 3))
+            b"IHDR" => {
+                if header.is_some() || data.len() != 13 {
+                    return Err(PngError::Corrupt);
+                }
+                let (w, h, depth, colour) = (be(data), be(&data[4..]), data[8], data[9]);
+                if data[10] != 0 || data[11] != 0 || data[12] > 1 {
+                    return Err(PngError::Corrupt);
+                }
+                if depth == 16 {
+                    return Err(PngError::SixteenBit);
+                }
+                let depth_ok = match colour {
+                    0 | 3 => matches!(depth, 1 | 2 | 4 | 8),
+                    2 | 4 | 6 => depth == 8,
+                    _ => false,
+                };
+                if !depth_ok {
+                    return Err(PngError::Corrupt);
+                }
+                if data[12] == 1 {
+                    return Err(PngError::Interlaced);
+                }
+                if w == 0 || h == 0 {
+                    return Err(PngError::Corrupt);
+                }
+                if w > max_side || h > max_side {
+                    return Err(PngError::TooLarge);
+                }
+                header = Some((w, h, depth, colour));
             }
-            b"IHDR" => return None,
-            b"PLTE" if len % 3 == 0 && len <= 768 => palette = Some(data),
-            b"tRNS" => alpha = data,
-            b"IDAT" => idat.extend_from_slice(data),
+            _ if header.is_none() => return Err(PngError::Corrupt),
+            b"PLTE" if palette.is_none() && !data.is_empty() && data.len() % 3 == 0 && data.len() <= 768 => {
+                palette = Some(data)
+            }
+            b"PLTE" => return Err(PngError::Corrupt),
+            b"tRNS" => trns = data,
+            b"IDAT" => {
+                // never more compressed data than the file holds
+                idat.extend_from_slice(data)
+            }
             b"IEND" => break,
             _ => {}
         }
-        at += 12 + len;
+        at = end;
     }
-    let (w, h, indexed) = size?;
-    let bpp = if indexed { 1 } else { 4 };
-    let stride = w as usize * bpp;
-    let rows = h as usize * (stride + 1);
-    // a zlib stream: a two-byte header (deflate, no preset dictionary), then raw deflate
-    if idat.len() < 2 || idat[0] & 0x0f != 8 || idat[1] & 0x20 != 0 {
-        return None;
+    let (w, h, depth, colour) = header.ok_or(PngError::Truncated)?;
+    let channels: usize = match colour {
+        0 | 3 => 1,
+        2 => 3,
+        4 => 2,
+        _ => 4,
+    };
+    let bits = usize::from(depth) * channels;
+    // bytes per row and the distance a filter looks back (a byte at least)
+    let stride = (w as usize).checked_mul(bits).ok_or(PngError::TooLarge)?.div_ceil(8);
+    let back = (bits / 8).max(1);
+    let rows = stride.checked_add(1).and_then(|s| s.checked_mul(h as usize)).ok_or(PngError::TooLarge)?;
+    let pixels =
+        (w as usize).checked_mul(h as usize).and_then(|p| p.checked_mul(4)).ok_or(PngError::TooLarge)?;
+    // a zlib stream: deflate, no preset dictionary, a valid check value; then raw deflate
+    if idat.len() < 2
+        || idat[0] & 0x0f != 8
+        || idat[1] & 0x20 != 0
+        || (u16::from(idat[0]) << 8 | u16::from(idat[1])) % 31 != 0
+    {
+        return Err(if idat.is_empty() { PngError::Truncated } else { PngError::Corrupt });
     }
-    let (raw, _) = rookparcel_core::util::puff::inflate(&idat[2..], rows).ok()?;
+    let (raw, _) = rookparcel_core::util::puff::inflate(&idat[2..], rows).map_err(|_| PngError::Corrupt)?;
     if raw.len() != rows {
-        return None;
+        return Err(PngError::Truncated);
     }
+    // undo the row filters
     let mut out = vec![0u8; h as usize * stride];
     for y in 0..h as usize {
         let filter = raw[y * (stride + 1)];
         let line = &raw[y * (stride + 1) + 1..][..stride];
         for x in 0..stride {
-            let a = if x >= bpp { out[y * stride + x - bpp] } else { 0 };
+            let a = if x >= back { out[y * stride + x - back] } else { 0 };
             let b = if y > 0 { out[(y - 1) * stride + x] } else { 0 };
-            let c = if x >= bpp && y > 0 { out[(y - 1) * stride + x - bpp] } else { 0 };
+            let c = if x >= back && y > 0 { out[(y - 1) * stride + x - back] } else { 0 };
             let predict = match filter {
                 0 => 0,
                 1 => a,
@@ -515,22 +638,60 @@ pub fn decode_png(png: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
                         c
                     }
                 }
-                _ => return None,
+                _ => return Err(PngError::Corrupt),
             };
             out[y * stride + x] = line[x].wrapping_add(predict);
         }
     }
-    if !indexed {
-        return Some((w, h, out));
+    if colour == 6 {
+        return Ok((w, h, out));
     }
-    let palette = palette?;
-    let mut rgba = Vec::with_capacity(out.len() * 4);
-    for &i in &out {
-        let i = usize::from(i);
-        rgba.extend_from_slice(palette.get(i * 3..i * 3 + 3)?);
-        rgba.push(alpha.get(i).copied().unwrap_or(255));
+    // to RGBA
+    let palette = match colour {
+        3 => Some(palette.ok_or(PngError::Corrupt)?),
+        _ => None,
+    };
+    // a colour key: one grey level or one RGB colour (16-bit samples; ours are 8-bit)
+    let key16 = |i: usize| trns.get(i * 2..i * 2 + 2).map(|b| u16::from_be_bytes([b[0], b[1]]));
+    let (grey_key, rgb_key) = match colour {
+        0 => (key16(0), None),
+        2 => (None, key16(0).zip(key16(1)).zip(key16(2)).map(|((r, g), b)| [r, g, b])),
+        _ => (None, None),
+    };
+    let max = (1u16 << depth) - 1;
+    let mut rgba = Vec::with_capacity(pixels);
+    for y in 0..h as usize {
+        let line = &out[y * stride..][..stride];
+        for x in 0..w as usize {
+            match colour {
+                0 | 3 => {
+                    // a sample of `depth` bits, the leftmost pixel in the high bits
+                    let bit = x * usize::from(depth);
+                    let v = u16::from(line[bit / 8] >> (8 - usize::from(depth) - bit % 8)) & max;
+                    if let Some(pal) = palette {
+                        let i = usize::from(v);
+                        rgba.extend_from_slice(pal.get(i * 3..i * 3 + 3).ok_or(PngError::Corrupt)?);
+                        rgba.push(trns.get(i).copied().unwrap_or(255));
+                    } else {
+                        let g = (u32::from(v) * 255 / u32::from(max)) as u8;
+                        let a = if grey_key == Some(v) { 0 } else { 255 };
+                        rgba.extend_from_slice(&[g, g, g, a]);
+                    }
+                }
+                2 => {
+                    let p = &line[x * 3..x * 3 + 3];
+                    let a = if rgb_key == Some([p[0], p[1], p[2]].map(u16::from)) { 0 } else { 255 };
+                    rgba.extend_from_slice(&[p[0], p[1], p[2], a]);
+                }
+                _ => {
+                    // grey with alpha
+                    let (g, a) = (line[x * 2], line[x * 2 + 1]);
+                    rgba.extend_from_slice(&[g, g, g, a]);
+                }
+            }
+        }
     }
-    Some((w, h, rgba))
+    Ok((w, h, rgba))
 }
 
 // ---- the peer-country flags (D82) -----------------------------------------------------------
@@ -642,8 +803,144 @@ mod tests {
     fn decode_png_rejects_other_kinds() {
         assert!(decode_png(b"not a png").is_none());
         let mut png = StateIcon::Error.png(16).to_vec();
-        png[25] = 2; // colour type RGB
+        png[25] = 2; // colour type RGB: the data no longer fits the header
         assert!(decode_png(&png).is_none());
+    }
+
+    /// A PNG of `w` x `h` with the given depth, colour type, interlace, raw (filtered) rows and
+    /// extra chunks before IDAT, in one stored deflate block (the decoder skips the CRCs and
+    /// the Adler sum).
+    fn png_of(
+        w: u32,
+        h: u32,
+        depth: u8,
+        colour: u8,
+        interlace: u8,
+        raw: &[u8],
+        extra: &[(&[u8; 4], &[u8])],
+    ) -> Vec<u8> {
+        fn chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
+            out.extend_from_slice(&(data.len() as u32).to_be_bytes());
+            out.extend_from_slice(kind);
+            out.extend_from_slice(data);
+            out.extend_from_slice(&[0; 4]);
+        }
+        let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
+        let mut ihdr = Vec::new();
+        ihdr.extend_from_slice(&w.to_be_bytes());
+        ihdr.extend_from_slice(&h.to_be_bytes());
+        ihdr.extend_from_slice(&[depth, colour, 0, 0, interlace]);
+        chunk(&mut out, b"IHDR", &ihdr);
+        for (k, d) in extra {
+            chunk(&mut out, k, d);
+        }
+        // zlib header, one final stored block
+        let mut z = vec![0x78, 0x01, 1];
+        z.extend_from_slice(&(raw.len() as u16).to_le_bytes());
+        z.extend_from_slice(&(!(raw.len() as u16)).to_le_bytes());
+        z.extend_from_slice(raw);
+        z.extend_from_slice(&[0; 4]);
+        chunk(&mut out, b"IDAT", &z);
+        chunk(&mut out, b"IEND", &[]);
+        out
+    }
+
+    #[test]
+    fn decode_png_reads_the_common_kinds() {
+        // RGB with a colour key: the second pixel transparent
+        let rgb = png_of(2, 1, 8, 2, 0, &[0, 10, 20, 30, 1, 2, 3], &[(b"tRNS", &[0, 1, 0, 2, 0, 3])]);
+        assert_eq!(decode_png_limited(&rgb, 16), Ok((2, 1, vec![10, 20, 30, 255, 1, 2, 3, 0])));
+        // grey with alpha
+        let ga = png_of(1, 1, 8, 4, 0, &[0, 77, 128], &[]);
+        assert_eq!(decode_png_limited(&ga, 16), Ok((1, 1, vec![77, 77, 77, 128])));
+        // 1-bit grey: black, white, white, black; scaled to 0 and 255
+        let g1 = png_of(4, 1, 1, 0, 0, &[0, 0b0110_0000], &[]);
+        let white = [255u8, 255, 255, 255];
+        let black = [0u8, 0, 0, 255];
+        assert_eq!(decode_png_limited(&g1, 16).unwrap().2, [black, white, white, black].concat());
+        // 4-bit palette with tRNS, the Sub filter on the second row (a byte holds both pixels)
+        let pal: &[u8] = &[255, 0, 0, 0, 255, 0];
+        let p4 = png_of(2, 2, 4, 3, 0, &[0, 0x01, 1, 0x10], &[(b"PLTE", pal), (b"tRNS", &[128])]);
+        let (_, _, px) = decode_png_limited(&p4, 16).unwrap();
+        assert_eq!(px[..8], [255, 0, 0, 128, 0, 255, 0, 255]);
+        assert_eq!(px[8..], [0, 255, 0, 255, 255, 0, 0, 128]);
+        // RGBA, as our exports
+        let rgba = png_of(1, 1, 8, 6, 0, &[0, 1, 2, 3, 4], &[]);
+        assert_eq!(decode_png_limited(&rgba, 16), Ok((1, 1, vec![1, 2, 3, 4])));
+    }
+
+    #[test]
+    fn decode_png_limited_refuses_hostile_files() {
+        let ok = png_of(2, 2, 8, 6, 0, &[0; 18], &[]);
+        assert!(decode_png_limited(&ok, 2).is_ok());
+        assert_eq!(decode_png_limited(&ok, 1), Err(PngError::TooLarge));
+        // a huge header and a little data: refused before any memory is taken
+        let huge = png_of(u32::MAX, u32::MAX, 8, 6, 0, &[0; 18], &[]);
+        assert_eq!(decode_png_limited(&huge, 256), Err(PngError::TooLarge));
+        assert!(decode_png_limited(&huge, u32::MAX).is_err());
+        assert_eq!(
+            decode_png_limited(&png_of(2, 2, 16, 6, 0, &[0; 34], &[]), 256),
+            Err(PngError::SixteenBit)
+        );
+        assert_eq!(decode_png_limited(&png_of(2, 2, 8, 6, 1, &[0; 18], &[]), 256), Err(PngError::Interlaced));
+        assert_eq!(decode_png_limited(&png_of(0, 2, 8, 6, 0, &[], &[]), 256), Err(PngError::Corrupt));
+        assert_eq!(decode_png_limited(&png_of(2, 2, 8, 5, 0, &[0; 18], &[]), 256), Err(PngError::Corrupt));
+        // too little data, too much, a bad filter
+        assert_eq!(decode_png_limited(&png_of(2, 2, 8, 6, 0, &[0; 17], &[]), 256), Err(PngError::Truncated));
+        assert_eq!(decode_png_limited(&png_of(2, 2, 8, 6, 0, &[0; 19], &[]), 256), Err(PngError::Corrupt));
+        assert_eq!(
+            decode_png_limited(&png_of(1, 1, 8, 6, 0, &[9, 0, 0, 0, 0], &[]), 256),
+            Err(PngError::Corrupt)
+        );
+        // a palette index past the palette; no palette at all
+        let p = png_of(1, 1, 8, 3, 0, &[0, 2], &[(b"PLTE", &[1, 2, 3])]);
+        assert_eq!(decode_png_limited(&p, 256), Err(PngError::Corrupt));
+        assert_eq!(decode_png_limited(&png_of(1, 1, 8, 3, 0, &[0, 0], &[]), 256), Err(PngError::Corrupt));
+        // every cut of a valid file is refused, never a panic
+        for n in 0..ok.len() - 12 {
+            assert!(decode_png_limited(&ok[..n], 256).is_err(), "cut at {n}");
+        }
+        // a chunk length past the end
+        let mut long = ok.clone();
+        long[8..12].copy_from_slice(&u32::MAX.to_be_bytes());
+        assert_eq!(decode_png_limited(&long, 256), Err(PngError::Truncated));
+    }
+
+    /// The fuzz target's checks (`fuzz/fuzz_targets/png.rs`) on mutated copies of our own
+    /// PNGs, so every test run tries a few thousand broken files: never a panic, the cap kept,
+    /// the pixels as many as the header says.
+    #[test]
+    fn mutated_pngs_never_panic() {
+        let seeds: [&[u8]; 3] = [Icon::Start.png(16, false), StateIcon::Seeding.png(20), flag_strip_png(16)];
+        // xorshift: the same files on every run
+        let mut x = 0x9e37_79b9_7f4a_7c15u64;
+        let mut next = move || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x
+        };
+        for round in 0..6000 {
+            let mut png = seeds[round % seeds.len()].to_vec();
+            for _ in 0..1 + next() % 4 {
+                let at = (next() % png.len() as u64) as usize;
+                match next() % 4 {
+                    0 => png[at] ^= 1 << (next() % 8),
+                    1 => png[at] = next() as u8,
+                    2 => png.truncate(at),
+                    _ => png.insert(at, next() as u8),
+                }
+                if png.is_empty() {
+                    break;
+                }
+            }
+            if let Ok((w, h, rgba)) = decode_png_limited(&png, 256) {
+                assert!(w <= 256 && h <= 256);
+                assert_eq!(rgba.len(), (w * h * 4) as usize);
+                let f = icon_pack::fit(&Image { width: w, height: h, rgba }, 24);
+                assert_eq!(f.rgba.len(), 24 * 24 * 4);
+            }
+        }
     }
 
     #[test]

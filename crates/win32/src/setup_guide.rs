@@ -674,6 +674,8 @@ mod tests {
         updates: true,
         alternate_rows: true,
         theme: true,
+        // Preferences only (D91)
+        icon_packs: false,
     };
 
     struct Fixture {
