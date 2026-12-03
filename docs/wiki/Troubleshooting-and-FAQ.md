@@ -71,7 +71,7 @@ To make sure a file is the one that was published, compare its checksum with the
 
 ## Can I use Rookparcel on private trackers?
 
-Not yet. Private trackers accept only the clients they have whitelisted, and Rookparcel's client ID (its peer ID starts with `-PA`, and it sends `Rookparcel/<version>` to trackers) is not whitelisted anywhere yet. Rookparcel always reports itself honestly as Rookparcel, so using it on a private tracker could get your account into trouble. Check your tracker's list of allowed clients first.
+Not yet. Private trackers accept only the clients they have whitelisted, and Rookparcel's client ID (its peer ID starts with `-RP1015-`, followed by random characters; it sends `Rookparcel/<version>` to trackers and `Rookparcel <version>` to peers) is not whitelisted anywhere yet. The four digits in the peer ID are not the version: they go up only when the engine's behaviour on the wire changes. Rookparcel always reports itself honestly as Rookparcel, so using it on a private tracker could get your account into trouble. Check your tracker's list of allowed clients first.
 
 Torrents marked private never use the DHT, Local Peer Discovery or Peer Exchange, whatever Preferences say.
 

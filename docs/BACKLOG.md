@@ -1652,10 +1652,13 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   macOS CI runs each push/PR, but Intel is build-only for non-GTK targets and
   OpenBSD lacks CI. Do not infer desktop coverage from these jobs.
 - The version is bumped with every change set and the peer ID is a separate
-  counter (D37, `-PA1010-` with 1.0.1, `-PA1011-` with 1.1.0, `-PA1012-` with 1.1.18, `-PA1013-` with 1.2.0; bump it only for a wire-behaviour
-  change). Make release notes/tagged draft artifacts and request `PA`
+  counter (D37, `-PA1010-` with 1.0.1, `-PA1011-` with 1.1.0, `-PA1012-` with 1.1.18, `-PA1013-` with 1.2.0,
+  `-RP1014-` with the rename (D59), now `-RP1015-`; bump it only for a wire-behaviour
+  change). Make release notes/tagged draft artifacts and request `RP`
   recognition from libtorrent, Transmission, webtorrent's peer-id parser and
-  the BEP20 list. Keep stats/intervals/identity honest for private trackers;
+  the BEP20 list. The DHT's `v` key (`dht/mod.rs` `version_bytes`) still sends
+  `PA` (PaTorrent) plus a version whose minor and patch are capped at 15, so
+  1.2.105 goes out as 1.2.15; changing it is a wire change. Keep stats/intervals/identity honest for private trackers;
   staff need a stable tagged release and may never whitelist a new client.
 - The abandoned vcpkg cache (about 2 GB under `%LOCALAPPDATA%/vcpkg`) is an
   optional user cleanup only if no other project needs it.
