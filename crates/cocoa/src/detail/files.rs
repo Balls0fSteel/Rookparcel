@@ -1,9 +1,11 @@
-//! The Files tab: the torrent's files (`FILE_COLUMNS`) under the D50 filter field at the tab's
-//! top right, with "N of M files" beside it while it hides some (the field's own button clears
-//! it). By default they show in their folders (D62): an outline over `Detail::file_tree`'s
-//! nodes, as the Add dialog's tree (an item's id is its node + 1; AppKit keeps which folders are
-//! open, by item, over reloads). The Tree View check box beside the field, and the menu's Tree
-//! View, switch to 2.2.1's plain list of paths and back; the choice is kept (`ui.files_tree`).
+//! The Files tab: the torrent's files (`FILE_COLUMNS`) under a strip with the View pull-down at
+//! its left (the tab's display options, `super::view_button`) and the D50 filter field at its
+//! right, with "N of M files" beside it while it hides some (the field's own button clears it).
+//! By default they show in their folders (D62): an outline over `Detail::file_tree`'s nodes, as
+//! the Add dialog's tree (an item's id is its node + 1; AppKit keeps which folders are open, by
+//! item, over reloads). Tree View, under View and in the menu, switches to 2.2.1's plain list of
+//! paths and back; the choice is kept (`ui.files_tree`). (A Tree View check box beside the
+//! field did the same until View took its place.)
 //!
 //! Its menu, as µTorrent 2.2.1's (but for Scan for Viruses): Open and Open Containing Folder
 //! when the files are on this Mac; Prioritize by File Order and Priority ▸; Don't Download;
@@ -33,8 +35,8 @@ use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2_app_kit::{
-    NSButton, NSColor, NSFont, NSOutlineView, NSScrollView, NSSearchField, NSStackView, NSTableView,
-    NSTextField, NSView, NSWorkspace,
+    NSColor, NSFont, NSOutlineView, NSScrollView, NSSearchField, NSStackView, NSTableView, NSTextField,
+    NSView, NSWorkspace,
 };
 use objc2_foundation::{NSArray, NSNotFound, NSNumber, NSString, NSURL};
 use rookparcel_core::TorrentId;
@@ -59,9 +61,7 @@ pub struct Files {
     pub view: Retained<NSView>,
     pub filter: Retained<NSSearchField>,
     count: Retained<NSTextField>,
-    /// Tree View: the folder tree (on) or the plain list.
-    toggle: Retained<NSButton>,
-    /// The filter's row, above the list.
+    /// The strip with View and the filter, above the list.
     bar: Retained<NSStackView>,
     /// The list or the tree; another one replaces it when Tree View changes.
     list: RefCell<List>,
@@ -176,10 +176,8 @@ pub fn menu_items(local: bool) -> Vec<Item> {
         items.push(c(Command::FileRelocate, tr!(MenuRelocate)));
     }
     items.push(Item::Sep);
-    // checked while the tab shows the tree (`detail::state`)
-    items.push(c(Command::FilesTree, tr!(MenuFilesTree)));
-    // checked while the piece bars are on (D84)
-    items.push(c(Command::FilesPieceBars, tr!(MenuFilesPieceBars)));
+    // Tree View and Show Piece Bars, as under the View pull-down
+    items.extend(menu::files_view_items());
     items
 }
 
@@ -533,10 +531,10 @@ impl Files {
         count.setTextColor(Some(&NSColor::secondaryLabelColor()));
         count.setFont(Some(&NSFont::systemFontOfSize(NSFont::smallSystemFontSize())));
         count.setHidden(true);
-        let toggle = ui::check(&ui::text(tr!(FilesTree)), tree, Command::FilesTree, mtm);
-        ui::tooltip(&toggle, &ui::text(tr!(FilesTreeTip)));
+        // View ▾ at the left: Tree View and Show Piece Bars
+        let view_button = super::view_button(&menu::files_view_items(), mtm);
         let spacer = layout::spacer(mtm);
-        let bar = layout::hstack(&[&spacer, &toggle, &count, &filter], mtm);
+        let bar = layout::hstack(&[&view_button, &spacer, &count, &filter], mtm);
         layout::insets(&bar, 4.0, 8.0, 4.0, 6.0);
 
         let view = NSView::new(mtm);
@@ -546,7 +544,7 @@ impl Files {
             bar.leadingAnchor().constraintEqualToAnchor(&view.leadingAnchor()),
             bar.trailingAnchor().constraintEqualToAnchor(&view.trailingAnchor()),
         ]);
-        let files = Files { view, filter, count, toggle, bar, list: RefCell::new(list) };
+        let files = Files { view, filter, count, bar, list: RefCell::new(list) };
         files.place();
         files
     }
@@ -584,7 +582,7 @@ impl Files {
         }
     }
 
-    /// Tree View (the check box or the menu): the folder tree or the plain list, in a new view
+    /// Tree View (under View or in the menu): the folder tree or the plain list, in a new view
     /// (the tree with every folder open); the choice is kept.
     fn toggle_tree(&self) {
         let Some(mtm) = MainThreadMarker::new() else { return };
@@ -593,7 +591,6 @@ impl Files {
             c.prefs_mut().set_bool(FILES_TREE_KEY, on);
             c.set_files_tree(on)
         });
-        ui::set_checked(&self.toggle, on);
         if changed == Some(true) {
             self.replace_list(on, mtm);
         }

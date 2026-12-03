@@ -2,9 +2,11 @@
 //! Pieces, Files, Speed and Logger, drawn from the frontend's [`Detail`] for the selected
 //! torrent. Trackers, Peers, Files and Logger are [`Table`]s; General is a grid of labels
 //! under two drawn bars; Pieces is the piece map over the list of pieces being downloaded;
-//! Speed is the 600-second graph. Files shows the torrent's folder tree (D62) or, with its
-//! Tree View button released, 2.2.1's plain list of paths. While peer countries are on (D82),
-//! Peers draws each peer's flag before its address, as µTorrent did, over DB-IP's credit.
+//! Speed is the 600-second graph. Files shows the torrent's folder tree (D62) or, with Tree
+//! View off, 2.2.1's plain list of paths. While peer countries are on (D82), Peers draws each
+//! peer's flag before its address, as µTorrent did, over DB-IP's credit. A strip over the Files
+//! and the Peers list holds View ▾ at its left: the tab's display options, as in its right-click
+//! menu.
 //!
 //! The widgets read the data through a [`Peek`] at the application state when they draw, so
 //! only the tab on screen costs anything.
@@ -70,9 +72,6 @@ pub struct Details {
     files: Table,
     /// The Files tab's quick filter box (D50) at its top right; the window wires its signals.
     pub files_filter: gtk::SearchEntry,
-    /// Beside the filter box: the folder tree (pressed) or the plain list (D62); the window
-    /// wires it to `win.files-tree`.
-    pub files_tree: gtk::ToggleButton,
     /// "12 of 3,400 files" beside the filter box while a filter is on.
     files_count: gtk::Label,
     /// The Files tab's page: the filter bar over the list.
@@ -143,7 +142,11 @@ impl Details {
         peers_credit.set_halign(gtk::Align::End);
         peers_credit.set_margin_end(4);
         peers_credit.set_visible(false);
+        // a strip over the list with View ▾ (Resolve Countries)
+        let peers_bar = strip();
+        peers_bar.append(&view_button(&self::peers_menu()));
         let peers_page = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        peers_page.append(&peers_bar);
         peers_page.append(&scrolled(&peers.view));
         peers_page.append(&peers_credit);
         // the folder tree (D62): indents, arrows and icons in the Name column
@@ -256,7 +259,8 @@ impl Details {
         speed.set_hexpand(true);
         speed.set_vexpand(true);
 
-        // the Files tab: the filter box and its count at the top right, over the list
+        // the Files tab: a strip over the list, View ▾ (Tree View, Show Piece Bars) at its left,
+        // the filter box and its count at its right
         let files_filter = gtk::SearchEntry::new();
         files_filter.set_placeholder_text(Some(tr!(FilesFilterCue)));
         files_filter.set_width_chars(1);
@@ -266,17 +270,15 @@ impl Details {
         let files_count = gtk::Label::new(None);
         files_count.add_css_class("dim-label");
         files_count.set_visible(false);
-        let files_tree = gtk::ToggleButton::with_label(tr!(FilesTree));
-        files_tree.set_tooltip_text(Some(tr!(FilesTreeTip)));
-        files_tree.set_focus_on_click(false);
-        let files_bar = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        files_bar.set_halign(gtk::Align::End);
-        files_bar.set_margin_top(4);
-        files_bar.set_margin_bottom(4);
-        files_bar.set_margin_end(4);
-        files_bar.append(&files_count);
-        files_bar.append(&files_filter);
-        files_bar.append(&files_tree);
+        // the count and the box at the strip's far end, whatever room View leaves
+        let files_find = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        files_find.set_hexpand(true);
+        files_find.set_halign(gtk::Align::End);
+        files_find.append(&files_count);
+        files_find.append(&files_filter);
+        let files_bar = strip();
+        files_bar.append(&view_button(&files_view_menu()));
+        files_bar.append(&files_find);
         let files_page = gtk::Box::new(gtk::Orientation::Vertical, 0);
         files_page.append(&files_bar);
         files_page.append(&scrolled(&files.view));
@@ -320,7 +322,6 @@ impl Details {
             peers_credit,
             files,
             files_filter,
-            files_tree,
             files_count,
             files_page,
             logger,
@@ -369,10 +370,9 @@ impl Details {
         self.refresh_files();
     }
 
-    /// The Files tab turned into the folder tree or the plain list (`tree`): the rows start
-    /// over and the toggle button follows.
-    pub fn files_view_changed(&self, tree: bool) {
-        self.set_files_tree_button(tree);
+    /// The Files tab turned into the folder tree or the plain list: the rows start over (the
+    /// check mark under View ▾ and in the right-click menu is `win.files-tree`'s state).
+    pub fn files_view_changed(&self) {
         let n = rows(self.peek, Tab::Files);
         self.files.replace_all(n);
         self.refresh_files();
@@ -383,13 +383,6 @@ impl Details {
         self.files.set_column_visible(FILE_PIECE_BAR_COLUMN, on);
         if on {
             self.refresh_files();
-        }
-    }
-
-    /// Presses the toggle button for the tree (or releases it for the plain list).
-    pub fn set_files_tree_button(&self, tree: bool) {
-        if self.files_tree.is_active() != tree {
-            self.files_tree.set_active(tree);
         }
     }
 
@@ -963,8 +956,43 @@ pub fn peer_image(country: Option<Country>, shown: bool) -> CellImage {
     }
 }
 
+/// The strip at the top of the Files and the Peers tab, over the list: View ▾ at its leading
+/// end (the left, the right in a right-to-left language).
+fn strip() -> gtk::Box {
+    let bar = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    bar.set_margin_top(4);
+    bar.set_margin_bottom(4);
+    bar.set_margin_start(4);
+    bar.set_margin_end(4);
+    bar
+}
+
+/// View ▾: the tab's display options under it, the same check items as in its right-click
+/// menu, on the same window actions, so their marks and effects are one.
+fn view_button(menu: &gio::Menu) -> gtk::MenuButton {
+    let button = gtk::MenuButton::new();
+    button.set_label(tr!(DetailView));
+    button.set_always_show_arrow(true);
+    button.set_tooltip_text(Some(tr!(DetailViewTip)));
+    button.set_halign(gtk::Align::Start);
+    button.set_valign(gtk::Align::Center);
+    button.set_menu_model(Some(menu));
+    button
+}
+
+/// The Files tab's view options: Tree View (`win.files-tree`, D62) and Show Piece Bars
+/// (`win.files-piece-bars`, D84), check items whose actions' states are the options; under
+/// View ▾ and in the right-click menu's last section.
+pub fn files_view_menu() -> gio::Menu {
+    let view = gio::Menu::new();
+    view.append(Some(&gtk_mnemonic(tr!(MenuFilesTree))), Some("win.files-tree"));
+    view.append(Some(&gtk_mnemonic(tr!(MenuFilesPieceBars))), Some("win.files-piece-bars"));
+    view
+}
+
 /// The Peers tab's menu: Resolve Countries (`win.resolve-countries`, a check item; D82), in
-/// µTorrent's Resolve IPs spot. A check item: the action's state is the option.
+/// µTorrent's Resolve IPs spot. A check item: the action's state is the option. Also the
+/// menu under the tab's View ▾.
 pub fn peers_menu() -> gio::Menu {
     let menu = gio::Menu::new();
     let countries = gio::Menu::new();
@@ -1007,12 +1035,8 @@ pub fn files_menu(local: bool) -> gio::Menu {
         item(&relocate, tr!(MenuRelocate), "win.file-relocate");
         menu.append_section(None, &relocate);
     }
-    // check items: the actions' states are whether the tab shows the folder tree (D62) and the
-    // piece bars (D84)
-    let view = gio::Menu::new();
-    item(&view, tr!(MenuFilesTree), "win.files-tree");
-    item(&view, tr!(MenuFilesPieceBars), "win.files-piece-bars");
-    menu.append_section(None, &view);
+    // the view's check items, as under View ▾
+    menu.append_section(None, &files_view_menu());
     menu
 }
 
@@ -1184,5 +1208,30 @@ mod tests {
         assert_eq!(section.n_items(), 1);
         let action = section.item_attribute_value(0, gio::MENU_ATTRIBUTE_ACTION, None);
         assert_eq!(action.and_then(|v| v.get::<String>()).as_deref(), Some("win.resolve-countries"));
+    }
+
+    /// The actions of a menu's items, in order.
+    fn actions(menu: &gio::MenuModel) -> Vec<String> {
+        (0..menu.n_items())
+            .filter_map(|i| {
+                menu.item_attribute_value(i, gio::MENU_ATTRIBUTE_ACTION, None).and_then(|v| v.get::<String>())
+            })
+            .collect()
+    }
+
+    #[test]
+    fn view_holds_tree_view_and_piece_bars_as_the_files_menu_does() {
+        // Tree View lives under View ▾ (its button beside the filter is gone) and still in the
+        // right-click menu, both on the window's stateful actions
+        let view = files_view_menu();
+        assert_eq!(actions(view.upcast_ref()), ["win.files-tree", "win.files-piece-bars"]);
+        for local in [true, false] {
+            let menu = files_menu(local);
+            let last = menu
+                .item_link(menu.n_items() - 1, gio::MENU_LINK_SECTION)
+                .and_downcast::<gio::MenuModel>()
+                .unwrap();
+            assert_eq!(actions(&last), ["win.files-tree", "win.files-piece-bars"]);
+        }
     }
 }

@@ -203,8 +203,9 @@ the page draws that flag before the address from `/flags-16x12.png` (`-24x18` fr
 `sync/torrentPeers` fills `country_code` (lower case) and `country`, and `app/preferences`
 reads and writes `resolve_peer_countries`. Files
 rows also with `i` (the engine's file index), `p` (progress in thousandths) and `prio`. The
-page shows them as a folder tree by default (D62; the Tree view toggle beside the filter box
-and the menu's Tree View give the plain list back, kept as `pa.filesTree` in localStorage):
+page shows them as a folder tree by default (D62; Tree View under the View ▾ button at the
+left of the tab's strip, 1.2.105, and in the menu gives the plain list back, kept as
+`pa.filesTree` in localStorage; the Peers tab's strip has View ▾ with Resolve Countries):
 built from the paths with the Add dialog's code (the torrent's own folder left out, still
 matched by the filter), folders with their files' sums, one priority or Mixed; siblings sort
 by the header's column, folders first; collapsed folders are kept by path for the torrent.

@@ -2,8 +2,8 @@
 //! tab: virtual tables (`table.rs`) over `Detail::rows` and `Detail::cell` with the tab's
 //! columns (`Tab::columns`). Trackers shows each tracker's status icon before its URL; Peers,
 //! while peer countries are on (D82), each peer's flag before its address, and DB-IP's
-//! attribution under the table ([`PeersPage`]); the Logger is one column, scrolled to its
-//! newest line while it was at the end.
+//! attribution under the table, the View pull-down over it ([`PeersPage`]); the Logger is one
+//! column, scrolled to its newest line while it was at the end.
 //!
 //! A click on a Trackers or Peers column's header sorts by it (D78, `Core::toggle_sort_of`):
 //! the column's natural direction, reversed, then the engine's order (no indicator); the sort
@@ -248,10 +248,12 @@ impl Table {
 /// DB-IP's site, which the attribution links to.
 const DB_IP_URL: &str = "https://db-ip.com";
 
-/// The Peers tab's page: its table, and under it while peer countries are on the line the
-/// country data's licence (CC BY 4.0) asks for, "IP Geolocation by DB-IP", a link to DB-IP.
+/// The Peers tab's page: a strip over its table with the View pull-down (Resolve Countries, as in
+/// the table's menu), the table, and under it while peer countries are on the line the country
+/// data's licence (CC BY 4.0) asks for, "IP Geolocation by DB-IP", a link to DB-IP.
 pub struct PeersPage {
     pub view: Retained<NSView>,
+    /// The attribution line under the table.
     bar: Retained<NSStackView>,
     /// The table's bottom on the page's (no line) or on the line's top.
     to_bottom: Retained<NSLayoutConstraint>,
@@ -261,6 +263,12 @@ pub struct PeersPage {
 impl PeersPage {
     pub fn new(table: &Table, mtm: MainThreadMarker) -> PeersPage {
         let view = NSView::new(mtm);
+        // the strip at the top, as the Files tab's: View ▾ at its left
+        let view_button = super::view_button(&menu::peer_items(), mtm);
+        let strip_spacer = layout::spacer(mtm);
+        let strip = layout::hstack(&[&view_button, &strip_spacer], mtm);
+        layout::insets(&strip, 4.0, 8.0, 4.0, 6.0);
+        view.addSubview(&strip);
         let scroll = &table.scroll;
         scroll.setTranslatesAutoresizingMaskIntoConstraints(false);
         view.addSubview(scroll);
@@ -275,7 +283,10 @@ impl PeersPage {
         layout::insets(&bar, 2.0, 8.0, 2.0, 8.0);
         view.addSubview(&bar);
         layout::activate(&[
-            scroll.topAnchor().constraintEqualToAnchor(&view.topAnchor()),
+            strip.topAnchor().constraintEqualToAnchor(&view.topAnchor()),
+            strip.leadingAnchor().constraintEqualToAnchor(&view.leadingAnchor()),
+            strip.trailingAnchor().constraintEqualToAnchor(&view.trailingAnchor()),
+            scroll.topAnchor().constraintEqualToAnchor(&strip.bottomAnchor()),
             scroll.leadingAnchor().constraintEqualToAnchor(&view.leadingAnchor()),
             scroll.trailingAnchor().constraintEqualToAnchor(&view.trailingAnchor()),
             bar.leadingAnchor().constraintEqualToAnchor(&view.leadingAnchor()),

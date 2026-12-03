@@ -117,6 +117,8 @@ Une ligne de dossier additionne la **Taille** et le **Fait** de ses fichiers ; e
 
 Faites glisser un en-tête de colonne sur le côté pour déplacer sa colonne, dans les fenêtres et dans l'interface Web. Rookparcel retient l'ordre (l'interface Web dans chaque navigateur), y compris celui de la colonne **Pièces** quand les barres de pièces sont affichées. *Nouveau dans la 1.2.98.*
 
+**Affichage ▾**, à gauche de la bande au-dessus de l'onglet Fichiers, regroupe les options d'affichage de l'onglet : **Arborescence** et **Afficher les barres de pièces**. Au-dessus de l'onglet Pairs, il propose **Résoudre les pays**. Les menus contextuels les gardent aussi. *Nouveau dans la 1.2.103 dans la fenêtre Windows, et dans la 1.2.105 dans la fenêtre GTK, l'app macOS et l'interface Web ; il remplace le bouton Arborescence qui se trouvait à côté de la zone de filtre.*
+
 ### Trier la liste des fichiers
 
 *Nouveau dans la 1.2.65 dans la fenêtre Windows ; dans la fenêtre GTK et l'application macOS, nouveau dans la 1.2.67.*
@@ -132,7 +134,7 @@ Cliquez sur l'en-tête d'une colonne pour trier les fichiers selon celle-ci ; un
 
 *Nouveau dans la 1.2.21.*
 
-Le bouton **Arborescence** à côté de la zone de filtre, ou **Arborescence** dans le menu contextuel, bascule entre les dossiers et la liste unique de chemins de µTorrent 2.2.1 (dossier propre du torrent compris). Rookparcel se souvient du choix. Dans l'arborescence :
+**Affichage ▾ > Arborescence**, ou **Arborescence** dans le menu contextuel, bascule entre les dossiers et la liste unique de chemins de µTorrent 2.2.1 (dossier propre du torrent compris). Rookparcel se souvient du choix. Dans l'arborescence :
 
 - Cliquez sur la flèche, double-cliquez sur un dossier, ou appuyez sur <kbd>Right</kbd> / <kbd>Left</kbd> pour l'ouvrir ou le fermer. <kbd>Left</kbd> sur un fichier va à son dossier.
 - Les dossiers restent ouverts ou fermés pendant la mise à jour de la liste et après un changement de priorités. Sélectionner un autre torrent rouvre tous les dossiers.

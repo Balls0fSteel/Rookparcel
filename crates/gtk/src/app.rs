@@ -686,8 +686,8 @@ fn expand_file_folder(row: usize, to: Option<bool>) -> bool {
     changed
 }
 
-/// Shows the Files tab as the folder tree (`true`) or 2.2.1's plain list (D62), from the
-/// toggle button or `win.files-tree`; the choice is kept as [`FILES_TREE_KEY`].
+/// Shows the Files tab as the folder tree (`true`) or 2.2.1's plain list (D62), from
+/// `win.files-tree` (View ▾ or the right-click menu); the choice is kept as [`FILES_TREE_KEY`].
 fn set_files_tree(tree: bool) {
     let changed = with_app(|a| {
         let changed = a.detail.set_files_tree(tree);
@@ -701,13 +701,13 @@ fn set_files_tree(tree: bool) {
     }
 }
 
-/// The Files tab's rows, its toggle button and the menu's check mark follow the view.
+/// The Files tab's rows and the menus' check mark follow the view.
 fn show_files_tree(tree: bool) {
     if let Some(a) = with_app(|a| a.window.lookup_action("files-tree")).flatten() {
         a.change_state(&tree.to_variant());
     }
     if let Some(ui) = ui() {
-        ui.details.files_view_changed(tree);
+        ui.details.files_view_changed();
     }
 }
 
@@ -1364,8 +1364,6 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
             open_file(row, false);
         }
     });
-    // the tree or the plain list (D62), as `win.files-tree` in the Files menu
-    details.files_tree.connect_toggled(|b| set_files_tree(b.is_active()));
     // the Files tab's quick filter (D50): the entry waits for a pause in the typing; the text
     // is never stored
     details.files_filter.connect_search_changed(|e| set_file_filter(&e.text()));
@@ -1723,7 +1721,7 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
             load_ip_filter(a, &opts.gui);
         }
     });
-    // the Files tab's view as last left (D62): the toggle button and the menu's check mark
+    // the Files tab's view as last left (D62): the rows and the menus' check mark
     show_files_tree(files_tree);
     // the Files menu's Show Piece Bars check mark and the column (D84)
     show_files_piece_bars(files_piece_bars);
@@ -3138,7 +3136,8 @@ fn add_actions(window: &gtk::ApplicationWindow, list: &List) {
         });
         window.add_action(&a);
     }
-    // the Files menu's Tree View check item (D62); its state follows `show_files_tree`
+    // Tree View (D62), a check item under the Files tab's View ▾ and in its right-click menu;
+    // its state follows `show_files_tree`
     let files_tree = stateful_action("files-tree", None, &true.to_variant());
     files_tree.connect_activate(|a, _| {
         let tree = a.state().and_then(|s| s.get::<bool>()).unwrap_or(true);

@@ -1522,15 +1522,17 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   at 60 % of the width, so a label over about 215 px ends in "..." there (pseudo-locale's
   address label does; English fits).
 
-## Discoverability (2026-12-03, 1.2.103-1.2.104)
+## Discoverability (2026-12-03, 1.2.103-1.2.105)
 
-- **Built (Win32):** View ▾ at the left of a strip over the Files and Peers tabs: Tree View and
-  Show Piece Bars, or Resolve Countries. Since 1.2.104 Tree View is no longer a check box beside
-  the filter (the owner: "more space"); the other GUIs should follow when they get View ▾. The strip is repainted whole on each layout (trails when
-  the window was dragged narrower). The owner's own drag is the check for that fix.
-- **Open:** the same button in GTK (beside the Files tab's Tree toggle), the Mac app and the Web
-  UI; the Peers tab there has no strip yet. Still reachable only by right-click everywhere: which
-  columns the torrent list shows (issue #4), New Tag / Delete Tag on the sidebar. Ideas from the
+- **Built:** View ▾ at the left of a strip over the Files and Peers tabs: Tree View and Show Piece
+  Bars, or Resolve Countries, the same items as the tabs' right-click menus. Win32 in 1.2.103
+  (Tree View's check box beside the filter gone in 1.2.104, the owner: "more space"); GTK (a
+  `MenuButton`), the Mac app (a pull-down `NSPopUpButton` in the tab, not the menu bar: the
+  owner, menu-bar items should be app-wide) and the Web UI in 1.2.105. Win32's strip is
+  repainted whole on each layout (trails when the window was dragged narrower); the owner's own
+  drag is the check for that fix.
+- **Open:** still reachable only by right-click everywhere: which columns the torrent list shows
+  (issue #4), New Tag / Delete Tag on the sidebar. Ideas from the
   review: Options > Columns ▸ (Mac: View), a columns button in the list header's corner, header
   tooltips ("right-click to choose columns"), a `+` on the sidebar's Tags heading.
 
