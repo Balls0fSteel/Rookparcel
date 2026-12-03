@@ -297,8 +297,6 @@ const FILES_COUNT_STYLE: u32 = 0x2 | 0x200 | 0x80;
 const IDC_PAGE: usize = 20;
 /// The pieces list inside the Pieces panel.
 const IDC_PIECE_LIST: usize = 30;
-/// The Files tab's Tree View box left of its filter: the folder tree or the plain list (D62).
-const IDC_FILES_TREE: usize = 31;
 /// The View ▾ button at the left of the strip over the Files and Peers tabs: the tab's display
 /// options, which its right-click menu also has.
 const IDC_DETAIL_VIEW: usize = 32;
@@ -495,8 +493,7 @@ struct App {
     files_clear: HWND,
     files_count: HWND,
     files_count_text: String,
-    /// The Tree View box left of the filter (D62), and the tree's folder and file icons.
-    files_tree: HWND,
+    /// The tree's folder and file icons (D62).
     file_icons: crate::add::ShellIcons,
     /// The View ▾ button over the Files and Peers tabs (`IDC_DETAIL_VIEW`).
     detail_view: HWND,
@@ -1474,19 +1471,9 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
             child(hwnd, w!("BUTTON"), "\u{00d7}", WS_CHILD | BS_PUSHBUTTON as u32, 0, IDC_FILES_CLEAR);
         crate::help::control_tip(hwnd, files_clear, tr!(FilesFilterClear));
         let files_count = child(hwnd, w!("STATIC"), "", WS_CHILD | FILES_COUNT_STYLE, 0, IDC_FILES_COUNT);
-        // and Tree View on the box's left (D62): the files in their folders, or one list
-        let files_tree_box = child(
-            hwnd,
-            w!("BUTTON"),
-            tr!(FilesTree),
-            WS_CHILD | WS_TABSTOP | BS_AUTOCHECKBOX as u32,
-            0,
-            IDC_FILES_TREE,
-        );
-        crate::help::control_tip(hwnd, files_tree_box, tr!(FilesTreeTip));
-        crate::theme::check_box(files_tree_box);
         // and View ▾ at the strip's left end, over the Files and Peers tabs: a visible way to
-        // the options only their right-click menus had
+        // the options only their right-click menus had; Files' Tree View (D62) is there too,
+        // in place of the check box it had beside the filter (1.2.21-1.2.103)
         let detail_view = child(
             hwnd,
             w!("BUTTON"),
@@ -1509,12 +1496,6 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
         let file_icons = crate::add::ShellIcons::load();
         let files_lv = pages[Page::Files.index()];
         file_icons.set_on(files_lv, detail.files_tree());
-        send(
-            files_tree_box,
-            BM_SETCHECK,
-            if detail.files_tree() { BST_CHECKED } else { BST_UNCHECKED } as usize,
-            0,
-        );
         let status =
             child(hwnd, STATUSCLASSNAMEW, "", WS_CHILD | SBARS_SIZEGRIP | SBARS_TOOLTIPS, 0, IDC_STATUS);
         crate::theme::status_bar(status);
@@ -1595,7 +1576,6 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
             files_clear,
             files_count,
             files_count_text: String::new(),
-            files_tree: files_tree_box,
             detail_view,
             file_icons,
             split_tree: zeroed(),
@@ -1876,7 +1856,6 @@ unsafe fn apply_dpi(hwnd: HWND, dpi: u32) {
                 a.files_filter,
                 a.files_clear,
                 a.files_count,
-                a.files_tree,
                 a.detail_view,
             ];
             list.extend(a.pages);
@@ -2018,7 +1997,6 @@ unsafe fn layout(hwnd: HWND) {
                     a.files_count,
                     a.files_clear,
                     a.detail.file_filter.is_on(),
-                    a.files_tree,
                     a.detail_view,
                 ),
             )
@@ -2041,7 +2019,7 @@ unsafe fn layout(hwnd: HWND) {
             detail_h,
             dpi,
             notice,
-            (search, search_menu, files_filter, files_count, files_clear, filtering, files_tree, detail_view),
+            (search, search_menu, files_filter, files_count, files_clear, filtering, detail_view),
         ) = a;
         let mut files_bar = false;
         // the strip over the Files and Peers tabs, repainted whole below
@@ -2095,10 +2073,10 @@ unsafe fn layout(hwnd: HWND) {
             send(tabs, TCM_ADJUSTRECT, 0, &mut area as *mut _ as LPARAM);
             if page == Page::Files || page == Page::Peers {
                 // a strip at the tab's top: View ▾ at its left; on Files the filter box at its
-                // right, Tree View and the count on the box's left (D50, D62); the list under it.
-                // The strip's controls are placed without copying their old pixels and the
-                // strip is repainted whole: copied bits left trails of the check box and the
-                // box when a window was dragged narrower or wider.
+                // right and the count on the box's left (D50); the list under it. The strip's
+                // controls are placed without copying their old pixels and the strip is
+                // repainted whole: copied bits left trails of the controls when a window was
+                // dragged narrower or wider.
                 let place = SWP_SHOWWINDOW | SWP_NOCOPYBITS;
                 let h = scale(22, dpi);
                 let vw = (text_width(detail_view, &detail_view_label()) + scale(16, dpi))
@@ -2117,13 +2095,8 @@ unsafe fn layout(hwnd: HWND) {
                     } else {
                         ShowWindow(files_clear, SW_HIDE);
                     }
-                    // Tree View on the box's left (D62): its text and the check box before it
-                    let tw = (text_width(files_tree, tr!(FilesTree)) + scale(24, dpi))
-                        .min((x - left - gap).max(0));
-                    let tx = x - gap - tw;
-                    SetWindowPos(files_tree, HWND_TOP, tx, area.top, tw, h, place);
-                    let cw = scale(240, dpi).min((tx - left - gap).max(0));
-                    SetWindowPos(files_count, HWND_TOP, tx - gap - cw, area.top, cw, h, place);
+                    let cw = scale(240, dpi).min((x - left - gap).max(0));
+                    SetWindowPos(files_count, HWND_TOP, x - gap - cw, area.top, cw, h, place);
                 }
                 let bottom = (area.top + h + gap / 2).min(area.bottom);
                 strip = Some(RECT { left: area.left, top: area.top, right: area.right, bottom });
@@ -2152,7 +2125,6 @@ unsafe fn layout(hwnd: HWND) {
             ShowWindow(files_filter, SW_HIDE);
             ShowWindow(files_clear, SW_HIDE);
             ShowWindow(files_count, SW_HIDE);
-            ShowWindow(files_tree, SW_HIDE);
         }
         if strip.is_none() {
             ShowWindow(detail_view, SW_HIDE);
@@ -3193,19 +3165,18 @@ fn list_sort_click(page: Page, col: usize) {
 
 // ---- The Files tab's folder tree (D62) ---------------------------------------------------
 
-/// Tree View (the box left of the filter, the menu's item): the Files tab shows the files in
-/// their folders, every folder open, or 2.2.1's one list of paths; kept as `ui.files_tree`.
-/// The selection is by row, so it is dropped.
+/// Tree View (under View ▾ and in the right-click menu): the Files tab shows the files in their
+/// folders, every folder open, or 2.2.1's one list of paths; kept as `ui.files_tree`. The
+/// selection is by row, so it is dropped.
 fn set_files_tree(on: bool) {
-    let Some((changed, lv, check)) = with_app(|a| {
+    let Some((changed, lv)) = with_app(|a| {
         let changed = a.detail.set_files_tree(on);
         a.prefs.set_bool(detail::FILES_TREE_KEY, on);
-        (changed, a.pages[Page::Files.index()], a.files_tree)
+        (changed, a.pages[Page::Files.index()])
     }) else {
         return;
     };
     unsafe {
-        send(check, BM_SETCHECK, if on { BST_CHECKED } else { BST_UNCHECKED } as usize, 0);
         if !changed {
             return;
         }
@@ -4144,12 +4115,9 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                 }
                 0
             }
-            // the Files filter's count and Tree View sit on the tab's body: white with visual
-            // styles, the dialog colour without (dark: the window colour, D64)
-            WM_CTLCOLORSTATIC
-                if with_app(|a| a.files_count == lparam as HWND || a.files_tree == lparam as HWND)
-                    == Some(true) =>
-            {
+            // the Files filter's count sits on the tab's body: white with visual styles, the
+            // dialog colour without (dark: the window colour, D64)
+            WM_CTLCOLORSTATIC if with_app(|a| a.files_count == lparam as HWND) == Some(true) => {
                 if crate::theme::is_dark() {
                     let s = crate::theme::sys();
                     SetBkColor(wparam as HDC, s.window);
@@ -4179,14 +4147,6 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                 if let Some(filter) = with_app(|a| a.files_filter) {
                     SetWindowTextW(filter, w!(""));
                     SetFocus(filter);
-                }
-                0
-            }
-            WM_COMMAND if crate::util::loword(wparam) as usize == IDC_FILES_TREE => {
-                // an auto check box: it has already changed
-                if crate::util::hiword(wparam) as u32 == BN_CLICKED {
-                    let on = send(lparam as HWND, BM_GETCHECK, 0, 0) == BST_CHECKED as isize;
-                    set_files_tree(on);
                 }
                 0
             }
@@ -6356,7 +6316,6 @@ fn theme_controls(a: &App) {
         theme_control(a.files_filter, Kind::Cfd);
         theme_control(a.files_clear, Kind::Explorer);
         theme_control(a.detail_view, Kind::Explorer);
-        crate::theme::check_box(a.files_tree);
         crate::theme::status_bar(a.status);
         crate::theme::tab_control(a.tabs);
         for page in Page::ALL.into_iter().filter(|p| p.is_list()) {
@@ -7618,7 +7577,7 @@ mod search_tests {
             prefs.set_bool("ui.show_add_dialog", false);
             init(hwnd, session, prefs);
             select_page(Page::Files);
-            let (lv, check) = with_app(|a| (a.pages[Page::Files.index()], a.files_tree)).unwrap();
+            let lv = with_app(|a| a.pages[Page::Files.index()]).unwrap();
             let files: Arc<[rookparcel_core::FileEntry]> = Arc::from(vec![
                 file("Show/Season 1/e01.mkv", false),
                 file("Show/Season 1/e02.mkv", false),
@@ -7629,7 +7588,7 @@ mod search_tests {
             update_detail_lists();
 
             let count = || send(lv, LVM_GETITEMCOUNT, 0, 0);
-            let checked = || send(check, BM_GETCHECK, 0, 0) == BST_CHECKED as isize;
+            let checked = || with_app(|a| a.detail.files_tree()) == Some(true);
             let indent = |row: usize| {
                 let mut it: LVITEMW = zeroed();
                 it.mask = LVIF_INDENT | LVIF_IMAGE;
@@ -7694,10 +7653,8 @@ mod search_tests {
             let acted = with_app(|a| a.detail.file_indexes(&controls::selected(lv)));
             let relocatable = with_app(|a| a.detail.file_index(0));
 
-            // Tree View's box off: the plain list, without icons, the choice kept
-            send(check, BM_SETCHECK, BST_UNCHECKED as usize, 0);
-            let clicked_box = (IDC_FILES_TREE | ((BN_CLICKED as usize) << 16)) as WPARAM;
-            SendMessageW(hwnd, WM_COMMAND, clicked_box, check as LPARAM);
+            // Tree View (View ▾ or the menu) off: the plain list, without icons, the choice kept
+            SendMessageW(hwnd, WM_COMMAND, cmd::FILES_TREE as WPARAM, 0);
             let flat = (
                 count(),
                 with_app(|a| (a.detail.files_tree(), a.prefs.get_bool(detail::FILES_TREE_KEY, true))),
@@ -7706,7 +7663,7 @@ mod search_tests {
                 controls::selected_count(lv),
             );
             let flat_label = label_left();
-            // the menu's Tree View: back to the tree, every folder open again
+            // and on again: back to the tree, every folder open again
             SendMessageW(hwnd, WM_COMMAND, cmd::FILES_TREE as WPARAM, 0);
             let tree = (
                 count(),
