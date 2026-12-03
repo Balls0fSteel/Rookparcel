@@ -102,6 +102,38 @@ pub fn log_line(text: &str) {
     with_core(|c| c.log(text));
 }
 
+/// What went wrong with the icon pack (D91: missing, a file refused) since the last call, in
+/// the Logger. Its files are decoded when an icon is first drawn, so the 1 s timer asks too.
+pub fn log_icon_pack_notices() {
+    for line in rookparcel_frontend::icon_pack::take_notices() {
+        log_line(&line);
+    }
+}
+
+/// Uses the icon pack `id` (`ui.icon_pack`, D91; empty for Built-in) from now on: the state
+/// icons, the sidebar and the toolbar are drawn again at once, as an appearance change redraws
+/// them (`images` empties its cache when the pack's generation changes).
+pub fn select_icon_pack(id: &str) {
+    if rookparcel_frontend::icon_pack::select(id) {
+        if let Some(u) = ui() {
+            u.list.reload_visible();
+            u.sidebar.reload_visible();
+            crate::statusbar::update(&u);
+            u.refresh_toolbar_images();
+        }
+        // the Trackers tab, when shown (it reloads its rows again when it is shown later)
+        crate::detail::refresh();
+    }
+    log_icon_pack_notices();
+}
+
+/// The appearance changed (`RPTableView` tells): a pack's toolbar icons follow it (D91).
+pub fn appearance_changed() {
+    if let Some(u) = ui().filter(|_| crate::images::pack_has_toolbar()) {
+        u.refresh_toolbar_images();
+    }
+}
+
 /// What an unbuilt entry point logs.
 pub fn not_yet(what: &str) {
     log_line(&format!("not yet: {what}"));
@@ -336,6 +368,8 @@ fn open(mtm: MainThreadMarker, args: Args, remote: Option<crate::remote::Connect
     for line in &check.log {
         log_line(line);
     }
+    // the icon pack chosen at the start (`main`), now that there is a Logger
+    log_icon_pack_notices();
 
     let list = crate::list::build(&columns, sort, alternate_rows, mtm);
     let ui = Rc::new(window::build(crate::sidebar::build(mtm), list, mtm));
@@ -396,6 +430,7 @@ pub fn tick() {
     apply(with_core(|c| c.tick(Instant::now())));
     crate::prefs::tick();
     crate::mac::statistics::refresh();
+    log_icon_pack_notices();
 }
 
 /// The engine's alerts, drained into the list, the detail tabs and the Logger.

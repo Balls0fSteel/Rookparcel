@@ -27,6 +27,7 @@ use rookparcel_frontend::auto_shutdown::{self, AutoShutdown, Mode as AutoMode, S
 use rookparcel_frontend::columns::Column;
 use rookparcel_frontend::detail::{self, PRIORITIES};
 use rookparcel_frontend::geoip::{Country, GeoIp};
+use rookparcel_frontend::icon_pack;
 use rookparcel_frontend::icons::{
     PRIORITY_ICONS, UiIcon, category_icon, network_icon, tab_icon, toolbar_size, tracker_icon,
 };
@@ -115,6 +116,9 @@ const WM_APP_UNLOCK: u32 = WM_APP + 12;
 /// A second start asked to remove the PIN (`lock::COPYDATA_RESET_LOCK`); `wParam` is the
 /// `lock::ResetBy` code.
 const WM_APP_RESET_LOCK: u32 = WM_APP + 13;
+/// Preferences chose another icon pack (D91): every icon is drawn again from it, once the
+/// state that applied the choice is released.
+const WM_APP_ICONS: u32 = WM_APP + 14;
 /// `COPYDATASTRUCT::dwData` for arguments forwarded by a second instance.
 pub const COPYDATA_ARGS: usize = 0x4c54_4152;
 
@@ -788,6 +792,16 @@ fn theme_choice() -> String {
     Prefs::load(base_data_dir().join("rookparcel.ini")).get("ui.theme").unwrap_or_default().to_owned()
 }
 
+/// The icon pack every window of this computer has (`ui.icon_pack` of the local settings,
+/// D91; a remote window's own folder takes it over, as the theme).
+fn icon_pack_choice() -> String {
+    Prefs::load(base_data_dir().join("rookparcel.ini"))
+        .get("ui.icon_pack")
+        .unwrap_or_default()
+        .trim()
+        .to_owned()
+}
+
 /// `rookparcel.lock` in `dir`, held until the process ends; `Err` after telling the user that
 /// another process has it, or that a portable folder cannot be written (never a fall-back to
 /// `%APPDATA%`, which would split one user's data in two); `None` when it cannot be made
@@ -874,6 +888,11 @@ pub fn run(args: Args) -> i32 {
             "" => prefs.remove("ui.theme"),
             key => prefs.set("ui.theme", key),
         }
+        // and the icon pack (D91)
+        match icon_pack_choice().as_str() {
+            "" => prefs.remove("ui.icon_pack"),
+            id => prefs.set("ui.icon_pack", id),
+        }
     }
     // a forgotten lock PIN (D69): asked before any window shows
     let pin_removed = args.reset.is_some_and(|by| reset_at_start(&mut prefs, by));
@@ -885,6 +904,11 @@ pub fn run(args: Args) -> i32 {
     controls::set_alternate_rows(opts.gui.alternate_rows);
     // light or dark, decided before any window exists (D64)
     crate::theme::init(crate::theme::Mode::from_key(&opts.gui.theme));
+    // the icon pack (D91) before the first icon is drawn; packs live in the application root,
+    // shared by every profile. What went wrong reaches the Logger once the window has one.
+    icon_pack::set_root(&app_root());
+    let mut icons_chosen = opts.gui.icon_pack.clone();
+    icon_pack::select(&icons_chosen);
     // the first start of any profile (a settings file without keys) opens the Setup Guide
     // (D53), asked before the first keys are written
     let first_start = local && setup_guide::should_show(&prefs);
@@ -915,6 +939,10 @@ pub fn run(args: Args) -> i32 {
         opts = Options::load(&prefs, &downloads_folder());
         controls::set_alternate_rows(opts.gui.alternate_rows);
         crate::theme::init(crate::theme::Mode::from_key(&opts.gui.theme));
+        if opts.gui.icon_pack != icons_chosen {
+            icons_chosen = opts.gui.icon_pack.clone();
+            icon_pack::select(&icons_chosen);
+        }
     }
     if opts.gui.random_port && local {
         // µTorrent's "Randomize port each start" keeps the new port as the configured one
@@ -1029,6 +1057,7 @@ pub fn run(args: Args) -> i32 {
         for line in &check.log {
             log_line(line);
         }
+        log_icon_notices();
         if let Some(r) = crate::remote_ui::get() {
             let title = wide(&tr!(TitleRemote, version = profile::version(), label = r.label));
             SetWindowTextW(hwnd, title.as_ptr());
@@ -1892,6 +1921,8 @@ unsafe fn apply_dpi(hwnd: HWND, dpi: u32) {
             send(piece_list, LVM_SETCOLUMNWIDTH, i, scale(base, dpi) as isize);
         }
         layout(hwnd);
+        // an icon pack's files are read as the lists above ask for them (D91)
+        log_icon_notices();
     }
 }
 
@@ -2676,6 +2707,8 @@ fn on_timer() {
     // a database fetched meanwhile shows its flags (D82)
     sync_peer_flags();
     request_detail();
+    // a pack file read since (a menu opened, a tracker's state first shown) says its problem
+    log_icon_notices();
     if let Some((hwnd, step, check)) = step {
         if check {
             start_update_check(hwnd);
@@ -2750,6 +2783,17 @@ unsafe fn auto_shutdown_act(hwnd: HWND, action: auto_shutdown::Action) {
 
 fn log_line(text: &str) {
     with_app(|a| a.detail.push_log(format!("{} {text}", now_hms())));
+}
+
+/// What went wrong with the icon pack (D91: a pack gone, a file refused), into the Logger: plain
+/// English, as the pack reader words it. Kept for later while the window has no Logger yet.
+fn log_icon_notices() {
+    if with_app(|_| ()).is_none() {
+        return;
+    }
+    for line in icon_pack::take_notices() {
+        log_line(&line);
+    }
 }
 
 /// The search box's keys the edit control has no use for: Escape clears it, Enter goes to the
@@ -4097,6 +4141,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             }
             crate::theme::WM_APP_THEME => {
                 apply_theme(hwnd);
+                0
+            }
+            WM_APP_ICONS => {
+                apply_icons(hwnd);
                 0
             }
             // the menu bar in dark (D64): Windows asks the window to paint it
@@ -6188,6 +6236,22 @@ unsafe fn apply_theme(hwnd: HWND) {
     }
 }
 
+/// Another icon pack (D91): every image list and menu bitmap again, from the pack, through
+/// [`apply_dpi`] as a theme switch does. The menu bitmaps of the old pack go once the menu bar
+/// has new ones; the popup menus are built anew each time they open.
+unsafe fn apply_icons(hwnd: HWND) {
+    unsafe {
+        let Some(dpi) = with_app(|a| a.dpi) else { return };
+        let old = icons::take_menu_bitmaps();
+        apply_dpi(hwnd, dpi);
+        for b in old {
+            DeleteObject(b);
+        }
+        RedrawWindow(hwnd, null(), null_mut(), RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+        DrawMenuBar(hwnd);
+    }
+}
+
 /// The main window's controls follow the mode (D64): the torrent list and its header, the
 /// category tree, the Files tab's filter, button and check box, the status bar.
 fn theme_controls(a: &App) {
@@ -6261,6 +6325,15 @@ fn apply_options_from(a: &mut App, old: &Options, o: &Options) {
     {
         // the window re-themes itself once the state is released (D64)
         unsafe { PostMessageW(a.hwnd, crate::theme::WM_APP_THEME, 0, 0) };
+    }
+    if o.gui.icon_pack != old.gui.icon_pack {
+        // the new pack's icons at once (D91), drawn once the state is released
+        if icon_pack::select(&o.gui.icon_pack) {
+            unsafe { PostMessageW(a.hwnd, WM_APP_ICONS, 0, 0) };
+        }
+        for line in icon_pack::take_notices() {
+            a.detail.push_log(format!("{} {line}", now_hms()));
+        }
     }
     a.schedule = o.gui.schedule.clone();
     run_scheduler(a, Some(o));

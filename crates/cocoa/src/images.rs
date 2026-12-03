@@ -4,10 +4,16 @@
 //! representations, so a Retina screen draws the sharp one. The dark palette is a second image:
 //! [`is_dark`] tells which one a view needs (by its effective appearance), and a view that
 //! changes appearance asks again (`RPTableView` and `RPCanvas` redraw then). Images are made
-//! once and kept for the thread's life.
+//! once and kept for the thread's life, or until another icon pack is chosen.
+//!
+//! An icon pack (D91, `frontend::icon_pack`) replaces the state and sidebar icons it has, and
+//! when it brings toolbar icons, the toolbar's SF Symbols for the icons it has: choosing a pack
+//! is asking for its look. Its images come decoded by the frontend, as bitmaps, never through
+//! AppKit's loaders. Preferences pages and menus keep their SF Symbols (D61).
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use objc2::rc::Retained;
 use objc2::{AnyThread, MainThreadMarker};
@@ -17,12 +23,23 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSArray, NSData, NSSize, NSString};
 use rookparcel_frontend::geoip::Country;
+use rookparcel_frontend::icon_pack::{self, Image, Kind};
 use rookparcel_frontend::icons::{self, Icon, StateIcon, UiIcon};
 
 use crate::commands::Command;
 
+/// The cache's kinds of image.
+const STATE: u8 = 0;
+const UI: u8 = 1;
+const TOOLBAR: u8 = 2;
+const FLAG: u8 = 3;
+/// A pack's toolbar icon (D91).
+const PACK_TOOLBAR: u8 = 4;
+
 thread_local! {
     static CACHE: RefCell<HashMap<(u8, u16, bool), Retained<NSImage>>> = RefCell::new(HashMap::new());
+    /// `icon_pack::generation` when the cache was last emptied.
+    static GENERATION: Cell<u64> = const { Cell::new(0) };
 }
 
 /// An image of `points` points from PNGs of the given pixel sizes (any that do not decode are
@@ -39,8 +56,34 @@ pub fn from_pngs(points: f64, pngs: &[&[u8]]) -> Retained<NSImage> {
     image
 }
 
+/// An image of `points` points from an icon pack's images (D91), each of its pixel sizes, or
+/// `None` when the pack gave none (the built-in image is drawn).
+fn from_pack(points: f64, images: &[Option<Arc<Image>>]) -> Option<Retained<NSImage>> {
+    let size = NSSize::new(points, points);
+    let mut image: Option<Retained<NSImage>> = None;
+    for img in images.iter().flatten() {
+        if let Some(rep) = bitmap(img.width, img.height, &img.rgba) {
+            rep.setSize(size);
+            image
+                .get_or_insert_with(|| NSImage::initWithSize(NSImage::alloc(), size))
+                .addRepresentation(&rep);
+        }
+    }
+    image
+}
+
+/// The cached image `key`, if made since the icon pack last changed.
+fn lookup(key: (u8, u16, bool)) -> Option<Retained<NSImage>> {
+    let generation = icon_pack::generation();
+    if GENERATION.with(|g| g.replace(generation)) != generation {
+        // another icon pack (D91): its icons are made again (the flags are not in packs)
+        CACHE.with(|c| c.borrow_mut().retain(|k, _| k.0 == FLAG));
+    }
+    CACHE.with(|c| c.borrow().get(&key).cloned())
+}
+
 fn cached(key: (u8, u16, bool), make: impl FnOnce() -> Retained<NSImage>) -> Retained<NSImage> {
-    if let Some(i) = CACHE.with(|c| c.borrow().get(&key).cloned()) {
+    if let Some(i) = lookup(key) {
         return i;
     }
     let i = make();
@@ -48,30 +91,50 @@ fn cached(key: (u8, u16, bool), make: impl FnOnce() -> Retained<NSImage>) -> Ret
     i
 }
 
-/// A torrent state, tracker or network icon at 16 points.
+/// A torrent state, tracker or network icon at 16 points: the icon pack's, else the built-in.
 pub fn state(icon: StateIcon, dark: bool) -> Retained<NSImage> {
-    cached((0, icon as u16, dark), || {
-        from_pngs(16.0, &[icon.themed_png(16, dark), icon.themed_png(32, dark)])
+    cached((STATE, icon as u16, dark), || {
+        from_pack(16.0, &[icon.from_pack(16, dark), icon.from_pack(32, dark)])
+            .unwrap_or_else(|| from_pngs(16.0, &[icon.themed_png(16, dark), icon.themed_png(32, dark)]))
     })
 }
 
-/// A category, tab, page or menu icon at 16 points.
+/// A category, tab, page or menu icon at 16 points: the icon pack's, else the built-in.
 pub fn ui(icon: UiIcon, dark: bool) -> Retained<NSImage> {
-    cached((1, icon as u16, dark), || {
-        from_pngs(16.0, &[icon.themed_png(16, dark), icon.themed_png(32, dark)])
+    cached((UI, icon as u16, dark), || {
+        from_pack(16.0, &[icon.from_pack(16, dark), icon.from_pack(32, dark)])
+            .unwrap_or_else(|| from_pngs(16.0, &[icon.themed_png(16, dark), icon.themed_png(32, dark)]))
     })
 }
 
 /// A toolbar PNG at 24 points (the fallback for a missing SF Symbol).
 pub fn toolbar(icon: Icon, dark: bool) -> Retained<NSImage> {
-    cached((2, icon as u16, dark), || from_pngs(24.0, &[icon.png(24, dark), icon.png(48, dark)]))
+    cached((TOOLBAR, icon as u16, dark), || from_pngs(24.0, &[icon.png(24, dark), icon.png(48, dark)]))
+}
+
+/// The icon pack's toolbar icon at 24 points (D91), described for VoiceOver; `None` when the
+/// pack in use lacks it.
+fn pack_toolbar(icon: Icon, description: &str, dark: bool) -> Option<Retained<NSImage>> {
+    let key = (PACK_TOOLBAR, icon as u16, dark);
+    if let Some(i) = lookup(key) {
+        return Some(i);
+    }
+    let i = from_pack(24.0, &[icon.from_pack(24, dark), icon.from_pack(48, dark)])?;
+    i.setAccessibilityDescription(Some(&NSString::from_str(description)));
+    CACHE.with(|c| c.borrow_mut().insert(key, i.clone()));
+    Some(i)
+}
+
+/// Whether the icon pack in use brings toolbar icons (the toolbar then shows them, D91).
+pub fn pack_has_toolbar() -> bool {
+    icon_pack::current().is_some_and(|p| p.has_kind(Kind::Toolbar))
 }
 
 /// A peer country's flag (D82): 16 × 12 points, with the 16 and the 32 pixel wide flags as
 /// its representations (`icons::flag_rgba`), the same in either appearance, described by the
 /// country's English name.
 pub fn flag(country: Country) -> Retained<NSImage> {
-    cached((3, country.index() as u16, false), || {
+    cached((FLAG, country.index() as u16, false), || {
         let size = NSSize::new(16.0, 12.0);
         let image = NSImage::initWithSize(NSImage::alloc(), size);
         // there is no Country column: VoiceOver reads the flag as the country's name
@@ -157,8 +220,14 @@ fn toolbar_icon(cmd: Command) -> Option<Icon> {
     })
 }
 
-/// A command's toolbar image: its SF Symbol, else its D27 PNG.
+/// A command's toolbar image: the icon pack's (D91), else its SF Symbol, else its D27 PNG. A
+/// pack's image is in the application's appearance of now: the toolbar's items get theirs again
+/// when that changes (`Ui::refresh_toolbar_images`).
 pub fn command(cmd: Command, description: &str, mtm: MainThreadMarker) -> Option<Retained<NSImage>> {
+    let pack = toolbar_icon(cmd).filter(|_| pack_has_toolbar());
+    if let Some(i) = pack.and_then(|i| pack_toolbar(i, description, app_is_dark(mtm))) {
+        return Some(i);
+    }
     crate::symbols::command(cmd)
         .and_then(|n| symbol(n, description))
         .or_else(|| toolbar_icon(cmd).map(|i| toolbar(i, app_is_dark(mtm))))

@@ -30,8 +30,9 @@ tools/mac-vm/pull.sh B /tmp/shots-B
 
 `RP_APPEARANCE=dark` (or `light`) before `run.sh` switches the system appearance for the run and
 puts the old one back afterwards. `RP_INI='key=value'` adds lines to the run's `rookparcel.ini`,
-which marks the Setup Guide as seen unless `RP_FRESH=1` asks for a first start. `RP_VM` and `RP_KEY` choose another VM or key for `push.sh`
-and `pull.sh`.
+which marks the Setup Guide as seen unless `RP_FRESH=1` asks for a first start. `RP_ICONS=DIR`
+copies a folder of icon packs (D91) into the run's `icons` folder. Both `push.sh` and `pull.sh` require `RP_VM`. If the key is outside your
+SSH configuration, set `RP_KEY` and pass `-i "$RP_KEY"` to the direct SSH commands too.
 
 ## The lock
 

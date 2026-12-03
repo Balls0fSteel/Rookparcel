@@ -243,6 +243,8 @@ pub fn show(parent: &gtk::ApplicationWindow, options: Options, hooks: Hooks, pag
         alternate_rows: true,
         // GTK follows the desktop's theme (D63); no drop-down of its own
         theme: false,
+        // the Icons drop-down (D91): Built-in and the packs in the default profile's `icons`
+        icon_packs: true,
     });
     if !crate::integration::associations_settable() {
         // a Flatpak: the package's own entry declares the types, autostart still works

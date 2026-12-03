@@ -108,6 +108,10 @@ fn main() -> std::process::ExitCode {
         eprintln!("{p}");
     }
     set_appkit_language(lang::current(), lang::right_to_left());
+    // D91: the icon pack before any icon is drawn; this profile's own choice, which a remote
+    // window takes over as it does the language (`app::open` logs what went wrong)
+    rookparcel_frontend::icon_pack::set_root(&paths::icon_packs_root());
+    rookparcel_frontend::icon_pack::select(prefs.get("ui.icon_pack").unwrap_or_default());
 
     let app = NSApplication::sharedApplication(mtm);
     app.setActivationPolicy(NSApplicationActivationPolicy::Regular);

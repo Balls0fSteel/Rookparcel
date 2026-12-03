@@ -30,6 +30,7 @@ use rookparcel_frontend::detail::{
 use rookparcel_frontend::exclude::Pending;
 use rookparcel_frontend::export::{self, ExportTarget, Exports};
 use rookparcel_frontend::geoip::GeoIp;
+use rookparcel_frontend::icon_pack;
 use rookparcel_frontend::icons::{Icon, network_icon};
 use rookparcel_frontend::import::{self, Begin, Client};
 use rookparcel_frontend::integration::{Integration, MINIMIZED};
@@ -501,6 +502,12 @@ fn startup(app: &gtk::Application) {
     if lang::right_to_left() {
         gtk::Widget::set_default_direction(gtk::TextDirection::Rtl);
     }
+    // the icon pack (D91) before any icon is made: packs live in the default profile's folder,
+    // so one is installed once for every profile; the choice is this profile's (a remote
+    // window's too, as the language is). What went wrong waits for the Logger
+    icon_pack::set_root(&paths::config_dir_of(None));
+    let prefs = Prefs::load(paths::config_dir().join("rookparcel.ini"));
+    icon_pack::select(prefs.get("ui.icon_pack").unwrap_or_default());
     let css = gtk::CssProvider::new();
     css.load_from_string(CSS);
     if let Some(display) = gtk::gdk::Display::default() {
@@ -1175,9 +1182,13 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
         }
         settings::store(&mut prefs, &r.hello.settings);
         prefs.set("dir.download", &r.hello.save_path);
-        match Prefs::load(paths::config_dir().join("rookparcel.ini")).get("ui.language") {
-            Some(code) => prefs.set("ui.language", code),
-            None => prefs.remove("ui.language"),
+        // and so is the icon pack (D91), which `startup` put in use
+        let base = Prefs::load(paths::config_dir().join("rookparcel.ini"));
+        for key in ["ui.language", "ui.icon_pack"] {
+            match base.get(key) {
+                Some(value) => prefs.set(key, value),
+                None => prefs.remove(key),
+            }
         }
     }
     // `--reset-lock` (D69): asked before anything else, then this again, which reads the file
@@ -2866,6 +2877,16 @@ fn update_status() {
             label.set_text(&text);
         }
     }
+    // a pack's state icons are read as the rows and this bar first draw them (D91)
+    with_app(log_icon_notices);
+}
+
+/// The icon pack reader's problems (D91: a pack gone, a file refused) into the Logger. Cheap
+/// when there are none, so it runs after every redraw that may have read a pack's file.
+fn log_icon_notices(a: &mut App) {
+    for n in icon_pack::take_notices() {
+        a.detail.push_log(format!("{} {n}", now_hms()));
+    }
 }
 
 /// A message box over the main window; locked, it waits for the unlock (D69).
@@ -4325,12 +4346,23 @@ fn apply_options(a: &mut App, o: &Options) {
     a.listen.set_configured(settings::listen_port(&o.settings));
     o.store(&mut a.prefs);
     save_prefs(a);
-    if crate::remote::is_remote() && o.gui.language != old.gui.language {
-        // one language for every window: it lives in the local client's settings
+    // one language and one icon pack for every window: they live in the local client's
+    // settings (only what changed is written there, so another window's choice is kept)
+    let shared: Vec<(&str, &str)> = [
+        ("ui.language", &o.gui.language, &old.gui.language),
+        ("ui.icon_pack", &o.gui.icon_pack, &old.gui.icon_pack),
+    ]
+    .into_iter()
+    .filter(|(_, now, before)| now != before)
+    .map(|(key, now, _)| (key, now.trim()))
+    .collect();
+    if crate::remote::is_remote() && !shared.is_empty() {
         let mut base = Prefs::load(paths::config_dir().join("rookparcel.ini"));
-        match o.gui.language.trim() {
-            "" => base.remove("ui.language"),
-            code => base.set("ui.language", code),
+        for (key, value) in shared {
+            match value {
+                "" => base.remove(key),
+                value => base.set(key, value),
+            }
         }
         if let Err(e) = base.save() {
             a.detail.push_log(format!("{} {}", now_hms(), tr!(LogPrefsNotSaved, error = e)));
@@ -4360,6 +4392,14 @@ fn apply_options(a: &mut App, o: &Options) {
     sync_title(a);
     if o.gui.alternate_rows != old.gui.alternate_rows {
         set_alternate_rows(o.gui.alternate_rows);
+    }
+    // another icon pack (D91) at once, no restart: the themed images now, the state icons at
+    // the next refresh, as after a theme change
+    if o.gui.icon_pack != old.gui.icon_pack {
+        if icon_pack::select(&o.gui.icon_pack) {
+            crate::icons::pack_changed();
+        }
+        log_icon_notices(a);
     }
     if o.gui.pex != old.gui.pex {
         for id in a.list.ids() {

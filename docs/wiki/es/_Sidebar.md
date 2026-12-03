@@ -36,6 +36,7 @@
 **Referencia**
 - [Preferencias](Referencia-de-preferencias)
 - [Modo oscuro](Modo-oscuro)
+- [Paquetes de iconos](Paquetes-de-iconos)
 - [Atajos de teclado](Atajos-de-teclado)
 - [Bandeja e inicio](Bandeja-notificaciones-e-inicio)
 - [Bloquear Rookparcel](Bloquear-Rookparcel)

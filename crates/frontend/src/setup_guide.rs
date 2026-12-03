@@ -144,6 +144,7 @@ fn pref_field(key: &str) -> Field {
         updates: true,
         alternate_rows: true,
         theme: true,
+        icon_packs: true,
     };
     *pref_pages::fields(&pref_pages::pages(all))
         .find(|f| f.key == key)
@@ -332,6 +333,7 @@ mod tests {
         updates: true,
         alternate_rows: true,
         theme: true,
+        icon_packs: true,
     };
 
     fn opts() -> Options {

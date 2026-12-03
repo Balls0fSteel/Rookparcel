@@ -44,6 +44,7 @@ More: [Tray, notifications and startup](Tray-notifications-and-startup), [Adding
 |---|---|
 | **Confirm when deleting torrents** | Asks before removing torrents from the list, saying whether their files are deleted too. Off, **Remove** acts at once. |
 | **Theme** (Windows) | The window's colours: **System (light or dark)** follows Windows' *Choose your mode* for apps, **Light** and **Dark** fix them. Windows High Contrast keeps its own colours. Dark needs Windows 10 version 1809 or later; an older Windows says so under the box and stays light ([Dark mode](Dark-mode)). |
+| **Icons** (Windows, GTK, macOS) | **Built-in** is Rookparcel's own icons; each installed icon pack is listed by name. The toolbar, torrent state and list icons change at once; an icon the pack does not have stays the built-in one ([Icon packs](Icon-packs)). *New in 1.2.100.* |
 | **Theme** (Web UI only) | The Web UI page's colours for everyone who opens it: System (light or dark), Light, Dark, Midnight, Slate, Solarized Dark, Solarized Light, High Contrast, Postal Rook, and your own CSS files from the `webui/themes` folder under the settings folder ([Web UI](Web-UI)). |
 | **Theme in this browser** (Web UI only) | A theme for this browser only, kept on this device and used instead of the server's choice. **Server default** follows the server's theme again. |
 | **Alternate list background color** | Shades every other row of the lists. |

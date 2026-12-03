@@ -60,6 +60,7 @@ pub mod fmt;
 pub mod geoip;
 pub mod guard;
 pub mod help;
+pub mod icon_pack;
 pub mod icons;
 pub mod import;
 pub mod integration;

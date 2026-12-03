@@ -246,6 +246,9 @@ pub struct Features {
     /// A light or dark window (`ui.theme`, D64): UI Settings shows the Theme drop-down (the
     /// Win32 client; GTK and macOS follow the desktop).
     pub theme: bool,
+    /// Icon packs (`ui.icon_pack`, D91): UI Settings shows the Icons drop-down (the three
+    /// GUIs; not the Web UI, which has no icons to replace).
+    pub icon_packs: bool,
 }
 
 const KB: i64 = 1024;
@@ -324,6 +327,11 @@ pub const THEME_CHOICES: [(&str, S); 3] =
 
 fn theme_choices(_: &Options) -> Vec<(String, String)> {
     THEME_CHOICES.iter().map(|(k, s)| ((*k).to_owned(), tr_owned(*s))).collect()
+}
+
+/// The Icons drop-down (`ui.icon_pack`, D91): Built-in, then the installed packs by name.
+fn icon_pack_choices(o: &Options) -> Vec<(String, String)> {
+    crate::icon_pack::choices(&o.gui.icon_pack, lang::text(S::IconPackBuiltIn))
 }
 
 const fn field(key: &'static str, label: Option<S>, control: Control) -> Field {
@@ -471,6 +479,18 @@ pub fn pages(features: Features) -> Vec<Page> {
             },
         )
         .help(H::PrefThemeDesktop)));
+    }
+    if features.icon_packs {
+        ui.push(F(field(
+            "ui.icon_pack",
+            Some(S::PrefIconPack),
+            Control::Choice {
+                choices: icon_pack_choices,
+                get: |o| o.gui.icon_pack.clone(),
+                set: |o, v| o.gui.icon_pack = v.trim().to_owned(),
+            },
+        )
+        .help(H::PrefIconPack)));
     }
     if features.alternate_rows {
         ui.push(F(checkbox(
@@ -1615,6 +1635,7 @@ mod tests {
             updates: true,
             alternate_rows: true,
             theme: true,
+            icon_packs: true,
         });
         let mut seen = std::collections::HashSet::new();
         for f in fields(&pages) {
@@ -1650,6 +1671,7 @@ mod tests {
             updates: false,
             alternate_rows: false,
             theme: false,
+            icon_packs: false,
         });
         let desktop = |f: &&Field| f.key.starts_with("assoc.") || f.key == "ui.check_assoc";
         assert_eq!(fields(&packaged).filter(desktop).count(), 5);
@@ -1926,6 +1948,7 @@ mod tests {
             updates: true,
             alternate_rows: true,
             theme: true,
+            icon_packs: true,
         };
         for page in pages(all).iter().chain(&pages(Features { packaged: true, ..all })) {
             for item in &page.items {

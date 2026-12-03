@@ -5,6 +5,7 @@
 //! text field has a hidden row under it for its message. The grid sits in a scroll view whose
 //! width follows the window.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 
 use std::ptr::NonNull;
@@ -252,7 +253,7 @@ impl Builder {
                 let list = choices(o);
                 let texts: Vec<String> = list.iter().map(|(_, t)| t.clone()).collect();
                 let p = ui::popup(&texts, 0, cmd, mtm);
-                Ctl::Choice(p, list.into_iter().map(|(v, _)| v).collect())
+                Ctl::Choice(p, RefCell::new(list.into_iter().map(|(v, _)| v).collect()))
             }
         };
         if let Ctl::Text(t) = &ctl {
