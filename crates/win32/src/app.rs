@@ -299,6 +299,9 @@ const IDC_PAGE: usize = 20;
 const IDC_PIECE_LIST: usize = 30;
 /// The Files tab's Tree View box left of its filter: the folder tree or the plain list (D62).
 const IDC_FILES_TREE: usize = 31;
+/// The View ▾ button at the left of the strip over the Files and Peers tabs: the tab's display
+/// options, which its right-click menu also has.
+const IDC_DETAIL_VIEW: usize = 32;
 /// Tree item parameters from here on are the Feeds branch (`App::feed_tree` index).
 const FEED_PARAM: usize = 1_000_000;
 
@@ -495,6 +498,8 @@ struct App {
     /// The Tree View box left of the filter (D62), and the tree's folder and file icons.
     files_tree: HWND,
     file_icons: crate::add::ShellIcons,
+    /// The View ▾ button over the Files and Peers tabs (`IDC_DETAIL_VIEW`).
+    detail_view: HWND,
 
     show_toolbar: bool,
     show_details: bool,
@@ -1480,6 +1485,17 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
         );
         crate::help::control_tip(hwnd, files_tree_box, tr!(FilesTreeTip));
         crate::theme::check_box(files_tree_box);
+        // and View ▾ at the strip's left end, over the Files and Peers tabs: a visible way to
+        // the options only their right-click menus had
+        let detail_view = child(
+            hwnd,
+            w!("BUTTON"),
+            &detail_view_label(),
+            WS_CHILD | WS_TABSTOP | BS_PUSHBUTTON as u32,
+            0,
+            IDC_DETAIL_VIEW,
+        );
+        crate::help::control_tip(hwnd, detail_view, tr!(DetailViewTip));
         let mut detail = Detail::default();
         detail.set_files_tree(prefs.get_bool(detail::FILES_TREE_KEY, true));
         detail.set_piece_bars(prefs.get_bool(detail::FILES_PIECE_BARS_KEY, false));
@@ -1580,6 +1596,7 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
             files_count,
             files_count_text: String::new(),
             files_tree: files_tree_box,
+            detail_view,
             file_icons,
             split_tree: zeroed(),
             split_details: zeroed(),
@@ -1860,6 +1877,7 @@ unsafe fn apply_dpi(hwnd: HWND, dpi: u32) {
                 a.files_clear,
                 a.files_count,
                 a.files_tree,
+                a.detail_view,
             ];
             list.extend(a.pages);
             (old, old_states, list, a.toolbar, a.pages[Page::Trackers.index()])
@@ -2001,6 +2019,7 @@ unsafe fn layout(hwnd: HWND) {
                     a.files_clear,
                     a.detail.file_filter.is_on(),
                     a.files_tree,
+                    a.detail_view,
                 ),
             )
         }) else {
@@ -2022,9 +2041,11 @@ unsafe fn layout(hwnd: HWND) {
             detail_h,
             dpi,
             notice,
-            (search, search_menu, files_filter, files_count, files_clear, filtering, files_tree),
+            (search, search_menu, files_filter, files_count, files_clear, filtering, files_tree, detail_view),
         ) = a;
         let mut files_bar = false;
+        // the strip over the Files and Peers tabs, repainted whole below
+        let mut strip: Option<RECT> = None;
         let mut rc: RECT = zeroed();
         GetClientRect(hwnd, &mut rc);
         let gap = scale(4, dpi);
@@ -2072,28 +2093,41 @@ unsafe fn layout(hwnd: HWND) {
             MoveWindow(tabs, rc.left, dtop, rc.right - rc.left, h, 1);
             let mut area = RECT { left: rc.left, top: dtop, right: rc.right, bottom };
             send(tabs, TCM_ADJUSTRECT, 0, &mut area as *mut _ as LPARAM);
-            if page == Page::Files {
-                // the filter box at the tab's top right, its count on its left, the list under
-                // them (D50)
-                files_bar = true;
-                let (w, h) = (scale(200, dpi).min((area.right - area.left) / 2), scale(22, dpi));
-                let x = area.right - w;
-                // the × on the box's right while it filters, the box narrower by its width
-                let cx = if filtering { h } else { 0 };
-                SetWindowPos(files_filter, HWND_TOP, x, area.top, w - cx, h, SWP_SHOWWINDOW);
-                if filtering {
-                    SetWindowPos(files_clear, HWND_TOP, x + w - cx, area.top, cx, h, SWP_SHOWWINDOW);
-                } else {
-                    ShowWindow(files_clear, SW_HIDE);
+            if page == Page::Files || page == Page::Peers {
+                // a strip at the tab's top: View ▾ at its left; on Files the filter box at its
+                // right, Tree View and the count on the box's left (D50, D62); the list under it.
+                // The strip's controls are placed without copying their old pixels and the
+                // strip is repainted whole: copied bits left trails of the check box and the
+                // box when a window was dragged narrower or wider.
+                let place = SWP_SHOWWINDOW | SWP_NOCOPYBITS;
+                let h = scale(22, dpi);
+                let vw = (text_width(detail_view, &detail_view_label()) + scale(16, dpi))
+                    .min((area.right - area.left).max(0));
+                SetWindowPos(detail_view, HWND_TOP, area.left, area.top, vw, h, place);
+                let left = area.left + vw + gap;
+                if page == Page::Files {
+                    files_bar = true;
+                    let w = scale(200, dpi).min(((area.right - left) / 2).max(0));
+                    let x = area.right - w;
+                    // the × on the box's right while it filters, the box narrower by its width
+                    let cx = if filtering { h.min(w) } else { 0 };
+                    SetWindowPos(files_filter, HWND_TOP, x, area.top, w - cx, h, place);
+                    if filtering {
+                        SetWindowPos(files_clear, HWND_TOP, x + w - cx, area.top, cx, h, place);
+                    } else {
+                        ShowWindow(files_clear, SW_HIDE);
+                    }
+                    // Tree View on the box's left (D62): its text and the check box before it
+                    let tw = (text_width(files_tree, tr!(FilesTree)) + scale(24, dpi))
+                        .min((x - left - gap).max(0));
+                    let tx = x - gap - tw;
+                    SetWindowPos(files_tree, HWND_TOP, tx, area.top, tw, h, place);
+                    let cw = scale(240, dpi).min((tx - left - gap).max(0));
+                    SetWindowPos(files_count, HWND_TOP, tx - gap - cw, area.top, cw, h, place);
                 }
-                // Tree View on the box's left (D62): its text and the check box before it
-                let tw = (text_width(files_tree, tr!(FilesTree)) + scale(24, dpi))
-                    .min((x - area.left - gap).max(0));
-                let tx = x - gap - tw;
-                SetWindowPos(files_tree, HWND_TOP, tx, area.top, tw, h, SWP_SHOWWINDOW);
-                let cw = scale(240, dpi).min((tx - area.left - gap).max(0));
-                SetWindowPos(files_count, HWND_TOP, tx - gap - cw, area.top, cw, h, SWP_SHOWWINDOW);
-                area.top = (area.top + h + gap / 2).min(area.bottom);
+                let bottom = (area.top + h + gap / 2).min(area.bottom);
+                strip = Some(RECT { left: area.left, top: area.top, right: area.right, bottom });
+                area.top = bottom;
             }
             for p in Page::ALL {
                 let w = pages[p.index()];
@@ -2120,6 +2154,9 @@ unsafe fn layout(hwnd: HWND) {
             ShowWindow(files_count, SW_HIDE);
             ShowWindow(files_tree, SW_HIDE);
         }
+        if strip.is_none() {
+            ShowWindow(detail_view, SW_HIDE);
+        }
         let mut split_tree: RECT = zeroed();
         let mut left = rc.left;
         if show_tree {
@@ -2134,6 +2171,58 @@ unsafe fn layout(hwnd: HWND) {
             a.split_details = split_details;
         });
         InvalidateRect(hwnd, null(), 1);
+        if let Some(r) = strip {
+            // the tab control's body and every control on the strip
+            RedrawWindow(hwnd, &r, null_mut(), RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+        }
+    }
+}
+
+/// The View button's text: View and a ▾, a menu button's mark.
+fn detail_view_label() -> String {
+    format!("{} \u{25be}", tr!(DetailView))
+}
+
+/// The View ▾ button over the Files and Peers tabs: the tab's display options under it, the
+/// same items as in its right-click menu (Tree View and Show Piece Bars; Resolve Countries).
+unsafe fn detail_view_menu(hwnd: HWND) {
+    unsafe {
+        let Some((page, button, tree, bars, countries)) = with_app(|a| {
+            (
+                a.page,
+                a.detail_view,
+                a.detail.files_tree(),
+                a.detail.piece_bars(),
+                a.geoip.as_ref().is_some_and(GeoIp::enabled),
+            )
+        }) else {
+            return;
+        };
+        let menu = match page {
+            Page::Files => {
+                let menu = CreatePopupMenu();
+                append_files_view_items(menu, tree, bars);
+                menu
+            }
+            Page::Peers => build_peers_menu(countries),
+            _ => return,
+        };
+        let mut r: RECT = zeroed();
+        GetWindowRect(button, &mut r);
+        // under the button, from its leading edge
+        let x = if crate::util::rtl(1) != 0 { r.right } else { r.left };
+        let id = popup(hwnd, menu, x, r.bottom);
+        if matches!(id, cmd::FILES_TREE | cmd::FILES_PIECE_BARS | cmd::RESOLVE_COUNTRIES) {
+            on_command(hwnd, id);
+        }
+    }
+}
+
+/// The Files tab's view toggles, in its right-click menu and under View ▾.
+unsafe fn append_files_view_items(menu: HMENU, tree: bool, bars: bool) {
+    unsafe {
+        append_flags(menu, checked(tree), cmd::FILES_TREE, tr!(MenuFilesTree));
+        append_flags(menu, checked(bars), cmd::FILES_PIECE_BARS, tr!(MenuFilesPieceBars));
     }
 }
 
@@ -4101,6 +4190,12 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                 }
                 0
             }
+            WM_COMMAND if crate::util::loword(wparam) as usize == IDC_DETAIL_VIEW => {
+                if crate::util::hiword(wparam) as u32 == BN_CLICKED {
+                    detail_view_menu(hwnd);
+                }
+                0
+            }
             WM_COMMAND if crate::util::loword(wparam) as usize == IDC_FILES_FILTER => {
                 if crate::util::hiword(wparam) as u32 == EN_CHANGE {
                     on_files_filter();
@@ -5133,8 +5228,7 @@ unsafe fn files_menu(hwnd: HWND, files_lv: HWND, p: POINT) {
         let menu = CreatePopupMenu();
         if rows.is_empty() {
             // nothing to act on: only the view's toggles
-            append_flags(menu, checked(tree), cmd::FILES_TREE, tr!(MenuFilesTree));
-            append_flags(menu, checked(bars), cmd::FILES_PIECE_BARS, tr!(MenuFilesPieceBars));
+            append_files_view_items(menu, tree, bars);
             let id = popup(hwnd, menu, p.x, p.y);
             if id == cmd::FILES_TREE || id == cmd::FILES_PIECE_BARS {
                 on_command(hwnd, id);
@@ -5163,8 +5257,7 @@ unsafe fn files_menu(hwnd: HWND, files_lv: HWND, p: POINT) {
             append_flags(menu, grayed(!relocatable), cmd::FILE_RELOCATE, tr!(MenuRelocate));
         }
         separator(menu);
-        append_flags(menu, checked(tree), cmd::FILES_TREE, tr!(MenuFilesTree));
-        append_flags(menu, checked(bars), cmd::FILES_PIECE_BARS, tr!(MenuFilesPieceBars));
+        append_files_view_items(menu, tree, bars);
         let id = popup(hwnd, menu, p.x, p.y);
         let prio = match id {
             cmd::FILE_OPEN | cmd::FILE_OPEN_FOLDER => {
@@ -6262,6 +6355,7 @@ fn theme_controls(a: &App) {
         theme_control(a.search, Kind::Cfd);
         theme_control(a.files_filter, Kind::Cfd);
         theme_control(a.files_clear, Kind::Explorer);
+        theme_control(a.detail_view, Kind::Explorer);
         crate::theme::check_box(a.files_tree);
         crate::theme::status_bar(a.status);
         crate::theme::tab_control(a.tabs);

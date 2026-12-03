@@ -1522,6 +1522,17 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   at 60 % of the width, so a label over about 215 px ends in "..." there (pseudo-locale's
   address label does; English fits).
 
+## Discoverability (2026-12-03, 1.2.103)
+
+- **Built (Win32):** View ▾ at the left of a strip over the Files and Peers tabs: Tree View and
+  Show Piece Bars, or Resolve Countries. The strip is repainted whole on each layout (trails when
+  the window was dragged narrower). The owner's own drag is the check for that fix.
+- **Open:** the same button in GTK (beside the Files tab's Tree toggle), the Mac app and the Web
+  UI; the Peers tab there has no strip yet. Still reachable only by right-click everywhere: which
+  columns the torrent list shows (issue #4), New Tag / Delete Tag on the sidebar. Ideas from the
+  review: Options > Columns ▸ (Mac: View), a columns button in the list header's corner, header
+  tooltips ("right-click to choose columns"), a `+` on the sidebar's Tags heading.
+
 ## uTP and seeding (D85, D86, issue #8; 2026-12-01, 1.2.90-1.2.91)
 
 - **Built (D85):** 4 MiB UDP buffers, a 4 MiB uTP window, the selective ACK capped at 252 bytes.
