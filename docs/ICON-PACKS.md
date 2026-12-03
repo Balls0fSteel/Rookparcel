@@ -2,7 +2,8 @@
 
 The owner's wish (PLAN item H, D56): included and third-party icon sets, with no extra resource
 use for anyone who does not use one. The owner approved this design as proposed
-(D91); slices 1-5 are built (1.2.100). The µTorrent converter waits for a sample skin.
+(D91); slices 1-5 are built (1.2.100). The µTorrent converter is not written: no sample skin
+could be found, and today's `.btskin` files also carry colours (see "µTorrent skins").
 
 ## What there is today
 
@@ -22,8 +23,8 @@ themed images when the theme turns dark or light (`follow_theme`), so both alrea
 where a pack switch would hook in. The Mac caches its images forever (`images.rs` `CACHE`).
 
 µTorrent 2.2.1 read `toolbar.bmp` and `tstatus.bmp` (horizontal strips) from its settings
-folder, and people shared such skins. Their exact tile order and sizes are not confirmed: its exe
-is UPX-packed, and the owner's copy of a skin would settle it.
+folder, and people shared such skins. Their tiles are documented in µTorrent's own manual (see
+"µTorrent skins" below); no loose-BMP skin could be found online any more (2026-12-03).
 
 ## Proposal
 
@@ -101,9 +102,36 @@ palette PNGs. Before it reads anything from disk:
 
 Not read by the programs: a BMP decoder, a tile-order table and key-colour handling would add
 code and attack surface for files that come in one size, without dark variants, and cover only
-the toolbar and some states. Instead, a small converter (`tools/utorrent-skin/`, Python) turns
-`toolbar.bmp` and `tstatus.bmp` into a pack folder. It needs a real skin to confirm the tile
-order first.
+the toolbar and some states. Instead, a small converter (`tools/utorrent-skin/`, Python) would
+turn a skin into a pack folder.
+
+**What survives (looked up 2026-12-03).** The skins still shared are µTorrent 2.2+ `.btskin`
+files (DeviantArt, the µTorrent forums; most downloads need a sign-in or are gone). A `.btskin`
+is a renamed ZIP. The µTorrent forum's 3.0 thread
+([page 31](https://forum.utorrent.com/topic/70656-%C2%B5torrent-30-32-bit-stable-release/page/31/))
+lists what one may hold:
+
+- `toolbar.bmp`, `tstatus.bmp`, `tabs.bmp`: strips of 24 px and 16 px tiles, no gaps, magenta
+  (`#FF00FF`) for transparency in 24-bit files; a 32-bit file may carry alpha.
+- `main.ico`, `maindoc.ico`, `tray.ico`: the window, `.torrent` file and tray icons.
+- `btskin`: a text file of about 150 `key:RRGGBB` colours. This is what makes `.btskin` skins
+  "change more": progress bars and their text per state (`download_progress`,
+  `seed_progress` …), the speed and network statistics graphs, the pieces bar, the
+  scheduler grid, and the lists, sidebar, toolbar and menu backgrounds and text
+  (`list_background`, `list_text`, `sidebar_background`, `toolbar_background` …).
+
+The manual ([Settings Directory](https://documentation.help/uTorrent/AppendixB_01.html)) gives
+the tile order, which maps onto our IDs:
+
+| µTorrent file | Tiles in order | Our pack files |
+|---|---|---|
+| `toolbar.bmp`, 12 × 24 px | Add Torrent, Add URL, Create, Remove, Start, Pause, Stop, Up, Down, Search, Add RSS Feed, Preferences | `toolbar/24/`: `add-torrent`, `add-url`, `create-torrent`, `remove`, `start`, `pause`, `stop`, `queue-up`, `queue-down`, (none: search), `rss`, `preferences` |
+| `tstatus.bmp`, 19 × 16 px | Downloading, Seeding, Stopped, Paused, Downloading (tracker error), Seeding (tracker error), Error, Stopped and finished, Queued download, Queued seed, Active, All, Inactive, RSS × 3 (animation), RSS invalid, RSS item new, RSS item downloaded | `states/16/`: `downloading` (and `force-`), `seeding` (and `force-`), `stopped-incomplete`, `paused-incomplete` and `paused-complete`, (none: tracker errors are a column of their own here), `error`, `stopped-complete`, `queued-download`, `queued-seed`; `ui/16/`: `active`, `all-torrents`, `inactive`, `rss` (the first frame), `feed-disabled`; the RSS items have no icon here |
+| `tabs.bmp`, 14 × 16 px | General, Trackers, Peers, Pieces, Files, Speed, Logger, then the same seven inactive | `ui/16/`: `general`, `trackers`, `peers`, `pieces`, `files`, `speed`, `logger` (the inactive half is not used) |
+
+The `.ico` files are app icons, which packs do not replace. The colours have no counterpart yet:
+the GUIs' colours come from the system and the theme (D63), and packs hold icons only. Taking
+them over would be a colour theme, a feature of its own.
 
 ## Work, in slices
 
