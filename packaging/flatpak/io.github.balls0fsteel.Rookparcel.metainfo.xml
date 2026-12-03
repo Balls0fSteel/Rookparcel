@@ -95,6 +95,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.2.102" date="2026-12-03" type="stable">
+      <description>
+        <p>Icon packs for the toolbar, the torrent states and the lists; new toolbar icons; the Files tab's columns can be moved by drag; uTP peers are marked in the Peers tab; the DHT finds a usable port when it is switched on later.</p>
+      </description>
+    </release>
     <release version="1.2.96" date="2026-12-02" type="stable">
       <description>
         <p>Peer countries, checks that continue where they stopped, piece bars in the Files tab, much faster uTP and every finished torrent seeding by default; a new uTP connection holds less memory until its peer has sent real data.</p>
