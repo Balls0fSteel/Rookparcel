@@ -4,6 +4,11 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-03_232620_1796336780: 1.2.104, Tree View only under View ▾ (Win32)
+
+- **The owner asked** to move the Files tab's Tree View check box into View ▾ ("just keep filter. more space"). It was already the menu's first item, so the box (`IDC_FILES_TREE`, D62's since 1.2.21) is gone from the Windows window: the strip is View ▾, the count and the filter. GTK, the Mac and the Web UI keep their Tree view buttons until they get View ▾ too (BACKLOG "Discoverability").
+- **Checked:** the folder tree's Win32 test now switches through `cmd::FILES_TREE` and reads the model; Win32 tests 192; clippy; the strip on the hidden desktop, wide and narrow.
+
 ## 2026-12-03_231915_1796336355: 1.2.103, a View button over the Files and Peers tabs; the Files strip no longer smears (Win32)
 
 - **The owner asked** how users are meant to find options that only a right-click reaches ("usability wise I don't feel like we are on top of our game"). Issue #4 had asked for a column menu and columns that already existed. Gemini (neon-high) was asked for a second opinion. Its top three were a View menu, a column button on the list header and buttons in the Files tab's filter strip. The owner picked a button at the left end of that strip, with the strip added to the Peers tab too.
