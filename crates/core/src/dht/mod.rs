@@ -47,11 +47,16 @@ pub struct Outgoing {
     pub data: Vec<u8>,
 }
 
-/// The `v` key of our messages: client id and version (BEP 5 / BEP 20 style).
+/// The `v` key of our messages (BEP 5): the two-letter client code and two version bytes, both
+/// taken from [`PEER_ID_PREFIX`](crate::PEER_ID_PREFIX) so the DHT and the peer wire name the
+/// same client. libtorrent sends `major, minor << 4 | tiny` of its version, which cannot hold
+/// ours (D37: the patch number runs past 15), so the bytes are the peer ID's counter instead,
+/// big-endian (`-RP1015-` is `RP` 0x03 0xF7).
 fn version_bytes() -> [u8; 4] {
-    let mut v = crate::VERSION.split('.').map(|p| p.parse::<u8>().unwrap_or(0));
-    let (major, minor, tiny) = (v.next().unwrap_or(0), v.next().unwrap_or(0), v.next().unwrap_or(0));
-    [b'P', b'A', major, (minor.min(15) << 4) | tiny.min(15)]
+    let p = crate::PEER_ID_PREFIX.as_bytes();
+    let counter: u16 = crate::PEER_ID_PREFIX[3..7].parse().unwrap_or(0);
+    let [hi, lo] = counter.to_be_bytes();
+    [p[1], p[2], hi, lo]
 }
 
 /// The send side shared by the nodes: the upload quota and the outbox.
@@ -433,8 +438,12 @@ mod tests {
 
     #[test]
     fn version_key() {
+        // the peer ID's client code and counter, not the app version (which outgrows a nibble)
         let v = version_bytes();
-        assert_eq!(&v[..2], b"PA");
+        let p = crate::PEER_ID_PREFIX;
+        assert_eq!(&v[..2], &p.as_bytes()[1..3]);
+        assert_eq!(u16::from_be_bytes([v[2], v[3]]), p[3..7].parse::<u16>().unwrap());
+        assert_ne!(&v[..2], b"PA", "the former name's code");
     }
 
     #[test]
