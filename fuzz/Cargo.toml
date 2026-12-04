@@ -214,3 +214,38 @@ path = "fuzz_targets/png.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "hash_picker"
+path = "fuzz_targets/hash_picker.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ip_filter_list"
+path = "fuzz_targets/ip_filter_list.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "patterns"
+path = "fuzz_targets/patterns.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "tags"
+path = "fuzz_targets/tags.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "import"
+path = "fuzz_targets/import.rs"
+test = false
+doc = false
+bench = false

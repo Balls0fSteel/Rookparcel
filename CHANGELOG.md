@@ -4,6 +4,22 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-04_123112_1796383872: 1.2.119, five new fuzz targets; v2 and hybrid check-continue test
+
+- **Fuzz:** `ip_filter_list` (the fetched list's parser, gzip included), `patterns` (the `*`/`?`
+  matcher against a plain reference, `exclude::to_stored` and `mask`), `tags` (normalising,
+  lists, `cmp` a total order), `import` (qBittorrent and µTorrent records read from a scratch
+  folder, then `prepare`) and `hash_picker` (merkle tree and picker: no reply may put a wrong
+  node in the tree). In CI's matrix; each ran 60 s locally without a crash. `import` skips a
+  µTorrent record with a path separator, so the input cannot make it read `/dev/zero`.
+- **Found by `hash_picker`, not reachable today:** `verify_block_hashes` (no engine caller)
+  leads to block-hash requests whose proof `validate_hash_request` rejects when it reaches the
+  root. In BACKLOG; to fix when it is wired up.
+- **D83:** `a_stopped_check_continues_for_v2_and_hybrid_torrents` (through `PieceHasher`'s SHA-256
+  path and file padding). `core::fuzzing` re-exports the hash picker's types.
+- Merged from a helper's worktree and reviewed. Core disk tests, clippy (the fuzz crate too),
+  a 30 s `import` run after the separator rule; `fuzz/Cargo.lock` follows the version again.
+
 ## 2026-12-04_121820_1796383100: 1.2.118, engine and nox fixes: listen port, v2 paths, keep ping low, search pool, excluded files kept
 
 - **Listen port:** with port 0, a kept listener that gains its UDP socket and is refused it now

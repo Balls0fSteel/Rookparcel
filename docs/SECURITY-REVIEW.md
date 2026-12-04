@@ -291,7 +291,10 @@ only show a lower round trip, with the same effect as a zero delay.
   / `get_hashes` and `merkle_validate_and_insert_proofs` on a small tree built from the input,
   honest replies must verify, altered ones must not); `import.rs`'s `qbittorrent_goal` /
   `qbittorrent_flags` are private behind a file-based entry. The new runs are one short local
-  run each.
+  run each. **Closed in 1.2.119:** a `hash_picker` target (no node the tree holds may differ
+  from the true tree; an honest reply to a picked request must be valid) and an `import` target
+  through the file-based entry (qBittorrent and µTorrent records in a scratch folder). It found
+  one fault, not reachable today: see BACKLOG "Security and TLS".
 
 ## Release 1.2.77 (since v1.2.76)
 
