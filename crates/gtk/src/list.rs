@@ -207,6 +207,7 @@ impl List {
                 view.sort_by_column(Some(col), order);
             }
         }
+        header_tip(&view, &rookparcel_frontend::lang::plain(rookparcel_frontend::tr!(HeaderTip)));
         List { view, model, selection, columns, bound, render }
     }
 
@@ -264,6 +265,19 @@ impl List {
         let col = sorter.primary_sort_column()?;
         let &(column, _) = self.columns.iter().find(|(_, c)| *c == col)?;
         Some((column, sorter.primary_sort_order() == gtk::SortType::Descending))
+    }
+}
+
+/// The column headers say what a click and a right-click on them do: the tooltip of the column
+/// view's header row (a column has none of its own), which GTK shows over every title.
+fn header_tip(view: &gtk::ColumnView, text: &str) {
+    let mut child = view.first_child();
+    while let Some(w) = child {
+        if w.css_name() == "header" {
+            w.set_tooltip_text(Some(text));
+            return;
+        }
+        child = w.next_sibling();
     }
 }
 

@@ -930,6 +930,7 @@ MenuFilesPieceBars=Hiện &thanh mảnh
 ColPieceBar=Mảnh
 DetailView=Xem
 DetailViewTip=Tùy chọn hiển thị cho thẻ này
+HeaderTip=Nhấp để sắp xếp, nhấp chuột phải để chọn cột
 MenuImportQbt=Nhập từ &qBittorrent...
 MenuImportUt=Nhập từ &µTorrent...
 ImportPickFolder=Chọn thư mục của {client}

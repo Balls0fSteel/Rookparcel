@@ -1522,7 +1522,7 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   at 60 % of the width, so a label over about 215 px ends in "..." there (pseudo-locale's
   address label does; English fits).
 
-## Discoverability (2026-12-03, 1.2.103-1.2.108)
+## Discoverability (2026-12-03, 1.2.103-1.2.109)
 
 - **Built:** View ▾ at the left of a strip over the Files and Peers tabs: Tree View and Show Piece
   Bars, or Resolve Countries, the same items as the tabs' right-click menus. Win32 in 1.2.103
@@ -1542,9 +1542,19 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   it is on one. Mac checked in Hebrew (right to left, light and dark) and at the narrowest
   sidebar: the buttons sit at the trailing end, long tags truncate before the "−". GTK, Win32
   and Mac clippy clean on 1.100.1, the newest stable.
-- **Open:** header tooltips ("right-click to choose columns") and a columns button in the
-  header's corner were not done. Not checked: the Win32 tooltip showing under a real pointer
-  (the test checks its tool and text); the Mac narrow sidebar in dark or right to left.
+- **Built (1.2.109):** the torrent list's column headers say "Click to sort, right-click to
+  choose columns" (`HeaderTip`, 34 languages): Win32 a tooltip on the header window, GTK on
+  the column view's header row, the Mac each column's `headerToolTip`, the Web UI each header's
+  `title` after the column's name. Win32's tree tooltip is switched off (`TTM_ACTIVATE`) while
+  the pointer is on a row button: popped only, it came back on its timer beside "Delete Tag".
+  Seen under a real pointer: Win32 (Windows 11 VM), GTK (Xvfb), Mac (VM, English and Hebrew,
+  light and dark); the Mac narrow sidebar also in dark and in Hebrew.
+- **Not built: a columns button in the header's corner.** Options/View > Columns and the
+  headers' tooltip cover it, and it cannot be the same everywhere: GTK4 column headers hold no
+  widgets, macOS shows no corner view beside overlay scrollers, and the Win32 header has no
+  corner (the scroll bar runs beside it).
+- **Open:** not checked: Win32 tooltips in dark mode or above 100 %; the Web UI's header title
+  is only read from the page (a browser draws `title` itself).
 
 ## uTP and seeding (D85, D86, issue #8; 2026-12-01, 1.2.90-1.2.91)
 

@@ -357,7 +357,8 @@
       h.className = "hc" + (c.align === "right" ? " r" : "");
       h.dataset.col = id;
       h.textContent = c.title;
-      h.title = c.title;
+      // the whole title (a narrow column clips it), and what a click and a right-click do
+      h.title = c.title + "\n" + T("HeaderTip");
       if (sort && sort[0] === id) h.classList.add("sort", sort[1] ? "desc" : "asc");
       const rs = document.createElement("div");
       rs.className = "rs";

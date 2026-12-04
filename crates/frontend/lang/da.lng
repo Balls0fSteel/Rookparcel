@@ -930,6 +930,7 @@ MenuFilesPieceBars=Vis &stykbjælker
 ColPieceBar=Stykker
 DetailView=Vis
 DetailViewTip=Visningsindstillinger for denne fane
+HeaderTip=Klik for at sortere, højreklik for at vælge kolonner
 MenuImportQbt=Importér fra &qBittorrent...
 MenuImportUt=Importér fra &µTorrent...
 ImportPickFolder=Vælg mappen {client}

@@ -930,6 +930,7 @@ MenuFilesPieceBars=แสดงแถบชิ้นส่วน(&P)
 ColPieceBar=ชิ้นส่วน
 DetailView=มุมมอง
 DetailViewTip=ตัวเลือกการแสดงผลของแท็บนี้
+HeaderTip=คลิกเพื่อเรียงลำดับ คลิกขวาเพื่อเลือกคอลัมน์
 MenuImportQbt=นำเข้าจาก qBittorrent(&Q)...
 MenuImportUt=นำเข้าจาก µTorrent(&U)...
 ImportPickFolder=เลือกโฟลเดอร์ของ {client}

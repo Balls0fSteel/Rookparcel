@@ -112,6 +112,12 @@ pub fn build(
     let sort = sort.and_then(|(col, desc)| cols.iter().position(|&c| c == col).map(|i| (i, !desc)));
     let (scroll, view, source) = table::table(TableKind("torrents"), specs, hooks, sort, mtm);
     view.setUsesAlternatingRowBackgroundColors(alternate_rows);
+    // the headers say what a click and a right-click on them do (hidden columns too: they keep
+    // their tooltip for when they show)
+    let tip = objc2_foundation::NSString::from_str(&crate::ui::text(rookparcel_frontend::tr!(HeaderTip)));
+    for column in view.tableColumns().iter() {
+        column.setHeaderToolTip(Some(&tip));
+    }
     (scroll, view, source)
 }
 

@@ -930,6 +930,7 @@ MenuFilesPieceBars=&Darabsávok megjelenítése
 ColPieceBar=Darabok
 DetailView=Nézet
 DetailViewTip=A lap megjelenítési beállításai
+HeaderTip=Kattintás: rendezés, jobb kattintás: oszlopok kiválasztása
 MenuImportQbt=Importálás a &qBittorrentből...
 MenuImportUt=Importálás a &µTorrentből...
 ImportPickFolder=Válassza ki a(z) {client} mappáját

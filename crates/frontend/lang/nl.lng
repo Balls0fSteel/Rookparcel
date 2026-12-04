@@ -930,6 +930,7 @@ MenuFilesPieceBars=&Stukbalken tonen
 ColPieceBar=Stukken
 DetailView=Beeld
 DetailViewTip=Weergaveopties voor dit tabblad
+HeaderTip=Klik om te sorteren, rechtsklik om kolommen te kiezen
 MenuImportQbt=Importeren uit &qBittorrent...
 MenuImportUt=Importeren uit &µTorrent...
 ImportPickFolder=Selecteer de map van {client}

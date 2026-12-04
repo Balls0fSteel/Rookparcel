@@ -930,6 +930,7 @@ MenuFilesPieceBars=نمایش &نوار قطعه‌ها
 ColPieceBar=قطعه‌ها
 DetailView=نمایش
 DetailViewTip=گزینه‌های نمایش این زبانه
+HeaderTip=برای مرتب‌سازی کلیک کنید، برای انتخاب ستون‌ها راست‌کلیک کنید
 MenuImportQbt=درون‌ریزی از &qBittorrent...
 MenuImportUt=درون‌ریزی از &µTorrent...
 ImportPickFolder=پوشهٔ {client} را انتخاب کنید

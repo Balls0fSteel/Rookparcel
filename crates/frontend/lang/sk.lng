@@ -930,6 +930,7 @@ MenuFilesPieceBars=Zobraziť &pruhy častí
 ColPieceBar=Časti
 DetailView=Zobraziť
 DetailViewTip=Možnosti zobrazenia tejto karty
+HeaderTip=Kliknutím zoradíte, pravým tlačidlom vyberiete stĺpce
 MenuImportQbt=Importovať z &qBittorrent...
 MenuImportUt=Importovať z &µTorrent...
 ImportPickFolder=Vyberte priečinok {client}

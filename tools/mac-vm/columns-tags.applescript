@@ -8,6 +8,8 @@
 -- the "+" at the Tags heading's end, the selected tag's "−" (a tag row's cell ends before the
 -- heading's), the heading's row, the first tag's row below No Tag, and the
 -- sidebar's Torrents row. Without it, only the menus and a picture of the window.
+-- RP_HOVER="X Y [X Y ...]": after the columns, the pointer rests on each point (window points:
+-- column headers) for 3 s and a picture keeps its tooltip (`e1-hover-N`).
 -- RP_TAGNAME: the tag to make (default Films). RP_NARROW="X1 Y X2": first drags the sidebar's
 -- divider from (X1, Y) to (X2, Y), window points (its narrowest: any X2 left of its minimum).
 set shots to system attribute "RP_SHOTS"
@@ -72,6 +74,18 @@ set out to out & "after Size on: " & marks(p, m) & linefeed
 shot(shots, "e-view-columns-size-on")
 tell application "System Events" to key code 53
 delay 1
+set hover to words of (system attribute "RP_HOVER")
+set n to 0
+repeat with i from 1 to (count of hover) - 1 by 2
+	set n to n + 1
+	set {hx, hy} to {(item i of hover) as integer, (item (i + 1) of hover) as integer}
+	-- away first (the list's empty area), so the tooltip comes fresh
+	do shell script quoted form of mouse & " move " & (wx + hx) & " " & (wy + 600)
+	delay 1
+	do shell script quoted form of mouse & " move " & (wx + hx) & " " & (wy + hy)
+	delay 3
+	shot(shots, "e1-hover-" & n)
+end repeat
 
 set tagName to system attribute "RP_TAGNAME"
 if tagName is "" then set tagName to "Films"

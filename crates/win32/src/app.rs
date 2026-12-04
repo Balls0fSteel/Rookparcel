@@ -1229,11 +1229,14 @@ thread_local! {
     static COLUMNS_MENU: std::cell::Cell<HMENU> = const { std::cell::Cell::new(null_mut()) };
     /// File > Profiles' submenu and the profiles it lists, by [`cmd::PROFILE_BASE`] offset.
     static PROFILES: RefCell<(HMENU, Vec<Option<String>>)> = const { RefCell::new((null_mut(), Vec::new())) };
-    /// The category list's row buttons' tooltip, and the button it is on now (its row and
-    /// which), moved by [`tree_proc`] as the pointer goes.
-    static TREE_TIP: std::cell::Cell<(HWND, Option<(HTREEITEM, TreeButton)>)> =
-        const { std::cell::Cell::new((null_mut(), None)) };
+    /// The category list's row buttons' tooltip, and the button it is on now, moved by
+    /// [`tree_proc`].
+    static TREE_TIP: std::cell::Cell<(HWND, Option<TreeTipAt>)> = const { std::cell::Cell::new((null_mut(), None)) };
 }
+
+/// The button the category list's tooltip is on: its row, which, and where (a row moved under a
+/// still pointer, by the keyboard, changes only that).
+type TreeTipAt = (HTREEITEM, TreeButton, [i32; 4]);
 
 /// Fills File > Profiles (D42): the default profile and the named ones in the application
 /// root (this one checked and greyed), then New Profile, Create Shortcut and Open Profile
@@ -1457,6 +1460,8 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
         // the state icon goes in the Name column wherever it is
         send(lv, LVM_SETEXTENDEDLISTVIEWSTYLE, LVS_EX_SUBITEMIMAGES as usize, LVS_EX_SUBITEMIMAGES as isize);
         crate::theme::list(lv);
+        // the headers say what a click and a right-click on them do
+        crate::help::control_tip(hwnd, send(lv, LVM_GETHEADER, 0, 0) as HWND, tr!(HeaderTip));
         let tabs = child(hwnd, WC_TABCONTROLW, "", WS_CHILD | WS_CLIPSIBLINGS | WS_TABSTOP, 0, IDC_TABS);
         let mut pages = [null_mut(); 7];
         for page in Page::ALL {
@@ -8776,18 +8781,22 @@ unsafe fn tree_button_at(tree: HWND, pt: POINT) -> Option<(HTREEITEM, TreeButton
     }
 }
 
-/// Puts the row buttons' tooltip on the button under `pt`, or on nothing, when that changed;
-/// over a button, the tree's own tooltip (a clipped row's whole text) goes.
+/// Puts the row buttons' tooltip on the button under `pt`, or on nothing, when that changed.
+/// While it is on a button, the tree's own tooltip (a clipped row's whole text) is off: popped
+/// only, it came back on its own timer, the pointer still on the same row.
 unsafe fn place_tree_tip(tree: HWND, pt: POINT) {
     unsafe {
         let at = tree_button_at(tree, pt);
         let (tip, was) = TREE_TIP.with(|t| t.get());
-        let now = at.map(|(item, button, _)| (item, button));
-        if at.is_some() {
-            send(send(tree, TVM_GETTOOLTIPS, 0, 0) as HWND, TTM_POP, 0, 0);
-        }
+        let now = at.map(|(item, button, r)| (item, button, [r.left, r.top, r.right, r.bottom]));
         if now == was {
             return;
+        }
+        if now.is_some() != was.is_some() {
+            let own = send(tree, TVM_GETTOOLTIPS, 0, 0) as HWND;
+            if !own.is_null() {
+                send(own, TTM_ACTIVATE, now.is_none() as WPARAM, 0);
+            }
         }
         TREE_TIP.with(|t| t.set((tip, now)));
         let text = at.map(|(_, button, r)| (r, button.tip()));
@@ -10634,6 +10643,41 @@ mod tests {
             let posted = PeekMessageW(&mut msg, hwnd, WM_COMMAND, WM_COMMAND, PM_REMOVE) != 0;
             let posted_cmd = msg.wParam as u16;
             let caret = send(tree, TVM_GETNEXTITEM, TVGN_CARET as usize, 0) as HTREEITEM;
+            // the list's headers have their tooltip: a tool on the header window, in one of
+            // this thread's tooltip windows
+            let header = send(with_app(|a| a.lv).unwrap(), LVM_GETHEADER, 0, 0) as HWND;
+            let header_tip = {
+                use windows_sys::Win32::UI::Controls::{TTF_IDISHWND, TTM_GETTOOLINFOW, TTTOOLINFOW};
+                use windows_sys::Win32::UI::WindowsAndMessaging::{EnumThreadWindows, GetClassNameW};
+                let mut tips: Vec<HWND> = Vec::new();
+                unsafe extern "system" fn each(h: HWND, out: LPARAM) -> i32 {
+                    let mut class = [0u16; 32];
+                    let n = unsafe { GetClassNameW(h, class.as_mut_ptr(), 32) };
+                    if String::from_utf16_lossy(&class[..n as usize]).eq_ignore_ascii_case("tooltips_class32")
+                    {
+                        unsafe { (*(out as *mut Vec<HWND>)).push(h) };
+                    }
+                    1
+                }
+                EnumThreadWindows(
+                    windows_sys::Win32::System::Threading::GetCurrentThreadId(),
+                    Some(each),
+                    &mut tips as *mut Vec<HWND> as LPARAM,
+                );
+                tips.iter().find_map(|&t| {
+                    let mut text = [0u16; 128];
+                    let mut ti: TTTOOLINFOW = zeroed();
+                    ti.cbSize = size_of::<TTTOOLINFOW>() as u32;
+                    ti.uFlags = TTF_IDISHWND;
+                    ti.hwnd = hwnd;
+                    ti.uId = header as usize;
+                    ti.lpszText = text.as_mut_ptr();
+                    (SendMessageW(t, TTM_GETTOOLINFOW, 0, &mut ti as *mut _ as LPARAM) != 0).then(|| {
+                        let n = text.iter().position(|&c| c == 0).unwrap_or(0);
+                        String::from_utf16_lossy(&text[..n])
+                    })
+                })
+            };
             drop(window);
 
             assert_eq!(title, tr!(MenuColumns));
@@ -10658,6 +10702,7 @@ mod tests {
             assert!(r.is_some(), "the button has a place");
             assert!(posted && posted_cmd == cmd::TREE_TAG_NEW, "New Tag posted");
             assert_eq!(caret, no_tag, "the click selected nothing");
+            assert_eq!(header_tip.as_deref(), Some(tr!(HeaderTip)), "the headers' tooltip");
         }
     }
 

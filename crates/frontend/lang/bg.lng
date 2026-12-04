@@ -930,6 +930,7 @@ MenuFilesPieceBars=Показване на &ленти с части
 ColPieceBar=Части
 DetailView=Изглед
 DetailViewTip=Настройки на изгледа за този раздел
+HeaderTip=Щракнете за сортиране, десен бутон за избор на колони
 MenuImportQbt=Импортиране от &qBittorrent...
 MenuImportUt=Импортиране от &µTorrent...
 ImportPickFolder=Изберете папката на {client}

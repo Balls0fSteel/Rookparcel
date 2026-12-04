@@ -930,6 +930,7 @@ MenuFilesPieceBars=Prikaži &trake dijelova
 ColPieceBar=Dijelovi
 DetailView=Prikaz
 DetailViewTip=Mogućnosti prikaza ove kartice
+HeaderTip=Kliknite za sortiranje, desni klik za odabir stupaca
 MenuImportQbt=Uvezi iz &qBittorrenta...
 MenuImportUt=Uvezi iz &µTorrenta...
 ImportPickFolder=Odaberite mapu programa {client}

@@ -930,6 +930,7 @@ MenuFilesPieceBars=顯示區塊條(&P)
 ColPieceBar=區塊
 DetailView=檢視
 DetailViewTip=此分頁的顯示選項
+HeaderTip=按一下以排序，按右鍵選擇欄
 MenuImportQbt=從 qBittorrent 匯入(&Q)...
 MenuImportUt=從 µTorrent 匯入(&U)...
 ImportPickFolder=選取 {client} 資料夾

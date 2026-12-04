@@ -82,7 +82,7 @@ Double-click a finished torrent to open its folder in Explorer. Double-click a t
 
 ### Columns
 
-Right-click the column headers, or choose **Options > Columns** (in the macOS app **View > Columns**), to show or hide columns. **Name** is always shown. *Options > Columns is new in 1.2.107.* Drag a header to move the column; drag its edge to change the width.
+Right-click the column headers, or choose **Options > Columns** (in the macOS app **View > Columns**), to show or hide columns. **Name** is always shown. *Options > Columns is new in 1.2.107.* Hovering a header shows a tip saying so (*new in 1.2.109*). Drag a header to move the column; drag its edge to change the width.
 
 | Column | Shows | Shown at first |
 |---|---|---|

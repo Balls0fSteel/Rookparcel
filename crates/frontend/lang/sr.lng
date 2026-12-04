@@ -930,6 +930,7 @@ MenuFilesPieceBars=Прикажи &траке делова
 ColPieceBar=Делови
 DetailView=Приказ
 DetailViewTip=Опције приказа ове картице
+HeaderTip=Кликните за сортирање, десни клик за избор колона
 MenuImportQbt=Увези из &qBittorrent...
 MenuImportUt=Увези из &µTorrent...
 ImportPickFolder=Изаберите фасциклу програма {client}

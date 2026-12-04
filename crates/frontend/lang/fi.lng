@@ -930,6 +930,7 @@ MenuFilesPieceBars=Näytä &osapalkit
 ColPieceBar=Osat
 DetailView=Näytä
 DetailViewTip=Tämän välilehden näyttöasetukset
+HeaderTip=Lajittele napsauttamalla, valitse sarakkeet hiiren oikealla painikkeella
 MenuImportQbt=Tuo ohjelmasta &qBittorrent...
 MenuImportUt=Tuo ohjelmasta &µTorrent...
 ImportPickFolder=Valitse {client}-kansio
