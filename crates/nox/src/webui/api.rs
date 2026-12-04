@@ -1226,9 +1226,10 @@ fn preferences(st: &State, shared: &Shared, local: bool) -> Json {
                 .join("\n"),
         )
         // the trackers added to new downloads (D66), read-only: setPreferences takes none of
-        // them, the list is changed on the native page with the current password only
+        // them, the list is changed on the native page with the current password only. Hosted,
+        // the host's own list, which no session reads: empty (whether it is on is no secret)
         .with("add_trackers_enabled", p.trackers_append)
-        .with("add_trackers", p.trackers_list.as_str())
+        .with("add_trackers", if st.hosted { "" } else { p.trackers_list.as_str() })
         // Run Program (D67), read-only: setPreferences takes none of these, ever. Whether they
         // are on is no secret; the command lines go only to a client on this computer
         .with("autorun_on_torrent_added_enabled", p.run_added_on)

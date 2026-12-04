@@ -102,16 +102,48 @@ pub fn set_utc_offset(secs: i32) {
 }
 
 /// The offset [`set_utc_offset`] last set, in seconds east of UTC (0 until a frontend sets it).
+/// The process's own clock (the scheduler, the Logger): [`with_utc_offset`] does not change it.
 pub fn utc_offset() -> i32 {
     UTC_OFFSET.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// `2026-10-15 16:47:12` in local time; empty for 0 (never / unknown).
+thread_local! {
+    /// The offset [`with_utc_offset`] put in force on this thread, over the process's.
+    static THREAD_OFFSET: std::cell::Cell<Option<i32>> = const { std::cell::Cell::new(None) };
+}
+
+/// An offset from UTC a time zone can have, in seconds east of UTC: from -12 h to +14 h, in
+/// whole minutes. Anything else (a client's garbage) is `None`.
+pub fn valid_utc_offset(secs: i64) -> Option<i32> {
+    ((-12 * 3600..=14 * 3600).contains(&secs) && secs % 60 == 0).then_some(secs as i32)
+}
+
+/// Runs `f` with [`date_time`] on this thread in the zone `secs` east of UTC (a Web UI request
+/// in its browser's zone); `None` keeps the offset in force (an outer call's, else the
+/// process's). The previous state comes back when `f` returns or unwinds, so calls nest.
+pub fn with_utc_offset<R>(secs: Option<i32>, f: impl FnOnce() -> R) -> R {
+    struct Restore(Option<i32>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            THREAD_OFFSET.with(|c| c.set(self.0));
+        }
+    }
+    let _restore = Restore(THREAD_OFFSET.with(|c| c.replace(secs.or(c.get()))));
+    f()
+}
+
+/// The offset [`date_time`] uses here: this thread's [`with_utc_offset`], else the process's.
+fn date_offset() -> i32 {
+    THREAD_OFFSET.with(|c| c.get()).unwrap_or_else(utc_offset)
+}
+
+/// `2026-10-15 16:47:12` in local time: this thread's [`with_utc_offset`], else the process's
+/// [`set_utc_offset`]; empty for 0 (never / unknown).
 pub fn date_time(unix: i64) -> String {
     if unix <= 0 {
         return String::new();
     }
-    let t = unix + UTC_OFFSET.load(std::sync::atomic::Ordering::Relaxed) as i64;
+    let t = unix + date_offset() as i64;
     let (days, secs) = (t.div_euclid(86_400), t.rem_euclid(86_400));
     let (y, m, d) = civil_from_days(days);
     format!("{y:04}-{m:02}-{d:02} {:02}:{:02}:{:02}", secs / 3600, secs % 3600 / 60, secs % 60)
@@ -152,6 +184,42 @@ mod tests {
         assert_eq!(date_time(0), "");
         assert_eq!(date_time(1_792_075_632), "2026-10-15 14:47:12");
         assert_eq!(date_time(951_782_400), "2000-02-29 00:00:00");
+    }
+
+    /// A thread's own offset (a Web UI request in its browser's zone): in force inside the
+    /// call only, nested calls restore the outer one, `None` keeps it, and other threads never
+    /// see it. (The process's offset is never set here: tests share the process.)
+    #[test]
+    fn a_threads_own_offset() {
+        let t = 1_792_075_632;
+        let process = date_time(t);
+        let east = with_utc_offset(Some(2 * 3600), || {
+            let inner = with_utc_offset(Some(-5 * 3600 - 30 * 60), || date_time(t));
+            assert_eq!(inner, "2026-10-15 09:17:12");
+            assert_eq!(with_utc_offset(None, || date_time(t)), "2026-10-15 16:47:12", "None keeps it");
+            let other = std::thread::spawn(move || date_time(t)).join().unwrap();
+            assert_eq!(other, process, "another thread");
+            date_time(t)
+        });
+        assert_eq!(east, "2026-10-15 16:47:12");
+        assert_eq!(date_time(t), process, "restored");
+        assert_eq!(with_utc_offset(Some(14 * 3600), || date_time(0)), "", "never stays empty");
+        let unwound = std::panic::catch_unwind(|| with_utc_offset(Some(3600), || panic!("x")));
+        assert!(unwound.is_err());
+        assert_eq!(date_time(t), process, "restored after a panic");
+    }
+
+    #[test]
+    fn valid_offsets() {
+        assert_eq!(valid_utc_offset(0), Some(0));
+        assert_eq!(valid_utc_offset(3600), Some(3600));
+        assert_eq!(valid_utc_offset(-12 * 3600), Some(-12 * 3600));
+        assert_eq!(valid_utc_offset(14 * 3600), Some(14 * 3600));
+        assert_eq!(valid_utc_offset(5 * 3600 + 45 * 60), Some(20_700), "Nepal");
+        assert_eq!(valid_utc_offset(14 * 3600 + 60), None);
+        assert_eq!(valid_utc_offset(-12 * 3600 - 60), None);
+        assert_eq!(valid_utc_offset(3601), None, "whole minutes");
+        assert_eq!(valid_utc_offset(i64::MAX), None);
     }
 
     #[test]

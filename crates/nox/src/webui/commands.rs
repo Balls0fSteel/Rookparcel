@@ -1386,6 +1386,7 @@ pub fn finish_awaiting(shared: &Shared, hash: &str, o: &AddOptions, cancel: bool
     let h = shared.handle.torrent(id);
     if cancel {
         let s = &mut *st;
+        s.awaiting.cancel(id);
         s.awaiting.finish(&mut s.options, &key);
         s.adds_version += 1;
         shared.save(&mut st);

@@ -677,6 +677,7 @@ TrackersErrHttps=列表的地址必须以 https:// 开头
 TrackersErrNotList=该文件不是 Tracker 地址列表
 TrackersErrEmpty=该文件不含任何 Tracker 地址
 TrackersErrLine=Tracker 列表的每一行都必须是以 http://、https:// 或 udp:// 开头的 Tracker 地址
+TrackersErrTooMany=Tracker 列表最多只能包含 {max} 个 Tracker。
 TrackersLogChanged=网上的 Tracker 列表已更改：{count} 个 Tracker（之前：{old} 个）。
 PageRunProgram=运行程序
 PrefRunAdded=添加种子时运行此程序：

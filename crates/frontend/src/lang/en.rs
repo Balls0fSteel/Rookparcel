@@ -1031,6 +1031,8 @@ strings! {
     TrackersErrEmpty = "the file holds no tracker address";
     /// Error in the typed list. Keep http://, https:// and udp:// as they are.
     TrackersErrLine = "Every line of the tracker list must be a tracker address that starts with http://, https:// or udp://";
+    /// Error in the typed list: it names more trackers than are kept. {max} is a number (200).
+    TrackersErrTooMany = "The tracker list can hold at most {max} trackers.";
     /// Logger line. {count} and {old} are numbers of trackers.
     TrackersLogChanged = "The tracker list from the web changed: {count} trackers (before: {old}).";
     /// Preferences > Advanced > Run Program (µTorrent 2.2.1 has this page): programs started

@@ -2550,9 +2550,10 @@ fn on_alerts() {
                 a.detail.push_log(format!("{} {}", now_hms(), tr!(LogMovingCompleted, name, dir)));
                 a.handle.post_torrent_updates();
             }
-            // Run Program (D67): every alert, it starts the programs itself
+            // Run Program (D67): every alert, it starts the programs itself; a magnet's "added"
+            // program waits for its Add dialog's OK
             if let Some(r) = &mut a.run {
-                for line in r.on_alert(&alert, label_of) {
+                for line in r.on_alert_held(&alert, label_of, |id| a.awaiting.holds(id)) {
                     a.detail.push_log(format!("{} {line}", now_hms()));
                 }
             }
@@ -3914,7 +3915,11 @@ fn magnet_dialogs() {
                     c.apply_to_torrent(&a.handle.torrent(id), &ti, &w.save_path, seed_only);
                     a.handle.post_torrent_updates();
                 }
-                None => a.handle.remove_torrent(id, RemoveFlags::DELETE_PARTFILE),
+                None => {
+                    // never "added" for Run Program, not even by a status already on its way
+                    a.awaiting.cancel(id);
+                    a.handle.remove_torrent(id, RemoveFlags::DELETE_PARTFILE);
+                }
             }
             save_prefs(a);
         });

@@ -1436,3 +1436,52 @@ fn the_ip_filter_address_and_the_excluded_names_are_the_hosts() {
         (Some(&Json::Bool(false)), "*.iso")
     );
 }
+
+/// The trackers added to new downloads (D66) are the host's own list, read by no session: the
+/// native Preferences and the qBittorrent API send neither the list nor its address (whether
+/// they are on is no secret), at the start or after the host changes them. nox's own Web UI
+/// shows its list (`tests/webui.rs`, `the_tracker_list_changes_only_with_the_current_password`).
+#[test]
+fn the_hosts_tracker_list_is_read_by_no_session() {
+    const TRACKER: &str = "udp://host-only.example:1/announce";
+    const URL: &str = "https://host-list.example/trackers.txt";
+    let mut options = Prefs::default();
+    options.set_bool("trackers.append", true);
+    options.set("trackers.list", TRACKER);
+    options.set_bool("trackers.from_url", true);
+    options.set("trackers.url", URL);
+    let t = Harness::start("tracker-list", options, Some(PASS));
+    let sid = t.login();
+    let check = |when: &str| {
+        let m = t.get(&sid, "/pa/prefs").json();
+        let value = |id: &str| m.get("fields").unwrap().get(id).unwrap().get("value").cloned().unwrap();
+        assert_eq!(
+            (
+                value("trackers.append"),
+                value("trackers.list"),
+                value("trackers.from_url"),
+                value("trackers.url")
+            ),
+            (Json::Bool(true), Json::from(""), Json::Bool(true), Json::from("")),
+            "{when}"
+        );
+        let p = t.get(&sid, "/api/v2/app/preferences").json();
+        assert_eq!(
+            (p.get("add_trackers_enabled"), s(p.get("add_trackers"))),
+            (Some(&Json::Bool(true)), ""),
+            "{when}"
+        );
+        for text in [m.to_json(), p.to_json()] {
+            assert!(
+                !text.contains("host-only.example") && !text.contains("host-list.example"),
+                "{when}: {text}"
+            );
+        }
+    };
+    check("at the start");
+    t.web.options_changed(&[
+        ("trackers.list".to_owned(), Some("udp://host-only.example:2/announce".to_owned())),
+        ("trackers.url".to_owned(), Some("https://host-list.example/other.txt".to_owned())),
+    ]);
+    check("after the host's change");
+}

@@ -744,11 +744,13 @@ impl Dialog {
         self.controls.get(key).map(Ctl::value).unwrap_or_default()
     }
 
-    /// The typed tracker list's message when a line of it is no tracker address: reading the
-    /// box tidies the list, which would drop such a line without a word.
-    fn bad_tracker_lines(&self) -> Option<(&'static str, String)> {
-        let append = self.value(TRACKERS_APPEND) == "true";
-        pref_pages::live::bad_tracker_lines(append, &self.value(TRACKERS_LIST)).map(|m| (TRACKERS_LIST, m))
+    /// The Trackers page's typed list or address when it cannot be stored, whatever its box
+    /// says (`pref_pages::text_error`, as OK and Apply refuse it): a line that is no tracker
+    /// address, more trackers than the list holds, an address that is not https.
+    fn bad_tracker_texts(&self) -> Option<(&'static str, String)> {
+        [TRACKERS_LIST, TRACKERS_URL]
+            .into_iter()
+            .find_map(|key| pref_pages::text_error(key, &self.value(key)).map(|m| (key, m)))
     }
 
     /// Shows the page of the field `key`, says what is wrong with it and focuses its control.
@@ -767,13 +769,12 @@ impl Dialog {
     /// Reads the changed controls into the working options; on a bad value shows its page,
     /// says what is wrong and focuses the control.
     fn read_or_complain(&self) -> bool {
-        let read = match self.bad_tracker_lines() {
-            Some(bad) => Err(bad),
-            None => {
-                let form = self.form.borrow();
-                let opts = self.opts.borrow();
-                form.read(&self.pages, &opts, |k| self.value(k))
-            }
+        // (a changed Trackers or Run Program text that cannot be stored is refused there,
+        // whatever its box says)
+        let read = {
+            let form = self.form.borrow();
+            let opts = self.opts.borrow();
+            form.read(&self.pages, &opts, |k| self.value(k))
         };
         match read {
             Ok(mut o) => {
@@ -935,7 +936,7 @@ impl Dialog {
     /// one stored before), then the list is fetched. The status line and the Logger say how
     /// it went.
     fn update_tracker_list(&self) {
-        if let Some((key, message)) = self.bad_tracker_lines() {
+        if let Some((key, message)) = self.bad_tracker_texts() {
             self.complain(key, message);
             return;
         }

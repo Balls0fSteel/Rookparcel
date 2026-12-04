@@ -677,6 +677,7 @@ TrackersErrHttps=Luettelon osoitteen on alettava merkeillä https://
 TrackersErrNotList=tiedosto ei ole seurantapalvelinten osoitteiden luettelo
 TrackersErrEmpty=tiedostossa ei ole yhtään seurantapalvelimen osoitetta
 TrackersErrLine=Seurantapalvelinluettelon jokaisen rivin on oltava seurantapalvelimen osoite, joka alkaa merkeillä http://, https:// tai udp://
+TrackersErrTooMany=Seurantapalvelinluettelossa voi olla enintään {max} seurantapalvelinta.
 TrackersLogChanged=Verkosta haettu seurantapalvelinluettelo muuttui: seurantapalvelimia {count} (aiemmin: {old}).
 PageRunProgram=Suorita ohjelma
 PrefRunAdded=Suorita tämä ohjelma, kun torrent lisätään:

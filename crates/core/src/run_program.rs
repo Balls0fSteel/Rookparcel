@@ -23,7 +23,7 @@
 //! A value can still begin with `-`, which a program may read as an option: write the
 //! placeholder after `--` or inside a longer argument where that matters.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -911,6 +911,12 @@ enum Event {
 }
 
 /// Runs the user's programs on `TorrentAdded` and `TorrentFinished`.
+///
+/// "Added" means added for good: the program runs at the first status that shows the new
+/// torrent with its metadata (a magnet's arrives from peers, maybe minutes later), with no move
+/// of its files pending, and not held by its Add New Torrent dialog
+/// ([`RunProgram::on_alert_held`]): a magnet added "through the dialog" joins the session to
+/// fetch its file list, and only the dialog's OK adds it; Cancel removes it, and nothing runs.
 pub struct RunProgram {
     on_added: Vec<String>,
     on_finished: Vec<String>,
@@ -918,7 +924,10 @@ pub struct RunProgram {
     /// "added" and "finished" wait (both, when a torrent finishes within one update of its
     /// add), and since when.
     waiting: HashMap<TorrentId, (bool, bool, Instant)>,
-    /// New torrents a program was started for: their id is not run twice (a duplicate add).
+    /// New torrents whose "added" program waits for their metadata or their dialog's OK: as long
+    /// as that takes, until they leave the session.
+    unready: HashSet<TorrentId>,
+    /// New torrents seen: their id is not run twice (a duplicate add).
     recent: HashMap<TorrentId, Instant>,
     queue: VecDeque<Vec<String>>,
     running: usize,
@@ -953,6 +962,7 @@ impl RunProgram {
             on_added: Vec::new(),
             on_finished: Vec::new(),
             waiting: HashMap::new(),
+            unready: HashSet::new(),
             recent: HashMap::new(),
             queue: VecDeque::new(),
             running: 0,
@@ -1007,6 +1017,20 @@ impl RunProgram {
     /// Status updates ([`Alert::StateUpdate`]) say what a torrent is, so the caller keeps
     /// posting them. `label_of` gives a torrent's label; it is asked only when a program runs.
     pub fn on_alert(&mut self, alert: &Alert, label_of: impl Fn(TorrentId) -> Option<String>) -> Vec<String> {
+        self.on_alert_held(alert, label_of, |_| false)
+    }
+
+    /// [`RunProgram::on_alert`] for a program that shows the Add New Torrent dialog for magnets
+    /// once their metadata came: `held` says whether a torrent waits for that dialog (shown or
+    /// still to come) or was cancelled there and is on its way out. Its "added" program waits
+    /// for the first status after `held` says no; a cancelled one leaves the session, and
+    /// nothing runs for it. `held` is asked only for a new torrent that has its metadata.
+    pub fn on_alert_held(
+        &mut self,
+        alert: &Alert,
+        label_of: impl Fn(TorrentId) -> Option<String>,
+        held: impl Fn(TorrentId) -> bool,
+    ) -> Vec<String> {
         let mut log: Vec<String> =
             self.refused.drain(..).map(|(line, e)| RunProgram::refused_line(&line, e)).collect();
         let now = Instant::now();
@@ -1021,17 +1045,25 @@ impl RunProgram {
             }
             Alert::TorrentRemoved { id, .. } => {
                 self.waiting.remove(id);
+                self.unready.remove(id);
                 self.recent.remove(id);
             }
-            Alert::StateUpdate(v) if !self.waiting.is_empty() => {
+            Alert::StateUpdate(v) if !self.waiting.is_empty() || !self.unready.is_empty() => {
                 for st in v {
-                    if let Some((added, finished, _)) = self.waiting.remove(&st.id) {
-                        if added {
-                            self.event(Event::Added, st, &label_of, now, &mut log);
-                        }
-                        if finished {
-                            self.event(Event::Finished, st, &label_of, now, &mut log);
-                        }
+                    let (added, finished) =
+                        self.waiting.remove(&st.id).map_or((false, false), |w| (w.0, w.1));
+                    if added && self.is_new(st, now) {
+                        self.unready.insert(st.id);
+                    }
+                    // added for good: its file list known (a magnet's metadata), no move of its
+                    // files under way (the dialog's folder), its dialog answered with OK
+                    if self.unready.contains(&st.id) && st.has_metadata && !st.moving_storage && !held(st.id)
+                    {
+                        self.unready.remove(&st.id);
+                        self.event(Event::Added, st, &label_of, &mut log);
+                    }
+                    if finished {
+                        self.event(Event::Finished, st, &label_of, &mut log);
                     }
                 }
             }
@@ -1047,23 +1079,24 @@ impl RunProgram {
         log
     }
 
+    /// Whether the torrent of a `TorrentAdded` is new, at its first status after the alert: a
+    /// duplicate add posts the alert for the torrent that was there.
+    fn is_new(&mut self, st: &TorrentStatus, now: Instant) -> bool {
+        let age = crate::util::time::unix_now().saturating_sub(st.added_time);
+        age < NEW_FOR.as_secs() as i64
+            && !self.unready.contains(&st.id)
+            && self.recent.insert(st.id, now).is_none()
+    }
+
     fn event(
         &mut self,
         event: Event,
         st: &TorrentStatus,
         label_of: &impl Fn(TorrentId) -> Option<String>,
-        now: Instant,
         log: &mut Vec<String>,
     ) {
         let command = match event {
-            Event::Added => {
-                // a duplicate add posts `TorrentAdded` for the torrent that was there
-                let age = crate::util::time::unix_now().saturating_sub(st.added_time);
-                if age >= NEW_FOR.as_secs() as i64 || self.recent.insert(st.id, now).is_some() {
-                    return;
-                }
-                &self.on_added
-            }
+            Event::Added => &self.on_added,
             // a torrent whose data was there already when it was added downloaded nothing
             Event::Finished if st.all_time_download == 0 => return,
             Event::Finished => &self.on_finished,
@@ -1426,8 +1459,14 @@ mod tests {
             save_path: "/dl".into(),
             added_time: crate::util::time::unix_now() - added_secs_ago,
             all_time_download: downloaded,
+            has_metadata: true,
             ..TorrentStatus::default()
         }
+    }
+
+    /// A magnet's status before its metadata came.
+    fn magnet(id: TorrentId, added_secs_ago: i64) -> TorrentStatus {
+        TorrentStatus { has_metadata: false, ..status(id, added_secs_ago, 0) }
     }
 
     fn feed(r: &mut RunProgram, a: Alert) -> Vec<String> {
@@ -1495,6 +1534,79 @@ mod tests {
         assert!(feed(&mut r, Alert::StateUpdate(vec![status(b, 3600, 10)])).is_empty());
         // a line that cannot be split is off
         assert!(!RunProgram::new("\"open", "%N").enabled());
+    }
+
+    fn started(log: &[String]) -> usize {
+        log.iter().filter(|l| l.contains("cannot start")).count()
+    }
+
+    /// A magnet's "added" program waits for its metadata, however long that takes, and for a
+    /// move of its files to end; it runs once.
+    #[test]
+    fn a_magnets_added_program_waits_for_its_metadata() {
+        let mut r = RunProgram::new("on-added %N %Z", "");
+        r.spawner = no_spawn;
+        let m = TorrentId::new(1, 0);
+        feed(&mut r, added(m));
+        // its first status, and more without metadata: nothing
+        assert_eq!(started(&feed(&mut r, Alert::StateUpdate(vec![magnet(m, 1)]))), 0);
+        assert_eq!(started(&feed(&mut r, Alert::StateUpdate(vec![magnet(m, 60)]))), 0);
+        // added again meanwhile (the same link): still one torrent waiting
+        feed(&mut r, added(m));
+        assert_eq!(started(&feed(&mut r, Alert::StateUpdate(vec![magnet(m, 90)]))), 0);
+        // the metadata came long after the add (past the two minutes a new torrent counts as
+        // new): it runs now, once, while its files are not being moved
+        let mut moving = status(m, 600, 0);
+        moving.moving_storage = true;
+        assert_eq!(started(&feed(&mut r, Alert::StateUpdate(vec![moving]))), 0);
+        let log = feed(&mut r, Alert::StateUpdate(vec![status(m, 600, 0)]));
+        assert_eq!(started(&log), 1, "{log:?}");
+        assert_eq!(started(&feed(&mut r, Alert::StateUpdate(vec![status(m, 601, 0)]))), 0);
+
+        // removed before its metadata came: nothing, then or later
+        let gone = TorrentId::new(2, 0);
+        feed(&mut r, added(gone));
+        feed(&mut r, Alert::StateUpdate(vec![magnet(gone, 1)]));
+        feed(&mut r, Alert::TorrentRemoved { id: gone, info_hashes: InfoHashes::default() });
+        assert_eq!(started(&feed(&mut r, Alert::StateUpdate(vec![status(gone, 5, 0)]))), 0);
+        assert!(r.unready.is_empty() && r.waiting.is_empty());
+
+        // a `.torrent` file added without a dialog: at its first status, as before
+        let f = TorrentId::new(3, 0);
+        feed(&mut r, added(f));
+        assert_eq!(started(&feed(&mut r, Alert::StateUpdate(vec![status(f, 1, 0)]))), 1);
+    }
+
+    /// A magnet added through the Add New Torrent dialog: its program runs after the dialog's
+    /// OK, never while the dialog waits, and never when it is cancelled.
+    #[test]
+    fn a_magnets_added_program_waits_for_its_dialogs_ok() {
+        let mut r = RunProgram::new("on-added %N", "");
+        r.spawner = no_spawn;
+        let (ok, cancelled) = (TorrentId::new(1, 0), TorrentId::new(2, 0));
+        let held = std::cell::RefCell::new(vec![ok, cancelled]);
+        let feed_held = |r: &mut RunProgram, a: Alert| {
+            started(&r.on_alert_held(&a, |_| None, |id| held.borrow().contains(&id)))
+        };
+        for id in [ok, cancelled] {
+            feed_held(&mut r, added(id));
+            assert_eq!(feed_held(&mut r, Alert::StateUpdate(vec![magnet(id, 1)])), 0);
+        }
+        // the metadata came, the dialogs are open (an hour long): nothing
+        assert_eq!(
+            feed_held(&mut r, Alert::StateUpdate(vec![status(ok, 3600, 0), status(cancelled, 3600, 0)])),
+            0
+        );
+        // OK: at the next status
+        held.borrow_mut().retain(|id| *id != ok);
+        assert_eq!(feed_held(&mut r, Alert::StateUpdate(vec![status(ok, 3601, 0)])), 1);
+        assert_eq!(feed_held(&mut r, Alert::StateUpdate(vec![status(ok, 3602, 0)])), 0);
+        // Cancel: held until it leaves the session, then forgotten
+        assert_eq!(feed_held(&mut r, Alert::StateUpdate(vec![status(cancelled, 3601, 0)])), 0);
+        feed_held(&mut r, Alert::TorrentRemoved { id: cancelled, info_hashes: InfoHashes::default() });
+        held.borrow_mut().clear();
+        assert_eq!(feed_held(&mut r, Alert::StateUpdate(vec![status(cancelled, 3602, 0)])), 0);
+        assert!(r.unready.is_empty());
     }
 
     /// A stored line that cannot run (stored before a rule refused it) is off, and says so in

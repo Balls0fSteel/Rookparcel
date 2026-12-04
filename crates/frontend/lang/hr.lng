@@ -677,6 +677,7 @@ TrackersErrHttps=Adresa popisa mora počinjati s https://
 TrackersErrNotList=datoteka nije popis adresa trackera
 TrackersErrEmpty=datoteka ne sadrži nijednu adresu trackera
 TrackersErrLine=Svaki redak popisa trackera mora biti adresa trackera koja počinje s http://, https:// ili udp://
+TrackersErrTooMany=Popis trackera može sadržavati najviše {max} trackera.
 TrackersLogChanged=Popis trackera s weba se promijenio: trackera {count} (prije: {old}).
 PageRunProgram=Pokretanje programa
 PrefRunAdded=Pokreni ovaj program kad se doda torrent:

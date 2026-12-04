@@ -25,6 +25,22 @@
   const GATE = location.hash === "#gate";
   const $ = (id) => document.getElementById(id);
 
+  // ---- the browser's time zone ---------------------------------------------------------
+  // The server formats the dates it sends (Added On, RSS times, status lines) in the zone the
+  // rp_tz cookie names, in seconds east of UTC; without it, in the server's own. Set before
+  // the first request (the default path: this page's folder, as its requests); a WebSocket
+  // reads it when it connects, so a change (daylight saving) connects the socket again.
+  let tzSent = null;
+  /// True when the cookie changed.
+  function setTzCookie() {
+    const off = -new Date().getTimezoneOffset() * 60;
+    if (off === tzSent) return false;
+    document.cookie = "rp_tz=" + off + "; SameSite=Strict";
+    tzSent = off;
+    return true;
+  }
+  setTzCookie();
+
   // ---- the string table (lang.js: frontend::lang in the server's language) -----------------
   // T(key) is a text, T(key, {name: value}) fills its {name} placeholders. Texts the server
   // sends (cells, columns, the General tab, Preferences) come translated already.
@@ -429,6 +445,7 @@
     clearInterval(countdownTimer);
     closing = false;
     setConn(T("WebConnecting"));
+    setTzCookie();
     const sock = new WebSocket(wsUrl());
     ws = sock;
     sock.onopen = () => stage("open");
@@ -469,6 +486,15 @@
     };
     sock.onerror = () => {};
   }
+  // the zone changed (daylight saving, a trip): the socket's dates follow on a new socket
+  setInterval(() => {
+    if (setTzCookie() && ws && !closing) {
+      const old = ws;
+      ws = null; // its onclose schedules nothing
+      old.close();
+      connect();
+    }
+  }, 60000);
   function scheduleReconnect() {
     const delay = backoff;
     backoff = Math.min(backoff * 2, 30000);

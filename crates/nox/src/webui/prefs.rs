@@ -1446,7 +1446,7 @@ fn pages(settings_dir: &Path, hosted: bool, run_open: bool) -> Vec<Json> {
 /// not, the four fields are `readonly` in this answer, the two command lines are left empty
 /// and their page carries the reason; the gate itself is [`commit_request`]'s, whatever a page
 /// shows. The lists' addresses ([`ADDRESS_FIELDS`]) are sent without their credentials, query
-/// and fragment, hosted not at all (N2).
+/// and fragment, hosted not at all (N2), nor the host's tracker list.
 pub(crate) fn model(shared: &Shared, st: &State, run: RunGate) -> Json {
     // hosted: the lines are the host's own, which no browser changes ([`HOSTED_NO_RUN`])
     let run_open = run == RunGate::Open && !st.hosted;
@@ -1464,6 +1464,11 @@ pub(crate) fn model(shared: &Shared, st: &State, run: RunGate) -> Json {
         // the stored address ([`keep_addresses`]). Hosted, the host's own: never sent
         if let (true, Value::Str(url)) = (ADDRESS_FIELDS.contains(&def.id()), &value) {
             value = Value::Str(if st.hosted { String::new() } else { shown_address(url) });
+        }
+        // hosted, the trackers added to new downloads (D66) are the host's own list, which no
+        // browser reads (its page is not shown): sent empty, as its address
+        if st.hosted && def.id() == pref_pages::TRACKERS_LIST {
+            value = Value::Str(String::new());
         }
         let mut j = Json::obj()
             .with("label", def.label())
@@ -1773,8 +1778,10 @@ pub(crate) fn validate(w: &Working) -> Result<(), Refusal> {
     }
     // `frontend::pref_pages::check`'s rules (D66): a typed line that is no tracker address
     // would be dropped silently otherwise, and a list is fetched over https only
-    if w.prefs.trackers_append && tracker_list::parse(&w.prefs.trackers_list).invalid > 0 {
-        return refuse(pref_pages::TRACKERS_LIST, tr!(TrackersErrLine));
+    if let Some(e) =
+        pref_pages::typed_trackers_error(&w.prefs.trackers_list).filter(|_| w.prefs.trackers_append)
+    {
+        return refuse(pref_pages::TRACKERS_LIST, &e);
     }
     if w.prefs.trackers_from_url && !tracker_list::is_list_url(&w.prefs.trackers_url) {
         return refuse(pref_pages::TRACKERS_URL, tr!(TrackersErrHttps));
@@ -3068,9 +3075,21 @@ mod tests {
         assert_eq!(st.options.get("trackers.list"), Some(format!("{A} - {B}").as_str()));
         drop(st);
         assert_eq!(update_trackers(&shared), Ok(String::new()), "nothing to fetch: no status");
+        // the page reads the list; hosted (below), no session does
+        let listed = |shared: &Shared| {
+            let st = shared.lock();
+            let m = model(shared, &st, RunGate::Open);
+            m.get("fields")
+                .and_then(|f| f.get(pref_pages::TRACKERS_LIST))
+                .and_then(|f| f.get("value"))
+                .cloned()
+        };
+        assert_eq!(listed(&shared), Some(Json::from(format!("{A}\n\n{B}"))));
 
         // hosted: refused whatever the password, and the host's values stay in its options
         shared.lock().hosted = true;
+        assert_eq!(listed(&shared), Some(Json::from("")), "the host's list is read by no session");
+        assert!(!shared.lock().prefs.trackers_list.is_empty());
         // (a list in another form is no change here either)
         let mut st = shared.lock();
         st.options.set("trackers.list", &untidy);

@@ -209,7 +209,11 @@ impl Core {
                 c.apply_to_torrent(&self.handle.torrent(id), &r.ti, &save_path, seed_only);
                 self.handle.post_torrent_updates();
             }
-            None => self.handle.remove_torrent(id, RemoveFlags::DELETE_PARTFILE),
+            None => {
+                // never "added" for Run Program, not even by a status already on its way
+                self.awaiting.cancel(id);
+                self.handle.remove_torrent(id, RemoveFlags::DELETE_PARTFILE);
+            }
         }
         self.save_prefs();
         self.next_magnet_dialog()

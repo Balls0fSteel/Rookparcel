@@ -677,6 +677,7 @@ TrackersErrHttps=목록 주소는 https://로 시작해야 합니다
 TrackersErrNotList=파일이 트래커 주소 목록이 아님
 TrackersErrEmpty=파일에 트래커 주소가 없음
 TrackersErrLine=트래커 목록의 모든 줄은 http://, https:// 또는 udp://로 시작하는 트래커 주소여야 합니다
+TrackersErrTooMany=트래커 목록에는 트래커를 최대 {max}개까지 넣을 수 있습니다.
 TrackersLogChanged=웹의 트래커 목록이 바뀌었습니다: 트래커 {count}개 (이전: {old}개).
 PageRunProgram=프로그램 실행
 PrefRunAdded=토렌트가 추가되면 이 프로그램 실행:

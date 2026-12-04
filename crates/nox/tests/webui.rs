@@ -2497,6 +2497,51 @@ fn native_detail_tabs_against_the_engine() {
     assert_eq!(m.get("gone"), Some(&Json::Bool(true)), "{}", m.to_json());
 }
 
+/// The dates the server formats are in the browser's zone, which the page's script names in
+/// the `rp_tz` cookie (seconds east of UTC): a request's answer in its own cookie's, a
+/// WebSocket's in its upgrade's. Without the cookie, or with one no zone can have, the
+/// server's (the process's offset; never set in this test binary, so UTC).
+#[test]
+fn dates_are_in_the_browsers_zone() {
+    let t = Harness::start("time-zone");
+    let sid = t.login();
+    let (bytes, hash) = torrent();
+    // 951_782_400 is 2000-02-29 00:00:00 UTC
+    let server = rookparcel_frontend::fmt::date_time(951_782_400);
+    let date_text = |cookie: &str| {
+        let (body, boundary) = multipart_named(&[("options", "{}")], "torrent", &bytes);
+        let origin = format!("http://{}", t.host());
+        let r = t.req(
+            "POST",
+            "/pa/torrent-info",
+            &[("Cookie", cookie), ("Origin", &origin), ("X-Requested-With", "Rookparcel")],
+            Body::Multipart(&body, boundary),
+        );
+        assert_eq!(r.status, 200, "{cookie}: {}", r.text());
+        s(r.json().get("date_text")).to_owned()
+    };
+    assert_eq!(date_text(&sid), server);
+    assert_eq!(date_text(&format!("{sid}; rp_tz=3600")), "2000-02-29 01:00:00");
+    assert_eq!(date_text(&format!("rp_tz=-19800; {sid}")), "2000-02-28 18:30:00");
+    for junk in ["abc", "", "3601", "50460", "-43260", "99999999999999999999"] {
+        assert_eq!(date_text(&format!("{sid}; rp_tz={junk}")), server, "rp_tz={junk}");
+    }
+
+    // the WebSocket: the General tab's Created On, in the zone of each socket's upgrade
+    let (body, boundary) = multipart(&[("paused", "true")], &bytes);
+    let r = t.req("POST", "/api/v2/torrents/add", &[("Cookie", &sid)], Body::Multipart(&body, boundary));
+    assert_eq!(r.status, 200);
+    t.wait_for(&sid, &hash, "the added torrent", |x| s(x.get("name")) == "webui-test");
+    let created_on = |cookie: &str| {
+        let (mut ws, _) = Ws::connect(&t, cookie);
+        ws.send_text(&format!(r#"{{"t":"detail","id":"{hash}","tab":"general"}}"#));
+        let m = ws.detail_until("general");
+        value_of(&pairs_of(&m, "General"), "Created On:")
+    };
+    assert_eq!(created_on(&format!("{sid}; rp_tz=7200")), "2000-02-29 02:00:00");
+    assert_eq!(created_on(&sid), server);
+}
+
 #[test]
 fn peers_tab_and_sync_torrent_peers_on_the_mock() {
     // the simulated engine answers peer queries for its active torrents

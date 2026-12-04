@@ -93,7 +93,7 @@ Para actualizar el demonio, deténgalo, reemplace `rookparcel-nox` por el nuevo 
 
 Cada vez que Rookparcel guarda sus ajustes, anota también su versión y cómo leyó los ajustes que deciden hacia dónde va su tráfico: el proxy, **Usar solo esta red**, las interfaces de escucha, el cifrado y el filtro de IP. Cuando se inicia otra versión, compara esa nota con su propia lectura del mismo archivo:
 
-- Primero guarda una copia del archivo tal como lo encontró, junto a él: `rookparcel.ini.<versión anterior>.bak` (`webui.json.<versión anterior>.bak` para `rookparcel-nox`). Se conservan las tres últimas.
+- Primero guarda una copia del archivo tal como lo encontró, junto a él: `rookparcel.ini.<versión anterior>.bak` (`webui.json.<versión anterior>.bak` para `rookparcel-nox`). Se conservan las tres últimas. Desde la 1.2.135 las copias omiten las contraseñas, las claves de API y el PIN de bloqueo, aquí y en las copias `.damaged-` de más abajo; tras copiar una de vuelta, vuelva a introducirlos.
 - Cada ajuste que se lee de forma distinta va a la pestaña **Registro**, por ejemplo `proxy: socks5 10.8.0.1:1080 peers trackers names → none`.
 - Si se perdieran el proxy, la regla de red o las interfaces de escucha, no se conecta nada: la barra de estado dice **Transferencias retenidas: confirme las preferencias**, y los torrents esperan. Revise **Opciones > Preferencias > Conexión** y pulse **Aceptar**, y las transferencias empiezan. En la interfaz web, guarde su página de Preferencias. Los canales RSS, los enlaces `.torrent` y la comprobación de actualizaciones también esperan. Para volver atrás en su lugar, cierre Rookparcel y copie el archivo `.bak` sobre el archivo de ajustes.
 

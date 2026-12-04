@@ -91,7 +91,7 @@ To update the daemon, stop it, replace `rookparcel-nox` with the new one and sta
 
 Each time Rookparcel saves its settings, it also notes its version and how it read the settings that decide where your traffic goes: the proxy, **Use only this network**, the listen interfaces, encryption and the IP filter. When another version starts, it compares that note with its own reading of the same file:
 
-- It first keeps a copy of the file as it found it, beside it: `rookparcel.ini.<old version>.bak` (`webui.json.<old version>.bak` for `rookparcel-nox`). The last three are kept.
+- It first keeps a copy of the file as it found it, beside it: `rookparcel.ini.<old version>.bak` (`webui.json.<old version>.bak` for `rookparcel-nox`). The last three are kept. From 1.2.135 the copies leave out passwords, API keys and the lock PIN, here and in the `.damaged-` copies below; after copying one back, enter them again.
 - Each setting that reads differently goes to the **Logger** tab, for example `proxy: socks5 10.8.0.1:1080 peers trackers names → none`.
 - If the proxy, the network rule or the listen interfaces would be lost, nothing connects: the status bar says **Transfers held: confirm the settings**, and the torrents wait. Check **Options > Preferences > Connection**, then press **OK**, and the transfers start. In the Web UI, save its Preferences page. RSS feeds, `.torrent` links and the update check wait as well. To go back instead, exit Rookparcel and copy the `.bak` file over the settings file.
 

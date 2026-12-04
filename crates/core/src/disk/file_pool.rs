@@ -45,6 +45,19 @@ impl FilePool {
     /// Returns an open handle for `path`. With `writable`, the file and its parent directories
     /// are created if missing.
     pub fn open(&self, storage: u64, file: u32, path: &Path, writable: bool) -> io::Result<Arc<File>> {
+        self.open_or_create(storage, file, path, writable, &|| Ok(()))
+    }
+
+    /// [`FilePool::open`], running `before_create` before a file that is not there is made (an
+    /// error from it is the open's, and nothing is created).
+    pub fn open_or_create(
+        &self,
+        storage: u64,
+        file: u32,
+        path: &Path,
+        writable: bool,
+        before_create: &dyn Fn() -> io::Result<()>,
+    ) -> io::Result<Arc<File>> {
         let key = (storage, file);
         {
             let mut inner = self.lock();
@@ -58,7 +71,7 @@ impl FilePool {
             }
         }
         // Open without holding the lock: opening can be slow (network drives, antivirus).
-        let file = Arc::new(open_file(path, writable)?);
+        let file = Arc::new(open_or_create(path, writable, before_create)?);
         let mut inner = self.lock();
         inner.clock += 1;
         let now = inner.clock;
@@ -93,19 +106,34 @@ impl FilePool {
     }
 }
 
-pub(crate) fn open_file(path: &Path, writable: bool) -> io::Result<File> {
+/// Opens `path`; with `writable`, a file that is not there is made, with its parent
+/// directories, once `before_create` lets it (the save path's file system check,
+/// `Storage::may_create`). An existing file is opened without it.
+pub(crate) fn open_or_create(
+    path: &Path,
+    writable: bool,
+    before_create: &dyn Fn() -> io::Result<()>,
+) -> io::Result<File> {
     if !writable {
         return File::open(path);
     }
     let mut opts = OpenOptions::new();
-    opts.read(true).write(true).create(true).truncate(false);
+    opts.read(true).write(true).truncate(false);
     let file = match opts.open(path) {
         Ok(f) => f,
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
-            if let Some(parent) = path.parent() {
-                std::fs::create_dir_all(parent)?;
+            before_create()?;
+            opts.create(true);
+            match opts.open(path) {
+                Ok(f) => f,
+                Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                    if let Some(parent) = path.parent() {
+                        std::fs::create_dir_all(parent)?;
+                    }
+                    opts.open(path)?
+                }
+                Err(e) => return Err(e),
             }
-            opts.open(path)?
         }
         Err(e) => return Err(e),
     };

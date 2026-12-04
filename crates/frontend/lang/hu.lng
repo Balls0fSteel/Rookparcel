@@ -677,6 +677,7 @@ TrackersErrHttps=A lista címének https:// előtaggal kell kezdődnie
 TrackersErrNotList=a fájl nem trackercímek listája
 TrackersErrEmpty=a fájl nem tartalmaz trackercímet
 TrackersErrLine=A trackerlista minden sorának http://, https:// vagy udp:// előtaggal kezdődő trackercímnek kell lennie
+TrackersErrTooMany=A trackerlista legfeljebb {max} trackert tartalmazhat.
 TrackersLogChanged=A webes trackerlista megváltozott: {count} tracker (korábban: {old}).
 PageRunProgram=Program futtatása
 PrefRunAdded=A következő program futtatása torrent hozzáadásakor:

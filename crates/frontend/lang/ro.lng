@@ -677,6 +677,7 @@ TrackersErrHttps=Adresa listei trebuie să înceapă cu https://
 TrackersErrNotList=fișierul nu este o listă de adrese de trackere
 TrackersErrEmpty=fișierul nu conține nicio adresă de tracker
 TrackersErrLine=Fiecare rând din lista de trackere trebuie să fie o adresă de tracker care începe cu http://, https:// sau udp://
+TrackersErrTooMany=Lista de trackere poate conține cel mult {max} trackere.
 TrackersLogChanged=Lista de trackere de pe web s-a schimbat: trackere {count} (înainte: {old}).
 PageRunProgram=Rulare program
 PrefRunAdded=Rulează acest program când este adăugat un torent:

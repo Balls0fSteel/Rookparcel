@@ -677,6 +677,7 @@ TrackersErrHttps=כתובת הרשימה חייבת להתחיל ב־https://
 TrackersErrNotList=הקובץ אינו רשימה של כתובות עוקבים
 TrackersErrEmpty=הקובץ אינו מכיל אף כתובת עוקב
 TrackersErrLine=כל שורה ברשימת העוקבים חייבת להיות כתובת עוקב שמתחילה ב־http://, ב־https:// או ב־udp://
+TrackersErrTooMany=רשימת העוקבים יכולה להכיל לכל היותר {max} עוקבים.
 TrackersLogChanged=רשימת העוקבים מהרשת השתנתה: {count} עוקבים (קודם: {old}).
 PageRunProgram=הפעלת תוכנית
 PrefRunAdded=הפעלת התוכנית הזו כשמתווסף טורנט:
