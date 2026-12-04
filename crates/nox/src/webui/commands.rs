@@ -1165,6 +1165,21 @@ impl AddOptions {
     }
 }
 
+/// [`add`] for a torrent that must not be in the list yet (a search result, an RSS download):
+/// 409 when it is listed or an add of it is still on its way to the engine, which learns of it
+/// at its `TorrentAdded` (`State::reserve_add`; two such adds at once: one is refused).
+pub fn add_new(shared: &Shared, source: Source, o: &AddOptions) -> Result<String, CmdError> {
+    let hash = source.hash();
+    if !shared.lock().reserve_add(&hash) {
+        return Err(err(409, "the torrent is already in the list"));
+    }
+    let res = add(shared, source, o);
+    if res.is_err() {
+        shared.lock().adding.remove(&hash);
+    }
+    res
+}
+
 /// Adds one torrent through the dialog's model: the save folder remembered, the label set,
 /// "Add to top of queue" applied when the engine reports it added. Returns the info-hash.
 pub fn add(shared: &Shared, source: Source, o: &AddOptions) -> Result<String, CmdError> {
@@ -1245,6 +1260,10 @@ pub fn add(shared: &Shared, source: Source, o: &AddOptions) -> Result<String, Cm
         st.excluded.add(&mut params, &defaults, |h| {
             torrents.values().any(|e| exclude::same_torrent(&e.status.info_hashes, h))
         });
+        // kept over a restart, but not by a hosted Web UI (saved below)
+        if !st.hosted {
+            st.excluded.save(&mut st.options);
+        }
     }
     if !label.is_empty() {
         st.set_label_keyed(&hash, key.as_deref(), label);
@@ -1267,6 +1286,10 @@ pub fn add(shared: &Shared, source: Source, o: &AddOptions) -> Result<String, Cm
     // a `.torrent`'s copy is stored once the engine has it (Directories > Store .torrents in)
     let folders = st.prefs.torrent_folders.clone();
     st.torrent_files.adding(&folders, &params);
+    // on its way: an add that must be new ([`add_new`]) refuses it until it is listed
+    if !hash.is_empty() && !st.by_hash.contains_key(&hash) {
+        st.adding.insert(hash.clone(), std::time::Instant::now());
+    }
     drop(st);
     shared.handle.add_torrent(params);
     // Ask for the new torrent's status now rather than at the next refresh.
@@ -1299,7 +1322,8 @@ pub fn add_awaiting(shared: &Shared, uri: String) -> Result<String, CmdError> {
     let m = parse_magnet_uri(&uri).map_err(|_| err(400, "invalid magnet link"))?;
     let (hash, key) = (hash_of(&m.info_hashes), m.info_hashes.key_hex());
     let mut st = shared.lock();
-    if st.by_hash.contains_key(&hash) {
+    // (listed, or a repeated add before the engine reported the first)
+    if !st.reserve_add(&hash) {
         return Err(err(409, "the torrent is already in the list"));
     }
     let save_path = st.prefs.save_path.clone();
@@ -2042,6 +2066,46 @@ mod tests {
         assert_eq!(delete_tags(&shared, &tag_names("b,a,a,zz")), 2);
         let st = shared.lock();
         assert!(st.tags.is_empty() && st.torrent_tags.is_empty());
+    }
+
+    /// The list learns of a new torrent at its `TorrentAdded`: a repeated add in that gap (a
+    /// second click on a search result, an RSS item seen twice, the Add dialog's magnet) is
+    /// refused as one of a listed torrent, while the shim's plain add still takes it.
+    #[test]
+    fn a_repeated_add_before_the_torrent_is_listed_is_refused() {
+        let session = rookparcel_core::Session::start_mock(Default::default(), Default::default());
+        let shared = State::shared_for_tests(session.handle(), std::env::temp_dir());
+        let uri = |b: u8| format!("magnet:?xt=urn:btih:{}", Sha1Hash([b; 20]).to_hex());
+        let o = AddOptions::default();
+        let hash = add_new(&shared, Source::Magnet(uri(1)), &o).unwrap();
+        assert!(shared.lock().by_hash.is_empty(), "no alert handled: not listed yet");
+        assert_eq!(add_new(&shared, Source::Magnet(uri(1)), &o).unwrap_err().status, 409);
+        assert_eq!(add_awaiting(&shared, uri(1)).unwrap_err().status, 409);
+        // qBittorrent's `torrents/add` answers a duplicate as any add
+        assert!(add(&shared, Source::Magnet(uri(1)), &o).is_ok());
+        // the Add dialog's magnet takes its add the same way
+        add_awaiting(&shared, uri(2)).unwrap();
+        assert_eq!(add_new(&shared, Source::Magnet(uri(2)), &o).unwrap_err().status, 409);
+        // listed: still refused, and no longer on its way
+        {
+            let mut st = shared.lock();
+            let info_hashes = InfoHashes::v1(Sha1Hash([1; 20]));
+            st.update(TorrentStatus { id: TorrentId::from_raw(1), info_hashes, ..Default::default() }, 1);
+            assert_eq!(st.by_hash.get(&hash), Some(&TorrentId::from_raw(1)));
+            assert!(!st.adding.contains_key(&hash));
+        }
+        assert_eq!(add_new(&shared, Source::Magnet(uri(1)), &o).unwrap_err().status, 409);
+        // an add that failed leaves nothing behind
+        let bad = AddOptions { label: "/x".into(), ..AddOptions::default() };
+        assert_eq!(add_new(&shared, Source::Magnet(uri(3)), &bad).unwrap_err().status, 400);
+        add_new(&shared, Source::Magnet(uri(3)), &o).unwrap();
+        // one never reported (lost) stops counting after a while
+        let old = std::time::Instant::now().checked_sub(std::time::Duration::from_secs(120));
+        if let Some(old) = old {
+            let mut st = shared.lock();
+            st.adding.insert(Sha1Hash([3; 20]).to_hex(), old);
+            assert!(st.reserve_add(&Sha1Hash([3; 20]).to_hex()));
+        }
     }
 
     #[test]

@@ -148,8 +148,17 @@ fn scratch(name: &str) -> PathBuf {
     d
 }
 
-/// The swarm: `LINE_PEERS` sessions on consecutive ports from [`PORT`], seeds for a download
-/// and leeches for an upload, until killed.
+/// The swarm's `i`th address: `LINE_SWARM` plus `i`. Keep ping low counts uTP peers by host, so
+/// each session has its own (`line.sh` adds them).
+fn swarm_addr(first: IpAddr, i: u16) -> IpAddr {
+    match first {
+        IpAddr::V4(a) => IpAddr::from((u32::from(a) + u32::from(i)).to_be_bytes()),
+        IpAddr::V6(a) => IpAddr::from((u128::from(a) + u128::from(i)).to_be_bytes()),
+    }
+}
+
+/// The swarm: `LINE_PEERS` sessions on consecutive addresses and ports from [`PORT`], seeds for
+/// a download and leeches for an upload, until killed.
 fn swarm() {
     let addr: IpAddr = env("LINE_SWARM", "203.0.113.10").parse().unwrap();
     let peers: u16 = env("LINE_PEERS", "4").parse().unwrap();
@@ -160,7 +169,7 @@ fn swarm() {
     let t = torrent(mb, seeding.then_some(data.as_path()));
     let mut sessions = Vec::new();
     for i in 0..peers {
-        let s = session(addr, PORT + i, &proto);
+        let s = session(swarm_addr(addr, i), PORT + i, &proto);
         let dir = if seeding { data.clone() } else { data.join(i.to_string()) };
         let id = add(&s.handle(), &t, &dir);
         if seeding {
@@ -233,7 +242,7 @@ fn client() {
     wait_state(&h, id, if seeding { TorrentState::Seeding } else { TorrentState::Downloading });
     let pings = pinger(&env("LINE_PING", "84.1.1.1"));
     for i in 0..peers {
-        h.torrent(id).connect_peer(SocketAddr::new(swarm, PORT + i));
+        h.torrent(id).connect_peer(SocketAddr::new(swarm_addr(swarm, i), PORT + i));
     }
     println!("phase,t,up kB/s,down kB/s,cap up,cap down,ping ms,peers,sent kB/s,recv kB/s,wire up,wire down");
     // what the session counts against what leaves the home side (`ip netns exec` mounts this

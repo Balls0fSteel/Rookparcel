@@ -261,6 +261,13 @@ fn with_suffix(path: PathBuf, suffix: Suffix) -> PathBuf {
     PathBuf::from(s)
 }
 
+/// A path as the Logger shows it: on Windows with `\` throughout, where a torrent's own path
+/// joined to the save folder has `/` (`FileStorage::file_path`).
+fn shown(path: &Path) -> String {
+    let s = path.to_string_lossy();
+    if cfg!(windows) { s.replace('/', "\\") } else { s.into_owned() }
+}
+
 /// File `file`'s plain path in `fs` (a torrent's files, renamed or not) under `save_path`.
 fn base_path_in(fs: &FileStorage, save_path: &str, file: usize) -> PathBuf {
     PathBuf::from(fs.file_path(file, save_path))
@@ -652,8 +659,8 @@ impl Storage {
                 self.set_suffix(f, s);
                 log.push(format!(
                     "\"{}\" is not there; using \"{}\"",
-                    with_suffix(base.clone(), now).display(),
-                    with_suffix(base, s).display()
+                    shown(&with_suffix(base.clone(), now)),
+                    shown(&with_suffix(base, s))
                 ));
             }
         }
@@ -2881,7 +2888,7 @@ fn rename_file(storage: &Storage, ctx: &Ctx, file: usize, name: &str) -> Result<
     }
     storage.probe_names(false);
     let old = storage.file_path(file);
-    let fail = |path: &Path, e: io::Error| Err((path.to_string_lossy().into_owned(), Error::from(e)));
+    let fail = |path: &Path, e: io::Error| Err((shown(path), Error::from(e)));
     let new_base = if crate::util::path::is_complete(name) {
         PathBuf::from(name)
     } else {
@@ -3000,12 +3007,7 @@ fn set_names(storage: &Storage, ctx: &Ctx, incomplete: &[bool]) -> (Vec<NameFail
         let mut reported = storage.rename_reported.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(r) = reported.get_mut(f).filter(|r| !**r) {
             *r = true;
-            failed.push(NameFailure {
-                from: from.to_string_lossy().into_owned(),
-                to: to.to_string_lossy().into_owned(),
-                error: e.into(),
-                retry,
-            });
+            failed.push(NameFailure { from: shown(from), to: shown(to), error: e.into(), retry });
         }
     };
     for (f, &inc) in incomplete.iter().enumerate().take(storage.names.len()) {

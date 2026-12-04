@@ -285,7 +285,7 @@ fn add(shared: &Shared, body: &Json) -> Result<Response, CmdError> {
         let src = s.source_of(r).cloned().ok_or_else(|| err(404, "no such result"))?;
         (r.clone(), src)
     };
-    if !result.info_hash.is_empty() && shared.lock().by_hash.contains_key(&result.info_hash) {
+    if !result.info_hash.is_empty() && shared.lock().listed_or_adding(&result.info_hash) {
         return Err(err(409, "the torrent is already in the list"));
     }
     let proxy = proxy(shared);
@@ -298,10 +298,8 @@ fn add(shared: &Shared, body: &Json) -> Result<Response, CmdError> {
         Download::Magnet(m) => commands::Source::from_url(shared, &m)?,
         Download::Torrent(b) => commands::Source::from_torrent_bytes(b)?,
     };
-    if shared.lock().by_hash.contains_key(&add_source.hash()) {
-        return Err(err(409, "the torrent is already in the list"));
-    }
-    let hash = commands::add(shared, add_source, &o)?;
+    // 409 when listed, or when an add of it is on its way (a second click in that gap)
+    let hash = commands::add_new(shared, add_source, &o)?;
     Ok(Response::json(&Json::obj().with("hash", hash).with("text", tr!(SearchAdded, name = result.name))))
 }
 

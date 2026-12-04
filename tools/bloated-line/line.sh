@@ -5,7 +5,7 @@
 #                                    PHASES the client's run, default off:60,on:180
 #   line.sh down                     removes the namespaces
 #
-#   lt-home 192.168.77.2 --- lt-cpe (the modem) ===upload=== lt-isp 84.1.1.1 --- lt-net 203.0.113.10
+#   lt-home 192.168.77.2 --- lt-cpe (the modem) ===upload=== lt-isp 84.1.1.1 --- lt-net 203.0.113.10-29
 #                            192.168.77.1/84.1.1.2 <==download==            (the swarm; 1.1.1.1 on lo)
 #
 # The modem's upload (UP, default 4mbit) and the ISP's download to it (DOWN, 8mbit) are token
@@ -35,6 +35,8 @@ up() {
     ns lt-isp ip addr add 84.1.1.1/30 dev i0
     ns lt-isp ip addr add 203.0.113.1/24 dev i1
     ns lt-net ip addr add 203.0.113.10/24 dev n0
+    # one address per swarm session (keep ping low counts uTP peers by host): .10 to .29
+    for i in $(seq 11 29); do ns lt-net ip addr add "203.0.113.$i/24" dev n0; done
     ns lt-net ip addr add 1.1.1.1/32 dev lo
     ns lt-home ip link set h0 up
     ns lt-cpe ip link set c0 up

@@ -77,6 +77,9 @@ pub const MAX_CONNECTIONS: usize = 64;
 pub const MAX_SESSIONS: usize = 256;
 /// How long a request waits for the engine to answer a `post_*` call.
 const REPLY_TIMEOUT: Duration = Duration::from_secs(5);
+/// How long an add counts as on its way to the engine ([`State::adding`]) with no news of it:
+/// the engine reports every add at once, so this only bounds a lost one.
+const ADDING_FOR: Duration = Duration::from_secs(60);
 /// Requests `Shared::query_many` has out at once: well under what `State::reply` keeps after
 /// trimming (the last 64), so other clients' replies cannot push ours out before they are read.
 const QUERY_GROUP: usize = 32;
@@ -603,6 +606,10 @@ pub(crate) struct Meta {
 pub(crate) struct State {
     pub torrents: HashMap<TorrentId, Entry>,
     pub by_hash: HashMap<String, TorrentId>,
+    /// Adds handed to the engine whose torrent is not in `by_hash` yet (it comes with the
+    /// `TorrentAdded` or the first status), by [`torrent::hash_of`]: a repeated add in that gap
+    /// is refused as one of a listed torrent ([`State::reserve_add`]).
+    pub adding: HashMap<String, Instant>,
     /// `InfoHashes::key_hex` (the host's and the preferences' key, `torrent.<key>.*`) to id;
     /// it differs from [`torrent::hash_of`] for a v2-only torrent.
     pub by_key: HashMap<String, TorrentId>,
@@ -1260,6 +1267,12 @@ impl WebUi {
             Some(_) => rookparcel_frontend::add::AwaitingMetadata::default(),
             None => rookparcel_frontend::add::AwaitingMetadata::load(&options),
         };
+        // the same for the magnets whose excluded files are still to be left out (D74); hosted,
+        // the Web UI's own adds are not kept over a restart
+        let excluded = match hosted {
+            Some(_) => Pending::new(),
+            None => Pending::load(&options),
+        };
         let settings = config.settings.clone();
         let mut prefs = Prefs::defaults(&config.save_path, &settings);
         if let Some(d) = &config.move_completed_dir {
@@ -1291,6 +1304,7 @@ impl WebUi {
                 settings_dir: settings_dir.clone(),
                 torrents: HashMap::new(),
                 by_hash: HashMap::new(),
+                adding: HashMap::new(),
                 by_key: HashMap::new(),
                 hosted: hosted.is_some(),
                 next_version: 1,
@@ -1334,7 +1348,7 @@ impl WebUi {
                 search_version: 1,
                 awaiting,
                 adds_version: 1,
-                excluded: Pending::new(),
+                excluded,
                 update: None,
             }),
             replied: Condvar::new(),
@@ -1674,6 +1688,10 @@ impl WebUi {
             // magnets added without the Add dialog: their files once known (D74); hosted too,
             // for the Web UI's own adds
             st.excluded.on_alert(a, &self.shared.handle);
+            let s = &mut *st;
+            if !hosted && s.excluded.save(&mut s.options) {
+                self.shared.save(&mut st);
+            }
             let left = matches!(a, Alert::TorrentRemoved { id, .. } if st.awaiting.holds(*id));
             let s = &mut *st;
             if s.awaiting.on_alert(a, &self.shared.handle, &mut s.options) || left {
@@ -1726,6 +1744,10 @@ impl WebUi {
                     if st.pending_top.remove(&torrent::hash_of(info_hashes)) {
                         self.shared.handle.torrent(*id).queue_position(rookparcel_core::QueueMove::Top);
                     }
+                }
+                // refused: a repeated add is no longer one on its way
+                Alert::AddTorrentFailed { info_hashes: Some(h), .. } => {
+                    st.adding.remove(&torrent::hash_of(h));
                 }
                 Alert::TorrentRemoved { id, .. } => {
                     if let Some(e) = st.torrents.remove(id) {
@@ -1939,7 +1961,7 @@ fn autoload(st: &mut State, policy: &path_policy::PathPolicy, now: i64) -> Vec<(
                 continue;
             }
         };
-        if st.by_hash.contains_key(&torrent::hash_of(&ti.info_hashes())) {
+        if st.listed_or_adding(&torrent::hash_of(&ti.info_hashes())) {
             let key = ti.info_hashes().key_hex();
             let line =
                 torrent_folders::loaded(ti.name(), &key, &path, st.prefs.torrent_folders.autoload_delete);
@@ -2034,10 +2056,32 @@ impl State {
         });
     }
 
+    /// Whether the torrent `hash` is listed, or an add of it is on its way to the engine.
+    pub fn listed_or_adding(&self, hash: &str) -> bool {
+        self.by_hash.contains_key(hash) || self.adding.get(hash).is_some_and(|t| t.elapsed() < ADDING_FOR)
+    }
+
+    /// Takes the add of `hash` for its caller: false when the torrent is listed or an add of
+    /// it is on its way already (the caller refuses it, 409). Taken under the State lock, so
+    /// of two adds at once one gets it. A magnet that does not parse has no hash; its add
+    /// fails anyway.
+    pub fn reserve_add(&mut self, hash: &str) -> bool {
+        self.adding.retain(|_, t| t.elapsed() < ADDING_FOR);
+        if self.listed_or_adding(hash) {
+            return false;
+        }
+        if !hash.is_empty() {
+            self.adding.insert(hash.to_owned(), Instant::now());
+        }
+        true
+    }
+
     fn update(&mut self, s: TorrentStatus, now: i64) {
         let version = self.next_version;
         self.next_version += 1;
         let hash = torrent::hash_of(&s.info_hashes);
+        // listed from now on
+        self.adding.remove(&hash);
         let key = s.info_hashes.key_hex();
         let active = s.download_payload_rate > 0 || s.upload_payload_rate > 0;
         let had_metadata = self.torrents.get(&s.id).is_some_and(|e| e.status.has_metadata);
@@ -2512,6 +2556,7 @@ impl State {
             settings_dir: PathBuf::from("."),
             torrents: HashMap::new(),
             by_hash: HashMap::new(),
+            adding: HashMap::new(),
             by_key: HashMap::new(),
             hosted: false,
             next_version: 1,

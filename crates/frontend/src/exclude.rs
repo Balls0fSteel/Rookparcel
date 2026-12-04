@@ -10,11 +10,11 @@
 //! - the Add New Torrent window starts those files unchecked ([`crate::add::FileTree::for_add`]),
 //!   and the user can tick them back;
 //! - a torrent added without the window gets the priorities in its add parameters, a `.torrent`
-//!   at once and a magnet once its metadata has arrived ([`Pending`]);
+//!   at once and a magnet once its metadata has arrived, after a restart too ([`Pending`]);
 //! - never a torrent restored at start, an imported one, or one from the Add window (the user's
 //!   choice there stands).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use rookparcel_core::metainfo::{TorrentInfo, parse_magnet_uri};
 use rookparcel_core::{
@@ -23,6 +23,7 @@ use rookparcel_core::{
 
 use crate::options::GuiOptions;
 use crate::patterns::SkipPatterns;
+use crate::prefs::Prefs;
 
 /// The most patterns the list keeps.
 pub const MAX_PATTERNS: usize = 256;
@@ -153,21 +154,94 @@ pub fn same_torrent(a: &InfoHashes, b: &InfoHashes) -> bool {
 /// once a magnet's metadata has arrived, its files are asked for (`post_file_list`) and the ones
 /// the list leaves out are set to Don't Download (`prioritize_files`). A GUI owns one, calls
 /// [`Pending::add`] for each such add and hands it every alert ([`Pending::on_alert`]). The
-/// patterns are the ones in force at the add. Not kept over a restart.
+/// patterns are the ones in force at the add.
+///
+/// Kept over a restart when the owner loads it ([`Pending::load`]) and saves it after adds and
+/// alerts ([`Pending::save`]): `torrent.<info-hash>.exclude = <patterns>` in the preferences,
+/// as [`crate::add::AwaitingMetadata`] keeps its magnets. A restored torrent posts no
+/// `TorrentAdded`; it is found at its first status, and one whose metadata came before the
+/// restart has its files asked for then.
 #[derive(Debug, Default)]
 pub struct Pending {
-    /// By info-hash (`InfoHashes::key_hex`), until the engine reports the torrent added.
-    keys: HashMap<String, SkipPatterns>,
-    /// By torrent, until its file list came; whether its metadata has arrived since the add.
-    /// A magnet already in the session is reported added under its existing id, so only a file
-    /// list after `MetadataReceived` counts: an existing torrent's (the Files tab's) never does,
-    /// and its file choices stand.
-    ids: HashMap<TorrentId, (SkipPatterns, bool)>,
+    /// By info-hash (`InfoHashes::key_hex`), until the engine reports the torrent added (or
+    /// shows it, restored).
+    keys: HashMap<String, Patterns>,
+    /// By torrent, until its file list came. A magnet already in the session is reported added
+    /// under its existing id, so only a file list after `MetadataReceived` counts: an existing
+    /// torrent's (the Files tab's) never does, and its file choices stand.
+    ids: HashMap<TorrentId, Waiting>,
+    /// The keys last written to the preferences, and whether the set changed since.
+    saved: HashSet<String>,
+    dirty: bool,
 }
+
+/// The patterns of an add: as stored ([`to_stored`]) and parsed.
+#[derive(Clone, Debug)]
+struct Patterns {
+    text: String,
+    parsed: SkipPatterns,
+    /// Read back after a restart ([`Pending::load`]): found at its first status, not only by
+    /// its `TorrentAdded` (a torrent shown before an add's `TorrentAdded` is one that was in
+    /// the session already).
+    loaded: bool,
+}
+
+#[derive(Debug)]
+struct Waiting {
+    key: String,
+    patterns: Patterns,
+    /// Its metadata has arrived since the add (or it had it when found restored).
+    arrived: bool,
+}
+
+const SUFFIX: &str = ".exclude";
 
 impl Pending {
     pub fn new() -> Pending {
         Pending::default()
+    }
+
+    /// The magnets waiting at the last [`Pending::save`] before a restart.
+    pub fn load(prefs: &Prefs) -> Pending {
+        let mut p = Pending::new();
+        for (k, v) in prefs.entries() {
+            let Some(key) = k.strip_prefix("torrent.").and_then(|k| k.strip_suffix(SUFFIX)) else { continue };
+            let parsed = SkipPatterns::parse(v);
+            p.saved.insert(key.to_owned());
+            if !parsed.is_empty() {
+                p.keys.insert(key.to_owned(), Patterns { text: v.to_owned(), parsed, loaded: true });
+            } else {
+                // nothing to wait for: the key goes at the next save
+                p.dirty = true;
+            }
+        }
+        p
+    }
+
+    /// Writes the waiting magnets to `prefs` when they changed (`torrent.<key>.exclude`,
+    /// removing the ones no longer waiting); true when it did, and the preferences want saving.
+    pub fn save(&mut self, prefs: &mut Prefs) -> bool {
+        if !self.dirty {
+            return false;
+        }
+        self.dirty = false;
+        let mut now = HashSet::new();
+        for (key, p) in self.keys.iter().chain(self.ids.values().map(|w| (&w.key, &w.patterns))) {
+            prefs.set(&format!("torrent.{key}{SUFFIX}"), &p.text);
+            now.insert(key.clone());
+        }
+        for gone in self.saved.difference(&now) {
+            prefs.remove(&format!("torrent.{gone}{SUFFIX}"));
+        }
+        self.saved = now;
+        true
+    }
+
+    /// Moves the magnet `key`, if it waits for its id, to torrent `id`.
+    fn found(&mut self, key: &str, id: TorrentId, arrived: bool) {
+        if let Some(patterns) = self.keys.remove(key) {
+            self.ids.insert(id, Waiting { key: key.to_owned(), patterns, arrived });
+        }
     }
 
     /// A torrent added without the Add New Torrent window, before it goes to the engine: a
@@ -190,49 +264,66 @@ impl Pending {
         if apply_to_new(p, o) || !p.file_priorities.is_empty() {
             return;
         }
-        let Some(patterns) = patterns(o) else { return };
+        let Some(parsed) = patterns(o) else { return };
         let hashes = match &p.source {
             TorrentSource::Magnet(uri) => parse_magnet_uri(uri).ok().map(|m| m.info_hashes),
             TorrentSource::InfoHash(h) => Some(*h),
             _ => None,
         };
         if let Some(h) = hashes.filter(|h| !in_session(h)) {
-            self.keys.insert(h.key_hex(), patterns);
+            let text = to_stored(&o.exclude_list);
+            self.keys.insert(h.key_hex(), Patterns { text, parsed, loaded: false });
+            self.dirty = true;
         }
     }
 
-    /// Follows the engine: an added magnet's id, its metadata (its files are asked for), its
-    /// file list (the priorities are set), and torrents removed or not added (forgotten).
+    /// Follows the engine: an added magnet's id (a restored one's at its first status), its
+    /// metadata (its files are asked for), its file list (the priorities are set), and torrents
+    /// removed or not added (forgotten).
     pub fn on_alert(&mut self, alert: &Alert, handle: &SessionHandle) {
         if self.keys.is_empty() && self.ids.is_empty() {
             return;
         }
         match alert {
             Alert::TorrentAdded { id, info_hashes, .. } => {
-                if let Some(p) = self.keys.remove(&info_hashes.key_hex()) {
-                    self.ids.insert(*id, (p, false));
+                self.found(&info_hashes.key_hex(), *id, false);
+            }
+            // restored torrents post no `TorrentAdded`; one whose metadata came before the
+            // restart posts no `MetadataReceived` either
+            Alert::StateUpdate(v) if self.keys.values().any(|p| p.loaded) => {
+                for st in v.iter() {
+                    let key = st.info_hashes.key_hex();
+                    if self.keys.get(&key).is_some_and(|p| p.loaded) {
+                        self.found(&key, st.id, st.has_metadata);
+                        if st.has_metadata {
+                            handle.torrent(st.id).post_file_list();
+                        }
+                    }
                 }
             }
             Alert::AddTorrentFailed { info_hashes: Some(h), .. } => {
-                self.keys.remove(&h.key_hex());
+                self.dirty |= self.keys.remove(&h.key_hex()).is_some();
             }
             Alert::MetadataReceived { id } => {
-                if let Some((_, arrived)) = self.ids.get_mut(id) {
-                    *arrived = true;
+                if let Some(w) = self.ids.get_mut(id) {
+                    w.arrived = true;
                     handle.torrent(*id).post_file_list();
                 }
             }
             // an empty list: asked for before the metadata came (the Files tab); one before
             // `MetadataReceived`: a torrent that was in the session already
-            Alert::FileList { id, files } if !files.is_empty() && self.ids.get(id).is_some_and(|e| e.1) => {
-                if let Some((p, _)) = self.ids.remove(id) {
-                    if let Some(v) = priorities_of_entries(files, &p) {
+            Alert::FileList { id, files }
+                if !files.is_empty() && self.ids.get(id).is_some_and(|w| w.arrived) =>
+            {
+                if let Some(w) = self.ids.remove(id) {
+                    self.dirty = true;
+                    if let Some(v) = priorities_of_entries(files, &w.patterns.parsed) {
                         handle.torrent(*id).prioritize_files(v);
                     }
                 }
             }
             Alert::TorrentRemoved { id, .. } => {
-                self.ids.remove(id);
+                self.dirty |= self.ids.remove(id).is_some();
             }
             _ => {}
         }
@@ -251,10 +342,11 @@ impl Pending {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use rookparcel_core::{InfoHashes, Sha1Hash, Sha256Hash};
 
     use super::*;
-    use crate::prefs::Prefs;
 
     fn gui(on: bool, list: &str) -> GuiOptions {
         let mut o = GuiOptions::load(&Prefs::default(), "/dl");
@@ -448,6 +540,100 @@ mod tests {
         let files = [entry("Show/a.mkv", false), entry("Show/.pad/1", true), entry("Show/lnk/b.LNK", false)];
         assert_eq!(priorities_of_entries(&files, &p), Some(vec![N, X, X]));
         assert_eq!(priorities_of_entries(&files[2..], &p), None);
+    }
+
+    /// A magnet whose metadata comes only after a restart still leaves out the files: the
+    /// patterns are kept as `torrent.<key>.exclude` until its files are set, and the restored
+    /// torrent (which posts no `TorrentAdded`) is found at its first status.
+    #[test]
+    fn a_waiting_magnet_is_kept_over_a_restart() {
+        use rookparcel_core::TorrentStatus;
+        let session = rookparcel_core::Session::start_mock(Default::default(), Default::default());
+        let handle = session.handle();
+        let h = InfoHashes::v1(Sha1Hash([7; 20]));
+        let pref = format!("torrent.{}.exclude", h.key_hex());
+        let magnet = || {
+            AddTorrentParams::new(
+                TorrentSource::Magnet(format!("magnet:?xt=urn:btih:{}", h.key_hex())),
+                "/dl",
+            )
+        };
+        let o = gui(true, " *.lnk |Thumbs.db");
+        let status = |id, has_metadata| {
+            Alert::StateUpdate(vec![TorrentStatus {
+                id,
+                info_hashes: h,
+                has_metadata,
+                ..TorrentStatus::default()
+            }])
+        };
+        let files: Arc<[FileEntry]> = ["x/a.mkv", "x/b.lnk"]
+            .iter()
+            .map(|p| FileEntry {
+                path: (*p).into(),
+                size: 1,
+                offset: 0,
+                first_piece: 0,
+                last_piece: 0,
+                pad_file: false,
+                priority: N,
+            })
+            .collect();
+        let file_list = |id| Alert::FileList { id, files: files.clone() };
+        let mut prefs = Prefs::default();
+        let mut pending = Pending::new();
+        pending.add(&mut magnet(), &o, |_| false);
+        assert!(pending.save(&mut prefs));
+        assert_eq!(prefs.get(&pref), Some("*.lnk; Thumbs.db"));
+        assert!(!pending.save(&mut prefs), "nothing changed");
+        // added; the program closes before the metadata came
+        pending.on_alert(
+            &Alert::TorrentAdded { id: TorrentId::from_raw(1), info_hashes: h, name: String::new() },
+            &handle,
+        );
+        assert!(!pending.save(&mut prefs) && prefs.get(&pref).is_some());
+
+        // restarted: found at its first status, without metadata yet
+        let mut pending = Pending::load(&prefs);
+        let id = TorrentId::from_raw(4);
+        assert!(!pending.is_empty() && !pending.holds(id));
+        pending.on_alert(&status(id, false), &handle);
+        assert!(pending.holds(id));
+        // its list before the metadata (the Files tab) is not the one waited for
+        pending.on_alert(&file_list(id), &handle);
+        assert!(pending.holds(id));
+        pending.on_alert(&Alert::MetadataReceived { id }, &handle);
+        pending.on_alert(&file_list(id), &handle);
+        assert!(pending.is_empty());
+        assert!(pending.save(&mut prefs));
+        assert!(prefs.get(&pref).is_none(), "done: the key goes");
+
+        // the metadata came before the restart, the files were not set yet: they are now
+        prefs.set(&pref, "*.lnk");
+        let mut pending = Pending::load(&prefs);
+        pending.on_alert(&status(id, true), &handle);
+        assert!(pending.holds(id));
+        pending.on_alert(&file_list(id), &handle);
+        assert!(pending.is_empty());
+
+        // removed while waiting: forgotten, in the preferences too
+        prefs.set(&pref, "*.lnk");
+        let mut pending = Pending::load(&prefs);
+        pending.on_alert(&status(id, false), &handle);
+        pending.on_alert(&Alert::TorrentRemoved { id, info_hashes: h }, &handle);
+        assert!(pending.is_empty() && pending.save(&mut prefs) && prefs.get(&pref).is_none());
+
+        // a value with no pattern left waits for nothing, and goes at the next save
+        prefs.set(&pref, " ; ");
+        let mut pending = Pending::load(&prefs);
+        assert!(pending.is_empty() && pending.save(&mut prefs) && prefs.get(&pref).is_none());
+
+        // an add of this run is found by its `TorrentAdded` only: a torrent of that hash shown
+        // before it is one that was in the session already
+        let mut pending = Pending::new();
+        pending.add(&mut magnet(), &o, |_| false);
+        pending.on_alert(&status(id, true), &handle);
+        assert!(!pending.holds(id));
     }
 
     /// A magnet of a torrent already in the session (a restored one, one waiting for the Add
