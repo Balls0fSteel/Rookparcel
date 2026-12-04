@@ -4,6 +4,15 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-05_001237_1796425957: 1.2.137, the release review's findings
+
+- **Release review** (SECURITY-REVIEW.md "Release 1.2.137"): five Low. Fixed: nox's Run
+  Program for a magnet cancelled in one alert batch with its removal; the Web UI's check refuses
+  changed tracker and list texts with their boxes off, as the GUIs; the list addresses'
+  credentials left out of settings copies. Open in BACKLOG: the "added" program after a
+  restart, a status from before OK's rename or move, and the review's Info items.
+- Release notes `docs/releases/1.2.137.md` (1.2.135-1.2.136 unpublished), Flatpak metainfo.
+
 ## 2026-12-04_231430_1796422470: 1.2.136, the write cache's box on the Disk Cache page
 
 - **Enable caching of disk writes** (`use_write_cache`, D3) on the Disk Cache page of every

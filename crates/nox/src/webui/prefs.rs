@@ -1779,7 +1779,8 @@ pub(crate) fn validate(w: &Working) -> Result<(), Refusal> {
         return refuse("webui.bypass_auth_subnets", &tr!(PrefBadSubnet, entry = entry));
     }
     // `frontend::pref_pages::check`'s rules (D66): a typed line that is no tracker address
-    // would be dropped silently otherwise, and a list is fetched over https only
+    // would be dropped silently otherwise, and a list is fetched over https only (a changed text
+    // whatever its box says: [`check_changed_texts`])
     if let Some(e) =
         pref_pages::typed_trackers_error(&w.prefs.trackers_list).filter(|_| w.prefs.trackers_append)
     {
@@ -1801,6 +1802,34 @@ pub(crate) fn validate(w: &Working) -> Result<(), Refusal> {
     ] {
         if let Some(why) = pref_pages::run_command_error(line).filter(|_| on) {
             return refuse(id, &why);
+        }
+    }
+    Ok(())
+}
+
+/// The GUIs' rule for the texts `frontend::pref_pages::text_error` judges (their `Form::read`,
+/// Win32's own reading, instant apply): a typed tracker list, a list address (D66, D75) or a
+/// Run Program line (D67) that cannot be stored is refused when the change gives a new one,
+/// whatever its box says, so it is not stored with its box off either. A text stored before (an
+/// older version's file, one edited by hand) that comes back as it was blocks no other change.
+/// `w` is the change (an address sent back as [`shown_address`] showed it already the stored
+/// one, [`keep_addresses`]), `old` what is stored.
+fn check_changed_texts(w: &Working, old: &Working) -> Result<(), Refusal> {
+    let texts = |w: &Working| {
+        let p = &w.prefs;
+        [
+            (pref_pages::IPFILTER_URL, p.ip_filter_url.clone()),
+            (pref_pages::TRACKERS_LIST, p.trackers_list.clone()),
+            (pref_pages::TRACKERS_URL, p.trackers_url.clone()),
+            (pref_pages::RUN_ADDED, p.run_added.clone()),
+            (pref_pages::RUN_FINISHED, p.run_finished.clone()),
+        ]
+    };
+    for ((id, new), (_, was)) in texts(w).into_iter().zip(texts(old)) {
+        if new != was {
+            if let Some(why) = pref_pages::text_error(id, &new) {
+                return Err((id.to_owned(), why));
+            }
         }
     }
     Ok(())
@@ -2119,6 +2148,12 @@ fn commit_read(
             st.push_log(None, line, unix_now());
             return Err(((*id).to_owned(), tr!(RunErrRemote).to_owned()).into());
         }
+    }
+    // a changed text that cannot be stored, as the tracker list typed (before it is tidied
+    // below, which would drop a bad line without a word); hosted, a change of these is the
+    // host's own, refused with its own answer (above, below)
+    if !st.hosted {
+        check_changed_texts(&w, &now)?;
     }
     validate(&w)?;
     if st.hosted && w.prefs.alt_enabled {
@@ -2672,6 +2707,7 @@ mod tests {
         for (def, v) in &changes {
             def.set(&mut w, v.clone());
         }
+        check_changed_texts(&w, &Working::from_state(st))?;
         validate(&w)?;
         Ok(w)
     }
@@ -3009,8 +3045,19 @@ mod tests {
             let body = Json::obj().with("trackers.from_url", true).with("trackers.url", url).to_json();
             assert_eq!(bad(&body), ("trackers.url".to_owned(), tr!(TrackersErrHttps).to_owned()), "{url}");
         }
-        // an address that is not switched on is not checked (nothing fetches it)
-        assert!(edited(&st, r#"{"trackers.url":"http://lists.example/t.txt"}"#).is_ok());
+        // a changed text that cannot be stored is refused with its box off too, as in the GUIs
+        // (`pref_pages::text_error`): it would be stored, and used once the box is switched on
+        let https = ("trackers.url".to_owned(), tr!(TrackersErrHttps).to_owned());
+        assert_eq!(edited(&st, r#"{"trackers.url":"http://lists.example/t.txt"}"#).err().unwrap(), https);
+        let line = ("trackers.list".to_owned(), tr!(TrackersErrLine).to_owned());
+        assert_eq!(
+            edited(&st, &Json::obj().with("trackers.list", format!("{A}\nnot one")).to_json()).err().unwrap(),
+            line
+        );
+        let ip = ("ipfilter.url".to_owned(), tr!(TrackersErrHttps).to_owned());
+        assert_eq!(edited(&st, r#"{"ipfilter.url":"ftp://lists.example/l.gz"}"#).err().unwrap(), ip);
+        // emptied is fine with the box off
+        assert!(edited(&st, r#"{"trackers.url":"","ipfilter.url":""}"#).is_ok());
 
         let dir = std::env::temp_dir().join(format!("nox-prefs-trackers-{}", std::process::id()));
         let session = rookparcel_core::Session::start_mock(Settings::default(), Default::default());
@@ -3103,6 +3150,10 @@ mod tests {
             parse(&Json::obj().with("trackers.append", false).with("webui.current_password", "x")).unwrap();
         let refused = commit_as(&shared, &off).unwrap_err();
         assert_eq!(refused, ("trackers.append".to_owned(), HOSTED_NO_TRACKERS.to_owned()));
+        // an address that could not be stored either gets the same answer
+        let bad = Json::obj().with("trackers.url", "http://x.example/l").with("webui.current_password", "x");
+        let refused = commit_as(&shared, &parse(&bad).unwrap()).unwrap_err();
+        assert_eq!(refused, ("trackers.url".to_owned(), HOSTED_NO_TRACKERS.to_owned()));
         let st = shared.lock();
         assert!(st.prefs.trackers_append);
         let mut g = GuiOptions::load(&rookparcel_frontend::prefs::Prefs::default(), "/dl");
@@ -3110,6 +3161,65 @@ mod tests {
         st.prefs.apply_to(&mut g);
         assert!(!g.trackers_append && g.trackers_list.is_empty(), "a host's list is never overwritten");
         assert_eq!(g.trackers_url, "https://host.example/list");
+    }
+
+    /// The GUIs' rule for a changed Trackers or IP filter text (`pref_pages::text_error`) on the
+    /// commit path: one that cannot be stored is refused whatever its box says; one stored
+    /// before that comes back as it was (an address as the page showed it, without its user
+    /// name, password or query) blocks no other change.
+    #[test]
+    fn a_changed_text_that_cannot_be_stored_is_refused_with_its_box_off() {
+        const A: &str = "udp://a.example:6969/announce";
+        const OLD_URL: &str = "http://user:pin@lists.example/l.gz?key=1";
+        let dir = std::env::temp_dir().join(format!("nox-prefs-texts-{}", std::process::id()));
+        let session = rookparcel_core::Session::start_mock(Settings::default(), Default::default());
+        let shared = State::shared_for_tests(session.handle(), dir);
+        *shared.lock() = state();
+        shared.lock().sessions.insert(
+            "s".to_owned(),
+            super::super::ClientSession { last_used: std::time::Instant::now(), maindata: None, peers: None },
+        );
+        // stored before the rule (an older version's file), their boxes off
+        {
+            let mut st = shared.lock();
+            st.prefs.trackers_url = OLD_URL.to_owned();
+            st.prefs.ip_filter_url = OLD_URL.to_owned();
+            st.prefs.trackers_list = format!("{A}\nnot a tracker");
+            assert!(!st.prefs.trackers_append && !st.prefs.trackers_from_url && !st.prefs.ip_filter_from_url);
+        }
+        let commit = |j: Json| commit_as(&shared, &parse(&j).unwrap());
+        // another change, with the texts sent back as the page shows them: taken, no password
+        let shown = shown_address(OLD_URL);
+        assert_eq!(shown, "http://lists.example/l.gz");
+        let page = Json::obj()
+            .with("ui.add_stopped", true)
+            .with("trackers.url", shown.as_str())
+            .with("ipfilter.url", shown.as_str())
+            .with("trackers.list", format!("{A}\nnot a tracker"));
+        commit(page).unwrap();
+        {
+            let st = shared.lock();
+            assert!(st.prefs.start_paused);
+            assert_eq!((st.prefs.trackers_url.as_str(), st.prefs.ip_filter_url.as_str()), (OLD_URL, OLD_URL));
+        }
+        // a new text that cannot be stored: refused with the current password too, nothing taken
+        let https = tr!(TrackersErrHttps).to_owned();
+        for (id, text, why) in [
+            ("trackers.url", "http://lists.example/new.txt".to_owned(), https.clone()),
+            ("ipfilter.url", "lists.example/new.gz".to_owned(), https),
+            ("trackers.list", format!("{A}\nws://x.example/"), tr!(TrackersErrLine).to_owned()),
+        ] {
+            let body =
+                Json::obj().with("ui.add_stopped", false).with(id, text).with("webui.current_password", "x");
+            assert_eq!(commit(body).unwrap_err(), (id.to_owned(), why), "{id}");
+            assert!(shared.lock().prefs.start_paused, "{id}: nothing taken");
+        }
+        assert_eq!(shared.lock().prefs.trackers_url, OLD_URL);
+        // a new one that can be stored is taken, its box still off
+        let good = "https://lists.example/new.gz";
+        commit(Json::obj().with("ipfilter.url", good).with("webui.current_password", "x")).unwrap();
+        let st = shared.lock();
+        assert!(!st.prefs.ip_filter_from_url && st.prefs.ip_filter_url == good);
     }
 
     /// The peer countries' database (D82) has a status line under its box, but not hosted (the
@@ -3200,8 +3310,18 @@ mod tests {
                 "{line}"
             );
         }
-        // a line that is not switched on is not checked (nothing starts it)
-        assert!(edited(&st, r#"{"run.finished":"\"unclosed"}"#).is_ok());
+        // a changed line that cannot run is refused with its box off too, as in the GUIs
+        // (`pref_pages::text_error`): it would be stored, and run once the box is switched on
+        assert_eq!(
+            edited(&st, r#"{"run.finished":"\"unclosed"}"#).err().unwrap(),
+            ("run.finished".to_owned(), tr!(RunErrQuote).to_owned())
+        );
+        assert!(edited(&st, r#"{"run.finished":""}"#).is_ok(), "an empty line is fine with its box off");
+        // one stored before (an older version's file), its box off, blocks no other change
+        let mut stored = state();
+        stored.prefs.run_added = r#""/x/open %N"#.to_owned();
+        assert!(edited(&stored, r#"{"ui.add_stopped":true,"run.added":"\"/x/open %N"}"#).is_ok());
+        assert!(edited(&stored, r#"{"run.added":"\"/x/other %N"}"#).is_err(), "a new one is refused");
 
         let dir = std::env::temp_dir().join(format!("nox-prefs-run-{}", std::process::id()));
         let session = rookparcel_core::Session::start_mock(Settings::default(), Default::default());
@@ -3282,6 +3402,12 @@ mod tests {
         let refused =
             commit_request(&shared, &parse(&quote).unwrap(), "s", TEST_IP, RunGate::Open, read).unwrap_err();
         assert_eq!(refused, ("run.added".to_owned(), tr!(RunErrQuote).to_owned()));
+        // its box off too (`pref_pages::text_error`, as in the GUIs)
+        let quote = Json::obj().with("run.added", "\"unclosed").with("webui.current_password", "x");
+        let refused =
+            commit_request(&shared, &parse(&quote).unwrap(), "s", TEST_IP, RunGate::Open, read).unwrap_err();
+        assert_eq!(refused, ("run.added".to_owned(), tr!(RunErrQuote).to_owned()));
+        assert!(shared.lock().prefs.run_added.is_empty());
         commit_request(&shared, &body(Some("x")), "s", TEST_IP, RunGate::Open, read).unwrap();
         {
             // the same values again are no change: no password is asked, from anywhere

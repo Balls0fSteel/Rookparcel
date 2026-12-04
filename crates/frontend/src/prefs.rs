@@ -40,9 +40,26 @@ pub fn is_sealed_key(key: &str) -> bool {
 /// live on there ([`without_secret_lines`], `guard`). The lines go whole, never emptied. Copied
 /// back by hand, such a file has none of them: the proxy and the search sources need theirs
 /// typed again, a GUI's Web UI does not start without a login and nox makes a temporary
-/// password, there is no API key, and the windows' lock is off until a PIN is set again.
+/// password, there is no API key, and the windows' lock is off until a PIN is set again. The
+/// lists' addresses keep their lines, cleaned of credentials ([`is_address_key`]).
 pub fn is_secret_key(key: &str) -> bool {
     is_sealed_key(key) || ["webui.password", "webui.api_key", crate::ui_lock::PIN_KEY].contains(&key)
+}
+
+/// The keys of the addresses lists are fetched from (the trackers' list, D66; the IP filter's,
+/// D75): a subscription's user name, password or PIN may be part of them. The copies kept beside
+/// the file keep such an address as the Logger shows it ([`crate::ip_filter_list::redact`]:
+/// without the user name and password, the query and the fragment), not whole.
+pub fn is_address_key(key: &str) -> bool {
+    ["trackers.url", "ipfilter.url"].contains(&key)
+}
+
+/// A list address as the copies kept beside the file hold it ([`is_address_key`]): `None` when
+/// it is fine as it is (nothing [`crate::ip_filter_list::redact`] would take out).
+pub fn address_without_secrets(url: &str) -> Option<String> {
+    let url = url.trim();
+    let clean = crate::ip_filter_list::redact(url);
+    (clean != url).then_some(clean)
 }
 
 /// A `key=value` line whose key [`is_secret_key`] names (read as [`parse`] reads it).
@@ -51,20 +68,59 @@ fn is_secret_line(line: &str) -> bool {
     !line.trim_start().starts_with('#') && line.split_once('=').is_some_and(|(k, _)| is_secret_key(k.trim()))
 }
 
-/// The bytes of a `key=value` file without the lines of secrets ([`is_secret_key`]), every
-/// other byte as it was: UTF-8 or 8-bit text line by line, UTF-16 (with its byte order mark,
-/// a stray last byte kept) unit by unit, so a damaged file's copy keeps its damage.
+/// A `key=value` line of a list address that holds more than [`address_without_secrets`] keeps:
+/// the line with the address cleaned, every other character (the key, the blanks around the
+/// value, the line's end) as it was. `None` for any other line.
+fn address_line_without_secrets(line: &str) -> Option<String> {
+    let body = line.trim_start_matches('\u{feff}');
+    if body.trim_start().starts_with('#') {
+        return None;
+    }
+    let (key, value) = line.split_once('=')?;
+    if !is_address_key(key.trim_start_matches('\u{feff}').trim()) {
+        return None;
+    }
+    let url = value.trim();
+    let clean = address_without_secrets(url)?;
+    let lead = value.len() - value.trim_start().len();
+    Some(format!("{key}={}{clean}{}", &value[..lead], &value[lead + url.len()..]))
+}
+
+/// What becomes of one line in the copies: `None` when it goes (a secret, [`is_secret_key`]; an
+/// address with credentials that does not read as text, so it cannot be cleaned), else the line,
+/// a list address cleaned ([`address_line_without_secrets`]).
+fn copy_line(text: &str, valid: bool) -> Option<Option<String>> {
+    if is_secret_line(text) {
+        return None;
+    }
+    match address_line_without_secrets(text) {
+        Some(_) if !valid => None,
+        clean => Some(clean),
+    }
+}
+
+/// The bytes of a `key=value` file without the lines of secrets ([`is_secret_key`]) and with
+/// the list addresses cleaned ([`is_address_key`]), every other byte as it was: UTF-8 or 8-bit
+/// text line by line, UTF-16 (with its byte order mark, a stray last byte kept) unit by unit, so
+/// a damaged file's copy keeps its damage. A list address with credentials on a line that does
+/// not read as text goes with its line.
 pub fn without_secret_lines(bytes: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(bytes.len());
     match utf16_units(bytes) {
         Some((units, odd)) => {
             let big = bytes[0] == 0xFE;
             out.extend_from_slice(&bytes[..2]);
+            let mut put = |units: &mut dyn Iterator<Item = u16>| {
+                for u in units {
+                    out.extend(if big { u.to_be_bytes() } else { u.to_le_bytes() });
+                }
+            };
             for line in units.split_inclusive(|&u| u == u16::from(b'\n')) {
-                if !is_secret_line(&String::from_utf16_lossy(line)) {
-                    for u in line {
-                        out.extend(if big { u.to_be_bytes() } else { u.to_le_bytes() });
-                    }
+                let valid = String::from_utf16(line).is_ok();
+                match copy_line(&String::from_utf16_lossy(line), valid) {
+                    None => {}
+                    Some(None) => put(&mut line.iter().copied()),
+                    Some(Some(clean)) => put(&mut clean.encode_utf16()),
                 }
             }
             if odd {
@@ -73,8 +129,11 @@ pub fn without_secret_lines(bytes: &[u8]) -> Vec<u8> {
         }
         None => {
             for line in bytes.split_inclusive(|&b| b == b'\n') {
-                if !is_secret_line(&String::from_utf8_lossy(line)) {
-                    out.extend_from_slice(line);
+                let valid = std::str::from_utf8(line).is_ok();
+                match copy_line(&String::from_utf8_lossy(line), valid) {
+                    None => {}
+                    Some(None) => out.extend_from_slice(line),
+                    Some(Some(clean)) => out.extend_from_slice(clean.as_bytes()),
                 }
             }
         }
@@ -882,5 +941,46 @@ x=1
             assert_eq!(without_secret_lines(&damaged), clean, "{big}");
         }
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The lists' addresses ([`is_address_key`]) stay in the copies without their user name,
+    /// password, query and fragment, every other byte of the line kept; a clean one is not
+    /// touched, and a copy cleaned again stays as it is. One that does not read as text goes.
+    #[test]
+    fn list_addresses_keep_no_credentials_in_the_copies() {
+        let bytes: &[u8] = b"a=1\r\ntrackers.url = https://u:p%40ss@lists.example/t.txt?pin=9#x \r\n\
+                             ipfilter.url=https://user:pa?ss@lists.example/l.gz\n\
+                             other.url=https://u:p@x.example/\nipfilter.url=https://lists.example/c.gz\n\
+                             trackers.url=https://lists.example/t\xe9.txt?k=1\nb=\xe92";
+        let kept: &[u8] = b"a=1\r\ntrackers.url = https://lists.example/t.txt \r\n\
+                            ipfilter.url=https://lists.example/l.gz\n\
+                            other.url=https://u:p@x.example/\nipfilter.url=https://lists.example/c.gz\n\
+                            b=\xe92";
+        assert_eq!(without_secret_lines(bytes), kept);
+        assert_eq!(without_secret_lines(kept), kept, "cleaned once");
+        let clean: &[u8] = b"trackers.url=https://lists.example/t.txt\r\nipfilter.url= \r\n";
+        assert_eq!(without_secret_lines(clean), clean, "nothing to take out");
+        assert_eq!(address_without_secrets(" https://lists.example/t.txt "), None);
+        assert_eq!(
+            address_without_secrets("https://a:b@h.example/l?c").as_deref(),
+            Some("https://h.example/l")
+        );
+
+        // UTF-16, a stray last byte kept
+        let text = "a=1\r\nipfilter.url=https://u:p@lists.example/l.gz?k=1\r\nb=2\r\n";
+        for big in [false, true] {
+            let units = |s: &str| -> Vec<u8> {
+                s.encode_utf16().flat_map(|u| if big { u.to_be_bytes() } else { u.to_le_bytes() }).collect()
+            };
+            let bom: [u8; 2] = if big { [0xFE, 0xFF] } else { [0xFF, 0xFE] };
+            let mut copied = bom.to_vec();
+            copied.extend(units(text));
+            copied.push(0x41);
+            let mut clean = bom.to_vec();
+            clean.extend(units("a=1\r\nipfilter.url=https://lists.example/l.gz\r\nb=2\r\n"));
+            clean.push(0x41);
+            assert_eq!(without_secret_lines(&copied), clean, "{big}");
+            assert_eq!(without_secret_lines(&clean), clean, "{big}: cleaned once");
+        }
     }
 }
