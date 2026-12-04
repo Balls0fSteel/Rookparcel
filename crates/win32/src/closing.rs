@@ -119,24 +119,45 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         }
         if msg == WM_INITDIALOG {
             SetWindowLongPtrW(dlg, DWLP_USER, lp);
-            let st = &mut *(lp as *mut State);
             SetWindowTextW(dlg, wide(tr!(ExitTitle)).as_ptr());
             send(dlg, WM_SETICON, ICON_BIG as usize, crate::icons::app_icon(32) as isize);
             send(dlg, WM_SETICON, ICON_SMALL as usize, crate::icons::app_icon(16) as isize);
             init_list(GetDlgItem(dlg, ID_LIST as i32));
-            if st.end_session {
-                ShutdownBlockReasonCreate(dlg, wide(tr!(EndSessionSaving)).as_ptr());
-            }
-            refresh(dlg, st);
+            dialogs::with_state(dlg, |st: &mut State| {
+                if st.end_session {
+                    ShutdownBlockReasonCreate(dlg, wide(tr!(EndSessionSaving)).as_ptr());
+                }
+                refresh(dlg, st);
+            });
             SetTimer(dlg, TIMER, closing::REFRESH.as_millis() as u32, None);
             SetForegroundWindow(dlg);
             return 1;
         }
-        let st = GetWindowLongPtrW(dlg, DWLP_USER) as *mut State;
-        if st.is_null() {
+        // Quit Now; the close box (and Esc) mean it too, with its question. Asked with the state
+        // free: the timer keeps the window and its list current behind the question
+        if (msg == WM_COMMAND && loword(wp) == ID_QUIT) || msg == WM_CLOSE {
+            quit_now(dlg);
+            return 1;
+        }
+        // only what uses the state, so that the many messages `refresh` sends back here (a
+        // label's paint, `SetWindowPos`) are not turned away, each a redraw of the window
+        let uses_state = match msg {
+            WM_TIMER | WM_DESTROY => true,
+            WM_NOTIFY => (*(lp as *const NMHDR)).code == LVN_GETDISPINFOW,
+            _ => false,
+        };
+        if !uses_state {
             return 0;
         }
-        let st = &mut *st;
+        // one `&mut State` at a time: a list's row asked for while it is in use is turned away
+        // and drawn again once it is free (`dialogs::with_state`)
+        dialogs::with_state(dlg, |st: &mut State| message(dlg, st, msg, wp, lp)).unwrap_or(0)
+    }
+}
+
+/// [`proc_`]'s messages that use the state.
+unsafe fn message(dlg: HWND, st: &mut State, msg: u32, wp: WPARAM, lp: LPARAM) -> isize {
+    unsafe {
         match msg {
             WM_TIMER if wp == TIMER => {
                 if closing::done(&st.exit, &st.exit.status()) {
@@ -154,15 +175,6 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                         st.rows.get(di.item.iItem as usize).and_then(|r| r.get(di.item.iSubItem as usize));
                     copy_to(di.item.pszText, di.item.cchTextMax, cell.map_or("", |c| c));
                 }
-                1
-            }
-            WM_COMMAND if loword(wp) == ID_QUIT => {
-                quit_now(dlg, st);
-                1
-            }
-            // the close box (and Esc) mean Quit Now, with its question
-            WM_CLOSE => {
-                quit_now(dlg, st);
                 1
             }
             WM_DESTROY => {
@@ -319,17 +331,24 @@ unsafe fn text_height(label: HWND, text: &str, width: i32) -> i32 {
 }
 
 /// Quit Now: says what it gives up and asks, then cuts the waits short (the window ends once
-/// the engine is past saving).
-unsafe fn quit_now(dlg: HWND, st: &mut State) {
-    let s = st.exit.status();
-    if !closing::quit_offered(&s) {
-        return;
-    }
-    if let Some(q) = closing::question(&closing::consequences(&s)) {
-        if !dialogs::confirm(dlg, &q) {
-            return;
+/// the engine is past saving). The question is asked with the state free, so the window's timer
+/// and list run behind it.
+unsafe fn quit_now(dlg: HWND) {
+    unsafe {
+        let asked = dialogs::with_state(dlg, |st: &mut State| {
+            let s = st.exit.status();
+            closing::quit_offered(&s).then(|| closing::question(&closing::consequences(&s)))
+        });
+        // not offered, or the state in use further up
+        let Some(Some(question)) = asked else { return };
+        if let Some(q) = question {
+            if !dialogs::confirm(dlg, &q) {
+                return;
+            }
         }
+        dialogs::with_state(dlg, |st: &mut State| {
+            st.exit.hurry();
+            refresh(dlg, st);
+        });
     }
-    st.exit.hurry();
-    unsafe { refresh(dlg, st) };
 }

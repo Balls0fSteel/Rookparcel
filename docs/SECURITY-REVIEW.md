@@ -731,7 +731,10 @@ against the code here. Nothing critical, high or medium.
 - **Low, fixed in 1.2.128** (soundness): Add Torrent's `rescaled` and `resizable` held a
   `&mut State` from `DWLP_USER` across `SetWindowPos`, which re-enters the dialog procedure and
   derived a second one. The sizing fields are now cells, and the resize path and the messages it
-  sends back (`WM_SIZE`, `WM_GETMINMAXINFO`) use shared references only.
+  sends back (`WM_SIZE`, `WM_GETMINMAXINFO`) use shared references only. An audit then found
+  the same pattern in nine more dialogs (message boxes, pickers, menus and control
+  notifications re-entering, Search Results freeing its state under a live reference); since
+  1.2.129 every dialog lends its state through `dialogs::with_state`, one `&mut` at a time.
 - **Judged fine:** validators of the conditional fetch (control characters dropped, 1 KiB cap,
   sent only for the kept copy's own address, an unrequested 304 is an error); exclude patterns
   from local prefs only, capped, not saved when hosted; the search pool (32 threads, dropped

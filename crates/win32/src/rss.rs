@@ -133,21 +133,28 @@ unsafe extern "system" fn feed_proc(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
         }
         if msg == WM_INITDIALOG {
             SetWindowLongPtrW(dlg, DWLP_USER, lp);
-            let st = &*(lp as *const FeedState);
-            set_text(dlg, &st.title);
-            set_text(item(dlg, ID_URL), &st.form.url);
-            set_text(item(dlg, ID_ALIAS), &st.form.alias);
-            set_check(dlg, if st.form.subscribe { ID_AUTO } else { ID_NO_AUTO }, true);
-            set_check(dlg, ID_AUTO_SMART, st.form.smart);
-            EnableWindow(item(dlg, ID_AUTO_SMART), st.form.subscribe as i32);
+            // the texts' `WM_SETTEXT` and `EN_CHANGE` come back here: turned away meanwhile
+            dialogs::with_state(dlg, |st: &mut FeedState| {
+                set_text(dlg, &st.title);
+                set_text(item(dlg, ID_URL), &st.form.url);
+                set_text(item(dlg, ID_ALIAS), &st.form.alias);
+                set_check(dlg, if st.form.subscribe { ID_AUTO } else { ID_NO_AUTO }, true);
+                set_check(dlg, ID_AUTO_SMART, st.form.smart);
+                EnableWindow(item(dlg, ID_AUTO_SMART), st.form.subscribe as i32);
+            });
             crate::fit::fit_texts(dlg, |_| Some(0));
             return 1;
         }
-        let st = GetWindowLongPtrW(dlg, DWLP_USER) as *mut FeedState;
-        if st.is_null() || msg != WM_COMMAND {
+        if msg != WM_COMMAND {
             return 0;
         }
-        let st = &mut *st;
+        dialogs::with_state(dlg, |st: &mut FeedState| feed_command(dlg, st, wp)).unwrap_or(0)
+    }
+}
+
+/// [`feed_proc`]'s commands.
+unsafe fn feed_command(dlg: HWND, st: &mut FeedState, wp: WPARAM) -> isize {
+    unsafe {
         match loword(wp) {
             ID_NO_AUTO | ID_AUTO => EnableWindow(item(dlg, ID_AUTO_SMART), checked(dlg, ID_AUTO) as i32),
             id if id == IDOK as u16 => {
@@ -271,8 +278,8 @@ struct State<'a> {
     filters: Vec<FilterId>,
     /// The filter whose fields show.
     filter: Option<FilterId>,
-    /// Controls are being filled: their notifications are not edits.
-    loading: bool,
+    // (the controls' notifications while they are filled are turned away with the state lent:
+    // no `loading` flag)
     /// The visible tab: 0 Filters, 1 History.
     tab: usize,
 }
@@ -291,19 +298,13 @@ pub fn show(owner: HWND, host: &mut dyn Host, feed: Option<FeedId>) {
             &mut st as *mut State<'_> as LPARAM,
         );
     }
+    // also when its `WM_DESTROY` came while the state was lent out
+    st.host.set_dialog(null_mut());
 }
 
 impl<'a> State<'a> {
     fn new(host: &'a mut dyn Host) -> State<'a> {
-        State {
-            host,
-            feeds: Vec::new(),
-            feed_choices: Vec::new(),
-            filters: Vec::new(),
-            filter: None,
-            loading: false,
-            tab: 0,
-        }
+        State { host, feeds: Vec::new(), feed_choices: Vec::new(), filters: Vec::new(), filter: None, tab: 0 }
     }
 }
 
@@ -487,17 +488,15 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         }
         if msg == WM_INITDIALOG {
             SetWindowLongPtrW(dlg, DWLP_USER, lp);
-            init(dlg, &mut *(lp as *mut State<'_>));
+            dialogs::with_state(dlg, |st: &mut State<'_>| init(dlg, st));
             crate::fit::fit_texts(dlg, |_| Some(0));
             return 1;
         }
-        let st = GetWindowLongPtrW(dlg, DWLP_USER) as *mut State<'_>;
-        if st.is_null() {
+        if GetWindowLongPtrW(dlg, DWLP_USER) == 0 {
             return 0;
         }
-        let st = &mut *st;
+        // no state needed: also while the state is in use further up
         match msg {
-            WM_COMMAND => command(dlg, st, loword(wp), hiword(wp) as u32) as isize,
             WM_NOTIFY => {
                 let nm = &*(lp as *const NMHDR);
                 if nm.code == NM_CUSTOMDRAW
@@ -507,7 +506,54 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                     SetWindowLongPtrW(dlg, DWLP_MSGRESULT, r);
                     return 1;
                 }
-                notify(dlg, st, nm);
+            }
+            // a box or menu of this dialog is up (its loop dispatches the posted message): the
+            // lists are filled again once it is gone
+            WM_RSS_CHANGED if dialogs::state_lent(dlg) => {
+                MISSED.with(|m| {
+                    let mut m = m.borrow_mut();
+                    if !m.contains(&dlg) {
+                        m.push(dlg);
+                    }
+                });
+                return 1;
+            }
+            WM_NCDESTROY => {
+                take_missed(dlg);
+            }
+            _ => {}
+        }
+        // one `&mut State` at a time: a message sent back while it is in use (a control's
+        // notification, a box's or menu's loop) is turned away (`dialogs::with_state`)
+        let r = dialogs::with_state(dlg, |st: &mut State<'_>| message(dlg, st, msg, wp, lp)).unwrap_or(0);
+        if !dialogs::state_lent(dlg) && take_missed(dlg) {
+            dialogs::with_state(dlg, |st: &mut State<'_>| refresh(dlg, st));
+        }
+        r
+    }
+}
+
+thread_local! {
+    /// The dialogs that turned a `WM_RSS_CHANGED` away while their state was lent out.
+    static MISSED: std::cell::RefCell<Vec<HWND>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Whether `dlg` turned a `WM_RSS_CHANGED` away; forgotten.
+fn take_missed(dlg: HWND) -> bool {
+    MISSED.with(|m| {
+        let mut m = m.borrow_mut();
+        let at = m.iter().position(|&h| h == dlg);
+        at.map(|i| m.swap_remove(i)).is_some()
+    })
+}
+
+/// [`proc_`]'s messages that use the state.
+unsafe fn message(dlg: HWND, st: &mut State<'_>, msg: u32, wp: WPARAM, lp: LPARAM) -> isize {
+    unsafe {
+        match msg {
+            WM_COMMAND => command(dlg, st, loword(wp), hiword(wp) as u32) as isize,
+            WM_NOTIFY => {
+                notify(dlg, st, &*(lp as *const NMHDR));
                 0
             }
             WM_CONTEXTMENU if wp as HWND == item(dlg, ID_FEEDS) => {
@@ -603,7 +649,6 @@ unsafe fn fill_feeds(dlg: HWND, st: &mut State<'_>, select: Option<FeedId>) {
         else {
             return;
         };
-        st.loading = true;
         let lv = item(dlg, ID_FEEDS);
         lv_clear(lv);
         lv_add(lv, 0, &[tr!(RssAllFeeds)]);
@@ -624,7 +669,6 @@ unsafe fn fill_feeds(dlg: HWND, st: &mut State<'_>, select: Option<FeedId>) {
             send(combo, CB_ADDSTRING, 0, w.as_ptr() as LPARAM);
             st.feed_choices.push(Some(*id));
         }
-        st.loading = false;
         feed_selected(dlg, st);
     }
 }
@@ -659,7 +703,6 @@ unsafe fn fill_filters(dlg: HWND, st: &mut State<'_>, select: Option<FilterId>) 
         }) else {
             return;
         };
-        st.loading = true;
         let lv = item(dlg, ID_FILTERS);
         lv_clear(lv);
         st.filters.clear();
@@ -674,7 +717,6 @@ unsafe fn fill_filters(dlg: HWND, st: &mut State<'_>, select: Option<FilterId>) 
         if let Some(r) = row {
             lv_select(lv, r);
         }
-        st.loading = false;
         show_filter(dlg, st, row.map(|r| st.filters[r]));
     }
 }
@@ -685,7 +727,6 @@ unsafe fn show_filter(dlg: HWND, st: &mut State<'_>, id: Option<FilterId>) {
         st.filter = id;
         let f = id.and_then(|id| read(st.host, |d| d.filter(id).cloned()).flatten());
         let f2 = f.clone().unwrap_or_else(|| RssFilter { name: String::new(), ..RssFilter::default() });
-        st.loading = true;
         for (cid, text) in [
             (ID_NAME, &f2.name),
             (ID_PATTERN, &f2.pattern),
@@ -710,7 +751,6 @@ unsafe fn show_filter(dlg: HWND, st: &mut State<'_>, id: Option<FilterId>) {
         {
             EnableWindow(item(dlg, cid), f.is_some() as i32);
         }
-        st.loading = false;
         fill_preview(dlg, st);
     }
 }
@@ -864,10 +904,9 @@ unsafe fn quality_menu(dlg: HWND, st: &mut State<'_>) {
 unsafe fn command(dlg: HWND, st: &mut State<'_>, id: u16, code: u32) -> bool {
     unsafe {
         match id {
+            // (`show_filter`'s own texts come while the state is lent: turned away, not edits)
             ID_NAME | ID_PATTERN | ID_NOT | ID_SAVE | ID_EPISODES if code == EN_CHANGE => {
-                if !st.loading {
-                    store_fields(dlg, st, id, false);
-                }
+                store_fields(dlg, st, id, false)
             }
             ID_FEED | ID_INTERVAL if code == CBN_SELCHANGE => store_fields(dlg, st, id, true),
             ID_LABEL if code == CBN_SELCHANGE || code == CBN_EDITCHANGE => {
@@ -882,6 +921,8 @@ unsafe fn command(dlg: HWND, st: &mut State<'_>, id: u16, code: u32) -> bool {
                     crate::create::pick_folder_at(dlg, title, Some(now.as_str()).filter(|s| !s.is_empty()))
                 {
                     set_text(item(dlg, ID_SAVE), &p);
+                    // its `EN_CHANGE` came while the state was lent
+                    store_fields(dlg, st, ID_SAVE, false);
                 }
             }
             ID_FILTER_ADD => add_filter(dlg, st),
@@ -1049,14 +1090,14 @@ unsafe fn notify(dlg: HWND, st: &mut State<'_>, nm: &NMHDR) {
                 let tab = send(item(dlg, ID_TABS), TCM_GETCURSEL, 0, 0).max(0) as usize;
                 show_tab(dlg, st, tab);
             }
-            (ID_FEEDS, LVN_ITEMCHANGED) if !st.loading => {
+            (ID_FEEDS, LVN_ITEMCHANGED) => {
                 let lv = &*(nm as *const NMHDR as *const NMLISTVIEW);
                 if lv.uChanged & LVIF_STATE != 0 && (lv.uNewState ^ lv.uOldState) & LVIS_SELECTED != 0 {
                     feed_selected(dlg, st);
                 }
             }
             (ID_FEEDS, NM_DBLCLK) => edit_feed(dlg, st),
-            (ID_FILTERS, LVN_ITEMCHANGED) if !st.loading => {
+            (ID_FILTERS, LVN_ITEMCHANGED) => {
                 let lv = &*(nm as *const NMHDR as *const NMLISTVIEW);
                 if lv.uChanged & LVIF_STATE == 0 || lv.iItem < 0 {
                     return;
@@ -1096,40 +1137,54 @@ mod tests {
     use crate::util::TestWindow;
 
     #[derive(Default)]
-    struct TestHost {
+    struct Shared {
         d: RssDownloader,
         updates: Vec<Option<FeedId>>,
         dialog: Option<HWND>,
         edits: usize,
+        /// Run once by the next Update (what a box's loop would do meanwhile).
+        on_update: Option<Box<dyn FnOnce()>>,
     }
+
+    /// The host, its data shared with the test (the dialog's state holds the host).
+    struct TestHost(std::rc::Rc<std::cell::RefCell<Shared>>);
 
     impl Host for TestHost {
         fn view(&mut self, f: &mut dyn FnMut(&RssDownloader)) {
-            f(&self.d)
+            f(&self.0.borrow().d)
         }
         fn edit(&mut self, f: &mut dyn FnMut(&mut RssDownloader)) {
-            self.edits += 1;
-            f(&mut self.d)
+            let mut s = self.0.borrow_mut();
+            s.edits += 1;
+            f(&mut s.d)
         }
         fn updating(&mut self, _: FeedId) -> bool {
             false
         }
         fn update(&mut self, id: Option<FeedId>) {
-            self.updates.push(id);
+            let hook = {
+                let mut s = self.0.borrow_mut();
+                s.updates.push(id);
+                s.on_update.take()
+            };
+            if let Some(hook) = hook {
+                hook();
+            }
         }
         fn labels(&mut self) -> Vec<String> {
             vec!["Linux".into(), "TV".into()]
         }
         fn set_dialog(&mut self, dlg: HWND) {
-            self.dialog = (!dlg.is_null()).then_some(dlg);
+            self.0.borrow_mut().dialog = (!dlg.is_null()).then_some(dlg);
         }
     }
 
     struct Fixture {
         dlg: HWND,
-        // the dialog holds pointers into both
-        st: Box<State<'static>>,
+        // the dialog holds pointers to both: freed after it
+        st: *mut State<'static>,
         host: *mut TestHost,
+        shared: std::rc::Rc<std::cell::RefCell<Shared>>,
     }
 
     impl Fixture {
@@ -1141,10 +1196,11 @@ mod tests {
                 };
                 InitCommonControlsEx(&icc);
             }
-            let host: &'static mut TestHost = Box::leak(Box::new(TestHost { d, ..TestHost::default() }));
-            let ptr = host as *mut TestHost;
-            let mut st = Box::new(State::new(host));
+            let shared = std::rc::Rc::new(std::cell::RefCell::new(Shared { d, ..Shared::default() }));
+            let host = Box::into_raw(Box::new(TestHost(shared.clone())));
+            let mut st = Box::new(State::new(unsafe { &mut *host }));
             st.feeds = vec![None];
+            let st = Box::into_raw(st);
             let t = template();
             let dlg = unsafe {
                 CreateDialogIndirectParamW(
@@ -1152,15 +1208,20 @@ mod tests {
                     t.as_ptr() as *const DLGTEMPLATE,
                     null_mut(),
                     Some(proc_),
-                    &mut *st as *mut State<'_> as LPARAM,
+                    st as LPARAM,
                 )
             };
             assert!(!dlg.is_null(), "the template does not load");
-            Fixture { dlg, st, host: ptr }
+            Fixture { dlg, st, host, shared }
         }
 
-        fn host(&mut self) -> &mut TestHost {
-            unsafe { &mut *self.host }
+        fn host(&self) -> std::cell::RefMut<'_, Shared> {
+            self.shared.borrow_mut()
+        }
+
+        /// Runs `f` with the dialog's state, as its procedure does.
+        fn with<R>(&self, f: impl FnOnce(&mut State<'static>) -> R) -> R {
+            unsafe { dialogs::with_state(self.dlg, f) }.expect("the state is not in use")
         }
 
         fn text(&self, id: u16) -> String {
@@ -1234,6 +1295,7 @@ mod tests {
         fn drop(&mut self) {
             unsafe {
                 DestroyWindow(self.dlg);
+                drop(Box::from_raw(self.st));
                 drop(Box::from_raw(self.host));
             }
         }
@@ -1271,7 +1333,7 @@ mod tests {
         d.add_filter(RssFilter { name: "Show".into(), pattern: "show".into(), ..RssFilter::default() });
         d.add_filter(RssFilter { name: "Off".into(), enabled: false, ..RssFilter::default() });
         d.request_item(1, "Other.S03E04.720p", 1_800_000_000);
-        let mut f = Fixture::new(d);
+        let f = Fixture::new(d);
         assert_eq!(f.rows(ID_FEEDS), ["All Feeds", "Shows", "Linux ISOs"]);
         assert_eq!(f.text(ID_FEED_STATUS), "Feeds: 2");
         assert!(!f.enabled(ID_FEED_EDIT), "All Feeds cannot be edited");
@@ -1287,7 +1349,7 @@ mod tests {
         assert_eq!(f.rows(ID_PREVIEW), ["Show.S01E01.720p.HDTV", "Show.S01E02.HDTV"]);
         assert_eq!(f.rows(ID_HISTORY), ["Other.S03E04.720p"]);
         assert!(f.visible(ID_PATTERN) && !f.visible(ID_HISTORY));
-        unsafe { show_tab(f.dlg, &mut *(GetWindowLongPtrW(f.dlg, DWLP_USER) as *mut State<'_>), 1) };
+        f.with(|st| unsafe { show_tab(f.dlg, st, 1) });
         assert!(!f.visible(ID_PATTERN) && f.visible(ID_HISTORY));
         f.select_row(ID_FEEDS, 1);
         assert!(f.text(ID_FEED_STATUS).starts_with("Updated "), "{}", f.text(ID_FEED_STATUS));
@@ -1298,12 +1360,11 @@ mod tests {
         assert!(f.host().d.history.is_empty() && f.rows(ID_HISTORY).is_empty());
         let dlg = f.dlg;
         assert_eq!(f.host().dialog, Some(dlg));
-        let _ = &f.st;
     }
 
     #[test]
     fn editing_a_filter_goes_to_the_downloader() {
-        let mut f = Fixture::new(downloader());
+        let f = Fixture::new(downloader());
         assert!(f.rows(ID_FILTERS).is_empty());
         assert!(!f.enabled(ID_PATTERN), "no filter: the fields are greyed");
         f.select_row(ID_FEEDS, 1);
@@ -1324,11 +1385,10 @@ mod tests {
         f.toggle(ID_SMART);
         f.toggle(ID_PAUSED);
         f.pick(ID_FEED, 0);
-        unsafe {
-            let st = &mut *(GetWindowLongPtrW(f.dlg, DWLP_USER) as *mut State<'_>);
+        f.with(|st| unsafe {
             toggle_quality(f.dlg, st, 2 + 11); // 720p
             toggle_quality(f.dlg, st, 2); // HDTV
-        }
+        });
         assert_eq!(f.text(ID_QUALITY), "HDTV|720p");
         unsafe {
             set_text(item(f.dlg, ID_LABEL), "TV");
@@ -1347,10 +1407,7 @@ mod tests {
         assert_eq!((flt.min_interval, flt.smart, flt.paused, flt.top_priority), (86_400, true, true, false));
         assert_eq!((flt.feed, flt.quality), (None, Quality::HDTV.union(Quality::P720)));
         assert_eq!(f.rows(ID_PREVIEW), ["Show.S01E01.720p.HDTV"]);
-        unsafe {
-            let st = &mut *(GetWindowLongPtrW(f.dlg, DWLP_USER) as *mut State<'_>);
-            toggle_quality(f.dlg, st, 1);
-        }
+        f.with(|st| unsafe { toggle_quality(f.dlg, st, 1) });
         assert_eq!(f.host().d.filter(id).unwrap().quality, Quality::ALL);
         // a second filter, Up, the check box, Remove
         f.click(ID_FILTER_ADD);
@@ -1368,22 +1425,37 @@ mod tests {
 
     #[test]
     fn changes_underneath_refill_the_lists() {
-        let mut f = Fixture::new(downloader());
+        let f = Fixture::new(downloader());
         f.select_row(ID_FEEDS, 2);
         f.host().d.feed_mut(2).unwrap().alias = "Distros".into();
         f.host().d.remove_feed(1);
         unsafe { SendMessageW(f.dlg, WM_RSS_CHANGED, 0, 0) };
         assert_eq!(f.rows(ID_FEEDS), ["All Feeds", "Distros"]);
         assert_eq!(unsafe { lv_selected(item(f.dlg, ID_FEEDS)) }, Some(1), "the picked feed stays picked");
-        unsafe {
-            let st = &mut *(GetWindowLongPtrW(f.dlg, DWLP_USER) as *mut State<'_>);
-            set_feed_enabled(f.dlg, st, 2, false);
-        }
+        f.with(|st| unsafe { set_feed_enabled(f.dlg, st, 2, false) });
         assert!(!f.host().d.feed(2).unwrap().enabled);
         assert_eq!(f.text(ID_FEED_STATUS), "Disabled");
         f.click(ID_FEED_REMOVE);
         assert!(f.host().d.feeds.is_empty());
         assert_eq!(f.rows(ID_FEEDS), ["All Feeds"]);
+    }
+
+    /// A change that comes while the dialog's state is in use (a box's loop dispatches the
+    /// posted message) fills the lists once it is back.
+    #[test]
+    fn a_change_turned_away_refills_after() {
+        let f = Fixture::new(downloader());
+        let shared = f.shared.clone();
+        f.host().on_update = Some(Box::new(move || {
+            let dlg = {
+                let mut s = shared.borrow_mut();
+                s.d.feed_mut(2).unwrap().alias = "Distros".into();
+                s.dialog.unwrap()
+            };
+            unsafe { SendMessageW(dlg, WM_RSS_CHANGED, 0, 0) };
+        }));
+        f.click(ID_FEED_UPDATE);
+        assert_eq!(f.rows(ID_FEEDS), ["All Feeds", "Shows", "Distros"]);
     }
 
     #[test]

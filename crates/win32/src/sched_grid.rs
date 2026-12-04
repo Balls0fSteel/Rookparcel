@@ -29,15 +29,16 @@ use crate::util::{point_from_lparam, rtl, send, wide};
 
 pub const CLASS: &str = "RookparcelSchedGrid";
 
-/// The grid `hwnd`'s state; `None` for a window that is not one (or not yet, or no longer).
-unsafe fn grid<'a>(hwnd: HWND) -> Option<&'a mut Grid> {
+/// `f` with the grid `hwnd`'s state, lent as [`crate::dialogs::with_state_at`] lends it (one
+/// `&mut` at a time); `None` for a window that is not one (or not yet, or no longer).
+unsafe fn with_grid<R>(hwnd: HWND, f: impl FnOnce(&mut Grid) -> R) -> Option<R> {
     unsafe {
         let mut class = [0u16; 64];
         let n = GetClassNameW(hwnd, class.as_mut_ptr(), class.len() as i32);
         if n <= 0 || String::from_utf16_lossy(&class[..n as usize]) != CLASS {
             return None;
         }
-        (GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut Grid).as_mut()
+        crate::dialogs::with_state_at(hwnd, GWLP_USERDATA, f)
     }
 }
 
@@ -45,8 +46,7 @@ unsafe fn grid<'a>(hwnd: HWND) -> Option<&'a mut Grid> {
 /// program can post a window message.
 pub unsafe fn set(hwnd: HWND, table: &[Mode; CELLS]) {
     unsafe {
-        if let Some(g) = grid(hwnd) {
-            g.table = *table;
+        if with_grid(hwnd, |g| g.table = *table).is_some() {
             InvalidateRect(hwnd, null(), 0);
         }
     }
@@ -54,7 +54,7 @@ pub unsafe fn set(hwnd: HWND, table: &[Mode; CELLS]) {
 
 /// The table as edited in the grid `hwnd`.
 pub unsafe fn get(hwnd: HWND) -> Option<[Mode; CELLS]> {
-    unsafe { grid(hwnd).map(|g| g.table) }
+    unsafe { with_grid(hwnd, |g| g.table) }
 }
 
 struct Grid {
@@ -297,10 +297,15 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
             drop(Box::from_raw(p));
             return DefWindowProcW(hwnd, msg, wp, lp);
         }
-        let g = &mut *p;
+        // the state lent one message at a time: `BeginPaint` sends `WM_ERASEBKGND`, and
+        // `ReleaseCapture` sends `WM_CAPTURECHANGED`, back here
+        let with = |f: &mut dyn FnMut(&mut Grid)| crate::dialogs::with_state_at(hwnd, GWLP_USERDATA, f);
         match msg {
             WM_PAINT => {
-                paint(hwnd, g);
+                if with(&mut |g| paint(hwnd, g)).is_none() {
+                    // turned away: validated, painted once the state is free
+                    return DefWindowProcW(hwnd, msg, wp, lp);
+                }
                 0
             }
             // the bitmap covers the client area: clearing it first is what flickered
@@ -312,31 +317,39 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
             WM_LBUTTONDOWN => {
                 let (x, y) = point_from_lparam(lp);
                 if let Some(cell) = layout(hwnd).hit(x, y) {
-                    let m = g.table[cell].next();
-                    g.table[cell] = m;
-                    g.painting = Some((m, cell));
-                    g.hover = Some(cell);
-                    SetCapture(hwnd);
-                    InvalidateRect(hwnd, null(), 0);
+                    let mut hit = false;
+                    with(&mut |g| {
+                        let m = g.table[cell].next();
+                        g.table[cell] = m;
+                        g.painting = Some((m, cell));
+                        g.hover = Some(cell);
+                        hit = true;
+                    });
+                    if hit {
+                        SetCapture(hwnd);
+                        InvalidateRect(hwnd, null(), 0);
+                    }
                 }
                 0
             }
             WM_MOUSEMOVE => {
                 let (x, y) = point_from_lparam(lp);
                 let cell = layout(hwnd).hit(x, y);
-                if g.mouse_move(cell, wp & MK_LBUTTON != 0) {
+                let mut dirty = false;
+                with(&mut |g| dirty = g.mouse_move(cell, wp & MK_LBUTTON != 0));
+                if dirty {
                     InvalidateRect(hwnd, null(), 0);
                 }
                 0
             }
             WM_LBUTTONUP => {
-                g.painting = None;
+                with(&mut |g| g.painting = None);
                 ReleaseCapture();
                 0
             }
             // Alt+Tab or a box popping up mid-drag: the button-up will not come here
             WM_CAPTURECHANGED => {
-                g.painting = None;
+                with(&mut |g| g.painting = None);
                 0
             }
             _ => DefWindowProcW(hwnd, msg, wp, lp),

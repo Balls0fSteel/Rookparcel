@@ -193,8 +193,9 @@ globe and pylon, dedicated 48/64 px drawings, a Web UI globe matching the networ
 
 ## Win32 layout and dialogs
 
-- Other dialogs may hold a `&mut` state across calls that re-enter their procedure, as Add
-  Torrent did before 1.2.128 (the 1.2.127 review's soundness Low); not yet checked.
+- Search Results lends its state for the whole of an Add dialog opened from a result (the host
+  lives in the state): a repaint of its list meanwhile shows blank cells until Add closes. Taking
+  `Host::add` out of the state needs `app.rs` changes (1.2.129).
 - The system-message-font change needs visual checks on Properties, RSS,
   Remote, Auto Shutdown, notices and the remaining Preferences pages, especially
   long translations. Older changelog pixel sizes used Tahoma and are historical.
