@@ -116,7 +116,7 @@ Under **Disk Read Cache**:
 | **Override the automatic cache size (MB):** | Uses the size beside instead of the automatic 32 MB. A bigger cache can help busy seeding, at the cost of memory. | Off |
 | **Remove blocks unused for more than (seconds):** | Drops cached blocks no peer has asked for in that time. Off, they stay until newer blocks push them out. | On, 300 |
 
-Writes are left to the system's own cache.
+Downloads have a write cache of their own: a piece's blocks stay in memory until the piece is complete and are then written together, so a slowly downloaded file is not scattered over a hard disk, and the file reads back faster later. It is on by default and uses up to 64 MB; blocks of a piece that stops getting data are written after two minutes. It is in the Advanced table: `use_write_cache` turns it off, `write_cache_size` sets its size in 16 KiB blocks. Rookparcel writes through the system's cache either way.
 
 Under **Disk Queue and Files**:
 

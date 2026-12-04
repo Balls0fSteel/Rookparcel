@@ -118,7 +118,7 @@ Unter **Lesecache**:
 | **Automatische Cachegröße überschreiben (MB):** | Verwendet die daneben stehende Größe statt der automatischen 32 MB. Ein größerer Cache kann bei viel Seeding helfen, auf Kosten von Speicher. | Aus |
 | **Blöcke entfernen, die länger ungenutzt sind als (Sekunden):** | Verwirft zwischengespeicherte Blöcke, die in dieser Zeit kein Peer angefordert hat. Aus bleiben sie, bis neuere Blöcke sie verdrängen. | An, 300 |
 
-Schreibzugriffe überlässt Rookparcel dem eigenen Cache des Systems.
+Downloads haben einen eigenen Schreibcache: Die Blöcke eines Teils bleiben im Speicher, bis der Teil vollständig ist, und werden dann zusammen geschrieben. So wird eine langsam geladene Datei nicht über die Festplatte verstreut und lässt sich später schneller lesen. Er ist standardmäßig an und belegt bis zu 64 MB; Blöcke eines Teils, für den keine Daten mehr kommen, werden nach zwei Minuten geschrieben. Er steht in der Tabelle unter Erweitert: `use_write_cache` schaltet ihn aus, `write_cache_size` legt seine Größe in Blöcken zu 16 KiB fest. Geschrieben wird in jedem Fall über den Cache des Systems.
 
 Unter **Festplatten-Warteschlange und Dateien**:
 

@@ -626,6 +626,8 @@ wire_struct!(Settings {
     cache_size,
     read_cache_line_size,
     cache_expiry,
+    use_write_cache,
+    write_cache_size,
     check_gently,
     check_rate_limit,
     check_rate_mb,

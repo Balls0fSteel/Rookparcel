@@ -4,7 +4,7 @@ Last updated: 2026-11-30_155708_1796050628
 
 Active decisions D1-D77 (D46, D52 and D56-D58 approved 2026-11-04, D59-D60 on 2026-11-05, D61 on 2026-11-06, D62-D77 on the dates in their rows; D50-D55's assumed answers confirmed that day); none is proposed. D1-D26 were extracted from the [plan snapshot](archive/PLAN-2026-10-23.md); D27-D30 record the current artwork direction; D31-D33 the installer, the update check and the website; D34 the release path to 1.0; D35 the V1.1 scope; D39 the Web UI page of the Windows GUI (superseded by D40, the GUI serving the Web UI itself). Read the relevant rows when a task needs their rationale; [PLAN.md](../PLAN.md) is the current work summary.
 
-> Implementation note: D3 records the approved write-back-cache design. The current implementation writes directly to files and has a per-disk-thread read cache; see [ARCHITECTURE.md](ARCHITECTURE.md) and [BACKLOG.md](BACKLOG.md#disk-and-storage). This extraction does not amend that decision.
+> Implementation note: D3 records the approved write-back-cache design. The implementation has a per-disk-thread read cache and, since 1.2.131, a write hold that keeps a piece's blocks until the piece is complete ([DISKIO.md](DISKIO.md#the-write-hold)); see [ARCHITECTURE.md](ARCHITECTURE.md) and [BACKLOG.md](BACKLOG.md#disk-and-storage). This extraction does not amend that decision.
 
 Approved 2026-10-15 (D1–D8 as proposed; D9–D13 resolve Q3–Q7 with the recommended options).
 

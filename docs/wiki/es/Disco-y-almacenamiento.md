@@ -118,7 +118,7 @@ En **Caché de lectura del disco**:
 | **Reemplazar el tamaño automático de la caché (MB):** | Usa el tamaño indicado al lado en lugar de los 32 MB automáticos. Una caché mayor puede ayudar en una siembra intensa, a costa de memoria. | Desactivado |
 | **Quitar los bloques sin usar durante más de (segundos):** | Descarta los bloques en caché que ningún par ha pedido en ese tiempo. Desactivado, permanecen hasta que bloques más nuevos los desplazan. | Activado, 300 |
 
-Las escrituras se dejan a la caché propia del sistema.
+Las descargas tienen su propia caché de escritura: los bloques de una pieza se quedan en memoria hasta que la pieza está completa y luego se escriben juntos, así un archivo descargado despacio no queda repartido por el disco duro y después se lee más rápido. Está activada por defecto y usa hasta 64 MB; los bloques de una pieza que deja de recibir datos se escriben a los dos minutos. Está en la tabla de Avanzado: `use_write_cache` la desactiva y `write_cache_size` fija su tamaño en bloques de 16 KiB. En cualquier caso, Rookparcel escribe a través de la caché del sistema.
 
 En **Cola de disco y archivos**:
 

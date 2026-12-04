@@ -27,8 +27,9 @@ pub(crate) mod gentle;
 pub(crate) mod part_file;
 pub(crate) mod read_cache;
 pub(crate) mod smart;
+pub(crate) mod write_hold;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering};
@@ -49,6 +50,7 @@ use file_pool::{FilePool, read_at, write_at};
 use part_file::{PartFile, PartFiles};
 use read_cache::ReadCache;
 use smart::{CheckThreads, Config, Drive, Drives, MAX_CHECKS, Pacer};
+use write_hold::{HOLD_EXPIRY, HoldLimits};
 
 /// The BitTorrent block size (libtorrent `default_block_size`).
 pub(crate) const BLOCK_SIZE: u32 = 16 * 1024;
@@ -1061,6 +1063,7 @@ pub(crate) struct DiskIo {
     part_files: Arc<PartFiles>,
     queued_write_bytes: Arc<AtomicU64>,
     read_cache: Arc<read_cache::Limits>,
+    hold: Arc<HoldLimits>,
     stats: Arc<DiskStats>,
     moves: Arc<Moves>,
     config: Arc<Config>,
@@ -1185,6 +1188,7 @@ struct Ctx {
     wake: Arc<dyn Fn() + Send + Sync>,
     queued_write_bytes: Arc<AtomicU64>,
     read_cache: Arc<read_cache::Limits>,
+    hold: Arc<HoldLimits>,
     stats: Arc<DiskStats>,
     moves: Arc<Moves>,
     config: Arc<Config>,
@@ -1235,6 +1239,7 @@ impl DiskIo {
         let queues = Arc::new(OnceLock::new());
         let n = threads.clamp(1, 64);
         let read_cache = Arc::new(read_cache::Limits::default());
+        let hold = Arc::new(HoldLimits::default());
         let stats = Arc::new(DiskStats::new(n + MAX_CHECKS));
         let moves = Arc::new(Moves::default());
         let config = Arc::new(Config::default());
@@ -1245,6 +1250,7 @@ impl DiskIo {
             wake: wake.clone(),
             queued_write_bytes: queued_write_bytes.clone(),
             read_cache: read_cache.clone(),
+            hold: hold.clone(),
             stats: stats.clone(),
             moves: moves.clone(),
             config: config.clone(),
@@ -1288,6 +1294,7 @@ impl DiskIo {
             part_files: Arc::new(PartFiles::default()),
             queued_write_bytes,
             read_cache,
+            hold,
             stats,
             moves,
             config,
@@ -1365,6 +1372,14 @@ impl DiskIo {
         let per_thread = if enabled { blocks * BLOCK_SIZE as usize / self.threads.len() } else { 0 };
         let line = (line_blocks.max(0) as u32).saturating_mul(BLOCK_SIZE);
         self.read_cache.set(per_thread, line, Duration::from_secs(expiry_secs.into()));
+    }
+
+    /// The write hold (`use_write_cache`, `write_cache_size` in 16 KiB blocks, shared by the
+    /// I/O threads; a negative size is the default, 4096 = 64 MiB). Off, the blocks held now are
+    /// written as their threads next take a block or after [`HOLD_EXPIRY`].
+    pub fn set_write_cache(&self, enabled: bool, cache_blocks: i32) {
+        let blocks = if cache_blocks < 0 { 4096 } else { cache_blocks as usize };
+        self.hold.set(if enabled { blocks * BLOCK_SIZE as usize } else { 0 });
     }
 
     pub fn counters(&self) -> DiskCounters {
@@ -1578,6 +1593,12 @@ struct PartialHash {
     /// Blocks restored from resume data. A read error on one of them fails the piece (the data
     /// is downloaded again) instead of failing the torrent.
     restored: Vec<bool>,
+    /// The write hold: blocks received and not written yet, by block index.
+    held: BTreeMap<u32, Vec<u8>>,
+    /// The storage of the held blocks, for writing them out from outside a write job.
+    held_storage: Option<Arc<Storage>>,
+    /// When the last block joined `held` (the piece is written out [`HOLD_EXPIRY`] after it).
+    held_at: Option<Instant>,
 }
 
 impl PartialHash {
@@ -1594,6 +1615,9 @@ impl PartialHash {
             received,
             cached: HashMap::new(),
             restored: vec![false; num_blocks as usize],
+            held: BTreeMap::new(),
+            held_storage: None,
+            held_at: None,
         }
     }
 }
@@ -1603,6 +1627,8 @@ impl PartialHash {
 struct Worker {
     partial: HashMap<(u64, u32), PartialHash>,
     cached_bytes: usize,
+    /// Bytes in the pieces' `held` blocks on this thread.
+    held_bytes: usize,
     /// Storages behind a barrier this thread has passed, by barrier sequence number.
     blocked: HashMap<u64, u64>,
     /// Their jobs, in arrival order.
@@ -1622,6 +1648,11 @@ fn disk_thread(rx: mpsc::Receiver<Job>, ctx: Ctx) {
         // Wake up for the read cache's expiry while it holds lines (an expiry of 0 is never).
         let expiry = ctx.read_cache.expiry();
         let check = if expiry.is_zero() { None } else { w.cache.next_check(expiry) };
+        // and to write out held blocks no new block has joined for a while
+        let check = match (check, w.next_hold_expiry()) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        };
         let rx = w.rx.as_ref().expect("the thread's queue");
         let job = match check {
             Some(at) => match rx.recv_timeout(at.saturating_duration_since(Instant::now())) {
@@ -1637,7 +1668,11 @@ fn disk_thread(rx: mpsc::Receiver<Job>, ctx: Ctx) {
         match job {
             Some(Job::Shutdown) => break,
             Some(job) => w.handle(job, &ctx),
-            None => w.cache.expire(Instant::now(), expiry),
+            None => {
+                let now = Instant::now();
+                w.cache.expire(now, expiry);
+                w.write_out(&ctx, |p| p.held_at.is_some_and(|t| now >= t + HOLD_EXPIRY));
+            }
         }
         if let Some(b) = ctx.stats.cache_bytes.get(ctx.index) {
             b.store(w.cache.bytes(), Ordering::Relaxed);
@@ -1646,6 +1681,8 @@ fn disk_thread(rx: mpsc::Receiver<Job>, ctx: Ctx) {
             break;
         }
     }
+    // nothing held is lost at a shutdown
+    w.write_out(&ctx, |_| true);
 }
 
 /// The checking threads' router (`lt-hash`): a check goes to the thread of its drive, so a drive
@@ -1695,8 +1732,10 @@ impl Worker {
             self.parked.push(job);
             return;
         }
+        let wrote = matches!(job, Job::Write { .. });
         let partial = &mut self.partial;
         let cached_bytes = &mut self.cached_bytes;
+        let held_bytes = &mut self.held_bytes;
         match job {
             Job::Write { storage, piece, offset, data } => {
                 self.cache.drop_piece(storage.id, piece);
@@ -1704,7 +1743,8 @@ impl Worker {
                 let drive = ctx.drive_for_job(&storage);
                 let slot = drive.as_ref().map(|d| d.enter(ctx.config.tune()));
                 let started = Instant::now();
-                let result = write_block(&storage, ctx, partial, cached_bytes, piece, offset, data);
+                let result =
+                    write_block(&storage, ctx, partial, cached_bytes, held_bytes, piece, offset, data);
                 if let Some(d) = drive.as_ref().filter(|_| ctx.config.measure()) {
                     d.record(true, started.elapsed());
                 }
@@ -1718,7 +1758,7 @@ impl Worker {
                         }
                     }
                     Err(e) => {
-                        drop_partial(partial, cached_bytes, storage.id, piece);
+                        drop_partial(partial, cached_bytes, held_bytes, ctx, storage.id, piece);
                         ctx.send(Completion::Write { storage: storage.id, piece, offset, error: Some(e) });
                     }
                 }
@@ -1734,24 +1774,27 @@ impl Worker {
                         state.restored[b] = true;
                     }
                 }
-                match advance_hash(&storage, ctx, partial, cached_bytes, piece) {
+                match advance_hash(&storage, ctx, partial, cached_bytes, held_bytes, piece) {
                     Ok(Some(verdict)) => ctx.send(Completion::Hashed { storage: storage.id, piece, verdict }),
                     Ok(None) => {}
                     Err(_) => {
                         // Only possible if writes were queued before the restore: fail the piece.
-                        drop_partial(partial, cached_bytes, storage.id, piece);
+                        drop_partial(partial, cached_bytes, held_bytes, ctx, storage.id, piece);
                         let verdict = HashVerdict::Failed;
                         ctx.send(Completion::Hashed { storage: storage.id, piece, verdict });
                     }
                 }
             }
             Job::Read { storage, piece, offset, length, cookie } => {
+                // peers only ask for pieces we have, which are written before they are had
+                write_out_piece(partial, cached_bytes, held_bytes, ctx, storage.id, piece);
                 let drive = ctx.drive_for_job(&storage);
                 let result =
                     read_for_peer(&mut self.cache, &storage, ctx, drive.as_deref(), piece, offset, length);
                 ctx.send(Completion::Read { storage: storage.id, cookie, piece, offset, result });
             }
             Job::Verify { storage, piece } => {
+                write_out_piece(partial, cached_bytes, held_bytes, ctx, storage.id, piece);
                 let mut buf = vec![0u8; storage.info.piece_size(piece) as usize];
                 let drive = ctx.drive_for_job(&storage);
                 let slot = drive.as_ref().map(|d| d.enter(ctx.config.tune()));
@@ -1788,7 +1831,12 @@ impl Worker {
                 self.cache.drop_storage(id);
                 let keys: Vec<_> = partial.keys().filter(|k| k.0 == id).copied().collect();
                 for (_, piece) in keys {
-                    drop_partial(partial, cached_bytes, id, piece);
+                    if fence.action != FenceAction::Delete {
+                        // a stop or a release: the blocks the engine counts as written are
+                        // (an error goes with the torrent, which is stopping)
+                        write_out_piece(partial, cached_bytes, held_bytes, ctx, id, piece);
+                    }
+                    drop_partial(partial, cached_bytes, held_bytes, ctx, id, piece);
                 }
                 if fence.remaining.fetch_sub(1, Ordering::AcqRel) == 1 {
                     ctx.pool.release(id);
@@ -1812,6 +1860,10 @@ impl Worker {
             Job::Barrier { storage, barrier } => {
                 // A move, rename or priority change may put the storage's blocks elsewhere.
                 self.cache.drop_storage(storage.id);
+                let keys: Vec<_> = partial.keys().filter(|k| k.0 == storage.id).copied().collect();
+                for (_, piece) in keys {
+                    write_out_piece(partial, cached_bytes, held_bytes, ctx, storage.id, piece);
+                }
                 if barrier.remaining.fetch_sub(1, Ordering::AcqRel) != 1 {
                     self.blocked.insert(storage.id, barrier.seq);
                     return;
@@ -1858,6 +1910,47 @@ impl Worker {
             }
             Job::Shutdown => {}
         }
+        if wrote && self.held_bytes > 0 && ctx.hold.over() {
+            self.relieve(ctx);
+        }
+    }
+
+    /// When held blocks next need writing out, `None` while nothing is held.
+    fn next_hold_expiry(&self) -> Option<Instant> {
+        if self.held_bytes == 0 {
+            return None;
+        }
+        self.partial.values().filter_map(|p| p.held_at).min().map(|t| t + HOLD_EXPIRY)
+    }
+
+    /// Writes out the held blocks of every piece `pick` chooses.
+    fn write_out(&mut self, ctx: &Ctx, pick: impl Fn(&PartialHash) -> bool) {
+        if self.held_bytes == 0 {
+            return;
+        }
+        let keys: Vec<_> =
+            self.partial.iter().filter(|(_, p)| !p.held.is_empty() && pick(p)).map(|(k, _)| *k).collect();
+        for (id, piece) in keys {
+            write_out_piece(&mut self.partial, &mut self.cached_bytes, &mut self.held_bytes, ctx, id, piece);
+        }
+    }
+
+    /// Over the budget: writes out this thread's pieces with the most held bytes until the
+    /// threads together are back under it (or this one holds nothing). Off, everything goes.
+    fn relieve(&mut self, ctx: &Ctx) {
+        let mut sizes: Vec<_> = self
+            .partial
+            .iter()
+            .filter(|(_, p)| !p.held.is_empty())
+            .map(|(k, p)| (p.held.values().map(Vec::len).sum::<usize>(), *k))
+            .collect();
+        sizes.sort_unstable_by(|a, b| b.cmp(a));
+        for (_, (id, piece)) in sizes {
+            if ctx.hold.relieved() {
+                break;
+            }
+            write_out_piece(&mut self.partial, &mut self.cached_bytes, &mut self.held_bytes, ctx, id, piece);
+        }
     }
 
     /// Called by a running check between pieces: takes the jobs queued meanwhile. A fence or
@@ -1901,41 +1994,95 @@ impl Worker {
 fn drop_partial(
     partial: &mut HashMap<(u64, u32), PartialHash>,
     cached_bytes: &mut usize,
+    held_bytes: &mut usize,
+    ctx: &Ctx,
     storage: u64,
     piece: u32,
 ) {
     if let Some(p) = partial.remove(&(storage, piece)) {
         *cached_bytes -= p.cached.values().map(Vec::len).sum::<usize>();
+        let held = p.held.values().map(Vec::len).sum::<usize>();
+        *held_bytes -= held;
+        ctx.hold.sub(held);
     }
 }
 
-fn io_error(storage: &Storage, file: usize, e: io::Error) -> (String, Error) {
-    (storage.file_path(file).to_string_lossy().into_owned(), Error::from(e))
-}
-
-/// Writes one block and advances the piece's hash. Returns the verdict once the whole piece
-/// has been hashed.
-fn write_block(
-    storage: &Storage,
-    ctx: &Ctx,
+/// Writes a piece's held blocks, outside a write job (the budget, their age, a read, a stop or
+/// a move). A failure is the torrent's write error, as a block's own write failing would be;
+/// the piece's state goes, so it is hashed again from the files.
+fn write_out_piece(
     partial: &mut HashMap<(u64, u32), PartialHash>,
     cached_bytes: &mut usize,
+    held_bytes: &mut usize,
+    ctx: &Ctx,
+    storage: u64,
+    piece: u32,
+) {
+    let Some(state) = partial.get_mut(&(storage, piece)) else { return };
+    let Some(owner) = state.held_storage.clone() else { return };
+    let first = state.held.keys().next().copied().unwrap_or(0);
+    if let Err(e) = write_held(&owner, ctx, state, piece, cached_bytes, held_bytes) {
+        drop_partial(partial, cached_bytes, held_bytes, ctx, storage, piece);
+        let offset = first * BLOCK_SIZE;
+        ctx.send(Completion::Write { storage, piece, offset, error: Some(e) });
+    }
+}
+
+/// Writes `state`'s held blocks, each run of adjacent blocks with one call. Blocks the hasher
+/// has not reached yet stay in memory (the reorder cache) while there is room for them.
+fn write_held(
+    storage: &Storage,
+    ctx: &Ctx,
+    state: &mut PartialHash,
+    piece: u32,
+    cached_bytes: &mut usize,
+    held_bytes: &mut usize,
+) -> Result<(), (String, Error)> {
+    let held = std::mem::take(&mut state.held);
+    state.held_storage = None;
+    state.held_at = None;
+    let total: usize = held.values().map(Vec::len).sum();
+    *held_bytes -= total;
+    ctx.hold.sub(total);
+    let mut run: Vec<u8> = Vec::new();
+    let mut start = None;
+    let mut next = 0;
+    let mut ahead = Vec::new();
+    for (b, data) in held {
+        if let Some(s) = start.filter(|_| b != next) {
+            write_run(storage, ctx, piece, s * BLOCK_SIZE, &run)?;
+            run.clear();
+            start = None;
+        }
+        start.get_or_insert(b);
+        run.extend_from_slice(&data);
+        next = b + 1;
+        if b >= state.cursor {
+            ahead.push((b, data));
+        }
+    }
+    if let Some(s) = start {
+        write_run(storage, ctx, piece, s * BLOCK_SIZE, &run)?;
+    }
+    for (b, data) in ahead {
+        if *cached_bytes + data.len() <= REORDER_CACHE_BYTES {
+            *cached_bytes += data.len();
+            state.cached.insert(b, data);
+        }
+    }
+    Ok(())
+}
+
+/// Writes `data` at `offset` of `piece` into the files it covers (pad files skipped, files of
+/// priority 0 into the part file).
+fn write_run(
+    storage: &Storage,
+    ctx: &Ctx,
     piece: u32,
     offset: u32,
-    data: Vec<u8>,
-) -> Result<Option<HashVerdict>, (String, Error)> {
+    data: &[u8],
+) -> Result<(), (String, Error)> {
     let fs = storage.info.files();
-    let piece_size = storage.info.piece_size(piece);
-    let num_blocks = piece_size.div_ceil(BLOCK_SIZE);
-    let block = offset / BLOCK_SIZE;
-    let state = partial
-        .entry((storage.id, piece))
-        .or_insert_with(|| PartialHash::new(&storage.info, piece, num_blocks));
-    if block >= num_blocks || state.received[block as usize] {
-        // Out of range or a duplicate (end-game): nothing new to write.
-        return Ok(None);
-    }
-
     let mut pos = 0usize;
     for slice in fs.map_block(piece, offset as u64, data.len() as u64) {
         let n = slice.size as usize;
@@ -1954,6 +2101,52 @@ fn write_block(
         }
         pos += n;
     }
+    Ok(())
+}
+
+fn io_error(storage: &Storage, file: usize, e: io::Error) -> (String, Error) {
+    (storage.file_path(file).to_string_lossy().into_owned(), Error::from(e))
+}
+
+/// Writes one block and advances the piece's hash. Returns the verdict once the whole piece
+/// has been hashed.
+#[allow(clippy::too_many_arguments)]
+fn write_block(
+    storage: &Arc<Storage>,
+    ctx: &Ctx,
+    partial: &mut HashMap<(u64, u32), PartialHash>,
+    cached_bytes: &mut usize,
+    held_bytes: &mut usize,
+    piece: u32,
+    offset: u32,
+    data: Vec<u8>,
+) -> Result<Option<HashVerdict>, (String, Error)> {
+    let piece_size = storage.info.piece_size(piece);
+    let num_blocks = piece_size.div_ceil(BLOCK_SIZE);
+    let block = offset / BLOCK_SIZE;
+    let state = partial
+        .entry((storage.id, piece))
+        .or_insert_with(|| PartialHash::new(&storage.info, piece, num_blocks));
+    if block >= num_blocks || state.received[block as usize] {
+        // Out of range or a duplicate (end-game): nothing new to write.
+        return Ok(None);
+    }
+
+    if ctx.hold.enabled() {
+        // held: written with the rest of the piece (one call per run of adjacent blocks)
+        state.received[block as usize] = true;
+        if block == state.cursor {
+            state.hasher.update(&data);
+            state.cursor += 1;
+        }
+        *held_bytes += data.len();
+        ctx.hold.add(data.len());
+        state.held_storage.get_or_insert_with(|| storage.clone());
+        state.held_at = Some(Instant::now());
+        state.held.insert(block, data);
+        return advance_hash(storage, ctx, partial, cached_bytes, held_bytes, piece);
+    }
+    write_run(storage, ctx, piece, offset, &data)?;
     state.received[block as usize] = true;
 
     if block == state.cursor {
@@ -1963,7 +2156,7 @@ fn write_block(
         *cached_bytes += data.len();
         state.cached.insert(block, data);
     }
-    advance_hash(storage, ctx, partial, cached_bytes, piece)
+    advance_hash(storage, ctx, partial, cached_bytes, held_bytes, piece)
 }
 
 /// Feeds the hasher every received block from the cursor on, reading back blocks that are not
@@ -1973,6 +2166,7 @@ fn advance_hash(
     ctx: &Ctx,
     partial: &mut HashMap<(u64, u32), PartialHash>,
     cached_bytes: &mut usize,
+    held_bytes: &mut usize,
     piece: u32,
 ) -> Result<Option<HashVerdict>, (String, Error)> {
     let fs = storage.info.files();
@@ -1981,6 +2175,11 @@ fn advance_hash(
     let Some(state) = partial.get_mut(&(storage.id, piece)) else { return Ok(None) };
     while state.cursor < num_blocks && state.received[state.cursor as usize] {
         let b = state.cursor;
+        if let Some(buf) = state.held.get(&b) {
+            state.hasher.update(buf);
+            state.cursor += 1;
+            continue;
+        }
         match state.cached.remove(&b) {
             Some(buf) => {
                 *cached_bytes -= buf.len();
@@ -1994,7 +2193,7 @@ fn advance_hash(
                     }
                     Err(_) if state.restored[b as usize] => {
                         // The resume data promised a block the files do not hold.
-                        drop_partial(partial, cached_bytes, storage.id, piece);
+                        drop_partial(partial, cached_bytes, held_bytes, ctx, storage.id, piece);
                         return Ok(Some(HashVerdict::Failed));
                     }
                     Err(e) => {
@@ -2009,7 +2208,11 @@ fn advance_hash(
     if state.cursor < num_blocks {
         return Ok(None);
     }
-    let state = partial.remove(&(storage.id, piece)).expect("present");
+    let mut state = partial.remove(&(storage.id, piece)).expect("present");
+    // the piece is in the files before the engine has it (a failed one too: smart ban reads it)
+    if !state.held.is_empty() {
+        write_held(storage, ctx, &mut state, piece, cached_bytes, held_bytes)?;
+    }
     Ok(Some(state.hasher.verdict(&storage.info, piece, false)))
 }
 
@@ -3998,6 +4201,7 @@ pub(crate) mod tests {
             wake: Arc::new(|| {}),
             queued_write_bytes: Arc::new(AtomicU64::new(0)),
             read_cache: Arc::default(),
+            hold: Arc::default(),
             stats: Arc::new(DiskStats::new(1)),
             moves: Arc::default(),
             config: Arc::default(),
@@ -4286,6 +4490,7 @@ pub(crate) mod tests {
             wake: Arc::new(|| {}),
             queued_write_bytes: Arc::new(AtomicU64::new(0)),
             read_cache: Arc::default(),
+            hold: Arc::default(),
             stats: Arc::new(DiskStats::new(1)),
             moves: Arc::default(),
             config: Arc::default(),
@@ -4323,6 +4528,7 @@ pub(crate) mod tests {
             wake: Arc::new(|| {}),
             queued_write_bytes: Arc::new(AtomicU64::new(0)),
             read_cache: Arc::default(),
+            hold: Arc::default(),
             stats: Arc::new(DiskStats::new(1)),
             moves: Arc::default(),
             config: Arc::default(),
@@ -4877,6 +5083,150 @@ pub(crate) mod tests {
         assert!(new.join(&part).exists() && !old.join(&part).exists());
         r.disk.async_check(&r.storage, CheckMode::Full);
         assert!(checked(&r.rx).have.all_set());
+        drop(r.disk);
+        let _ = std::fs::remove_dir_all(&r.dir);
+    }
+
+    fn hold_ctx(tx: mpsc::Sender<Completion>, limit: usize) -> Ctx {
+        let hold: Arc<HoldLimits> = Arc::default();
+        hold.set(limit);
+        Ctx {
+            pool: Arc::new(FilePool::new(4)),
+            done: tx,
+            wake: Arc::new(|| {}),
+            queued_write_bytes: Arc::new(AtomicU64::new(0)),
+            read_cache: Arc::default(),
+            hold,
+            stats: Arc::new(DiskStats::new(1)),
+            moves: Arc::default(),
+            config: Arc::default(),
+            drives: Arc::default(),
+            queues: Arc::new(OnceLock::new()),
+            index: 0,
+        }
+    }
+
+    fn write_job(s: &Arc<Storage>, all: &[u8], piece_len: u32, piece: u32, block: u32) -> Job {
+        let start = (piece * piece_len + block * BLOCK_SIZE) as usize;
+        let end = (start + BLOCK_SIZE as usize).min(all.len());
+        Job::Write { storage: s.clone(), piece, offset: block * BLOCK_SIZE, data: all[start..end].to_vec() }
+    }
+
+    /// The write hold: a piece's blocks reach the file together once it is complete, before
+    /// its verdict, and each is acknowledged as it is held; a read of a piece sees its held
+    /// blocks in the file.
+    #[test]
+    fn held_blocks_are_written_with_their_piece() {
+        let piece = 4 * BLOCK_SIZE;
+        let r = rig("disk-hold", &[("f", 3 * piece as usize)], piece);
+        let all = torrent_bytes(&r.contents);
+        let (tx, rx) = mpsc::channel();
+        let ctx = hold_ctx(tx, 1 << 20);
+        let mut w = Worker::default();
+        let s = r.storage.clone();
+        for b in [3, 1, 0] {
+            w.handle(write_job(&s, &all, piece, 1, b), &ctx);
+        }
+        w.handle(write_job(&s, &all, piece, 0, 0), &ctx);
+        let path = r.dir.join("test/f");
+        assert!(!path.exists(), "nothing is written while held");
+        assert_eq!(w.held_bytes, 4 * BLOCK_SIZE as usize);
+        assert_eq!(ctx.hold.held(), w.held_bytes);
+        let acks = rx.try_iter().filter(|c| matches!(c, Completion::Write { error: None, .. })).count();
+        assert_eq!(acks, 4);
+
+        w.handle(write_job(&s, &all, piece, 1, 2), &ctx);
+        let got: Vec<_> = rx.try_iter().collect();
+        assert!(
+            got.iter()
+                .any(|c| matches!(c, Completion::Hashed { piece: 1, verdict: HashVerdict::Passed, .. })),
+            "{got:?}"
+        );
+        let (p0, p1) = (piece as usize, 2 * piece as usize);
+        assert_eq!(&std::fs::read(&path).unwrap()[p0..p1], &all[p0..p1]);
+        assert_eq!(w.held_bytes, BLOCK_SIZE as usize);
+
+        w.handle(Job::Read { storage: s.clone(), piece: 0, offset: 0, length: BLOCK_SIZE, cookie: 1 }, &ctx);
+        assert_eq!(&std::fs::read(&path).unwrap()[..BLOCK_SIZE as usize], &all[..BLOCK_SIZE as usize]);
+        assert_eq!((w.held_bytes, ctx.hold.held()), (0, 0));
+        ctx.pool.release(s.id);
+        drop(r.disk);
+        let _ = std::fs::remove_dir_all(&r.dir);
+    }
+
+    /// Over its budget a thread writes out its pieces with the most held bytes first, until
+    /// back under 7/8 of it; a stop writes out the rest, a delete drops them.
+    #[test]
+    fn the_hold_keeps_to_its_budget_and_a_stop_writes_it_out() {
+        let piece = 4 * BLOCK_SIZE;
+        let r = rig("disk-hold-budget", &[("f", 4 * piece as usize)], piece);
+        let all = torrent_bytes(&r.contents);
+        let (tx, rx) = mpsc::channel();
+        let ctx = hold_ctx(tx, 4 * BLOCK_SIZE as usize);
+        let mut w = Worker::default();
+        let s = r.storage.clone();
+        let path = r.dir.join("test/f");
+        let b = BLOCK_SIZE as usize;
+        for block in 0..3 {
+            w.handle(write_job(&s, &all, piece, 2, block), &ctx);
+        }
+        assert!(!path.exists());
+        // the fifth block is over the budget of four: piece 2, the largest, is written out
+        w.handle(write_job(&s, &all, piece, 0, 0), &ctx);
+        w.handle(write_job(&s, &all, piece, 0, 1), &ctx);
+        let p2 = 2 * piece as usize;
+        assert_eq!(&std::fs::read(&path).unwrap()[p2..p2 + 3 * b], &all[p2..p2 + 3 * b]);
+        assert_eq!((w.held_bytes, ctx.hold.held()), (2 * b, 2 * b));
+        // the written blocks still hash: the piece completes and passes
+        w.handle(write_job(&s, &all, piece, 2, 3), &ctx);
+        assert!(
+            rx.try_iter()
+                .any(|c| matches!(c, Completion::Hashed { piece: 2, verdict: HashVerdict::Passed, .. }))
+        );
+
+        let fence = |action| Job::Fence {
+            storage: s.clone(),
+            fence: Arc::new(Fence { remaining: AtomicUsize::new(1), action }),
+        };
+        w.handle(fence(FenceAction::Release), &ctx);
+        assert_eq!(&std::fs::read(&path).unwrap()[..2 * b], &all[..2 * b]);
+        assert_eq!((w.held_bytes, ctx.hold.held()), (0, 0));
+
+        let s2 = Arc::new(Storage::new(91, s.save_path(), s.info.clone(), Vec::new(), Arc::default()));
+        w.handle(write_job(&s2, &all, piece, 3, 0), &ctx);
+        assert_eq!(w.held_bytes, b);
+        w.handle(
+            Job::Fence {
+                storage: s2.clone(),
+                fence: Arc::new(Fence { remaining: AtomicUsize::new(1), action: FenceAction::Delete }),
+            },
+            &ctx,
+        );
+        assert_eq!((w.held_bytes, ctx.hold.held()), (0, 0));
+        assert!(!path.exists(), "deleted, and the held block was not written after");
+        drop(r.disk);
+        let _ = std::fs::remove_dir_all(&r.dir);
+    }
+
+    /// Turned off, a thread writes out what it holds at its next block.
+    #[test]
+    fn a_hold_turned_off_is_written_out() {
+        let piece = 4 * BLOCK_SIZE;
+        let r = rig("disk-hold-off", &[("f", 2 * piece as usize)], piece);
+        let all = torrent_bytes(&r.contents);
+        let (tx, _rx) = mpsc::channel();
+        let ctx = hold_ctx(tx, 1 << 20);
+        let mut w = Worker::default();
+        let s = r.storage.clone();
+        w.handle(write_job(&s, &all, piece, 0, 0), &ctx);
+        assert_eq!(w.held_bytes, BLOCK_SIZE as usize);
+        ctx.hold.set(0);
+        w.handle(write_job(&s, &all, piece, 1, 0), &ctx);
+        assert_eq!((w.held_bytes, ctx.hold.held()), (0, 0));
+        let on_disk = std::fs::read(r.dir.join("test/f")).unwrap();
+        let (b, p) = (BLOCK_SIZE as usize, piece as usize);
+        assert_eq!((&on_disk[..b], &on_disk[p..p + b]), (&all[..b], &all[p..p + b]));
+        ctx.pool.release(s.id);
         drop(r.disk);
         let _ = std::fs::remove_dir_all(&r.dir);
     }

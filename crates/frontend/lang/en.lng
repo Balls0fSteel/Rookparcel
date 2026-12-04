@@ -2158,7 +2158,7 @@ help.PrefTrue=Turns the selected switch on when you press Set.
 help.PrefFalse=Turns the selected switch off when you press Set.
 help.PrefSet=Gives the selected setting the value entered; the other pages show it too. It takes effect with OK or Apply.
 help.PrefReset=Puts the selected setting back to its default value. It takes effect with OK or Apply.
-help.PrefReadCacheEnable=Keeps recently read pieces in memory, reading a block peers ask for together with its neighbours, which saves disk seeks when seeding. Writes are left to the system's cache.
+help.PrefReadCacheEnable=Keeps recently read pieces in memory, reading a block peers ask for together with its neighbours, which saves disk seeks when seeding. Downloads have their own write cache (Advanced: use_write_cache).
 help.PrefCacheOverride=Uses the size beside instead of the automatic 32 MB for the read cache, shared by the disk threads. A bigger cache can help busy seeding, at the cost of memory.
 help.PrefCacheExpire=Drops cached blocks no peer has asked for in the number of seconds beside. Off, they stay until newer blocks push them out.
 help.PrefDiskWriteQueue=How much downloaded data may wait to be written to disk; above it, Rookparcel stops reading from peers until the disk catches up. Values below 4 MB act as 4 MB.
@@ -2280,6 +2280,8 @@ help.AdvTickInterval=Milliseconds between the engine's regular housekeeping roun
 help.AdvCacheSize=Size of the disk read cache in 16 KiB blocks, shared by the disk threads. -1, the default, is automatic: 2048 blocks, 32 MiB. 0 turns the cache off, and so does a size too small to give each disk thread one read_cache_line_size line. Raise it to cut disk seeks when seeding many torrents.
 help.AdvReadCacheLineSize=How many 16 KiB blocks are read from disk at once when a peer asks for one, keeping the rest in the cache. Default 32, 512 KiB. 0 turns the read cache off.
 help.AdvCacheExpiry=Seconds an unused piece of the read cache is kept before it is dropped. 0 keeps it until the space is needed. Default 300.
+help.AdvUseWriteCache=Keeps a downloading piece's blocks in memory until the piece is complete, then writes it in one go, so a slowly downloaded file is not scattered over a hard disk. Blocks of a piece nothing has joined for two minutes are written anyway. Default on.
+help.AdvWriteCacheSize=Memory for the write cache in 16 KiB blocks, shared by the disk threads. -1, the default, is 4096 blocks, 64 MiB. When it is full, the pieces holding the most are written first. 0 turns the write cache off.
 help.AdvDriveOverrides=Corrects drives whose type is detected wrongly: comma-separated path=type pairs, the type one of ssd, hdd, network or removable, such as 'D:/=hdd, /mnt/nas=network'. The longest matching path wins; malformed pairs are ignored.
 help.AdvUrlseedPipelineSize=HTTP requests kept in flight on one web seed connection; one when the server closes the connection after each answer. Default 5. Rarely needs changing.
 help.AdvUrlseedTimeout=Seconds a web seed connection may go without sending data before it is closed. Default 20. Raise it for slow web servers.

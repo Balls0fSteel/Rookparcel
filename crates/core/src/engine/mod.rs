@@ -654,6 +654,7 @@ impl Engine {
             settings.read_cache_line_size,
             settings.cache_expiry,
         );
+        disk.set_write_cache(settings.use_write_cache, settings.write_cache_size);
         set_smart_disk(&disk, &settings);
         let (res_tx, resolve_rx) = mpsc::channel();
         let network = listen::NetworkState::new(wake.clone());
@@ -1896,6 +1897,7 @@ impl Engine {
         self.utp.set_settings(UtpSettings::from(&s));
         self.disk.set_file_pool_size(s.file_pool_size as usize);
         self.disk.set_read_cache(s.use_read_cache, s.cache_size, s.read_cache_line_size, s.cache_expiry);
+        self.disk.set_write_cache(s.use_write_cache, s.write_cache_size);
         set_smart_disk(&self.disk, &s);
         self.trackers.set_options(&s.user_agent, s.tracker_completion_timeout, s.ssrf_mitigation);
         if let Some(t) = self.dht.tracker.as_mut() {
