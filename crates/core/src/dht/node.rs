@@ -9,7 +9,7 @@
 // `DhtEvent`s and the follow-up announce is a field of the lookup. Outgoing packets go through
 // the `SocketManager` trait; the clock is passed in. BEP 44 / BEP 51 queries are answered like
 // `find_node` until Phase 8. The session's IP filter comes with the `SocketManager` of each
-// call; fixes from 2.1.1 (abc121b1e9).
+// call; fixes from 2.1.1 (abc121b1e9) and 2.0.16 (83ac8fdf4, fe14437e8).
 
 //! One DHT node (one address family): answers queries, runs lookups, keeps its routing table.
 
@@ -535,6 +535,9 @@ impl Node {
         if self.observers.get(o).flags & FLAG_SHORT_TIMEOUT != 0 {
             return;
         }
+        // set here, so the short timeout is reported once even when the lookup has no results
+        // (libtorrent 2.0.16, fe14437e8)
+        self.observers.get_mut(o).flags |= FLAG_SHORT_TIMEOUT;
         self.failed(sm, o, true, now);
     }
 
@@ -674,6 +677,11 @@ impl Node {
         if self.traversals.get(t).done {
             return;
         }
+        // don't send requests to ourself: a node that has us in its table returns us when the
+        // target is close to our id (libtorrent 2.0.16, 83ac8fdf4)
+        if id == self.id {
+            return;
+        }
         let kind = self.observer_kind_for(t);
         let o = self.new_observer(t, addr, id, kind, now);
         self.observers.get_mut(o).flags |= flags;
@@ -789,8 +797,9 @@ impl Node {
 
     fn failed(&mut self, sm: &mut dyn SocketManager, o: usize, short_timeout: bool, now: Instant) {
         let ob = self.observers.get(o).clone();
-        // don't tell the routing table about ids we made up
-        if ob.flags & FLAG_NO_ID == 0 {
+        // only the final timeout counts as a failure, the short timeout just opens up the slot
+        // (libtorrent 2.0.16, fe14437e8). Don't tell the routing table about ids we made up
+        if !short_timeout && ob.flags & FLAG_NO_ID == 0 {
             self.table.node_failed(&ob.id, &ob.addr);
         }
         let t = ob.algorithm;
@@ -800,10 +809,11 @@ impl Node {
         let mut decrement_branch_factor = false;
         let tr = self.traversals.get_mut(t);
         if short_timeout {
-            // probably no answer coming: open the slot, but keep waiting for a late reply
-            if ob.flags & FLAG_SHORT_TIMEOUT == 0 && tr.branch_factor < i8::MAX as i32 {
+            // probably no answer coming: open the slot, but keep waiting for a late reply.
+            // Saturating; the flag stays set either way so the short timeout is not reported again
+            debug_assert!(ob.flags & FLAG_SHORT_TIMEOUT != 0);
+            if tr.branch_factor < i8::MAX as i32 {
                 tr.branch_factor += 1;
-                self.observers.get_mut(o).flags |= FLAG_SHORT_TIMEOUT;
             }
         } else {
             self.observers.get_mut(o).flags |= FLAG_FAILED;
@@ -1482,3 +1492,116 @@ impl Node {
 
 #[cfg(test)]
 mod tests;
+
+/// Tests for the libtorrent 2.0.16 traversal fixes (83ac8fdf4, 2989244f5, fe14437e8).
+#[cfg(test)]
+mod fix_2_0_16_tests {
+    use super::*;
+    use crate::bencode::bdecode;
+
+    #[derive(Default)]
+    struct Sent(Vec<(SocketAddr, Entry)>);
+
+    impl SocketManager for Sent {
+        fn has_quota(&mut self, _now: Instant) -> bool {
+            true
+        }
+
+        fn send_packet(&mut self, _local_v4: bool, e: &mut Entry, addr: SocketAddr, _now: Instant) -> bool {
+            self.0.push((addr, e.clone()));
+            true
+        }
+    }
+
+    fn settings() -> DhtSettings {
+        DhtSettings { enforce_node_id: false, ..DhtSettings::default() }
+    }
+
+    fn ep(s: &str) -> SocketAddr {
+        s.parse().unwrap()
+    }
+
+    // libtorrent 2.0.16 test_dht.cpp: rpc_short_timeout_once. A request that's not part of a
+    // traversal's results (like the pings sent to refresh the routing table) must only report its
+    // short timeout once, and the short timeout must not count as a failure.
+    #[test]
+    fn short_timeout_is_not_a_failure() {
+        let mut node = Node::new(true, NodeId::default(), Some("1.2.3.4".parse().unwrap()), settings());
+        let mut sm = Sent::default();
+        let now = Instant::now();
+        let id = generate_random_id();
+        let peer = ep("5.6.7.8:21");
+        assert!(node.table.add_node(NodeEntry::new(id, peer, 10, true, now), None, now));
+        node.send_single_refresh(&mut sm, peer, 0, id, now);
+        assert_eq!(sm.0.len(), 1);
+        let o = node.transactions[0].1;
+        // past the short timeout, but not the full timeout
+        for _ in 0..3 {
+            node.connection_timeout(&mut sm, now + Duration::from_millis(1100));
+        }
+        let fail_count = node.table.all_nodes().find(|n| n.id == id).map(|n| n.timeout_count);
+        assert_eq!(fail_count, Some(0));
+        assert!(node.observers.get(o).flags & FLAG_SHORT_TIMEOUT != 0);
+        // the full timeout does count
+        node.connection_timeout(&mut sm, now + Duration::from_secs(16));
+        let fail_count = node.table.all_nodes().find(|n| n.id == id).map(|n| n.timeout_count);
+        assert_eq!(fail_count, Some(1));
+        node.check_invariant();
+    }
+
+    // a lookup's requests past the short timeout leave the routing table alone, while the lookup
+    // still opens up their slots
+    #[test]
+    fn lookup_short_timeout_keeps_nodes() {
+        let mut node = Node::new(true, NodeId::default(), Some("1.2.3.4".parse().unwrap()), settings());
+        let mut sm = Sent::default();
+        let now = Instant::now();
+        let target = generate_random_id();
+        for i in 0..8u8 {
+            let mut id = target;
+            id.0[19] ^= i + 1;
+            let addr = SocketAddr::from(([5, 6, 10 + i, 7], 1000));
+            node.table.add_node(NodeEntry::new(id, addr, 10, true, now), None, now);
+        }
+        let live = node.table.size().0;
+        node.get_peers(&mut sm, target, false, now);
+        let first = sm.0.len();
+        node.connection_timeout(&mut sm, now + Duration::from_millis(1100));
+        assert!(sm.0.len() > first, "the short timeout opens up slots");
+        assert_eq!(node.table.size().0, live);
+        assert!(node.table.all_nodes().all(|n| n.timeout_count == 0));
+        node.check_invariant();
+    }
+
+    // libtorrent 2.0.16 (83ac8fdf4): a node returning us in "nodes" doesn't make a lookup query
+    // our own endpoint
+    #[test]
+    fn traversal_skips_our_own_id() {
+        let me = ep("1.2.3.4:20");
+        let mut node = Node::new(true, NodeId::default(), Some(me.ip()), settings());
+        let mut sm = Sent::default();
+        let mut storage = DhtStorage::default();
+        let now = Instant::now();
+        let router = ep("5.6.7.8:6881");
+        node.bootstrap(&mut sm, &[router], false, now);
+        assert_eq!(sm.0.len(), 1);
+        let (_, req) = sm.0.remove(0);
+        let other = ep("9.9.9.9:1000");
+        let nodes = [
+            NodeEntry::new(node.nid(), me, 10, true, now),
+            NodeEntry::new(generate_random_id(), other, 10, true, now),
+        ];
+        let mut e = Entry::new_dict();
+        *e.key("y") = Entry::from("r");
+        *e.key("t") = req.get("t").cloned().unwrap();
+        *e.key("r").key("id") = Entry::Bytes(generate_random_id().0.to_vec());
+        *e.key("r").key("nodes") = Entry::Bytes(write_nodes_entry(&nodes));
+        let buf = e.bencode();
+        let d = bdecode(&buf[..]).unwrap();
+        let m = Msg { message: d.root().unwrap(), addr: router };
+        node.incoming(&mut sm, &mut storage, &m, None, now);
+        let to: Vec<SocketAddr> = sm.0.iter().map(|(a, _)| *a).collect();
+        assert!(to.contains(&other), "{to:?}");
+        assert!(!to.contains(&me), "{to:?}");
+    }
+}

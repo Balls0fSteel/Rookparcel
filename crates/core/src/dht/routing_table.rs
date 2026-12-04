@@ -4,7 +4,8 @@
 // Copyright (c) 2003-2020, Arvid Norberg and contributors. BSD-3-Clause, see THIRD-PARTY-NOTICES.md.
 // Changes: buckets are plain vectors addressed by index; "never queried" is `None` instead of
 // `min_time()`; the clock is passed in; the table keeps its own copy of the DHT settings and
-// the session's IP filter is passed to each insert; fixes from 2.1.1 (abc121b1e9).
+// the session's IP filter is passed to each insert; fixes from 2.1.1 (abc121b1e9) and 2.0.16
+// (2989244f5).
 
 //! The Kademlia routing table: k-buckets plus replacement caches, split towards our own id.
 
@@ -363,14 +364,15 @@ impl RoutingTable {
 
     /// The number of (roughly) full buckets.
     pub fn depth(&self) -> i32 {
+        // an empty table, without caching it: a cached -1 stuck once nodes were added
+        // (libtorrent 2.0.16, 2989244f5)
+        if self.buckets.is_empty() {
+            return -1;
+        }
         let n = self.buckets.len() as i32;
-        let mut d = self.depth.get();
+        let mut d = self.depth.get().max(0);
         if d >= n {
             d = n - 1;
-        }
-        if d < 0 {
-            self.depth.set(d);
-            return d;
         }
         let half = self.bucket_size / 2;
         while d < n - 1 && self.buckets[(d + 1) as usize].live_nodes.len() >= half {
@@ -497,8 +499,9 @@ impl RoutingTable {
                 continue;
             }
             s = self.add_node_impl(e.clone(), now);
-            // nothing ended up in the new bucket: drop it again
-            if self.buckets.last().is_some_and(|b| b.live_nodes.is_empty()) {
+            // nothing ended up in the new bucket, live or replacement: drop it again (libtorrent
+            // 2.0.16, 2989244f5: dropping replacements lost them and left their IPs in `ips`)
+            if self.buckets.last().is_some_and(|b| b.live_nodes.is_empty() && b.replacements.is_empty()) {
                 self.buckets.pop();
                 debug_assert!(s != AddNodeStatus::NeedBucketSplit);
             }
@@ -1127,6 +1130,58 @@ mod tests {
             tbl.node_seen(&id, rand_ep(), 20 + id.0[19] as i32, None, now);
         }
         assert_eq!(tbl.num_active_buckets(), 2);
+    }
+
+    // libtorrent 2.0.16 test_dht.cpp: routing_table_depth (2989244f5)
+    #[test]
+    fn routing_table_depth() {
+        let now = Instant::now();
+        let s = DhtSettings { extended_routing_table: false, prefer_verified_node_ids: false, ..sett() };
+        let mut id = to_hash("1234876923549721020394873245098347598635");
+        let mut tbl = RoutingTable::new(id, true, 8, s);
+        // asking for the depth of the empty table must not prevent it from growing once nodes
+        // are added
+        assert_eq!(tbl.depth(), -1);
+        for i in (0..=255u8).rev() {
+            id.0[0] ^= i;
+            tbl.node_seen(&id, rand_ep(), 20 + id.0[19] as i32, None, now);
+            id.0[0] ^= i;
+        }
+        assert!(tbl.depth() > 0, "depth {}", tbl.depth());
+    }
+
+    // libtorrent 2.0.16 test_dht.cpp: routing_table_split_keeps_replacements (2989244f5)
+    #[test]
+    fn routing_table_split_keeps_replacements() {
+        let now = Instant::now();
+        let s = DhtSettings {
+            extended_routing_table: false,
+            prefer_verified_node_ids: false,
+            restrict_routing_ips: false,
+            ..sett()
+        };
+        let id = to_hash("0100000000000000000000000000000000000000");
+        let replacement = to_hash("2000000000000000000000000000000000000000");
+        let shared = ep("3.3.3.3:1");
+        let mut tbl = RoutingTable::new(id, true, 2, s);
+        // fill the only bucket with nodes from the far half
+        tbl.node_seen(&to_hash("8000000000000000000000000000000000000000"), ep("1.1.1.1:1"), 10, None, now);
+        tbl.node_seen(&to_hash("9000000000000000000000000000000000000000"), shared, 10, None, now);
+        // a node with an unknown id behind the same endpoint, and a replacement from the near
+        // half
+        tbl.heard_about(&NodeId::default(), shared, None, now);
+        tbl.heard_about(&replacement, ep("4.4.4.4:1"), None, now);
+        // a node from the near half splits the bucket, moving the replacement to the new bucket,
+        // but is itself rejected for changing the id of the node at the shared endpoint. The new
+        // bucket has no live nodes, but it must keep its replacement
+        tbl.node_seen(&to_hash("3000000000000000000000000000000000000000"), shared, 10, None, now);
+        let (nodes, replacements, _) = tbl.size();
+        assert_eq!((nodes, replacements), (1, 1));
+        let mut v = Vec::new();
+        tbl.for_each_node(None, Some(&mut |e: &NodeEntry| v.push(e.id)));
+        assert_eq!(v, [replacement]);
+        // every address in the table is in the IP set, and no other
+        tbl.check_invariant();
     }
 
     #[test]

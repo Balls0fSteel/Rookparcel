@@ -36,6 +36,8 @@ pub enum MetainfoError {
     TorrentInvalidPadFile,
     /// errors::torrent_inconsistent_hashes: a hybrid piece passed its v1 or its v2 hash only.
     TorrentInconsistentHashes,
+    /// errors::torrent_inconsistent_file_roots (2.0.16): files sharing a root differ in size.
+    TorrentInconsistentFileRoots,
     /// errors::torrent_directory_too_deep (2.1.0): a file path or symlink target has more
     /// elements than [`LoadLimits::max_directory_depth`](super::LoadLimits).
     TorrentDirectoryTooDeep,
@@ -75,6 +77,7 @@ impl MetainfoError {
             TorrentMissingPiecesRoot => "a v2 file entry has no root hash",
             TorrentInvalidPadFile => "a file in the v2 metadata has the pad attribute set",
             TorrentInconsistentHashes => "v1 and v2 hashes do not describe the same data",
+            TorrentInconsistentFileRoots => "files with the same root hash have different sizes",
             TorrentDirectoryTooDeep => "directory structure in torrent file exceeds depth limit",
             FileTooLarge => "File too large",
             FilenameTooLong => "Filename too long",

@@ -872,6 +872,25 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
   redirects can leave an unaligned boundary piece without a usable seed, as in
   libtorrent.
 
+### libtorrent 2.0.16 and 2.1.3 follow-ups (triaged 2026-12-04_184719_1796406439)
+
+Ported in 1.2.130 (PORTING.md "Upstream fixes after 2.0.11"); 2.1's disk cache became the
+write hold (1.2.131). Not taken:
+
+- Auto-managed seeds paused before their share ratio or seed time is reached when the queue
+  is full (2.1.3): conflicts with D87's seeding goals; needs the owner's call.
+- The part file's header is written only when the file is released (2.1.3); ours writes it
+  on every change. Measure before changing.
+- `net/fetch.rs` (RSS, updater, search) has no redirect URL length cap like the tracker's.
+- An engine-level test of a v2 magnet with identical files (upstream's simulation
+  `magnet_identical_files`); only the hash-reply matching is unit tested.
+- The uTP socket of a stalled connection can outlive its listen socket's close (2.1.3).
+- `bind_to_device` on multihomed Windows (2.1.3): see D54.
+- Optional, as before: the no-COW file flag on Btrfs, `peer_dscp`, `ip_ban_alert`.
+- Commits after v2.1.3 without ChangeLog lines were not read.
+- The DHT node's new tests sit inline in `dht/node.rs` (`fix_2_0_16_tests`); move them to
+  `dht/node/tests.rs` with the next DHT change.
+
 ### libtorrent 2.0.12-2.1.2 follow-ups (triaged 2026-10-30_140531_1793365531)
 
 What was ported is listed in PORTING.md "Upstream fixes after 2.0.11".

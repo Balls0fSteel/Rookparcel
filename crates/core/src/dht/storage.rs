@@ -3,11 +3,12 @@
 // Copyright (c) 2003-2020, Arvid Norberg and contributors. BSD-3-Clause, see THIRD-PARTY-NOTICES.md.
 // Changes: only announced peers are stored; BEP 44 items come with Phase 8, so `get` / `put`
 // queries are answered like `find_node`. BEP 51 samples (`get_infohashes_sample`) are ported.
+// Fixes from 2.0.16 (unbiased sampling, 2989244f5) and 2.1.3 (the per-/56 cap on IPv6 peers).
 
 //! Peers other nodes announced to us, served from `get_peers`.
 
 use std::collections::BTreeMap;
-use std::net::{IpAddr, SocketAddr};
+use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 use std::time::{Duration, Instant};
 
 use super::msg::write_endpoint;
@@ -20,6 +21,11 @@ use crate::util::bloom_filter::BloomFilter;
 
 /// How long an announce stays valid (libtorrent `announce_interval` in dht_storage.cpp).
 const ANNOUNCE_INTERVAL: Duration = Duration::from_secs(30 * 60);
+
+/// How many entries per info-hash one IPv6 /56 can claim (libtorrent 2.1.3
+/// `max_peers_per_prefix`): the write token only proves the announcer can receive at its
+/// address, and one host can receive on every address of its prefix.
+const MAX_PEERS_PER_PREFIX: usize = 16;
 
 /// BEP 51 bounds (libtorrent `sample_infohashes_interval_max`, `infohashes_sample_count_max`).
 const SAMPLE_INTERVAL_MAX: i32 = 21600;
@@ -43,6 +49,12 @@ struct PeerEntry {
 /// Peers sort by address, then port.
 fn peer_key(a: &SocketAddr) -> (IpAddr, u16) {
     (a.ip(), a.port())
+}
+
+/// The /56 of an IPv6 address (libtorrent `aux::same_v6_prefix` compares the first 7 bytes).
+fn v6_prefix(a: &Ipv6Addr) -> [u8; 7] {
+    let o = a.octets();
+    [o[0], o[1], o[2], o[3], o[4], o[5], o[6]]
 }
 
 #[derive(Clone, Debug, Default)]
@@ -120,10 +132,10 @@ impl DhtStorage {
                 if noseed && p.seed {
                     continue;
                 }
-                // pick with probability <left to pick> / <left in the set>
-                let r = random_inclusive(candidates as u32);
+                // pick with probability <left to pick> / <left in the set> (libtorrent 2.0.16
+                // 2989244f5: was (to_pick + 1) / (candidates + 1), biased to the first peers)
                 candidates -= 1;
-                if r > to_pick as u32 {
+                if random_inclusive(candidates as u32) >= to_pick as u32 {
                     continue;
                 }
                 let mut b = Vec::with_capacity(18);
@@ -167,12 +179,43 @@ impl DhtStorage {
         let pos = peersv.partition_point(|p| peer_key(&p.addr) < peer_key(&endp));
         if pos < peersv.len() && peersv[pos].addr == endp {
             peersv[pos] = peer;
-        } else if peersv.len() as i32 >= s.max_peers {
-            // at capacity: drop the announce
-        } else {
-            peersv.insert(pos, peer);
-            self.counters.peers += 1;
+            return;
         }
+        if let IpAddr::V6(a) = endp.ip() {
+            // libtorrent 2.1.3: peers are sorted by address, so the entries sharing the /56 of
+            // the announcer form a contiguous run around pos
+            let prefix = v6_prefix(&a);
+            let in_prefix = |p: &PeerEntry| matches!(p.addr.ip(), IpAddr::V6(b) if v6_prefix(&b) == prefix);
+            let mut first = pos;
+            while first > 0 && in_prefix(&peersv[first - 1]) {
+                first -= 1;
+            }
+            let mut last = pos;
+            while last < peersv.len() && in_prefix(&peersv[last]) {
+                last += 1;
+            }
+            if last - first >= MAX_PEERS_PER_PREFIX {
+                // replace rather than drop, so a peer in a contested prefix can still get in.
+                // The list doesn't grow, so max_peers doesn't apply
+                let run = &mut peersv[first..last];
+                let mut oldest = 0;
+                for (j, p) in run.iter().enumerate() {
+                    if p.added < run[oldest].added {
+                        oldest = j;
+                    }
+                }
+                // the new entry belongs within the run, so sorting it restores the order
+                // without shifting the rest
+                run[oldest] = peer;
+                run.sort_by_key(|p| peer_key(&p.addr));
+                return;
+            }
+        }
+        if peersv.len() as i32 >= s.max_peers {
+            return; // at capacity: drop the announce
+        }
+        peersv.insert(pos, peer);
+        self.counters.peers += 1;
     }
 
     /// BEP 51 (libtorrent `get_infohashes_sample`): the reply's `interval`, `num` (the
@@ -208,10 +251,10 @@ impl DhtStorage {
             if to_pick == 0 {
                 break;
             }
-            // pick with probability <left to pick> / <left in the set>
-            let r = random_inclusive(candidates);
+            // pick with probability <left to pick> / <left in the set> (libtorrent 2.0.16
+            // 2989244f5: was (to_pick + 1) / (candidates + 1), biased to the first keys)
             candidates -= 1;
-            if r > to_pick {
+            if random_inclusive(candidates) >= to_pick {
                 continue;
             }
             samples.push(*k);
@@ -438,5 +481,152 @@ mod tests {
         assert_eq!(seen.len(), 150);
         let enc = get(&st, &s, &n1, "1.2.3.4").0.bencode();
         assert!(bdecode(&enc[..]).is_ok());
+    }
+
+    // libtorrent 2.0.16 test_dht_storage.cpp: get_peers_uniform (2989244f5)
+    #[test]
+    fn get_peers_uniform() {
+        // picking 1 peer out of 2, each peer should be picked half the time
+        let s = DhtSettings { max_peers_reply: 1, ..settings() };
+        let mut st = DhtStorage::default();
+        let n1 = ih("01010101010101010101");
+        let now = Instant::now();
+        st.announce_peer(&s, &n1, ep("124.31.75.21:1"), b"torrent_name", false, now);
+        st.announce_peer(&s, &n1, ep("124.31.75.21:2"), b"torrent_name", false, now);
+        let mut first = 0;
+        for _ in 0..10000 {
+            let (p, _) = get(&st, &s, &n1, "1.2.3.4");
+            let v = p.get("values").and_then(Entry::as_list).unwrap();
+            assert_eq!(v.len(), 1);
+            if v[0].as_bytes().unwrap()[4..6] == [0, 1] {
+                first += 1;
+            }
+        }
+        assert!((4500..5500).contains(&first), "first peer picked {first} times");
+    }
+
+    // libtorrent 2.0.16 test_dht_storage.cpp: infohashes_sample_uniform (2989244f5)
+    #[test]
+    fn infohashes_sample_uniform() {
+        // sampling 1 info-hash out of 2, each should be sampled half the time
+        let s = DhtSettings { sample_infohashes_interval: 0, max_infohashes_sample_count: 1, ..settings() };
+        let mut st = DhtStorage::default();
+        let now = Instant::now();
+        let (n1, n2) = (ih("01010101010101010101"), ih("5555555555555555555a"));
+        st.announce_peer(&s, &n1, ep("124.31.75.21:1"), b"torrent_name1", false, now);
+        st.announce_peer(&s, &n2, ep("124.31.75.22:1"), b"torrent_name2", false, now);
+        let mut first = 0;
+        for _ in 0..10000 {
+            let mut item = Entry::new_dict();
+            assert_eq!(st.get_infohashes_sample(&s, now, &mut item), 1);
+            if item.get("samples").and_then(Entry::as_bytes) == Some(&n1.as_bytes()[..]) {
+                first += 1;
+            }
+        }
+        assert!((4500..5500).contains(&first), "first info-hash sampled {first} times");
+    }
+
+    /// An address in the /56 selected by `prefix`, all within 2001:db8::/48.
+    fn v6_peer(prefix: u8, host: u32) -> SocketAddr {
+        ep(&format!("[2001:db8:0:{prefix:02x}00::{:x}]:6881", host + 1))
+    }
+
+    fn stored_v6(st: &DhtStorage, h: &Sha1Hash) -> Vec<SocketAddr> {
+        st.map.get(h).map(|t| t.peers6.iter().map(|p| p.addr).collect()).unwrap_or_default()
+    }
+
+    // libtorrent 2.1.3 test_dht_storage.cpp: peer_prefix_limit
+    #[test]
+    fn peer_prefix_limit() {
+        let s = DhtSettings { max_peers_reply: 4000, ..settings() };
+        let mut st = DhtStorage::default();
+        let n1 = ih("01010101010101010101");
+        let mut now = Instant::now();
+        let per = MAX_PEERS_PER_PREFIX as u32;
+        for i in 0..2 * per {
+            now += Duration::from_secs(1);
+            st.announce_peer(&s, &n1, v6_peer(0, i), b"", false, now);
+            assert!(st.counters().peers <= MAX_PEERS_PER_PREFIX as i32);
+        }
+        assert_eq!(st.counters().peers, MAX_PEERS_PER_PREFIX as i32);
+        // the oldest entries were replaced, the newest survive
+        let stored = stored_v6(&st, &n1);
+        assert_eq!(stored.len(), MAX_PEERS_PER_PREFIX);
+        for i in 0..2 * per {
+            assert_eq!(stored.contains(&v6_peer(0, i)), i >= per, "{i}");
+        }
+        // still sorted
+        assert!(stored.windows(2).all(|w| peer_key(&w[0]) < peer_key(&w[1])));
+
+        // the adjacent /56 is counted separately
+        for i in 0..per {
+            now += Duration::from_secs(1);
+            st.announce_peer(&s, &n1, v6_peer(1, i), b"", false, now);
+        }
+        assert_eq!(st.counters().peers, 2 * MAX_PEERS_PER_PREFIX as i32);
+
+        // refreshing a stored endpoint of a full prefix evicts nothing
+        st.announce_peer(&s, &n1, v6_peer(0, per), b"", false, now + Duration::from_secs(1));
+        assert_eq!(st.counters().peers, 2 * MAX_PEERS_PER_PREFIX as i32);
+        let stored = stored_v6(&st, &n1);
+        assert_eq!(stored.len(), 2 * MAX_PEERS_PER_PREFIX);
+        for i in per..2 * per {
+            assert!(stored.contains(&v6_peer(0, i)), "{i}");
+        }
+        // a get_peers reply from IPv6 holds every stored peer once
+        let (p, _) = get(&st, &s, &n1, "2001:db8::1");
+        assert_eq!(
+            p.get("values").and_then(Entry::as_list).map(<[Entry]>::len),
+            Some(2 * MAX_PEERS_PER_PREFIX)
+        );
+    }
+
+    // libtorrent 2.1.3 test_dht_storage.cpp: peer_prefix_limit_full. A full prefix keeps
+    // replacing its oldest entry even once the torrent is at max_peers, since the list doesn't
+    // grow.
+    #[test]
+    fn peer_prefix_limit_full() {
+        let s =
+            DhtSettings { max_peers_reply: 4000, max_peers: MAX_PEERS_PER_PREFIX as i32 + 4, ..settings() };
+        let mut st = DhtStorage::default();
+        let n1 = ih("01010101010101010101");
+        let mut now = Instant::now();
+        let per = MAX_PEERS_PER_PREFIX as u32;
+        for i in 0..2 * per {
+            now += Duration::from_secs(1);
+            st.announce_peer(&s, &n1, v6_peer(0, i), b"", false, now);
+        }
+        assert_eq!(st.counters().peers, MAX_PEERS_PER_PREFIX as i32);
+
+        // the flooded prefix left room for other prefixes
+        for i in 0..10 {
+            now += Duration::from_secs(1);
+            st.announce_peer(&s, &n1, v6_peer(1, i), b"", false, now);
+        }
+        assert_eq!(st.counters().peers, MAX_PEERS_PER_PREFIX as i32 + 4);
+        st.announce_peer(&s, &n1, v6_peer(2, 0), b"", false, now);
+        assert_eq!(st.counters().peers, MAX_PEERS_PER_PREFIX as i32 + 4);
+
+        st.announce_peer(&s, &n1, v6_peer(0, 2 * per), b"", false, now + Duration::from_secs(1));
+        assert_eq!(st.counters().peers, MAX_PEERS_PER_PREFIX as i32 + 4);
+        let stored = stored_v6(&st, &n1);
+        assert_eq!(stored.len(), MAX_PEERS_PER_PREFIX + 4);
+        assert!(stored.contains(&v6_peer(0, 2 * per)));
+        assert!(!stored.contains(&v6_peer(0, per)));
+        assert!(!stored.contains(&v6_peer(2, 0)));
+        assert!(stored.windows(2).all(|w| peer_key(&w[0]) < peer_key(&w[1])));
+    }
+
+    // IPv4 peers have no prefix cap
+    #[test]
+    fn v4_peers_have_no_prefix_cap() {
+        let s = DhtSettings { max_peers_reply: 4000, ..settings() };
+        let mut st = DhtStorage::default();
+        let n1 = ih("01010101010101010101");
+        let now = Instant::now();
+        for i in 0..2 * MAX_PEERS_PER_PREFIX as u16 {
+            st.announce_peer(&s, &n1, SocketAddr::from(([10, 0, 0, 1], 1000 + i)), b"", false, now);
+        }
+        assert_eq!(st.counters().peers, 2 * MAX_PEERS_PER_PREFIX as i32);
     }
 }

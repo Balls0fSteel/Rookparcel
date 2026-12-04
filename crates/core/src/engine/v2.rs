@@ -1,6 +1,6 @@
 // Ported from libtorrent-rasterbar 2.0.11: src/torrent.cpp (`handle_inconsistent_hashes`,
 // `get_hashes`, `initialize_merkle_trees`), src/bt_peer_connection.cpp (`on_hash_request`,
-// `on_hashes`, `on_hash_reject`); a fix from 2.1.2 (37d1add171)
+// `on_hashes`, `on_hash_reject`); fixes from 2.1.2 (37d1add171) and 2.0.16 (82651ee59)
 // Copyright (c) 2003-2020, Arvid Norberg and contributors. BSD-3-Clause, see THIRD-PARTY-NOTICES.md.
 // Changes: v2 pieces are verified on the disk thread against the piece layers (see
 // `disk::PieceHasher`), so the torrent keeps no block hashes and its trees hold the piece layers
@@ -208,6 +208,24 @@ fn take_hash_request(outstanding: &mut Vec<HashRequest>, req: &HashRequest) -> b
     outstanding.len() != before
 }
 
+/// The request a hashes or hash reject message `m` answers (libtorrent
+/// `file_for_hash_response`, 2.0.16 82651ee59). The message names the file by its root, which
+/// files of the same content share: the file is the one of the first of the peer's
+/// `outstanding` requests that matches, else the first file with that root (`usize::MAX` for
+/// none, which `validate_hash_request` refuses). `TorrentInfo` refuses files of different
+/// sizes sharing a root, so either file's tree has the same shape.
+fn request_answered(fs: &FileStorage, outstanding: &[HashRequest], m: &HashMsg) -> HashRequest {
+    let wire = |r: &HashRequest| {
+        fs.root(r.file) == m.root
+            && (r.base, r.index, r.count, r.proof_layers) == (m.base, m.index, m.count, m.proof_layers)
+    };
+    let file = match outstanding.iter().find(|r| wire(r)) {
+        Some(r) => r.file,
+        None => fs.file_index_for_root(&m.root).unwrap_or(usize::MAX),
+    };
+    HashRequest::new(file, m.base, m.index, m.count, m.proof_layers)
+}
+
 impl Engine {
     /// libtorrent `on_hash_request`: a v2 peer asks for part of a file's merkle tree; it gets
     /// the hashes or a reject. Hash messages on a v1 connection end it.
@@ -287,8 +305,7 @@ impl Engine {
         let Some(t) = t else { return };
         let Some(ti) = t.ti.as_ref() else { return };
         let fs = ti.orig_files();
-        let file = fs.file_index_for_root(&m.root).unwrap_or(usize::MAX);
-        let req = HashRequest::new(file, m.base, m.index, m.count, m.proof_layers);
+        let req = request_answered(fs, &p.hash_requests, &m);
         if !validate_hash_request(&req, fs)
             || hashes.len() != (m.count as usize + req.num_proof_hashes()) * 32
         {
@@ -323,8 +340,7 @@ impl Engine {
         }
         let Some(t) = t else { return };
         let Some(ti) = t.ti.as_ref() else { return };
-        let file = ti.orig_files().file_index_for_root(&m.root).unwrap_or(usize::MAX);
-        let req = HashRequest::new(file, m.base, m.index, m.count, m.proof_layers);
+        let req = request_answered(ti.orig_files(), &p.hash_requests, &m);
         if !take_hash_request(&mut p.hash_requests, &req) {
             return;
         }
@@ -617,6 +633,79 @@ mod tests {
             let padded = u64::from(pieces).next_power_of_two();
             let levels = u64::from(padded.trailing_zeros().saturating_sub(8));
             assert!(spent <= padded * levels, "{pieces} pieces: {spent} in {requests} requests");
+        }
+    }
+
+    /// libtorrent 2.0.16 (82651ee59, simulation test magnet_identical_files): files of the same
+    /// content share a root, and hash messages name a file by its root alone, so a reply is
+    /// matched to the outstanding request it answers. Mapped to the first file with that root,
+    /// the replies for the second file answered nothing we asked: they were dropped, the
+    /// requests stayed outstanding (a peer with two gets no more) and the layer fetch of a v2
+    /// magnet of two identical files of more than one piece never completed. Fetched here one
+    /// request at a time and two at once (one span per file: the two requests are the same on
+    /// the wire), and a reject of the second file's request makes it due again at once.
+    #[test]
+    fn piece_layers_of_identical_files_are_all_fetched() {
+        use crate::metainfo::merkle::{merkle_pad, merkle_root};
+        for (pieces, depth) in [(100u32, 1), (100, 2), (600, 1), (600, 2)] {
+            let layer: Vec<Sha256Hash> = (0..pieces)
+                .map(|i| {
+                    let mut h = [0u8; 32];
+                    h[..4].copy_from_slice(&i.to_le_bytes());
+                    h[31] = 1;
+                    Sha256Hash(h)
+                })
+                .collect();
+            let root = merkle_root(&layer, &merkle_pad(4, 1));
+            let mut fs = FileStorage::new();
+            fs.set_piece_length(4 * BLOCK);
+            let size = u64::from(pieces) * u64::from(4 * BLOCK);
+            for name in ["t/a", "t/b"] {
+                fs.add_file(name, size, crate::metainfo::FileFlags::empty(), 0, "", Some(root)).unwrap();
+            }
+            fs.set_num_pieces(2 * pieces);
+            let mut seed = MerkleTree::new(pieces as usize * 4, 4, root);
+            assert!(seed.load_piece_layer(&layer.iter().flat_map(|h| h.0).collect::<Vec<u8>>()));
+
+            let mut ours: Vec<MerkleTree> =
+                (0..2).map(|_| MerkleTree::new(pieces as usize * 4, 4, root)).collect();
+            let mut picker = HashPicker::new(&fs, &ours);
+            let all = Bitfield::new(2 * pieces as usize, true);
+            let now = Instant::now();
+            let mut outstanding = Vec::new();
+            let mut replies = std::collections::VecDeque::new();
+            let mut rejected = false;
+            loop {
+                while outstanding.len() < depth {
+                    let Some(req) = picker.pick_hashes(&fs, &ours, &all, now) else { break };
+                    let m = HashMsg { root: fs.root(req.file), ..msg_for(&req) };
+                    outstanding.push(req);
+                    replies.push_back(m);
+                }
+                let Some(m) = replies.pop_front() else { break };
+                let req = request_answered(&fs, &outstanding, &m);
+                assert!(take_hash_request(&mut outstanding, &req), "{pieces} {depth}: {m:?} unmatched");
+                if req.file == 1 && !rejected {
+                    // the first request for the second file is rejected: asked again at once
+                    rejected = true;
+                    picker.hashes_rejected(&fs, &req);
+                    assert_eq!(picker.pick_hashes(&fs, &ours, &all, now), Some(req));
+                    outstanding.push(req);
+                    replies.push_back(m);
+                    continue;
+                }
+                let hashes = seed.get_hashes(
+                    m.base as usize,
+                    m.index as usize,
+                    m.count as usize,
+                    m.proof_layers as usize,
+                );
+                assert!(picker.add_hashes(&fs, &mut ours, &req, &hashes).valid, "{req:?}");
+            }
+            assert!(rejected && outstanding.is_empty(), "{pieces} {depth}: {outstanding:?}");
+            for (f, tree) in ours.iter().enumerate() {
+                assert_eq!(tree.get_piece_layer(), layer, "{pieces} {depth}: file {f}");
+            }
         }
     }
 

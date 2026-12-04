@@ -5,7 +5,8 @@
 // the torrent side of handle_error, handle_redirect and disable), src/web_connection_base.cpp
 // (timeout, on_connected), src/http_seed_connection.cpp (on_connected, disconnect, the torrent
 // side of its redirects), src/ip_helpers.cpp (is_local, is_global), src/parse_url.cpp (is_idna);
-// fixes from 2.0.13 (e7e37dbf47, aa59c7c583, 8b8242fe9b)
+// fixes from 2.0.13 (e7e37dbf47, aa59c7c583, 8b8242fe9b) and 2.1.3 (63881a2e9, web seed
+// redirects)
 // Copyright (c) 2003-2020, Arvid Norberg and contributors. BSD-3-Clause, see THIRD-PARTY-NOTICES.md.
 // Changes: web seed connections live in a slab of their own beside the BitTorrent peers and are
 // driven by mio events like tracker connections; their HTTP side is the sans-IO
@@ -16,7 +17,8 @@
 // empty file a server lacks does not take the piece it sits in away from that server. Through a
 // proxy (libtorrent `connect_to_url_seed`'s proxy branches): an HTTP proxy is asked for plain
 // `http://` seeds directly; otherwise a tunnel is made to the seed, by name when the proxy
-// resolves names. A seed reached by name has a placeholder address (`100::/64`) for blame.
+// resolves names. A seed reached by name has a placeholder address (`100::/64`) for blame. The
+// redirect depth limit libtorrent puts on URL seeds applies to BEP 17 seeds as well.
 
 //! Web seeds (BEP 19 `url-list` and BEP 17 `httpseeds`): HTTP servers that hold the torrent's
 //! files and act as seeds.
@@ -56,6 +58,9 @@ pub(crate) const WEB_TOKEN_BASE: usize = 0x6000_0000;
 /// Resolver cookies of web seed lookups (the DHT's carry bit 63).
 pub(crate) const WEB_COOKIE: u64 = 1 << 62;
 const READ_CHUNK: usize = 64 * 1024;
+/// libtorrent 2.1.3 `max_redirect_depth` (63881a2e9): the max number of consecutive redirects
+/// we follow from a web seed, the same limit `http_connection` uses for tracker requests.
+const MAX_REDIRECT_DEPTH: u8 = 5;
 
 /// One web seed of a torrent (libtorrent `web_seed_t`).
 #[derive(Clone, Debug)]
@@ -80,6 +85,9 @@ pub(crate) struct WebSeedEntry {
     /// Created by a redirect from a global address with SSRF mitigation on: it may not
     /// resolve to a local address.
     pub no_local_ips: bool,
+    /// The number of redirects that led to this web seed (0 for one not created by a
+    /// redirect). There's a limit to how long a chain of redirects we follow.
+    pub redirect_depth: u8,
     /// Not used again this session (but kept in resume data).
     pub disabled: bool,
     pub supports_keepalive: bool,
@@ -135,6 +143,7 @@ impl WebSeeds {
             interesting: true,
             ephemeral,
             no_local_ips,
+            redirect_depth: 0,
             disabled: false,
             supports_keepalive: true,
             restart: None,
@@ -146,6 +155,52 @@ impl WebSeeds {
             addr: None,
         });
         self.list.len() - 1
+    }
+
+    /// libtorrent 2.1.3 `torrent::add_web_seed_redirect` (63881a2e9): an ephemeral web seed
+    /// for a URL another one redirected to, `redirect_depth` redirects from the original. A
+    /// seed that was there already keeps its depth.
+    pub fn add_redirect(
+        &mut self,
+        url: &str,
+        kind: WebSeedKind,
+        auth: &str,
+        extra_headers: &[(String, String)],
+        no_local_ips: bool,
+        redirect_depth: u8,
+    ) -> usize {
+        let before = self.list.len();
+        let i = self.add(url, kind, auth, extra_headers, true, no_local_ips);
+        if i >= before {
+            self.list[i].redirect_depth = redirect_depth;
+        }
+        i
+    }
+
+    /// libtorrent `torrent::maybe_connect_web_seeds`' choice: of the usable seeds, the first
+    /// `limit` count, and those of them not connected or being looked up are returned. Since
+    /// 2.1.3 (63881a2e9) a seed that redirected all its files elsewhere is skipped: it is
+    /// never connected again, and must not keep the seeds it redirected to from being
+    /// connected (with the default limit of 3, a chain of 3 redirects never got to the file).
+    pub fn to_connect(&self, mut limit: usize, now: Instant) -> Vec<u32> {
+        let mut connect = Vec::new();
+        for w in &self.list {
+            if limit == 0 {
+                break;
+            }
+            if w.disabled || w.removed || w.retry.is_some_and(|r| r > now) || !w.interesting {
+                continue;
+            }
+            if !w.have_files.is_empty() && w.have_files.none_set() {
+                continue;
+            }
+            limit -= 1;
+            if w.conn.is_some() || w.resolving {
+                continue;
+            }
+            connect.push(w.id);
+        }
+        connect
     }
 
     /// Adds non-empty, trimmed URLs.
@@ -448,22 +503,8 @@ impl Engine {
             return;
         }
         let max = self.settings.max_web_seed_connections;
-        let mut limit = if max <= 0 { 100 } else { max as usize };
-        let mut connect = Vec::new();
-        for w in &t.web_seeds.list {
-            if limit == 0 {
-                break;
-            }
-            if w.disabled || w.removed || w.retry.is_some_and(|r| r > now) || !w.interesting {
-                continue;
-            }
-            limit -= 1;
-            if w.conn.is_some() || w.resolving {
-                continue;
-            }
-            connect.push(w.id);
-        }
-        for seed in connect {
+        let limit = if max <= 0 { 100 } else { max as usize };
+        for seed in t.web_seeds.to_connect(limit, now) {
             self.connect_to_url_seed(id, seed, now);
         }
     }
@@ -1222,20 +1263,26 @@ impl Engine {
         // redirect to a server on the local network
         let no_local = ssrf && is_global(c.addr.ip());
         let Some(i) = t.web_seeds.index_of(c.seed) else { return };
-        let (kind, auth, headers) = {
+        let (kind, auth, headers, depth) = {
             let w = &t.web_seeds.list[i];
-            (w.kind, redirect_auth(c.proto.url(), base, &w.auth), w.extra_headers.clone())
+            (w.kind, redirect_auth(c.proto.url(), base, &w.auth), w.extra_headers.clone(), w.redirect_depth)
         };
+        // 2.1.3 (63881a2e9): every redirect to a new URL adds a web seed to the torrent. Don't
+        // follow redirects indefinitely (libtorrent limits URL seeds; BEP 17 seeds here too)
+        if depth >= MAX_REDIRECT_DEPTH {
+            return self.web_disable(slot, "invalid redirection");
+        }
+        let depth = depth + 1;
         let id = c.torrent;
         let message = format!("redirected to {base}{path}");
         match (kind, file) {
             (WebSeedKind::HttpSeed, _) => {
-                t.web_seeds.add(base, WebSeedKind::HttpSeed, "", &[], true, no_local);
+                t.web_seeds.add_redirect(base, WebSeedKind::HttpSeed, "", &[], no_local, depth);
                 return self.web_disable(slot, "redirecting");
             }
             (WebSeedKind::UrlSeed, Some(f)) => {
                 let before = t.web_seeds.list.len();
-                let ni = t.web_seeds.add(base, kind, &auth, &headers, true, no_local);
+                let ni = t.web_seeds.add_redirect(base, kind, &auth, &headers, no_local, depth);
                 let new = &mut t.web_seeds.list[ni];
                 // the new web seed only has this file for now; one that already had every
                 // file keeps them
@@ -1264,7 +1311,7 @@ impl Engine {
                 }
             }
             (WebSeedKind::UrlSeed, None) => {
-                t.web_seeds.add(base, kind, &auth, &headers, true, no_local);
+                t.web_seeds.add_redirect(base, kind, &auth, &headers, no_local, depth);
                 // this web seed doesn't have any files. Don't try to request from it again
                 // this session
                 let w = &mut t.web_seeds.list[i];
@@ -1667,5 +1714,40 @@ mod tests {
         let id = l.list[a].id;
         assert_eq!(l.index_of(id), Some(a));
         assert_ne!(l.list[a].id, l.list[b].id);
+    }
+
+    /// libtorrent 2.1.3 (63881a2e9) test_web_seed.cpp redirect_chain: the seeds a chain of
+    /// redirects left behind, with no files, do not use up `max_web_seed_connections`.
+    #[test]
+    fn redirected_seeds_leave_their_slots_to_the_chain() {
+        let now = Instant::now();
+        let mut l = WebSeeds::default();
+        l.add("http://s/redirect0", WebSeedKind::UrlSeed, "", &[], false, false);
+        for i in 1..=4u8 {
+            // seed i - 1 redirected (as a single file: it has nothing left) to seed i
+            l.list[i as usize - 1].have_files = Bitfield::new(1, false);
+            let url = if i < 4 { format!("http://s/redirect{i}") } else { "http://s/file".to_owned() };
+            let n = l.add_redirect(&url, WebSeedKind::UrlSeed, "", &[], false, i);
+            assert_eq!((n, l.list[n].redirect_depth, l.list[n].ephemeral), (i as usize, i, true));
+        }
+        let last = l.list[4].id;
+        assert_eq!(l.to_connect(3, now), [last], "the end of the chain is connected");
+        // the limit counts the usable seeds, connected ones included
+        let mut l2 = l.clone();
+        for (i, url) in ["http://x/", "http://y/", "http://z/"].into_iter().enumerate() {
+            let n = l2.add(url, WebSeedKind::UrlSeed, "", &[], false, false);
+            if i == 0 {
+                l2.list[n].conn = Some(0);
+            }
+        }
+        let y = l2.list[6].id;
+        assert_eq!(l2.to_connect(3, now), [last, y]);
+        // a seed that still has some file is counted and connected
+        l.list[0].have_files = Bitfield::new(2, true);
+        l.list[0].have_files.set(0, false);
+        assert_eq!(l.to_connect(1, now), [l.list[0].id]);
+        // a seed already there keeps its depth
+        let n = l.add_redirect("http://s/redirect1", WebSeedKind::UrlSeed, "", &[], false, 5);
+        assert_eq!((n, l.list[n].redirect_depth), (1, 1));
     }
 }
