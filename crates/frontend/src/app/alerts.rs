@@ -52,10 +52,13 @@ impl Core {
                 }
             }
         }
-        // Run Program (D67): every alert, it starts the programs itself
-        let list = &self.list;
+        // Run Program (D67): every alert, it starts the programs itself; a magnet's "added"
+        // program waits for its Add dialog's OK
+        let (list, awaiting) = (&self.list, &self.awaiting);
         let run_lines = match &mut self.run {
-            Some(r) => r.on_alert(&alert, |id| Some(list.extra(id).label.to_owned())),
+            Some(r) => {
+                r.on_alert_held(&alert, |id| Some(list.extra(id).label.to_owned()), |id| awaiting.holds(id))
+            }
             None => Vec::new(),
         };
         for line in run_lines {

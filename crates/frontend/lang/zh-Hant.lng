@@ -677,6 +677,7 @@ TrackersErrHttps=清單的位址必須以 https:// 開頭
 TrackersErrNotList=該檔案不是 Tracker 位址清單
 TrackersErrEmpty=該檔案不含任何 Tracker 位址
 TrackersErrLine=Tracker 清單的每一行都必須是以 http://、https:// 或 udp:// 開頭的 Tracker 位址
+TrackersErrTooMany=Tracker 清單最多只能包含 {max} 個 Tracker。
 TrackersLogChanged=網路上的 Tracker 清單已變更：{count} 個 Tracker（之前：{old} 個）。
 PageRunProgram=執行程式
 PrefRunAdded=加入種子時執行此程式：

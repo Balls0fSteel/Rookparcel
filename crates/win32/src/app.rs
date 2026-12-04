@@ -3721,9 +3721,14 @@ unsafe fn on_alerts(hwnd: HWND) {
                     }
                 }
             }
-            // Run Program (D67): it starts the programs itself and says so in the Logger
+            // Run Program (D67): it starts the programs itself and says so in the Logger; a
+            // magnet's "added" program waits for its Add dialog's OK
             let run_lines = match a.run_program.as_mut() {
-                Some(r) => r.on_alert(&alert, |id| Some(a.list.extra(id).label.to_owned())),
+                Some(r) => r.on_alert_held(
+                    &alert,
+                    |id| Some(a.list.extra(id).label.to_owned()),
+                    |id| a.awaiting.holds(id),
+                ),
                 None => Vec::new(),
             };
             for line in run_lines {
@@ -6211,7 +6216,11 @@ unsafe fn magnet_dialogs(hwnd: HWND) {
                     c.apply_to_torrent(&a.handle.torrent(id), &ti, &w.save_path, seed_only);
                     a.handle.post_torrent_updates();
                 }
-                None => a.handle.remove_torrent(id, RemoveFlags::DELETE_PARTFILE),
+                None => {
+                    // never "added" for Run Program, not even by a status already on its way
+                    a.awaiting.cancel(id);
+                    a.handle.remove_torrent(id, RemoveFlags::DELETE_PARTFILE);
+                }
             }
             if let Err(e) = a.prefs.save() {
                 a.detail.push_log(format!("{} {}", now_hms(), tr!(LogPrefsNotSaved, error = e)));

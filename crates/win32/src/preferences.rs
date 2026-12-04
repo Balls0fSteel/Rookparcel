@@ -2676,6 +2676,18 @@ unsafe fn control_value(dlg: HWND, f: &Field) -> String {
 
 /// Applies the controls the user changed to the working options. On a bad value nothing is
 /// changed and the offending control's id and a message come back.
+/// The shared field (`pref_pages`) of a text control whose text `pref_pages::text_error` checks.
+fn shared_key(id: u16) -> Option<&'static str> {
+    Some(match id {
+        ID_TRK_LIST => pref_pages::TRACKERS_LIST,
+        ID_TRK_URL => pref_pages::TRACKERS_URL,
+        ID_IPF_URL => pref_pages::IPFILTER_URL,
+        ID_RUN_ADDED => pref_pages::RUN_ADDED,
+        ID_RUN_FINISHED => pref_pages::RUN_FINISHED,
+        _ => return None,
+    })
+}
+
 unsafe fn read_controls(dlg: HWND, st: &mut State<'_>) -> Result<(), (u16, String)> {
     unsafe {
         let shown = |id: u16| st.shown.iter().find(|(i, _)| *i == id).map(|(_, s)| s.as_str());
@@ -2691,7 +2703,14 @@ unsafe fn read_controls(dlg: HWND, st: &mut State<'_>) -> Result<(), (u16, Strin
                     _ => return Err((*id, tr!(PrefBadNumber, min, max))),
                 },
                 Field::Check { set, .. } => set(&mut o, now == "true"),
-                Field::Text { set, .. } => set(&mut o, now),
+                Field::Text { id, set, .. } => {
+                    // a changed Trackers, IP filter address or Run Program text that cannot be
+                    // stored is refused whatever its box says, as on the Mac (`text_error`)
+                    if let Some(e) = shared_key(*id).and_then(|key| pref_pages::text_error(key, &now)) {
+                        return Err((*id, e));
+                    }
+                    set(&mut o, now)
+                }
             }
         }
         let enc = (send(item(dlg, ID_ENC_OUT), CB_GETCURSEL, 0, 0).max(0) as usize).min(ENC_OUT.len() - 1);
@@ -2767,12 +2786,15 @@ unsafe fn read_controls(dlg: HWND, st: &mut State<'_>) -> Result<(), (u16, Strin
         if tf.autoload && tf.autoload_dir.is_empty() {
             return Err((ID_AUTOLOAD_DIR, tr!(PrefNoAutoloadDir).to_owned()));
         }
-        // as `pref_pages::check`: a typed line that is no tracker address would be dropped
-        // silently otherwise, and the list on the web is read over https only (D66)
-        let typed = tracker_list::parse(&o.gui.trackers_list);
-        if o.gui.trackers_append && typed.invalid > 0 {
-            return Err((ID_TRK_LIST, tr!(TrackersErrLine).to_owned()));
+        // as `pref_pages::check`: a typed line that is no tracker address, or one past the
+        // limit, would be dropped silently otherwise, and the list on the web is read over
+        // https only (D66)
+        if let Some(e) =
+            pref_pages::typed_trackers_error(&o.gui.trackers_list).filter(|_| o.gui.trackers_append)
+        {
+            return Err((ID_TRK_LIST, e));
         }
+        let typed = tracker_list::parse(&o.gui.trackers_list);
         if o.gui.trackers_from_url && !tracker_list::is_list_url(&o.gui.trackers_url) {
             return Err((ID_TRK_URL, tr!(TrackersErrHttps).to_owned()));
         }
@@ -3246,6 +3268,13 @@ unsafe fn update_tracker_status(dlg: HWND, st: &mut State<'_>) {
 unsafe fn update_tracker_list(dlg: HWND, st: &mut State<'_>) {
     unsafe {
         let fields = tracker_controls(dlg);
+        // Update Now puts the page's fields in force, the typed list too: one Apply would
+        // refuse is refused here as well, rather than cut without a word
+        if let Some(e) = pref_pages::text_error(pref_pages::TRACKERS_LIST, &fields.typed) {
+            dialogs::error(dlg, &e);
+            SetFocus(item(dlg, ID_TRK_LIST));
+            return;
+        }
         let text = (st.hooks.tracker_list)(&fields, true);
         show_tracker_status(dlg, st, text);
     }
@@ -4684,7 +4713,8 @@ mod tests {
     }
 
     /// OK and Apply refuse a block list address that is not https while the filter takes the
-    /// list from it, on the BitTorrent page with the focus on the address; not otherwise.
+    /// list from it, on the BitTorrent page with the focus on the address; otherwise only a
+    /// changed one (`pref_pages::text_error`).
     #[test]
     fn an_ip_filter_address_must_be_https() {
         let mut f = Fixture::new(defaults());
@@ -4711,8 +4741,13 @@ mod tests {
             assert!(f.applied.borrow().is_empty() && f.ip_updates.borrow().is_empty());
         }
         f.set(ID_IPF_URL, "http://lists.example/level1.gz");
-        // the filter off, or the list from the file: the address is not asked about
+        // the filter off, or the list from the file: a changed address that is not https is
+        // refused all the same (it would be stored; the Mac refuses it too); an empty one is
+        // not asked about
         f.check(ID_IPF, false);
+        f.click(ID_APPLY);
+        assert_eq!(dialogs::take_told(), [tr!(TrackersErrHttps).to_owned()]);
+        f.set(ID_IPF_URL, "");
         f.click(ID_APPLY);
         assert!(dialogs::take_told().is_empty());
         f.check(ID_IPF, true);
@@ -5046,18 +5081,47 @@ mod tests {
         assert_eq!(unsafe { GetFocus() }, unsafe { item(f.dlg, ID_TRK_LIST) });
         assert!(f.applied.borrow().is_empty());
 
-        // put right, both are taken; with its box off a bad address is not asked about
+        // put right, both are taken
         f.set(ID_TRK_LIST, &format!("{TRACKER_A}\r\n"));
         f.click(ID_APPLY);
         assert!(dialogs::take_told().is_empty());
         let o = f.last_applied();
         assert_eq!(o.gui.trackers_list, TRACKER_A);
         assert_eq!(o.gui.trackers_url, "https://lists.example/trackers.txt");
+
+        // more trackers than the list holds: refused, not cut
+        let many: String =
+            (0..=tracker_list::MAX_TRACKERS).map(|i| format!("udp://t{i}.example:1/a\r\n")).collect();
+        let too_many = tr!(TrackersErrTooMany, max = tracker_list::MAX_TRACKERS);
+        f.set(ID_TRK_LIST, &many);
+        f.click(ID_APPLY);
+        assert_eq!(dialogs::take_told(), std::slice::from_ref(&too_many));
+        assert_eq!(unsafe { GetFocus() }, unsafe { item(f.dlg, ID_TRK_LIST) });
+
+        // with their boxes off, a changed text that cannot be stored is refused all the same
+        // (as on the Mac): it would be stored, or dropped without a word; cleared, the address
+        // is fine
+        f.check(ID_TRK_APPEND, false);
         f.check(ID_TRK_FROM_URL, false);
-        f.set(ID_TRK_URL, "http://lists.example/trackers.txt");
+        for (id, text, message) in [
+            (ID_TRK_LIST, format!("{TRACKER_A}\r\nnot a tracker\r\n"), tr!(TrackersErrLine).to_owned()),
+            (ID_TRK_LIST, many, too_many),
+            (ID_TRK_URL, "http://lists.example/trackers.txt".to_owned(), tr!(TrackersErrHttps).to_owned()),
+        ] {
+            f.set(id, &text);
+            f.page(0);
+            f.click(ID_APPLY);
+            assert_eq!(dialogs::take_told(), [message], "{id}");
+            assert_eq!(f.st.page, PAGE_TRACKERS);
+            f.set(id, if id == ID_TRK_LIST { TRACKER_A } else { "https://lists.example/trackers.txt" });
+        }
+        assert_eq!(f.last_applied(), o, "nothing applied meanwhile");
+        f.set(ID_TRK_URL, "");
         f.click(ID_APPLY);
         assert!(dialogs::take_told().is_empty());
-        assert!(!f.last_applied().gui.trackers_from_url);
+        let off = f.last_applied();
+        assert!(!off.gui.trackers_from_url && !off.gui.trackers_append);
+        assert_eq!((off.gui.trackers_list.as_str(), off.gui.trackers_url.as_str()), (TRACKER_A, ""));
     }
 
     /// Update Now hands over the page's tracker fields as they stand, without applying the
@@ -5365,13 +5429,16 @@ mod tests {
             }
             assert!(f.applied.borrow().is_empty());
             assert_eq!(f.st.opts, defaults(), "nothing half-applied");
-            // with its box off the same line is not asked about
+            // with its box off a changed line that cannot run is refused all the same (it would
+            // be stored; the Mac refuses it too); an empty one is fine
             f.set(line, r#"run.exe "open"#);
             f.check(on, false);
             f.click(on);
+            let err = unsafe { read_controls(f.dlg, &mut f.st) }.unwrap_err();
+            assert_eq!(err, (line, tr!(RunErrQuote).to_owned()));
+            f.set(line, "");
             unsafe { read_controls(f.dlg, &mut f.st) }.unwrap();
             f.st.opts = defaults();
-            f.set(line, "");
         }
 
         // put right, it is taken

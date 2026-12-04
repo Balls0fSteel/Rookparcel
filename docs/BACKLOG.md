@@ -637,9 +637,13 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
   or not ready, a share or mount not there) is held with a "files missing" error and starts
   again by itself when its path is back; one file of several gone still loses its pieces.
   Open: which error Windows gives for an unreachable share (a "not found" is held, another
-  error stops the torrent as 1.2.70's); a real USB disk and `subst` drive by hand; a download
-  running when a Linux mount is unmounted can still write into the empty mount point (the
-  folder exists, so `file_pool::open_file` makes the files there).
+  error stops the torrent as 1.2.70's); a real USB disk and `subst` drive by hand. Since
+  1.2.135 a download running when a Unix mount is unmounted makes no new file in the empty
+  mount point (`disk/save_device.rs`, DISKIO.md "An unmounted save path"). Still open there: a
+  torrent started or rechecked while the mount is already gone notes the file system above
+  (D79 holds it only when it has pieces); no automatic start when the mount is back;
+  `PartFile::flush_metadata` can still make a `.parts` file holding only its header; Windows
+  is not checked (no stable volume id in `std`); never tried on a real mount.
   (c) A file a virus scanner removes is downloaded again at every
   start (cheap since 1.2.46); a line that names the loop, or not fetching a file that vanished
   twice, would end it.
@@ -1187,20 +1191,21 @@ Implemented 2026-10-27_112013_1793096413 (D35); see the changelog. Open:
     listens on loopback). The `Host` header does not tell (nginx sends the upstream's). Owner's
     choice (2026-11-10): documented, in WEBUI.md and the wiki's Preferences reference and nox
     page; an explicit "this is behind a proxy" option was not built.
-  - The "added" program runs for a magnet about a second after the link is added: before its
-    metadata, before its Add dialog is answered, and also when that dialog is cancelled.
-  - A typed tracker line that is no tracker is dropped without a word when its check box is
-    off (Win32 and GTK's OK/Apply; the Mac refuses it); more than 200 typed trackers are cut
-    to 200 without a word; a non-https address or an unrunnable line is stored while its box
-    is off.
+  - Since 1.2.135 the "added" program of a magnet runs once its metadata is there and its Add
+    dialog was answered with OK, never on Cancel (`RunProgram::on_alert_held`). Still: a
+    magnet whose dialog is answered after a restart never runs it (the wait is not saved),
+    and a status update from before OK's rename or move could reach it after the wait ends.
+    The GTK side is cross-linted only, not run.
+  - Since 1.2.135 Win32's and GTK's OK/Apply refuse a changed text that cannot be stored
+    whatever its box says (a line that is no tracker, more than 200 trackers, a list or IP
+    filter address that is not https, a Run Program line that cannot run), as the Mac and the
+    Web UI do; GTK's not seen live.
   - Win32: fixed in 1.2.115: Update Now then Cancel kept the applied address's list deleted
     (lists of other addresses are now kept, unused, until replaced); a long fetch error is cut
     at 160 characters on the status line; Statistics and Search Results go to the tray with
     the main window (not seen live).
   - Mac (not verified): text typed in the tracker box, then its check box switched off while
     the box has the focus, may be shown and never stored.
-  - Hosted Web UI: the host's tracker list is readable by every session (the page is not shown,
-    the fields are in `/pa/prefs`, `add_trackers` in the shim).
   - nox: fixed in 1.2.117: a `trackers.list` in `webui.json` not in its tidy form (edited by
     hand) no longer counts as a tracker change at every commit (the tidied forms are compared).
     Still: such a list with a line that is no tracker, its box ticked, is refused by `validate`.
@@ -1210,10 +1215,11 @@ Implemented 2026-10-27_112013_1793096413 (D35); see the changelog. Open:
 - **Statistics (1.2.39), hand checks still open:** right-to-left in each client; a long
   translation in each client; the Web UI dialog in the nine themes and right-to-left; an
   upgrade of a real profile (the totals start from the torrents' sums).
-- **Web UI dates are UTC** (seen 2026-11-10 in the end-to-end run): nox never calls
-  `fmt::set_utc_offset`, so every date text the server formats (Added On, Completed On, RSS
-  times, the tracker list's status, Statistics' Counted Since) is UTC, not the server's or the
-  browser's time. Older than these features; decide whose clock the page should show.
+- **Web UI dates (1.2.135):** in the browser's zone (owner, 2026-12-04): the page sets an
+  `rp_tz` cookie, each request and WebSocket formats its dates in it, and nox's own zone is
+  the fallback (the qBittorrent API's date texts, the console). Not seen in a real browser
+  (no runtime test of the JS); a dialog filled before a daylight saving change keeps its
+  texts until it is opened again.
 - **`tools/nox-e2e/e2e.py`** reruns the three features end to end (two daemons on loopback);
   run it before a release that touches them. Windows only as written.
 - **Run Program (1.2.41), hand checks:** a real program from the Mac and nox with a `.cmd`
@@ -1376,7 +1382,7 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
 - **By hand, layer 2:** an installed copy updated from 1.2.56 to the next version keeps `rookparcel.ini.1.2.56.bak` and stays quiet. A `check.guard` edited to name a proxy holds the transfers and lists the difference in the Logger.
 - **By hand:** the status bar's "Transfers held: confirm the settings" in the Win32, GTK and macOS GUIs, and the Logger's lines. Try a `rookparcel.ini` with `lt.proxy_type=9` in a scratch profile (`--profile`), never on the real HKCU registrations. Preferences' OK lifts the hold.
 - A GUI-hosted Web UI (D40) cannot confirm: its changes reach the host as a journal, which never confirms (limits and the qBittorrent API go that way too). The host window's Preferences confirm. A confirm message from the hosted page to the host would close it.
-- The `.bak` and `.damaged-` copies keep old secrets (the proxy password, the Web UI's hash), with the settings file's permissions. Pruning them after a password change, or leaving the secrets out of the copies, is open.
+- Since 1.2.135 the `.bak` and `.damaged-` copies leave the secret keys out (passwords, the Web UI's hash and API key, the lock PIN, search keys), and older copies lose them at the next start. The Logger's "the original is kept as" lines still say original.
 - The search helper process (Jackett, Prowlarr) is not stopped by the hold; searches fail while held, an already running helper keeps running.
 - The auto-rate-limit's ping probes (D49) are not torrent traffic, so the hold does not stop them, just as the network rule does not bind them.
 

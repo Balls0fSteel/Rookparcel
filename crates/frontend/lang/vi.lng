@@ -677,6 +677,7 @@ TrackersErrHttps=Địa chỉ của danh sách phải bắt đầu bằng https:
 TrackersErrNotList=tệp không phải là danh sách địa chỉ tracker
 TrackersErrEmpty=tệp không chứa địa chỉ tracker nào
 TrackersErrLine=Mỗi dòng của danh sách tracker phải là một địa chỉ tracker bắt đầu bằng http://, https:// hoặc udp://
+TrackersErrTooMany=Danh sách tracker chỉ có thể chứa tối đa {max} tracker.
 TrackersLogChanged=Danh sách tracker từ web đã thay đổi: {count} tracker (trước đó: {old}).
 PageRunProgram=Chạy chương trình
 PrefRunAdded=Chạy chương trình này khi một torrent được thêm:

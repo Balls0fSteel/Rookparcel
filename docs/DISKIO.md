@@ -170,6 +170,10 @@ lt-swarm download-disk --dir E:\bench --mb 1024 --piece-kib 4096 --seeds 4 --rat
 lt-swarm download-disk --dir E:\bench --mb 4096 --seeds 4 --write-cache both --rounds 2
 ```
 
+## An unmounted save path
+
+A Linux mount unmounted under a running torrent leaves its mount point as an empty folder of the file system above, so the files the torrent makes next would go there. `disk/save_device.rs` notes the device of the save path (or of its nearest folder that exists) and the other devices of the folders above it when the storage's check starts and after every move. Before a file is made (a block for a file not on disk, an empty file of the check, the part file, an export from it) the save path is looked at again: on one of the file systems above, the file is not made and the write fails with a plain error, so the torrent stops (not D79's hold, whose probe would find the empty folder and start it again). Existing files open without the look, so only creates pay a few `stat`s. Another device is followed, not refused: a network or FUSE file system mounted again gets a new id, and an automount point shows the automounter's until it is used. Left open: a torrent started while the mount is already gone (it notes the root), and a Start after the error before the mount is back, which D79's resume check holds only when the torrent has pieces. Windows has no stable volume id in `std` and is not checked; a pulled drive's path fails there by itself.
+
 ## Sources
 
 - [SetThreadPriority, THREAD_MODE_BACKGROUND_BEGIN](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-setthreadpriority)

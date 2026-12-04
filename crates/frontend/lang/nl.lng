@@ -677,6 +677,7 @@ TrackersErrHttps=Het adres van de lijst moet met https:// beginnen
 TrackersErrNotList=het bestand is geen lijst met trackeradressen
 TrackersErrEmpty=het bestand bevat geen trackeradres
 TrackersErrLine=Elke regel van de trackerlijst moet een trackeradres zijn dat met http://, https:// of udp:// begint
+TrackersErrTooMany=De trackerlijst kan hoogstens {max} trackers bevatten.
 TrackersLogChanged=De trackerlijst van het web is gewijzigd: {count} trackers (eerder: {old}).
 PageRunProgram=Programma uitvoeren
 PrefRunAdded=Dit programma uitvoeren wanneer een torrent wordt toegevoegd:

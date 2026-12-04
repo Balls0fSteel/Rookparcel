@@ -33,6 +33,55 @@ pub fn is_sealed_key(key: &str) -> bool {
             .is_some_and(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit()))
 }
 
+/// Whether `key`'s value is a secret or stands for one: the sealed keys ([`is_sealed_key`]),
+/// and the salted hashes of the Web UI's password and API key (a GUI's hosted Web UI, nox's
+/// options) and of the UI lock's PIN. The copies kept beside the file (a version change's
+/// `.bak`, a damaged file's `.damaged-`) leave them out, so a password changed since does not
+/// live on there ([`without_secret_lines`], `guard`). The lines go whole, never emptied. Copied
+/// back by hand, such a file has none of them: the proxy and the search sources need theirs
+/// typed again, a GUI's Web UI does not start without a login and nox makes a temporary
+/// password, there is no API key, and the windows' lock is off until a PIN is set again.
+pub fn is_secret_key(key: &str) -> bool {
+    is_sealed_key(key) || ["webui.password", "webui.api_key", crate::ui_lock::PIN_KEY].contains(&key)
+}
+
+/// A `key=value` line whose key [`is_secret_key`] names (read as [`parse`] reads it).
+fn is_secret_line(line: &str) -> bool {
+    let line = line.trim_start_matches('\u{feff}');
+    !line.trim_start().starts_with('#') && line.split_once('=').is_some_and(|(k, _)| is_secret_key(k.trim()))
+}
+
+/// The bytes of a `key=value` file without the lines of secrets ([`is_secret_key`]), every
+/// other byte as it was: UTF-8 or 8-bit text line by line, UTF-16 (with its byte order mark,
+/// a stray last byte kept) unit by unit, so a damaged file's copy keeps its damage.
+pub fn without_secret_lines(bytes: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(bytes.len());
+    match utf16_units(bytes) {
+        Some((units, odd)) => {
+            let big = bytes[0] == 0xFE;
+            out.extend_from_slice(&bytes[..2]);
+            for line in units.split_inclusive(|&u| u == u16::from(b'\n')) {
+                if !is_secret_line(&String::from_utf16_lossy(line)) {
+                    for u in line {
+                        out.extend(if big { u.to_be_bytes() } else { u.to_le_bytes() });
+                    }
+                }
+            }
+            if odd {
+                out.extend(bytes.last());
+            }
+        }
+        None => {
+            for line in bytes.split_inclusive(|&b| b == b'\n') {
+                if !is_secret_line(&String::from_utf8_lossy(line)) {
+                    out.extend_from_slice(line);
+                }
+            }
+        }
+    }
+    out
+}
+
 /// Why the preferences file was not read as it is (D70, [`Prefs::problem`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LoadProblem {
@@ -415,21 +464,32 @@ fn has_setting_or_nothing(text: &str) -> bool {
     !any
 }
 
-/// A copy of the damaged file's `bytes` beside it: an earlier copy with the same bytes when there
-/// is one (a file read again and again while it stays damaged makes one copy), else a new one.
+/// A copy of the damaged file's `bytes` beside it, without its secrets' lines
+/// ([`without_secret_lines`]): an earlier copy with the same bytes when there is one (a file
+/// read again and again while it stays damaged makes one copy), else a new one.
 fn keep_damaged(path: &Path, bytes: &[u8]) -> Option<PathBuf> {
-    let name = path.file_name()?.to_string_lossy().into_owned();
-    let prefix = format!("{name}.damaged-");
-    if let Ok(entries) = std::fs::read_dir(path.parent()?) {
-        for e in entries.filter_map(Result::ok) {
-            let same_name = e.file_name().to_string_lossy().starts_with(&prefix);
-            if same_name && std::fs::read(e.path()).is_ok_and(|b| b == bytes) {
-                return Some(e.path());
-            }
-        }
+    let bytes = without_secret_lines(bytes);
+    if let Some(same) = damaged_copies(path).into_iter().find(|c| std::fs::read(c).is_ok_and(|b| b == bytes))
+    {
+        return Some(same);
     }
     let copy = damaged_copy(path);
-    private_file::write(&copy, bytes).is_ok().then_some(copy)
+    private_file::write(&copy, &bytes).is_ok().then_some(copy)
+}
+
+/// The `<name>.damaged-<unix seconds>` copies beside `path` ([`damaged_copy`]).
+pub(crate) fn damaged_copies(path: &Path) -> Vec<PathBuf> {
+    let (Some(name), Some(dir)) = (path.file_name(), path.parent()) else { return Vec::new() };
+    let prefix = format!("{}.damaged-", name.to_string_lossy());
+    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
+    entries
+        .filter_map(Result::ok)
+        .filter(|e| {
+            let n = e.file_name().to_string_lossy().into_owned();
+            n.strip_prefix(&prefix).is_some_and(|s| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit()))
+        })
+        .map(|e| e.path())
+        .collect()
 }
 
 /// `bytes` as text: UTF-8 (`parse` drops a byte order mark), or UTF-16 with its byte order
@@ -778,6 +838,49 @@ x=1
         assert_eq!(Prefs::load(&comments).problem(), None);
         std::fs::write(&comments, "").unwrap();
         assert_eq!(Prefs::load(&comments).problem(), None);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The copy of a damaged file leaves the secrets' lines out, every other byte as it was (the
+    /// damage too), in UTF-8 and UTF-16; the file itself is read with them, and reading it again
+    /// finds the same copy.
+    #[test]
+    fn a_damaged_files_copy_keeps_no_secret() {
+        let dir = std::env::temp_dir().join(format!("rp-prefs-damaged-secret-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("rookparcel.ini");
+        let bytes =
+            b"lt.proxy_type=5\r\nlt.proxy_password=s3cret\r\n ui.lock_pin = h\ndir.download=C:\\T\xe9l\n\
+                      # lt.proxy_password=a comment\nsearch.source.2.key=k\nwebui.username=me";
+        let kept: &[u8] =
+            b"lt.proxy_type=5\r\ndir.download=C:\\T\xe9l\n# lt.proxy_password=a comment\nwebui.username=me";
+        assert_eq!(without_secret_lines(bytes), kept);
+        std::fs::write(&path, bytes).unwrap();
+        let p = Prefs::load(&path);
+        let Some(LoadProblem::Damaged { copy: Some(copy) }) = p.problem() else {
+            panic!("{:?}", p.problem())
+        };
+        assert_eq!(std::fs::read(copy).unwrap(), kept);
+        assert_eq!(p.get("lt.proxy_password"), Some("s3cret"), "the file is read with it");
+        assert_eq!(Prefs::load(&path).problem(), p.problem(), "the same copy again");
+        assert_eq!(damaged_copies(&path).len(), 1);
+
+        // UTF-16 with a stray last byte: line by line too, the byte kept
+        let text = "a=1\r\nwebui.password=hash\r\nb=2\r\n";
+        for big in [false, true] {
+            let units = |s: &str| -> Vec<u8> {
+                s.encode_utf16().flat_map(|u| if big { u.to_be_bytes() } else { u.to_le_bytes() }).collect()
+            };
+            let bom: [u8; 2] = if big { [0xFE, 0xFF] } else { [0xFF, 0xFE] };
+            let mut damaged = bom.to_vec();
+            damaged.extend(units(text));
+            damaged.push(0x41);
+            let mut clean = bom.to_vec();
+            clean.extend(units("a=1\r\nb=2\r\n"));
+            clean.push(0x41);
+            assert_eq!(without_secret_lines(&damaged), clean, "{big}");
+        }
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

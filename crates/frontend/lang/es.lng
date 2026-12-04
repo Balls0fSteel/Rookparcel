@@ -677,6 +677,7 @@ TrackersErrHttps=La dirección de la lista debe empezar por https://
 TrackersErrNotList=el archivo no es una lista de direcciones de trackers
 TrackersErrEmpty=el archivo no contiene ninguna dirección de tracker
 TrackersErrLine=Cada línea de la lista de trackers debe ser una dirección de tracker que empiece por http://, https:// o udp://
+TrackersErrTooMany=La lista de trackers puede tener como máximo {max} trackers.
 TrackersLogChanged=La lista de trackers de la web ha cambiado: {count} trackers (antes: {old}).
 PageRunProgram=Ejecutar programa
 PrefRunAdded=Ejecutar este programa cuando se añade un torrent:

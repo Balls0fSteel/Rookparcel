@@ -677,6 +677,7 @@ TrackersErrHttps=Listens adresse skal begynde med https://
 TrackersErrNotList=filen er ikke en liste over trackeradresser
 TrackersErrEmpty=filen indeholder ingen trackeradresse
 TrackersErrLine=Hver linje i trackerlisten skal være en trackeradresse, der begynder med http://, https:// eller udp://
+TrackersErrTooMany=Trackerlisten kan højst indeholde {max} trackere.
 TrackersLogChanged=Trackerlisten fra nettet er ændret: {count} trackere (før: {old}).
 PageRunProgram=Kør program
 PrefRunAdded=Kør dette program, når en torrent tilføjes:

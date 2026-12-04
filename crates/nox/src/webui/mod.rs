@@ -1880,8 +1880,13 @@ impl WebUi {
         }
         let mut lines = Vec::new();
         for a in alerts {
-            // the label is asked only when a program is about to run (the State lock, briefly)
-            lines.extend(run.runner.on_alert(a, |id| self.label_of(id)));
+            // the label is asked only when a program is about to run (the State lock, briefly);
+            // a magnet's "added" program waits for its Add dialog's OK, never runs on Cancel
+            lines.extend(run.runner.on_alert_held(
+                a,
+                |id| self.label_of(id),
+                |id| self.shared.lock().awaiting.holds(id),
+            ));
         }
         drop(run);
         if lines.is_empty() {

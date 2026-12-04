@@ -677,6 +677,7 @@ TrackersErrHttps=Адреса списку має починатися з https:
 TrackersErrNotList=файл не є списком адрес трекерів
 TrackersErrEmpty=у файлі немає жодної адреси трекера
 TrackersErrLine=Кожен рядок списку трекерів має бути адресою трекера, що починається з http://, https:// або udp://
+TrackersErrTooMany=Список трекерів може містити не більше {max} трекерів.
 TrackersLogChanged=Список трекерів з інтернету змінився: трекерів {count} (було: {old}).
 PageRunProgram=Запуск програми
 PrefRunAdded=Запускати цю програму, коли додано торрент:

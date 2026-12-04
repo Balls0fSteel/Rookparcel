@@ -16,14 +16,6 @@ use std::collections::HashMap;
 use super::{Field, Page, check, fields, text_error};
 use crate::options::Options;
 
-/// The message for a typed tracker list (`trackers.list`) holding a line that is no tracker
-/// address, while its box (`append`) is on. `Field::apply` tidies the list, which drops such a
-/// line before [`check`] could see it: a toolkit that moves the box's text through
-/// `Field::apply` asks this first, so the line is not lost without a word.
-pub fn bad_tracker_lines(append: bool, text: &str) -> Option<String> {
-    (append && crate::tracker_list::parse(text).invalid > 0).then(|| crate::tr!(TrackersErrLine).to_owned())
-}
-
 /// What one commit asks of the window.
 #[derive(Debug, Default)]
 pub struct Commit {
@@ -259,7 +251,40 @@ mod tests {
         let c = live.commit(&pages, &applied, TRACKERS_LIST, controls(&live, &edits));
         assert_eq!(c.options.expect("the list applies").gui.trackers_list, good);
         assert!(c.errors.is_empty() && live.pending().is_empty());
-        assert_eq!(bad_tracker_lines(false, &typed), None);
+    }
+
+    /// More trackers than the list may hold are refused, not cut, whatever the box says.
+    #[test]
+    fn a_typed_tracker_list_too_long_waits() {
+        use crate::pref_pages::{TRACKERS_APPEND, TRACKERS_LIST};
+        use crate::tracker_list::MAX_TRACKERS;
+        let pages = all();
+        let applied = Options::load(&Prefs::default(), "/dl");
+        let mut live = Live::default();
+        live.write(&pages, &applied);
+        let many: String = (0..=MAX_TRACKERS).map(|i| format!("udp://t{i}.example:1/a\n")).collect();
+        let too_many = crate::tr!(TrackersErrTooMany, max = MAX_TRACKERS);
+        for append in ["true", "false"] {
+            let edits = [(TRACKERS_APPEND, append), (TRACKERS_LIST, many.as_str())];
+            let c = live.commit(&pages, &applied, TRACKERS_APPEND, controls(&live, &edits));
+            let applied = c.options.unwrap_or_else(|| applied.clone());
+            assert_eq!(applied.gui.trackers_append, append == "true");
+            live.write(&pages, &applied);
+            let c = live.commit(&pages, &applied, TRACKERS_LIST, controls(&live, &edits));
+            assert!(c.options.is_none(), "{append}");
+            assert_eq!(c.errors, [(TRACKERS_LIST, too_many.clone())], "{append}");
+            live.revert();
+        }
+        // one fewer is fine
+        let enough: String = (0..MAX_TRACKERS).map(|i| format!("udp://t{i}.example:1/a\n")).collect();
+        let c = live.commit(
+            &pages,
+            &applied,
+            TRACKERS_LIST,
+            controls(&live, &[(TRACKERS_LIST, enough.as_str())]),
+        );
+        let o = c.options.expect("200 apply");
+        assert_eq!(crate::tracker_list::parse(&o.gui.trackers_list).count(), MAX_TRACKERS);
     }
 
     #[test]

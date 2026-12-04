@@ -11,10 +11,11 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use rookparcel_core::tls;
+use rookparcel_frontend::fmt;
 
 use super::api::{self, Request, UNAUTHENTICATED_BODY};
 use super::auth::ban_key;
-use super::http::{HttpError, Response, parse_head};
+use super::http::{Head, HttpError, Response, cookie, parse_head};
 use super::native::Client;
 use super::ws::{self, Message, Opcode};
 use super::{MAX_CONNECTIONS, Shared};
@@ -37,6 +38,18 @@ pub(super) const WS_POLL: Duration = Duration::from_millis(50);
 /// A ping goes out after this long without a frame from the client, and the socket is closed
 /// after twice that.
 const WS_PING_AFTER: Duration = Duration::from_secs(30);
+/// The cookie the page's script sets to its browser's offset from UTC, in seconds east of UTC
+/// (`app.js`): the dates a request's answer formats are in that zone, a WebSocket's in the zone
+/// of its upgrade request. Without it (an API client, a page without script), the process's
+/// (`fmt::set_utc_offset`: nox the server's zone, a GUI hosting the Web UI the OS's).
+const TZ_COOKIE: &str = "rp_tz";
+
+/// The browser's offset from UTC a request carries in [`TZ_COOKIE`], if it is one a zone can
+/// have (`fmt::valid_utc_offset`); anything else is ignored.
+fn browser_utc_offset(head: &Head) -> Option<i32> {
+    let v = head.header("cookie").and_then(|c| cookie(c, TZ_COOKIE))?;
+    fmt::valid_utc_offset(v.trim().parse().ok()?)
+}
 
 pub(super) fn spawn(
     listener: TcpListener,
@@ -428,7 +441,11 @@ fn connection(stream: TcpStream, peer: SocketAddr, shared: &Shared) {
             match api::websocket_handshake(shared, &head, peer.ip()) {
                 Ok((key, ws_key)) => {
                     if write_out(&mut stream, &ws::handshake_response(&ws_key)) {
-                        websocket(stream, buf, shared, &key);
+                        // the socket's dates in its browser's zone as at the upgrade (the page
+                        // connects again when that changes)
+                        fmt::with_utc_offset(browser_utc_offset(&head), || {
+                            websocket(stream, buf, shared, &key)
+                        });
                     }
                 }
                 Err(r) => send_and_close(&mut stream, &api::with_security_headers(r)),
@@ -470,7 +487,8 @@ fn connection(stream: TcpStream, peer: SocketAddr, shared: &Shared) {
         let head_only = head.method == "HEAD";
         let keep_alive = head.keep_alive;
         let req = Request { head, body, peer: peer.ip() };
-        let resp = api::serve(shared, &req);
+        // its dates in its browser's zone; each request on its own (keep-alive)
+        let resp = fmt::with_utc_offset(browser_utc_offset(&req.head), || api::serve(shared, &req));
         if !send(&mut stream, &resp, keep_alive, head_only) || !keep_alive {
             return;
         }

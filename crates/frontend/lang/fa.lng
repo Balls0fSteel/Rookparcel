@@ -677,6 +677,7 @@ TrackersErrHttps=نشانی فهرست باید با https:// آغاز شود
 TrackersErrNotList=فایل فهرستی از نشانی‌های ردیاب نیست
 TrackersErrEmpty=فایل هیچ نشانی ردیابی ندارد
 TrackersErrLine=هر سطر فهرست ردیاب‌ها باید یک نشانی ردیاب باشد که با http://، https:// یا udp:// آغاز می‌شود
+TrackersErrTooMany=فهرست ردیاب‌ها حداکثر می‌تواند {max} ردیاب داشته باشد.
 TrackersLogChanged=فهرست ردیاب‌های وب تغییر کرد: {count} ردیاب (پیش‌تر: {old}).
 PageRunProgram=اجرای برنامه
 PrefRunAdded=اجرای این برنامه هنگام افزوده شدن تورنت:

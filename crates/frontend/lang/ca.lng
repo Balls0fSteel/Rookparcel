@@ -677,6 +677,7 @@ TrackersErrHttps=L'adreça de la llista ha de començar per https://
 TrackersErrNotList=el fitxer no és una llista d'adreces de rastrejadors
 TrackersErrEmpty=el fitxer no conté cap adreça de rastrejador
 TrackersErrLine=Cada línia de la llista de rastrejadors ha de ser una adreça de rastrejador que comenci per http://, https:// o udp://
+TrackersErrTooMany=La llista de rastrejadors pot tenir com a màxim {max} rastrejadors.
 TrackersLogChanged=La llista de rastrejadors del web ha canviat: {count} rastrejadors (abans: {old}).
 PageRunProgram=Executa un programa
 PrefRunAdded=Executa aquest programa quan s'afegeix un torrent:

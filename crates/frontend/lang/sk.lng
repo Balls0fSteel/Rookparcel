@@ -677,6 +677,7 @@ TrackersErrHttps=Adresa zoznamu musí začínať na https://
 TrackersErrNotList=súbor nie je zoznam adries trackerov
 TrackersErrEmpty=súbor neobsahuje žiadnu adresu trackera
 TrackersErrLine=Každý riadok zoznamu trackerov musí byť adresa trackera začínajúca na http://, https:// alebo udp://
+TrackersErrTooMany=Zoznam trackerov môže obsahovať najviac {max} trackerov.
 TrackersLogChanged=Zoznam trackerov z webu sa zmenil: trackerov {count} (predtým: {old}).
 PageRunProgram=Spustenie programu
 PrefRunAdded=Spustiť tento program pri pridaní torrentu:

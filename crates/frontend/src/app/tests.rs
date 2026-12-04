@@ -327,6 +327,57 @@ fn a_magnet_waits_for_its_metadata_then_opens_its_dialog() {
     assert!(matches!(core.add_url("  "), AddStep::Nothing));
 }
 
+/// Run Program's "added" program (D67) for magnets through the Add dialog: once the metadata
+/// came and the dialog's OK, never before, and never for a cancelled dialog; a `.torrent` added
+/// without the dialog runs it at its first status, as before.
+#[test]
+fn the_added_program_runs_for_a_magnet_after_its_dialogs_ok_only() {
+    const PROGRAM: &str = "/nonexistent/rp-added";
+    let mut s = Setup::new();
+    s.options.gui.run_added_on = true;
+    s.options.gui.run_added = format!("{PROGRAM} %N");
+    let mut core = s.start("run-added-magnet");
+    // the program cannot start: the Logger says so, once per run
+    let ran =
+        |c: &Core| c.detail().log.iter().filter(|l| l.contains(&format!("cannot start {PROGRAM}"))).count();
+    let some_updates = |core: &mut Core| {
+        let mut n = 0;
+        pump(core, "a few updates", |_| {
+            n += 1;
+            n > 10
+        });
+    };
+    let (cancelled, ok) =
+        ("00000000000000000000000000000000000000aa", "11111111111111111111111111111111111111bb");
+    for hex in [cancelled, ok] {
+        assert!(matches!(core.add_url(&format!("magnet:?xt=urn:btih:{hex}")), AddStep::Awaiting));
+    }
+    pump(&mut core, "both metadata", |c| c.awaiting.ready().len() == 2);
+    some_updates(&mut core);
+    assert_eq!(ran(&core), 0, "not before the dialog");
+    // the first dialog (in info-hash order) cancelled: removed, nothing runs
+    let r = core.next_magnet_dialog().expect("a dialog");
+    assert_eq!(r.key, cancelled);
+    let r = core.finish_magnet(r, None).expect("the next dialog");
+    assert_eq!(r.key, ok);
+    pump(&mut core, "the cancelled one removed", |c| c.list().len() == 1);
+    some_updates(&mut core);
+    assert_eq!(ran(&core), 0, "neither cancelled nor while a dialog is open");
+    // OK: it runs, once
+    assert!(core.finish_magnet(r, Some(choice())).is_none());
+    pump(&mut core, "the added program", |c| ran(c) == 1);
+    some_updates(&mut core);
+    assert_eq!(ran(&core), 1);
+
+    // a `.torrent` without the dialog: at once
+    let mut o = core.options();
+    o.gui.show_add_dialog = false;
+    (o.gui.run_added_on, o.gui.run_added) = (true, format!("{PROGRAM} %N"));
+    core.apply_options(&o);
+    assert!(matches!(core.add_file(torrent("plain")), AddStep::Added));
+    pump(&mut core, "the added program for the file", |c| ran(c) == 2);
+}
+
 #[test]
 fn seeding_only_hours_put_every_torrent_in_upload_mode() {
     let mut s = Setup::new();

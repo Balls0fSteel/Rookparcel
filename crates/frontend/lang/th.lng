@@ -677,6 +677,7 @@ TrackersErrHttps=ที่อยู่ของรายการต้องข
 TrackersErrNotList=ไฟล์ไม่ใช่รายการที่อยู่แทร็กเกอร์
 TrackersErrEmpty=ไฟล์ไม่มีที่อยู่แทร็กเกอร์
 TrackersErrLine=ทุกบรรทัดของรายการแทร็กเกอร์ต้องเป็นที่อยู่แทร็กเกอร์ที่ขึ้นต้นด้วย http://, https:// หรือ udp://
+TrackersErrTooMany=รายการแทร็กเกอร์มีแทร็กเกอร์ได้สูงสุด {max} รายการ
 TrackersLogChanged=รายการแทร็กเกอร์จากเว็บเปลี่ยนไป: {count} แทร็กเกอร์ (เดิม: {old})
 PageRunProgram=เรียกใช้โปรแกรม
 PrefRunAdded=เรียกใช้โปรแกรมนี้เมื่อเพิ่มทอร์เรนต์:

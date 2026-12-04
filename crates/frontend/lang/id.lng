@@ -677,6 +677,7 @@ TrackersErrHttps=Alamat daftar harus diawali dengan https://
 TrackersErrNotList=file bukan daftar alamat tracker
 TrackersErrEmpty=file tidak berisi alamat tracker
 TrackersErrLine=Setiap baris daftar tracker harus berupa alamat tracker yang diawali dengan http://, https://, atau udp://
+TrackersErrTooMany=Daftar tracker paling banyak dapat berisi {max} tracker.
 TrackersLogChanged=Daftar tracker dari web berubah: {count} tracker (sebelumnya: {old}).
 PageRunProgram=Jalankan Program
 PrefRunAdded=Jalankan program ini saat torrent ditambahkan:

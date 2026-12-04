@@ -26,6 +26,7 @@ pub(crate) mod file_pool;
 pub(crate) mod gentle;
 pub(crate) mod part_file;
 pub(crate) mod read_cache;
+pub(crate) mod save_device;
 pub(crate) mod smart;
 pub(crate) mod write_hold;
 
@@ -49,6 +50,7 @@ use crate::util::bitfield::Bitfield;
 use file_pool::{FilePool, read_at, write_at};
 use part_file::{PartFile, PartFiles};
 use read_cache::ReadCache;
+use save_device::SaveDevice;
 use smart::{CheckThreads, Config, Drive, Drives, MAX_CHECKS, Pacer};
 use write_hold::{HOLD_EXPIRY, HoldLimits};
 
@@ -103,7 +105,17 @@ pub(crate) struct Storage {
     /// check piece by piece, and read by the engine to save it ([`Storage::check_point`]) or
     /// to keep it when the torrent stops ([`Storage::take_check_point`]).
     check_point: Mutex<Option<Checkpoint>>,
+    /// The file system the save path is on, noted by the check and after a move, and looked at
+    /// again before a file is made ([`Storage::may_create`]); `None` until noted, or where
+    /// device ids are not known (Windows).
+    save_device: Mutex<Option<SaveDevice>>,
+    /// Tests: the device of a directory that exists, in place of the real one.
+    #[cfg(test)]
+    device_hook: RwLock<Option<DeviceHook>>,
 }
+
+#[cfg(test)]
+type DeviceHook = Arc<dyn Fn(&Path) -> Option<u64> + Send + Sync>;
 
 /// D77: what a file's name carries after its own while the file is incomplete: µTorrent's
 /// `.!ut`, which Rookparcel writes, or qBittorrent's `.!qB`, which it only picks up. Neither is
@@ -333,6 +345,9 @@ impl Storage {
             probed: AtomicBool::new(false),
             rename_reported: Mutex::new(vec![false; n]),
             check_point: Mutex::new(None),
+            save_device: Mutex::new(None),
+            #[cfg(test)]
+            device_hook: RwLock::new(None),
         };
         storage.rebuild_clash();
         storage
@@ -742,6 +757,41 @@ impl Storage {
 
     fn part_error(&self, e: io::Error) -> (String, Error) {
         (self.part_file_path().to_string_lossy().into_owned(), Error::from(e))
+    }
+
+    /// The device of the file system directory `dir` is on ([`save_device::device_of`]).
+    fn device_of(&self, dir: &Path) -> io::Result<Option<u64>> {
+        #[cfg(test)]
+        {
+            let hook = self.device_hook.read().unwrap_or_else(|e| e.into_inner()).clone();
+            if let Some(hook) = hook {
+                return std::fs::metadata(dir).map(|_| hook(dir));
+            }
+        }
+        save_device::device_of(dir)
+    }
+
+    /// Notes the file system the save path is on now ([`SaveDevice`]): when the check starts
+    /// and after a move. A disk thread's work (a few `stat`s).
+    fn note_save_device(&self) {
+        let noted = SaveDevice::note(Path::new(&self.save_path()), &|p| self.device_of(p));
+        *self.save_device.lock().unwrap_or_else(|e| e.into_inner()) = noted;
+    }
+
+    /// Before a file is made in the save path (a new file, the part file, an export): refused
+    /// when the save path's mount is gone and its empty mount point would get the file
+    /// ([`save_device::UNMOUNTED`]). Noted first if it was not (a storage that writes without
+    /// a check). Only creates pay for it: an existing file is opened without it.
+    fn may_create(&self) -> io::Result<()> {
+        let save = self.save_path();
+        let mut noted = self.save_device.lock().unwrap_or_else(|e| e.into_inner());
+        match noted.as_mut() {
+            Some(d) => d.check(Path::new(&save), &|p| self.device_of(p)),
+            None => {
+                *noted = SaveDevice::note(Path::new(&save), &|p| self.device_of(p));
+                Ok(())
+            }
+        }
     }
 }
 
@@ -2093,11 +2143,13 @@ fn write_run(
         if storage.skip_file(slice.file_index) {
             // pad files are not written
         } else if let Some(part) = storage.part_file_for(slice.file_index) {
-            part.write(&data[pos..pos + n], piece, offset + pos as u32).map_err(|e| storage.part_error(e))?;
+            part.write_or_create(&data[pos..pos + n], piece, offset + pos as u32, &|| storage.may_create())
+                .map_err(|e| storage.part_error(e))?;
         } else {
+            let path = storage.file_path(slice.file_index);
             let file = ctx
                 .pool
-                .open(storage.id, slice.file_index as u32, &storage.file_path(slice.file_index), true)
+                .open_or_create(storage.id, slice.file_index as u32, &path, true, &|| storage.may_create())
                 .map_err(|e| io_error(storage, slice.file_index, e))?;
             write_at(&file, &data[pos..pos + n], slice.offset)
                 .map_err(|e| io_error(storage, slice.file_index, e))?;
@@ -2381,6 +2433,9 @@ fn check_files(
     if let Some(path) = claimed.and_then(|have| storage_gone(storage, have, &sizes)) {
         return Err((path, Error::Io { kind: io::ErrorKind::NotFound, message: STORAGE_GONE.into() }));
     }
+    // the file system the files are made on from now on: one unmounted under the running
+    // torrent gets none in its mount point ([`Storage::may_create`])
+    storage.note_save_device();
 
     // libtorrent `posix_storage::initialize`: a skipped file that exists keeps its blocks; the
     // others go to the part file.
@@ -2409,7 +2464,9 @@ fn check_files(
         if fs.file_size(f) == 0 && !storage.skip_file(f) && !skip {
             let path = storage.file_path(f);
             if !path.exists() {
-                ctx.pool.open(storage.id, f as u32, &path, true).map_err(|e| io_error(storage, f, e))?;
+                ctx.pool
+                    .open_or_create(storage.id, f as u32, &path, true, &|| storage.may_create())
+                    .map_err(|e| io_error(storage, f, e))?;
             }
         }
     }
@@ -2872,7 +2929,9 @@ fn export_file(storage: &Storage, ctx: &Ctx, part: &PartFile, f: usize) -> Resul
                 offset,
                 size,
                 |offset, buf| {
-                    let file = ctx.pool.open(storage.id, f as u32, &path, true)?;
+                    let file = ctx
+                        .pool
+                        .open_or_create(storage.id, f as u32, &path, true, &|| storage.may_create())?;
                     write_at(&file, buf, offset)
                 },
                 || Ok(()),
@@ -2889,7 +2948,7 @@ fn export_file(storage: &Storage, ctx: &Ctx, part: &PartFile, f: usize) -> Resul
         |offset, buf| {
             let mut file = file.borrow_mut();
             if file.is_none() {
-                *file = Some(file_pool::open_file(&tmp, true)?);
+                *file = Some(file_pool::open_or_create(&tmp, true, &|| storage.may_create())?);
             }
             write_at(file.as_ref().expect("opened above"), buf, offset)
         },
@@ -3375,6 +3434,8 @@ fn move_storage(
     let set_save_path = |p: &str| {
         *storage.save_path.write().unwrap_or_else(|e| e.into_inner()) = p.to_owned();
         *storage.drive.write().unwrap_or_else(|e| e.into_inner()) = None;
+        // new files are made on the new path's file system
+        storage.note_save_device();
         // D77: the torrent's paths are elsewhere now (a file renamed to an absolute path
         // stays where it is)
         storage.rebuild_clash();
@@ -4828,6 +4889,67 @@ pub(crate) mod tests {
         assert!(!new.join("test").exists());
         drop(r.disk);
         let _ = std::fs::remove_dir_all(&r.dir);
+    }
+
+    /// A mount unmounted under a running torrent leaves its empty mount point, on the file
+    /// system above it: a file not made yet is not made there, while a file already on disk
+    /// opens and reads as before. A file system mounted again under a new id is followed, and
+    /// a move notes the new path's file system. Devices come from a hook, by folder name (1,
+    /// the "root", for every other folder).
+    #[test]
+    fn no_file_is_made_where_the_save_path_was_unmounted() {
+        let files =
+            [("a", 2 * BLOCK_SIZE as usize), ("b", 2 * BLOCK_SIZE as usize), ("c", BLOCK_SIZE as usize)];
+        let r = rig("unmounted", &files, BLOCK_SIZE);
+        let devices: Arc<Mutex<HashMap<std::ffi::OsString, u64>>> = Arc::default();
+        let save = r.dir.file_name().unwrap().to_owned();
+        let set = |name: &std::ffi::OsStr, dev: u64| devices.lock().unwrap().insert(name.to_owned(), dev);
+        set(&save, 7);
+        let map = devices.clone();
+        *r.storage.device_hook.write().unwrap() = Some(Arc::new(move |p: &Path| {
+            Some(p.file_name().and_then(|n| map.lock().unwrap().get(n).copied()).unwrap_or(1))
+        }));
+        let ctx = check_ctx();
+        let all = torrent_bytes(&r.contents);
+        let piece = |p: u32| &all[(p * BLOCK_SIZE) as usize..((p + 1) * BLOCK_SIZE) as usize];
+        let write = |p: u32| write_run(&r.storage, &ctx, p, 0, piece(p));
+
+        // the check notes the save path's file system; a is made on it
+        check_files(&r.storage, &ctx, CheckMode::Full, &mut || {}).unwrap();
+        write(0).unwrap();
+
+        // unmounted: the save path is on the root file system now
+        set(&save, 1);
+        match write(2) {
+            Err((path, Error::Io { kind: io::ErrorKind::Other, message })) => {
+                assert!(path.ends_with('b'), "{path}");
+                assert_eq!(message, save_device::UNMOUNTED);
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        assert!(!r.dir.join("test/b").exists(), "nothing is made");
+        // a file on disk opens as before, its handle closed or not
+        ctx.pool.release(r.storage.id);
+        write(1).unwrap();
+        let mut buf = vec![0u8; BLOCK_SIZE as usize];
+        read_into(&r.storage, &ctx.pool, 1, 0, &mut buf).unwrap();
+        assert_eq!(buf, piece(1));
+
+        // mounted again under another id (NFS, FUSE): followed
+        set(&save, 9);
+        write(2).unwrap();
+        assert!(r.dir.join("test/b").exists());
+
+        // moved to a folder of the root file system: the move notes it, so the root is not
+        // taken for the file system above an unmounted one
+        let new = temp_dir("unmounted-moved");
+        let (status, path, error) = move_storage(&r.storage, &ctx, &s(&new), MoveFlags::AlwaysReplaceFiles);
+        assert_eq!((status, path), (MoveStatus::NoError, s(&new)), "{error:?}");
+        write(4).unwrap();
+        assert!(new.join("test/c").exists());
+        drop(ctx);
+        let _ = std::fs::remove_dir_all(&r.dir);
+        let _ = std::fs::remove_dir_all(&new);
     }
 
     /// D47: "Quit now" at exit cancels a move; the torrent keeps its folder and its files.

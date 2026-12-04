@@ -16,7 +16,8 @@
 //!   interfaces holds the transfers. Both readings come from the builds themselves, so a newer
 //!   build that reads an old key differently is caught without knowing the old code. After a
 //!   version change the file is first copied to `<name>.<old version>.bak` (the last
-//!   [`BACKUPS`] are kept).
+//!   [`BACKUPS`] are kept), without its secrets ([`without_secrets`]: a password changed since
+//!   must not live on in a copy; a restore asks for them again).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -25,6 +26,7 @@ use rookparcel_core::util::private_file;
 use rookparcel_core::{EncLevel, EncPolicy, ProxyType};
 
 use crate::prefs::{LoadProblem, Prefs, Stamp};
+use crate::search::helper::json::{self, Json};
 use crate::settings;
 use crate::tr;
 
@@ -144,6 +146,9 @@ pub fn on_start_for(prefs: &mut Prefs, file: Option<&Path>) -> StartCheck {
                 c.log.push(tr!(LogSettingsBackup, old = printable(old), copy = copy.display()));
             }
         }
+    }
+    if let Some(file) = file {
+        scrub_copies(file);
     }
     let stamped = prefs.get(GUARD_KEY).map(str::to_owned);
     if let (Some(old), Some(before)) = (old, stamped.as_deref().and_then(fields)) {
@@ -269,7 +274,8 @@ fn fields(summary: &str) -> Option<BTreeMap<&str, &str>> {
 }
 
 /// Copies `file` to `<name>.<old>.bak` beside it, unless that copy is there already, and keeps
-/// the newest [`BACKUPS`] such copies. The copy's path, when one was made.
+/// the newest [`BACKUPS`] such copies. The copy's path, when one was made. The copy leaves the
+/// secrets out ([`without_secrets`]).
 fn backup(file: &Path, old: &str) -> Option<PathBuf> {
     let name = file.file_name()?.to_string_lossy().into_owned();
     // the version comes from the file: nothing in it may reach outside the folder
@@ -282,18 +288,80 @@ fn backup(file: &Path, old: &str) -> Option<PathBuf> {
         return None;
     }
     let bytes = std::fs::read(file).ok()?;
-    private_file::write(&copy, &bytes).ok()?;
+    private_file::write(&copy, &without_secrets(&bytes)).ok()?;
     prune(file, &name);
     Some(copy)
 }
 
-/// Removes all but the newest [`BACKUPS`] `<name>.<version>.bak` copies beside `file`: only
-/// names whose middle part looks like a version (a digit first), never a `.bak` of the user's.
-fn prune(file: &Path, name: &str) {
-    let Some(dir) = file.parent() else { return };
-    let Ok(entries) = std::fs::read_dir(dir) else { return };
+/// The settings file's `bytes` without its secrets ([`crate::prefs::is_secret_key`]), for the
+/// copies kept beside it: the lines of a `key=value` file ([`crate::prefs::without_secret_lines`],
+/// every other byte kept), or in nox's `webui.json` (a JSON object) its login hash
+/// (`password`) and the secret keys of its `options`. The keys are left out, not emptied: an
+/// empty value could mean "no password". A JSON object that does not parse loses every line
+/// that names a secret key (all of it when it is one line).
+pub fn without_secrets(bytes: &[u8]) -> Vec<u8> {
+    let text = std::str::from_utf8(bytes).ok().map(|t| t.trim_start_matches('\u{feff}').trim_start());
+    let Some(text) = text.filter(|t| t.starts_with('{')) else {
+        return crate::prefs::without_secret_lines(bytes);
+    };
+    let Ok(mut doc) = json::parse(text) else {
+        return bytes
+            .split_inclusive(|&b| b == b'\n')
+            .filter(|l| !names_a_secret(l))
+            .flatten()
+            .copied()
+            .collect();
+    };
+    if let Json::Object(fields) = &mut doc {
+        fields.retain(|(k, _)| k != "password");
+        for (k, v) in fields.iter_mut() {
+            if k != "options" {
+                continue;
+            }
+            if let Json::Object(options) = v {
+                options.retain(|(k, _)| !crate::prefs::is_secret_key(k));
+            }
+        }
+    }
+    doc.to_text().into_bytes()
+}
+
+/// Whether a line of a JSON text that does not parse holds a quoted `"password"` or secret key
+/// ([`crate::prefs::is_secret_key`]) anywhere in it; every piece between quotes is looked at, so
+/// a stray quote cannot hide one.
+fn names_a_secret(line: &[u8]) -> bool {
+    let line = String::from_utf8_lossy(line);
+    line.split('"').map(str::trim).any(|s| s == "password" || crate::prefs::is_secret_key(s))
+}
+
+/// The copies kept beside `file` (its version-named `.bak` copies, its `.damaged-` copies) that
+/// still hold a secret, as earlier versions wrote them: rewritten without it, with their time
+/// kept (the newest `.bak` copies are kept by it). At every start; a clean copy is only read.
+fn scrub_copies(file: &Path) {
+    let Some(name) = file.file_name().map(|n| n.to_string_lossy().into_owned()) else { return };
+    let copies = backups(file, &name).into_iter().map(|(_, p)| p).chain(crate::prefs::damaged_copies(file));
+    for copy in copies {
+        let Ok(bytes) = std::fs::read(&copy) else { continue };
+        let clean = without_secrets(&bytes);
+        if clean == bytes {
+            continue;
+        }
+        let modified = std::fs::metadata(&copy).and_then(|m| m.modified());
+        if private_file::write(&copy, &clean).is_ok() {
+            if let Ok(t) = modified {
+                let _ = std::fs::File::options().write(true).open(&copy).and_then(|f| f.set_modified(t));
+            }
+        }
+    }
+}
+
+/// The `<name>.<version>.bak` copies beside `file`, with their time: only names whose middle part
+/// looks like a version (a digit first), never a `.bak` of the user's.
+fn backups(file: &Path, name: &str) -> Vec<(std::time::SystemTime, PathBuf)> {
+    let Some(dir) = file.parent() else { return Vec::new() };
+    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
     let prefix = format!("{name}.");
-    let mut copies: Vec<(std::time::SystemTime, PathBuf)> = entries
+    entries
         .filter_map(Result::ok)
         .filter(|e| {
             let n = e.file_name().to_string_lossy().into_owned();
@@ -303,7 +371,13 @@ fn prune(file: &Path, name: &str) {
             })
         })
         .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
-        .collect();
+        .collect()
+}
+
+/// Removes all but the newest [`BACKUPS`] `<name>.<version>.bak` copies beside `file`
+/// ([`backups`]).
+fn prune(file: &Path, name: &str) {
+    let mut copies = backups(file, name);
     copies.sort_by_key(|c| std::cmp::Reverse(c.0));
     for (_, path) in copies.into_iter().skip(BACKUPS) {
         let _ = std::fs::remove_file(path);
@@ -522,6 +596,117 @@ mod tests {
         );
         // a version from the file never names a path
         assert_eq!(backup(&file, "../../x").unwrap(), dir.join("rookparcel.ini..._.._x.bak"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A version change's copy leaves the secrets out, keys and all (an empty value could mean
+    /// "no password"), every other line as it was; restored, nothing stands in for them: no
+    /// proxy password, no PIN (so no lock), no Web UI login (a GUI's Web UI does not start).
+    #[test]
+    fn a_backup_keeps_no_secret() {
+        let dir = temp("backup-secrets");
+        let file = dir.join("rookparcel.ini");
+        let mut prefs = Prefs::load(&file);
+        prefs.set("lt.proxy_type", "5");
+        prefs.set("lt.proxy_hostname", "10.8.0.1");
+        prefs.set("lt.proxy_password", "s3cret");
+        prefs.set("helper.password", "helper-pass");
+        prefs.set("search.source.1.key", "source-key");
+        prefs.set("webui.password", "pbkdf2-hash-of-the-login");
+        prefs.set("webui.api_key", "pbkdf2-hash-of-the-key");
+        prefs.set("webui.username", "me");
+        crate::ui_lock::set_pin_with(&mut prefs, "1234", 1);
+        crate::ui_lock::set_locked(&mut prefs, true);
+        prefs.set(VERSION_KEY, "1.0.0");
+        prefs.save().unwrap();
+        let original = std::fs::read_to_string(&file).unwrap();
+        assert!(original.contains("lt.proxy_password=") && original.contains("ui.lock_pin="));
+
+        let c = on_start(&mut Prefs::load(&file), None);
+        assert!(c.log.iter().any(|l| l.contains("rookparcel.ini.1.0.0.bak")), "{:?}", c.log);
+        let copy = std::fs::read_to_string(dir.join("rookparcel.ini.1.0.0.bak")).unwrap();
+        for secret in
+            ["lt.proxy_password", "helper.password", "search.source.1.key", "webui.password", "webui.api_key"]
+        {
+            assert!(!copy.contains(&format!("{secret}=")), "{secret}: {copy}");
+        }
+        assert!(!copy.contains("ui.lock_pin") && !copy.contains("pbkdf2"), "{copy}");
+        let kept: Vec<&str> = original.lines().filter(|l| copy.lines().any(|c| c == *l)).collect();
+        assert_eq!(copy.lines().collect::<Vec<_>>(), kept, "the other lines, in order");
+        assert!(copy.contains("lt.proxy_hostname=10.8.0.1\n") && copy.contains("webui.username=me\n"));
+
+        // copied back over the file: the secrets are asked for again, none reads as "no
+        // password" where that would open something
+        let restored = Prefs::from_text(&copy);
+        assert_eq!(restored.get("lt.proxy_password"), None);
+        assert!(restored.get("webui.password").is_none() && restored.get("webui.api_key").is_none());
+        assert!(!crate::ui_lock::has_pin(&restored) && !crate::ui_lock::is_locked(&restored));
+        assert_eq!(restored.get("lt.proxy_type"), Some("5"), "the proxy stays, without a password");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// nox's `webui.json`: its copy loses the login hash and the options' secrets, the rest
+    /// (the user name, the labels, the other options) is kept as JSON nox reads.
+    #[test]
+    fn a_web_ui_state_files_backup_keeps_no_secret() {
+        let dir = temp("backup-json");
+        let file = dir.join("webui.json");
+        std::fs::write(
+            &file,
+            r#"{"username":"admin","password":"pbkdf2$1$c2FsdA$aGFzaA","options":{"lt.proxy_password":"s3cret","webui.api_key":"pbkdf2$1$a$b","check.version":"1.0.0","lt.proxy_hostname":"h"},"categories":{"tv":"/tv"},"paused":["ab"]}"#,
+        )
+        .unwrap();
+        let mut options = Prefs::from_text("check.version=1.0.0\n");
+        on_start_for(&mut options, Some(&file));
+        let copy = std::fs::read_to_string(dir.join("webui.json.1.0.0.bak")).unwrap();
+        let doc = json::parse(&copy).unwrap();
+        assert_eq!(doc.str("username"), Some("admin"));
+        assert!(doc.get("password").is_none(), "{copy}");
+        let o = doc.get("options").unwrap();
+        assert!(o.get("lt.proxy_password").is_none() && o.get("webui.api_key").is_none(), "{copy}");
+        assert_eq!((o.str("lt.proxy_hostname"), o.str("check.version")), (Some("h"), Some("1.0.0")));
+        assert_eq!(doc.get("categories").and_then(|c| c.str("tv")), Some("/tv"));
+        assert_eq!(doc.get("paused").map(Json::as_array).map(<[Json]>::len), Some(1));
+        assert!(!copy.contains("s3cret") && !copy.contains("pbkdf2"));
+
+        // a damaged one (cut short): every line naming a secret goes, the rest is kept
+        let cut = "{\n  \"username\": \"admin\",\n  \"password\": \"pbkdf2$1$a$b\",\n  \"options\": {\n    \"helper.api_key\": \"k\",\n    \"search.source.2.key\": \"k2\",\n    \"lt.proxy_hostname\": \"h\",\n";
+        assert_eq!(
+            String::from_utf8(without_secrets(cut.as_bytes())).unwrap(),
+            "{\n  \"username\": \"admin\",\n  \"options\": {\n    \"lt.proxy_hostname\": \"h\",\n"
+        );
+        // on one line, all of it
+        assert!(without_secrets(br#"{"password":"pbkdf2$1$a$b","x":"#).is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Copies an earlier version kept with the secrets in them (`.bak`, `.damaged-`) lose them at
+    /// the next start, keeping their time; a `.bak` of the user's is never touched.
+    #[test]
+    fn older_copies_lose_their_secrets_at_start() {
+        let dir = temp("scrub");
+        let file = dir.join("rookparcel.ini");
+        std::fs::write(&file, "a=1\n").unwrap();
+        let old = "a=1\nlt.proxy_password=s3cret\nb=2\n";
+        let (bak, damaged, mine) = (
+            dir.join("rookparcel.ini.1.0.0.bak"),
+            dir.join("rookparcel.ini.damaged-123"),
+            dir.join("rookparcel.ini.bak"),
+        );
+        for f in [&bak, &damaged, &mine] {
+            std::fs::write(f, old).unwrap();
+        }
+        let day_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(86_400);
+        std::fs::File::options().write(true).open(&bak).unwrap().set_modified(day_ago).unwrap();
+        let c = on_start(&mut Prefs::load(&file), None);
+        assert!(!c.hold, "{:?}", c.log);
+        for f in [&bak, &damaged] {
+            assert_eq!(std::fs::read_to_string(f).unwrap(), "a=1\nb=2\n", "{f:?}");
+        }
+        assert_eq!(std::fs::read_to_string(&mine).unwrap(), old, "the user's own copy");
+        let t = std::fs::metadata(&bak).unwrap().modified().unwrap();
+        let off = t.duration_since(day_ago).unwrap_or_else(|e| e.duration());
+        assert!(off < std::time::Duration::from_secs(2), "its time kept: {off:?}");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

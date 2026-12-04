@@ -216,10 +216,23 @@ impl PartFile {
     }
 
     /// Writes `buf` at `offset` in `piece`, giving the piece a slot first if needed.
+    #[cfg(test)]
     pub fn write(&self, buf: &[u8], piece: u32, offset: u32) -> io::Result<()> {
+        self.write_or_create(buf, piece, offset, &|| Ok(()))
+    }
+
+    /// [`PartFile::write`], running `before_create` before the file is made (an error from it
+    /// is the write's, and nothing is created).
+    pub fn write_or_create(
+        &self,
+        buf: &[u8],
+        piece: u32,
+        offset: u32,
+        before_create: &dyn Fn() -> io::Result<()>,
+    ) -> io::Result<()> {
         debug_assert!(offset as u64 + buf.len() as u64 <= self.piece_size as u64);
         let mut inner = self.lock();
-        let file = inner.open(self, true)?;
+        let file = inner.open(self, true, before_create)?;
         let slot = match inner.map.slot(piece) {
             Some(s) => s,
             None => {
@@ -238,7 +251,7 @@ impl PartFile {
         let Some(slot) = inner.map.slot(piece) else {
             return Err(io::Error::new(io::ErrorKind::NotFound, "piece not in the part file"));
         };
-        let file = inner.open(self, false)?;
+        let file = inner.open(self, false, &|| Ok(()))?;
         drop(inner);
         if read_at(&file, buf, self.slot_offset(slot) + offset as u64)? != buf.len() {
             return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "part file too short"));
@@ -297,7 +310,7 @@ impl PartFile {
         let mut piece_offset = offset - piece * ps;
         let mut file_offset = 0u64;
         let mut left = size;
-        let file = inner.open(self, false)?;
+        let file = inner.open(self, false, &|| Ok(()))?;
         let mut buf = Vec::new();
         while piece < end {
             let copy = (ps - piece_offset).min(left) as usize;
@@ -350,7 +363,8 @@ impl PartFile {
             inner.dirty = false;
             return Ok(());
         }
-        let file = inner.open(self, true)?;
+        // (the file holds pieces, so a write made it: not a new file but for one deleted meanwhile)
+        let file = inner.open(self, true, &|| Ok(()))?;
         let slots = inner.map.trim();
         let len = self.slot_offset(slots);
         if file.metadata()?.len() > len {
@@ -409,8 +423,13 @@ impl Inner {
     }
 
     /// libtorrent `part_file::open_file`: opening for writing creates the file (hidden on
-    /// Windows) and its directory.
-    fn open(&mut self, pf: &PartFile, write: bool) -> io::Result<Arc<File>> {
+    /// Windows) and its directory, once `before_create` lets it.
+    fn open(
+        &mut self,
+        pf: &PartFile,
+        write: bool,
+        before_create: &dyn Fn() -> io::Result<()>,
+    ) -> io::Result<Arc<File>> {
         if let Some((f, writable)) = &self.file {
             if *writable || !write {
                 return Ok(f.clone());
@@ -419,7 +438,7 @@ impl Inner {
         let path = self.path(pf);
         let file = if write {
             let mut opts = OpenOptions::new();
-            opts.read(true).write(true).create(true).truncate(false);
+            opts.read(true).write(true).truncate(false);
             #[cfg(windows)]
             {
                 use std::os::windows::fs::OpenOptionsExt;
@@ -428,10 +447,17 @@ impl Inner {
             }
             match opts.open(&path) {
                 Err(e) if e.kind() == io::ErrorKind::NotFound => {
-                    if let Some(parent) = path.parent() {
-                        std::fs::create_dir_all(parent)?;
+                    before_create()?;
+                    opts.create(true);
+                    match opts.open(&path) {
+                        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                            if let Some(parent) = path.parent() {
+                                std::fs::create_dir_all(parent)?;
+                            }
+                            opts.open(&path)?
+                        }
+                        r => r?,
                     }
-                    opts.open(&path)?
                 }
                 r => r?,
             }

@@ -677,6 +677,7 @@ TrackersErrHttps=Listenin adresi https:// ile başlamalıdır
 TrackersErrNotList=dosya bir izleyici adresleri listesi değil
 TrackersErrEmpty=dosyada hiç izleyici adresi yok
 TrackersErrLine=İzleyici listesinin her satırı http://, https:// veya udp:// ile başlayan bir izleyici adresi olmalıdır
+TrackersErrTooMany=İzleyici listesi en fazla {max} izleyici içerebilir.
 TrackersLogChanged=Web'deki izleyici listesi değişti: {count} izleyici (önceki: {old}).
 PageRunProgram=Program çalıştır
 PrefRunAdded=Bir torrent eklendiğinde bu programı çalıştır:

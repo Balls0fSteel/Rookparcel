@@ -740,6 +740,16 @@ one switches the server's texts at once and rebuilds `lang.js`; the page that ap
 reloads, other open pages keep their texts until they reload. The compat API's `locale` names
 the language in force.
 
+Dates the server formats (Added On, Completed On, Created On, RSS times, the list status
+lines, Statistics' Counted Since; `fmt::date_time`) are in the browser's time zone: `app.js`
+sets the cookie `rp_tz` to its offset in seconds east of UTC before its first request and
+checks it once a minute. Each HTTP request is answered in its own cookie's zone
+(`fmt::with_utc_offset` around `api::serve`), a WebSocket in the zone of its upgrade request,
+so the page connects again when the offset changes (daylight saving). A request without the
+cookie, or with a value outside -12 h..+14 h or not in whole minutes, gets the process's zone:
+nox sets it to the server's local zone at start and asks again every minute, a desktop client
+hosting the Web UI has its own. The compat API's numeric times stay Unix timestamps.
+
 ## Remote mode
 
 A GUI can drive a nox's engine instead of its own (`rookparcel_core::remote`; the server side is

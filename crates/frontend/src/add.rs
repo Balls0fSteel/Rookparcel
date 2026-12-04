@@ -957,6 +957,9 @@ pub struct Awaiting {
 #[derive(Clone, Debug, Default)]
 pub struct AwaitingMetadata {
     by_key: BTreeMap<String, Awaiting>,
+    /// Magnets whose dialog was cancelled, until they have left the session
+    /// ([`AwaitingMetadata::cancel`]).
+    cancelled: Vec<TorrentId>,
 }
 
 const AWAITING_SUFFIX: &str = ".awaiting";
@@ -970,7 +973,7 @@ impl AwaitingMetadata {
                 Some((key.to_owned(), Awaiting { save_path: v.to_owned(), ..Awaiting::default() }))
             })
             .collect();
-        AwaitingMetadata { by_key }
+        AwaitingMetadata { by_key, cancelled: Vec::new() }
     }
 
     /// The flags of a magnet added to wait for the dialog: upload mode, running, not queued.
@@ -1024,6 +1027,7 @@ impl AwaitingMetadata {
                 }
             }
             Alert::TorrentRemoved { id, .. } => {
+                self.cancelled.retain(|c| c != id);
                 if let Some(key) = self.key_of(*id) {
                     self.finish(prefs, &key);
                 }
@@ -1037,9 +1041,20 @@ impl AwaitingMetadata {
         self.by_key.iter().find(|(_, w)| w.id == Some(id)).map(|(k, _)| k.clone())
     }
 
-    /// Whether `id` is a magnet waiting for the dialog (the scheduler leaves its upload mode).
+    /// Whether `id` is a magnet waiting for the dialog, or one whose dialog was cancelled and is
+    /// on its way out of the session (the scheduler leaves its upload mode; Run Program's
+    /// "added" program waits, `RunProgram::on_alert_held`).
     pub fn holds(&self, id: TorrentId) -> bool {
-        self.by_key.values().any(|w| w.id == Some(id))
+        self.cancelled.contains(&id) || self.by_key.values().any(|w| w.id == Some(id))
+    }
+
+    /// The dialog of the magnet `id` was cancelled and the caller removes it: it stays held
+    /// until its `TorrentRemoved`, since a status update already on its way would otherwise
+    /// show it as added for good. Call [`AwaitingMetadata::finish`] for it too.
+    pub fn cancel(&mut self, id: TorrentId) {
+        if !self.cancelled.contains(&id) {
+            self.cancelled.push(id);
+        }
     }
 
     /// The info-hashes whose dialog can open, in info-hash order.

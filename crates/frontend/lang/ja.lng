@@ -677,6 +677,7 @@ TrackersErrHttps=リストのアドレスは https:// で始まる必要があ�
 TrackersErrNotList=ファイルがトラッカー アドレスのリストではありません
 TrackersErrEmpty=ファイルにトラッカー アドレスがありません
 TrackersErrLine=トラッカー リストの各行は、http://、https://、udp:// のいずれかで始まるトラッカー アドレスである必要があります
+TrackersErrTooMany=トラッカー リストに入れられるトラッカーは最大 {max} 個です。
 TrackersLogChanged=ウェブ上のトラッカー リストが変更されました: トラッカー {count} 件 (以前: {old} 件)。
 PageRunProgram=プログラムの実行
 PrefRunAdded=トレントの追加時にこのプログラムを実行する:

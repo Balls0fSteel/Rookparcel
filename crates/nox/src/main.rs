@@ -25,6 +25,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use rookparcel_core::util::lockfile;
+use rookparcel_core::util::time::{local_utc_offset, unix_now};
 use rookparcel_core::{
     AddTorrentParams, Alert, IpFilter, MockConfig, MoveCompleted, PeerFlags, PeerInfo, PeerSource, ProxyType,
     Session, SessionParams, SessionStats, Settings, TorrentFlags, TorrentId, TorrentSource, TorrentStatus,
@@ -721,6 +722,9 @@ fn run(mut o: Opts, mode: Mode) -> ExitCode {
     for p in rookparcel_frontend::lang::init("") {
         eprintln!("! {p}");
     }
+    // dates in the server's zone where no browser names its own (the Web UI's `rp_tz` cookie):
+    // the qBittorrent API's texts, this console; kept current in the loop below (DST)
+    fmt::set_utc_offset(local_utc_offset(unix_now()));
     let (wake_tx, wake_rx) = mpsc::channel::<()>();
     let signal_wake = wake_tx.clone();
     if let Err(e) = signals::install(move || {
@@ -959,12 +963,17 @@ fn run(mut o: Opts, mode: Mode) -> ExitCode {
     };
     let mut updates = (mode == Mode::Run)
         .then(|| update_check::UpdateCheck::new(update_on(web.as_ref()).0, Instant::now(), update_wake));
+    let mut next_zone = Instant::now() + ZONE_CHECK_INTERVAL;
     loop {
         let now = Instant::now();
         if now >= next_report {
             h.post_torrent_updates();
             h.post_session_stats();
             next_report = now + Duration::from_secs(1);
+        }
+        if now >= next_zone {
+            fmt::set_utc_offset(local_utc_offset(unix_now()));
+            next_zone = now + ZONE_CHECK_INTERVAL;
         }
         if o.verbose && now >= next_peer_report {
             for &id in &added {
@@ -1378,6 +1387,8 @@ fn truncate(s: &str, max: usize) -> String {
 
 /// How often `--verbose` reports where the connected peers came from.
 const PEER_REPORT_INTERVAL: Duration = Duration::from_secs(10);
+/// How often the server's offset from UTC is asked again (a daylight saving change).
+const ZONE_CHECK_INTERVAL: Duration = Duration::from_secs(60);
 
 /// "12 peers (8 connected, 5 over uTP): tracker 9/6, dht 4/2, pex 3/3, incoming 2/2": per
 /// source, all connections and those past the handshake (a peer can count under several

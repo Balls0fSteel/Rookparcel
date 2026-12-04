@@ -196,18 +196,34 @@ pub fn run_error_text(e: rookparcel_core::run_program::CommandError) -> String {
     })
 }
 
+/// Why the typed tracker list (D66) cannot be stored: a line that is no tracker address, or
+/// more trackers than [`crate::tracker_list::MAX_TRACKERS`]. Tidying it for the file would drop
+/// those without a word.
+pub fn typed_trackers_error(text: &str) -> Option<String> {
+    let p = crate::tracker_list::parse(text);
+    if p.invalid > 0 {
+        Some(tr_owned(S::TrackersErrLine))
+    } else if p.dropped > 0 {
+        Some(crate::tr!(TrackersErrTooMany, max = crate::tracker_list::MAX_TRACKERS))
+    } else {
+        None
+    }
+}
+
 /// Why the text of a Trackers or Run Program field cannot be stored whatever its check box
-/// says: a list line that is no tracker address, a list address that is not `https://`, a
-/// command line [`run_command_error`] refuses. An empty field is fine here ([`check`] wants it
-/// filled only while its box is on). Instant apply (`live`) asks this, so a refused text is not
-/// stored the moment its box is switched off.
+/// says: a typed tracker list [`typed_trackers_error`] refuses, a list address that is not
+/// `https://`, a command line [`run_command_error`] refuses. An empty field is fine here
+/// ([`check`] wants it filled only while its box is on). Asked for the text the user changed:
+/// by instant apply (`live`), so a refused text is not stored the moment its box is switched
+/// off, and by OK and Apply ([`Form::read`], Win32's own reading), so it is not stored with its
+/// box off either. A text stored before (an older version's file) does not block other changes.
 pub fn text_error(key: &str, text: &str) -> Option<String> {
     let text = text.trim();
     if text.is_empty() {
         return None;
     }
     match key {
-        TRACKERS_LIST => (crate::tracker_list::parse(text).invalid > 0).then(|| tr_owned(S::TrackersErrLine)),
+        TRACKERS_LIST => typed_trackers_error(text),
         TRACKERS_URL | IPFILTER_URL => {
             (!crate::tracker_list::is_list_url(text)).then(|| tr_owned(S::TrackersErrHttps))
         }
@@ -1378,11 +1394,12 @@ pub fn pages(features: Features) -> Vec<Page> {
                     TextKind::Lines,
                     |o| o.gui.trackers_list.clone(),
                     // tidied (repeats and spare blank lines go) unless a line is no tracker
-                    // address: then it is kept as typed, for `check` to refuse, where tidying
-                    // would drop the line without a word
+                    // address or there are too many: then it is kept as typed, for
+                    // `text_error` and `check` to refuse, where tidying would drop lines
+                    // without a word
                     |o, v| {
                         let p = crate::tracker_list::parse(&v);
-                        o.gui.trackers_list = if p.invalid == 0 {
+                        o.gui.trackers_list = if p.invalid == 0 && p.dropped == 0 {
                             crate::tracker_list::to_text(&p.tiers)
                         } else {
                             v.replace('\r', "").trim().to_owned()
@@ -1528,9 +1545,10 @@ pub fn check(o: &Options) -> Result<(), (&'static str, String)> {
     if tf.autoload && tf.autoload_dir.is_empty() {
         return Err(("dir.autoload_dir", tr_owned(S::PrefNoAutoloadDir)));
     }
-    // a typed line that is no tracker address would be dropped silently otherwise
-    if g.trackers_append && crate::tracker_list::parse(&g.trackers_list).invalid > 0 {
-        return Err((TRACKERS_LIST, tr_owned(S::TrackersErrLine)));
+    // a typed line that is no tracker address, or one past the limit, would be dropped silently
+    // otherwise (whatever the box says for a text the user changed: `text_error`)
+    if let Some(e) = typed_trackers_error(&g.trackers_list).filter(|_| g.trackers_append) {
+        return Err((TRACKERS_LIST, e));
     }
     if g.trackers_from_url && !crate::tracker_list::is_list_url(&g.trackers_url) {
         return Err((TRACKERS_URL, tr_owned(S::TrackersErrHttps)));
@@ -1566,7 +1584,8 @@ impl Form {
 
     /// `o` with the fields whose control (`now`) differs from what was written, applied in
     /// page order, then [`check`]ed. On a bad value nothing is changed and the field's key and
-    /// a message come back.
+    /// a message come back; a changed Trackers or Run Program text [`text_error`] refuses is
+    /// one whatever its box says, as in instant apply.
     pub fn read(
         &self,
         pages: &[Page],
@@ -1578,6 +1597,9 @@ impl Form {
             let value = now(f.key);
             if self.shown.get(f.key) == Some(&value) {
                 continue;
+            }
+            if let Some(e) = text_error(f.key, &value) {
+                return Err((f.key, e));
             }
             f.apply(&mut new, &value).map_err(|e| (f.key, e))?;
         }
@@ -1797,6 +1819,43 @@ mod tests {
         assert_eq!(new.settings.download_rate_limit, 20 * 1024);
         assert!(!new.settings.enable_dht && !new.gui.show_add_dialog);
         assert_eq!(new.settings.upload_rate_limit, 1536);
+    }
+
+    /// OK and Apply (GTK's `Form::read`) refuse a changed Trackers or Run Program text that
+    /// cannot be stored whatever its box says, as instant apply does: a line that is no
+    /// tracker, more trackers than the list holds, an address that is not https, a line that
+    /// cannot run. A text stored before does not block other changes.
+    #[test]
+    fn a_changed_text_that_cannot_be_stored_is_refused_with_its_box_off() {
+        use crate::tracker_list::MAX_TRACKERS;
+        let pages = pages(Features::default());
+        let mut o = opts();
+        assert!(!o.gui.trackers_append && !o.gui.trackers_from_url && !o.gui.run_added_on);
+        let mut form = Form::default();
+        let shown: HashMap<_, _> = form.write(&pages, &o).into_iter().collect();
+        let many: String = (0..=MAX_TRACKERS).map(|i| format!("udp://t{i}.example:1/a\n")).collect();
+        for (key, text, message) in [
+            (TRACKERS_LIST, "udp://a.example:1/a\nnot a tracker".to_owned(), tr_owned(S::TrackersErrLine)),
+            (TRACKERS_LIST, many.clone(), crate::tr!(TrackersErrTooMany, max = MAX_TRACKERS)),
+            (TRACKERS_URL, "http://lists.example/t.txt".to_owned(), tr_owned(S::TrackersErrHttps)),
+            (RUN_ADDED, r#"/bin/echo "%N"#.to_owned(), tr_owned(S::RunErrQuote)),
+        ] {
+            let edited = |k: &str| if k == key { text.clone() } else { shown[k].clone() };
+            assert_eq!(form.read(&pages, &o, edited), Err((key, message)), "{key}");
+            assert!(text_error(key, &text).is_some(), "{key}");
+        }
+        // the box on, a too long list is refused by `check` too (kept as typed, not cut)
+        o.gui.trackers_append = true;
+        let f = fields(&pages).find(|f| f.key == TRACKERS_LIST).unwrap();
+        f.apply(&mut o, &many).unwrap();
+        assert_eq!(crate::tracker_list::parse(&o.gui.trackers_list).dropped, 1, "kept as typed");
+        assert_eq!(check(&o).unwrap_err().0, TRACKERS_LIST);
+        // a text stored with its box off (an older version's file) blocks no other change
+        let mut o = opts();
+        o.gui.run_added = r#"/bin/echo "%N"#.to_owned();
+        let shown: HashMap<_, _> = form.write(&pages, &o).into_iter().collect();
+        let edited = |k: &str| if k == "enable_dht" { "false".to_owned() } else { shown[k].clone() };
+        assert!(!form.read(&pages, &o, edited).unwrap().settings.enable_dht);
     }
 
     #[test]

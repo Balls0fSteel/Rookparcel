@@ -4,6 +4,33 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-04_224040_1796420440: 1.2.135, six backlog items fixed
+
+- **Web UI dates in the browser's zone** (owner's choice): the page sends an `rp_tz` cookie;
+  `fmt::with_utc_offset` formats each request's and WebSocket's dates in it (a thread's own
+  offset); nox sets its own zone as the fallback and follows a daylight saving change.
+- **Hosted Web UI:** the host's "Trackers for new downloads" list is no longer sent to the page
+  or the qBittorrent API (empty, as the other host-only values).
+- **Run Program "added":** a magnet's program waits for its metadata and its Add dialog's OK,
+  never runs on Cancel (`RunProgram::on_alert_held`, `AwaitingMetadata::cancel`), in all GUIs
+  and nox.
+- **Trackers page:** Win32 and GTK refuse a changed text that cannot be stored instead of
+  dropping it (a line that is no tracker, more than 200 trackers: new `TrackersErrTooMany`,
+  34 translations; a non-https address, an unrunnable Run Program line), as the Mac and the
+  Web UI; nox's check refuses more than 200 too.
+- **Settings copies:** `.bak` and `.damaged-` copies leave secret keys out (omitted, never
+  empty); older copies are cleaned at start (`guard::scrub_copies`). Wiki in five languages.
+- **Unmounted save path** (PORTING.md divergence): a file to be made while the save path has
+  fallen onto the file system above its mount stops the torrent with an error
+  (`disk/save_device.rs`); Unix only; existing files and reads unaffected.
+- Three subagents in worktrees, reviewed and merged here. Tests: `a_threads_own_offset`,
+  `dates_are_in_the_browsers_zone`, `the_hosts_tracker_list_is_read_by_no_session`,
+  `a_magnets_added_program_waits_for_its_metadata` and `..._dialogs_ok`,
+  `the_added_program_runs_for_a_magnet_after_its_dialogs_ok_only`,
+  `a_changed_text_that_cannot_be_stored_is_refused_with_its_box_off`, `a_backup_keeps_no_secret`
+  and three more guard tests, `no_file_is_made_where_the_save_path_was_unmounted` and three
+  `save_device` tests. Not run: GTK tests, any live GUI or browser check, a real mount.
+
 ## 2026-12-04_203321_1796412801: 1.2.134, the release review's findings fixed
 
 - **Release review** (SECURITY-REVIEW.md "Release 1.2.134"): one Medium, four Low, all fixed.
