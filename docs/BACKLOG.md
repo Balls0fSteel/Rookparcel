@@ -1,6 +1,6 @@
 # Detailed backlog
 
-Last updated: 2026-12-04_115531_1796381731 (Europe/Budapest).
+Last updated: 2026-12-04_120254_1796382174 (Europe/Budapest).
 
 Start with [PLAN.md](../PLAN.md) for priorities and release gates. Load only the
 topic needed here. These are open checks, known limitations and conditional
@@ -928,9 +928,10 @@ What was ported is listed in PORTING.md "Upstream fixes after 2.0.11".
   `ROOKPARCEL_UPDATE_URL` and a local `update.txt` of `stable=9.9.9`: the box about 10 s
   after the first start (Yes opens the release page), the notice staying and clearing on
   click, `update.seen=9.9.9` in the ini, no box on the second start, a box again for
-  `9.9.10`, and Help > Check for Updates still answering in its box. A box 10 s after a
-  `--minimized` start appears over the desktop; decide whether to hold it until the
-  window is shown.
+  `9.9.10`, and Help > Check for Updates still answering in its box. Since 1.2.116 the
+  box of an automatic check is held while the window is in the tray or minimized (a
+  `--minimized` start) and asked when the window is shown (Win32, GTK; the status-bar
+  notice shows at once). Unit-tested on Win32, GTK linted only; not seen live.
 - The Windows GUI's own update (D45, 1.1.24): unit-tested (the streamed download in
   `core::fetch`, `update::download_setup` against a loopback server with a wrong checksum
   and a cancel, the Win32 folder comparison and setup arguments) and the setup's `/UPDATE=`
@@ -1174,8 +1175,8 @@ Implemented 2026-10-27_112013_1793096413 (D35); see the changelog. Open:
   not compiled or run.
 - NAT-PMP through VPNs that support it (ProtonVPN, PIA) for an open port behind the tunnel: out
   of scope in D54, its own slice.
-- Win32: the status bar's network tooltip needs its own tooltip control to show reliably (the
-  native part only shows one when its text is cut off); the General tab's "Your address as
+- Win32: the status bar's network part has its own tooltip since 1.2.116 (the native part
+  showed one only when its text was cut off; unit-tested, not hovered live); the General tab's "Your address as
   trackers see it" line repaints only with the tab. A stored `adapter:` rule whose adapter is
   absent shows its GUID in the drop-down; remembering the friendly name would read better.
 - DNS lookups (the system resolver) and keep ping low's probes are not bound: not torrent traffic.

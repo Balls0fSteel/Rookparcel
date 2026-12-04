@@ -193,6 +193,9 @@ thread_local! {
     static LOCK: RefCell<LockState> = RefCell::new(LockState::default());
     /// The first start came with `--reset-lock`: asked before the window is built.
     static RESET_LOCK: Cell<bool> = const { Cell::new(false) };
+    /// A newer version's question, held while the window was in the tray (a `--minimized`
+    /// start at login): asked when the window is shown.
+    static HELD_UPDATE: RefCell<Option<(Version, Version)>> = const { RefCell::new(None) };
     /// That reset removed the PIN before the Logger was there: it says so once it is.
     static PIN_RESET: Cell<bool> = const { Cell::new(false) };
 }
@@ -2013,6 +2016,9 @@ fn show_window() {
     w.present();
     if let Some(t) = tray() {
         t.menu_changed();
+    }
+    if let Some((v, current)) = HELD_UPDATE.with(|h| h.borrow_mut().take()) {
+        glib::idle_add_local_once(move || ask_open_release(&v, &current));
     }
 }
 
@@ -4663,7 +4669,11 @@ fn update_done(result: Result<Manifest, String>) {
     match (f.kind, f.answer) {
         (Kind::Automatic, Ok(Some(v))) => {
             show_update_notice();
-            if f.announce {
+            // not over the desktop of a window in the tray: the question waits for the window
+            let hidden = with_app(|a| !a.window.is_visible()) == Some(true);
+            if f.announce && hidden {
+                HELD_UPDATE.with(|h| *h.borrow_mut() = Some((v, current)));
+            } else if f.announce {
                 ask_open_release(&v, &current);
             }
         }
