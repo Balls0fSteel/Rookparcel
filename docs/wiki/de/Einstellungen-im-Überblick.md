@@ -268,7 +268,7 @@ Die vollständige Hilfe jeder Zeile erscheint im Bereich unter der Tabelle, wenn
 
 | Einstellung | Was sie bewirkt |
 |---|---|
-| **Lesezugriffe auf die Festplatte zwischenspeichern** | Hält kürzlich gelesene Teile im Speicher, was beim Seeden Festplattenzugriffe spart. Schreibzugriffe überlässt es dem Cache des Systems. |
+| **Lesezugriffe auf die Festplatte zwischenspeichern** | Hält kürzlich gelesene Teile im Speicher, was beim Seeden Festplattenzugriffe spart. Downloads haben einen eigenen Schreibcache (Erweitert: `use_write_cache`). |
 | **Automatische Cachegröße überschreiben (MB):** | Verwendet diese Größe statt der automatischen 32 MB für den Lese-Cache. Ein größerer Cache kann bei regem Seeding helfen, auf Kosten von Arbeitsspeicher. |
 | **Blöcke entfernen, die länger ungenutzt sind als (Sekunden):** | Verwirft Blöcke im Cache, die in dieser Zeit kein Peer angefordert hat. Ist es aus, bleiben sie, bis neuere Blöcke sie verdrängen. |
 | **Schreibwarteschlange (kB):** | Wie viele heruntergeladene Daten auf das Schreiben warten dürfen; darüber hört Rookparcel auf, von Peers zu lesen, bis der Datenträger aufgeholt hat. Werte unter 4 MB wirken wie 4 MB. |

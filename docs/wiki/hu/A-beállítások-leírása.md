@@ -268,7 +268,7 @@ Az egyes sorok teljes súgója a táblázat alatti panelen jelenik meg, ha kijel
 
 | Beállítás | Mit csinál |
 |---|---|
-| **Lemezolvasások gyorsítótárazása** | A nemrég olvasott részeket a memóriában tartja, ami megosztáskor lemezkeresést spórol. Az írásokat a rendszer gyorsítótárára hagyja. |
+| **Lemezolvasások gyorsítótárazása** | A nemrég olvasott részeket a memóriában tartja, ami megosztáskor lemezkeresést spórol. A letöltéseknek saját írási gyorsítótáruk van (Haladó: `use_write_cache`). |
 | **Automatikus gyorsítótárméret felülbírálása (MB):** | Az olvasási gyorsítótárhoz az automatikus 32 MB helyett ezt a méretet használja. Egy nagyobb gyorsítótár segíthet a forgalmas megosztásnál, a memória rovására. |
 | **Ennél régebben nem használt blokkok eltávolítása (másodperc):** | Eldobja azokat a gyorsítótárazott blokkokat, amelyeket ennyi ideig egy peer sem kért. Kikapcsolva addig maradnak, amíg újabb blokkok ki nem szorítják őket. |
 | **Lemezírási sor (kB):** | Mennyi letöltött adat várhat a kiírásra; efölött a Rookparcel nem olvas a peerektől, amíg a lemez utol nem éri magát. A 4 MB alatti értékek 4 MB-ként hatnak. |

@@ -266,7 +266,7 @@ Each row's full help shows in the pane under the table when you select it.
 
 | Setting | What it does |
 |---|---|
-| **Enable caching of disk reads** | Keeps recently read pieces in memory, which saves disk seeks when seeding. Writes are left to the system's cache. |
+| **Enable caching of disk reads** | Keeps recently read pieces in memory, which saves disk seeks when seeding. Downloads have their own write cache (Advanced: `use_write_cache`). |
 | **Override the automatic cache size (MB):** | Uses this size instead of the automatic 32 MB for the read cache. A bigger cache can help busy seeding, at the cost of memory. |
 | **Remove blocks unused for more than (seconds):** | Drops cached blocks no peer has asked for in that time. Off, they stay until newer blocks push them out. |
 | **Disk write queue (kB):** | How much downloaded data may wait to be written; above it, Rookparcel stops reading from peers until the disk catches up. Values below 4 MB act as 4 MB. |

@@ -118,7 +118,7 @@ Sous **Cache de lecture du disque** :
 | **Remplacer la taille automatique du cache (Mo) :** | Utilise la taille indiquée à côté au lieu des 32 Mo automatiques. Un cache plus grand peut aider un partage intense, au prix de la mémoire. | Désactivé |
 | **Retirer les blocs inutilisés depuis plus de (secondes) :** | Abandonne les blocs en cache qu'aucun pair n'a demandés pendant ce temps. Désactivé, ils restent jusqu'à ce que des blocs plus récents les chassent. | Activé, 300 |
 
-Les écritures sont laissées au cache propre du système.
+Les téléchargements ont leur propre cache d'écriture : les blocs d'une pièce restent en mémoire jusqu'à ce que la pièce soit complète, puis sont écrits ensemble. Ainsi, un fichier téléchargé lentement n'est pas éparpillé sur le disque dur et se relit plus vite ensuite. Il est activé par défaut et utilise jusqu'à 64 Mo ; les blocs d'une pièce qui ne reçoit plus de données sont écrits au bout de deux minutes. Il se règle dans le tableau Avancé : `use_write_cache` le désactive, `write_cache_size` fixe sa taille en blocs de 16 Kio. Rookparcel écrit de toute façon à travers le cache du système.
 
 Sous **File disque et fichiers** :
 

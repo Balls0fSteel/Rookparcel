@@ -268,7 +268,7 @@ La ayuda completa de cada fila aparece en el panel bajo la tabla cuando la selec
 
 | Ajuste | Qué hace |
 |---|---|
-| **Activar la caché de lecturas del disco** | Conserva en memoria las piezas leídas hace poco, lo que ahorra búsquedas en el disco al sembrar. Las escrituras se dejan a la caché del sistema. |
+| **Activar la caché de lecturas del disco** | Conserva en memoria las piezas leídas hace poco, lo que ahorra búsquedas en el disco al sembrar. Las descargas tienen su propia caché de escritura (Avanzado: `use_write_cache`). |
 | **Reemplazar el tamaño automático de la caché (MB):** | Usa este tamaño en lugar de los 32 MB automáticos para la caché de lectura. Una caché mayor puede ayudar en siembras con mucha actividad, a costa de memoria. |
 | **Quitar los bloques sin usar durante más de (segundos):** | Descarta los bloques de la caché que ningún par ha pedido en ese tiempo. Desactivado, permanecen hasta que los desplazan bloques más nuevos. |
 | **Cola de escritura en disco (kB):** | Cuántos datos descargados pueden esperar para escribirse; por encima de eso, Rookparcel deja de leer de los pares hasta que el disco se pone al día. Los valores inferiores a 4 MB actúan como 4 MB. |

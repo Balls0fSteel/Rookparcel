@@ -50,8 +50,9 @@ pub const VERSION_HEADER: &str = "X-Rookparcel-Remote";
 /// `TorrentStatus::private`; 18 with the all-time totals in `SessionStats` (D65); 19 with
 /// `hold_transfers` and `NetworkStatus::Held` (D70); 20 with `Settings::append_incomplete_ext`
 /// and `Alert::FileCompleted` (D77); 21 with `TorrentStatus::check_queued`; 22 with
-/// `Command::PostPieceHave` and `Alert::PieceHave` (D84).
-pub const PROTOCOL: u32 = 22;
+/// `Command::PostPieceHave` and `Alert::PieceHave` (D84); 23 with `Settings::use_write_cache`
+/// and `write_cache_size`.
+pub const PROTOCOL: u32 = 23;
 /// The largest frame either side accepts (a status update of 100,000 torrents is about
 /// 60 MB).
 pub const MAX_FRAME: usize = 256 << 20;

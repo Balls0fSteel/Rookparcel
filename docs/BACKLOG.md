@@ -743,9 +743,11 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
   NVMe drive, a per-drive "slowed for the disk" tooltip.
 - Block-buffer pooling and preallocation are deferred; sparse files reduce the
   immediate need. The timer wheel is conditional on profiles showing tick cost.
-  A full session-counter table remains open. D3 records the approved write-back
-  cache design, but the implementation notes report a read cache and no write
-  cache; do not imply the latter has been implemented.
+  A full session-counter table remains open. D3's write-back cache is the write hold since
+  1.2.131 (DISKIO.md "The write hold"). Open there: a Disk Cache page box ("Enable caching of
+  disk writes") in the GUIs and the Web UI (now Advanced table only); a measurement on a Linux
+  hard disk and on a machine with little memory; whether a hold sized by the machine's memory
+  beats the fixed 64 MiB; the reorder cache (`cached`) could join the hold's budget.
 - Read cache: test Linux HDD seeding under competing load and evaluate
   `posix_fadvise(RANDOM)` against kernel/Btrfs/ZFS readahead. Whole-piece lines
   won on the Windows test disk; an adaptive bound could combine that with the

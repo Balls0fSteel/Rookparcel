@@ -90,7 +90,7 @@ Proposed defaults: gentle checks and drive tuning on, the busy-disk throttle off
 
 ## Not in this proposal
 
-- The write cache D3 describes (still not implemented) and 2.2.1's "Disable Windows caching of disk writes/reads" boxes (unbuffered I/O); they are Disk Cache questions.
+- The write cache D3 describes (since 1.2.131 the write hold, below) and 2.2.1's "Disable Windows caching of disk writes/reads" boxes (unbuffered I/O); they are Disk Cache questions.
 - Changing what a check reads: it already reads each piece once.
 - CPU load and full-screen detection (owner, Q3: disk I/O only).
 - Keeping game ping low by limiting the upload: a network question, not a disk one; proposed separately as [LOWPING.md](LOWPING.md) (D49).

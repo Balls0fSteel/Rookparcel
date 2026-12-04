@@ -393,6 +393,8 @@ pub static TABLE: &[Entry] = &[
     entry!(cache_size: i32),
     entry!(read_cache_line_size: i32),
     entry!(cache_expiry: u32),
+    entry!(use_write_cache: bool),
+    entry!(write_cache_size: i32),
     entry!(check_gently: bool),
     entry!(check_rate_limit: bool),
     Entry {

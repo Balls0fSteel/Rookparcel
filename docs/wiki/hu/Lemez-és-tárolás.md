@@ -118,7 +118,7 @@ A **Lemezolvasási gyorsítótár** alatt:
 | **Automatikus gyorsítótárméret felülbírálása (MB):** | A mellette megadott méretet használja az automatikus 32 MB helyett. Nagyobb gyorsítótár segíthet a forgalmas megosztásnál, a memória terhére. | Ki |
 | **Ennél régebben nem használt blokkok eltávolítása (másodperc):** | Eldobja azokat a gyorsítótárazott blokkokat, amelyeket ennyi ideje egy peer sem kért. Kikapcsolva, addig maradnak, amíg újabb blokkok ki nem szorítják őket. | Be, 300 |
 
-Az írásokat a rendszer saját gyorsítótárára hagyja.
+A letöltéseknek saját írási gyorsítótáruk van: egy rész blokkjai a memóriában maradnak, amíg a rész teljes nem lesz, aztán együtt íródnak ki. Így egy lassan letöltött fájl nem szóródik szét a merevlemezen, és később gyorsabban olvasható vissza. Alapból be van kapcsolva, és legfeljebb 64 MB-ot használ; annak a résznek a blokkjai, amelyhez nem jön több adat, két perc után kiíródnak. A Haladó táblázatban állítható: a `use_write_cache` kikapcsolja, a `write_cache_size` a méretét adja meg 16 KiB-os blokkokban. A Rookparcel mindenképp a rendszer gyorsítótárán keresztül ír.
 
 A **Lemezsor és fájlok** alatt:
 

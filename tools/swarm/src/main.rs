@@ -13,14 +13,20 @@
 //!   uTP, or (`--super-seed`) super-seeding to them.
 //! * `seed-disk`: the real engine seeding to several downloaders from a cold disk, with the read
 //!   cache off and on: upload rate and disk reads per request.
+//! * `write-disk`: a download's write pattern replayed into a file, one write per block (the
+//!   engine today) against one per piece (a write cache): time, CPU, fragments, read-back speed.
+//! * `download-disk`: the real engine downloading onto a disk from local seeds: time to finish
+//!   and to the disk, CPU, fragments, read-back speed.
 //!
 //! Output is `key=value` lines (machine readable, used by CI) followed by a human summary.
 
 mod corpus;
+mod download_disk;
 mod engine;
 mod heap;
 mod interop;
 mod seed_disk;
+mod write_disk;
 
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
@@ -51,6 +57,12 @@ USAGE:
     lt-swarm seed-disk [--dir DIR] [--mb N] [--piece-kib N] [--peers N] [--seconds N]
                        [--cache off|on|both] [--line-blocks N] [--cache-mb N]
                        [--load THREADS] [--keep]
+    lt-swarm write-disk --dir DIR [--mb N] [--piece-kib N] [--inflight N] [--threads N]
+                        [--modes block,piece,piece-wt,piece-lt21,piece-nb,block-alloc,piece-alloc]
+                        [--rate MB/S]
+                        [--load THREADS] [--rounds N] [--seed N]
+    lt-swarm download-disk --dir DIR [--mb N] [--piece-kib N] [--seeds N] [--rate MB/S]
+                           [--load THREADS] [--rounds N] [--write-cache off|on|both]
 ";
 
 fn main() -> ExitCode {
@@ -214,6 +226,70 @@ fn main() -> ExitCode {
                 }
             }
             seed_disk::run(&opts)
+        }
+        Some("write-disk") => {
+            let mut opts = write_disk::Options::default();
+            let mut it = args[1..].iter();
+            while let Some(a) = it.next() {
+                let Some(v) = it.next() else { return usage(&format!("{a} needs a value")) };
+                let num = |v: &str| v.parse::<u64>().ok();
+                match (a.as_str(), num(v)) {
+                    ("--dir", _) => opts.dir = v.into(),
+                    ("--mb", Some(n)) if n > 0 => opts.mb = n,
+                    ("--piece-kib", Some(n)) if n >= 16 && n.is_power_of_two() => opts.piece_kib = n,
+                    ("--inflight", Some(n)) if n > 0 => opts.inflight = n as usize,
+                    ("--threads", Some(n)) if n > 0 => opts.threads = n as usize,
+                    ("--rate", Some(n)) => opts.rate = n,
+                    ("--load", Some(n)) => opts.load = n as usize,
+                    ("--rounds", Some(n)) if n > 0 => opts.rounds = n as usize,
+                    ("--seed", Some(n)) => opts.seed = n,
+                    ("--modes", _) => opts.modes = v.split(',').map(str::to_string).collect(),
+                    _ => return usage(&format!("bad option {a} {v}")),
+                }
+            }
+            if opts.dir.as_os_str().is_empty() {
+                return usage("write-disk: --dir is required");
+            }
+            write_disk::run(&opts)
+        }
+        Some("download-disk") => {
+            let mut opts = download_disk::Options {
+                dir: Default::default(),
+                mb: 4096,
+                piece_kib: 1024,
+                seeds: 4,
+                rate: 0,
+                load: 0,
+                rounds: 1,
+                write_cache: vec![true],
+            };
+            let mut it = args[1..].iter();
+            while let Some(a) = it.next() {
+                let Some(v) = it.next() else { return usage(&format!("{a} needs a value")) };
+                let num = |v: &str| v.parse::<u64>().ok();
+                match (a.as_str(), num(v)) {
+                    ("--dir", _) => opts.dir = v.into(),
+                    ("--mb", Some(n)) if n > 0 => opts.mb = n,
+                    ("--piece-kib", Some(n)) if n >= 16 && n.is_power_of_two() => opts.piece_kib = n,
+                    ("--seeds", Some(n)) if n > 0 => opts.seeds = n as usize,
+                    ("--rate", Some(n)) => opts.rate = n,
+                    ("--load", Some(n)) => opts.load = n as usize,
+                    ("--rounds", Some(n)) if n > 0 => opts.rounds = n as usize,
+                    ("--write-cache", _) => {
+                        opts.write_cache = match v.as_str() {
+                            "off" => vec![false],
+                            "on" => vec![true],
+                            "both" => vec![false, true],
+                            _ => return usage("--write-cache: expected off, on or both"),
+                        }
+                    }
+                    _ => return usage(&format!("bad option {a} {v}")),
+                }
+            }
+            if opts.dir.as_os_str().is_empty() {
+                return usage("download-disk: --dir is required");
+            }
+            download_disk::run(&opts)
         }
         Some("parse") => match args.get(1) {
             Some(dir) => corpus::parse(std::path::Path::new(dir), rss_bytes),

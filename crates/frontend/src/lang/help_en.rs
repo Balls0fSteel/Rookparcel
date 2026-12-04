@@ -281,7 +281,7 @@ helps! {
 
     // ---- Preferences > Disk Cache
     /// engine: crates/core/src/disk/mod.rs (set_read_cache), crates/core/src/settings.rs (use_read_cache, read_cache_line_size)
-    PrefReadCacheEnable = "Keeps recently read pieces in memory, reading a block peers ask for together with its neighbours, which saves disk seeks when seeding. Writes are left to the system's cache.";
+    PrefReadCacheEnable = "Keeps recently read pieces in memory, reading a block peers ask for together with its neighbours, which saves disk seeks when seeding. Downloads have their own write cache (Advanced: use_write_cache).";
     /// engine: crates/frontend/src/settings.rs (set_cache_size, AUTO_CACHE_MB 32), crates/core/src/disk/mod.rs (shared by the disk threads)
     PrefCacheOverride = "Uses the size beside instead of the automatic 32 MB for the read cache, shared by the disk threads. A bigger cache can help busy seeding, at the cost of memory.";
     /// engine: crates/frontend/src/settings.rs (set_cache_expiry: off is 0), crates/core/src/settings.rs (cache_expiry)
@@ -536,6 +536,10 @@ helps! {
     AdvReadCacheLineSize = "How many 16 KiB blocks are read from disk at once when a peer asks for one, keeping the rest in the cache. Default 32, 512 KiB. 0 turns the read cache off.";
     /// engine: crates/core/src/disk/read_cache.rs (expiry), disk/mod.rs (set_read_cache), default 300
     AdvCacheExpiry = "Seconds an unused piece of the read cache is kept before it is dropped. 0 keeps it until the space is needed. Default 300.";
+    /// engine: crates/core/src/disk/write_hold.rs, disk/mod.rs (write_block, DiskIo::set_write_cache), default true
+    AdvUseWriteCache = "Keeps a downloading piece's blocks in memory until the piece is complete, then writes it in one go, so a slowly downloaded file is not scattered over a hard disk. Blocks of a piece nothing has joined for two minutes are written anyway. Default on.";
+    /// engine: crates/core/src/disk/mod.rs (DiskIo::set_write_cache: -1 is 4096 blocks), write_hold.rs (HoldLimits), default -1
+    AdvWriteCacheSize = "Memory for the write cache in 16 KiB blocks, shared by the disk threads. -1, the default, is 4096 blocks, 64 MiB. When it is full, the pieces holding the most are written first. 0 turns the write cache off.";
     /// engine: crates/core/src/disk/drive.rs (overridden), engine/mod.rs (set_smart_disk), default empty
     AdvDriveOverrides = "Corrects drives whose type is detected wrongly: comma-separated path=type pairs, the type one of ssd, hdd, network or removable, such as 'D:/=hdd, /mnt/nas=network'. The longest matching path wins; malformed pairs are ignored.";
     /// engine: crates/core/src/engine/web_seed.rs (web_request_blocks), default 5

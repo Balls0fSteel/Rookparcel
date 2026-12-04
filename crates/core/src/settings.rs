@@ -368,6 +368,14 @@ pub struct Settings {
     pub cache_size: i32,
     pub read_cache_line_size: i32,
     pub cache_expiry: u32,
+    /// The write hold (Rookparcel extension, `disk/write_hold.rs`; µTorrent 2.2.1's "Enable
+    /// caching of disk writes"): a downloading piece's blocks wait in memory and the complete
+    /// piece is written with one call per run, so a slowly downloaded file is not scattered over
+    /// a hard disk. Up to `write_cache_size` blocks of 16 KiB are held (shared by the
+    /// `aio_threads`; -1, the default, is automatic: 4096 = 64 MiB); blocks of a piece nothing
+    /// joined for two minutes are written out.
+    pub use_write_cache: bool,
+    pub write_cache_size: i32,
     /// Smart disk I/O (D48, Rookparcel extensions, `docs/DISKIO.md`). Gentle checks: a check
     /// runs at the system's background I/O priority, leaves other programs' file cache alone and
     /// gives way while its reads are slower than the drive's usual.
@@ -570,6 +578,8 @@ impl Default for Settings {
             cache_size: -1,
             read_cache_line_size: 32,
             cache_expiry: 300,
+            use_write_cache: true,
+            write_cache_size: -1,
             check_gently: false,
             check_rate_limit: false,
             check_rate_mb: 100,

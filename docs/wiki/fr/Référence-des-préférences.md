@@ -268,7 +268,7 @@ L'aide complète de chaque ligne s'affiche dans le volet sous le tableau quand v
 
 | Réglage | Ce qu'il fait |
 |---|---|
-| **Activer la mise en cache des lectures disque** | Garde en mémoire les pièces lues récemment, ce qui épargne des déplacements de tête du disque pendant le partage. Les écritures sont laissées au cache du système. |
+| **Activer la mise en cache des lectures disque** | Garde en mémoire les pièces lues récemment, ce qui épargne des déplacements de tête du disque pendant le partage. Les téléchargements ont leur propre cache d'écriture (Avancé : `use_write_cache`). |
 | **Remplacer la taille automatique du cache (Mo) :** | Utilise cette taille à la place des 32 Mo automatiques pour le cache de lecture. Un cache plus grand peut aider pour un partage intense, au prix de la mémoire. |
 | **Retirer les blocs inutilisés depuis plus de (secondes) :** | Abandonne les blocs en cache qu'aucun pair n'a demandés pendant ce temps. Désactivé, ils restent jusqu'à ce que des blocs plus récents les chassent. |
 | **File d'écriture disque (ko) :** | La quantité de données téléchargées qui peut attendre d'être écrite ; au-delà, Rookparcel cesse de lire les pairs jusqu'à ce que le disque rattrape son retard. Les valeurs inférieures à 4 Mo comptent pour 4 Mo. |

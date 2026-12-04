@@ -61,7 +61,7 @@ impl Default for Options {
     }
 }
 
-const NAME: &str = "lt-swarm-seed-disk.bin";
+pub(crate) const NAME: &str = "lt-swarm-seed-disk.bin";
 
 pub fn run(o: &Options) -> ExitCode {
     let temp = o.dir.is_none();
@@ -128,7 +128,7 @@ struct RunResult {
 }
 
 /// The data file and its `.torrent`, made unless both are there from a `--keep` run.
-fn prepare(dir: &Path, size: u64, piece: u64) -> std::io::Result<Vec<u8>> {
+pub(crate) fn prepare(dir: &Path, size: u64, piece: u64) -> std::io::Result<Vec<u8>> {
     let data = dir.join(NAME);
     let torrent = data.with_extension("torrent");
     if let (Ok(m), Ok(t)) = (std::fs::metadata(&data), std::fs::read(&torrent)) {
