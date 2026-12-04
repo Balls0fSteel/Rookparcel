@@ -21,6 +21,10 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
 
+# read-only token: these jobs build and test, and write nothing back
+permissions:
+  contents: read
+
 jobs:
   fuzz:
     name: fuzz (${{ matrix.target }})

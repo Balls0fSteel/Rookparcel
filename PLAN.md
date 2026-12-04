@@ -20,7 +20,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 ## Current status
 
 - **1.2.127 (published 2026-12-04; carries 1.2.103-1.2.126):** DPI and discoverability (1.2.103-1.2.114), a backlog pass (1.2.115-1.2.120: tray, Trackers page, held update box, conditional IP filter fetch, the 1.1.32 review's engine items, kept exclude patterns, five fuzz targets) and a multi-monitor run on the owner's PC (1.2.121-1.2.126: dialogs kept on and fitted to a rescaled screen, list columns that follow it). Details in CHANGELOG. Not yet through CI.
-- **1.2.102 (2026-12-03):** issue #9, icon packs (D91), new toolbar icons (D90), "[uTP]". Release reviews: one Low left each (BACKLOG "Icon skins"; Add Torrent's re-entrant `&mut State`).
+- **1.2.102 (2026-12-03):** issue #9, icon packs (D91), new toolbar icons (D90), "[uTP]". Release reviews: 1.2.102's one Low left (BACKLOG "Icon skins"); 1.2.127's all fixed in 1.2.128.
 - **1.2.96 (2026-12-02; carries 1.2.82-1.2.95):** D82-D89 (peer countries, checks that continue, piece bars, uTP on fast lines, seeding by demand, the connection question, the country list mirror). **1.2.79-1.2.81:** the Gaming page (D80), AppImages on Ubuntu 22.04 (D81). **1.2.70-1.2.77:** review fixes, the storage hold (D79).
 - **Settings guard (D70, 1.2.55-1.2.57):** loss paths closed, the engine's hold (fetches too), the fixture test, a stamp compared at each start with backups; 1.2.57 has the release review's fixes. Hand checks: BACKLOG "Settings guard".
 - **Native macOS GUI (D52, D61, [MACOS_GUI.md](docs/MACOS_GUI.md)):** since 1.2.19; arm64 and Retina by hand are open (BACKLOG "macOS").

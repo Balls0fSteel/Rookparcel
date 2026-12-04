@@ -31,6 +31,10 @@ env:
   CARGO_TERM_COLOR: always
   # Note: never set RUSTFLAGS here; it would override the static-CRT flags in .cargo/config.toml.
 
+# read-only token: these jobs build and test, and write nothing back
+permissions:
+  contents: read
+
 jobs:
   fmt:
     runs-on: ubuntu-24.04

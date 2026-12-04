@@ -4,6 +4,17 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-04_170906_1796400546: 1.2.128, the 1.2.127 review's open items
+
+- **Add Torrent's re-entrant state (soundness):** `SetWindowPos` and `layout` send
+  `WM_GETMINMAXINFO` and `WM_SIZE` back into the dialog procedure, which derived a second
+  `&mut State` while the resize code held one. The sizing fields (`base`, `rects`, `min`,
+  `min_at_open`, `rescaling`, `cut`) are now `Cell`/`RefCell`; the resize path and those two
+  messages use `&State`, and `layout` works on a copy of the rects. Behaviour unchanged.
+- **Workflow tokens:** `fuzz.yml`, `ci.yml`, `freebsd.yml` and `macos-gate8.yml` run with
+  `permissions: contents: read` (none of them writes back; the Docker job only loads its image).
+- Win32 207 tests (both rescale tests among them), clippy `-D warnings`.
+
 ## 2026-12-04_162232_1796397752: 1.2.127 released; the release review's two Low findings fixed
 
 - **Release 1.2.127** (1.2.103-1.2.126 unpublished): notes in
