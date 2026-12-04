@@ -255,6 +255,9 @@ only show a lower round trip, with the same effect as a zero delay.
   of paths (about 210×), about 2 GB at the 3 M token limit, more from a magnet's metadata
   (`max_metadata_size` 30 MiB; `from_info_section` does not check `max_buffer_size`).
   Proposed: a `LoadLimits` cap on the total unique directory-path bytes, a policy decision.
+  **Fixed in 1.2.118:** the directory paths a file tree adds are charged against
+  max(16 × the info section, 1 MiB) and the torrent is refused as `MetadataTooLarge` past it
+  (`v2_directory_paths_are_bounded`; the figure is a choice, real torrents are far below it).
 - **Self-update: the checksum and the setup share one origin.** A compromised GitHub account
   or release workflow defeats the check. Proposed: an offline Ed25519 key signing `SHA256SUMS`,
   its public key in the binary; or Authenticode with a pinned publisher (`WinVerifyTrust`).
@@ -274,13 +277,16 @@ only show a lower round trip, with the same effect as a zero delay.
   native search, leaves its per-source fetches running until their 30 s timeout: an
   authenticated client looping `search/start` + `search/delete` gets unbounded concurrent
   threads (each up to 16 MiB from the user's own indexers). Proposed: a shared in-flight
-  counter in `frontend/search/worker.rs`.
+  counter in `frontend/search/worker.rs`. **Fixed in 1.2.118:** a process-wide pool of 32
+  fetch threads with a queue; a replaced or stopped search's queued fetches are never made
+  (one in flight still runs to its timeout, its answer dropped).
 - **A merged search result** keeps the link of the source with most seeders, and
   `fetch_download` does not check the fetched torrent's info-hash against the result's: one
   indexer can answer for another's hash (older than v1.1.17).
 - **Fake uTP delays without pings** (above): counting distinct hosts (IPv4 address, IPv6 /64)
-  instead of sockets for the three would stop a single host; not done, as the bloated-line and
-  loopback tests run their swarms from one address and would need distinct ones.
+  instead of sockets for the three would stop a single host. **Fixed in 1.2.118** that way
+  (`shared_delays_count_hosts_not_sockets`); the loopback tests and the bloated-line lab use
+  several addresses now (the lab not rerun).
 - **Fuzzing gaps:** no target reaches the merkle tree and hash picker (`MerkleTree::add_hashes`
   / `get_hashes` and `merkle_validate_and_insert_proofs` on a small tree built from the input,
   honest replies must verify, altered ones must not); `import.rs`'s `qbittorrent_goal` /

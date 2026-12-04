@@ -1562,6 +1562,8 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
         let seeding_goal = gui.seeding_goal();
         let schedule = Schedule::load(&prefs);
         let awaiting = add::AwaitingMetadata::load(&prefs);
+        // kept over a restart (`torrent.<key>.exclude`)
+        let excluded = exclude::Pending::load(&prefs);
         let update_seen = prefs.get("update.seen").and_then(Version::parse);
         let mut list = TorrentList::new();
         list.set_sort(prefs.sort());
@@ -1672,7 +1674,7 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
             flags: 0,
             flags_table: 0,
             demo: false,
-            excluded: exclude::Pending::new(),
+            excluded,
             run_program: None,
             rss,
             rss_dialog: null_mut(),
@@ -3604,6 +3606,9 @@ fn autoload(a: &mut App) {
 fn add_without_dialog(a: &mut App, mut p: AddTorrentParams) {
     let gui = GuiOptions::load(&a.prefs, &a.save_path);
     a.excluded.add(&mut p, &gui, |h| a.list.has(h));
+    if a.excluded.save(&mut a.prefs) {
+        save_prefs_now(a);
+    }
     add_to_session(a, p);
 }
 
@@ -3703,6 +3708,9 @@ unsafe fn on_alerts(hwnd: HWND) {
             // magnets added without the dialog: their files once known (D74); the file list it
             // asks for reaches the detail pane only when that shows the torrent, as any other
             a.excluded.on_alert(&alert, &a.handle);
+            if a.excluded.save(&mut a.prefs) {
+                save_prefs_now(a);
+            }
             // A torrent's first status: the label the Add dialog or an import stored for it,
             // before Run Program reads it for %L (the same update starts the "added" program).
             if let Alert::StateUpdate(v) = &alert {

@@ -4,6 +4,27 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-04_121820_1796383100: 1.2.118, engine and nox fixes: listen port, v2 paths, keep ping low, search pool, excluded files kept
+
+- **Listen port:** with port 0, a kept listener that gains its UDP socket and is refused it now
+  moves every socket to a new port, as a full reopen does since 1.2.101.
+- **Security (1.1.32 review):** a v2 file tree's directory paths are capped at 16× the info
+  section (at least 1 MiB), refused as too large; keep ping low's uTP signal needs busy peers on
+  three hosts (an IPv4 address or an IPv6 /64), so one host's sockets cannot hold the caps at
+  their floors (the loopback tests and the bloated-line lab use several addresses now); search
+  fetches run on a shared pool of 32 threads, and a replaced or stopped search's queued fetches
+  are never made.
+- **Excluded file names:** a magnet added without the Add window keeps its patterns over a
+  restart (`torrent.<key>.exclude`), in Win32, GTK, the Mac and nox (not hosted). A key left by a
+  torrent removed while the program was closed is dropped when that magnet is added again, so it
+  never overrides the Add window's choices.
+- **nox:** a second search, RSS or Add-dialog add of a torrent before the first is listed gets
+  409 (the shim and `/pa/add` keep their 200). **Logger:** a failed rename's paths use one
+  separator on Windows.
+- Merged from a helper's worktree and reviewed; the stale-key rule and the Win32 wiring added
+  here. Core, frontend, nox and Win32 suites, clippy `-D warnings`, GTK cross-linted. Not run:
+  the bloated-line lab (Linux netns), a real restart with a waiting magnet.
+
 ## 2026-12-04_121401_1796382841: 1.2.117, Web UI and list fixes: conditional IP filter fetch, status lines, GeoIP
 
 - **IP filter list:** fetched with `If-None-Match` / `If-Modified-Since` (the kept copy's
@@ -118,22 +139,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
 - **Fixed:** the Preferences page tree, made once at the dialog's DPI, kept 16 px icons at 150 %; it now rebuilds them on `WM_DPICHANGED` (VM: 24 px and indent 27 at 150 %, 16 px and 19 back at 100 %).
 - **Left open (BACKLOG "Discoverability"):** comctl32 keeps the start's pointer offset for tooltips after a live change, and Preferences grows past a 1080 px screen at 150 %.
 - **Checked:** Win32 194 tests; clippy `-D warnings` on this PC's toolchain and 1.100.1. The VM's mode, DPI and theme were put back.
-
-## 2026-12-04_092113_1796372473: 1.2.110, the main window's tooltips follow a live switch to dark
-
-- **The owner asked** to check the Win32 tooltips in dark mode and at 150 %.
-- **Found (Windows 11 VM):** after a live light→dark switch, the header's tooltip and View ▾'s stayed light (#F9F9F9 over the dark list). `help::control_tip` themed its tooltip only when made, and `theme_controls` re-themed only the controls' own tooltips.
-- **Fixed:** `control_tip` and `part_tip` record their tooltips; `help::theme_control_tips` (from `theme_controls`) themes the live ones again. The tree buttons' tooltip now goes through it too.
-- **Checked on the VM:**
-  - dark at 100 % and at 150 %, and light at 150 %: header, "+", Delete Tag, View ▾ and the clipped tag name (only "Delete Tag" on the button); at 150 % the hit area is the drawn 24 px icon;
-  - live switches both ways: header, "+", Delete Tag, View ▾ and the Files filter's × follow the mode (#2B2B2B and #F9F9F9);
-  - Win32 193 tests and clippy `-D warnings` on this PC.
-  - The VM's theme, DPI and screen mode were put back.
-
-## 2026-12-04_090402_1796371442: 1.2.109, the column headers say what a right-click does
-
-- **The owner asked** for "the rest of the work": what 1.2.108 left, the header tooltips and the leftover checks. The header corner button was weighed and left out (BACKLOG "Discoverability": GTK4 headers hold no widgets, macOS hides the corner beside overlay scrollers, Win32's header has no corner).
-- **Built:** `HeaderTip` ("Click to sort, right-click to choose columns", 34 languages) on the torrent list's headers: Win32 a tooltip on the header window, GTK the column view's header row, Mac every column's `headerToolTip`, Web UI each header's `title` after its name.
-- **Fixed (found on the Windows VM):** with a clipped tag name, the tree's own full-name tip came back on its timer beside "Delete Tag" (TTM_POP lasts only until then). The tree's tooltip is now off (`TTM_ACTIVATE`) while the pointer is on a row button; the tool also moves when the button's rectangle changes under a still pointer.
-- **Checked under a real pointer:** Win32 on the Windows 11 VM (header, "+", Delete Tag, the clipped name: 8 trials only "Delete Tag" at 0.6, 2 and 5 s, the full name back on the name); GTK on Xvfb (tooltip, the header's right-click menu); Mac VM in English light and Hebrew dark, and the narrowest sidebar in dark and in Hebrew. Win32 193, frontend 489 and nox tests pass; clippy `-D warnings` on 1.100.1 for Win32, GTK and both Mac targets; the Web UI's titles read in the built-in browser.
-- **Seen in passing:** a portable `--demo` start probes port 8080 on 0.0.0.0 (`webui_host::first_free_port`), which raises Windows' firewall prompt on a new exe path; a real start's BitTorrent listener raises it anyway, so it is left as is. Windows added two Block rules for the VM's test path.

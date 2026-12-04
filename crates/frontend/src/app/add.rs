@@ -255,6 +255,9 @@ impl Core {
     pub(super) fn add_without_dialog(&mut self, mut p: AddTorrentParams) {
         let gui = self.gui_options();
         self.excluded.add(&mut p, &gui, |h| self.list.has(h));
+        if self.excluded.save(&mut self.prefs) {
+            self.save_prefs();
+        }
         self.add_to_session(p);
     }
 

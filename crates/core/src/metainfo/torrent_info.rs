@@ -437,7 +437,11 @@ impl TorrentInfo {
 
         let files_node = info.dict_find_list("files");
         let file_tree = info.dict_find_dict("file tree");
-        let ctx = ExtractCtx { span: &span, max_directory_depth: limits.max_directory_depth };
+        let ctx = ExtractCtx {
+            span: &span,
+            max_directory_depth: limits.max_directory_depth,
+            path_budget: std::cell::Cell::new(v2_path_budget(section.len())),
+        };
         let mut multifile = self.flags.contains(TorrentInfoFlags::MULTIFILE);
         if version >= 2 {
             let Some(tree) = file_tree else { return Err(MetainfoError::TorrentMissingFileTree) };
@@ -1029,6 +1033,17 @@ struct ExtractCtx<'a> {
     span: &'a dyn Fn(Node<'_>) -> (u32, u32),
     /// [`LoadLimits::max_directory_depth`].
     max_directory_depth: usize,
+    /// Bytes of directory paths the v2 file tree may still add ([`v2_path_budget`]).
+    path_budget: std::cell::Cell<usize>,
+}
+
+/// How many bytes of directory paths a v2 file tree of an info section of `len` bytes may make:
+/// 16 times its size, and at least 1 MiB. The tree names each directory once, but the file
+/// storage keeps every directory's whole path, so long names over many small subdirectories
+/// made about 210 times the input (2 GB at the token limit). Real torrents stay far below:
+/// a directory pays its name and its files' entries. libtorrent has no such limit.
+fn v2_path_budget(len: usize) -> usize {
+    len.saturating_mul(16).max(1 << 20)
 }
 
 fn file_attributes(dict: Node<'_>) -> FileFlags {
@@ -1256,7 +1271,14 @@ fn extract_files2(
         if leaf {
             let name = borrowable(key, &path, ctx);
             let (_, entry) = value.dict_at(0).expect("leaf has one entry");
+            let known = target.paths().len();
             extract_single_file2(entry, target, &path, name, ctx)?;
+            // a new directory's path is kept whole (`v2_path_budget`)
+            if let Some(p) = target.paths().get(known..).and_then(<[String]>::first) {
+                let left =
+                    ctx.path_budget.get().checked_sub(p.len()).ok_or(MetainfoError::MetadataTooLarge)?;
+                ctx.path_budget.set(left);
+            }
             continue;
         }
         extract_files2(value, target, &path, true, depth + 1, ctx)?;
@@ -2051,6 +2073,66 @@ mod tests {
             TorrentInfo::from_info_section(&info, small).unwrap_err(),
             MetainfoError::TorrentDirectoryTooDeep
         );
+    }
+
+    /// A v2 file tree pays each directory's name once, while the file storage keeps each
+    /// directory's whole path: many small subdirectories under a long one made about 210 times
+    /// the input in paths. The paths may come to 16 times the info section, at least 1 MiB.
+    #[test]
+    fn v2_directory_paths_are_bounded() {
+        let leaf = |length: i64| {
+            let mut f = Entry::new_dict();
+            *f.key("length") = length.into();
+            if length > 0 {
+                *f.key("pieces root") = Entry::from(vec![1u8; 32]);
+            }
+            let mut l = Entry::new_dict();
+            *l.key("") = f;
+            l
+        };
+        // `subdirs` directories of one empty file each, under 16 directories of 250 bytes
+        let info = |subdirs: usize| {
+            let mut wide = Entry::new_dict();
+            for i in 0..subdirs {
+                let mut d = Entry::new_dict();
+                *d.key("f") = leaf(0);
+                *wide.key(format!("{i}")) = d;
+            }
+            *wide.key("data.bin") = leaf(16384);
+            let mut tree = wide;
+            for i in 0..16 {
+                let mut parent = Entry::new_dict();
+                *parent.key(format!("{i:x}").repeat(250 / format!("{i:x}").len())) = tree;
+                tree = parent;
+            }
+            let mut info = Entry::new_dict();
+            *info.key("file tree") = tree;
+            *info.key("meta version") = 2.into();
+            *info.key("name") = "root".into();
+            *info.key("piece length") = (16 * 1024).into();
+            info
+        };
+        let torrent = |info: Entry| {
+            let mut t = Entry::new_dict();
+            *t.key("info") = info;
+            t.bencode()
+        };
+        // 100 paths of about 4 KB: kept
+        let ok = info(100);
+        let ti = TorrentInfo::from_info_section(&ok.bencode(), LoadLimits::default()).unwrap();
+        assert_eq!(ti.files().num_files(), 101);
+        assert!(TorrentInfo::from_bytes(&torrent(ok)).is_ok());
+        // 600 of them: 2.4 MB of paths from 20 KB
+        let big = info(600);
+        let section = big.bencode();
+        assert!(section.len() < 32 << 10, "{}", section.len());
+        assert_eq!(
+            TorrentInfo::from_info_section(&section, LoadLimits::default()).unwrap_err(),
+            MetainfoError::MetadataTooLarge
+        );
+        assert_eq!(TorrentInfo::from_bytes(&torrent(big)).unwrap_err(), MetainfoError::MetadataTooLarge);
+        assert_eq!(v2_path_budget(10), 1 << 20);
+        assert_eq!(v2_path_budget(1 << 20), 16 << 20);
     }
 
     /// libtorrent 2.0.13 test_http_parser (is_valid_tracker_url, and the hostname cases

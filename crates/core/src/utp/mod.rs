@@ -57,6 +57,37 @@ pub type SockId = usize;
 /// (unlimited): at most twice this many sockets accept new SYNs.
 const UNLIMITED_CONNECTIONS: i64 = 10_000;
 
+/// [`UtpManager::shared_delays`] over (remote address, [`UtpSocket::queue_delays`]). Hosts are
+/// counted, not sockets: an IPv4 address, or an IPv6 /64, so that one host with several
+/// sockets cannot make up the peers keep ping low needs and hold its caps down with made-up
+/// delays (SECURITY-REVIEW.md, "Keep ping low and fake delays").
+fn shared_delays_of(
+    sockets: impl Iterator<Item = (SocketAddr, [(i32, Option<Instant>); 2])>,
+    since: Instant,
+) -> [(u32, usize); 2] {
+    let mut lowest = [u32::MAX; 2];
+    let mut hosts: [Vec<IpAddr>; 2] = [Vec::new(), Vec::new()];
+    for (remote, delays) in sockets {
+        let host = match remote.ip().to_canonical() {
+            IpAddr::V6(a) => IpAddr::V6((u128::from(a) & !(u128::MAX >> 64)).into()),
+            v4 => v4,
+        };
+        for ((low, seen), (delay, at)) in lowest.iter_mut().zip(hosts.iter_mut()).zip(delays) {
+            if at.is_some_and(|at| at >= since) {
+                *low = (*low).min(delay.max(0) as u32);
+                seen.push(host);
+            }
+        }
+    }
+    let mut out = [(u32::MAX, 0); 2];
+    for ((o, low), mut seen) in out.iter_mut().zip(lowest).zip(hosts) {
+        seen.sort_unstable();
+        seen.dedup();
+        *o = (low, seen.len());
+    }
+    out
+}
+
 /// How a datagram send went, as the UDP socket owner saw it.
 #[derive(Debug)]
 pub enum SendOutcome {
@@ -461,19 +492,11 @@ impl UtpManager {
     }
 
     /// Per direction (upload, download), the lowest queueing delay in microseconds among the
-    /// sockets that measured one since `since`, and how many did. A peer's own congestion only
-    /// raises its own delay, so the lowest is the queue all of them share: ours (keep ping
-    /// low's uTP signal, D49).
+    /// sockets that measured one since `since`, and how many hosts they are on. A peer's own
+    /// congestion only raises its own delay, so the lowest is the queue all of them share: ours
+    /// (keep ping low's uTP signal, D49).
     pub fn shared_delays(&self, since: Instant) -> [(u32, usize); 2] {
-        let mut out = [(u32::MAX, 0); 2];
-        for s in self.sockets.iter().flatten() {
-            for (o, (delay, at)) in out.iter_mut().zip(s.queue_delays()) {
-                if at.is_some_and(|at| at >= since) {
-                    *o = (o.0.min(delay.max(0) as u32), o.1 + 1);
-                }
-            }
-        }
-        out
+        shared_delays_of(self.sockets.iter().flatten().map(|s| (s.remote(), s.queue_delays())), since)
     }
 
     pub fn get(&self, id: SockId) -> Option<&UtpSocket> {

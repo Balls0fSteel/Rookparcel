@@ -1,6 +1,6 @@
 # Detailed backlog
 
-Last updated: 2026-12-04_121401_1796382841 (Europe/Budapest).
+Last updated: 2026-12-04_121820_1796383100 (Europe/Budapest).
 
 Start with [PLAN.md](../PLAN.md) for priorities and release gates. Load only the
 topic needed here. These are open checks, known limitations and conditional
@@ -87,11 +87,12 @@ belong in [PORTING.md](PORTING.md); document deliberate setting-default changes.
 - Open from the 1.1.32 review (2026-11-02_220138_1793653298; details and proposals in
   [SECURITY-REVIEW.md](SECURITY-REVIEW.md#open-2)): the self-update's checksum and setup share
   one origin (sign `SHA256SUMS` or the setup); `ROOKPARCEL_UPDATE_URL` / `_FILES` still work in
-  release builds (https, or plain http to this machine only); search fetch threads outlive
-  their jobs; v2 file trees can make about 210× their
-  size in path strings; fake uTP delays from one host can hold keep ping low's caps at their
-  floors when no pings answer (count hosts, not sockets); no fuzz target for the merkle tree
-  or hash picker.
+  release builds (https, or plain http to this machine only); no fuzz target for the merkle
+  tree or hash picker. Fixed in 1.2.118: search fetches run on a shared pool of 32 and a
+  replaced or stopped search's queued fetches are never made (one in flight still runs to its
+  30 s timeout: `http_get` has no cancel); a v2 file tree's directory paths are capped at 16×
+  the info section, at least 1 MiB (`MetadataTooLarge`); keep ping low's uTP signal counts
+  hosts (an IPv4 address or an IPv6 /64), not sockets.
 - [SECURITY-REVIEW.md](SECURITY-REVIEW.md): fuzz runs are short (120 s per target
   per push). A peer's hash-work budget resets on reconnect; the reconnect delay
   bounds this. Spoofed uTP SYNs hold peer slots until the handshake timeout, as in
@@ -549,7 +550,7 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
 
 ## Remote mode and Web UI
 
-- **Repeated add race (2026-11-14):** nox answers a repeated add from its torrent list, which learns of a new torrent at its first status; a second add inside that gap gets 200 instead of 409 (`webui/search.rs`, `commands::add`, `rss.rs`); the engine still holds one torrent.
+- **Repeated add race (2026-11-14):** nox answers a repeated add from its torrent list, which learns of a new torrent at its first status; a second add inside that gap gets 200 instead of 409 (`webui/search.rs`, `commands::add`, `rss.rs`); the engine still holds one torrent. Fixed in 1.2.118 for search, RSS and the Add dialog's adds (hashes handed to the engine are held for up to 60 s); the shim's `torrents/add` and native `/pa/add` keep answering 200 for a listed torrent.
 - Both GUIs need remote hand checks against HTTPS nox: connect dialog focus,
   Enter/Escape, spinner/disabled controls and translated wrapping; bad port,
   password and absent listener; first certificate Cancel/accept, saved pin and
@@ -1359,7 +1360,7 @@ Found and left:
 
 2026-11-16_134225_1794832945. Open:
 
-- **Excluded names, magnets:** a magnet added without the window whose metadata arrives only after a restart downloads every file. The pending exclusion (`exclude::Pending`) is not saved with the torrent.
+- **Excluded names, magnets:** fixed in 1.2.118: a magnet added without the window keeps its patterns over a restart (`torrent.<key>.exclude` in the preferences; Win32, GTK, the Mac through the shared core, nox but not hosted). A key left by a torrent removed while the program was closed is dropped when that magnet is added again; one never added again stays in the ini (harmless). Unit-tested; not run across a real restart.
 - **Excluded names, nox command line:** `rookparcel-nox add` and `run <file|magnet>` bypass the list, as they bypass every Web UI preference.
 - **IP filter address, live fetch:** run only in GTK on the Xubuntu VM against a local HTTPS server (a plain list, a gzipped one, an HTML page refused, the kept copy in force at restart). Not run in Win32 (no local HTTPS fixture) or on the Mac.
 - **IP filter address, not tried:** a fetch through a real proxy, and a GUI run under the D70 hold.
@@ -1405,7 +1406,7 @@ Found and left:
 - **Not tested:** real NAS / SMB shares; real qBittorrent and µTorrent profiles with partial files (only constructed records and files); pad files in a real hybrid swarm; a hard kill exactly between a rename and the resume save in a live run (unit-tested only); Files tab Open on an unfinished file by hand in Win32 and on the Mac; a kill-and-resume run on the Mac. Unix's `rename_no_replace` (link, then unlink) and its crash case have run only on the Xubuntu VM so far (unit tests and live runs); CI's Linux and FreeBSD jobs run them once pushed.
 - **Loopback reconnect (not this feature's code):** once on the Xubuntu VM, the seeder kept a hard-killed loopback peer listed for about two minutes, so the restarted downloader could not reconnect. Needs its own look.
 - **GTK:** the hover-help box under a Preferences page cuts this setting's long help at three lines; the tooltip shows all of it.
-- **Logger:** the failed-rename line mixes `\` and `/` in the path on Windows.
+- **Logger:** fixed in 1.2.118: the failed-rename line uses `\` throughout on Windows.
 - **Text:** the two new strings are machine-translated in 34 tables; hu and nl start the check box with ".!ut", which wants a native review.
 
 ## Security review 1.2.69 (v1.2.67..1.2.69; SECURITY-REVIEW.md)
@@ -1766,5 +1767,6 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   already moves to a port UDP picks (`udp_first` in `engine/listen.rs`), the reopen (`!first`,
   one try) does not. Fixed in 1.2.101: with no port configured and every socket replaced, UDP
   refused on the kept port draws a new port for both (test
-  `udp_refused_on_the_kept_port_moves_both_to_a_new_one`). Still open: a kept listener that only
-  gains its UDP socket (`open_udp_for`) keeps its port when UDP is refused there.
+  `udp_refused_on_the_kept_port_moves_both_to_a_new_one`). Fixed in 1.2.118: a kept listener
+  that only gains its UDP socket and is refused it moves every socket to a new port too (port 0
+  only; a configured port still reports `ListenFailed`).

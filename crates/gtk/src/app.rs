@@ -1661,6 +1661,8 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
     add_actions(&window, &list);
     // magnets whose dialog was still to come at the last exit
     let awaiting = add::AwaitingMetadata::load(&prefs);
+    // magnets added without the dialog whose files were still to be left out (D74)
+    let excluded = Pending::load(&prefs);
     let update_seen = prefs.get("update.seen").and_then(Version::parse);
     let files_tree = prefs.get_bool(FILES_TREE_KEY, true);
     let mut detail = Detail::default();
@@ -1757,7 +1759,7 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
             }),
             geoip: GeoIp::of(Some(paths::settings_dir()), &opts.gui),
             exports: Exports::new(),
-            excluded: Pending::new(),
+            excluded,
         })
     });
     with_app(|a| {
@@ -2560,6 +2562,9 @@ fn on_alerts() {
             // magnets added without the dialog: their files once known (D74); the file list it
             // asks for is matched below only when the Files tab shows that torrent
             a.excluded.on_alert(&alert, &a.handle);
+            if a.excluded.save(&mut a.prefs) {
+                save_prefs(a);
+            }
             magnet_ready |= a.awaiting.on_alert(&alert, &a.handle, &mut a.prefs);
             a.listen.on_alert(&alert);
             match alert {
@@ -3985,6 +3990,9 @@ fn add(source: TorrentSource) {
 /// has arrived. Not for the dialog's adds, restored torrents, imports or Create's seed.
 fn add_without_dialog(a: &mut App, mut p: AddTorrentParams, gui: &GuiOptions) {
     a.excluded.add(&mut p, gui, |h| a.list.has(h));
+    if a.excluded.save(&mut a.prefs) {
+        save_prefs(a);
+    }
     add_to_session(a, p);
 }
 

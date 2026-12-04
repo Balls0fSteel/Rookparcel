@@ -357,6 +357,9 @@ fn an_existing_file_is_never_overwritten_and_a_failed_rename_is_reported_once() 
     assert!(!pending);
     assert_eq!(failed.len(), 1, "{failed:?}");
     assert!(failed[0].to.ends_with("a.!ut") && !failed[0].retry, "{failed:?}");
+    // the Logger's paths have one separator throughout (Windows: `\`, not the torrent's `/`)
+    let other = if cfg!(windows) { '/' } else { '\\' };
+    assert!(!failed[0].from.contains(other) && !failed[0].to.contains(other), "{failed:?}");
     assert_eq!(std::fs::read(r.path("a.!ut")).unwrap(), b"someone else's");
     assert_eq!(r.read(0), r.piece_data(0));
     // tried again with the next names job: still refused, not reported again
