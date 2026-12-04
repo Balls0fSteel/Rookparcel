@@ -1082,6 +1082,7 @@ LockTitle=Rookparcel е заключен
 LockPrompt=Въведете ПИН, за да покажете Rookparcel:
 LockWrong=Грешен ПИН.
 LockWait=Твърде много грешни ПИН кодове. Опитайте отново след {secs} с.
+LockWaitOne=Твърде много грешни ПИН кодове. Опитайте отново след 1 с.
 PinSetTitle=Задаване на ПИН
 PinChangeTitle=Промяна на ПИН
 PinRemoveTitle=Премахване на ПИН

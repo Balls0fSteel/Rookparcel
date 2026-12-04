@@ -369,7 +369,9 @@ proxies), the listen port move (`listen.rs`), the Web UI's Files column order an
 `ui.files_order`. One read-only reviewer, its finding checked against the code here. Nothing
 critical, high or medium.
 
-- **Low, open (BACKLOG "Icon skins"):** `Pack::open` takes a size folder by `parse::<u32>()`, so
+- **Low, fixed in 1.2.115** (a size folder is taken only when its name is the number written
+  plainly; `a_pack_is_indexed_and_its_images_fall_back` has `024/` and `+24/`). Was:
+  `Pack::open` takes a size folder by `parse::<u32>()`, so
   `016` or `+16` counts as 16, and is checked (`real_dir`, the file and byte caps) under its own
   name, while `make` reads `<kind>/16/` rebuilt from the number, a folder never checked: a pack
   with `016/` and a `16` link or junction is read through the link, against "no links followed".

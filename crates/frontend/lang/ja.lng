@@ -1082,6 +1082,7 @@ LockTitle=Rookparcel はロックされています
 LockPrompt=Rookparcel を表示するには PIN を入力してください:
 LockWrong=PIN が違います。
 LockWait=PIN の入力ミスが多すぎます。{secs} 秒後にもう一度お試しください。
+LockWaitOne=PIN の入力ミスが多すぎます。1 秒後にもう一度お試しください。
 PinSetTitle=PIN の設定
 PinChangeTitle=PIN の変更
 PinRemoveTitle=PIN の削除

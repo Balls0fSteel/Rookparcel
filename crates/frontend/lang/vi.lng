@@ -1082,6 +1082,7 @@ LockTitle=Rookparcel đang bị khóa
 LockPrompt=Nhập mã PIN để hiện Rookparcel:
 LockWrong=Sai mã PIN.
 LockWait=Nhập sai mã PIN quá nhiều lần. Hãy thử lại sau {secs} giây.
+LockWaitOne=Nhập sai mã PIN quá nhiều lần. Hãy thử lại sau 1 giây.
 PinSetTitle=Đặt mã PIN
 PinChangeTitle=Đổi mã PIN
 PinRemoveTitle=Gỡ mã PIN

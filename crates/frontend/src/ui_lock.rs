@@ -297,6 +297,7 @@ pub fn submit(
         match guard.check(prefs, current, now) {
             Check::Right => {}
             Check::Wrong => return Err(tr!(LockWrong).to_owned()),
+            Check::Wait(1) => return Err(tr!(LockWaitOne).to_owned()),
             Check::Wait(secs) => return Err(tr!(LockWait, secs)),
         }
     }
@@ -462,6 +463,12 @@ mod tests {
             submit(Form::Unlock, &mut p, &mut g, "0000", "", "", t).unwrap_err();
         }
         assert_eq!(submit(Form::Unlock, &mut p, &mut g, "0000", "", "", t), Err(tr!(LockWait, secs = 30)));
+        // its last second is one second, not "1 seconds"
+        let last = t + Duration::from_millis(29_500);
+        assert_eq!(
+            submit(Form::Unlock, &mut p, &mut g, "1234", "", "", last),
+            Err(tr!(LockWaitOne).to_owned())
+        );
 
         // what each form asks
         assert!(!Form::Set.asks_current() && Form::Set.asks_new());

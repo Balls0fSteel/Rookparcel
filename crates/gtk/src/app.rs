@@ -3276,6 +3276,12 @@ fn add_actions(window: &gtk::ApplicationWindow, list: &List) {
     // the header's menu: one check item per column; the same menu is Options > Columns
     for (column, col) in &list.columns {
         let action = stateful_action(&column_action(*column), None, &col.is_visible().to_variant());
+        // Name always shows (Win32 greys it, the Mac leaves it out): a ticked item that is greyed
+        if *column == Column::Name {
+            col.set_visible(true);
+            action.set_state(&true.to_variant());
+            action.set_enabled(false);
+        }
         let col = col.clone();
         action.connect_activate(move |a, _| {
             let on = !a.state().and_then(|s| s.get::<bool>()).unwrap_or(true);

@@ -1082,6 +1082,7 @@ LockTitle=A Rookparcel zárolva van
 LockPrompt=A Rookparcel megjelenítéséhez adja meg a PIN-kódot:
 LockWrong=Hibás PIN-kód.
 LockWait=Túl sok hibás PIN-kód. Próbálja újra {secs} másodperc múlva.
+LockWaitOne=Túl sok hibás PIN-kód. Próbálja újra 1 másodperc múlva.
 PinSetTitle=PIN-kód beállítása
 PinChangeTitle=PIN-kód módosítása
 PinRemoveTitle=PIN-kód eltávolítása

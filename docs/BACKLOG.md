@@ -1,6 +1,6 @@
 # Detailed backlog
 
-Last updated: 2026-12-02_054308_1796186588 (Europe/Budapest).
+Last updated: 2026-12-04_115531_1796381731 (Europe/Budapest).
 
 Start with [PLAN.md](../PLAN.md) for priorities and release gates. Load only the
 topic needed here. These are open checks, known limitations and conditional
@@ -389,7 +389,7 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
   dragged over the empty area, flicker while a column or the window is resized, and 150/200 %
   (the lines' width there was not measured). **Status bar (1.2.32):** the dark bar draws its
   simple-mode help text; to see by hand with the pointer over a toolbar button.
-- **Icon skins:** icon packs are built (1.2.100, [ICON-PACKS.md](ICON-PACKS.md), D91); open: the 1.2.102 release review's Low finding (SECURITY-REVIEW.md): `Pack::open` takes a size folder named `016` or `+16` as 16 but `make` reads `16/`, unchecked, so a link there is followed; take a size folder only when `px.to_string()` equals its name; and a converter for µTorrent `.btskin` skins (their tiles are documented, mapped in ICON-PACKS.md; no sample could be found online on 2026-12-03, and their colour file would need a colour-theme feature of its own). Earlier notes: 2.2.1 read replacement images from its settings folder (`toolbar.bmp`,
+- **Icon skins:** icon packs are built (1.2.100, [ICON-PACKS.md](ICON-PACKS.md), D91); the 1.2.102 release review's Low finding (a size folder named `016` or `+16`) is fixed in 1.2.115; open: a converter for µTorrent `.btskin` skins (their tiles are documented, mapped in ICON-PACKS.md; no sample could be found online on 2026-12-03, and their colour file would need a colour-theme feature of its own). Earlier notes: 2.2.1 read replacement images from its settings folder (`toolbar.bmp`,
   `tstatus.bmp` and, from memory, others: confirm against the owner's copy; its exe is
   UPX-packed, so the names were not read from it) and people shared packs. We would load PNG
   strips from the settings folder at start, falling back to the built-in icons; nothing is
@@ -1228,9 +1228,9 @@ Implemented 2026-10-27_112013_1793096413 (D35); see the changelog. Open:
   this PC and at 150/200 % on the Windows VM, nox from a second machine); see the changelog.
   Still open from those runs:
   - Retina and arm64 on a Mac; IPv6 from a second machine; the remote GUI protocol's refusal.
-  - The Trackers status line with text at 150/200 % (Win32); whether the Win32, Mac and Web UI
-    status lines still describe the applied list while the page's box is off and not applied
-    (GTK's case, fixed with `TrackerList::status_for`; the others still read `status()`).
+  - The Trackers status line with text at 150/200 % (Win32). Win32's status line follows the
+    page's box and address since 1.2.115 (`TrackerList::status_for`, as GTK's); the Mac and the
+    Web UI still read `status()`.
   - Win32 dark: the disabled multi-line tracker box keeps `DarkMode_Explorer`'s bright frame
     while the single-line field beside it is dimmed.
   - Mac: the box's bezel is a little darker than a disabled field's border; Create Torrent's
@@ -1250,10 +1250,10 @@ Implemented 2026-10-27_112013_1793096413 (D35); see the changelog. Open:
     off (Win32 and GTK's OK/Apply; the Mac refuses it); more than 200 typed trackers are cut
     to 200 without a word; a non-https address or an unrunnable line is stored while its box
     is off.
-  - Win32: Update Now with an address not yet applied, then Cancel, deletes the cached list of
-    the applied address (refetched at once; lost if that fails). A long fetch error grows the
-    status line over the help pane. Statistics stays on screen when the main window goes to
-    the tray (as Search Results does).
+  - Win32: fixed in 1.2.115: Update Now then Cancel kept the applied address's list deleted
+    (lists of other addresses are now kept, unused, until replaced); a long fetch error is cut
+    at 160 characters on the status line; Statistics and Search Results go to the tray with
+    the main window (not seen live).
   - Mac (not verified): text typed in the tracker box, then its check box switched off while
     the box has the focus, may be shown and never stored.
   - Hosted Web UI: the host's tracker list is readable by every session (the page is not shown,
@@ -1326,7 +1326,6 @@ Found and left:
 - **macOS:** Quit is greyed while the PIN prompt is up (app-modal); Escape first.
 - **All:** Exit while locked with moves under way shows the closing window (D47) with the moves' destinations.
 - **Windows:** the reset question and "No lock PIN is set." have no owner, so they get a taskbar button; a locked start forgets the maximized state, as `--minimized` does; the Logger line after a reset was not read in the hidden run.
-- **Text:** the English wait message says "1 seconds" in its last second.
 - **Windows:** a second forwarded `--reset-lock` while the question is open stacks another
   question and clears `asking_reset` early; only the order of the dialogs changes.
 - **Fixed in 1.2.54:** Set PIN no longer replaces an existing PIN (`ui_lock::submit`, and
@@ -1455,8 +1454,8 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   browser, GTK on the Xubuntu VM (Xvfb, xdotool button 3) and the Mac program on the Mac VM
   (right-click and Control-click, `tools/mac-vm/header-menu.applescript`) all open the menu.
   **Open:** the owner's own right-click on the 1.2.82 build.
-- GTK's header menu lets **Name** be hidden; Win32 greys it and the Mac leaves it out. Make GTK
-  match (no item, or an insensitive one) when the Peers work touches that file.
+- GTK's header menu's **Name** item is ticked and insensitive since 1.2.115 (Win32 greys it, the
+  Mac leaves it out); cross-linted only, not seen under Xvfb.
 - **Peer countries with flags (D82, built in 1.2.83):** flags in the IP cell and Resolve Countries in
   the Peers menu on all four front ends, the API's country fields. Tried with the demo table on Win32
   (100 %, dark), GTK (Xvfb), the Mac VM and the Web UI; one real DB-IP download (732,382 ranges,
@@ -1464,7 +1463,7 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   Preferences label's fit in long languages (`capture.ps1 -Audit`); a real Retina Mac; the Mac
   menu's toggle and VoiceOver's country name by hand; Preferences open while the menu toggles
   (GTK's OK stores the dialog's older value, as for other menu toggles); a status line under the
-  box (`GeoIp` has no `status()` yet); "Resolve Countries" has no status-bar help on Win32; a log
+  box (`GeoIp` has no `status()` yet); a log
   line when the kept copy is loaded at start; memory while on (the table is ~5 MB).
 
 - **GeoIP mirror (D89, 2026-12-02_065958_1796191198):** the first run filled the `geoip`
@@ -1522,7 +1521,7 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   at 60 % of the width, so a label over about 215 px ends in "..." there (pseudo-locale's
   address label does; English fits).
 
-## Discoverability (2026-12-03, 1.2.103-1.2.114)
+## Discoverability (2026-12-03, 1.2.103-1.2.115)
 
 - **Built:** View ▾ at the left of a strip over the Files and Peers tabs: Tree View and Show Piece
   Bars, or Resolve Countries, the same items as the tabs' right-click menus. Win32 in 1.2.103
@@ -1583,9 +1582,13 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   overlap). An Advanced value typed and left unapplied survives visiting another page (was
   lost). Seen on the VM: the Web UI header's native tooltip in Edge; the setup guide fits at
   150 % (822x782, first page).
+- **Built (1.2.115):** a scale change during a drag is handled when the dialog is dropped
+  (reopened or fitted again; before, a dialog dropped on a 150 % monitor kept the oversize
+  layout); unit-tested with posted messages.
 - **Open:**
   - dragging between monitors of different scale, and the drag skip itself, are untested (the
-    VM has one display);
+    VM has one display; the owner's PC has two at 100 %, so a run there needs one display's
+    scale changed);
   - Properties, Add Torrent and Create Torrent do not reopen on a live change: they keep their
     size and are only kept on the screen;
   - only the category tree's tooltip is placed by the pointer's depth; other comctl32 tips keep

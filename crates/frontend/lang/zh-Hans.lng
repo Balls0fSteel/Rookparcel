@@ -1082,6 +1082,7 @@ LockTitle=Rookparcel 已锁定
 LockPrompt=请输入 PIN 码以显示 Rookparcel：
 LockWrong=PIN 码错误。
 LockWait=PIN 码错误次数过多。请在 {secs} 秒后重试。
+LockWaitOne=PIN 码错误次数过多。请在 1 秒后重试。
 PinSetTitle=设置 PIN 码
 PinChangeTitle=更改 PIN 码
 PinRemoveTitle=删除 PIN 码

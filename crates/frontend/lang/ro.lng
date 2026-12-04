@@ -1082,6 +1082,7 @@ LockTitle=Rookparcel este blocat
 LockPrompt=Introduceți PIN-ul pentru a afișa Rookparcel:
 LockWrong=PIN greșit.
 LockWait=Prea multe PIN-uri greșite. Încercați din nou peste {secs} s.
+LockWaitOne=Prea multe PIN-uri greșite. Încercați din nou peste 1 s.
 PinSetTitle=Setare PIN
 PinChangeTitle=Schimbare PIN
 PinRemoveTitle=Eliminare PIN

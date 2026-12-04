@@ -551,6 +551,9 @@ struct App {
     status_texts: Vec<String>,
     /// The network part's tooltip as last set ("Your address as trackers see it", D54).
     net_tip: String,
+    /// Our other windows (Statistics, Search Results) hidden with the main window into the
+    /// tray, with whether each was minimized: shown again with it ([`hide_to_tray`]).
+    tray_hidden: Vec<(HWND, bool)>,
     quitting: bool,
     taskbar_created: u32,
     /// Torrents (by `InfoHashes::key_hex`) to move to the top of the queue once added.
@@ -1636,6 +1639,7 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
             title: profile::name_build(),
             status_texts: Vec::new(),
             net_tip: String::new(),
+            tray_hidden: Vec::new(),
             quitting: false,
             taskbar_created: RegisterWindowMessageW(w!("TaskbarCreated")),
             queue_top: HashSet::new(),
@@ -4226,7 +4230,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             WM_SIZE => {
                 if wparam as u32 == SIZE_MINIMIZED {
                     if with_app(|a| a.prefs.get_bool("ui.minimize_to_tray", false)) == Some(true) {
-                        ShowWindow(hwnd, SW_HIDE);
+                        hide_to_tray(hwnd);
                     }
                 } else {
                     layout(hwnd);
@@ -4376,7 +4380,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             WM_CLOSE => {
                 let to_tray = with_app(|a| !a.quitting && a.prefs.get_bool("ui.close_to_tray", true));
                 if to_tray == Some(true) {
-                    ShowWindow(hwnd, SW_HIDE);
+                    hide_to_tray(hwnd);
                 } else {
                     DestroyWindow(hwnd);
                 }
@@ -4512,7 +4516,21 @@ unsafe fn show_window(hwnd: HWND) {
         } else {
             ShowWindow(hwnd, SW_SHOW);
         }
+        let others = with_app(|a| std::mem::take(&mut a.tray_hidden)).unwrap_or_default();
+        crate::lock::restore_windows(&others);
         SetForegroundWindow(hwnd);
+    }
+}
+
+/// The main window goes to the tray, and our other windows shown beside it (Statistics,
+/// Search Results: a hidden window's own windows stay on the screen) go too, to come back with
+/// it ([`show_window`]). Minimized to the tray, those it owns are already hidden by Windows,
+/// which shows them again when it is restored.
+unsafe fn hide_to_tray(hwnd: HWND) {
+    unsafe {
+        let others = crate::lock::hide_windows(&[hwnd]);
+        ShowWindow(hwnd, SW_HIDE);
+        with_app(|a| a.tray_hidden.extend(others));
     }
 }
 
@@ -4522,7 +4540,7 @@ unsafe fn toggle_window(hwnd: HWND) {
             // hidden by the lock (or a prompt to bring forward)
             show_window(hwnd);
         } else if IsWindowVisible(hwnd) != 0 && IsIconic(hwnd) == 0 {
-            ShowWindow(hwnd, SW_HIDE);
+            hide_to_tray(hwnd);
         } else {
             show_window(hwnd);
         }
@@ -6262,14 +6280,14 @@ unsafe fn show_preferences_at(hwnd: HWND, page: usize) {
             .unwrap_or_default()
         }),
         // Update Now fetches with the page's fields as they stand; the timer takes the answer
-        tracker_list: Box::new(|fields: Option<&tracker_list::Config>| {
+        tracker_list: Box::new(|c: &tracker_list::Config, update: bool| {
             with_app(|a| {
                 let Some(t) = a.trackers.as_mut() else { return String::new() };
-                if let Some(c) = fields {
+                if update {
                     t.configure(c.clone());
                     t.refresh_now();
                 }
-                t.status()
+                t.status_for(c.from_url, &c.url)
             })
             .unwrap_or_default()
         }),

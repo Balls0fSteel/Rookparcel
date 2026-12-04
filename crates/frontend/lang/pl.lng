@@ -1082,6 +1082,7 @@ LockTitle=Rookparcel jest zablokowany
 LockPrompt=Wprowadź kod PIN, aby wyświetlić Rookparcel:
 LockWrong=Nieprawidłowy kod PIN.
 LockWait=Zbyt wiele nieprawidłowych kodów PIN. Spróbuj ponownie za {secs} s.
+LockWaitOne=Zbyt wiele nieprawidłowych kodów PIN. Spróbuj ponownie za 1 s.
 PinSetTitle=Ustaw kod PIN
 PinChangeTitle=Zmień kod PIN
 PinRemoveTitle=Usuń kod PIN

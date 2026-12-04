@@ -1712,6 +1712,8 @@ strings! {
     LockWrong = "Wrong PIN.";
     /// Under the PIN box after five wrong PINs; {secs} is a number.
     LockWait = "Too many wrong PINs. Try again in {secs} seconds.";
+    /// The same in its last second.
+    LockWaitOne = "Too many wrong PINs. Try again in 1 second.";
     /// Window titles; without the & they are the Lock PIN submenu's items.
     PinSetTitle = "Set PIN";
     PinChangeTitle = "Change PIN";

@@ -972,10 +972,10 @@ pub type Integrate<'a> = Box<dyn FnMut(Option<(&Integration, &Integration)>) -> 
 /// stores the setup and restarts the server; either way what the page shows afterwards.
 pub type WebUiHook<'a> = Box<dyn FnMut(Option<&Edit>) -> WebView + 'a>;
 
-/// The Trackers page's list from the web (D66): `None` reads its status line
-/// (`TrackerList::status`), `Some(fields)` takes the page's tracker fields and fetches the list
-/// now ("Update Now"); either way the status line afterwards.
-pub type TrackerListHook<'a> = Box<dyn FnMut(Option<&tracker_list::Config>) -> String + 'a>;
+/// The Trackers page's list from the web (D66), given the page's tracker fields as they stand:
+/// with `update` ("Update Now") it takes them and fetches the list now; either way the status
+/// line for the page's box and address (`TrackerList::status_for`), applied or not.
+pub type TrackerListHook<'a> = Box<dyn FnMut(&tracker_list::Config, bool) -> String + 'a>;
 
 /// The BitTorrent page's block list from the web (D75): the status line for the page's
 /// "Get the block list from this address" box and address as they stand
@@ -1077,6 +1077,8 @@ struct State<'a> {
     points: Option<u16>,
     /// The user is dragging the dialog.
     moving: bool,
+    /// The scale changed while the user dragged the dialog: fitted again when it is dropped.
+    rescaled_moving: bool,
     /// The dialog closed to open again at another font size ([`reopen_wanted`]), taking over
     /// what was edited.
     carry: Option<Carry>,
@@ -1144,6 +1146,7 @@ impl<'a> State<'a> {
             f1_at: None,
             points: None,
             moving: false,
+            rescaled_moving: false,
             carry: None,
             adv_shown: None,
         }
@@ -1170,6 +1173,7 @@ impl<'a> State<'a> {
         self.f1_for = std::ptr::null_mut();
         self.f1_at = None;
         self.moving = false;
+        self.rescaled_moving = false;
     }
 }
 
@@ -1821,6 +1825,9 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             // one.) The result is the default handling's.
             windows_sys::Win32::UI::WindowsAndMessaging::WM_DPICHANGED => {
                 tree_images(dlg, st);
+                if st.moving {
+                    st.rescaled_moving = true;
+                }
                 windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW(dlg, WM_APP_ON_SCREEN, 0, 0);
                 0
             }
@@ -1842,8 +1849,13 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 st.moving = true;
                 0
             }
+            // dropped after its scale changed on the way (onto a monitor of another scale):
+            // what was held back while it moved happens now
             windows_sys::Win32::UI::WindowsAndMessaging::WM_EXITSIZEMOVE => {
                 st.moving = false;
+                if std::mem::take(&mut st.rescaled_moving) {
+                    windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW(dlg, WM_APP_ON_SCREEN, 0, 0);
+                }
                 0
             }
             WM_TIMER if wp == HELP_TIMER => {
@@ -2814,7 +2826,13 @@ unsafe fn command(dlg: HWND, st: &mut State<'_>, id: u16, code: u32) -> bool {
                 update_cache_controls(dlg)
             }
             ID_CHECK_RATE_LIMIT if code == BN_CLICKED => update_check_rate_controls(dlg),
-            ID_TRK_APPEND | ID_TRK_FROM_URL if code == BN_CLICKED => update_tracker_controls(dlg),
+            ID_TRK_APPEND if code == BN_CLICKED => update_tracker_controls(dlg),
+            // the status line speaks of the box and address the page shows
+            ID_TRK_FROM_URL if code == BN_CLICKED => {
+                update_tracker_controls(dlg);
+                update_tracker_status(dlg, st);
+            }
+            ID_TRK_URL if code == EN_CHANGE => update_tracker_status(dlg, st),
             ID_TRK_UPDATE if code == BN_CLICKED => update_tracker_list(dlg, st),
             ID_RUN_ADDED_ON | ID_RUN_FINISHED_ON if code == BN_CLICKED => update_run_controls(dlg, st),
             // the box has already changed: on asks nothing, off asks for the PIN if there is one
@@ -3161,10 +3179,14 @@ unsafe fn tracker_controls(dlg: HWND) -> tracker_list::Config {
     }
 }
 
-/// The status line of the list from the web, as the owner has it now.
+/// The status line of the list from the web, for the page's box and address as they stand (an
+/// address switched off on the page, not yet applied, has no line).
 unsafe fn update_tracker_status(dlg: HWND, st: &mut State<'_>) {
-    let text = (st.hooks.tracker_list)(None);
-    unsafe { show_tracker_status(dlg, st, text) };
+    unsafe {
+        let fields = tracker_controls(dlg);
+        let text = (st.hooks.tracker_list)(&fields, false);
+        show_tracker_status(dlg, st, text);
+    }
 }
 
 /// "Update Now": the list is fetched from the address in the field now, with the page's tracker
@@ -3173,7 +3195,7 @@ unsafe fn update_tracker_status(dlg: HWND, st: &mut State<'_>) {
 unsafe fn update_tracker_list(dlg: HWND, st: &mut State<'_>) {
     unsafe {
         let fields = tracker_controls(dlg);
-        let text = (st.hooks.tracker_list)(Some(&fields));
+        let text = (st.hooks.tracker_list)(&fields, true);
         show_tracker_status(dlg, st, text);
     }
 }
@@ -3394,8 +3416,8 @@ mod tests {
                     if p.ends_with("missing.dat") { Err("not found".into()) } else { Ok(42) }
                 }),
                 // the fake list: Update Now starts a fetch of the address it was given
-                tracker_list: Box::new(move |fields| {
-                    if let Some(c) = fields {
+                tracker_list: Box::new(move |c, update| {
+                    if update {
                         updates.borrow_mut().push(c.clone());
                         *status.borrow_mut() = format!("Fetching {}", c.url);
                     }
@@ -3852,6 +3874,42 @@ mod tests {
         assert!(before.len() > 100);
         unsafe { refit(f.dlg, &f.st) };
         assert_eq!(rects(), before);
+    }
+
+    /// A scale change while the dialog is dragged (onto a monitor of another scale) is fitted
+    /// again when the dialog is dropped; a drag without one leaves nothing to do.
+    #[test]
+    fn a_drop_after_a_rescale_fits_the_dialog_again() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            GetWindowRect, MSG, PM_REMOVE, PeekMessageW, WM_DPICHANGED, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE,
+        };
+        let f = Fixture::new(defaults());
+        let posted = || unsafe {
+            let mut m: MSG = std::mem::zeroed();
+            let mut n = 0;
+            while PeekMessageW(&mut m, f.dlg, WM_APP_ON_SCREEN, WM_APP_ON_SCREEN, PM_REMOVE) != 0 {
+                n += 1;
+            }
+            n
+        };
+        posted();
+        unsafe {
+            send(f.dlg, WM_ENTERSIZEMOVE, 0, 0);
+            send(f.dlg, WM_EXITSIZEMOVE, 0, 0);
+        }
+        assert_eq!(posted(), 0);
+        unsafe {
+            send(f.dlg, WM_ENTERSIZEMOVE, 0, 0);
+            // the same DPI and rectangle: Windows' own handling changes nothing
+            let dpi = GetDpiForWindow(f.dlg) as usize;
+            let mut r: RECT = std::mem::zeroed();
+            GetWindowRect(f.dlg, &mut r);
+            send(f.dlg, WM_DPICHANGED, dpi | (dpi << 16), &r as *const RECT as isize);
+            assert_eq!(posted(), 1);
+            send(f.dlg, WM_EXITSIZEMOVE, 0, 0);
+        }
+        assert_eq!(posted(), 1);
+        assert!(!f.st.moving && !f.st.rescaled_moving);
     }
 
     /// A value typed for an Advanced row and not yet Set stays when another page is visited

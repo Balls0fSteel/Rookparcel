@@ -1082,6 +1082,7 @@ LockTitle=Rookparcel er låst
 LockPrompt=Indtast pinkoden for at vise Rookparcel:
 LockWrong=Forkert pinkode.
 LockWait=For mange forkerte pinkoder. Prøv igen om {secs} sekunder.
+LockWaitOne=For mange forkerte pinkoder. Prøv igen om 1 sekund.
 PinSetTitle=Angiv pinkode
 PinChangeTitle=Skift pinkode
 PinRemoveTitle=Fjern pinkode

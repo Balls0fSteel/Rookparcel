@@ -1082,6 +1082,7 @@ LockTitle=Rookparcel is vergrendeld
 LockPrompt=Voer de pincode in om Rookparcel te tonen:
 LockWrong=Onjuiste pincode.
 LockWait=Te veel onjuiste pincodes. Probeer het over {secs} seconden opnieuw.
+LockWaitOne=Te veel onjuiste pincodes. Probeer het over 1 seconde opnieuw.
 PinSetTitle=Pincode instellen
 PinChangeTitle=Pincode wijzigen
 PinRemoveTitle=Pincode verwijderen

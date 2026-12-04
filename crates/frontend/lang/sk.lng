@@ -1082,6 +1082,7 @@ LockTitle=Rookparcel je zamknutý
 LockPrompt=Ak chcete zobraziť Rookparcel, zadajte PIN:
 LockWrong=Nesprávny PIN.
 LockWait=Príliš veľa nesprávnych PIN. Skúste to znova o {secs} s.
+LockWaitOne=Príliš veľa nesprávnych PIN. Skúste to znova o 1 s.
 PinSetTitle=Nastaviť PIN
 PinChangeTitle=Zmeniť PIN
 PinRemoveTitle=Odstrániť PIN

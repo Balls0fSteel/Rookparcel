@@ -1082,6 +1082,7 @@ LockTitle=Rookparcel on lukittu
 LockPrompt=Anna PIN-koodi näyttääksesi Rookparcelin:
 LockWrong=Väärä PIN-koodi.
 LockWait=Liian monta väärää PIN-koodia. Yritä uudelleen {secs} sekunnin kuluttua.
+LockWaitOne=Liian monta väärää PIN-koodia. Yritä uudelleen 1 sekunnin kuluttua.
 PinSetTitle=Aseta PIN-koodi
 PinChangeTitle=Vaihda PIN-koodi
 PinRemoveTitle=Poista PIN-koodi

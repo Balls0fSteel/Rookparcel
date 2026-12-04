@@ -1082,6 +1082,7 @@ LockTitle=Rookparcel er låst
 LockPrompt=Skriv inn PIN-koden for å vise Rookparcel:
 LockWrong=Feil PIN-kode.
 LockWait=For mange feil PIN-koder. Prøv igjen om {secs} sekunder.
+LockWaitOne=For mange feil PIN-koder. Prøv igjen om 1 sekund.
 PinSetTitle=Angi PIN-kode
 PinChangeTitle=Endre PIN-kode
 PinRemoveTitle=Fjern PIN-kode
