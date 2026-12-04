@@ -710,3 +710,38 @@ and v1.2.46 have no section here (the 2026-11-05 bug hunt and the 1.2.44 bug rev
   the session bus, every action now passes a lock gate).
 - **The search helper's surrogates:** a high surrogate followed by an escape that is not a low
   one drops the second escape (older than v1.2.46; one character lost).
+
+## Release 1.2.127 (since v1.2.102)
+
+Date: 2026-12-04_162232_1796397752. Scope: `git diff v1.2.102..main -- crates fuzz .github`
+(1.2.103-1.2.126): the IP filter list's conditional fetch, the exclude patterns kept for
+magnets, the search thread pool, nox's `adding` reservations and prefs, the Web UI's new menus,
+the tracker list's kept copy, the v2 path budget, the DHT `v` bytes, uTP keep ping low, the
+Win32 rescale and reopen code (posted messages, window properties, tooltips, the tray and lock),
+Cocoa and GTK tag delete, the fuzz workflow. One read-only reviewer; each finding checked
+against the code here. Nothing critical, high or medium.
+
+- **Low, fixed in 1.2.127:** the v2 path budget charged a new directory's path once, but the
+  file storage keeps it twice (its list and its index's key) plus about 100 bytes of overhead,
+  so a hostile swarm's 30 MiB metadata could still hold about 1 GB for the torrent's life. Each
+  new path is now charged `2 * len + 64` (`stored_path_cost`).
+- **Low, fixed in 1.2.127:** `help::cursor_depth` sliced the cursor's mask with the colour
+  image's size; a cursor made of a mask smaller than its colour image (another program's) would
+  panic in a window procedure and abort. Rows are now read with `get` and the mask's own size.
+- **Low, open** (soundness, [BACKLOG](BACKLOG.md#win32-layout-and-dialogs)): Add Torrent's
+  `rescaled` and `resizable` hold a `&mut State` from `DWLP_USER` across `SetWindowPos`, which
+  re-enters the dialog procedure and derives a second one. No miscompile seen.
+- **Judged fine:** validators of the conditional fetch (control characters dropped, 1 KiB cap,
+  sent only for the kept copy's own address, an unrequested 304 is an error); exclude patterns
+  from local prefs only, capped, not saved when hosted; the search pool (32 threads, dropped
+  jobs discarded, panics caught, no lock across a fetch); nox's `adding` reservations (expire
+  after 60 s, released on failure, authenticated callers); `tidy_trackers` on both sides; no
+  `innerHTML` in `app.js`, tag delete asks first; the tracker list's old copy handed to the
+  engine only for its own address; DHT `v` from fixed bytes; keep ping low counting hosts by
+  IPv4 address or IPv6 /64 (a /48 holder can still be three hosts); the Win32 posted messages
+  carry no data, window properties hold integers and go at `WM_NCDESTROY`, `REOPEN` is distinct
+  from 0 and -1, the tray restore checks the lock.
+- **Not checked:** most of `preferences.rs`, `dialogs.rs` and `app.rs` outside the rescale
+  code, `setup_guide.rs`, `create.rs`, GTK `detail.rs`/`list.rs`, most Cocoa changes; the new
+  fuzz targets' assertions. `fuzz.yml` has no `permissions:` block (unchanged here). Nothing was
+  run.

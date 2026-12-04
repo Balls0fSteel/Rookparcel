@@ -95,6 +95,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.2.127" date="2026-12-04" type="stable">
+      <description>
+        <p>A View button over the Files and Peers tabs, the torrent list's columns in a menu, buttons to add and delete tags; Windows dialogs fit a 1080p screen at 150 % and follow a monitor with another scale; fixes for the Trackers page, the IP filter list and the update question.</p>
+      </description>
+    </release>
     <release version="1.2.102" date="2026-12-03" type="stable">
       <description>
         <p>Icon packs for the toolbar, the torrent states and the lists; new toolbar icons; the Files tab's columns can be moved by drag; uTP peers are marked in the Peers tab; the DHT finds a usable port when it is switched on later.</p>

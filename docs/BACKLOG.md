@@ -84,6 +84,8 @@ belong in [PORTING.md](PORTING.md); document deliberate setting-default changes.
 
 ## Security and TLS
 
+- `fuzz.yml` has no `permissions:` block and runs with the default token; add
+  `permissions: contents: read` (1.2.127 review).
 - Open from the 1.1.32 review (2026-11-02_220138_1793653298; details and proposals in
   [SECURITY-REVIEW.md](SECURITY-REVIEW.md#open-2)): the self-update's checksum and setup share
   one origin (sign `SHA256SUMS` or the setup); `ROOKPARCEL_UPDATE_URL` / `_FILES` still work in
@@ -193,6 +195,11 @@ globe and pylon, dedicated 48/64 px drawings, a Web UI globe matching the networ
 
 ## Win32 layout and dialogs
 
+- Soundness (1.2.127 review, Low): Add Torrent's `rescaled` and `resizable` keep a
+  `&mut State` from `DWLP_USER` across `SetWindowPos`, `fit_texts` and `layout`, which re-enter
+  `proc_` and derive a second `&mut` (`WM_GETMINMAXINFO`, `WM_SIZE`). Hold a raw pointer and
+  re-borrow after each call, or move `min`, `rescaling` and `rects` into `Cell`s; check the other
+  dialogs for the same pattern.
 - The system-message-font change needs visual checks on Properties, RSS,
   Remote, Auto Shutdown, notices and the remaining Preferences pages, especially
   long translations. Older changelog pixel sizes used Tahoma and are historical.
