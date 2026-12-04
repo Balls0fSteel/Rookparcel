@@ -1810,3 +1810,7 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   `udp_refused_on_the_kept_port_moves_both_to_a_new_one`). Fixed in 1.2.118: a kept listener
   that only gains its UDP socket and is refused it moves every socket to a new port too (port 0
   only; a configured port still reports `ListenFailed`).
+  The test itself flaked on 2026-12-04 (CI run 47410634844, `190ba8fa`, 1.2.134; passed on a
+  re-run): in all ten tries it could not bind UDP on the session's TCP port ("the test takes UDP
+  on the session's port", `listen.rs` 1009), presumably reserved blocks again. If it recurs,
+  draw the session's port from a UDP bind first.
