@@ -125,3 +125,68 @@ fn resume_data_with_a_had_piece_partial_too_counts_it_once() {
     assert_eq!(t.unfinished, [(2, Bitfield::from_bytes(&[0b1000_0000], 2).unwrap())]);
     assert_eq!(t.total_done(), PIECE as u64 + BLOCK_SIZE as u64);
 }
+
+/// A piece that fails its hash after a restart is not blamed on its peers when some of its
+/// blocks came from the resume data: the write hold reports held blocks as written, so after a
+/// crash those may never have reached the file. Downloaded whole, the peer is blamed.
+fn hashfails_after_a_failed_piece(restored: bool) -> u8 {
+    let (torrent, _) = make_torrent(&[("a.bin", 3 * PIECE as usize)], PIECE);
+    let dir = temp_dir("restored-blame");
+    let settings = Settings {
+        listen_interfaces: "127.0.0.1:0".into(),
+        enable_dht: false,
+        enable_lsd: false,
+        enable_upnp: false,
+        enable_natpmp: false,
+        ..Settings::default()
+    };
+    let (done_tx, done_rx) = mpsc::channel();
+    let save_path = dir.to_string_lossy().into_owned();
+    let session = Session::spawn(settings, Box::new(|| {}), move |rx, shared, settings| {
+        let poll = Poll::new().unwrap();
+        let waker = Arc::new(Waker::new(poll.registry(), WAKER_TOKEN).unwrap());
+        let mut e = Engine::new(poll, waker, rx, shared, settings);
+        let mut p = crate::params::AddTorrentParams::new(
+            crate::params::TorrentSource::TorrentFile(torrent),
+            save_path,
+        );
+        p.flags = crate::params::TorrentFlags::empty();
+        e.add_torrent(p);
+        let id = e
+            .out
+            .iter()
+            .find_map(|a| match a {
+                Alert::TorrentAdded { id, .. } => Some(*id),
+                _ => None,
+            })
+            .expect("added");
+        let storage = e.torrent(id).and_then(|t| t.storage.as_ref()).map(|s| s.id).unwrap();
+        e.on_disk(Completion::Checked { storage, result: check_ok(Bitfield::new(3, false)) });
+        let peer = SocketAddr::from(([127, 0, 0, 2], 6881));
+        let t = e.torrent(id).unwrap();
+        t.peer_list.add(peer, PeerSource::TRACKER, ExternalIp::default(), usize::MAX);
+        let picker = t.picker.as_mut().unwrap();
+        if restored {
+            assert!(picker.restore_partial(1, &Bitfield::from_bytes(&[0b1000_0000], 2).unwrap()).is_some());
+        } else {
+            assert!(picker.mark_as_writing(1, 0, peer));
+        }
+        assert!(picker.mark_as_writing(1, 1, peer));
+        for offset in [0, BLOCK_SIZE].into_iter().skip(usize::from(restored)) {
+            e.on_disk(Completion::Write { storage, piece: 1, offset, error: None });
+        }
+        e.on_disk(Completion::Hashed { storage, piece: 1, verdict: HashVerdict::Failed });
+        let t = e.torrent(id).unwrap();
+        done_tx.send(t.peer_list.get(&peer).map_or(u8::MAX, |p| p.trust.hashfails)).unwrap();
+    });
+    let hashfails = done_rx.recv_timeout(Duration::from_secs(30));
+    drop(session);
+    let _ = std::fs::remove_dir_all(dir);
+    hashfails.expect("the engine thread ran (a panic there is printed above)")
+}
+
+#[test]
+fn a_failed_piece_with_restored_blocks_blames_no_peer() {
+    assert_eq!(hashfails_after_a_failed_piece(true), 0);
+    assert_eq!(hashfails_after_a_failed_piece(false), 1);
+}

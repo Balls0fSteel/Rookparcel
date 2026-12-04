@@ -130,7 +130,7 @@ Settings in 1.1.36 (remote protocol 13): `check_gently`, `check_rate_limit` / `c
 
 ## The write hold
 
-Issue #12 asked for a write cache. Until 1.2.131 every 16 KiB block was written as it came, through the system's cache. Since 1.2.131 (D3's write-back cache, `disk/write_hold.rs`) a piece's blocks wait in memory, hashed as they come in order, and the complete piece is written before its verdict, one call per run of adjacent blocks, still through the system's cache. `use_write_cache` (on) and `write_cache_size` (-1: 4096 blocks, 64 MiB, for all disk threads; 0 off) are in the Advanced table. Over the budget, the thread that took a block writes its pieces holding the most until it is under 7/8; blocks of a piece nothing has joined for two minutes are written; reads, checks, moves, renames, priority changes, stops and shutdown write a storage's held blocks first, and a delete drops them. A write error frees the whole piece in the picker (1.2.132). A crash loses what was held (up to 64 MiB): resume data counts held blocks as finished, so after a crash they fail their hash and are downloaded again.
+Issue #12 asked for a write cache. Until 1.2.131 every 16 KiB block was written as it came, through the system's cache. Since 1.2.131 (D3's write-back cache, `disk/write_hold.rs`) a piece's blocks wait in memory, hashed as they come in order, and the complete piece is written before its verdict, one call per run of adjacent blocks, still through the system's cache. `use_write_cache` (on) and `write_cache_size` (-1: 4096 blocks, 64 MiB, for all disk threads; 0 off) are in the Advanced table. Over the budget, the thread that took a block writes its pieces holding the most until it is under 7/8; blocks of a piece nothing has joined for two minutes are written; reads, checks, moves, renames, priority changes, stops and shutdown write a storage's held blocks first, and a delete drops them. A write error frees the whole piece in the picker (1.2.132). A killed or crashed process loses what was held (up to 64 MiB; before 1.2.131 the system's cache kept such writes): resume data counts held blocks as finished, so after a crash those pieces fail their hash and are downloaded again, and since 1.2.133 a failed piece with blocks from the resume data blames none of its peers (smart ban still compares their blocks once it passes).
 
 ### Measurements, 2026-12-04
 
@@ -147,7 +147,7 @@ Writing patterns, `write-disk`, 4 GiB, 1 MiB pieces, 32 in flight, full speed (t
 | Unbuffered (`FILE_FLAG_NO_BUFFERING`) | 53-55 s | 4,070-4,093 | 62 MB/s |
 | Blocks into a file allocated in full first (`set_len`, not sparse) | 75 s | 1 | 149 MB/s |
 
-The allocated file's time includes NTFS filling it with zeros before the first write, so it is not the cost of writing alone; Rookparcel does not allocate (sparse files, BACKLOG "Disk and storage").
+The allocated file's time includes NTFS filling the file with zeros up to each write's offset (its valid data length), so it is not the cost of writing alone; Rookparcel does not allocate (sparse files, BACKLOG "Disk and storage").
 
 A slow line, `write-disk --rate 5`, 1 GiB at 5 MB/s, 4 MiB pieces, 8 in flight (three rounds each): blocks made 1,474-1,506 fragments and read back at 62-63 MB/s; whole pieces 384-410 fragments and 117-120 MB/s. With another program reading the same disk (`--load 1`), blocks and whole pieces were within each other's range (1,004-2,587 fragments, 112-138 MB/s).
 

@@ -202,6 +202,12 @@ impl Engine {
         t.failed_bytes += failed;
         // did we receive this piece from a single peer? Then we know it sent bad data.
         let payload = t.picker.as_ref().map_or(downloaders.len(), |p| p.payload_blocks(piece));
+        // Diverges from libtorrent: blocks restored from resume data (no downloader) may never
+        // have reached the file, since the write hold reports held blocks as written and a
+        // crash loses them; then the peers that sent the rest are not to blame. Their blocks
+        // are still recorded below, so smart ban finds a peer whose block differs once the
+        // piece passes.
+        let restored = downloaders.iter().take(payload).any(Option::is_none);
         let known_bad_peer = lone_downloader(&downloaders, payload, peers.len());
         if let Some(storage) = t.storage.clone() {
             let size = t.piece_size_for_req(piece);
@@ -212,6 +218,9 @@ impl Engine {
             }
         }
         self.wasted += failed;
+        if restored {
+            return;
+        }
         let mut banned = Vec::new();
         for addr in peers {
             let Some(t) = self.torrent(id) else { return };
