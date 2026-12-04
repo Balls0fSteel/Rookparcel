@@ -73,7 +73,7 @@ Um sicherzugehen, dass eine Datei die veröffentlichte ist, vergleichen Sie ihre
 
 ## Kann ich Rookparcel auf privaten Trackern verwenden?
 
-Noch nicht. Private Tracker akzeptieren nur Clients, die sie auf eine Whitelist gesetzt haben, und die Client-Kennung von Rookparcel (seine Peer-ID beginnt mit `-RP1016-`, gefolgt von Zufallszeichen; es sendet `Rookparcel/<version>` an Tracker und `Rookparcel <version>` an Peers) steht noch nirgends auf einer Whitelist. Die vier Ziffern der Peer-ID sind nicht die Version: Sie steigen nur, wenn sich das Verhalten der Engine im Netz ändert. Rookparcel gibt sich immer ehrlich als Rookparcel zu erkennen; die Verwendung auf einem privaten Tracker könnte Ihr Konto in Schwierigkeiten bringen. Prüfen Sie zuerst die Liste der erlaubten Clients Ihres Trackers.
+Noch nicht. Private Tracker akzeptieren nur Clients, die sie auf eine Whitelist gesetzt haben, und die Client-Kennung von Rookparcel (seine Peer-ID beginnt mit `-RP1016-` (vor 1.2.132 `-RP1015-`), gefolgt von Zufallszeichen; es sendet `Rookparcel/<version>` an Tracker und `Rookparcel <version>` an Peers) steht noch nirgends auf einer Whitelist. Die vier Ziffern der Peer-ID sind nicht die Version: Sie steigen nur, wenn sich das Verhalten der Engine im Netz ändert. Rookparcel gibt sich immer ehrlich als Rookparcel zu erkennen; die Verwendung auf einem privaten Tracker könnte Ihr Konto in Schwierigkeiten bringen. Prüfen Sie zuerst die Liste der erlaubten Clients Ihres Trackers.
 
 Als privat markierte Torrents verwenden nie das DHT, die lokale Peer-Erkennung (Local Peer Discovery) oder den Peer-Austausch (Peer Exchange), was die Einstellungen auch sagen.
 

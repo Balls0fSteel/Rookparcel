@@ -118,7 +118,7 @@ A **Lemezolvasási gyorsítótár** alatt:
 | **Automatikus gyorsítótárméret felülbírálása (MB):** | A mellette megadott méretet használja az automatikus 32 MB helyett. Nagyobb gyorsítótár segíthet a forgalmas megosztásnál, a memória terhére. | Ki |
 | **Ennél régebben nem használt blokkok eltávolítása (másodperc):** | Eldobja azokat a gyorsítótárazott blokkokat, amelyeket ennyi ideje egy peer sem kért. Kikapcsolva, addig maradnak, amíg újabb blokkok ki nem szorítják őket. | Be, 300 |
 
-**Írási gyorsítótár.** A letöltéseknek saját írási gyorsítótáruk van: egy rész blokkjai a memóriában maradnak, amíg a rész teljes nem lesz, aztán együtt íródnak ki. Így egy lassan letöltött fájl nem szóródik szét a merevlemezen, és később gyorsabban olvasható vissza: egy USB-s merevlemezen 5 MB/s-nál a fájl nagyjából harmadával kevesebb darabból állt, és kb. 10%-kal gyorsabban olvasható vissza. Teljes sebességnél nincs mérhető különbség, SSD-n pedig nem hoz semmit, csak a memóriát foglalja. A Rookparcel mindenképp a rendszer gyorsítótárán keresztül ír.
+**Írási gyorsítótár** (1.2.131-től). A letöltéseknek saját írási gyorsítótáruk van: egy rész blokkjai a memóriában maradnak, amíg a rész teljes nem lesz, aztán együtt íródnak ki. Így egy lassan letöltött fájl nem szóródik szét a merevlemezen, és később gyorsabban olvasható vissza: egy USB-s merevlemezen 5 MB/s-nál a fájl nagyjából harmadával kevesebb darabból állt, és kb. 10%-kal gyorsabban olvasható vissza. Teljes sebességnél nincs mérhető különbség, SSD-n pedig nem hoz semmit, csak a memóriát foglalja. A Rookparcel mindenképp a rendszer gyorsítótárán keresztül ír.
 
 A Lemezgyorsítótár lapon nincs jelölőnégyzete; a **Haladó** táblázat két sora állítja (írja a **Szűrő:** mezőbe: `write_cache`):
 
