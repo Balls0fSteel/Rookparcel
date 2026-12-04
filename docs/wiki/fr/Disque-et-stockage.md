@@ -120,7 +120,7 @@ Sous **Cache de lecture du disque** :
 
 **Cache d'écriture** (depuis 1.2.131). Les téléchargements ont leur propre cache d'écriture : les blocs d'une pièce restent en mémoire jusqu'à ce que la pièce soit complète, puis sont écrits ensemble. Ainsi, un fichier téléchargé lentement n'est pas éparpillé sur le disque dur et se relit plus vite ensuite : sur un disque dur USB à 5 Mo/s, le fichier avait environ un tiers de fragments en moins et se relisait environ 10 % plus vite. À pleine vitesse, la différence n'est pas mesurable, et sur un SSD il n'apporte rien mais ne coûte que la mémoire. Rookparcel écrit de toute façon à travers le cache du système.
 
-Il n'a pas de case sur la page Cache disque ; deux lignes du tableau **Avancé** le règlent (tapez `write_cache` dans **Filtre :**) :
+Depuis la 1.2.136, la page Cache disque a une case pour lui, **Activer la mise en cache des écritures disque** (la même chose que `use_write_cache` ci-dessous). Sa taille ne se règle que dans le tableau **Avancé** (tapez `write_cache` dans **Filtre :**) :
 
 | Réglage | Signification | Par défaut |
 |---|---|---|

@@ -798,6 +798,7 @@ const LABELS: &[(&str, S)] = &[
     ("aio_threads", S::PrefAioThreads),
     ("hashing_threads", S::PrefHashThreads),
     ("use_read_cache", S::PrefReadCacheEnable),
+    ("use_write_cache", S::PrefWriteCacheEnable),
     ("check_gently", S::PrefCheckGently),
     ("check_rate_limit", S::PrefCheckRateLimit),
     ("active_checking", S::PrefActiveChecking),
@@ -1354,6 +1355,7 @@ fn pages(settings_dir: &Path, hosted: bool, run_open: bool) -> Vec<Json> {
                         ]),
                     ],
                 ),
+                group(Some(tr!(PrefWriteCache)), vec![f("use_write_cache")]),
                 group(
                     Some(tr!(PrefDiskQueue)),
                     vec![

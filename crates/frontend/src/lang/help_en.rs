@@ -281,7 +281,9 @@ helps! {
 
     // ---- Preferences > Disk Cache
     /// engine: crates/core/src/disk/mod.rs (set_read_cache), crates/core/src/settings.rs (use_read_cache, read_cache_line_size)
-    PrefReadCacheEnable = "Keeps recently read pieces in memory, reading a block peers ask for together with its neighbours, which saves disk seeks when seeding. Downloads have their own write cache (Advanced: use_write_cache).";
+    PrefReadCacheEnable = "Keeps recently read pieces in memory, reading a block peers ask for together with its neighbours, which saves disk seeks when seeding. Downloads have their own write cache, below.";
+    /// engine: crates/core/src/disk/write_hold.rs, crates/core/src/disk/mod.rs (DiskIo::set_write_cache), settings.use_write_cache
+    PrefWriteCacheEnable = "Keeps a downloading piece's blocks in memory until the piece is complete, then writes it in one go, so a slowly downloaded file is not scattered over a hard disk. Blocks of a piece nothing has joined for two minutes are written anyway. Its size is write_cache_size on the Advanced page (64 MB by default). Default on.";
     /// engine: crates/frontend/src/settings.rs (set_cache_size, AUTO_CACHE_MB 32), crates/core/src/disk/mod.rs (shared by the disk threads)
     PrefCacheOverride = "Uses the size beside instead of the automatic 32 MB for the read cache, shared by the disk threads. A bigger cache can help busy seeding, at the cost of memory.";
     /// engine: crates/frontend/src/settings.rs (set_cache_expiry: off is 0), crates/core/src/settings.rs (cache_expiry)

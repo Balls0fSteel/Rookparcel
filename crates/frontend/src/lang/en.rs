@@ -984,6 +984,8 @@ strings! {
     /// have a number field beside them.
     PrefReadCache = "Disk Read Cache";
     PrefReadCacheEnable = "Enable caching of disk reads";
+    PrefWriteCache = "Disk Write Cache";
+    PrefWriteCacheEnable = "Enable caching of disk writes";
     PrefCacheOverride = "Override the automatic cache size (MB):";
     PrefCacheExpire = "Remove blocks unused for more than (seconds):";
     /// {mb} is the automatic cache size in MB. read_cache_line_size is a setting's name: keep it.

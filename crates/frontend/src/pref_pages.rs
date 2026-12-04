@@ -1339,6 +1339,14 @@ pub fn pages(features: Features) -> Vec<Page> {
                 .help(H::PrefCacheExpire)
                 .beside()
                 .needs(&["use_read_cache", "cache.expire"])),
+                // the write hold (D3); its size stays in the Advanced table (write_cache_size)
+                Group(S::PrefWriteCache),
+                F(checkbox(
+                    "use_write_cache",
+                    S::PrefWriteCacheEnable,
+                    |o| o.settings.use_write_cache,
+                    |o, v| o.settings.use_write_cache = v,
+                )),
                 Group(S::PrefDiskQueue),
                 F(number(
                     "max_queued_disk_bytes",
@@ -1704,6 +1712,7 @@ mod tests {
             general.iter().any(|i| matches!(i, Item::Note(t) if t() == lang::text(S::PrefDesktopPackaged)))
         );
         assert_eq!(page_of(&without, "cache.mb").map(|p| p.key), Some("disk_cache"));
+        assert_eq!(page_of(&without, "use_write_cache").map(|p| p.key), Some("disk_cache"));
         assert_eq!(without.iter().find(|p| p.key == "disk_cache").unwrap().parent, Some("advanced"));
         let order: Vec<&str> = without.iter().map(|p| p.key).collect();
         assert_eq!(

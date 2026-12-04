@@ -260,6 +260,7 @@ const ID_CACHE_OVERRIDE: u16 = id(11, 6);
 const ID_CACHE_MB: u16 = id(11, 7);
 const ID_CACHE_EXPIRE: u16 = id(11, 8);
 const ID_CACHE_EXPIRY: u16 = id(11, 9);
+const ID_WRITE_CACHE: u16 = id(11, 10);
 // Gaming (D80): smart disk I/O (D48) and keep ping low (D49)
 const ID_CHECK_GENTLY: u16 = id(9, 1);
 const ID_CHECK_RATE_LIMIT: u16 = id(9, 2);
@@ -407,6 +408,7 @@ const FIELD_KEYS: &[(u16, &str)] = &[
     (ID_CACHE_MB, "cache.mb"),
     (ID_CACHE_EXPIRE, "cache.expire"),
     (ID_CACHE_EXPIRY, "cache.expiry"),
+    (ID_WRITE_CACHE, "use_write_cache"),
     (ID_DISK_QUEUE, "max_queued_disk_bytes"),
     (ID_FILE_POOL, "file_pool_size"),
     (ID_AIO, "aio_threads"),
@@ -809,6 +811,11 @@ static FIELDS: &[Field] = &[
         id: ID_READ_CACHE,
         get: |o| o.settings.use_read_cache,
         set: |o, v| o.settings.use_read_cache = v,
+    },
+    Field::Check {
+        id: ID_WRITE_CACHE,
+        get: |o| o.settings.use_write_cache,
+        set: |o, v| o.settings.use_write_cache = v,
     },
     // each box before its number, so a box and a number changed together both count
     Field::Check {
@@ -1658,12 +1665,14 @@ fn build_at(points: Option<u16>) -> (Vec<u16>, Vec<(u16, u16)>) {
     b.ctl(EDIT, ID_CACHE_MB, NUMBER, [240, 27, 54, 13], "");
     b.ctl(BUTTON, ID_CACHE_EXPIRE, CHECK, [8, 45, 228, 10], tr!(PrefCacheExpire));
     b.ctl(EDIT, ID_CACHE_EXPIRY, NUMBER, [240, 43, 54, 13], "");
-    b.group([0, 72, W, 80], tr!(PrefDiskQueue));
-    b.number(85, ID_DISK_QUEUE, NUMBER, tr!(PrefDiskWriteQueue));
-    b.number(101, ID_FILE_POOL, NUMBER, tr!(PrefOpenFiles));
-    b.number(117, ID_AIO, NUMBER, tr!(PrefAioThreads));
-    b.number(133, ID_HASH_THREADS, NUMBER, tr!(PrefHashThreads));
-    b.label([0, 160, W, 45], &tr!(PrefReadCacheNote, mb = settings::AUTO_CACHE_MB));
+    b.group([0, 72, W, 28], tr!(PrefWriteCache));
+    b.ctl(BUTTON, ID_WRITE_CACHE, CHECK, [8, 85, 290, 10], tr!(PrefWriteCacheEnable));
+    b.group([0, 108, W, 80], tr!(PrefDiskQueue));
+    b.number(121, ID_DISK_QUEUE, NUMBER, tr!(PrefDiskWriteQueue));
+    b.number(137, ID_FILE_POOL, NUMBER, tr!(PrefOpenFiles));
+    b.number(153, ID_AIO, NUMBER, tr!(PrefAioThreads));
+    b.number(169, ID_HASH_THREADS, NUMBER, tr!(PrefHashThreads));
+    b.label([0, 196, W, 45], &tr!(PrefReadCacheNote, mb = settings::AUTO_CACHE_MB));
 
     // trackers for new downloads (D66): the typed list, then the list from the web with its
     // status line, which takes the lines its text needs (`fit_tracker_notes`), as the note does
@@ -4853,6 +4862,24 @@ mod tests {
         g.click(ID_APPLY);
         let s = &g.last_applied().settings;
         assert_eq!((s.use_read_cache, s.cache_size, s.cache_expiry), (true, -1, 300));
+    }
+
+    /// The write cache's box (D3, on by default) sets `use_write_cache`; its size stays the
+    /// Advanced table's.
+    #[test]
+    fn write_cache_box_on_disk_cache() {
+        let mut f = Fixture::new(defaults());
+        f.page(PAGE_DISK_CACHE);
+        unsafe { assert!(checked(f.dlg, ID_WRITE_CACHE), "on by default") };
+        f.check(ID_WRITE_CACHE, false);
+        f.click(ID_APPLY);
+        let s = &f.last_applied().settings;
+        assert_eq!((s.use_write_cache, s.write_cache_size), (false, -1));
+        let g = Fixture::new(f.last_applied());
+        unsafe { assert!(!checked(g.dlg, ID_WRITE_CACHE)) };
+        g.check(ID_WRITE_CACHE, true);
+        g.click(ID_APPLY);
+        assert!(g.last_applied().settings.use_write_cache);
     }
 
     #[test]

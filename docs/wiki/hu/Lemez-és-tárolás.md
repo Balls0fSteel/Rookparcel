@@ -120,7 +120,7 @@ A **Lemezolvasási gyorsítótár** alatt:
 
 **Írási gyorsítótár** (1.2.131-től). A letöltéseknek saját írási gyorsítótáruk van: egy rész blokkjai a memóriában maradnak, amíg a rész teljes nem lesz, aztán együtt íródnak ki. Így egy lassan letöltött fájl nem szóródik szét a merevlemezen, és később gyorsabban olvasható vissza: egy USB-s merevlemezen 5 MB/s-nál a fájl nagyjából harmadával kevesebb darabból állt, és kb. 10%-kal gyorsabban olvasható vissza. Teljes sebességnél nincs mérhető különbség, SSD-n pedig nem hoz semmit, csak a memóriát foglalja. A Rookparcel mindenképp a rendszer gyorsítótárán keresztül ír.
 
-A Lemezgyorsítótár lapon nincs jelölőnégyzete; a **Haladó** táblázat két sora állítja (írja a **Szűrő:** mezőbe: `write_cache`):
+Az 1.2.136-tól a Lemezgyorsítótár lapon jelölőnégyzete is van, **Lemezírások gyorsítótárazása** (ugyanaz, mint a lenti `use_write_cache`). A méretét csak a **Haladó** táblázatban lehet állítani (írja a **Szűrő:** mezőbe: `write_cache`):
 
 | Beállítás | Jelentés | Alapérték |
 |---|---|---|
