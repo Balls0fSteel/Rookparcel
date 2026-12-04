@@ -927,6 +927,66 @@ pub fn centre_at(dlg: HWND, (x, y): (i32, i32)) {
         SetWindowPos(dlg, null_mut(), x - w / 2, y - h / 2, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
 }
+
+/// The DPI a dialog's list columns are sized for.
+const PROP_COLUMNS_DPI: &str = "RookparcelColumnsDpi";
+
+/// Keeps the columns of a dialog's lists at its scale: Windows rescales a per-monitor dialog's
+/// controls and fonts when it moves onto a monitor of another scale, but not a list's column
+/// widths, so every column was cut off at 150 % (Search Results, seen on the owner's PC). Takes
+/// the dialog's DPI at `WM_INITDIALOG`; at `WM_DPICHANGED` (new DPI in `wp`) scales every list's
+/// columns from it. Every dialog gets it through `theme::dialog_message`.
+pub unsafe fn rescale_columns(dlg: HWND, msg: u32, wp: WPARAM) {
+    use windows_sys::Win32::UI::Controls::{
+        HDM_GETITEMCOUNT, LVM_GETCOLUMNWIDTH, LVM_GETHEADER, LVM_SETCOLUMNWIDTH,
+    };
+    use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        EnumChildWindows, GetClassNameW, GetPropW, RemovePropW, SendMessageW, SetPropW, WM_DPICHANGED,
+        WM_INITDIALOG, WM_NCDESTROY,
+    };
+    unsafe extern "system" fn scale_list(h: HWND, lp: LPARAM) -> i32 {
+        unsafe {
+            let mut class = [0u16; 32];
+            let n = GetClassNameW(h, class.as_mut_ptr(), class.len() as i32);
+            if from_wide(&class[..n.max(0) as usize]) != "SysListView32" {
+                return 1;
+            }
+            let (from, to) = ((lp as u32 >> 16) as i32, (lp as u32 & 0xFFFF) as i32);
+            let header = SendMessageW(h, LVM_GETHEADER, 0, 0) as HWND;
+            let count = if header.is_null() { 0 } else { SendMessageW(header, HDM_GETITEMCOUNT, 0, 0) };
+            for i in 0..count.max(0) as usize {
+                let w = SendMessageW(h, LVM_GETCOLUMNWIDTH, i, 0) as i32;
+                if w > 0 {
+                    SendMessageW(h, LVM_SETCOLUMNWIDTH, i, ((w * to + from / 2) / from) as isize);
+                }
+            }
+            1
+        }
+    }
+    let prop = wide(PROP_COLUMNS_DPI);
+    unsafe {
+        match msg {
+            WM_INITDIALOG => {
+                SetPropW(dlg, prop.as_ptr(), GetDpiForWindow(dlg) as usize as _);
+            }
+            WM_DPICHANGED => {
+                let (from, to) = (GetPropW(dlg, prop.as_ptr()) as usize as u32, loword(wp) as u32);
+                if from > 0 && to > 0 && from != to {
+                    EnumChildWindows(dlg, Some(scale_list), ((from << 16) | to) as LPARAM);
+                }
+                if to > 0 {
+                    SetPropW(dlg, prop.as_ptr(), to as usize as _);
+                }
+            }
+            WM_NCDESTROY => {
+                RemovePropW(dlg, prop.as_ptr());
+            }
+            _ => {}
+        }
+    }
+}
+
 /// The dialog's window properties while the user drags it, and once its scale changed on the way.
 const PROP_MOVING: &str = "RookparcelMoving";
 const PROP_RESCALED: &str = "RookparcelRescaled";
@@ -1208,6 +1268,50 @@ mod tests {
             SendMessageW(dlg, WM_EXITSIZEMOVE, 0, 0);
             pump();
             assert_eq!(rect().top, work.bottom - 20);
+            drop(window);
+        }
+    }
+
+    /// A list's columns follow the dialog's scale: Windows rescales the fonts but not the
+    /// widths (Search Results at 150 % cut every column off); a hidden column stays hidden.
+    #[test]
+    fn a_rescale_scales_the_list_columns() {
+        use windows_sys::Win32::UI::Controls::{
+            ICC_LISTVIEW_CLASSES, INITCOMMONCONTROLSEX, InitCommonControlsEx, LVM_GETCOLUMNWIDTH, LVS_REPORT,
+        };
+        use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{WM_DPICHANGED, WM_INITDIALOG};
+        let mut t = Template::new(200, 100);
+        t.item(Class::Name("SysListView32"), 10, WS_CHILD | LVS_REPORT, [7, 7, 180, 80], "");
+        let template = t.finish();
+        unsafe {
+            let icc = INITCOMMONCONTROLSEX {
+                dwSize: size_of::<INITCOMMONCONTROLSEX>() as u32,
+                dwICC: ICC_LISTVIEW_CLASSES,
+            };
+            InitCommonControlsEx(&icc);
+            let dlg = CreateDialogIndirectParamW(
+                GetModuleHandleW(null()),
+                template.as_ptr() as *const DLGTEMPLATE,
+                null_mut(),
+                Some(nop),
+                0,
+            );
+            assert!(!dlg.is_null());
+            let window = TestWindow(dlg);
+            let lv = GetDlgItem(dlg, 10);
+            crate::controls::set_columns(lv, &[("A", 100, false), ("B", 0, false), ("C", 31, true)]);
+            let widths =
+                || (0..3).map(|i| SendMessageW(lv, LVM_GETCOLUMNWIDTH, i, 0) as i32).collect::<Vec<_>>();
+            let dpi = GetDpiForWindow(dlg) as usize;
+            rescale_columns(dlg, WM_INITDIALOG, 0);
+            rescale_columns(dlg, WM_DPICHANGED, (dpi * 3 / 2) | ((dpi * 3 / 2) << 16));
+            assert_eq!(widths(), [150, 0, 47]);
+            // the same scale again changes nothing; back, as they were
+            rescale_columns(dlg, WM_DPICHANGED, (dpi * 3 / 2) | ((dpi * 3 / 2) << 16));
+            assert_eq!(widths(), [150, 0, 47]);
+            rescale_columns(dlg, WM_DPICHANGED, dpi | (dpi << 16));
+            assert_eq!(widths(), [100, 0, 31]);
             drop(window);
         }
     }

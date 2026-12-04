@@ -567,11 +567,22 @@ unsafe extern "system" fn results_proc(dlg: HWND, msg: u32, wp: WPARAM, lp: LPAR
             return 0;
         }
         if msg == WM_NCDESTROY {
+            crate::dialogs::rescale_message(dlg, msg);
             SetWindowLongPtrW(dlg, DWLP_USER, 0);
             drop(Box::from_raw(st));
             return 0;
         }
         let st = &mut *st;
+        // moved onto a monitor of another scale: the smallest size follows, and the window is
+        // kept on the screen (once dropped); `layout` places the controls at each `WM_SIZE`
+        if msg == crate::dialogs::WM_APP_RESCALED {
+            st.min = smallest(dlg);
+            crate::dialogs::keep_rescaled_on_screen(dlg);
+            return 1;
+        }
+        if let Some(r) = crate::dialogs::rescale_message(dlg, msg) {
+            return r;
+        }
         match msg {
             WM_COMMAND => results_command(dlg, st, loword(wp), hiword(wp) as u32) as isize,
             WM_NOTIFY => {
@@ -667,6 +678,18 @@ unsafe extern "system" fn results_proc(dlg: HWND, msg: u32, wp: WPARAM, lp: LPAR
     }
 }
 
+/// The smallest size: the window less half its list, at the dialog's scale.
+unsafe fn smallest(dlg: HWND) -> (i32, i32) {
+    unsafe {
+        let mut wr: RECT = zeroed();
+        GetWindowRect(dlg, &mut wr);
+        let (min_w, min_h) = dlu(dlg, 300, 150);
+        let mut cr: RECT = zeroed();
+        GetClientRect(dlg, &mut cr);
+        ((wr.right - wr.left) - cr.right + min_w, (wr.bottom - wr.top) - cr.bottom + min_h)
+    }
+}
+
 unsafe fn results_init(dlg: HWND, st: &mut Results) {
     unsafe {
         set_text(dlg, tr!(SearchTitle));
@@ -696,13 +719,7 @@ unsafe fn results_init(dlg: HWND, st: &mut Results) {
         }
         send(cat, CB_SETCURSEL, 0, 0);
         send(item(dlg, ID_QUERY), EM_SETLIMITTEXT, MAX_QUERY, 0);
-        // the smallest size: the window less half its list
-        let mut wr: RECT = zeroed();
-        GetWindowRect(dlg, &mut wr);
-        let (min_w, min_h) = dlu(dlg, 300, 150);
-        let mut cr: RECT = zeroed();
-        GetClientRect(dlg, &mut cr);
-        st.min = ((wr.right - wr.left) - cr.right + min_w, (wr.bottom - wr.top) - cr.bottom + min_h);
+        st.min = smallest(dlg);
         layout(dlg);
         let start = st.start.take();
         let pick = start.as_ref().map(|s| s.pick.clone());
