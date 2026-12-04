@@ -668,9 +668,13 @@ fn commit(st: &State, key: &'static str) {
         Some(o) => apply(st, o),
         None => update_greying(st),
     }
-    // the IP filter's line follows the page's box and address, stored or not (D75)
+    // the IP filter's and the trackers' lines follow the page's box and address, stored or not
+    // (D75, D66)
     if key.starts_with("ipfilter.") {
         update_ip_status(st, None);
+    }
+    if key.starts_with("trackers.") {
+        update_tracker_status(st);
     }
     // a multi-line box that committed shows what was stored of it (the list tidied), though
     // it may still have the focus (`write_values` leaves such a box alone)
@@ -843,10 +847,17 @@ fn update_tracker_list(st: &State) {
     update_tracker_status(st);
 }
 
-/// The tracker list's status line (`Core::tracker_list_status`).
+/// The tracker list's status line for the box and address the page shows, applied or not
+/// (`TrackerList::status_for`, as GTK's): empty while the box is off.
 fn update_tracker_status(st: &State) {
     let Some(label) = &st.tracker_status else { return };
-    let Some(text) = peek(|c| c.tracker_list_status()) else { return };
+    let from_url = value_of(st, TRACKERS_FROM_URL) == "true";
+    let url = value_of(st, TRACKERS_URL);
+    // (a remote window has no list of its own: no line)
+    let Some(text) = peek(|c| c.tracker_list().map(|l| l.status_for(from_url, &url)).unwrap_or_default())
+    else {
+        return;
+    };
     if label.stringValue().to_string() != text {
         label.setStringValue(&NSString::from_str(&text));
     }

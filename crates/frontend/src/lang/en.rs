@@ -486,6 +486,9 @@ strings! {
     /// Why a torrent added from a magnet link cannot be exported yet: it has no .torrent until
     /// its metadata comes from peers.
     ExportNoMetadata = "its metadata has not been downloaded yet";
+    /// Web UI, Export .torrent with too many torrents selected: only the first {count} (by
+    /// name) were saved; {total} is the number selected.
+    ExportTooMany = "Only the first {count} of the {total} selected torrents were exported. Select the others and export them again.";
 
     // ---- Message boxes and errors
 
@@ -1106,6 +1109,9 @@ strings! {
     /// The IP filter's status line for the list from the web. {count} is a number of rules (blocked
     /// address ranges), {time} a date and time.
     IpFilterStatusOk = "{count} rules, downloaded {time}.";
+    /// The IP filter's status line while "Get the block list from this address" is ticked and
+    /// the address is empty.
+    IpFilterStatusNoUrl = "Enter the address of the block list to download.";
     /// Error: what the web address returned is not a block list (a web page, say). ipfilter.dat,
     /// P2P and CIDR are format names: keep them.
     IpFilterErrNotList = "the file is not a block list in ipfilter.dat, P2P or CIDR format";
@@ -1761,6 +1767,12 @@ strings! {
     GeoipAttribution = "IP Geolocation by DB-IP";
     /// Logger: the database was downloaded and read. {count} is a number of address ranges.
     LogGeoipLoaded = "Peer countries: {count} address ranges from DB-IP ({month})";
+    /// Logger: the database downloaded before was read from this computer (at start, or when
+    /// peer countries are turned on). {count} is a number of address ranges, {month} like 2026-11.
+    LogGeoipKept = "Peer countries: {count} address ranges ({month}) loaded from the copy kept on this computer";
+    /// The status line under "Show peer countries": the database in use. {count} is a number of
+    /// address ranges, {month} the database's month like 2026-11.
+    GeoipStatusOk = "{count} address ranges, DB-IP list of {month}.";
     /// Logger: the download failed or was not such a database; {error} says why. The copy
     /// downloaded before (if any) stays in use.
     LogGeoipError = "Peer countries: the database could not be downloaded: {error}";
