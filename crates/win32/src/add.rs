@@ -153,9 +153,8 @@ struct State {
     checks: HIMAGELIST,
     /// The tooltip with the whole name and comment, when one of them shows "...".
     tip: HWND,
-    // The sizing fields are cells: `SetWindowPos` and `layout` send `WM_GETMINMAXINFO` and
-    // `WM_SIZE` back into `proc_` while they run, so those messages see the state through a
-    // shared reference, never a second `&mut`.
+    // The sizing fields are cells, so the resize code (`resizable`, `rescaled`, `layout`) needs
+    // only a shared reference.
     /// The client size the template gave (the rects in `rects` belong to it).
     base: Cell<(i32, i32)>,
     /// The anchored controls with their rects at the template's size.
@@ -328,17 +327,12 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         // controls from where `layout` put them, before `WM_DPICHANGED` (which comes after its
         // `WM_SIZE`); the smallest size scales with them, before that `WM_SIZE` asks for it
         if msg == windows_sys::Win32::UI::WindowsAndMessaging::WM_GETDPISCALEDSIZE {
-            let st = GetWindowLongPtrW(dlg, DWLP_USER) as *const State;
-            if !st.is_null() {
-                rescaling(&*st, loword(wp) as u32);
-            }
+            dialogs::with_state(dlg, |st: &mut State| rescaling(st, loword(wp) as u32));
         }
-        if msg == crate::dialogs::WM_APP_RESCALED {
-            let st = GetWindowLongPtrW(dlg, DWLP_USER) as *const State;
-            if !st.is_null() {
-                rescaled(dlg, &*st);
-                return 1;
-            }
+        if msg == crate::dialogs::WM_APP_RESCALED
+            && dialogs::with_state(dlg, |st: &mut State| rescaled(dlg, st)).is_some()
+        {
+            return 1;
         }
         // kept on its screen
         if let Some(r) = crate::dialogs::rescale_message(dlg, msg) {
@@ -346,52 +340,56 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         }
         if msg == WM_INITDIALOG {
             SetWindowLongPtrW(dlg, DWLP_USER, lp);
-            init(dlg, &mut *(lp as *mut State));
-            crate::fit::fit_texts(dlg, |_| Some(0));
-            tips(dlg, &mut *(lp as *mut State));
-            resizable(dlg, &*(lp as *const State));
-            layout(dlg, &*(lp as *mut State));
+            dialogs::with_state(dlg, |st: &mut State| {
+                init(dlg, st);
+                crate::fit::fit_texts(dlg, |_| Some(0));
+                tips(dlg, st);
+                resizable(dlg, st);
+                layout(dlg, st);
+            });
             // over other programs when a torrent came from one, also with the main window
             // left hidden ("Activate the program window" off)
             SetForegroundWindow(dlg);
             // focus is on OK (set by `init`)
             return 0;
         }
-        let st = GetWindowLongPtrW(dlg, DWLP_USER) as *mut State;
-        if st.is_null() {
-            return 0;
+        if msg == WM_NOTIFY && (*(lp as *const NMHDR)).idFrom == ID_FILES as usize {
+            // no state needed: also while the state is in use further up (a nested paint)
+            if (*(lp as *const NMHDR)).code == NM_CUSTOMDRAW {
+                let r = controls::selection_custom_draw(&mut *(lp as *mut NMLVCUSTOMDRAW));
+                SetWindowLongPtrW(dlg, DWLP_MSGRESULT, r);
+                return 1;
+            }
         }
-        // sent while `resizable`, `rescaled` or `layout` run: shared, as theirs is
+        // one `&mut State` at a time: a message sent back while it is in use (by `SetWindowPos`,
+        // a message box, a control's notification) is turned away (`dialogs::with_state`)
+        dialogs::with_state(dlg, |st: &mut State| message(dlg, st, msg, wp, lp)).unwrap_or(0)
+    }
+}
+
+/// [`proc_`]'s messages that use the state.
+unsafe fn message(dlg: HWND, st: &mut State, msg: u32, wp: WPARAM, lp: LPARAM) -> isize {
+    unsafe {
         match msg {
             WM_SIZE => {
                 if wp as u32 != SIZE_MINIMIZED {
-                    layout(dlg, &*st);
+                    layout(dlg, st);
                 }
-                return 0;
+                0
             }
             WM_GETMINMAXINFO => {
-                let st = &*st;
                 let min = st.min.get();
                 // not while Windows rescales: its size is the one it lays the controls out for
                 if min != (0, 0) && !st.rescaling.get() {
                     (*(lp as *mut MINMAXINFO)).ptMinTrackSize = POINT { x: min.0, y: min.1 };
                 }
-                return 1;
+                1
             }
-            _ => {}
-        }
-        let st = &mut *st;
-        match msg {
             WM_COMMAND => command(dlg, st, loword(wp), hiword(wp) as u32) as isize,
             WM_NOTIFY => {
                 let nm = lp as *mut NMHDR;
                 if (*nm).idFrom != ID_FILES as usize {
                     return 0;
-                }
-                if (*nm).code == NM_CUSTOMDRAW {
-                    let r = controls::selection_custom_draw(&mut *(nm as *mut NMLVCUSTOMDRAW));
-                    SetWindowLongPtrW(dlg, DWLP_MSGRESULT, r);
-                    return 1;
                 }
                 if (*nm).code == LVN_ODFINDITEMW {
                     // type-ahead: the list gathers the typed letters and asks for the row
@@ -841,6 +839,8 @@ unsafe fn command(dlg: HWND, st: &mut State, id: u16, code: u32) -> bool {
                 // the focus leaves the × before it hides
                 SetFocus(item(dlg, ID_FILES));
                 set_text(item(dlg, ID_FILTER), "");
+                // (its `EN_CHANGE` comes while the state is in use)
+                filter_changed(dlg, st);
             }
             // Enter in the filter goes to the list it narrowed
             _ if id == IDOK as u16 && GetFocus() == item(dlg, ID_FILTER) => {
@@ -852,6 +852,7 @@ unsafe fn command(dlg: HWND, st: &mut State, id: u16, code: u32) -> bool {
                 && !window_text(item(dlg, ID_FILTER)).is_empty() =>
             {
                 set_text(item(dlg, ID_FILTER), "");
+                filter_changed(dlg, st);
             }
             _ if id == IDOK as u16 => {
                 if let Some(c) = collect(dlg, st) {
