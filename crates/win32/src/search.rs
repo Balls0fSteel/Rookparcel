@@ -349,6 +349,58 @@ struct Fetched {
     result: Result<Download, String>,
 }
 
+/// What a window's procedure turned away while its state was lent out (`dialogs::with_state`:
+/// a modal box's loop dispatches the posted messages, `start_in` sends its search from the main
+/// window), done once the state is back ([`catch_up`], [`catch_up_sources`]).
+#[derive(Default)]
+struct Missed {
+    /// `WM_APP_SEARCH`: answers to collect.
+    collect: bool,
+    /// `WM_SEARCH_SOURCES`: the sources to read again.
+    sources: bool,
+    /// `WM_SEARCH_START`'s search.
+    start: Option<Start>,
+    /// `WM_SEARCH_FETCHED`'s results, oldest first (each kept here until its turn: none is
+    /// lost while an Add dialog is up).
+    fetched: std::collections::VecDeque<Fetched>,
+}
+
+thread_local! {
+    static MISSED: RefCell<Vec<(HWND, Missed)>> = const { RefCell::new(Vec::new()) };
+    /// Search Results windows destroyed while their state was lent out (the main window closed
+    /// under an Add dialog): freed when the lending call returns.
+    static DOOMED: RefCell<Vec<(HWND, usize)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Notes something `dlg`'s procedure could not do now.
+fn miss(dlg: HWND, f: impl FnOnce(&mut Missed)) {
+    MISSED.with(|m| {
+        let mut m = m.borrow_mut();
+        let at = match m.iter().position(|(h, _)| *h == dlg) {
+            Some(i) => i,
+            None => {
+                m.push((dlg, Missed::default()));
+                m.len() - 1
+            }
+        };
+        f(&mut m[at].1);
+    });
+}
+
+/// What `dlg`'s procedure missed, taken (`None`: nothing).
+fn take_missed(dlg: HWND) -> Option<Missed> {
+    MISSED.with(|m| {
+        let mut m = m.borrow_mut();
+        let i = m.iter().position(|(h, _)| *h == dlg)?;
+        Some(m.swap_remove(i).1)
+    })
+}
+
+/// The window is going: what it missed goes with it.
+fn forget_missed(dlg: HWND) {
+    drop(take_missed(dlg));
+}
+
 type DownloadFn = fn(&SearchResult, &Source, Option<&FetchProxy>) -> Result<Download, String>;
 
 #[cfg(test)]
@@ -559,7 +611,7 @@ unsafe extern "system" fn results_proc(dlg: HWND, msg: u32, wp: WPARAM, lp: LPAR
         }
         if msg == WM_INITDIALOG {
             SetWindowLongPtrW(dlg, DWLP_USER, lp);
-            results_init(dlg, &mut *(lp as *mut Results));
+            dialogs::with_state(dlg, |st: &mut Results| results_init(dlg, st));
             return 0; // the focus was set
         }
         let st = GetWindowLongPtrW(dlg, DWLP_USER) as *mut Results;
@@ -569,33 +621,163 @@ unsafe extern "system" fn results_proc(dlg: HWND, msg: u32, wp: WPARAM, lp: LPAR
         if msg == WM_NCDESTROY {
             crate::dialogs::rescale_message(dlg, msg);
             SetWindowLongPtrW(dlg, DWLP_USER, 0);
-            drop(Box::from_raw(st));
+            forget_missed(dlg);
+            if dialogs::state_lent(dlg) {
+                // the call that lent it still uses it: freed when it returns (`free_doomed`)
+                DOOMED.with(|d| d.borrow_mut().push((dlg, st as usize)));
+            } else {
+                free_results(st);
+            }
             return 0;
         }
-        let st = &mut *st;
         // moved onto a monitor of another scale: the smallest size follows, and the window is
         // kept on the screen (once dropped); `layout` places the controls at each `WM_SIZE`
         if msg == crate::dialogs::WM_APP_RESCALED {
-            st.min = smallest(dlg);
+            dialogs::with_state(dlg, |st: &mut Results| st.min = smallest(dlg));
+            // its `WM_GETMINMAXINFO` wants the state: not lent meanwhile
             crate::dialogs::keep_rescaled_on_screen(dlg);
             return 1;
         }
         if let Some(r) = crate::dialogs::rescale_message(dlg, msg) {
             return r;
         }
+        // no state needed: also while the state is in use further up
         match msg {
-            WM_COMMAND => results_command(dlg, st, loword(wp), hiword(wp) as u32) as isize,
+            WM_SIZE => {
+                layout(dlg);
+                return 0;
+            }
+            WM_NOTIFY if (*(lp as *const NMHDR)).idFrom as u16 == ID_LIST => {
+                if (*(lp as *const NMHDR)).code == NM_CUSTOMDRAW {
+                    let r = controls::selection_custom_draw(&mut *(lp as *mut NMLVCUSTOMDRAW));
+                    SetWindowLongPtrW(dlg, DWLP_MSGRESULT, r);
+                    return 1;
+                }
+            }
+            WM_SEARCH_FETCHED => {
+                // a number naming the result (anyone can post this message); queued, so that
+                // one arriving under an Add dialog waits for its turn
+                if let Some(f) = crate::posted::take::<Fetched>(msg, lp) {
+                    miss(dlg, |m| m.fetched.push_back(f));
+                }
+                catch_up(dlg);
+                free_doomed(dlg);
+                return 1;
+            }
+            // only what start_in left (anyone can post this message); kept while the state is
+            // in use (an Add dialog is up and the toolbar searched)
+            WM_SEARCH_START if dialogs::state_lent(dlg) => {
+                if let Some(start) = STARTING.with(|s| s.borrow_mut().take()) {
+                    miss(dlg, |m| m.start = Some(start));
+                }
+                return 1;
+            }
+            WM_APP_SEARCH if dialogs::state_lent(dlg) => {
+                miss(dlg, |m| m.collect = true);
+                return 1;
+            }
+            WM_SEARCH_SOURCES if dialogs::state_lent(dlg) => {
+                miss(dlg, |m| m.sources = true);
+                return 1;
+            }
+            _ => {}
+        }
+        // one `&mut Results` at a time: a message sent back while it is in use (a control's
+        // notification, an Add dialog's loop) is turned away (`dialogs::with_state`)
+        let (r, close) = dialogs::with_state(dlg, |st: &mut Results| results_message(dlg, st, msg, wp, lp))
+            .unwrap_or((0, false));
+        if close {
+            // not while the state is lent: the window frees it
+            DestroyWindow(dlg);
+        } else {
+            catch_up(dlg);
+        }
+        free_doomed(dlg);
+        r
+    }
+}
+
+/// Frees a Search Results window's state ([`open`] made it); the host hears that it closed.
+unsafe fn free_results(st: *mut Results) {
+    let mut st = unsafe { Box::from_raw(st) };
+    st.host.set_results_window(null_mut());
+}
+
+/// Frees `dlg`'s state if it was destroyed while lent out and is no longer.
+unsafe fn free_doomed(dlg: HWND) {
+    if dialogs::state_lent(dlg) {
+        return;
+    }
+    let doomed: Vec<usize> = DOOMED.with(|d| {
+        let mut d = d.borrow_mut();
+        let (gone, kept): (Vec<_>, Vec<_>) = d.drain(..).partition(|&(h, _)| h == dlg);
+        *d = kept;
+        gone.into_iter().map(|(_, st)| st).collect()
+    });
+    for st in doomed {
+        forget_missed(dlg);
+        unsafe { free_results(st as *mut Results) };
+    }
+}
+
+/// Does what the Search Results window turned away while its state was lent out, once it is
+/// back; nothing in a nested call (the outer one catches up). One Add at a time: what its
+/// dialog turned away comes next.
+unsafe fn catch_up(dlg: HWND) {
+    unsafe {
+        while !dialogs::state_lent(dlg) {
+            let Some(mut m) = take_missed(dlg) else { return };
+            let next = m.fetched.pop_front();
+            let done = dialogs::with_state(dlg, |st: &mut Results| {
+                if m.sources {
+                    fill_choices(dlg, st, None);
+                }
+                if let Some(start) = m.start.take() {
+                    begin(dlg, st, &start.query, &start.pick);
+                }
+                if m.collect {
+                    let keep = selected_keys(dlg, st);
+                    if st.search.as_mut().is_some_and(Search::collect) {
+                        refill_keeping(dlg, st, keep);
+                    }
+                }
+                if let Some(f) = next {
+                    fetched(dlg, st, f);
+                }
+            });
+            // gone (destroyed meanwhile): the rest goes with it
+            if done.is_none() || GetWindowLongPtrW(dlg, DWLP_USER) == 0 {
+                return;
+            }
+            // the rest before what came meanwhile
+            if !m.fetched.is_empty() {
+                miss(dlg, |now| {
+                    let later = std::mem::take(&mut now.fetched);
+                    now.fetched = m.fetched;
+                    now.fetched.extend(later);
+                });
+            }
+        }
+    }
+}
+
+/// [`results_proc`]'s messages that use the state; true with the result: close the window.
+unsafe fn results_message(dlg: HWND, st: &mut Results, msg: u32, wp: WPARAM, lp: LPARAM) -> (isize, bool) {
+    unsafe {
+        let r = match msg {
+            WM_COMMAND => {
+                return match results_command(dlg, st, loword(wp), hiword(wp) as u32) {
+                    Command::Done => (1, false),
+                    Command::Other => (0, false),
+                    Command::Close => (1, true),
+                };
+            }
             WM_NOTIFY => {
                 let nm = &*(lp as *const NMHDR);
                 if nm.idFrom as u16 != ID_LIST {
-                    return 0;
+                    return (0, false);
                 }
                 match nm.code {
-                    NM_CUSTOMDRAW => {
-                        let r = controls::selection_custom_draw(&mut *(lp as *mut NMLVCUSTOMDRAW));
-                        SetWindowLongPtrW(dlg, DWLP_MSGRESULT, r);
-                        1
-                    }
                     LVN_GETDISPINFOW => {
                         let di = &mut *(lp as *mut NMLVDISPINFOW);
                         if di.item.mask & LVIF_TEXT != 0 {
@@ -623,10 +805,6 @@ unsafe extern "system" fn results_proc(dlg: HWND, msg: u32, wp: WPARAM, lp: LPAR
                     _ => 0,
                 }
             }
-            WM_SIZE => {
-                layout(dlg);
-                0
-            }
             WM_GETMINMAXINFO => {
                 let mm = &mut *(lp as *mut MINMAXINFO);
                 if st.min.0 > 0 {
@@ -653,27 +831,28 @@ unsafe extern "system" fn results_proc(dlg: HWND, msg: u32, wp: WPARAM, lp: LPAR
                 }
                 1
             }
-            WM_SEARCH_FETCHED => {
-                // a number naming the result (anyone can post this message)
-                let Some(f) = crate::posted::take::<Fetched>(msg, lp) else { return 1 };
-                match f.result {
-                    Ok(d) => {
-                        st.note = tr!(SearchAdded, name = f.name);
-                        show_count(dlg, st);
-                        st.host.add(dlg, d, &f.name);
-                    }
-                    Err(e) => {
-                        st.note = tr!(SearchFailed, source = f.label, error = e);
-                        show_count(dlg, st);
-                    }
-                }
-                1
-            }
-            WM_DESTROY => {
-                st.host.set_results_window(null_mut());
-                0
-            }
+            // (`WM_SEARCH_FETCHED` is queued in `results_proc`; the host hears of the close
+            // when the state is freed)
             _ => 0,
+        };
+        (r, false)
+    }
+}
+
+/// A result fetched for Add: through the window's add path (an Add dialog, modal over this
+/// window, while the state is lent).
+unsafe fn fetched(dlg: HWND, st: &mut Results, f: Fetched) {
+    unsafe {
+        match f.result {
+            Ok(d) => {
+                st.note = tr!(SearchAdded, name = f.name);
+                show_count(dlg, st);
+                st.host.add(dlg, d, &f.name);
+            }
+            Err(e) => {
+                st.note = tr!(SearchFailed, source = f.label, error = e);
+                show_count(dlg, st);
+            }
         }
     }
 }
@@ -940,7 +1119,17 @@ unsafe fn add_selected(dlg: HWND, st: &mut Results) {
     }
 }
 
-unsafe fn results_command(dlg: HWND, st: &mut Results, id: u16, code: u32) -> bool {
+/// What [`results_command`] made of a command.
+enum Command {
+    Done,
+    /// Not one of the window's.
+    Other,
+    /// Close or Esc: destroyed by [`results_proc`] once the state is back (the window frees
+    /// it, which must not happen while it is in use).
+    Close,
+}
+
+unsafe fn results_command(dlg: HWND, st: &mut Results, id: u16, code: u32) -> Command {
     unsafe {
         match id {
             // Enter: Add in the list, Search anywhere else
@@ -954,12 +1143,10 @@ unsafe fn results_command(dlg: HWND, st: &mut Results, id: u16, code: u32) -> bo
             }
             ID_ADD => add_selected(dlg, st),
             ID_CATEGORY | ID_SOURCE if code == CBN_SELCHANGE => {}
-            _ if id == IDCANCEL as u16 || id == IDOK as u16 => {
-                DestroyWindow(dlg);
-            }
-            _ => return false,
+            _ if id == IDCANCEL as u16 || id == IDOK as u16 => return Command::Close,
+            _ => return Command::Other,
         }
-        true
+        Command::Done
     }
 }
 
@@ -977,8 +1164,8 @@ type CapsFn = fn(&Source, Option<&FetchProxy>) -> Result<Vec<Category>, SearchEr
 struct Sources<'a> {
     host: &'a mut dyn Host,
     caps: CapsFn,
-    /// The list is being filled: its notifications are not the user's.
-    loading: bool,
+    // (the list's notifications while it is filled are turned away with the state lent: no
+    // `loading` flag)
 }
 
 /// What a Test hands back from its thread.
@@ -990,7 +1177,7 @@ struct Tested {
 
 /// Options > Search Sources (the search box's Manage Sources...): modal over `owner`.
 pub fn manage(owner: HWND, host: &mut dyn Host) {
-    let mut st = Sources { host, caps: fetch_caps, loading: false };
+    let mut st = Sources { host, caps: fetch_caps };
     let t = sources_template();
     unsafe {
         DialogBoxIndirectParamW(
@@ -1001,6 +1188,8 @@ pub fn manage(owner: HWND, host: &mut dyn Host) {
             &mut st as *mut Sources<'_> as LPARAM,
         );
     }
+    // also when its `WM_DESTROY` came while the state was lent out
+    st.host.set_sources_dialog(null_mut());
 }
 
 fn sources_template() -> Vec<u16> {
@@ -1033,15 +1222,65 @@ unsafe extern "system" fn sources_proc(dlg: HWND, msg: u32, wp: WPARAM, lp: LPAR
         }
         if msg == WM_INITDIALOG {
             SetWindowLongPtrW(dlg, DWLP_USER, lp);
-            sources_init(dlg, &mut *(lp as *mut Sources<'_>));
+            dialogs::with_state(dlg, |st: &mut Sources<'_>| sources_init(dlg, st));
             crate::fit::fit_texts(dlg, |_| Some(0));
             return 1;
         }
-        let st = GetWindowLongPtrW(dlg, DWLP_USER) as *mut Sources<'_>;
-        if st.is_null() {
+        if GetWindowLongPtrW(dlg, DWLP_USER) == 0 {
             return 0;
         }
-        let st = &mut *st;
+        // no state needed: also while the state is in use further up
+        match msg {
+            WM_NOTIFY
+                if (*(lp as *const NMHDR)).idFrom as u16 == ID_SOURCES
+                    && (*(lp as *const NMHDR)).code == NM_CUSTOMDRAW =>
+            {
+                let r = controls::selection_custom_draw(&mut *(lp as *mut NMLVCUSTOMDRAW));
+                SetWindowLongPtrW(dlg, DWLP_MSGRESULT, r);
+                return 1;
+            }
+            WM_SEARCH_TESTED => {
+                let Some(t) = crate::posted::take::<Tested>(msg, lp) else { return 1 };
+                let text = match t.result {
+                    Ok(n) => tr!(SearchTestOk, source = t.label, count = n),
+                    Err(e) => tr!(SearchFailed, source = t.label, error = e),
+                };
+                set_text(item(dlg, ID_SRC_STATUS), &text);
+                return 1;
+            }
+            // a box of this dialog is up (the question before Remove, a source's dialog, the
+            // helper's steps): the list is filled again once it is gone
+            WM_SEARCH_SOURCES if dialogs::state_lent(dlg) => {
+                miss(dlg, |m| m.sources = true);
+                return 1;
+            }
+            WM_NCDESTROY => forget_missed(dlg),
+            _ => {}
+        }
+        // one `&mut Sources` at a time: a notification sent back while it is in use is turned
+        // away (`dialogs::with_state`)
+        let r = dialogs::with_state(dlg, |st: &mut Sources<'_>| sources_message(dlg, st, msg, wp, lp))
+            .unwrap_or(0);
+        catch_up_sources(dlg);
+        r
+    }
+}
+
+/// [`catch_up`] for the Search Sources dialog: the list a box turned away.
+unsafe fn catch_up_sources(dlg: HWND) {
+    unsafe {
+        if dialogs::state_lent(dlg) {
+            return;
+        }
+        if take_missed(dlg).is_some_and(|m| m.sources) {
+            dialogs::with_state(dlg, |st: &mut Sources<'_>| fill_sources(dlg, st, None));
+        }
+    }
+}
+
+/// [`sources_proc`]'s messages that use the state.
+unsafe fn sources_message(dlg: HWND, st: &mut Sources<'_>, msg: u32, wp: WPARAM, lp: LPARAM) -> isize {
+    unsafe {
         match msg {
             WM_COMMAND => sources_command(dlg, st, loword(wp)) as isize,
             WM_NOTIFY => {
@@ -1050,12 +1289,7 @@ unsafe extern "system" fn sources_proc(dlg: HWND, msg: u32, wp: WPARAM, lp: LPAR
                     return 0;
                 }
                 match nm.code {
-                    NM_CUSTOMDRAW => {
-                        let r = controls::selection_custom_draw(&mut *(lp as *mut NMLVCUSTOMDRAW));
-                        SetWindowLongPtrW(dlg, DWLP_MSGRESULT, r);
-                        return 1;
-                    }
-                    LVN_ITEMCHANGED if !st.loading => {
+                    LVN_ITEMCHANGED => {
                         let lv = &*(lp as *const NMLISTVIEW);
                         if lv.uChanged & LVIF_STATE != 0 && lv.iItem >= 0 {
                             let row = lv.iItem as usize;
@@ -1075,15 +1309,6 @@ unsafe extern "system" fn sources_proc(dlg: HWND, msg: u32, wp: WPARAM, lp: LPAR
             }
             WM_SEARCH_SOURCES => {
                 fill_sources(dlg, st, None);
-                1
-            }
-            WM_SEARCH_TESTED => {
-                let Some(t) = crate::posted::take::<Tested>(msg, lp) else { return 1 };
-                let text = match t.result {
-                    Ok(n) => tr!(SearchTestOk, source = t.label, count = n),
-                    Err(e) => tr!(SearchFailed, source = t.label, error = e),
-                };
-                set_text(item(dlg, ID_SRC_STATUS), &text);
                 1
             }
             WM_DESTROY => {
@@ -1115,7 +1340,7 @@ unsafe fn fill_sources(dlg: HWND, st: &mut Sources<'_>, select: Option<usize>) {
         let lv = item(dlg, ID_SOURCES);
         let select = select.or_else(|| controls::first_selected(lv));
         let sources = st.host.sources();
-        st.loading = true;
+        // its notifications meanwhile are turned away: the state is lent
         send(lv, LVM_DELETEALLITEMS, 0, 0);
         for (i, s) in sources.iter().enumerate() {
             lv_add(lv, i, &[&s.label(), &source_id(s)]);
@@ -1126,7 +1351,6 @@ unsafe fn fill_sources(dlg: HWND, st: &mut Sources<'_>, select: Option<usize>) {
             controls::set_state(lv, Some(row), true, true);
             send(lv, LVM_ENSUREVISIBLE, row, 0);
         }
-        st.loading = false;
         source_selected(dlg);
     }
 }
@@ -1410,23 +1634,30 @@ unsafe extern "system" fn source_proc(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARA
         }
         if msg == WM_INITDIALOG {
             SetWindowLongPtrW(dlg, DWLP_USER, lp);
-            let st = &*(lp as *const FormState);
-            set_text(dlg, &st.title);
-            set_text(item(dlg, ID_NAME), &st.form.name);
-            set_text(item(dlg, ID_URL), &st.form.url);
-            if st.form.has_key {
-                let cue = wide(tr!(SearchSourceKeyKept));
-                send(item(dlg, ID_KEY), EM_SETCUEBANNER, 1, cue.as_ptr() as LPARAM);
-            }
-            set_check(dlg, ID_ENABLED, st.form.enabled);
+            // the texts' `WM_SETTEXT` and `EN_CHANGE` come back here: turned away meanwhile
+            dialogs::with_state(dlg, |st: &mut FormState| {
+                set_text(dlg, &st.title);
+                set_text(item(dlg, ID_NAME), &st.form.name);
+                set_text(item(dlg, ID_URL), &st.form.url);
+                if st.form.has_key {
+                    let cue = wide(tr!(SearchSourceKeyKept));
+                    send(item(dlg, ID_KEY), EM_SETCUEBANNER, 1, cue.as_ptr() as LPARAM);
+                }
+                set_check(dlg, ID_ENABLED, st.form.enabled);
+            });
             crate::fit::fit_texts(dlg, |_| Some(0));
             return 1;
         }
-        let st = GetWindowLongPtrW(dlg, DWLP_USER) as *mut FormState;
-        if st.is_null() || msg != WM_COMMAND {
+        if msg != WM_COMMAND {
             return 0;
         }
-        let st = &mut *st;
+        dialogs::with_state(dlg, |st: &mut FormState| source_command(dlg, st, wp)).unwrap_or(0)
+    }
+}
+
+/// [`source_proc`]'s commands.
+unsafe fn source_command(dlg: HWND, st: &mut FormState, wp: WPARAM) -> isize {
+    unsafe {
         match loword(wp) {
             id if id == IDOK as u16 => {
                 let url = window_text(item(dlg, ID_URL)).trim().to_owned();
@@ -1476,6 +1707,10 @@ mod tests {
         results_window: Option<HWND>,
         sources_dialog: Option<HWND>,
         helper_dir: Option<std::path::PathBuf>,
+        /// Run once by the next Add, with the window (what an Add dialog's loop would do).
+        on_add: Option<Box<dyn FnOnce(HWND)>>,
+        /// Run once by the next store.
+        on_store: Option<Box<dyn FnOnce()>>,
     }
 
     struct TestHost(Rc<RefCell<Shared>>);
@@ -1485,19 +1720,32 @@ mod tests {
             self.0.borrow().sources.clone()
         }
         fn store_sources(&mut self, sources: &[Source]) {
-            let mut s = self.0.borrow_mut();
-            s.sources = sources.to_vec();
-            s.stores += 1;
+            let hook = {
+                let mut s = self.0.borrow_mut();
+                s.sources = sources.to_vec();
+                s.stores += 1;
+                s.on_store.take()
+            };
+            if let Some(hook) = hook {
+                hook();
+            }
         }
         fn proxy(&mut self) -> Option<FetchProxy> {
             None
         }
-        fn add(&mut self, _: HWND, d: Download, name: &str) {
+        fn add(&mut self, owner: HWND, d: Download, name: &str) {
             let what = match d {
                 Download::Magnet(m) => m,
                 Download::Torrent(b) => format!("{} bytes", b.len()),
             };
-            self.0.borrow_mut().adds.push((name.to_owned(), what));
+            let hook = {
+                let mut s = self.0.borrow_mut();
+                s.adds.push((name.to_owned(), what));
+                s.on_add.take()
+            };
+            if let Some(hook) = hook {
+                hook(owner);
+            }
         }
         fn set_results_window(&mut self, dlg: HWND) {
             self.0.borrow_mut().results_window = (!dlg.is_null()).then_some(dlg);
@@ -1516,7 +1764,7 @@ mod tests {
     fn the_helper_buttons_follow_the_install() {
         use rookparcel_frontend::search::helper::{self, Layout, State};
         let _helper = helper_ui::test_lock();
-        let mut f = Fixture::new(sources());
+        let f = Fixture::new(sources());
         // the dialog itself stays hidden: the buttons' own style bit says what would show
         let visible = |f: &Fixture, id: u16| unsafe {
             GetWindowLongW(item(f.dlg, id), GWL_STYLE) as u32 & WS_VISIBLE != 0
@@ -1529,7 +1777,7 @@ mod tests {
             helper_ui::ID_REMOVE,
         ];
         let shown = |f: &Fixture| all.iter().map(|&id| visible(f, id)).collect::<Vec<_>>();
-        unsafe { helper_ui::show_buttons(f.dlg, f.st().host) };
+        f.with(|st| unsafe { helper_ui::show_buttons(f.dlg, st.host) });
         assert_eq!(shown(&f), [false; 5]);
         if !helper::available() {
             return; // a build without the update check
@@ -1537,7 +1785,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("rookparcel-win32-helper-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         f.shared.borrow_mut().helper_dir = Some(dir.clone());
-        unsafe { helper_ui::show_buttons(f.dlg, f.st().host) };
+        f.with(|st| unsafe { helper_ui::show_buttons(f.dlg, st.host) });
         assert_eq!(shown(&f), [true, false, false, false, false]);
         let layout = Layout::new(&dir);
         let exe = layout.app().join("Jackett").join("JackettConsole.exe");
@@ -1546,7 +1794,7 @@ mod tests {
         State::generate("v1").save(&layout).unwrap();
         // the frontend reads the state when the folder changes: point it elsewhere and back
         helper::configure(&std::env::temp_dir().join("rookparcel-win32-helper-none"), None);
-        unsafe { helper_ui::show_buttons(f.dlg, f.st().host) };
+        f.with(|st| unsafe { helper_ui::show_buttons(f.dlg, st.host) });
         assert_eq!(shown(&f), [false, true, true, true, true]);
         drop(f);
         let _ = std::fs::remove_dir_all(&dir);
@@ -1963,7 +2211,9 @@ mod tests {
 
     struct Fixture {
         dlg: HWND,
-        _st: Box<Sources<'static>>,
+        // the dialog holds pointers to both: freed after it
+        st: *mut Sources<'static>,
+        host: *mut TestHost,
         shared: Rc<RefCell<Shared>>,
     }
 
@@ -1985,8 +2235,8 @@ mod tests {
         fn new(sources: Vec<Source>) -> Fixture {
             init_controls();
             let shared = Rc::new(RefCell::new(Shared { sources, ..Shared::default() }));
-            let host: &'static mut TestHost = Box::leak(Box::new(TestHost(shared.clone())));
-            let mut st = Box::new(Sources { host, caps: caps_fake, loading: false });
+            let host = Box::into_raw(Box::new(TestHost(shared.clone())));
+            let st = Box::into_raw(Box::new(Sources { host: unsafe { &mut *host }, caps: caps_fake }));
             let t = sources_template();
             let dlg = unsafe {
                 CreateDialogIndirectParamW(
@@ -1994,15 +2244,16 @@ mod tests {
                     t.as_ptr() as *const DLGTEMPLATE,
                     null_mut(),
                     Some(sources_proc),
-                    &mut *st as *mut Sources<'_> as LPARAM,
+                    st as LPARAM,
                 )
             };
             assert!(!dlg.is_null());
-            Fixture { dlg, _st: st, shared }
+            Fixture { dlg, st, host, shared }
         }
 
-        fn st(&mut self) -> &mut Sources<'static> {
-            unsafe { &mut *(GetWindowLongPtrW(self.dlg, DWLP_USER) as *mut Sources<'static>) }
+        /// Runs `f` with the dialog's state, as its procedure does.
+        fn with<R>(&self, f: impl FnOnce(&mut Sources<'static>) -> R) -> R {
+            unsafe { dialogs::with_state(self.dlg, f) }.expect("the state is not in use")
         }
 
         fn list(&self) -> Vec<(String, String, bool)> {
@@ -2025,13 +2276,17 @@ mod tests {
 
     impl Drop for Fixture {
         fn drop(&mut self) {
-            unsafe { DestroyWindow(self.dlg) };
+            unsafe {
+                DestroyWindow(self.dlg);
+                drop(Box::from_raw(self.st));
+                drop(Box::from_raw(self.host));
+            }
         }
     }
 
     #[test]
     fn sources_dialog_add_edit_remove_and_test() {
-        let mut f = Fixture::new(sources());
+        let f = Fixture::new(sources());
         assert_eq!(f.shared.borrow().sources_dialog, Some(f.dlg));
         let list = f.list();
         assert_eq!(list.len(), 3);
@@ -2052,7 +2307,7 @@ mod tests {
             key: "k2".into(),
             ..SourceForm::new(None)
         };
-        unsafe { add_source(f.dlg, f.st(), &form) };
+        f.with(|st| unsafe { add_source(f.dlg, st, &form) });
         let added = f.shared.borrow().sources[3].clone();
         assert_eq!(
             added,
@@ -2073,14 +2328,14 @@ mod tests {
         assert!(form.key.is_empty() && form.has_key);
         form.name = "Renamed".into();
         form.enabled = false;
-        unsafe { store_edit(f.dlg, f.st(), 2, &off, &form) };
+        f.with(|st| unsafe { store_edit(f.dlg, st, 2, &off, &form) });
         let s = f.shared.borrow().sources[2].clone();
         assert_eq!((s.name.as_str(), s.url.as_str(), s.api_key.as_str()), ("Renamed", off.url.as_str(), KEY));
         assert!(!s.enabled);
         // a new URL and key
         form.url = "http://127.0.0.1:9696/4/api".into();
         form.key = "new".into();
-        unsafe { store_edit(f.dlg, f.st(), 2, &s, &form) };
+        f.with(|st| unsafe { store_edit(f.dlg, st, 2, &s, &form) });
         let s = f.shared.borrow().sources[2].clone();
         assert_eq!((s.url.as_str(), s.api_key.as_str()), ("http://127.0.0.1:9696/4/api", "new"));
 
@@ -2116,13 +2371,13 @@ mod tests {
         unsafe { SendMessageW(f.dlg, WM_SEARCH_SOURCES, 0, 0) };
         let mut form = SourceForm::new(Some(&key));
         form.name = "Moved".into();
-        unsafe { store_edit(f.dlg, f.st(), 0, &key, &form) };
+        f.with(|st| unsafe { store_edit(f.dlg, st, 0, &key, &form) });
         let names: Vec<String> = f.shared.borrow().sources.iter().map(|s| s.label()).collect();
         assert_eq!(names, ["New", "Renamed", "Moved"]);
-        unsafe { remove_source(f.dlg, f.st(), 0, &key) };
+        f.with(|st| unsafe { remove_source(f.dlg, st, 0, &key) });
         assert_eq!(f.shared.borrow().sources.len(), 3, "the old key is gone: nothing removed");
         let moved = f.shared.borrow().sources[2].clone();
-        unsafe { remove_source(f.dlg, f.st(), 0, &moved) };
+        f.with(|st| unsafe { remove_source(f.dlg, st, 0, &moved) });
         let names: Vec<String> = f.shared.borrow().sources.iter().map(|s| s.label()).collect();
         assert_eq!(names, ["New", "Renamed"]);
 
@@ -2130,6 +2385,77 @@ mod tests {
         f.shared.borrow_mut().sources.truncate(1);
         unsafe { SendMessageW(f.dlg, WM_SEARCH_SOURCES, 0, 0) };
         assert_eq!(f.list().len(), 1);
+    }
+
+    fn fetched_result(name: &str) -> Fetched {
+        Fetched {
+            name: name.into(),
+            label: "P".into(),
+            result: Ok(Download::Magnet(format!("magnet:?{name}"))),
+        }
+    }
+
+    /// What comes while an Add dialog is up waits for it (the state is in use): a second
+    /// fetched result, the sources changed by a browser and a search from the toolbar.
+    #[test]
+    fn what_comes_under_an_add_dialog_waits_for_it() {
+        let shared = Rc::new(RefCell::new(Shared { sources: sources(), ..Shared::default() }));
+        let dlg = open_results(&shared, "", Pick::All);
+        let window = TestWindow(dlg);
+        let s2 = shared.clone();
+        shared.borrow_mut().on_add = Some(Box::new(move |dlg| unsafe {
+            // as the Add dialog's loop would
+            assert!(crate::posted::post(dlg, WM_SEARCH_FETCHED, 0, fetched_result("second")));
+            s2.borrow_mut().sources.truncate(1);
+            PostMessageW(dlg, WM_SEARCH_SOURCES, 0, 0);
+            start_in(dlg, "debian", Pick::All);
+            pump_until(|| true);
+            assert_eq!(s2.borrow().adds.len(), 1, "the second waits for the first");
+            assert_eq!(text(dlg, ID_QUERY), "", "the search waits too");
+        }));
+        assert!(crate::posted::post(dlg, WM_SEARCH_FETCHED, 0, fetched_result("first")));
+        assert!(pump_until(|| shared.borrow().adds.len() == 2));
+        let names: Vec<String> = shared.borrow().adds.iter().map(|a| a.0.clone()).collect();
+        assert_eq!(names, ["first", "second"]);
+        assert_eq!(text(dlg, ID_QUERY), "debian");
+        assert_eq!(unsafe { send(item(dlg, ID_SOURCE), CB_GETCOUNT, 0, 0) }, 2, "All, then the one left");
+        drop(window);
+    }
+
+    /// The window destroyed under an Add dialog (the main window closed) keeps its state until
+    /// the Add returns, then frees it.
+    #[test]
+    fn a_window_destroyed_under_an_add_dialog_is_freed_after_it() {
+        let shared = Rc::new(RefCell::new(Shared { sources: sources(), ..Shared::default() }));
+        let dlg = open_results(&shared, "", Pick::All);
+        shared.borrow_mut().on_add = Some(Box::new(|dlg| unsafe {
+            DestroyWindow(dlg);
+        }));
+        assert!(crate::posted::post(dlg, WM_SEARCH_FETCHED, 0, fetched_result("first")));
+        assert!(pump_until(|| shared.borrow().results_window.is_none()));
+        assert_eq!(unsafe { IsWindow(dlg) }, 0);
+        assert_eq!(shared.borrow().adds.len(), 1);
+    }
+
+    /// A browser's change that comes while the dialog's state is in use fills the list once
+    /// it is back.
+    #[test]
+    fn a_refill_turned_away_comes_after() {
+        let f = Fixture::new(sources());
+        let s2 = f.shared.clone();
+        f.shared.borrow_mut().on_store = Some(Box::new(move || {
+            let dlg = {
+                let mut s = s2.borrow_mut();
+                s.sources.push(source("Late", "http://late/api", true));
+                s.sources_dialog.unwrap()
+            };
+            unsafe { SendMessageW(dlg, WM_SEARCH_SOURCES, 0, 0) };
+        }));
+        // the check box stores, the store tells the dialog
+        unsafe { lv_set_checked(item(f.dlg, ID_SOURCES), 2, true) };
+        let list = f.list();
+        assert_eq!(list.len(), 4);
+        assert_eq!(list[3].0, "Late");
     }
 
     /// A source shown at a row before a modal box is found again after the list changed

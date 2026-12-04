@@ -210,14 +210,12 @@ const ID_LIST: u16 = 401;
 
 struct Picker<'a> {
     list: &'a [Indexer],
-    /// Filling the list: its notifications are not the user's.
-    loading: bool,
     ticked: Option<Vec<String>>,
 }
 
 /// The site picker over `owner`: the ids ticked on OK, `None` on Cancel.
 pub fn picker(owner: HWND, list: &[Indexer]) -> Option<Vec<String>> {
-    let mut st = Picker { list, loading: false, ticked: None };
+    let mut st = Picker { list, ticked: None };
     let t = picker_template();
     unsafe {
         DialogBoxIndirectParamW(
@@ -250,15 +248,19 @@ unsafe extern "system" fn picker_proc(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARA
         }
         if msg == WM_INITDIALOG {
             SetWindowLongPtrW(dlg, DWLP_USER, lp);
-            picker_init(dlg, &mut *(lp as *mut Picker<'_>));
+            dialogs::with_state(dlg, |st: &mut Picker<'_>| picker_init(dlg, st));
             crate::fit::fit_texts(dlg, |_| Some(0));
             return 1;
         }
-        let st = GetWindowLongPtrW(dlg, DWLP_USER) as *mut Picker<'_>;
-        if st.is_null() {
-            return 0;
-        }
-        let st = &mut *st;
+        // one `&mut Picker` at a time: a notification sent back while it is in use (the list
+        // being filled) is turned away (`dialogs::with_state`), which lets the change through
+        dialogs::with_state(dlg, |st: &mut Picker<'_>| picker_message(dlg, st, msg, wp, lp)).unwrap_or(0)
+    }
+}
+
+/// [`picker_proc`]'s messages, with the state.
+unsafe fn picker_message(dlg: HWND, st: &mut Picker<'_>, msg: u32, wp: WPARAM, lp: LPARAM) -> isize {
+    unsafe {
         match msg {
             WM_COMMAND if loword(wp) == IDOK as u16 => {
                 let lv = item(dlg, ID_LIST);
@@ -283,8 +285,9 @@ unsafe extern "system" fn picker_proc(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARA
                     return 0;
                 }
                 match nm.code {
-                    // a FlareSolverr site's box cannot be ticked
-                    LVN_ITEMCHANGING if !st.loading => {
+                    // a FlareSolverr site's box cannot be ticked (by the user: `picker_init`'s own
+                    // ticks come while the state is lent, and are let through)
+                    LVN_ITEMCHANGING => {
                         let lv = &*(lp as *const NMLISTVIEW);
                         let to_on = lv.uChanged & LVIF_STATE != 0
                             && lv.uNewState & LVIS_STATEIMAGEMASK == 2 << 12
@@ -333,14 +336,12 @@ unsafe fn picker_init(dlg: HWND, st: &mut Picker<'_>) {
         controls::set_columns(lv, &cols);
         let ex = LVS_EX_FULLROWSELECT | LVS_EX_LABELTIP | LVS_EX_DOUBLEBUFFER | LVS_EX_CHECKBOXES;
         send(lv, LVM_SETEXTENDEDLISTVIEWSTYLE, ex as usize, ex as isize);
-        st.loading = true;
         for (row, i) in st.list.iter().enumerate() {
             let note = if i.needs_flaresolverr { tr!(SearchHelperNeedsFlaresolverr) } else { "" };
             lv_add(lv, row, &[&i.name, &i.language, &i.kind, note]);
             // nothing ticked for the user: only what was ticked before
             lv_set_checked(lv, row, i.configured && !i.needs_flaresolverr);
         }
-        st.loading = false;
     }
 }
 
@@ -366,7 +367,7 @@ mod tests {
     #[test]
     fn the_picker_ticks_nothing_and_refuses_flaresolverr_sites() {
         let list = [site("open", false, false), site("before", true, false), site("cf", true, true)];
-        let mut st = Picker { list: &list, loading: false, ticked: None };
+        let mut st = Picker { list: &list, ticked: None };
         let t = picker_template();
         unsafe {
             let dlg = CreateDialogIndirectParamW(

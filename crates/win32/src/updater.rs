@@ -21,9 +21,9 @@ use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Registry::{HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
 use windows_sys::Win32::UI::Controls::{PBM_SETMARQUEE, PBM_SETPOS, PBM_SETRANGE32, PBS_MARQUEE, PBS_SMOOTH};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    BS_PUSHBUTTON, DLGTEMPLATE, DialogBoxIndirectParamW, EndDialog, GetDlgItem, GetWindowLongPtrW, IDCANCEL,
-    PostMessageW, SetWindowLongPtrW, SetWindowTextW, WM_APP, WM_CLOSE, WM_COMMAND, WM_INITDIALOG, WS_CHILD,
-    WS_TABSTOP, WS_VISIBLE,
+    BS_PUSHBUTTON, DLGTEMPLATE, DialogBoxIndirectParamW, EndDialog, GetDlgItem, IDCANCEL, PostMessageW,
+    SetWindowLongPtrW, SetWindowTextW, WM_APP, WM_CLOSE, WM_COMMAND, WM_INITDIALOG, WS_CHILD, WS_TABSTOP,
+    WS_VISIBLE,
 };
 
 use crate::dialogs::{self, BUTTON, Class, DWLP_USER, STATIC, Template};
@@ -230,21 +230,30 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         }
         if msg == WM_INITDIALOG {
             SetWindowLongPtrW(dlg, DWLP_USER, lp);
-            let st = &mut *(lp as *mut State);
-            let title = wide(&st.title);
-            SetWindowTextW(dlg, title.as_ptr());
-            let name = wide(&st.name);
-            SetWindowTextW(GetDlgItem(dlg, ID_NAME as i32), name.as_ptr());
+            // the texts set with the state free (`WM_SETTEXT` comes back here)
+            let texts = dialogs::with_state(dlg, |st: &mut State| (wide(&st.title), wide(&st.name)));
+            if let Some((title, name)) = texts {
+                SetWindowTextW(dlg, title.as_ptr());
+                SetWindowTextW(GetDlgItem(dlg, ID_NAME as i32), name.as_ptr());
+            }
             send(GetDlgItem(dlg, ID_PROGRESS as i32), PBM_SETMARQUEE, 1, 0);
             crate::fit::fit_texts(dlg, |_| Some(0));
-            start(dlg, st);
+            dialogs::with_state(dlg, |st: &mut State| start(dlg, st));
             return 1;
         }
-        let st = GetWindowLongPtrW(dlg, DWLP_USER) as *mut State;
-        if st.is_null() {
-            return 0;
+        if msg == WM_APP_PROGRESS {
+            progress(dlg, wp, lp);
+            return 1;
         }
-        let st = &mut *st;
+        // one `&mut State` at a time (`dialogs::with_state`); no box opens inside it, so the
+        // worker's `WM_APP_DONE` always finds it free
+        dialogs::with_state(dlg, |st: &mut State| message(dlg, st, msg, wp, lp)).unwrap_or(0)
+    }
+}
+
+/// [`proc_`]'s messages that use the state.
+unsafe fn message(dlg: HWND, st: &mut State, msg: u32, wp: WPARAM, lp: LPARAM) -> isize {
+    unsafe {
         match msg {
             WM_COMMAND if loword(wp) == IDCANCEL as u16 => {
                 cancel(dlg, st);
@@ -252,28 +261,6 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             }
             WM_CLOSE => {
                 cancel(dlg, st);
-                1
-            }
-            WM_APP_PROGRESS => {
-                let (done, total) = (wp as u32, lp as u32);
-                let bar = GetDlgItem(dlg, ID_PROGRESS as i32);
-                if total > 0 {
-                    send(bar, PBM_SETMARQUEE, 0, 0);
-                    send(bar, PBM_SETRANGE32, 0, total as isize);
-                    send(bar, PBM_SETPOS, done as usize, 0);
-                }
-                let size = |kib: u32| fmt::size(u64::from(kib) * 1024);
-                let text = match total {
-                    0 => size(done),
-                    _ => format!(
-                        "{:.1} % ({} / {})",
-                        done as f64 * 100.0 / total as f64,
-                        size(done),
-                        size(total)
-                    ),
-                };
-                let w = wide(&text);
-                SetWindowTextW(GetDlgItem(dlg, ID_PERCENT as i32), w.as_ptr());
                 1
             }
             WM_APP_DONE => {
@@ -288,6 +275,26 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             }
             _ => 0,
         }
+    }
+}
+
+/// The worker's running total (`WM_APP_PROGRESS`).
+unsafe fn progress(dlg: HWND, wp: WPARAM, lp: LPARAM) {
+    unsafe {
+        let (done, total) = (wp as u32, lp as u32);
+        let bar = GetDlgItem(dlg, ID_PROGRESS as i32);
+        if total > 0 {
+            send(bar, PBM_SETMARQUEE, 0, 0);
+            send(bar, PBM_SETRANGE32, 0, total as isize);
+            send(bar, PBM_SETPOS, done as usize, 0);
+        }
+        let size = |kib: u32| fmt::size(u64::from(kib) * 1024);
+        let text = match total {
+            0 => size(done),
+            _ => format!("{:.1} % ({} / {})", done as f64 * 100.0 / total as f64, size(done), size(total)),
+        };
+        let w = wide(&text);
+        SetWindowTextW(GetDlgItem(dlg, ID_PERCENT as i32), w.as_ptr());
     }
 }
 

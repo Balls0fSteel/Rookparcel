@@ -28,9 +28,9 @@ use windows_sys::Win32::UI::Shell::{
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     BM_GETCHECK, BM_SETCHECK, BS_AUTOCHECKBOX, BS_DEFPUSHBUTTON, BS_GROUPBOX, BS_PUSHBUTTON, CB_ADDSTRING,
     CB_GETCURSEL, CB_SETCURSEL, CBN_SELCHANGE, CBS_DROPDOWNLIST, DLGTEMPLATE, DialogBoxIndirectParamW,
-    ES_AUTOHSCROLL, ES_AUTOVSCROLL, ES_MULTILINE, ES_WANTRETURN, EndDialog, GetDlgItem, GetWindowLongPtrW,
-    IDCANCEL, IDOK, PostMessageW, SetWindowLongPtrW, SetWindowTextW, WM_APP, WM_CLOSE, WM_COMMAND,
-    WM_INITDIALOG, WS_BORDER, WS_CHILD, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
+    ES_AUTOHSCROLL, ES_AUTOVSCROLL, ES_MULTILINE, ES_WANTRETURN, EndDialog, GetDlgItem, IDCANCEL, IDOK,
+    PostMessageW, SetWindowLongPtrW, SetWindowTextW, WM_APP, WM_CLOSE, WM_COMMAND, WM_INITDIALOG, WS_BORDER,
+    WS_CHILD, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 
 use crate::dialogs::{self, BUTTON, COMBOBOX, Class, DWLP_USER, EDIT, STATIC, Template};
@@ -197,55 +197,87 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         }
         if msg == WM_INITDIALOG {
             SetWindowLongPtrW(dlg, DWLP_USER, lp);
-            init(dlg, &(*(lp as *const State)).remembered);
+            dialogs::with_state(dlg, |st: &mut State| init(dlg, &st.remembered));
             crate::fit::fit_texts(dlg, |_| Some(0));
             return 1;
         }
-        let st = GetWindowLongPtrW(dlg, DWLP_USER) as *mut State;
-        if st.is_null() {
-            return 0;
-        }
-        let st = &mut *st;
+        // no state needed: the pickers' boxes are open with the state free
         match msg {
-            WM_COMMAND => {
-                match loword(wp) {
-                    ID_ADD_FILE => {
-                        if let Some(p) = pick_file(dlg) {
-                            set_text(item(dlg, ID_SOURCE), &p);
-                        }
+            WM_COMMAND => match loword(wp) {
+                ID_ADD_FILE => {
+                    if let Some(p) = pick_file(dlg) {
+                        set_text(item(dlg, ID_SOURCE), &p);
                     }
-                    ID_ADD_DIR => {
-                        if let Some(p) = pick_folder(dlg, tr!(CreatePickDir)) {
-                            set_text(item(dlg, ID_SOURCE), &p);
-                        }
-                    }
-                    ID_FORMAT if hiword(wp) == CBN_SELCHANGE as u16 => sync_order(dlg),
-                    id if id == IDOK as u16 && !st.busy => start(dlg, st),
-                    id if id == IDCANCEL as u16 => close(dlg, st),
-                    _ => return 0,
+                    return 1;
                 }
-                1
-            }
-            WM_CLOSE => {
-                close(dlg, st);
-                1
-            }
+                ID_ADD_DIR => {
+                    if let Some(p) = pick_folder(dlg, tr!(CreatePickDir)) {
+                        set_text(item(dlg, ID_SOURCE), &p);
+                    }
+                    return 1;
+                }
+                ID_FORMAT if hiword(wp) == CBN_SELCHANGE as u16 => {
+                    sync_order(dlg);
+                    return 1;
+                }
+                id if matches!(id as i32, IDOK | IDCANCEL) => {}
+                // only what uses the state, so that others (an edit's notification) are not
+                // turned away, each a redraw of the dialog
+                _ => return 0,
+            },
             WM_APP_PROGRESS => {
                 let (done, total) = (wp as u32, (lp as u32).max(1));
                 let bar = item(dlg, ID_PROGRESS);
                 send(bar, PBM_SETRANGE32, 0, total as isize);
                 send(bar, PBM_SETPOS, done as usize, 0);
                 set_text(item(dlg, ID_PERCENT), &format!("{:.1} %", done as f64 * 100.0 / total as f64));
+                return 1;
+            }
+            WM_CLOSE | WM_APP_DONE => {}
+            // nor any other (a paint under a message box)
+            _ => return 0,
+        }
+        // one `&mut State` at a time: a message sent back while it is in use (a message box,
+        // `SetFocus`, a control's notification) is turned away (`dialogs::with_state`). The
+        // worker's `WM_APP_DONE` is never one of them: no box opens while it hashes, and the
+        // failure's box opens once the state is free.
+        let failed = dialogs::with_state(dlg, |st: &mut State| message(dlg, st, msg, wp, lp));
+        match failed {
+            Some(Err(message)) => {
+                dialogs::error(dlg, &message);
+                SetFocus(item(dlg, IDOK as u16));
                 1
+            }
+            Some(Ok(r)) => r,
+            None => 0,
+        }
+    }
+}
+
+/// [`proc_`]'s messages that use the state; `Err` for a failure to show once it is free.
+unsafe fn message(dlg: HWND, st: &mut State, msg: u32, wp: WPARAM, lp: LPARAM) -> Result<isize, String> {
+    unsafe {
+        match msg {
+            WM_COMMAND => {
+                match loword(wp) {
+                    id if id == IDOK as u16 && !st.busy => start(dlg, st),
+                    id if id == IDCANCEL as u16 => close(dlg, st),
+                    _ => return Ok(0),
+                }
+                Ok(1)
+            }
+            WM_CLOSE => {
+                close(dlg, st);
+                Ok(1)
             }
             WM_APP_DONE => {
                 // a number naming the result (anyone can post this message)
                 if let Some(result) = crate::posted::take::<Result<Created, String>>(msg, lp) {
-                    finished(dlg, st, result);
+                    finished(dlg, st, result)?;
                 }
-                1
+                Ok(1)
             }
-            _ => 0,
+            _ => Ok(0),
         }
     }
 }
@@ -412,7 +444,9 @@ unsafe fn close(dlg: HWND, st: &mut State) {
     }
 }
 
-unsafe fn finished(dlg: HWND, st: &mut State, result: Result<Created, String>) {
+/// The worker's end. `Err` with the failure's message, for `proc_` to show once the state is
+/// free.
+unsafe fn finished(dlg: HWND, st: &mut State, result: Result<Created, String>) -> Result<(), String> {
     unsafe {
         set_busy(dlg, st, false);
         match result {
@@ -423,16 +457,17 @@ unsafe fn finished(dlg: HWND, st: &mut State, result: Result<Created, String>) {
             Err(e) => {
                 if st.closing {
                     EndDialog(dlg, IDCANCEL as isize);
-                    return;
+                    return Ok(());
                 }
                 send(item(dlg, ID_PROGRESS), PBM_SETPOS, 0, 0);
                 set_text(item(dlg, ID_PERCENT), "");
                 if e != "cancelled" {
-                    dialogs::error(dlg, &tr!(CreateFailed, error = e));
+                    return Err(tr!(CreateFailed, error = e));
                 }
                 SetFocus(item(dlg, IDOK as u16));
             }
         }
+        Ok(())
     }
 }
 
@@ -578,6 +613,11 @@ mod tests {
             Fixture { dir, dlg, st }
         }
 
+        /// `f` with the dialog's state, as its procedure lends it.
+        fn with<R>(&self, f: impl FnOnce(&mut State) -> R) -> R {
+            unsafe { dialogs::with_state(self.dlg, f) }.expect("the state is free")
+        }
+
         /// Runs this thread's messages until `f` holds.
         fn pump(&self, secs: u64, f: impl Fn(&State) -> bool) {
             let deadline = Instant::now() + Duration::from_secs(secs);
@@ -604,7 +644,7 @@ mod tests {
 
     #[test]
     fn creates_and_reports_seeding() {
-        let mut f = Fixture::new("ok", Remembered { piece: 2, seed: true, ..Remembered::default() });
+        let f = Fixture::new("ok", Remembered { piece: 2, seed: true, ..Remembered::default() });
         let dlg = f.dlg;
         unsafe {
             for id in INPUTS.into_iter().chain([ID_PROGRESS, ID_PERCENT, IDCANCEL as u16]) {
@@ -626,8 +666,8 @@ mod tests {
             set_text(item(dlg, ID_TRACKERS), "http://a/announce\r\n\r\nhttp://b/announce");
             set_text(item(dlg, ID_COMMENT), "made in a test");
             set_check(dlg, ID_PRIVATE, true);
-            let (opts, seed_from) = collect(dlg, &mut f.st).expect("valid fields");
-            hash(dlg, &mut f.st, opts, seed_from, out.clone());
+            let (opts, seed_from) = f.with(|st| collect(dlg, st)).expect("valid fields");
+            f.with(|st| hash(dlg, st, opts, seed_from, out.clone()));
             assert!(f.st.busy);
             assert_eq!(window_text(item(dlg, IDCANCEL as u16)), "Cancel");
         }
@@ -654,7 +694,7 @@ mod tests {
 
     #[test]
     fn the_version_choice_greys_out_preserve_order_and_is_remembered() {
-        let mut f = Fixture::new("format", Remembered { format: TorrentFormat::V1, ..Remembered::default() });
+        let f = Fixture::new("format", Remembered { format: TorrentFormat::V1, ..Remembered::default() });
         let dlg = f.dlg;
         let src = f.dir.join("one.bin");
         std::fs::write(&src, vec![5u8; 50_000]).unwrap();
@@ -668,7 +708,7 @@ mod tests {
             SendMessageW(dlg, WM_COMMAND, wp, item(dlg, ID_FORMAT) as LPARAM);
             assert!(IsWindowEnabled(item(dlg, ID_ORDER)) == 0, "v2 sorts the files");
             set_text(item(dlg, ID_SOURCE), &src.to_string_lossy());
-            let (opts, _) = collect(dlg, &mut f.st).unwrap();
+            let (opts, _) = f.with(|st| collect(dlg, st)).unwrap();
             assert_eq!(opts.format, TorrentFormat::V2);
             assert_eq!(f.st.remembered.format, TorrentFormat::V2);
         }
@@ -676,7 +716,7 @@ mod tests {
 
     #[test]
     fn cancel_stops_hashing_and_closes() {
-        let mut f = Fixture::new("cancel", Remembered { piece: 1, ..Remembered::default() });
+        let f = Fixture::new("cancel", Remembered { piece: 1, ..Remembered::default() });
         let dlg = f.dlg;
         let src = f.dir.join("big.bin");
         // 64 MiB in 16 KiB pieces: still hashing when Cancel arrives
@@ -684,8 +724,8 @@ mod tests {
         let out = f.dir.join("never.torrent");
         unsafe {
             set_text(item(dlg, ID_SOURCE), &src.to_string_lossy());
-            let (opts, seed_from) = collect(dlg, &mut f.st).unwrap();
-            hash(dlg, &mut f.st, opts, seed_from, out.clone());
+            let (opts, seed_from) = f.with(|st| collect(dlg, st)).unwrap();
+            f.with(|st| hash(dlg, st, opts, seed_from, out.clone()));
             SendMessageW(dlg, WM_COMMAND, IDCANCEL as usize, 0);
             assert!(f.st.cancel.load(Ordering::Relaxed) && f.st.closing);
         }

@@ -21,9 +21,8 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, SetFocus};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     BM_GETCHECK, BM_SETCHECK, BN_CLICKED, BS_AUTO3STATE, BS_AUTOCHECKBOX, BS_DEFPUSHBUTTON, BS_GROUPBOX,
     BS_PUSHBUTTON, DLGTEMPLATE, DialogBoxIndirectParamW, ES_AUTOHSCROLL, ES_AUTOVSCROLL, ES_MULTILINE,
-    ES_NUMBER, ES_WANTRETURN, EndDialog, GetDlgItem, GetWindowLongPtrW, IDCANCEL, IDOK, SetWindowLongPtrW,
-    SetWindowTextW, WM_COMMAND, WM_INITDIALOG, WS_BORDER, WS_CHILD, WS_CLIPSIBLINGS, WS_TABSTOP, WS_VISIBLE,
-    WS_VSCROLL,
+    ES_NUMBER, ES_WANTRETURN, EndDialog, GetDlgItem, IDCANCEL, IDOK, SetWindowLongPtrW, SetWindowTextW,
+    WM_COMMAND, WM_INITDIALOG, WS_BORDER, WS_CHILD, WS_CLIPSIBLINGS, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 
 use crate::dialogs::{self, BUTTON, Class, DWLP_USER, EDIT, STATIC, Template};
@@ -185,11 +184,12 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         if let Some(r) = crate::theme::dialog_message(dlg, msg, wp, lp) {
             return r;
         }
-        if msg == dialogs::WM_APP_RESCALED {
-            let st = GetWindowLongPtrW(dlg, DWLP_USER) as *mut State;
-            if !st.is_null() && rescaled(dlg, &mut *st) {
-                return 1;
-            }
+        // (turned away while the state is in use: only under a message box, where it would not
+        // reopen anyway)
+        if msg == dialogs::WM_APP_RESCALED
+            && dialogs::with_state(dlg, |st: &mut State| rescaled(dlg, st)) == Some(true)
+        {
+            return 1;
         }
         // moved onto a monitor of another scale: kept on its screen
         if let Some(r) = crate::dialogs::rescale_message(dlg, msg) {
@@ -197,21 +197,42 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         }
         if msg == WM_INITDIALOG {
             SetWindowLongPtrW(dlg, DWLP_USER, lp);
-            let st = &mut *(lp as *mut State);
-            init(dlg, st);
+            let reopen_at = dialogs::with_state(dlg, |st: &mut State| {
+                init(dlg, st);
+                st.reopen_at.take()
+            });
             crate::fit::fit_texts(dlg, |_| Some(0));
             // opened again: where it was (on the screen it was moved to)
-            if let Some(c) = st.reopen_at.take() {
+            if let Some(c) = reopen_at.flatten() {
                 dialogs::centre_at(dlg, c);
                 dialogs::keep_in_work_area(dlg);
             }
             return 1;
         }
-        let st = GetWindowLongPtrW(dlg, DWLP_USER) as *mut State;
-        if st.is_null() || msg != WM_COMMAND {
+        if msg != WM_COMMAND {
             return 0;
         }
-        command(dlg, &mut *st, loword(wp), hiword(wp) as u32) as isize
+        let (id, code) = (loword(wp), hiword(wp) as u32);
+        // no state needed
+        if matches!(id, ID_OVERRIDE_SLOTS | ID_OVERRIDE_GOAL) && code == BN_CLICKED {
+            update_enabled(dlg);
+            return 1;
+        }
+        // only OK and Cancel use the state: an edit's notification is not turned away (a redraw)
+        if !matches!(id as i32, IDOK | IDCANCEL) {
+            return 0;
+        }
+        // one `&mut State` at a time: a message sent back while it is in use (`SetFocus`, a
+        // control's notification) is turned away (`dialogs::with_state`); a refused field's
+        // box opens once it is free
+        match dialogs::with_state(dlg, |st: &mut State| command(dlg, st, id)) {
+            Some(Err(e)) => {
+                report(dlg, e);
+                1
+            }
+            Some(Ok(done)) => done as isize,
+            None => 0,
+        }
     }
 }
 
@@ -293,10 +314,11 @@ unsafe fn update_enabled(dlg: HWND) {
     }
 }
 
-unsafe fn command(dlg: HWND, st: &mut State, id: u16, code: u32) -> bool {
+/// OK and Cancel: whether it was one; `Err` with a refused field for [`report`] (the error is
+/// kept in `st.error` too).
+unsafe fn command(dlg: HWND, st: &mut State, id: u16) -> Result<bool, FieldError> {
     unsafe {
         match id {
-            ID_OVERRIDE_SLOTS | ID_OVERRIDE_GOAL if code == BN_CLICKED => update_enabled(dlg),
             _ if id == IDOK as u16 => {
                 st.props.fields = read_fields(dlg);
                 match st.props.changes() {
@@ -305,20 +327,24 @@ unsafe fn command(dlg: HWND, st: &mut State, id: u16, code: u32) -> bool {
                         st.changes = Some(c);
                         EndDialog(dlg, IDOK as isize);
                     }
-                    Err(e) => report(dlg, st, e),
+                    Err(e) => {
+                        st.error = Some(e.clone());
+                        return Err(e);
+                    }
                 }
             }
             _ if id == IDCANCEL as u16 => {
                 EndDialog(dlg, IDCANCEL as isize);
             }
-            _ => return false,
+            _ => return Ok(false),
         }
-        true
+        Ok(true)
     }
 }
 
-/// Tells the user what is wrong and puts the caret in that field.
-unsafe fn report(dlg: HWND, st: &mut State, e: FieldError) {
+/// Tells the user what is wrong and puts the caret in that field (with the state free: the
+/// box runs the dialog's messages).
+unsafe fn report(dlg: HWND, e: FieldError) {
     let id = match e.field {
         Field::Trackers => ID_TRACKERS,
         Field::UploadRate => ID_UL,
@@ -330,7 +356,6 @@ unsafe fn report(dlg: HWND, st: &mut State, e: FieldError) {
     if !cfg!(test) {
         dialogs::error(dlg, &e.message);
     }
-    st.error = Some(e);
     unsafe {
         let edit = item(dlg, id);
         SetFocus(edit);

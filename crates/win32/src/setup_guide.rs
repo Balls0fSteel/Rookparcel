@@ -28,10 +28,11 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, SetFocus};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     BM_GETCHECK, BM_SETCHECK, BN_CLICKED, BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_DEFPUSHBUTTON,
     BS_PUSHBUTTON, CB_ADDSTRING, CB_GETCURSEL, CB_SETCURSEL, CBS_DROPDOWNLIST, DLGTEMPLATE, DM_SETDEFID,
-    DialogBoxIndirectParamW, ES_AUTOHSCROLL, EndDialog, GetClientRect, GetDlgItem, GetWindowLongPtrW,
-    GetWindowRect, IDCANCEL, IDOK, MapDialogRect, MoveWindow, SW_HIDE, SW_SHOW, SWP_NOMOVE, SWP_NOZORDER,
-    SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow, WM_COMMAND, WM_CTLCOLORSTATIC, WM_DESTROY,
-    WM_GETFONT, WM_INITDIALOG, WM_SETFONT, WS_BORDER, WS_CHILD, WS_GROUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
+    DialogBoxIndirectParamW, ES_AUTOHSCROLL, EndDialog, GWLP_USERDATA, GetClientRect, GetDlgItem,
+    GetWindowLongPtrW, GetWindowRect, IDCANCEL, IDOK, MapDialogRect, MoveWindow, SW_HIDE, SW_SHOW,
+    SWP_NOMOVE, SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow, WM_COMMAND,
+    WM_CTLCOLORSTATIC, WM_DESTROY, WM_GETFONT, WM_INITDIALOG, WM_SETFONT, WS_BORDER, WS_CHILD, WS_GROUP,
+    WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 
 use crate::dialogs::{self, BUTTON, COMBOBOX, DWLP_USER, EDIT, STATIC, Template};
@@ -65,6 +66,8 @@ const W: i16 = 320;
 const H0: i16 = 200;
 const MARGIN: i32 = 10;
 const INDENT: i32 = 12;
+/// A help text's `GWLP_USERDATA` (set by `init`): drawn in grey without the state.
+const HELP_TEXT: isize = 1;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -393,49 +396,43 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         }
         if msg == WM_INITDIALOG {
             SetWindowLongPtrW(dlg, DWLP_USER, lp);
-            init(dlg, &mut *(lp as *mut State));
+            dialogs::with_state(dlg, |st: &mut State| init(dlg, st));
             return 0;
         }
-        let st = GetWindowLongPtrW(dlg, DWLP_USER) as *mut State;
-        if st.is_null() {
-            return 0;
+        // the help texts under the controls in grey; marked by `init`, so this needs no state
+        // (a paint may come while it is in use)
+        if msg == WM_CTLCOLORSTATIC {
+            if GetWindowLongPtrW(lp as HWND, GWLP_USERDATA) != HELP_TEXT {
+                return crate::theme::ctl_color(msg, wp, lp).unwrap_or(0);
+            }
+            let dc = wp as HDC;
+            SetTextColor(dc, crate::theme::sys().gray_text);
+            SetBkMode(dc, TRANSPARENT as i32);
+            return crate::theme::brush(crate::theme::Brush::Face) as isize;
         }
-        let st = &mut *st;
         // moved onto a monitor of another scale: the texts wrap anew, so every page is laid
         // out again (the first page's text was cut after two of its three lines at 150 %), and
-        // the dialog kept on the screen (once dropped)
+        // the dialog kept on the screen (once dropped). Posted, it never comes while the state
+        // is in use: no box opens inside `dialogs::with_state` here.
         if msg == crate::dialogs::WM_APP_RESCALED {
-            layout(dlg, st);
-            crate::dialogs::keep_rescaled_on_screen(dlg);
-            InvalidateRect(dlg, null(), 1);
+            if dialogs::with_state(dlg, |st: &mut State| layout(dlg, st)).is_some() {
+                crate::dialogs::keep_rescaled_on_screen(dlg);
+                InvalidateRect(dlg, null(), 1);
+            }
             return 1;
         }
         if let Some(r) = crate::dialogs::rescale_message(dlg, msg) {
             return r;
         }
         match msg {
-            WM_COMMAND => command(dlg, st, loword(wp), hiword(wp) as u32) as isize,
-            // the help texts under the controls in grey
-            WM_CTLCOLORSTATIC => {
-                let id = windows_sys::Win32::UI::WindowsAndMessaging::GetDlgCtrlID(lp as HWND) as u16;
-                let help = st
-                    .rows
-                    .iter()
-                    .flatten()
-                    .any(|r| matches!(r, Row::Text { id: i, help: true, .. } if *i == id));
-                if !help {
-                    return crate::theme::ctl_color(msg, wp, lp).unwrap_or(0);
-                }
-                let dc = wp as HDC;
-                SetTextColor(dc, crate::theme::sys().gray_text);
-                SetBkMode(dc, TRANSPARENT as i32);
-                crate::theme::brush(crate::theme::Brush::Face) as isize
-            }
+            WM_COMMAND => command(dlg, loword(wp), hiword(wp) as u32) as isize,
             WM_DESTROY => {
-                if !st.bold.is_null() {
-                    DeleteObject(st.bold);
-                    st.bold = null_mut();
-                }
+                dialogs::with_state(dlg, |st: &mut State| {
+                    if !st.bold.is_null() {
+                        DeleteObject(st.bold);
+                        st.bold = null_mut();
+                    }
+                });
                 0
             }
             _ => 0,
@@ -474,6 +471,11 @@ unsafe fn init(dlg: HWND, st: &mut State) {
         for (key, value) in values {
             if let Some(c) = st.ctl(key) {
                 write_value(dlg, c, &value);
+            }
+        }
+        for row in st.rows.iter().flatten() {
+            if let Row::Text { id, help: true, .. } = *row {
+                SetWindowLongPtrW(item(dlg, id), GWLP_USERDATA, HELP_TEXT);
             }
         }
         layout(dlg, st);
@@ -614,33 +616,59 @@ unsafe fn show_page(dlg: HWND, st: &mut State, page: usize) {
     }
 }
 
-unsafe fn command(dlg: HWND, st: &mut State, id: u16, code: u32) -> bool {
+/// The buttons. The folder picker and a refused answer's box open with the state free: they
+/// run the dialog's messages.
+unsafe fn command(dlg: HWND, id: u16, code: u32) -> bool {
     unsafe {
-        match id {
-            ID_NEXT if code == BN_CLICKED => show_page(dlg, st, st.page + 1),
-            ID_BACK if code == BN_CLICKED => show_page(dlg, st, st.page.saturating_sub(1)),
-            ID_FINISH => finish(dlg, st),
-            ID_SKIP => {
-                st.result = None;
-                EndDialog(dlg, IDCANCEL as isize);
+        if id >= page_base(0) && id % 10 == BROWSE && code == BN_CLICKED {
+            let ctl = dialogs::with_state(dlg, |st: &mut State| {
+                st.ctls.iter().find(|c| c.id + BROWSE == id).and_then(|c| Some((c.id, c.folder?)))
+            });
+            let Some(Some((edit, title))) = ctl else { return false };
+            let now = window_text(item(dlg, edit));
+            if let Some(p) = crate::create::pick_folder_at(dlg, lang::text(title), Some(&now)) {
+                set_text(item(dlg, edit), &p);
             }
-            _ if id >= page_base(0) && id % 10 == BROWSE && code == BN_CLICKED => {
-                let Some(c) = st.ctls.iter().find(|c| c.id + BROWSE == id) else { return false };
-                let Some(title) = c.folder else { return false };
-                let now = window_text(item(dlg, c.id));
-                if let Some(p) = crate::create::pick_folder_at(dlg, lang::text(title), Some(&now)) {
-                    set_text(item(dlg, c.id), &p);
+            return true;
+        }
+        if id == ID_FINISH {
+            if let Some(Some((edit, message))) = dialogs::with_state(dlg, |st: &mut State| finish(dlg, st)) {
+                if !cfg!(test) {
+                    dialogs::error(dlg, &message);
+                }
+                if let Some(edit) = edit {
+                    SetFocus(item(dlg, edit));
                 }
             }
-            _ if id >= page_base(0) && code == BN_CLICKED => update_enabled(dlg, st),
-            _ => return false,
+            return true;
         }
-        true
+        // only clicks (and Skip, Esc) use the state: an edit's notification is not turned away
+        // (a redraw)
+        if code != BN_CLICKED && id != ID_SKIP {
+            return false;
+        }
+        // one `&mut State` at a time: a message sent back while it is in use (`DM_SETDEFID`, a
+        // control's notification) is turned away (`dialogs::with_state`)
+        dialogs::with_state(dlg, |st: &mut State| {
+            match id {
+                ID_NEXT if code == BN_CLICKED => show_page(dlg, st, st.page + 1),
+                ID_BACK if code == BN_CLICKED => show_page(dlg, st, st.page.saturating_sub(1)),
+                ID_SKIP => {
+                    st.result = None;
+                    EndDialog(dlg, IDCANCEL as isize);
+                }
+                _ if id >= page_base(0) && code == BN_CLICKED => update_enabled(dlg, st),
+                _ => return false,
+            }
+            true
+        })
+        .unwrap_or(false)
     }
 }
 
-/// Finish: the answers applied, or the page of the one refused with a message.
-unsafe fn finish(dlg: HWND, st: &mut State) {
+/// Finish: the answers applied, or the page of the one refused shown. For the refused one, its
+/// control (to focus) and the message (to show once the state is free).
+unsafe fn finish(dlg: HWND, st: &mut State) -> Option<(Option<u16>, String)> {
     unsafe {
         let answers = answers(dlg, st);
         let mut opts = st.opts.clone();
@@ -649,18 +677,14 @@ unsafe fn finish(dlg: HWND, st: &mut State) {
                 st.error = None;
                 st.result = Some(opts);
                 EndDialog(dlg, IDOK as isize);
+                None
             }
             Err((key, message)) => {
                 if let Some(p) = st.guide.page_of(key) {
                     show_page(dlg, st, p);
                 }
-                if !cfg!(test) {
-                    dialogs::error(dlg, &message);
-                }
-                if let Some(c) = st.ctl(key) {
-                    SetFocus(item(dlg, c.id));
-                }
-                st.error = Some((key, message));
+                st.error = Some((key, message.clone()));
+                Some((st.ctl(key).map(|c| c.id), message))
             }
         }
     }

@@ -48,8 +48,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     BM_GETCHECK, BM_SETCHECK, BN_CLICKED, BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_DEFPUSHBUTTON, BS_GROUPBOX,
     BS_PUSHBUTTON, CB_ADDSTRING, CB_GETCURSEL, CB_RESETCONTENT, CB_SETCURSEL, CBN_SELCHANGE,
     CBS_DROPDOWNLIST, DLGTEMPLATE, DialogBoxIndirectParamW, EN_CHANGE, ES_AUTOHSCROLL, ES_AUTOVSCROLL,
-    ES_MULTILINE, ES_NUMBER, ES_PASSWORD, ES_WANTRETURN, EndDialog, GetDlgItem, GetWindowLongPtrW, IDCANCEL,
-    IDOK, MapDialogRect, SW_HIDE, SW_SHOW, SetTimer, SetWindowLongPtrW, SetWindowTextW, ShowWindow, WM_APP,
+    ES_MULTILINE, ES_NUMBER, ES_PASSWORD, ES_WANTRETURN, EndDialog, GetDlgItem, IDCANCEL, IDOK,
+    MapDialogRect, SW_HIDE, SW_SHOW, SetTimer, SetWindowLongPtrW, SetWindowTextW, ShowWindow, WM_APP,
     WM_COMMAND, WM_DESTROY, WM_HELP, WM_INITDIALOG, WM_NOTIFY, WM_TIMER, WS_BORDER, WS_CHILD, WS_GROUP,
     WS_TABSTOP, WS_VSCROLL,
 };
@@ -1271,10 +1271,15 @@ unsafe fn restore(dlg: HWND, st: &mut State<'_>, c: &Carry) {
         // the row (selecting it writes the row's own)
         let value = |id: u16| matches!(id, ID_ADV_VALUE | ID_ADV_TRUE | ID_ADV_FALSE);
         put(&|id| !value(id));
+        // the filter's `EN_CHANGE` comes while the state is in use: the table is filled here,
+        // then the row found among the filtered rows `c.row` counts
+        fill_advanced(dlg, st, None);
         if c.row.is_some() {
             fill_advanced(dlg, st, c.row);
         }
         put(&value);
+        // likewise the address's: the status line speaks of the box and address restored
+        update_tracker_status(dlg, st);
         update_dependents(dlg, st);
         update_network_controls(dlg);
         update_autostart_controls(dlg);
@@ -1744,7 +1749,13 @@ const WM_APP_ON_SCREEN: u32 = WM_APP + 2;
 thread_local! {
     /// The dialog while it is open, for [`adapters_changed`].
     static OPEN: Cell<HWND> = const { Cell::new(null_mut()) };
+    /// The `MISSED_*` messages turned away while the dialog's state was in use ([`redo_missed`]).
+    static MISSED: Cell<u8> = const { Cell::new(0) };
 }
+
+const MISSED_DPI: u8 = 1;
+const MISSED_ON_SCREEN: u8 = 2;
+const MISSED_ADAPTERS: u8 = 4;
 
 /// The engine reported its adapters (`Alert::NetworkAdapters`, kept by `network::on_alert`):
 /// an open dialog lists them in its "Network" drop-down, keeping the choice.
@@ -1763,36 +1774,109 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         }
         if msg == WM_INITDIALOG {
             OPEN.with(|o| o.set(dlg));
+            MISSED.with(|m| m.set(0));
             SetWindowLongPtrW(dlg, DWLP_USER, lp);
-            init(dlg, &mut *(lp as *mut State<'_>));
-            // opened again at another font size: what was edited, where it was
-            let carried = (*(lp as *mut State<'_>)).carry.take();
-            if let Some(c) = &carried {
-                restore(dlg, &mut *(lp as *mut State<'_>), c);
-            }
-            // the pages share the dialog: each fits among its own controls
-            crate::fit::fit_texts(dlg, |id| page_of(id).map(|p| p as i32));
-            // at the width `fit` left it
-            fit_integration_note(dlg);
-            fit_tracker_notes(dlg);
-            fit_run_notes(dlg);
-            let st = &mut *(lp as *mut State<'_>);
-            // the UI Lock page as the lock stands (it fits its status line)
-            lock_action(dlg, st, None);
-            // the greyed controls' tooltips where `fit` left the controls
-            place_tips(dlg, st);
-            if let Some(c) = carried {
-                crate::dialogs::centre_at(dlg, c.centre);
+            let centre = dialogs::with_state(dlg, |st: &mut State<'_>| {
+                init(dlg, st);
+                // opened again at another font size: what was edited, where it was
+                let carried = st.carry.take();
+                if let Some(c) = &carried {
+                    restore(dlg, st, c);
+                }
+                // the pages share the dialog: each fits among its own controls
+                crate::fit::fit_texts(dlg, |id| page_of(id).map(|p| p as i32));
+                // at the width `fit` left it
+                fit_integration_note(dlg);
+                fit_tracker_notes(dlg);
+                fit_run_notes(dlg);
+                // the UI Lock page as the lock stands (it fits its status line)
+                lock_action(dlg, st, None);
+                // the greyed controls' tooltips where `fit` left the controls
+                place_tips(dlg, st);
+                carried.map(|c| c.centre)
+            })
+            .flatten();
+            // with the state free: moved onto another screen, its `WM_DPICHANGED` is answered
+            if let Some(c) = centre {
+                crate::dialogs::centre_at(dlg, c);
             }
             // centred on its owner it may still run past an edge of the screen
             crate::dialogs::keep_in_work_area(dlg);
+            redo_missed(dlg);
             return 1;
         }
-        let st = GetWindowLongPtrW(dlg, DWLP_USER) as *mut State<'_>;
-        if st.is_null() {
+        // no state needed: also while the state is in use further up
+        if msg == WM_DESTROY {
+            if OPEN.with(Cell::get) == dlg {
+                OPEN.with(|o| o.set(null_mut()));
+            }
             return 0;
         }
-        let st = &mut *st;
+        if msg == WM_NOTIFY {
+            let nm = &*(lp as *const NMHDR);
+            if nm.code == NM_CUSTOMDRAW && nm.idFrom == ID_ADV_LIST as usize {
+                let r = controls::selection_custom_draw(&mut *(lp as *mut NMLVCUSTOMDRAW));
+                SetWindowLongPtrW(dlg, DWLP_MSGRESULT, r);
+                return 1;
+            }
+        }
+        // one `&mut State` at a time: a message sent back while it is in use (a control's
+        // notification, `SetWindowPos`, a message box's or folder picker's loop) is turned away
+        // (`dialogs::with_state`); the few whose work would be lost are done once it is free
+        match dialogs::with_state(dlg, |st: &mut State<'_>| message(dlg, st, msg, wp, lp)) {
+            Some(r) => {
+                redo_missed(dlg);
+                r
+            }
+            None => {
+                let bit = match msg {
+                    windows_sys::Win32::UI::WindowsAndMessaging::WM_DPICHANGED => MISSED_DPI,
+                    WM_APP_ON_SCREEN => MISSED_ON_SCREEN,
+                    WM_APP_ADAPTERS => MISSED_ADAPTERS,
+                    _ => 0,
+                };
+                if bit != 0 && dialogs::state_lent(dlg) {
+                    MISSED.with(|m| m.set(m.get() | bit));
+                }
+                0
+            }
+        }
+    }
+}
+
+/// The messages [`proc_`] turned away while the state was in use, done now that it is free (a
+/// DPI change or the adapters reported while a message box or folder picker was open). The
+/// timers' ticks are not kept: the next one does their work.
+unsafe fn redo_missed(dlg: HWND) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::WM_DPICHANGED;
+    loop {
+        let missed = MISSED.with(|m| m.replace(0));
+        if missed == 0 {
+            return;
+        }
+        let done = unsafe {
+            dialogs::with_state(dlg, |st: &mut State<'_>| {
+                for (bit, msg) in [
+                    (MISSED_DPI, WM_DPICHANGED),
+                    (MISSED_ON_SCREEN, WM_APP_ON_SCREEN),
+                    (MISSED_ADAPTERS, WM_APP_ADAPTERS),
+                ] {
+                    if missed & bit != 0 {
+                        // none of the three reads its parameters
+                        message(dlg, st, msg, 0, 0);
+                    }
+                }
+            })
+        };
+        if done.is_none() {
+            return;
+        }
+    }
+}
+
+/// [`proc_`]'s messages that use the state.
+unsafe fn message(dlg: HWND, st: &mut State<'_>, msg: u32, wp: WPARAM, lp: LPARAM) -> isize {
+    unsafe {
         match msg {
             // a DPI change with the dialog open: Windows rescales its controls and fonts, and the
             // page tree's symbols and indent follow. A live dialog keeps its template's font
@@ -1862,20 +1946,8 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 fill_networks(dlg, st, &choice);
                 1
             }
-            WM_DESTROY => {
-                if OPEN.with(Cell::get) == dlg {
-                    OPEN.with(|o| o.set(null_mut()));
-                }
-                0
-            }
             WM_NOTIFY => {
-                let nm = &*(lp as *const NMHDR);
-                if nm.code == NM_CUSTOMDRAW && nm.idFrom == ID_ADV_LIST as usize {
-                    let r = controls::selection_custom_draw(&mut *(lp as *mut NMLVCUSTOMDRAW));
-                    SetWindowLongPtrW(dlg, DWLP_MSGRESULT, r);
-                    return 1;
-                }
-                notify(dlg, st, nm);
+                notify(dlg, st, &*(lp as *const NMHDR));
                 0
             }
             _ => 0,
@@ -3464,7 +3536,8 @@ mod tests {
         }
 
         fn page(&mut self, page: usize) {
-            unsafe { select_page(self.dlg, &mut self.st, page) };
+            let dlg = self.dlg;
+            unsafe { dialogs::with_state(dlg, |st: &mut State<'_>| select_page(dlg, st, page)) };
         }
 
         /// The dialog closes and opens again as after a DPI change that needs another font
