@@ -1522,7 +1522,7 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   at 60 % of the width, so a label over about 215 px ends in "..." there (pseudo-locale's
   address label does; English fits).
 
-## Discoverability (2026-12-03, 1.2.103-1.2.107)
+## Discoverability (2026-12-03, 1.2.103-1.2.108)
 
 - **Built:** View ▾ at the left of a strip over the Files and Peers tabs: Tree View and Show Piece
   Bars, or Resolve Countries, the same items as the tabs' right-click menus. Win32 in 1.2.103
@@ -1535,10 +1535,16 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   (desktop only), the header menu's items; a `+` (New Tag, made known only) at the end of the
   category list's Tags heading and a delete button on the selected tag's row, plus Delete there
   (after the question). Delete in the category list no longer removes torrents (Win32, GTK).
-  Win32 draws its two buttons in the tree's custom draw (no tooltip) and takes their clicks in a
-  subclass before the tree selects.
+  Win32 draws its two buttons in the tree's custom draw and takes their clicks in a subclass
+  before the tree selects.
+- **Built (1.2.108):** the Win32 tree buttons' tooltips (the menu's texts), one rectangle tool
+  that follows the pointer onto the button under it; the tree's own clipped-text tip goes while
+  it is on one. Mac checked in Hebrew (right to left, light and dark) and at the narrowest
+  sidebar: the buttons sit at the trailing end, long tags truncate before the "−". GTK, Win32
+  and Mac clippy clean on 1.100.1, the newest stable.
 - **Open:** header tooltips ("right-click to choose columns") and a columns button in the
-  header's corner were not done; the Win32 tree buttons have no tooltip.
+  header's corner were not done. Not checked: the Win32 tooltip showing under a real pointer
+  (the test checks its tool and text); the Mac narrow sidebar in dark or right to left.
 
 ## uTP and seeding (D85, D86, issue #8; 2026-12-01, 1.2.90-1.2.91)
 
