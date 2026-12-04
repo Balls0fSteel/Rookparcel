@@ -4,6 +4,22 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-04_125714_1796385434: 1.2.121, multi-monitor run on the owner's PC; dialogs kept on a rescaled screen
+
+- **Run (owner's PC, two 1920x1080 displays, one set to 150 % for the test and set back):** a
+  portable `--demo` copy, windows moved by `SetWindowPos` and by a framed drag
+  (`WM_ENTERSIZEMOVE` .. `WM_EXITSIZEMOVE`). Main window 900x620 → 1350x930 on 150 % and back to
+  exactly 900x620; Preferences opened on 150 % (992x977) dragged to 100 % (663x609) and back,
+  and moved without a drag: laid out cleanly each time.
+- **Found:** Properties dropped on the 150 % display ran off its bottom (772x1156 on a
+  1080-line screen, OK and Cancel unreachable); Properties, Add Torrent and Create Torrent had
+  no `WM_DPICHANGED` handling after open. **Fixed:** `dialogs::rescale_message` fits their
+  texts again, shrinks a resizable one to the work area and keeps it on the screen; during a drag
+  it waits for the drop. Seen again live: Properties ends at the screen's bottom (title bar above
+  the top, Alt+Space still moves it), Create Torrent fits (772x1050). A unit test covers the
+  immediate, dragged and unscaled-drag cases.
+- Win32 tests, clippy `-D warnings`.
+
 ## 2026-12-04_123733_1796384253: 1.2.120, follow-up checks of the backlog pass
 
 - **Update box after the UI lock (Win32, GTK):** a newer version found while locked (the window

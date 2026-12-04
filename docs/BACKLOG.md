@@ -1,6 +1,6 @@
 # Detailed backlog
 
-Last updated: 2026-12-04_123733_1796384253 (Europe/Budapest).
+Last updated: 2026-12-04_125714_1796385434 (Europe/Budapest).
 
 Start with [PLAN.md](../PLAN.md) for priorities and release gates. Load only the
 topic needed here. These are open checks, known limitations and conditional
@@ -249,7 +249,8 @@ globe and pylon, dedicated 48/64 px drawings, a Web UI globe matching the networ
   hash-protected `UserChoice` can override registration. Removing an association
   removes only entries naming this executable and does not restore the previous
   app. Startup checking defaults off and is skipped for `--minimized`.
-- Main window: second-monitor `WM_DPICHANGED` is untried. Compare torrent-list
+- Main window: second-monitor `WM_DPICHANGED` tried in 1.2.121 (100 % ↔ 150 %, clean both
+  ways; see Discoverability). Compare torrent-list
   columns and Pieces columns with 2.2.1; Pieces' first column cannot be right
   aligned in a Win32 list view. Pause does not toggle to running; Start resumes.
   The accepted empty-session working set is about 20 MB; measure before memory
@@ -1597,12 +1598,15 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
 - **Built (1.2.115):** a scale change during a drag is handled when the dialog is dropped
   (reopened or fitted again; before, a dialog dropped on a 150 % monitor kept the oversize
   layout); unit-tested with posted messages.
+- **Tried (1.2.121, owner's PC, one display set to 150 % for the run):** moves and framed drags
+  between 100 % and 150 %: the main window and Preferences rescale cleanly both ways; Properties
+  ran off the screen and was fixed (CHANGELOG 2026-12-04_125714).
 - **Open:**
-  - dragging between monitors of different scale, and the drag skip itself, are untested (the
-    VM has one display; the owner's PC has two at 100 %, so a run there needs one display's
-    scale changed);
-  - Properties, Add Torrent and Create Torrent do not reopen on a live change: they keep their
-    size and are only kept on the screen;
+  - Properties, Add Torrent and Create Torrent do not reopen on a live change (1.2.121): their
+    texts are fitted again and they are shrunk to and kept on the screen. Properties is taller
+    than a 1080-line screen at 150 %, so its title bar goes above the top (Alt+Space moves it);
+    reopening it at the new scale, as Preferences does, would fit it. Add Torrent was not tried
+    live (the demo needs a `.torrent` to open it), nor Statistics or Search Results;
   - only the category tree's tooltip is placed by the pointer's depth; other comctl32 tips keep
     the offset cached at start;
   - `the_pointer_s_depth_follows_the_scale` reads the live cursor, so it depends on the
