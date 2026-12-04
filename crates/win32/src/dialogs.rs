@@ -309,6 +309,69 @@ fn message_font() -> (String, u16) {
 /// `GetWindowLongPtr` index of the dialog's user data (after the message result and the
 /// dialog procedure).
 pub const DWLP_USER: i32 = (2 * size_of::<usize>()) as i32;
+
+thread_local! {
+    /// The windows whose state [`with_state_at`] is lending out on this thread, each with
+    /// whether a nested call was turned away meanwhile.
+    static LENT: std::cell::RefCell<Vec<(HWND, bool)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// [`with_state_at`] for a dialog's `DWLP_USER`.
+pub unsafe fn with_state<S, R>(dlg: HWND, f: impl FnOnce(&mut S) -> R) -> Option<R> {
+    unsafe { with_state_at(dlg, DWLP_USER, f) }
+}
+
+/// Runs `f` with the state a window keeps at `index` (a `*mut S`, as `GetWindowLongPtrW` gives
+/// it), so that one `&mut S` exists at a time. A message box's loop, `SetWindowPos`, `SetFocus`
+/// or a control's notification calls the window's procedure again while `f` runs: that call
+/// gets `None` and leaves the state alone (the main window's `with_app` does the same). Work a
+/// nested message would have done is done by the outer code itself; a paint or a list's text
+/// it turned away is redrawn once `f` returns. `None` also for no state (before
+/// `WM_INITDIALOG`, after `WM_NCDESTROY`).
+pub unsafe fn with_state_at<S, R>(hwnd: HWND, index: i32, f: impl FnOnce(&mut S) -> R) -> Option<R> {
+    struct Lent(HWND);
+    impl Drop for Lent {
+        fn drop(&mut self) {
+            let refused = LENT.with(|l| {
+                let mut l = l.borrow_mut();
+                let at = l.iter().rposition(|&(h, _)| h == self.0);
+                at.is_some_and(|i| l.remove(i).1)
+            });
+            if refused {
+                use windows_sys::Win32::Graphics::Gdi::{RDW_ALLCHILDREN, RDW_INVALIDATE, RedrawWindow};
+                unsafe { RedrawWindow(self.0, null(), null_mut(), RDW_INVALIDATE | RDW_ALLCHILDREN) };
+            }
+        }
+    }
+    let st = unsafe { GetWindowLongPtrW(hwnd, index) } as *mut S;
+    if st.is_null() {
+        return None;
+    }
+    let busy = LENT.with(|l| {
+        let mut l = l.borrow_mut();
+        match l.iter_mut().find(|(h, _)| *h == hwnd) {
+            Some(entry) => {
+                entry.1 = true;
+                true
+            }
+            None => {
+                l.push((hwnd, false));
+                false
+            }
+        }
+    });
+    if busy {
+        return None;
+    }
+    let _lent = Lent(hwnd);
+    Some(f(unsafe { &mut *st }))
+}
+
+/// Whether [`with_state_at`] is lending out `hwnd`'s state further up this thread's stack.
+#[allow(dead_code)] // for a procedure that must not free its state while it is lent
+pub fn state_lent(hwnd: HWND) -> bool {
+    LENT.with(|l| l.borrow().iter().any(|&(h, _)| h == hwnd))
+}
 /// Where a dialog procedure leaves the result of a message such as `WM_NOTIFY` (it returns
 /// `TRUE` to say it did).
 pub const DWLP_MSGRESULT: i32 = 0;
@@ -1132,6 +1195,52 @@ mod tests {
 
     unsafe extern "system" fn nop(_: HWND, _: u32, _: WPARAM, _: LPARAM) -> isize {
         0
+    }
+
+    /// One `&mut` at a time: a nested call for the same window is turned away, another window's
+    /// state is lent out, and the window's state can be borrowed again afterwards.
+    #[test]
+    fn the_state_is_lent_once_at_a_time() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{CreateWindowExW, GWLP_USERDATA};
+        unsafe {
+            let class = wide("STATIC");
+            let make = || {
+                TestWindow(CreateWindowExW(
+                    0,
+                    class.as_ptr(),
+                    null(),
+                    0,
+                    0,
+                    0,
+                    10,
+                    10,
+                    null_mut(),
+                    null_mut(),
+                    null_mut(),
+                    null(),
+                ))
+            };
+            let (a, b) = (make(), make());
+            let (mut x, mut y) = (1u32, 10u32);
+            assert!(with_state_at(a.0, GWLP_USERDATA, |_: &mut u32| ()).is_none(), "no state yet");
+            SetWindowLongPtrW(a.0, GWLP_USERDATA, &mut x as *mut u32 as isize);
+            SetWindowLongPtrW(b.0, GWLP_USERDATA, &mut y as *mut u32 as isize);
+            let r = with_state_at(a.0, GWLP_USERDATA, |s: &mut u32| {
+                *s += 1;
+                assert!(state_lent(a.0) && !state_lent(b.0));
+                let nested = with_state_at(a.0, GWLP_USERDATA, |s: &mut u32| *s += 100);
+                let other = with_state_at(b.0, GWLP_USERDATA, |s: &mut u32| {
+                    *s += 1;
+                    *s
+                });
+                (nested, other, *s)
+            });
+            assert_eq!(r, Some((None, Some(11), 2)));
+            assert!(!state_lent(a.0));
+            assert_eq!(with_state_at(a.0, GWLP_USERDATA, |s: &mut u32| *s), Some(2));
+            SetWindowLongPtrW(a.0, GWLP_USERDATA, 0);
+            SetWindowLongPtrW(b.0, GWLP_USERDATA, 0);
+        }
     }
 
     #[test]
