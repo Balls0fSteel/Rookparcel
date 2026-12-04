@@ -3432,7 +3432,9 @@ mod tests {
                     }
                     let fetched = ip_fetched.borrow().clone();
                     match fetched {
-                        _ if !ask.from_url || ask.url.is_empty() => String::new(),
+                        // as `IpFilterList::status_for` answers
+                        _ if !ask.from_url => String::new(),
+                        _ if ask.url.is_empty() => tr!(IpFilterStatusNoUrl).to_owned(),
                         Some(u) if u == ask.url => format!("Fetching {u}"),
                         _ => tr!(TrackersStatusNone).to_owned(),
                     }
@@ -4682,8 +4684,8 @@ mod tests {
         f.click(ID_IPF);
         f.check(ID_IPF_FROM_URL, true);
         f.click(ID_IPF_FROM_URL);
-        // no address yet: nothing to say
-        assert_eq!(f.text(ID_IPF_STATUS), "");
+        // no address yet: the line asks for one
+        assert_eq!(f.text(ID_IPF_STATUS), tr!(IpFilterStatusNoUrl));
         f.set(ID_IPF_URL, &format!(" {BLOCK_LIST} "));
         unsafe { SendMessageW(f.dlg, WM_TIMER, TRACKERS_TIMER, 0) };
         assert_eq!(f.text(ID_IPF_STATUS), tr!(TrackersStatusNone));

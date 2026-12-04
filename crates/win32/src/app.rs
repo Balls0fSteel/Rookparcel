@@ -4732,6 +4732,11 @@ unsafe fn unlocked(hwnd: HWND) {
             None => {}
         }
         release_held(hwnd);
+        // a newer version found while locked (the window hidden) is asked about now, when the
+        // main window came back; one that was in the tray before the lock keeps it held
+        if IsWindowVisible(hwnd) != 0 && IsIconic(hwnd) == 0 {
+            post_held_update(hwnd);
+        }
     }
 }
 
