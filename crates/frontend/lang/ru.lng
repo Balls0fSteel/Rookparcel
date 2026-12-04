@@ -1082,6 +1082,7 @@ LockTitle=Rookparcel заблокирован
 LockPrompt=Введите ПИН-код, чтобы показать Rookparcel:
 LockWrong=Неверный ПИН-код.
 LockWait=Слишком много неверных ПИН-кодов. Попробуйте снова через {secs} с.
+LockWaitOne=Слишком много неверных ПИН-кодов. Попробуйте снова через 1 с.
 PinSetTitle=Задать ПИН-код
 PinChangeTitle=Изменить ПИН-код
 PinRemoveTitle=Удалить ПИН-код

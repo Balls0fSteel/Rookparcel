@@ -247,7 +247,13 @@ impl Pack {
                 }
                 let Ok(size_dirs) = std::fs::read_dir(&sub) else { continue };
                 for size_dir in size_dirs.take(MAX_ENTRIES).flatten() {
-                    let Some(px) = size_dir.file_name().to_str().and_then(|s| s.parse::<u32>().ok()) else {
+                    // only a folder named as the size is read later (`16`, not `016` or `+16`): any
+                    // other name is not this folder, whose checks would not cover what is read
+                    let Some(px) = size_dir
+                        .file_name()
+                        .to_str()
+                        .and_then(|s| s.parse::<u32>().ok().filter(|px| px.to_string() == s))
+                    else {
                         continue;
                     };
                     let path = size_dir.path();
@@ -617,10 +623,13 @@ mod tests {
         put(&s.0, "p/toolbar/32/start.png", start);
         put(&s.0, "p/toolbar-dark/16/start.png", start_dark);
         put(&s.0, "p/states/16/seeding.png", StateIcon::Seeding.png(16));
-        // left out: an unknown ID, a wrong folder, a size that is not a number, not a .png
+        // left out: an unknown ID, a wrong folder, a size that is not a number or not written
+        // as one (the folder read later would be `24/`, not this one), not a .png
         put(&s.0, "p/toolbar/32/nonsense.png", start);
         put(&s.0, "p/other/32/start.png", start);
         put(&s.0, "p/toolbar/big/start.png", start);
+        put(&s.0, "p/toolbar/024/start.png", start);
+        put(&s.0, "p/toolbar/+24/start.png", start);
         put(&s.0, "p/toolbar/24/start.bmp", start);
         let pack = Pack::open(&s.0, "p").unwrap();
         assert_eq!(pack.info.name, "Test");

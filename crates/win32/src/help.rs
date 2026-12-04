@@ -377,7 +377,10 @@ pub fn for_menu_text(text: &str) -> Option<H> {
     }
     H::ALL.iter().copied().find(|h| {
         let k = h.key();
-        (k.starts_with("Menu") || k.starts_with("Tool") || k.starts_with("Shutdown"))
+        (k.starts_with("Menu")
+            || k.starts_with("Tool")
+            || k.starts_with("Shutdown")
+            || k.starts_with("Peers"))
             && S::from_key(k).is_some_and(|s| lang::text(s) == text)
     })
 }

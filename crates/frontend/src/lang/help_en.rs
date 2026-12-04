@@ -734,6 +734,14 @@ helps! {
     MenuPrioritizeByOrder = "Gives the selected files falling priorities in their order in the torrent, so they finish one after another; skipped ones are downloaded again. With the filter on, it orders all the torrent's files.";
     /// win32 app.rs cmd::FILE_RELOCATE -> relocate_file -> dialogs::relocate_file, rename_file
     MenuRelocate = "Picks a new place for the selected file and moves it there, or, when it is not on disk, uses the file found there; a Force Re-check counts its pieces.";
+    /// win32 app.rs cmd::FILES_TREE -> pref ui.files_tree (D62); also View ▾ over the tab
+    MenuFilesTree = "Shows the files in their folders, which open and close, instead of one plain list.";
+    /// win32 app.rs cmd::FILES_PIECE_BARS -> pref ui.files_piece_bars (D84); also View ▾ over the tab
+    MenuFilesPieceBars = "Adds a column that draws which pieces of each file are downloaded. Off, the pieces are not asked for.";
+
+    // ---- Menu: Peers tab
+    /// win32 app.rs cmd::RESOLVE_COUNTRIES -> GuiOptions::resolve_country (D82); also View ▾ over the tab
+    PeersResolveCountries = "Shows each peer's country as a flag before its address. While this is on, a free country database (about 5 MB) is downloaded, and again once a month; addresses are looked up on this computer.";
 
     // ---- Menu: tray
     /// win32 app.rs cmd::TRAY_TOGGLE -> toggle_window (SW_HIDE)

@@ -1082,6 +1082,7 @@ LockTitle=Rookparcel נעול
 LockPrompt=הזינו את קוד ה-PIN כדי להציג את Rookparcel:
 LockWrong=קוד PIN שגוי.
 LockWait=יותר מדי קודי PIN שגויים. נסו שוב בעוד {secs} שנ׳.
+LockWaitOne=יותר מדי קודי PIN שגויים. נסו שוב בעוד שנייה.
 PinSetTitle=הגדרת קוד PIN
 PinChangeTitle=שינוי קוד PIN
 PinRemoveTitle=הסרת קוד PIN

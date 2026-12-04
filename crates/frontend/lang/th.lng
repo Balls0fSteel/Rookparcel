@@ -1082,6 +1082,7 @@ LockTitle=Rookparcel ถูกล็อกอยู่
 LockPrompt=ป้อน PIN เพื่อแสดง Rookparcel:
 LockWrong=PIN ไม่ถูกต้อง
 LockWait=ป้อน PIN ผิดหลายครั้งเกินไป โปรดลองอีกครั้งใน {secs} วินาที
+LockWaitOne=ป้อน PIN ผิดหลายครั้งเกินไป โปรดลองอีกครั้งใน 1 วินาที
 PinSetTitle=ตั้ง PIN
 PinChangeTitle=เปลี่ยน PIN
 PinRemoveTitle=เอา PIN ออก

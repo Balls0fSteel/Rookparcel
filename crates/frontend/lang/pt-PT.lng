@@ -1082,6 +1082,7 @@ LockTitle=O Rookparcel está bloqueado
 LockPrompt=Introduza o PIN para mostrar o Rookparcel:
 LockWrong=PIN incorreto.
 LockWait=Demasiados PIN incorretos. Tente novamente dentro de {secs} segundos.
+LockWaitOne=Demasiados PIN incorretos. Tente novamente dentro de 1 segundo.
 PinSetTitle=Definir PIN
 PinChangeTitle=Alterar PIN
 PinRemoveTitle=Remover PIN

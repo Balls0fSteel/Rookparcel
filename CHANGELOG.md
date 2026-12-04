@@ -4,6 +4,31 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-04_115531_1796381731: 1.2.115, backlog pass: the tray, the Trackers page, menu help, an icon-pack Low
+
+- **The owner asked** to work on the rest of the backlog. This first change set takes the items
+  that need no owner decision and no other machine; three helpers work the engine, the Web UI and
+  fuzzing in parallel (their own entries follow).
+- **Preferences dropped on another scale:** a scale change while the dialog is dragged is now
+  handled when it is dropped (reopened at the fitting size or fitted again). Before, only the
+  rescale itself was skipped, and a dialog dropped on a 150 % monitor kept the oversize layout
+  (`a_drop_after_a_rescale_fits_the_dialog_again`).
+- **To the tray:** Statistics and Search Results go with the main window into the tray and come
+  back with it (they stayed on the screen). Uses the UI lock's hide and restore; not seen live.
+- **Trackers page:** Update Now on an address, then Cancel, no longer deletes the applied
+  address's kept list: a list of another address is kept, never used, until the new address's
+  list replaces it, as the block list does since 1.2.63. The new address is still fetched at
+  once (the old list's date no longer counts for it). The Win32 status line follows the page's
+  own box and address (`status_for`, as GTK's), live as they change. A long fetch error is cut
+  at 160 characters on the line (the Logger has it whole), so it no longer grows over the help
+  pane.
+- **Status-bar help** for Tree View, Show Piece Bars and Resolve Countries (Win32 menus).
+- **UI lock:** "Try again in 1 second." in the last second (`LockWaitOne`, 35 tables).
+- **GTK:** the header menu's Name item is ticked and greyed, as Win32's.
+- **Security (Low, 1.2.102 review):** an icon pack's size folder counts only when named as the
+  plain number (`16`, not `016` or `+16`).
+- Win32 202 tests, frontend 489, clippy `-D warnings` (GTK cross-linted for Linux).
+
 ## 2026-12-04_113733_1796380653: 1.2.114, Preferences reopens on a live DPI change; the Discoverability open list settled (Win32)
 
 - **The owner asked** to fix Add Torrent's Size line and settle the other open items of BACKLOG "Discoverability". Other BACKLOG sections were not part of this pass.
@@ -82,21 +107,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
 - **Fixed (found on the Windows VM):** with a clipped tag name, the tree's own full-name tip came back on its timer beside "Delete Tag" (TTM_POP lasts only until then). The tree's tooltip is now off (`TTM_ACTIVATE`) while the pointer is on a row button; the tool also moves when the button's rectangle changes under a still pointer.
 - **Checked under a real pointer:** Win32 on the Windows 11 VM (header, "+", Delete Tag, the clipped name: 8 trials only "Delete Tag" at 0.6, 2 and 5 s, the full name back on the name); GTK on Xvfb (tooltip, the header's right-click menu); Mac VM in English light and Hebrew dark, and the narrowest sidebar in dark and in Hebrew. Win32 193, frontend 489 and nox tests pass; clippy `-D warnings` on 1.100.1 for Win32, GTK and both Mac targets; the Web UI's titles read in the built-in browser.
 - **Seen in passing:** a portable `--demo` start probes port 8080 on 0.0.0.0 (`webui_host::first_free_port`), which raises Windows' firewall prompt on a new exe path; a real start's BitTorrent listener raises it anyway, so it is left as is. Windows added two Block rules for the VM's test path.
-
-## 2026-12-04_081650_1796368610: 1.2.108, tooltips on the Win32 tag buttons; 1.2.107's open checks
-
-- **The owner asked** for the three things 1.2.107 left: tooltips on the Win32 tree buttons, the Mac in right to left and with a narrow sidebar, and GTK clippy on the newest stable.
-- **Win32:** `help::part_tip`, a tooltip with one rectangle tool on the tree. The tree's subclass, installed after the tooltip's own so it runs first, moves the tool onto the button under the pointer (or onto nothing) with the menu's text (`lang::plain`). It resets on scroll, size and selection change, pops on a click, and pops the tree's own clipped-text tip over a button. It follows the dark mode with the tree's tooltip.
-- **Mac, no code change:** Hebrew in light and dark: the menus mirror, "+" and "−" sit at the trailing (left) end clear of the text, and both, ⌫ and ⌘⌫ ask as in English. At the narrowest sidebar (140 pt) a 41-character tag truncates before the "−" and both buttons work. `columns-tags.applescript` now finds menus by position (any language) and takes the sidebar's side, a tag name and a divider drag.
-- **Checked:** Rust 1.100.1 (the newest stable, installed beside the others): clippy `-D warnings` clean on GTK (cross, stand-in `pkg-config`), Win32 and both Mac targets. Win32 193 tests; `columns_and_tags_need_no_right_click` now also checks the tool's text and rectangle on and off the button.
-- **Not checked:** the Win32 tooltip appearing under a real pointer (a hidden desktop has none; the test checks the tool); the Mac narrow sidebar in dark or right to left.
-
-## 2026-12-04_012211_1796343731: 1.2.107, columns and tags without a right-click
-
-- **The owner asked** for both things that still opened only with a right-click: choosing the torrent list's columns, and New Tag / Delete Tag in the sidebar.
-- **Columns:** Options > Columns ▸ (Win32, GTK), View > Columns ▸ (macOS, between Show Status Bar and Full Screen), Columns ▸ under ⋯ (Web UI, not on phones, where the list has no columns). Each is filled from the header's own menu as it opens, so the two always agree; Name stays greyed or absent. New key `MenuColumns` in all 34 languages, with its Win32 help text.
-- **Tags:** a "+" at the end of the Tags heading makes a tag (the create-only New Tag), and a delete button on the selected tag's row deletes it after asking. Win32 draws both with tree custom draw and takes the click in a subclass (no selection, no drag); GTK uses symbolic icons with the menu texts as tooltips; the Mac uses `plus` / `minus.circle` through new table hooks; the Web UI uses + and ×.
-- **Delete key:** in the category list it now deletes the selected tag (after asking) and does nothing elsewhere; before, in Win32 and GTK it removed the list's selected torrents. On the Mac ⌫ and ⌘⌫ on a tag delete it; ⌘⌫ elsewhere in the sidebar still removes torrents as before.
-- **Mac:** the Tags heading can no longer be collapsed: its show/hide control would sit where the "+" is.
-- **Checked:** Win32 clippy `-D warnings`, 193 tests (new `columns_and_tags_need_no_right_click`) and hidden-desktop screenshots; frontend lang tests; Web UI in the built-in browser against a mock nox, desktop and phone; GTK cross-clippy on 1.90 and 38 tests plus screenshots on the Xubuntu VM; Mac clippy for both targets, 33 tests on the real Mac, and the macOS VM in light and dark (`tools/mac-vm/columns-tags.applescript`). Wiki pages updated in five languages.
-- **Not done:** tooltips on the Win32 tree buttons; Mac right-to-left and narrow-sidebar checks (BACKLOG "Discoverability").

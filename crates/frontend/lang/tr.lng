@@ -1082,6 +1082,7 @@ LockTitle=Rookparcel kilitli
 LockPrompt=Rookparcel'i göstermek için PIN'i girin:
 LockWrong=PIN yanlış.
 LockWait=Çok fazla yanlış PIN girildi. {secs} saniye sonra yeniden deneyin.
+LockWaitOne=Çok fazla yanlış PIN girildi. 1 saniye sonra yeniden deneyin.
 PinSetTitle=PIN'i ayarla
 PinChangeTitle=PIN'i değiştir
 PinRemoveTitle=PIN'i kaldır

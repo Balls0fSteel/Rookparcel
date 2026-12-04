@@ -1082,6 +1082,7 @@ LockTitle=Rookparcel قفل است
 LockPrompt=برای نمایش Rookparcel پین را وارد کنید:
 LockWrong=پین نادرست است.
 LockWait=پین نادرست بیش از حد وارد شد. پس از {secs} ثانیه دوباره بکوشید.
+LockWaitOne=پین نادرست بیش از حد وارد شد. پس از ۱ ثانیه دوباره بکوشید.
 PinSetTitle=تنظیم پین
 PinChangeTitle=تغییر پین
 PinRemoveTitle=برداشتن پین

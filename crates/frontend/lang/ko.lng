@@ -1082,6 +1082,7 @@ LockTitle=Rookparcel이 잠겨 있습니다
 LockPrompt=Rookparcel을 표시하려면 PIN을 입력하십시오:
 LockWrong=PIN이 틀렸습니다.
 LockWait=PIN을 너무 많이 틀렸습니다. {secs}초 후에 다시 시도하세요.
+LockWaitOne=PIN을 너무 많이 틀렸습니다. 1초 후에 다시 시도하세요.
 PinSetTitle=PIN 설정
 PinChangeTitle=PIN 변경
 PinRemoveTitle=PIN 제거

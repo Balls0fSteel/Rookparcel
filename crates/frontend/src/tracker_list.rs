@@ -60,6 +60,14 @@ impl Reject {
     }
 }
 
+/// `text` cut to at most `max` characters, the cut marked with "...".
+fn short(text: &str, max: usize) -> String {
+    match text.char_indices().nth(max) {
+        Some((at, _)) => format!("{}...", text[..at].trim_end()),
+        None => text.to_owned(),
+    }
+}
+
 /// Whether `url` may be fetched as a tracker list: `https://` with a host, no blanks or
 /// control characters, of a sane length.
 pub fn is_list_url(url: &str) -> bool {
@@ -293,9 +301,11 @@ impl TrackerList {
         let _ = rookparcel_core::util::private_file::write(path, text.as_bytes());
     }
 
-    /// New preferences. A list fetched from another address than the new one is forgotten at
-    /// once (it must not outlive the address it came from), and the new address is fetched at
-    /// the next tick.
+    /// New preferences; the new address is fetched at the next tick. A list fetched from
+    /// another address is never given to the engine ([`TrackerList::tiers`]) but stays kept,
+    /// in the cache too, until the new address's list replaces it: Update Now on an address
+    /// that is then not applied (Cancel) goes back to it without fetching it again, as the
+    /// block list's copy does.
     pub fn configure(&mut self, config: Config) {
         if config == self.config && self.next.is_some() == self.wants_fetch() {
             return;
@@ -303,23 +313,17 @@ impl TrackerList {
         let url_changed = config.url != self.config.url || config.from_url != self.config.from_url;
         self.config = config;
         if self.fetched_url != self.config.url {
-            if !self.fetched_url.is_empty() {
-                self.fetched.clear();
-                self.fetched_url.clear();
-                self.fetched_at = 0;
-                if let Some(path) = &self.cache {
-                    let _ = std::fs::remove_file(path);
-                }
-            }
             self.error = None;
         }
         if !self.wants_fetch() {
             self.next = None;
             self.error = (self.config.from_url && !self.config.url.is_empty()).then_some(Reject::NotHttps);
         } else if url_changed || self.next.is_none() {
-            // a list from the cache that is still fresh waits for its day
+            // a list of this address from the cache that is still fresh waits for its day
             let age = rookparcel_core::util::time::unix_now().saturating_sub(self.fetched_at);
-            let fresh = self.fetched_at > 0 && (0..REFRESH.as_secs() as i64).contains(&age);
+            let fresh = self.fetched_at > 0
+                && self.fetched_url == self.config.url
+                && (0..REFRESH.as_secs() as i64).contains(&age);
             let wait = if fresh { REFRESH - Duration::from_secs(age as u64) } else { Duration::ZERO };
             self.next = Some(Instant::now() + wait);
         }
@@ -430,10 +434,12 @@ impl TrackerList {
         let have = (self.fetched_at > 0 && self.fetched_url == url).then(|| {
             tr!(TrackersStatusOk, count = count(&self.fetched), time = fmt::date_time(self.fetched_at))
         });
-        let error = self.error.as_ref().filter(|_| url == self.config.url);
+        // a long reason (a TLS or proxy error) is cut short here: the line sits above the help
+        // pane and grows with its text; the Logger has the whole reason
+        let error = self.error.as_ref().filter(|_| url == self.config.url).map(|e| short(&e.text(), 160));
         match (error, have) {
-            (Some(e), Some(have)) => format!("{} {have}", tr!(TrackersStatusFailed, error = e.text())),
-            (Some(e), None) => tr!(TrackersStatusFailed, error = e.text()),
+            (Some(e), Some(have)) => format!("{} {have}", tr!(TrackersStatusFailed, error = e)),
+            (Some(e), None) => tr!(TrackersStatusFailed, error = e),
             (None, Some(have)) => have,
             (None, None) => tr!(TrackersStatusNone).to_owned(),
         }
@@ -591,11 +597,27 @@ mod tests {
         assert!(run(&mut l).is_empty());
         assert!(l.next.is_some_and(|t| t > Instant::now() + Duration::from_secs(3600)));
 
-        // another address: the old list is gone at once, cache and all
+        // another address (Update Now on a typed one): the old list is not used, and the new
+        // address is fetched at once, not a day later; the cache stays until it is replaced
         let other = Config { url: "https://other.example/x".into(), ..config.clone() };
-        l.configure(other);
+        l.configure(other.clone());
         assert_eq!(l.tiers(), vec![vec![A.to_owned()]]);
-        assert!(!cache.exists());
+        assert!(l.next.is_some_and(|t| t <= Instant::now()));
+        assert!(cache.exists());
+        // Cancel: the applied address again, its kept list in use without a fetch
+        l.configure(config.clone());
+        assert_eq!(l.tiers(), all);
+        assert!(run(&mut l).is_empty());
+        assert!(l.next.is_some_and(|t| t > Instant::now() + Duration::from_secs(3600)));
+        // the other address applied and fetched: its list replaces the kept one
+        fn any(_: &str, _: Option<FetchProxy>) -> Result<Parsed, Reject> {
+            parse_fetched(format!("{B}\n").as_bytes())
+        }
+        l.fetcher = any;
+        l.configure(other.clone());
+        run(&mut l);
+        let l = TrackerList::new(Some(cache.clone()), other);
+        assert_eq!(l.fetched_url, "https://other.example/x");
 
         // switched off: only the typed list; both off: nothing
         let mut l = TrackerList::new(Some(cache.clone()), Config { from_url: false, ..config.clone() });
@@ -633,6 +655,17 @@ mod tests {
             l.status_for(true, url).starts_with(&tr!(TrackersStatusFailed, error = Reject::NotAList.text()))
         );
         assert_eq!(l.status_for(true, "https://other.example/x"), none);
+
+        // a long reason is cut short on the line (the Logger has it whole)
+        fn long(_: &str, _: Option<FetchProxy>) -> Result<Parsed, Reject> {
+            Err(Reject::Fetch("é".repeat(500)))
+        }
+        l.fetcher = long;
+        l.refresh_now();
+        let log = run(&mut l);
+        assert!(log[0].contains(&"é".repeat(500)));
+        let line = l.status_for(true, url);
+        assert!(line.contains(&format!("{}...", "é".repeat(160))) && !line.contains(&"é".repeat(161)));
 
         // applied off: the line is empty; ticked again on the page, the kept list shows
         l.configure(Config { from_url: false, ..config });
@@ -678,11 +711,10 @@ mod tests {
             let l = TrackerList::new(Some(cache.clone()), config.clone());
             assert!(l.tiers().is_empty(), "{text:?}");
         }
-        // a good cache of another address is dropped when the address set is not its own
+        // a good cache of another address is not used while the address set is not its own
         std::fs::write(&cache, format!("# https://elsewhere.example/t.txt\n# 5\n{A}\n")).unwrap();
         let l = TrackerList::new(Some(cache.clone()), config);
         assert!(l.tiers().is_empty());
-        assert!(!cache.exists());
         let _ = std::fs::remove_dir_all(cache.parent().unwrap());
     }
 }
