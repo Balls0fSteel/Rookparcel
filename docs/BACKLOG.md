@@ -1522,7 +1522,7 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   at 60 % of the width, so a label over about 215 px ends in "..." there (pseudo-locale's
   address label does; English fits).
 
-## Discoverability (2026-12-03, 1.2.103-1.2.112)
+## Discoverability (2026-12-03, 1.2.103-1.2.113)
 
 - **Built:** View ▾ at the left of a strip over the Files and Peers tabs: Tree View and Show Piece
   Bars, or Resolve Countries, the same items as the tabs' right-click menus. Win32 in 1.2.103
@@ -1567,6 +1567,10 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
 - **Built (1.2.112):** Preferences opens at the largest point size (9 pt down to 7) that fits the
   owner monitor's work area: 8 pt at 1080p 150 % and 1280x720, 7 pt at 175 % and 1440p 200 %;
   the size is predicted before the dialog exists (`dialogs::dialog_size`).
+- **Built (1.2.113):** Torrent Properties, Add Torrent and Create Torrent the same way (8 pt at
+  1080p 150 %, 7 pt at 175 %); Add Torrent cuts a remembered size to the screen and keeps the
+  remembered one when closed at the cut size. The other templates are at most 292 dialog units
+  tall (RSS Downloader) and fit 1080p at 150 %; the setup guide grows with its text, unchecked.
 - **Open:**
   - the Web UI's header title is only read from the page (a browser draws `title` itself);
   - after a live 100 → 150 % change, comctl32 still opens tooltips 18 px below the pointer
@@ -1577,10 +1581,8 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
     title bar goes above it. Only reopening would give the smaller font, which needs a record
     of unapplied edits first (Apply is always enabled). `SetDialogDpiChangeBehavior` from
     `WM_DPICHANGED` comes too late for that change and breaks the next one;
-  - other dialogs run past a 1080 px screen at 150 % when opened fresh (VM, work area 1008):
-    Torrent Properties 772x1156 with OK / Cancel off-screen, Add Torrent 1072x1090 and Create
-    Torrent 772x1050 with their buttons behind the taskbar. `dialogs::fit_points` could size
-    them as it does Preferences;
+  - Add Torrent's "Size" line is 2-3 px taller than the gap above Select All / Select None and
+    overlaps their top (template rows, at every font size; nothing visible collides);
   - after a live change to 125 %, Connection's "Address range:" label is 96 px wide (100 on a
     fresh open) and shows only "Address" (seen in 1.2.111's build too);
   - the drag skip in Preferences' move after a DPI change (`WM_ENTERSIZEMOVE`) and dragging

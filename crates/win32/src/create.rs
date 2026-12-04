@@ -106,7 +106,8 @@ pub fn show(owner: HWND, remembered: &mut Remembered) -> Option<Done> {
         seed_from: None,
         done: None,
     };
-    let template = template();
+    // a smaller font where the dialog would run past the screen (150 % on a 1080-line one)
+    let template = template(crate::dialogs::fit_points(owner, W, H));
     unsafe {
         DialogBoxIndirectParamW(
             GetModuleHandleW(null()),
@@ -122,7 +123,12 @@ pub fn show(owner: HWND, remembered: &mut Remembered) -> Option<Done> {
     st.done
 }
 
-fn template() -> Vec<u16> {
+/// The dialog's size (dialog units).
+const W: i16 = 300;
+const H: i16 = 318;
+
+/// The template, its font at `points` instead of the system's size (`dialogs::fit_points`).
+fn template(points: Option<u16>) -> Vec<u16> {
     const C: u32 = WS_CHILD | WS_VISIBLE;
     const TAB: u32 = C | WS_TABSTOP;
     const LINE: u32 = TAB | WS_BORDER | ES_AUTOHSCROLL as u32;
@@ -131,7 +137,7 @@ fn template() -> Vec<u16> {
     const CHECK: u32 = TAB | BS_AUTOCHECKBOX as u32;
     const GROUP: u32 = C | BS_GROUPBOX as u32;
     const LABEL: u32 = C | SS_RIGHT;
-    let mut t = Template::new(300, 318);
+    let mut t = Template::with_points(W, H, points);
     t.item(BUTTON, 0xffff, GROUP, [7, 4, 286, 50], tr!(CreateSource));
     t.item(EDIT, ID_SOURCE, LINE, [14, 17, 272, 13], "");
     t.item(BUTTON, ID_ADD_FILE, PUSH, [126, 35, 78, 14], tr!(CreateAddFile));
@@ -554,7 +560,7 @@ mod tests {
                 seed_from: None,
                 done: None,
             });
-            let template = template();
+            let template = template(None);
             let dlg = unsafe {
                 CreateDialogIndirectParamW(
                     GetModuleHandleW(null()),

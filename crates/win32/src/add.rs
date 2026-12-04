@@ -160,6 +160,9 @@ struct State {
     min: (i32, i32),
     /// The window's size when it closed (96-DPI pixels).
     window: (i32, i32),
+    /// The size it opened with (pixels) where the remembered size was cut to the screen: closed
+    /// at that size, the remembered one is kept for a larger screen.
+    cut: Option<(i32, i32)>,
     /// "Don't show this again" was checked when OK was pressed.
     again: bool,
 }
@@ -181,6 +184,7 @@ impl State {
             rects: Vec::new(),
             min: (0, 0),
             window: (0, 0),
+            cut: None,
             again: false,
         }
     }
@@ -208,7 +212,8 @@ pub fn remember(prefs: &mut Prefs, shown: &Shown) {
 /// Shows the dialog for `ti`.
 pub fn show(owner: HWND, ti: &TorrentInfo, setup: Setup) -> Shown {
     let mut st = State::new(ti, setup);
-    let template = template();
+    // a smaller font where the dialog would run past the screen (150 % on a 1080-line one)
+    let template = template(crate::dialogs::fit_points(owner, W, H));
     unsafe {
         DialogBoxIndirectParamW(
             GetModuleHandleW(null()),
@@ -221,7 +226,12 @@ pub fn show(owner: HWND, ti: &TorrentInfo, setup: Setup) -> Shown {
     Shown { choice: st.choice, window: st.window, dont_show_again: st.again }
 }
 
-fn template() -> Vec<u16> {
+/// The dialog's smallest size (dialog units).
+const W: i16 = 420;
+const H: i16 = 331;
+
+/// The template, its font at `points` instead of the system's size (`dialogs::fit_points`).
+fn template(points: Option<u16>) -> Vec<u16> {
     const C: u32 = WS_CHILD | WS_VISIBLE;
     const TAB: u32 = C | WS_TABSTOP;
     const LINE: u32 = TAB | WS_BORDER | ES_AUTOHSCROLL as u32;
@@ -234,7 +244,7 @@ fn template() -> Vec<u16> {
     let list = TAB | WS_BORDER | LVS_REPORT | LVS_OWNERDATA | LVS_SHOWSELALWAYS | LVS_SHAREIMAGELISTS;
     // 2.2.1's layout: one column, the contents' list the whole width. Everything is 7 units
     // in from the box around it; the two boxes and OK / Cancel keep 7 to the dialog's edge.
-    let mut t = Template::new(420, 331);
+    let mut t = Template::with_points(W, H, points);
     t.item(BUTTON, ID_BOX_SAVE, GROUP, [7, 4, 406, 92], tr!(AddSaveIn));
     t.item(COMBOBOX, ID_SAVE, COMBO, [14, 16, 370, 150], "");
     t.item(BUTTON, ID_BROWSE, PUSH, [388, 15, 18, 14], "...");
@@ -364,7 +374,11 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 wp.length = size_of::<WINDOWPLACEMENT>() as u32;
                 if GetWindowPlacement(dlg, &mut wp) != 0 {
                     let (r, dpi) = (wp.rcNormalPosition, GetDpiForWindow(dlg).max(96));
-                    st.window = (unscale(r.right - r.left, dpi), unscale(r.bottom - r.top, dpi));
+                    let size = (r.right - r.left, r.bottom - r.top);
+                    st.window = match (st.cut, st.setup.window) {
+                        (Some(cut), Some(remembered)) if cut == size => remembered,
+                        _ => (unscale(size.0, dpi), unscale(size.1, dpi)),
+                    };
                 }
                 if st.checks != 0 {
                     ImageList_Destroy(st.checks);
@@ -476,11 +490,20 @@ unsafe fn resizable(dlg: HWND, st: &mut State) {
         st.min = (w.right - w.left, w.bottom - w.top);
         let Some((rw, rh)) = st.setup.window else { return };
         let dpi = GetDpiForWindow(dlg).max(96);
-        let (cx, cy) = (scale(rw, dpi).max(st.min.0), scale(rh, dpi).max(st.min.1));
-        let (mut x, mut y) = (w.left - (cx - st.min.0) / 2, w.top - (cy - st.min.1) / 2);
+        let (mut cx, mut cy) = (scale(rw, dpi).max(st.min.0), scale(rh, dpi).max(st.min.1));
         let mut mi: MONITORINFO = zeroed();
         mi.cbSize = size_of::<MONITORINFO>() as u32;
-        if GetMonitorInfoW(MonitorFromWindow(dlg, MONITOR_DEFAULTTONEAREST), &mut mi) != 0 {
+        let on_screen = GetMonitorInfoW(MonitorFromWindow(dlg, MONITOR_DEFAULTTONEAREST), &mut mi) != 0;
+        if on_screen {
+            // a size remembered on a larger screen (or scale) is cut to this one's
+            let work = mi.rcWork;
+            let want = (cx, cy);
+            cx = cx.min(work.right - work.left).max(st.min.0);
+            cy = cy.min(work.bottom - work.top).max(st.min.1);
+            st.cut = Some((cx, cy)).filter(|&now| now != want);
+        }
+        let (mut x, mut y) = (w.left - (cx - st.min.0) / 2, w.top - (cy - st.min.1) / 2);
+        if on_screen {
             let work = mi.rcWork;
             x = x.min(work.right - cx).max(work.left);
             y = y.min(work.bottom - cy).max(work.top);
@@ -1087,7 +1110,7 @@ mod tests {
             }
             let ti = TorrentInfo::from_bytes(&torrent("Pack", files, comment)).expect("test torrent");
             let mut st = Box::new(State::new(&ti, setup));
-            let template = template();
+            let template = template(None);
             let dlg = unsafe {
                 CreateDialogIndirectParamW(
                     GetModuleHandleW(null()),
@@ -1182,6 +1205,33 @@ mod tests {
             // Preferences' "Do not download files named" off (D74)
             exclude: String::new(),
         }
+    }
+
+    /// A remembered size larger than the screen opens cut to the screen; closed at that size it
+    /// stays remembered (for a larger screen), resized it is the new size.
+    #[test]
+    fn a_remembered_size_larger_than_the_screen_is_kept() {
+        let big = Some((20_000, 20_000));
+        let mut f = Fixture::new(&FILES, Setup { window: big, ..setup() });
+        let (cut, dpi) = unsafe {
+            let mut r: RECT = zeroed();
+            GetWindowRect(f.dlg, &mut r);
+            ((r.right - r.left, r.bottom - r.top), GetDpiForWindow(f.dlg).max(96))
+        };
+        assert!(cut.0 < 20_000 && cut.1 < 20_000, "{cut:?}");
+        let dlg = f.dlg;
+        unsafe { DestroyWindow(dlg) };
+        assert_eq!(f.st.window, (20_000, 20_000));
+        let mut g = Fixture::new(&FILES, Setup { window: big, ..setup() });
+        unsafe {
+            let keep = SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE;
+            SetWindowPos(g.dlg, null_mut(), 0, 0, cut.0 - 10, cut.1 - 10, keep);
+            DestroyWindow(g.dlg);
+        }
+        assert_eq!(g.st.window, (unscale(cut.0 - 10, dpi), unscale(cut.1 - 10, dpi)));
+        // the fixtures' own drop destroys no other window
+        f.dlg = null_mut();
+        g.dlg = null_mut();
     }
 
     #[test]

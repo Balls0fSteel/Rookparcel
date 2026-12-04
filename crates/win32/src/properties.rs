@@ -57,7 +57,8 @@ struct State {
 pub fn show(owner: HWND, title: &str, props: Properties) -> Option<Changes> {
     let multi = props.count > 1;
     let mut st = State { title: title.to_owned(), props, changes: None, error: None };
-    let template = template(multi);
+    // a smaller font where the dialog would run past the screen (150 % on a 1080-line one)
+    let template = template(multi, crate::dialogs::fit_points(owner, W, H));
     unsafe {
         DialogBoxIndirectParamW(
             GetModuleHandleW(null()),
@@ -70,15 +71,20 @@ pub fn show(owner: HWND, title: &str, props: Properties) -> Option<Changes> {
     st.changes
 }
 
-/// The General tab's layout (dialog units); `multi` gives the check boxes a third state.
-fn template(multi: bool) -> Vec<u16> {
+/// The dialog's size (dialog units).
+const W: i16 = 300;
+const H: i16 = 352;
+
+/// The General tab's layout (dialog units); `multi` gives the check boxes a third state, and
+/// the font is at `points` instead of the system's size (`dialogs::fit_points`).
+fn template(multi: bool, points: Option<u16>) -> Vec<u16> {
     const C: u32 = WS_CHILD | WS_VISIBLE;
     const TAB: u32 = C | WS_TABSTOP;
     const NUMBER: u32 = TAB | WS_BORDER | ES_AUTOHSCROLL as u32 | ES_NUMBER as u32;
     const GROUP: u32 = C | BS_GROUPBOX as u32;
     let check = TAB | if multi { BS_AUTO3STATE } else { BS_AUTOCHECKBOX } as u32;
     let tracker_box = TAB | WS_BORDER | WS_VSCROLL | (ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN) as u32;
-    let mut t = Template::new(300, 352);
+    let mut t = Template::with_points(W, H, points);
     t.item(BUTTON, 0xffff, GROUP, [14, 24, 272, 78], tr!(PropsTrackers));
     t.item(EDIT, ID_TRACKERS, tracker_box, [21, 36, 258, 60], "");
 
@@ -321,7 +327,7 @@ mod tests {
             let multi = props.count > 1;
             let mut st =
                 Box::new(State { title: "Properties - t".into(), props, changes: None, error: None });
-            let template = template(multi);
+            let template = template(multi, None);
             let dlg = unsafe {
                 CreateDialogIndirectParamW(
                     GetModuleHandleW(null()),

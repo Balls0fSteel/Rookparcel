@@ -724,9 +724,9 @@ const FRAME: u32 = WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME as u32;
 /// scale, at 6 pt it is not at 150 % (18 px for a 20 px box).
 const MIN_POINTS: u16 = 7;
 
-/// The window size (pixels) a fixed dialog of `cx` × `cy` dialog units gets with the message
-/// font at `points` and `dpi`: the dialog manager's base units are the font's cell height and
-/// its average letter width.
+/// The window size (pixels) a dialog of `cx` × `cy` dialog units gets with the message font at
+/// `points` and `dpi`: the dialog manager's base units are the font's cell height and its
+/// average letter width. (Add Torrent's sizing border, added once open, keeps the window's size.)
 pub fn dialog_size(cx: i16, cy: i16, points: u16, dpi: u32) -> (i32, i32) {
     use windows_sys::Win32::Graphics::Gdi::{
         CreateCompatibleDC, CreateFontIndirectW, DeleteDC, DeleteObject, GetTextExtentPoint32W,
@@ -970,21 +970,21 @@ mod tests {
                 );
                 assert!(!dlg.is_null());
                 let window = TestWindow(dlg);
-                let mut r: windows_sys::Win32::Foundation::RECT = zeroed();
-                windows_sys::Win32::UI::WindowsAndMessaging::GetWindowRect(dlg, &mut r);
+                let size = || {
+                    let mut r: windows_sys::Win32::Foundation::RECT = zeroed();
+                    windows_sys::Win32::UI::WindowsAndMessaging::GetWindowRect(dlg, &mut r);
+                    (r.right - r.left, r.bottom - r.top)
+                };
                 let dpi = windows_sys::Win32::UI::HiDpi::GetDpiForWindow(dlg);
-                assert_eq!(
-                    dialog_size(431, 351, points, dpi),
-                    (r.right - r.left, r.bottom - r.top),
-                    "{points} pt"
-                );
+                assert_eq!(dialog_size(431, 351, points, dpi), size(), "{points} pt");
                 drop(window);
             }
         }
         // a smaller font gives a smaller dialog; the smallest still has check-box-high rows
         for dpi in [96, 120, 144, 168, 192] {
-            assert!(dialog_size(431, 351, system - 1, dpi).1 < dialog_size(431, 351, system, dpi).1);
-            let row = (dialog_size(4, 80, MIN_POINTS, dpi).1 - dialog_size(4, 0, MIN_POINTS, dpi).1) / 8;
+            let size = |cy, points| dialog_size(431, cy, points, dpi).1;
+            assert!(size(351, system - 1) < size(351, system));
+            let row = (size(80, MIN_POINTS) - size(0, MIN_POINTS)) / 8;
             assert!(row >= (13 * dpi as i32 + 95) / 96, "{row} px at {dpi}");
         }
     }
