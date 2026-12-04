@@ -1077,6 +1077,12 @@ struct State<'a> {
     points: Option<u16>,
     /// The user is dragging the dialog.
     moving: bool,
+    /// The dialog closed to open again at another font size ([`reopen_wanted`]), taking over
+    /// what was edited.
+    carry: Option<Carry>,
+    /// The Advanced row whose value the value controls were last given, and that value
+    /// ([`typed_value`]).
+    adv_shown: Option<(&'static str, AdvValue)>,
 }
 
 /// Shows the dialog modally at `page` (a [`PAGES`] index). Returns whether anything was
@@ -1084,22 +1090,29 @@ struct State<'a> {
 pub fn show_at(owner: HWND, opts: Options, settings_dir: &Path, hooks: Hooks<'_>, page: usize) -> bool {
     let mut st = State::new(opts, settings_dir, hooks);
     st.page = page.min(PAGES.len() - 1);
-    // a smaller font where the dialog would run past the screen (150 % on a 1080-line one)
-    st.points = crate::dialogs::fit_points(owner, DLG_W, DLG_H);
-    let template = build_at(st.points).0;
-    unsafe {
-        DialogBoxIndirectParamW(
-            GetModuleHandleW(null()),
-            template.as_ptr() as *const DLGTEMPLATE,
-            owner,
-            Some(proc_),
-            &mut st as *mut State<'_> as LPARAM,
-        );
-        if st.images != 0 {
-            ImageList_Destroy(st.images);
+    loop {
+        // a smaller font where the dialog would run past the screen (150 % on a 1080-line one)
+        st.points = crate::dialogs::fit_points(owner, DLG_W, DLG_H);
+        let template = build_at(st.points).0;
+        let ended = unsafe {
+            let r = DialogBoxIndirectParamW(
+                GetModuleHandleW(null()),
+                template.as_ptr() as *const DLGTEMPLATE,
+                owner,
+                Some(proc_),
+                &mut st as *mut State<'_> as LPARAM,
+            );
+            if st.images != 0 {
+                ImageList_Destroy(st.images);
+            }
+            r
+        };
+        // only a dialog that closed to open again (a dialog that failed to open says 0 or -1)
+        if ended != REOPEN || st.carry.is_none() {
+            return st.applied;
         }
+        st.reopen();
     }
-    st.applied
 }
 
 impl<'a> State<'a> {
@@ -1131,9 +1144,189 @@ impl<'a> State<'a> {
             f1_at: None,
             points: None,
             moving: false,
+            carry: None,
+            adv_shown: None,
         }
     }
+
+    /// Ready for the dialog to open again ([`Carry`]): what `init` builds starts empty; the
+    /// options, the page, what was applied and the carried edits stay.
+    fn reopen(&mut self) {
+        self.tree_items.clear();
+        self.shown.clear();
+        self.rows.clear();
+        // the new dialog's status lines are empty: shown again, not taken as already shown
+        self.tracker_status = None;
+        self.ip_status = None;
+        self.languages.clear();
+        self.themes.clear();
+        self.icon_packs.clear();
+        self.icons_drawn = 0;
+        self.networks.clear();
+        self.images = 0;
+        self.tips = None;
+        self.help.clear();
+        self.pane.clear();
+        self.f1_for = std::ptr::null_mut();
+        self.f1_at = None;
+        self.moving = false;
+    }
 }
+
+/// A control's state as edited, for the dialog opened again ([`Carry`]).
+enum Kept {
+    Text(String),
+    Check(usize),
+    Choice(isize),
+    Grid([Mode; scheduler::CELLS]),
+}
+
+/// What the dialog takes over when it closes to open again at another font size (a DPI change
+/// that the size it opened with no longer suits, [`reopen_wanted`]): every field, box and
+/// choice and the schedule as edited, unapplied (read against what was written, as Apply
+/// reads them); the Advanced table's selected row; where its centre was.
+struct Carry {
+    kept: Vec<(u16, Kept)>,
+    row: Option<usize>,
+    centre: (i32, i32),
+}
+
+/// The dialog's controls as edited ([`Carry`]).
+unsafe fn carry(dlg: HWND) -> Carry {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        BS_3STATE, BS_AUTO3STATE, BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_CHECKBOX, BS_RADIOBUTTON,
+        BS_TYPEMASK, CB_GETCURSEL, CBS_DROPDOWNLIST, GW_CHILD, GW_HWNDNEXT, GWL_STYLE, GetDlgCtrlID,
+        GetWindow, GetWindowLongW, GetWindowRect,
+    };
+    unsafe {
+        let mut kept = Vec::new();
+        let mut h = GetWindow(dlg, GW_CHILD);
+        while !h.is_null() {
+            let id = GetDlgCtrlID(h) as u16;
+            let style = GetWindowLongW(h, GWL_STYLE) as u32;
+            let class = crate::util::class_name(h);
+            let state = match class.to_ascii_lowercase().as_str() {
+                // a read-only box shows what the dialog writes, not an edit
+                "edit" if style & windows_sys::Win32::UI::WindowsAndMessaging::ES_READONLY as u32 == 0 => {
+                    Some(Kept::Text(window_text(h)))
+                }
+                "button" => {
+                    let kind = style & BS_TYPEMASK as u32;
+                    [
+                        BS_CHECKBOX,
+                        BS_AUTOCHECKBOX,
+                        BS_3STATE,
+                        BS_AUTO3STATE,
+                        BS_RADIOBUTTON,
+                        BS_AUTORADIOBUTTON,
+                    ]
+                    .contains(&(kind as i32))
+                    .then(|| Kept::Check(send(h, BM_GETCHECK, 0, 0) as usize))
+                }
+                "combobox" if style & 3 == CBS_DROPDOWNLIST as u32 => {
+                    Some(Kept::Choice(send(h, CB_GETCURSEL, 0, 0)))
+                }
+                "combobox" => Some(Kept::Text(window_text(h))),
+                _ if class == sched_grid::CLASS => sched_grid::get(h).map(Kept::Grid),
+                _ => None,
+            };
+            if let Some(s) = state {
+                kept.push((id, s));
+            }
+            h = GetWindow(h, GW_HWNDNEXT);
+        }
+        let mut r: RECT = std::mem::zeroed();
+        GetWindowRect(dlg, &mut r);
+        Carry { kept, row: selected_row(dlg), centre: ((r.left + r.right) / 2, (r.top + r.bottom) / 2) }
+    }
+}
+
+/// The carried edits back in the dialog opened again (after `init` wrote the options), and
+/// what greys and shows by them.
+unsafe fn restore(dlg: HWND, st: &mut State<'_>, c: &Carry) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::CB_SETCURSEL;
+    unsafe {
+        let put = |only: &dyn Fn(u16) -> bool| {
+            for (id, state) in c.kept.iter().filter(|(id, _)| only(*id)) {
+                let h = item(dlg, *id);
+                if h.is_null() {
+                    continue;
+                }
+                match state {
+                    Kept::Text(s) => set_text(h, s),
+                    Kept::Check(v) => {
+                        send(h, BM_SETCHECK, *v, 0);
+                    }
+                    Kept::Choice(v) => {
+                        send(h, CB_SETCURSEL, *v as usize, 0);
+                    }
+                    Kept::Grid(t) => sched_grid::set(h, t),
+                }
+            }
+        };
+        // the Advanced table: its filter (which fills it), the row, then the value typed for
+        // the row (selecting it writes the row's own)
+        let value = |id: u16| matches!(id, ID_ADV_VALUE | ID_ADV_TRUE | ID_ADV_FALSE);
+        put(&|id| !value(id));
+        if c.row.is_some() {
+            fill_advanced(dlg, st, c.row);
+        }
+        put(&value);
+        update_dependents(dlg, st);
+        update_network_controls(dlg);
+        update_autostart_controls(dlg);
+        update_webui_controls(dlg, st);
+        update_ip_filter_status(dlg, st, None);
+    }
+}
+
+/// After a DPI change: whether the dialog should open again at another font size, the size it
+/// opened with no longer being the one that fits ([`crate::dialogs::fit_points`]). Only on its
+/// owner's monitor (where it opens again), not while another window of its is in front (a
+/// message, a folder picker: the dialog is disabled) and not during a drag.
+unsafe fn reopen_wanted(dlg: HWND, st: &State<'_>) -> bool {
+    use windows_sys::Win32::Graphics::Gdi::{
+        MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTOPRIMARY, MonitorFromWindow,
+    };
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GW_OWNER, GetWindow};
+    unsafe {
+        let owner = GetWindow(dlg, GW_OWNER);
+        !st.moving
+            && IsWindowEnabled(dlg) != 0
+            && MonitorFromWindow(dlg, MONITOR_DEFAULTTONEAREST)
+                == MonitorFromWindow(owner, MONITOR_DEFAULTTOPRIMARY)
+            && crate::dialogs::fit_points(owner, DLG_W, DLG_H) != st.points
+    }
+}
+
+/// Moves the dialog so its centre is at `centre` (screen pixels).
+unsafe fn centre_at(dlg: HWND, (x, y): (i32, i32)) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetWindowRect, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos,
+    };
+    unsafe {
+        let mut r: RECT = std::mem::zeroed();
+        GetWindowRect(dlg, &mut r);
+        let (w, h) = (r.right - r.left, r.bottom - r.top);
+        SetWindowPos(dlg, null_mut(), x - w / 2, y - h / 2, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+}
+
+/// The texts fitted again where a rescale left them (a DPI change Windows rescaled the dialog
+/// for: a label's text grows by more than its width did).
+unsafe fn refit(dlg: HWND, st: &State<'_>) {
+    unsafe {
+        crate::fit::fit_texts(dlg, |id| page_of(id).map(|p| p as i32));
+        fit_integration_note(dlg);
+        fit_tracker_notes(dlg);
+        fit_run_notes(dlg);
+        place_tips(dlg, st);
+    }
+}
+
+/// The result of a dialog that closed to open again at another font size ([`Carry`]).
+const REOPEN: isize = 0x5245;
 
 /// The dialog's size (dialog units).
 const DLG_W: i16 = 431;
@@ -1590,6 +1783,11 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             OPEN.with(|o| o.set(dlg));
             SetWindowLongPtrW(dlg, DWLP_USER, lp);
             init(dlg, &mut *(lp as *mut State<'_>));
+            // opened again at another font size: what was edited, where it was
+            let carried = (*(lp as *mut State<'_>)).carry.take();
+            if let Some(c) = &carried {
+                restore(dlg, &mut *(lp as *mut State<'_>), c);
+            }
             // the pages share the dialog: each fits among its own controls
             crate::fit::fit_texts(dlg, |id| page_of(id).map(|p| p as i32));
             // at the width `fit` left it
@@ -1601,6 +1799,9 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             lock_action(dlg, st, None);
             // the greyed controls' tooltips where `fit` left the controls
             place_tips(dlg, st);
+            if let Some(c) = carried {
+                centre_at(dlg, c.centre);
+            }
             // centred on its owner it may still run past an edge of the screen
             crate::dialogs::keep_in_work_area(dlg);
             return 1;
@@ -1613,18 +1814,25 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         match msg {
             // a DPI change with the dialog open: Windows rescales its controls and fonts, and the
             // page tree's symbols and indent follow. A live dialog keeps its template's font
-            // size, so rescaled it may run past the screen (100 % to 150 % on a 1080-line one):
-            // it is moved so that at least its buttons are on it. (Turning Windows' rescale off
-            // with `SetDialogDpiChangeBehavior` here is too late for this change and breaks the
-            // next one; reopening at a smaller size would lose what was typed.) The result is the
-            // default handling's.
+            // size, so rescaled it may run past the screen (100 % to 150 % on a 1080-line one)
+            // or keep a smaller size than it needs now: then it opens again at the size that
+            // fits, with what was edited (`Carry`). (Turning Windows' rescale off with
+            // `SetDialogDpiChangeBehavior` here is too late for this change and breaks the next
+            // one.) The result is the default handling's.
             windows_sys::Win32::UI::WindowsAndMessaging::WM_DPICHANGED => {
                 tree_images(dlg, st);
                 windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW(dlg, WM_APP_ON_SCREEN, 0, 0);
                 0
             }
-            // not while the user drags it (onto a monitor of another scale): it is theirs to place
             WM_APP_ON_SCREEN => {
+                if reopen_wanted(dlg, st) {
+                    st.carry = Some(carry(dlg));
+                    EndDialog(dlg, REOPEN);
+                    return 1;
+                }
+                // rescaled: the texts fit again; on the screen, its buttons at least (not while
+                // the user drags it onto a monitor of another scale: it is theirs to place)
+                refit(dlg, st);
                 if !st.moving {
                     crate::dialogs::keep_in_work_area(dlg);
                 }
@@ -2008,6 +2216,13 @@ unsafe fn write_controls(dlg: HWND, st: &mut State<'_>) {
         update_tracker_status(dlg, st);
         write_integration(dlg, st);
         write_webui(dlg, st);
+        update_dependents(dlg, st);
+    }
+}
+
+/// The controls that grey (or show) by others' values, as those stand.
+unsafe fn update_dependents(dlg: HWND, st: &mut State<'_>) {
+    unsafe {
         update_exclude_controls(dlg);
         update_ip_filter_controls(dlg);
         update_move_controls(dlg);
@@ -2681,6 +2896,8 @@ unsafe fn notify(dlg: HWND, st: &mut State<'_>, nm: &NMHDR) {
                 if page == st.page {
                     return;
                 }
+                // a value typed for the selected Advanced row and not yet Set stays
+                let typed = if page == PAGE_ADVANCED { typed_value(dlg, st) } else { None };
                 if page == PAGE_ADVANCED {
                     // the table shows what the pages say now
                     if !read_or_complain(dlg, st) {
@@ -2690,6 +2907,9 @@ unsafe fn notify(dlg: HWND, st: &mut State<'_>, nm: &NMHDR) {
                     fill_advanced(dlg, st, sel);
                 }
                 show_page(dlg, st, page);
+                if let Some(v) = typed {
+                    put_value(dlg, &v);
+                }
             }
             // DB-IP's attribution (D82): their site, by mouse or by Enter
             (ID_GEOIP_LINK, code) if code == NM_CLICK || code == NM_RETURN => {
@@ -2762,17 +2982,49 @@ unsafe fn show_value_controls(dlg: HWND, st: &mut State<'_>) {
         show(ID_ADV_VALUE, !is_bool);
         show(ID_ADV_TRUE, is_bool);
         show(ID_ADV_FALSE, is_bool);
-        match entry.map(|e| e.get(&st.opts.settings)) {
-            Some(Value::Bool(b)) => {
-                set_check(dlg, ID_ADV_TRUE, b);
-                set_check(dlg, ID_ADV_FALSE, !b);
-            }
-            Some(v) => set_text(item(dlg, ID_ADV_VALUE), &v.to_string()),
-            None => set_text(item(dlg, ID_ADV_VALUE), ""),
-        }
+        let value = match entry.map(|e| e.get(&st.opts.settings)) {
+            Some(Value::Bool(b)) => AdvValue::Bool(b),
+            Some(v) => AdvValue::Text(v.to_string()),
+            None => AdvValue::Text(String::new()),
+        };
+        put_value(dlg, &value);
+        st.adv_shown = entry.map(|e| (e.name, value));
         for id in [ID_ADV_VALUE, ID_ADV_SET, ID_ADV_RESET] {
             EnableWindow(item(dlg, id), entry.is_some() as i32);
         }
+    }
+}
+
+/// The Advanced value controls' content: True / False, or the text field's.
+#[derive(Clone, PartialEq)]
+enum AdvValue {
+    Bool(bool),
+    Text(String),
+}
+
+unsafe fn put_value(dlg: HWND, v: &AdvValue) {
+    unsafe {
+        match v {
+            AdvValue::Bool(b) => {
+                set_check(dlg, ID_ADV_TRUE, *b);
+                set_check(dlg, ID_ADV_FALSE, !*b);
+            }
+            AdvValue::Text(s) => set_text(item(dlg, ID_ADV_VALUE), s),
+        }
+    }
+}
+
+/// The value typed (or chosen) for the selected Advanced row and not yet Set: what the value
+/// controls hold when it differs from what they were given for that row.
+unsafe fn typed_value(dlg: HWND, st: &State<'_>) -> Option<AdvValue> {
+    unsafe {
+        let (name, shown) = st.adv_shown.as_ref()?;
+        let e = selected_row(dlg).and_then(|i| st.rows.get(i))?;
+        let now = match shown {
+            AdvValue::Bool(_) => AdvValue::Bool(checked(dlg, ID_ADV_TRUE)),
+            AdvValue::Text(_) => AdvValue::Text(window_text(item(dlg, ID_ADV_VALUE))),
+        };
+        (e.name == *name && now != *shown).then_some(now)
     }
 }
 
@@ -3212,6 +3464,27 @@ mod tests {
             unsafe { select_page(self.dlg, &mut self.st, page) };
         }
 
+        /// The dialog closes and opens again as after a DPI change that needs another font
+        /// size (`reopen_wanted`), carrying what was edited.
+        fn reopen(&mut self) {
+            unsafe {
+                let c = carry(self.dlg);
+                DestroyWindow(self.dlg);
+                self.st.reopen();
+                self.st.carry = Some(c);
+                let template = build_at(Some(crate::dialogs::message_font_points() - 1)).0;
+                self.dlg = CreateDialogIndirectParamW(
+                    GetModuleHandleW(null()),
+                    template.as_ptr() as *const DLGTEMPLATE,
+                    std::ptr::null_mut(),
+                    Some(proc_),
+                    &mut *self.st as *mut State<'_> as LPARAM,
+                );
+                assert!(!self.dlg.is_null());
+                assert!(self.st.carry.is_none(), "taken by the new dialog");
+            }
+        }
+
         fn last_applied(&self) -> Options {
             self.applied.borrow().last().cloned().expect("nothing applied")
         }
@@ -3510,6 +3783,98 @@ mod tests {
         assert_eq!(f.text(ID_WEBUI_STATUS), tr!(WebUiRemoteWindow));
         f.check(ID_WEBUI, true);
         assert!(unsafe { webui_edit(f.dlg, &f.st) }.unwrap().is_none());
+    }
+
+    #[test]
+    fn edits_survive_opening_again_at_another_size() {
+        let mut f = Fixture::new(defaults());
+        f.set(ID_PORT, "45678");
+        f.check(ID_LSD, false);
+        unsafe { send(item(f.dlg, ID_ENC_OUT), CB_SETCURSEL, 2, 0) };
+        let mut table = [Mode::Full; scheduler::CELLS];
+        table[5] = Mode::Off;
+        unsafe { sched_grid::set(item(f.dlg, ID_SCHED_GRID), &table) };
+        f.check(ID_WEBUI, true);
+        f.click(ID_WEBUI);
+        f.set(ID_WEBUI_USER, "fitcheck");
+        f.set(ID_WEBUI_PASS, "s3cret");
+        // the Advanced table filtered, a row selected and a value typed for it, not yet Set
+        f.page(PAGE_ADVANCED);
+        f.set(ID_ADV_FILTER, "pex");
+        let row = f.advanced_row("max_pex_peers");
+        f.select_row(row);
+        f.set(ID_ADV_VALUE, "77");
+        f.page(PAGE_WEBUI);
+        f.reopen();
+        assert_eq!(f.text(ID_ADV_FILTER), "pex");
+        assert_eq!(unsafe { selected_row(f.dlg) }, Some(row));
+        assert_eq!(f.st.rows[row].name, "max_pex_peers");
+        assert_eq!(f.text(ID_ADV_VALUE), "77");
+        // the same page, the edits in their controls, what greys by them following
+        assert_eq!(f.st.page, PAGE_WEBUI);
+        assert_eq!(f.text(ID_PORT), "45678");
+        assert_eq!(f.text(ID_WEBUI_USER), "fitcheck");
+        unsafe {
+            assert!(!checked(f.dlg, ID_LSD) && checked(f.dlg, ID_WEBUI));
+            assert_eq!(send(item(f.dlg, ID_ENC_OUT), CB_GETCURSEL, 0, 0), 2);
+            assert_eq!(sched_grid::get(item(f.dlg, ID_SCHED_GRID)), Some(table));
+            assert!(IsWindowEnabled(item(f.dlg, ID_WEBUI_USER)) != 0);
+        }
+        // nothing was applied by opening again; Apply applies the carried edits
+        assert!(f.applied.borrow().is_empty());
+        f.click(ID_APPLY);
+        let o = f.last_applied();
+        assert_eq!(settings::listen_port(&o.settings), Some(45678));
+        assert!(!o.settings.enable_lsd);
+        assert_eq!(o.gui.schedule.table, table);
+        let edit = f.web_edits.borrow().last().cloned().expect("the Web UI stored");
+        assert_eq!(edit.setup.username, "fitcheck");
+    }
+
+    /// Fitting the texts again (after a DPI change Windows rescaled the dialog for) moves
+    /// nothing where they already fit: at the same DPI every control stays put.
+    #[test]
+    fn fitting_again_moves_nothing_that_fits() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{GW_CHILD, GW_HWNDNEXT, GetWindow, GetWindowRect};
+        let f = Fixture::new(defaults());
+        let rects = || unsafe {
+            let mut all = Vec::new();
+            let mut h = GetWindow(f.dlg, GW_CHILD);
+            while !h.is_null() {
+                let mut r: RECT = std::mem::zeroed();
+                GetWindowRect(h, &mut r);
+                all.push((h, r.left, r.top, r.right, r.bottom));
+                h = GetWindow(h, GW_HWNDNEXT);
+            }
+            all
+        };
+        let before = rects();
+        assert!(before.len() > 100);
+        unsafe { refit(f.dlg, &f.st) };
+        assert_eq!(rects(), before);
+    }
+
+    /// A value typed for an Advanced row and not yet Set stays when another page is visited
+    /// and the table is shown again.
+    #[test]
+    fn a_typed_advanced_value_stays_across_pages() {
+        let f = Fixture::new(defaults());
+        let tree = |page: usize, f: &Fixture| unsafe {
+            send(item(f.dlg, ID_TREE), TVM_SELECTITEM, TVGN_CARET as usize, f.st.tree_items[page]);
+        };
+        tree(PAGE_ADVANCED, &f);
+        let row = f.advanced_row("max_pex_peers");
+        f.select_row(row);
+        let stored = f.text(ID_ADV_VALUE);
+        f.set(ID_ADV_VALUE, "77");
+        tree(PAGE_WEBUI, &f);
+        tree(PAGE_ADVANCED, &f);
+        assert_eq!(f.text(ID_ADV_VALUE), "77");
+        // not typed: the stored value, as the pages left it
+        f.set(ID_ADV_VALUE, &stored);
+        tree(PAGE_WEBUI, &f);
+        tree(PAGE_ADVANCED, &f);
+        assert_eq!(f.text(ID_ADV_VALUE), stored);
     }
 
     #[test]

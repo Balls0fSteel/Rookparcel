@@ -265,9 +265,10 @@ fn template(points: Option<u16>) -> Vec<u16> {
     t.item(STATIC, 0xffff, C, [14, 125, 36, 9], tr!(AddComment));
     t.item(STATIC, ID_T_COMMENT, VALUE, [54, 125, 352, 9], "");
     t.item(STATIC, 0xffff, C, [14, 136, 36, 9], tr!(AddSize));
-    t.item(STATIC, ID_T_SIZE, VALUE, [54, 136, 352, 9], "");
+    // Select All / None beside the size and the date, as in 2.2.1: both lines stop before
+    // them (the buttons reach a unit into the size's row)
+    t.item(STATIC, ID_T_SIZE, VALUE, [54, 136, 244, 9], "");
     t.item(STATIC, 0xffff, C, [14, 147, 36, 9], tr!(AddDate));
-    // Select All / None beside the date, as in 2.2.1
     t.item(STATIC, ID_T_DATE, VALUE, [54, 147, 244, 9], "");
     t.item(BUTTON, ID_ALL, PUSH, [302, 144, 50, 14], tr!(MenuSelectAll));
     t.item(BUTTON, ID_NONE, PUSH, [356, 144, 50, 14], tr!(MenuSelectNone));
@@ -1204,6 +1205,36 @@ mod tests {
             window: None,
             // Preferences' "Do not download files named" off (D74)
             exclude: String::new(),
+        }
+    }
+
+    /// No two shown controls overlap (the size line ran a unit into Select All / None), group
+    /// boxes aside.
+    #[test]
+    fn no_controls_overlap() {
+        use windows_sys::Win32::Graphics::Gdi::IntersectRect;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{GW_CHILD, GW_HWNDNEXT, GetDlgCtrlID, GetWindow};
+        let f = Fixture::new(&FILES, setup());
+        unsafe {
+            let mut shown = Vec::new();
+            let mut h = GetWindow(f.dlg, GW_CHILD);
+            while !h.is_null() {
+                let style = GetWindowLongPtrW(h, GWL_STYLE) as u32;
+                let group = style & 0xf == BS_GROUPBOX as u32
+                    && crate::util::class_name(h).eq_ignore_ascii_case("button");
+                // its own visible style: the test's dialog itself is never shown
+                if style & WS_VISIBLE != 0 && !group {
+                    shown.push((GetDlgCtrlID(h), rect_in(f.dlg, h)));
+                }
+                h = GetWindow(h, GW_HWNDNEXT);
+            }
+            assert!(shown.len() > 20, "{} controls", shown.len());
+            for (i, (a, ra)) in shown.iter().enumerate() {
+                for (b, rb) in &shown[i + 1..] {
+                    let mut x: RECT = zeroed();
+                    assert!(IntersectRect(&mut x, ra, rb) == 0, "{a} and {b} overlap");
+                }
+            }
         }
     }
 

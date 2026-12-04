@@ -781,6 +781,12 @@ pub fn work_area(owner: HWND) -> (windows_sys::Win32::Foundation::RECT, u32) {
     }
 }
 
+/// The system's message font size (points), as [`Template::new`] names it.
+#[cfg(test)]
+pub fn message_font_points() -> u16 {
+    message_font().1
+}
+
 /// Whether a `size` window fits inside `work`.
 fn fits((w, h): (i32, i32), work: &windows_sys::Win32::Foundation::RECT) -> bool {
     w <= work.right - work.left && h <= work.bottom - work.top
