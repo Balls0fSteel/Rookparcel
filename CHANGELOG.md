@@ -4,6 +4,24 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-04_160012_1796396412: 1.2.126, Preferences reopens on any screen; the setup guide laid out again after a rescale
+
+- **Run (owner's PC):** Preferences (Advanced page), Search Sources, Add Torrent from URL,
+  About, Donate and the setup guide dragged onto the 150 % display and back. Each returned to
+  its exact size at 100 %.
+- **Found:** Preferences dragged alone onto the 150 % display ran 73 px above the screen's top
+  (1100x1153 on 1080 lines): it reopened at the fitting size only on its owner's monitor.
+  **Fixed:** as Properties does, it reopens at the size that fits the screen it is on
+  (`dialogs::reopen_points`), with the page and edits kept. Seen: 992x977 at 150 %, title bar on
+  the screen, Advanced still shown; back at 100 %, 770x697 as at open.
+- **Found:** the setup guide's texts kept the heights measured at open; at 150 % the first
+  page's text wraps to three lines and lost the third. **Fixed:** the guide is laid out again
+  after a rescale and kept on the screen. Unit-tested.
+- **Not ours:** About is Windows' message box; dragged to 150 % it keeps a grey block of its
+  old button strip (Windows' own painting). Connect to Remote was not tried (no dialog in the
+  demo).
+- Win32 207 tests, clippy `-D warnings`.
+
 ## 2026-12-04_155200_1796395920: 1.2.125, list columns scale by the dialog's units; RSS tried on a second monitor
 
 - **Run (owner's PC):** the RSS window with two feeds, two filters and a mock feed's items
