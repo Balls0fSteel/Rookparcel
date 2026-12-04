@@ -1088,3 +1088,51 @@ fn web_seeds_are_saved_and_can_be_added_and_removed() {
     let _ = std::fs::remove_dir_all(dir);
     let _ = std::fs::remove_dir_all(state);
 }
+
+/// libtorrent 2.1.3 test_web_seed.cpp redirect_chain / redirect_chain_limit (63881a2e9): a
+/// server that redirects `num` times, each to the next path on it, before serving the file.
+fn redirect_chain_server(f: &Fixture, num: u32) -> Server {
+    let file = f.files[0].1.clone();
+    server(Mode::Plain, move |r| match r.path.strip_prefix("/redirect").and_then(|n| n.parse::<u32>().ok()) {
+        Some(i) => {
+            let target = if i + 1 < num { format!("/redirect{}", i + 1) } else { "/file".to_owned() };
+            raw(&format!("HTTP/1.1 301 Moved\r\nLocation: {target}\r\nContent-Length: 0\r\n\r\n"), false)
+        }
+        None if r.path == "/file" => Reply::File(file.clone()),
+        None => not_found(),
+    })
+}
+
+#[test]
+fn redirect_chain() {
+    // the seeds every redirect leaves behind, with no files, do not use up
+    // max_web_seed_connections (3): a chain of 4 arrives at the file
+    let f = fixture("test_file", &[("test_file", 0xc030)], &[], &[]);
+    let srv = redirect_chain_server(&f, 4);
+    let (w, _, dir, _) = download(&f, &[srv.url("/redirect0")], 60);
+    let log = srv.log.lock().unwrap().clone();
+    assert_eq!(log.iter().filter(|l| l.starts_with("/redirect")).count(), 4, "{log:?}");
+    finish(w, &f, dir);
+}
+
+#[test]
+fn redirect_chain_limit() {
+    // at most 5 redirects are followed from a web seed: the seed the sixth comes from is
+    // disabled
+    let f = fixture("test_file", &[("test_file", 0xc030)], &[], &[]);
+    let srv = redirect_chain_server(&f, 20);
+    let dir = temp_dir("chain");
+    let mut w = Watch::start(settings());
+    let id = w.add(&f, &dir, &[srv.url("/redirect0")]);
+    w.wait(30, "invalid redirection", |a| match a {
+        Alert::UrlSeed { id: i, message, .. } if *i == id && message.contains("invalid redirection") => {
+            Some(())
+        }
+        _ => None,
+    });
+    std::thread::sleep(Duration::from_millis(500));
+    let log = srv.log.lock().unwrap().clone();
+    assert_eq!(log.iter().filter(|l| l.starts_with("/redirect")).count(), 6, "{log:?}");
+    w.s.shutdown();
+    let _ = std::fs::remove_dir_all(dir);
+}

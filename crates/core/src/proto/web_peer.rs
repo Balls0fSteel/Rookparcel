@@ -3,7 +3,7 @@
 // handle_padfile, the restart data of disconnect, handle_error / handle_redirect up to their
 // torrent calls, get_range), src/web_connection_base.cpp (add_headers),
 // src/http_seed_connection.cpp (write_request and the response checks of on_receive); fixes
-// from 2.0.14 (5498efd3f6)
+// from 2.0.14 (5498efd3f6) and 2.0.16 (668e2e04f, the redirect URL length limit)
 // Copyright (c) 2003-2020, Arvid Norberg and contributors. BSD-3-Clause, see THIRD-PARTY-NOTICES.md.
 // Changes: sans-IO. Requests are bytes in `out`, received bytes go in through `feed`, and what
 // libtorrent does to the torrent (incoming_piece, retry_web_seed, add_web_seed, disable) comes
@@ -28,6 +28,9 @@ use crate::types::Sha1Hash;
 use crate::util::string::{
     UrlError, base64encode, ensure_trailing_slash, escape_path, escape_string, parse_url_components,
 };
+
+/// libtorrent 2.0.16 (668e2e04f): redirects to URLs longer than this are rejected.
+const MAX_REDIRECT_URL_SIZE: usize = 4096;
 
 /// A block-sized request (libtorrent `peer_request`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -635,7 +638,13 @@ impl WebPeer {
         if location.is_empty() {
             return self.finish(WebEvent::Disable("missing location header in redirect"));
         }
+        // 2.0.16 (668e2e04f): resolved first for both kinds of request, and a redirect to a
+        // URL longer than 4096 bytes is refused (`http_seed_connection` checks the location
+        // before resolving it)
         let location = resolve_redirect_location(&self.url, location);
+        if location.len() > MAX_REDIRECT_URL_SIZE {
+            return self.finish(WebEvent::Disable("invalid redirection"));
+        }
         if self.single_file || self.http_seed.is_some() {
             return self.finish(WebEvent::Redirect { base: location, path: String::new(), file: None });
         }
@@ -1056,6 +1065,28 @@ mod tests {
         p.write_request(&one, 0, 0, 16384, &HashMap::new(), &mut None);
         let ev = feed_str(&mut p, &one, "HTTP/1.1 307 Temp\r\nLocation: g\r\n\r\n");
         assert_eq!(ev, [WebEvent::Redirect { base: "http://a.b/g".into(), path: String::new(), file: None }]);
+
+        // libtorrent 2.0.16 (668e2e04f) test_web_seed.cpp redirect_max_url_length /
+        // redirect_url_too_long: the resolved URL may be up to 4096 bytes long
+        let base = "http://3.3.3.3:4444";
+        for (len, follow) in [(4096, true), (4097, false)] {
+            let path = format!("/{}", "a".repeat(len - base.len() - 1));
+            let mut p = new();
+            p.write_request(&fs, 0, 0, 16384, &HashMap::new(), &mut None);
+            let ev = feed_str(&mut p, &fs, &format!("HTTP/1.1 301 Moved\r\nLocation: {base}{path}\r\n\r\n"));
+            let want = if follow {
+                WebEvent::Redirect { base: base.into(), path: path.clone(), file: Some(0) }
+            } else {
+                WebEvent::Disable("invalid redirection")
+            };
+            assert_eq!(ev, [want], "{len}");
+            // a relative location counts with the URL it resolves to
+            let mut p = url_peer("http://a.b/f", "", &[], &one, "UA", false).unwrap();
+            p.write_request(&one, 0, 0, 16384, &HashMap::new(), &mut None);
+            let rel = "a".repeat(len - "http://a.b/".len());
+            let ev = feed_str(&mut p, &one, &format!("HTTP/1.1 302 Found\r\nLocation: {rel}\r\n\r\n"));
+            assert_eq!(matches!(ev[..], [WebEvent::Redirect { .. }]), follow, "{len}: {ev:?}");
+        }
 
         // the wrong range, a 200 without a length, a 206 without a range, garbage
         for (resp, want) in [

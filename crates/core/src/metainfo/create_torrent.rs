@@ -1329,7 +1329,8 @@ mod tests {
         t.set_hash2(0, 0, max).unwrap();
         t.set_hash2(0, 1, max).unwrap();
         t.set_hash2(1, 0, max).unwrap();
-        t.set_hash2(2, 0, max).unwrap();
+        // files of different sizes can't have the same root (libtorrent 2.0.16)
+        t.set_hash2(2, 0, Sha256Hash(*b"abababababababababababababababab")).unwrap();
         let info = TorrentInfo::from_bytes(&generate_buf(&t)).unwrap();
         assert_eq!(info.piece_layer(0).len(), 64);
         assert_eq!(info.piece_layer(1).len(), 32);

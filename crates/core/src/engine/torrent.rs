@@ -414,10 +414,13 @@ impl Torrent {
     }
 
     /// File `file` is now stored as `name`: records it (dropping the entry when it is the
-    /// metadata's own name again) and renames it in `ti`.
+    /// metadata's own name again) and renames it in `ti`. A file that duplicate resolution
+    /// renamed keeps its entry under the metadata's own name, which it would not get back at the
+    /// next load (libtorrent 2.0.16 ff5b619ee, "fix renaming sanitized files back to their
+    /// original name").
     pub fn file_renamed(&mut self, file: u32, name: &str) {
         let Some(ti) = &mut self.ti else { return };
-        if ti.orig_files().file_path(file as usize, "") == name {
+        if ti.orig_files().file_path(file as usize, "") == name && !ti.renamed_on_load(file as usize) {
             self.renamed_files.remove(&file);
         } else {
             self.renamed_files.insert(file, name.to_owned());
@@ -1809,5 +1812,42 @@ mod tests {
         t.checking = false;
         t.checked = true;
         assert_eq!(t.resume_data().pieces, Some(Bitfield::new(4, false)));
+    }
+
+    /// libtorrent 2.0.16 (ff5b619ee) test_torrent resume_keeps_user_rename_to_original_duplicate_name:
+    /// a file that duplicate resolution renamed, renamed by the user back to its original
+    /// (colliding) name, keeps that name across a resume data round trip; a file renamed away
+    /// and back to a name the load leaves alone drops its entry.
+    #[test]
+    fn a_rename_back_to_a_resolved_duplicate_name_is_kept() {
+        let (bytes, _) = make_torrent(&[("foo.txt", 1024), ("Foo.txt", 1024), ("bar.txt", 1024)], 16 * 1024);
+        let ti = Arc::new(TorrentInfo::from_bytes(&bytes).unwrap());
+        assert_eq!(ti.files().file_path(1, ""), "test/Foo.1.txt");
+        let new = || {
+            let mut t = Torrent::new(
+                TorrentId::default(),
+                ti.info_hashes(),
+                String::new(),
+                "/x".into(),
+                TorrentFlags::DEFAULT,
+            );
+            t.set_metadata(ti.clone());
+            t
+        };
+        let mut t = new();
+        t.file_renamed(1, "test/Foo.txt");
+        t.file_renamed(2, "test/baz.txt");
+        t.file_renamed(2, "test/bar.txt");
+        assert_eq!(t.ti.as_ref().unwrap().files().file_path(1, ""), "test/Foo.txt");
+        assert_eq!(t.renamed_files, BTreeMap::from([(1, "test/Foo.txt".to_owned())]));
+
+        // loaded again from the resume data
+        let mut again = new();
+        again.renamed_files = t.resume_data().mapped_files;
+        again.apply_renames();
+        let fs = again.ti.as_ref().unwrap().files();
+        assert_eq!(fs.file_path(0, ""), "test/foo.txt");
+        assert_eq!(fs.file_path(1, ""), "test/Foo.txt");
+        assert_eq!(fs.file_path(2, ""), "test/bar.txt");
     }
 }

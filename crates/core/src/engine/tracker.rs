@@ -11,7 +11,9 @@
 // UDP scrapes are batched: the scrapes asked for in one round of the engine loop go to each
 // tracker in as few requests as BEP 15 allows (74 info-hashes each); libtorrent sends one
 // info-hash per scrape request. A tracker entry boxes its announce state (libtorrent's
-// `announce_endpoint`) and makes it with the first announce.
+// `announce_endpoint`) and makes it with the first announce. Fixes from 2.0.16 (668e2e04f, the
+// redirect URL length limit) and 2.1.3 (6b5dca687, dot segments in the SSRF announce path
+// check; 519f9999d, intervals limited to a week, applied when an announce reply is taken).
 
 //! Tracker requests and per-torrent tracker state.
 
@@ -50,6 +52,14 @@ pub(crate) const UDP6_TOKEN: Token = Token(10);
 const UDP_CONNECTION_ID_LIFETIME: Duration = Duration::from_secs(60);
 const UDP_ATTEMPTS: u32 = 3;
 const UDP_FIRST_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// libtorrent 2.0.16 `http_connection` (668e2e04f): redirects to URLs longer than this are
+/// rejected.
+const MAX_REDIRECT_URL_SIZE: usize = 4096;
+
+/// libtorrent 2.1.3 (519f9999d): the announce intervals are 32 bit second counts added to the
+/// current time; they are limited to a week, to not overflow.
+const MAX_INTERVAL: u32 = 7 * 24 * 60 * 60;
 
 // --- Per-torrent tracker state (libtorrent announce_entry / announce_endpoint) ----------------
 
@@ -172,12 +182,13 @@ impl TrackerEntry {
         min_announce_interval: u32,
         now: Instant,
     ) {
+        // libtorrent 2.1.3 (519f9999d) limits both intervals to [0, 1 week] when it parses a
+        // reply, the UDP one before `min_announce_interval` raises it
+        let interval = interval.min(MAX_INTERVAL);
         self.interval = NonZeroU32::new(interval);
-        let min_interval = min_interval.unwrap_or(if string_begins_no_case(b"udp://", self.url.as_bytes()) {
-            60
-        } else {
-            30
-        });
+        let min_interval = min_interval
+            .unwrap_or(if string_begins_no_case(b"udp://", self.url.as_bytes()) { 60 } else { 30 })
+            .min(MAX_INTERVAL);
         let r = self.run_mut();
         r.updating = false;
         r.fails = 0;
@@ -345,6 +356,22 @@ fn drop_this_host_peers(peers: &mut Vec<SocketAddr>, url: &str, ip: Option<IpAdd
     if !here {
         peers.retain(|p| !is_this_host(p.ip()));
     }
+}
+
+/// libtorrent `http_tracker_connection::on_filter`'s SSRF rule: an announce to this machine
+/// must look like a standard BitTorrent announce, a path starting with `/announce` (ASCII case
+/// ignored here). Since 2.1.3 (6b5dca687) anything after `/announce`, before the query string
+/// or fragment, that could introduce a path separator (`/../`, a backslash or a percent-encoding,
+/// which covers an encoded `.`) makes it some other path, as the server may resolve it to one.
+fn is_announce_path(path: &str) -> bool {
+    const PREFIX: &[u8] = b"/announce";
+    let path = path.as_bytes();
+    if !string_begins_no_case(PREFIX, path) {
+        return false;
+    }
+    let rest = &path[PREFIX.len()..];
+    let end = rest.iter().position(|b| matches!(b, b'?' | b'#')).unwrap_or(rest.len());
+    !rest[..end].iter().any(|b| matches!(b, b'/' | b'\\' | b'%'))
 }
 
 /// `localhost` and its subdomains (RFC 6761), for a name a proxy would resolve.
@@ -760,7 +787,7 @@ impl TrackerManager {
         }
         // the SSRF rule of `http_resolved` for targets the proxy is asked for, which skip it
         // (and then reach the proxy host's own services)
-        if self.ssrf_mitigation && !string_begins_no_case(b"/announce", url.path.as_bytes()) {
+        if self.ssrf_mitigation && !is_announce_path(&url.path) {
             let local = match &name {
                 Some(Target::Addr(a)) => is_this_host(a.ip()),
                 Some(Target::Host(h, _)) => is_localhost_name(h),
@@ -809,7 +836,7 @@ impl TrackerManager {
         // libtorrent `http_tracker_connection::on_filter` (SSRF mitigation): a tracker URL, or a
         // redirect, that resolves to loopback must use the conventional `/announce` path, so a
         // torrent or a tracker cannot make us send requests to other local services.
-        if self.ssrf_mitigation && !string_begins_no_case(b"/announce", c.url.path.as_bytes()) {
+        if self.ssrf_mitigation && !is_announce_path(&c.url.path) {
             ips.retain(|ip| !is_this_host(*ip));
         }
         if any && ips.is_empty() {
@@ -984,11 +1011,12 @@ impl TrackerManager {
             if c.redirects >= http::MAX_REDIRECTS {
                 return self.fail(c.job, "too many redirects");
             }
-            let next = resp
-                .header("location")
-                .and_then(|l| http::resolve_redirect(&c.url, l))
-                .and_then(|u| Url::parse(&u));
-            return match next {
+            let next = resp.header("location").and_then(|l| http::resolve_redirect(&c.url, l));
+            // libtorrent 2.0.16 (668e2e04f): a redirect to a URL longer than this is refused
+            if next.as_ref().is_some_and(|u| u.len() > MAX_REDIRECT_URL_SIZE) {
+                return self.fail(c.job, "invalid redirection");
+            }
+            return match next.and_then(|u| Url::parse(&u)) {
                 Some(u) => self.start_http(c.job, u, c.redirects + 1, resolver, registry, now),
                 None => self.fail(c.job, "invalid redirect"),
             };
@@ -1491,6 +1519,13 @@ mod tests {
             ("/announce", true, true),
             ("/ANNOUNCE.php?passkey=1", true, true),
             ("/admin/delete?all=1", false, true),
+            // libtorrent 2.1.3 test_tracker.cpp ssrf_dot_segments (6b5dca687)
+            ("/announce/../api/x", true, false),
+            ("/announce/./../api/x", true, false),
+            ("/announce/.", true, false),
+            ("/announce%2f..%2fapi", true, false),
+            ("/announce/../api/x", false, true),
+            ("/announce?path=a/b/c", true, true),
         ] {
             let mut m = TrackerManager::new(poll.registry(), "test".into());
             m.set_options("test", 30, ssrf);
@@ -1573,6 +1608,8 @@ mod tests {
             ("http://LOCALHOST.:6379/admin", false),
             ("http://redis.localhost:6379/admin", false),
             ("http://localhost:6379/announce", true),
+            ("http://localhost:6379/announce/../admin", false),
+            ("http://127.0.0.1:6379/announce%2F..%2Fadmin", false),
             ("http://tracker.example:6969/admin", true),
         ] {
             let mut m = TrackerManager::new(poll.registry(), "test".into());
@@ -1717,6 +1754,125 @@ mod tests {
         e.run_mut().next_announce = Some(now + Duration::from_secs(60));
         e.announce_soon(now);
         assert_eq!(e.next_announce(), Some(now + Duration::from_secs(60)), "nor while one is in flight");
+    }
+
+    /// libtorrent 2.1.3 (6b5dca687): after `/announce`, nothing that a server could resolve to
+    /// another path, up to the query string or the fragment.
+    #[test]
+    fn announce_paths_without_dot_segments() {
+        for (path, ok) in [
+            ("/announce", true),
+            ("/announce.php", true),
+            ("/ANNOUNCE.php?passkey=1", true),
+            ("/announce?path=a/b/c", true),
+            ("/announce?x=/..%2f\\", true),
+            ("/announce#a/b/c", true),
+            ("/announce.php?info_hash=%12%34", true),
+            ("/announc", false),
+            ("/x/announce", false),
+            ("/announce/../api/x", false),
+            ("/announce/./../api/x", false),
+            ("/announce/.", false),
+            ("/announce/", false),
+            ("/announce%2e%2e", false),
+            ("/announce%2f..%2fapi", false),
+            ("/announce\\..\\api", false),
+            ("/announce.php/..?x", false),
+            ("/announce;/../x#y", false),
+        ] {
+            assert_eq!(is_announce_path(path), ok, "{path}");
+        }
+    }
+
+    /// libtorrent 2.1.3 (519f9999d): a tracker's intervals are limited to a week.
+    #[test]
+    fn intervals_are_limited_to_a_week() {
+        let now = Instant::now();
+        let week = Duration::from_secs(7 * 24 * 60 * 60);
+        let mut e = TrackerEntry::new("http://t/announce".into(), 0);
+        e.announced(None, None, u32::MAX, Some(u32::MAX), 0, now);
+        assert_eq!(e.interval(), Some(MAX_INTERVAL));
+        assert_eq!(e.next_announce(), Some(now + week));
+        assert_eq!(e.run().and_then(|r| r.min_announce), Some(now + week));
+        let mut u = TrackerEntry::new("udp://t:1/announce".into(), 0);
+        u.announced(None, None, u32::MAX, None, 1800, now);
+        assert_eq!(u.next_announce(), Some(now + week));
+        assert_eq!(u.run().and_then(|r| r.min_announce), Some(now + Duration::from_secs(60)));
+    }
+
+    /// An HTTP tracker on loopback that answers its first request with a redirect to
+    /// `location` and any later one with a 404. Returns the outcome of an announce to it.
+    fn redirected_announce(location: impl Fn(u16) -> String) -> TrackerOutcome {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let location = location(port);
+        listener.set_nonblocking(true).unwrap();
+        let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let server = {
+            let done = done.clone();
+            std::thread::spawn(move || {
+                let mut served = 0;
+                while !done.load(std::sync::atomic::Ordering::Relaxed) {
+                    let Ok((mut s, _)) = listener.accept() else {
+                        std::thread::sleep(Duration::from_millis(5));
+                        continue;
+                    };
+                    s.set_nonblocking(false).unwrap();
+                    s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+                    let mut req = Vec::new();
+                    let mut buf = [0u8; 4096];
+                    while !req.windows(4).any(|w| w == b"\r\n\r\n") {
+                        match s.read(&mut buf) {
+                            Ok(0) | Err(_) => break,
+                            Ok(n) => req.extend_from_slice(&buf[..n]),
+                        }
+                    }
+                    let reply = if served == 0 {
+                        format!("HTTP/1.1 301 Moved\r\nLocation: {location}\r\nContent-Length: 0\r\n\r\n")
+                    } else {
+                        "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n".to_owned()
+                    };
+                    served += 1;
+                    let _ = s.write_all(reply.as_bytes());
+                }
+            })
+        };
+        let mut poll = mio::Poll::new().unwrap();
+        let (tx, _rx) = std::sync::mpsc::channel();
+        let resolver = Resolver::new(tx, Arc::new(|| {}));
+        let mut m = TrackerManager::new(poll.registry(), "test".into());
+        let url = format!("http://127.0.0.1:{port}/announce");
+        m.start(announce_job(&url), &resolver, poll.registry(), Instant::now());
+        let mut events = mio::Events::with_capacity(16);
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let mut results = Vec::new();
+        while results.is_empty() && Instant::now() < deadline {
+            poll.poll(&mut events, Some(Duration::from_millis(50))).unwrap();
+            for ev in events.iter() {
+                m.on_http_event(ev.token(), &resolver, poll.registry(), Instant::now());
+            }
+            results.extend(m.take_results());
+        }
+        done.store(true, std::sync::atomic::Ordering::Relaxed);
+        server.join().unwrap();
+        assert_eq!(results.len(), 1, "{results:?}");
+        results.pop().unwrap().1
+    }
+
+    /// libtorrent 2.0.16 (668e2e04f) test_http_connection.cpp's long redirect: a redirect to a
+    /// URL of up to 4096 bytes is followed, a longer one refused.
+    #[test]
+    fn redirects_to_long_urls_are_refused() {
+        let url = |len: usize| {
+            move |port: u16| {
+                let base = format!("http://127.0.0.1:{port}/announce?x=");
+                format!("{base}{}", "a".repeat(len - base.len()))
+            }
+        };
+        let followed = redirected_announce(url(MAX_REDIRECT_URL_SIZE));
+        assert!(matches!(&followed, TrackerOutcome::Failed(e) if e == "404 Not Found"), "{followed:?}");
+        let refused = redirected_announce(url(MAX_REDIRECT_URL_SIZE + 1));
+        assert!(matches!(&refused, TrackerOutcome::Failed(e) if e == "invalid redirection"), "{refused:?}");
     }
 
     #[test]

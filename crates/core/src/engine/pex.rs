@@ -5,7 +5,10 @@
 // Changes: engine methods taking a peer slot instead of plugin objects. Peers learned through
 // PEX wait for the regular connect pacing instead of `do_connect_boost`. ut_pex is off as soon
 // as a torrent is known to be private, including a magnet whose metadata turns out private
-// (libtorrent decides once, when the torrent is created).
+// (libtorrent decides once, when the torrent is created). Fix from 2.1.3 (a7043584f): an
+// incoming peer's listen port is advertised only if the port filter and
+// `no_connect_privileged_ports` allow it (we keep no listen port for an incoming peer in the
+// peer list, so PEX is where libtorrent's `update_peer_port` check applies).
 
 //! BEP 11: exchanging peer lists with connected peers.
 
@@ -13,6 +16,7 @@ use std::net::SocketAddr;
 use std::time::Instant;
 
 use super::Engine;
+use super::ip_filter::Filters;
 use super::peer::{PeerConn, PeerState};
 use super::torrent::Torrent;
 use crate::params::TorrentFlags;
@@ -31,17 +35,26 @@ fn pex_enabled(t: &Torrent) -> bool {
     pex_allowed(t) && !t.flags.contains(TorrentFlags::DISABLE_PEX)
 }
 
+/// libtorrent 2.1.3 `torrent::update_peer_port` (a7043584f): the listen port in an incoming
+/// peer's extension handshake is held to the rules of a port learned any other way
+/// (`add_peer`): not 0, not blocked by the port filter, not below 1024 with
+/// `no_connect_privileged_ports`. A port that fails them is ignored, and the peer does not
+/// count as having announced a listen port. (The range is checked when the handshake is parsed.)
+fn listen_port_accepted(port: u16, filters: &Filters) -> bool {
+    port != 0 && !filters.port.is_blocked(port) && !(filters.privileged && port < 1024)
+}
+
 /// libtorrent `send_peer`: the address we tell others about, for connected peers whose listen
 /// port we know (the one we connected to, or the `p` of an incoming peer's handshake), with
 /// its flags.
-fn advertised(p: &PeerConn) -> Option<(SocketAddr, u8)> {
+fn advertised(p: &PeerConn, filters: &Filters) -> Option<(SocketAddr, u8)> {
     if p.state != PeerState::Active || p.closing.is_some() {
         return None;
     }
     let addr = if p.outgoing {
         p.addr
     } else {
-        let port = p.ext.as_ref()?.listen_port.filter(|&port| port != 0)?;
+        let port = p.ext.as_ref()?.listen_port.filter(|&port| listen_port_accepted(port, filters))?;
         SocketAddr::new(p.addr.ip(), port)
     };
     let mut fl = if p.peer_seed { flags::SEED } else { 0 };
@@ -108,8 +121,9 @@ impl Engine {
         }
         let slots = t.peers.clone();
         let num_peers = slots.len();
+        let filters = &self.filters;
         let list: Vec<(SocketAddr, u8)> =
-            slots.iter().filter_map(|&s| self.peers.get(s).and_then(advertised)).collect();
+            slots.iter().filter_map(|&s| self.peers.get(s).and_then(|p| advertised(p, filters))).collect();
         let t = self.torrent(id).expect("exists");
         let pex = t.pex.get_or_insert_with(Box::default);
         pex.tick(now, num_peers, list.iter().copied());
@@ -134,5 +148,43 @@ impl Engine {
             }
             self.to_flush.push(slot);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::net::ip_filter::PortFilter;
+    use crate::proto::peer_wire::ExtHandshake;
+
+    /// libtorrent 2.1.3 test_fast_extension.cpp (a7043584f): the listen port of an incoming
+    /// peer's extension handshake is held to the port filter and `no_connect_privileged_ports`;
+    /// a peer whose port fails them is not passed on over PEX.
+    #[test]
+    fn an_incoming_peers_listen_port_is_filtered() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let local = l.local_addr().unwrap();
+        let out = std::net::TcpStream::connect(local).unwrap();
+        let sock = super::super::peer::Transport::Tcp(mio::net::TcpStream::from_std(out));
+        let from: SocketAddr = "10.0.0.2:51413".parse().unwrap();
+        let mut p = PeerConn::new(1, sock, from, false, PeerSource::INCOMING, Instant::now());
+        p.state = PeerState::Active;
+        let mut filters = Filters::default();
+        let port = |p: &PeerConn, f: &Filters| advertised(p, f).map(|(a, _)| a.port());
+        assert_eq!(port(&p, &filters), None, "no handshake, no listen port");
+        p.ext = Some(ExtHandshake { listen_port: Some(6881), ..Default::default() });
+        assert_eq!(port(&p, &filters), Some(6881));
+        filters.port.add_rule(6000, 7000, PortFilter::BLOCKED);
+        assert_eq!(port(&p, &filters), None, "blocked by the port filter");
+        p.ext = Some(ExtHandshake { listen_port: Some(22), ..Default::default() });
+        assert_eq!(port(&p, &filters), Some(22));
+        filters.privileged = true;
+        assert_eq!(port(&p, &filters), None, "a privileged port");
+        p.ext = Some(ExtHandshake { listen_port: Some(1024), ..Default::default() });
+        assert_eq!(port(&p, &filters), Some(1024));
+        // an outgoing peer is advertised at the address we connected to, as before
+        p.outgoing = true;
+        p.addr = "10.0.0.2:8000".parse().unwrap();
+        assert_eq!(port(&p, &filters), Some(8000));
     }
 }

@@ -1,7 +1,8 @@
 // Ported from libtorrent-rasterbar 2.0.11: src/torrent_info.cpp, include/libtorrent/torrent_info.hpp,
 // is_valid_tracker_url from src/parse_url.cpp; fixes from 2.0.12 (invalid filenames become "_"),
-// 2.0.13 (stricter checking of tracker URLs; v2 request sizes, aa59c7c583, 8b8242fe9b) and 2.1.0
-// (max_directory_depth, remap_files removed)
+// 2.0.13 (stricter checking of tracker URLs; v2 request sizes, aa59c7c583, 8b8242fe9b), 2.0.16
+// (files sharing a root must be of one size, 612361625; files renamed by duplicate resolution,
+// ff5b619ee) and 2.1.0 (max_directory_depth, remap_files removed)
 // Copyright (c) 2003-2022, Arvid Norberg, Alden Torres, Andrei Kurushin, Pavel Pimenov,
 // Steven Siloti and contributors. BSD-3-Clause, see THIRD-PARTY-NOTICES.md.
 // Changes: parsing returns `Result` instead of marking the object invalid; the info section is an
@@ -79,6 +80,26 @@ fn merkle_tree_bytes(files: &FileStorage) -> u64 {
             (2 * leafs - 1) * Sha256Hash::LEN as u64
         })
         .fold(0, u64::saturating_add)
+}
+
+/// libtorrent 2.0.16 (612361625): files that share a "pieces root" are taken to be identical
+/// and share hashes (one "piece layers" entry, hash messages naming the file by its root). BEP
+/// 52 does not tell leaf hashes from interior nodes, so a 64-byte file holding the two children
+/// of another file's root has that root too, with other content. Files of different sizes
+/// sharing a root have no legitimate use and are refused.
+/// (libtorrent `torrent_inconsistent_file_roots`.)
+fn check_file_roots(files: &FileStorage) -> Result<(), MetainfoError> {
+    let mut sizes: HashMap<Sha256Hash, u64> = HashMap::new();
+    for i in 0..files.num_files() {
+        if files.root_bytes(i).is_empty() {
+            continue;
+        }
+        let size = files.file_size(i);
+        if *sizes.entry(files.root(i)).or_insert(size) != size {
+            return Err(MetainfoError::TorrentInconsistentFileRoots);
+        }
+    }
+    Ok(())
 }
 
 bit_flags! {
@@ -172,6 +193,8 @@ pub struct TorrentInfo {
     files: FileStorage,
     /// The original layout, kept once files are renamed (libtorrent `m_orig_files`).
     orig_files: Option<Box<FileStorage>>,
+    /// The files `resolve_duplicate_filenames` renamed, in index order.
+    resolved_duplicates: Vec<usize>,
     trackers: Vec<AnnounceUrl>,
     web_seeds: Vec<WebSeed>,
     nodes: Vec<(String, u16)>,
@@ -455,6 +478,7 @@ impl TorrentInfo {
                 && tree.dict_size() == 1
                 && tree.dict_at(0).is_some_and(|(_, v)| is_file_leaf(v));
             multifile = !single && files.num_files() > 1;
+            check_file_roots(&files)?;
         } else if file_tree.is_some() {
             return Err(MetainfoError::TorrentMissingMetaVersion);
         }
@@ -750,6 +774,9 @@ impl TorrentInfo {
             };
             self.copy_on_write();
             self.files.rename_file(i, &new_name);
+            if let Err(at) = self.resolved_duplicates.binary_search(&i) {
+                self.resolved_duplicates.insert(at, i);
+            }
             // under the name `other_name` will give it
             let key = (new_hash, key_of(&self.files.file_path(i, "")));
             table.entry(key).or_default().push(Entry::File(i));
@@ -772,6 +799,15 @@ impl TorrentInfo {
     /// The layout as described by the metadata, before any renames.
     pub fn orig_files(&self) -> &FileStorage {
         self.orig_files.as_deref().unwrap_or(&self.files)
+    }
+
+    /// Loading the metadata renamed file `index`: its path in `orig_files` collides
+    /// (case-insensitively) with another file's or a directory's, so the metadata's own name
+    /// is not the one the file gets when the torrent is loaded again. libtorrent 2.0.16
+    /// (ff5b619ee) finds these by resolving the duplicates of a copy of `orig_files` when it
+    /// writes the resume data; they are recorded here as the load resolves them.
+    pub fn renamed_on_load(&self, index: usize) -> bool {
+        self.resolved_duplicates.binary_search(&index).is_ok()
     }
 
     pub fn rename_file(&mut self, index: usize, new_name: &str) {
@@ -1833,6 +1869,57 @@ mod tests {
         assert!(ti.hash_for_piece(0).is_some());
     }
 
+    /// libtorrent 2.0.16 (612361625) test_torrent_info v2_same_root_single_piece and
+    /// v2_same_root_multi_piece: files of different sizes sharing a root are refused, from a
+    /// `.torrent` (before its piece layers are looked at) and from an info section alike. Files
+    /// of the same content (same root and size) still load.
+    #[test]
+    fn files_of_different_sizes_sharing_a_root_are_refused() {
+        let info = |sizes: [i64; 2]| {
+            let mut tree = Entry::new_dict();
+            for (name, size) in ["a", "b"].into_iter().zip(sizes) {
+                let mut leaf = Entry::new_dict();
+                *leaf.key("length") = size.into();
+                *leaf.key("pieces root") = Entry::from(vec![7u8; 32]);
+                let mut file = Entry::new_dict();
+                *file.key("") = leaf;
+                *tree.key(name) = file;
+            }
+            let mut info = Entry::new_dict();
+            *info.key("file tree") = tree;
+            *info.key("meta version") = 2.into();
+            *info.key("name") = "test".into();
+            *info.key("piece length") = 32768.into();
+            info
+        };
+        let torrent = |info: Entry, layers: bool| {
+            let mut t = Entry::new_dict();
+            *t.key("info") = info;
+            if layers {
+                let mut l = Entry::new_dict();
+                *l.key(vec![7u8; 32]) = Entry::from(vec![1u8; 64]);
+                *t.key("piece layers") = l;
+            }
+            TorrentInfo::from_bytes(&t.bencode())
+        };
+        for (sizes, layers) in [([32768, 64], false), ([65536, 64], true), ([64, 65536], true)] {
+            assert_eq!(
+                torrent(info(sizes), layers).unwrap_err(),
+                MetainfoError::TorrentInconsistentFileRoots,
+                "{sizes:?}"
+            );
+            assert_eq!(
+                TorrentInfo::from_info_section(&info(sizes).bencode(), LoadLimits::default()).unwrap_err(),
+                MetainfoError::TorrentInconsistentFileRoots,
+                "{sizes:?}"
+            );
+        }
+        let ti = torrent(info([32768, 32768]), false).unwrap();
+        assert_eq!(ti.num_files(), 2);
+        assert_eq!(ti.files().root(0), ti.files().root(1));
+        assert!(TorrentInfo::from_info_section(&info([100, 100]).bencode(), LoadLimits::default()).is_ok());
+    }
+
     /// A v2-only single file of unaligned size is the file plus its tail pad, yet it stays a
     /// single-file torrent: its url-list entry names the file and gets no '/' (libtorrent adds
     /// one, then asks for `<url>/<name>`). One file inside a directory is still multi-file.
@@ -2301,6 +2388,27 @@ mod tests {
         let fs = ti.files();
         let i = (0..fs.num_files()).find(|&i| fs.file_name(i) == "c").unwrap();
         assert_eq!(fs.file_path(i, "dl"), "dl/a/c");
+    }
+
+    /// The files duplicate resolution renamed are known after later renames too, which change
+    /// nothing in it (libtorrent 2.0.16 ff5b619ee: they keep a rename back to their original
+    /// name in the resume data).
+    #[test]
+    fn files_renamed_on_load_are_known() {
+        let names: Vec<String> =
+            ["a.txt", "A.txt", "b", "B/c", "a.TXT"].iter().map(|s| s.to_string()).collect();
+        let mut ti = unresolved(&names);
+        ti.resolve_duplicate_filenames();
+        let paths: Vec<String> = (0..5).map(|i| ti.files().file_path(i, "")).collect();
+        // a file colliding with a directory is renamed too
+        assert_eq!(paths, ["root/a.txt", "root/A.1.txt", "root/b.1", "root/B/c", "root/a.2.TXT"]);
+        let renamed = |ti: &TorrentInfo| (0..5).filter(|&i| ti.renamed_on_load(i)).collect::<Vec<_>>();
+        assert_eq!(renamed(&ti), [1, 2, 4]);
+        ti.rename_file(1, "root/A.txt");
+        ti.rename_file(0, "root/x.txt");
+        assert_eq!(ti.orig_files().file_path(1, ""), "root/A.txt");
+        assert_eq!(renamed(&ti), [1, 2, 4]);
+        assert_eq!(renamed(&ti.clone()), [1, 2, 4]);
     }
 
     /// libtorrent's resolve_duplicates cases. The torrents are built by hand here (libtorrent
