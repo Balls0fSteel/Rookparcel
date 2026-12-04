@@ -1613,8 +1613,9 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
     (1.2.124): laid out cleanly both ways; its list columns, like every dialog's, now follow the
     dialog's units (1.2.125). RSS (both tabs) and Add RSS Feed were tried too (1.2.125); so
     were Preferences, Search Sources, Add Torrent from URL, Donate and the setup guide (1.2.126:
-    Preferences reopens on any screen, the guide is laid out again). Not tried live: Connect to
-    Remote, a search source's Edit dialog, the Search Helper picker. About (Windows' message
+    Preferences reopens on any screen, the guide is laid out again), then Connect to Remote, a
+    search source's Edit dialog and the Search Helper picker (sample sites, from a throwaway
+    test: the real one needs Jackett): fine both ways. About (Windows' message
     box) keeps a grey block of its old button strip after a rescale: Windows' painting;
   - only the category tree's tooltip is placed by the pointer's depth; other comctl32 tips keep
     the offset cached at start;
