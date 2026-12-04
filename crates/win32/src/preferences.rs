@@ -1072,6 +1072,11 @@ struct State<'a> {
     f1_for: HWND,
     /// When the F1 tip was shown.
     f1_at: Option<std::time::Instant>,
+    /// The font size the dialog opened with where the system's would not fit the screen
+    /// ([`crate::dialogs::fit_points`]).
+    points: Option<u16>,
+    /// The user is dragging the dialog.
+    moving: bool,
 }
 
 /// Shows the dialog modally at `page` (a [`PAGES`] index). Returns whether anything was
@@ -1079,7 +1084,9 @@ struct State<'a> {
 pub fn show_at(owner: HWND, opts: Options, settings_dir: &Path, hooks: Hooks<'_>, page: usize) -> bool {
     let mut st = State::new(opts, settings_dir, hooks);
     st.page = page.min(PAGES.len() - 1);
-    let template = template();
+    // a smaller font where the dialog would run past the screen (150 % on a 1080-line one)
+    st.points = crate::dialogs::fit_points(owner, DLG_W, DLG_H);
+    let template = build_at(st.points).0;
     unsafe {
         DialogBoxIndirectParamW(
             GetModuleHandleW(null()),
@@ -1122,9 +1129,15 @@ impl<'a> State<'a> {
             pane: String::new(),
             f1_for: std::ptr::null_mut(),
             f1_at: None,
+            points: None,
+            moving: false,
         }
     }
 }
+
+/// The dialog's size (dialog units).
+const DLG_W: i16 = 431;
+const DLG_H: i16 = 351;
 
 /// Left edge and top of the page area, and its width (dialog units).
 const X0: i16 = 114;
@@ -1186,6 +1199,7 @@ impl Builder {
     }
 }
 
+#[cfg(test)]
 fn template() -> Vec<u16> {
     build().0
 }
@@ -1214,9 +1228,15 @@ fn link_markup(text: &str, url: &str) -> String {
 
 /// The template, and which label names which field ([`Builder::labels`]).
 fn build() -> (Vec<u16>, Vec<(u16, u16)>) {
+    build_at(None)
+}
+
+/// [`build`] with the font at `points` ([`State::points`]).
+fn build_at(points: Option<u16>) -> (Vec<u16>, Vec<(u16, u16)>) {
     // the Scheduler page names the grid's class
     sched_grid::register();
-    let mut b = Builder { t: Template::new(431, 351), page: 0, next_label: 50, labels: Vec::new() };
+    let t = Template::with_points(DLG_W, DLG_H, points);
+    let mut b = Builder { t, page: 0, next_label: 50, labels: Vec::new() };
     let tree_style = TAB
         | WS_BORDER
         | windows_sys::Win32::UI::WindowsAndMessaging::WS_VISIBLE
@@ -1543,6 +1563,8 @@ unsafe fn set_check(dlg: HWND, id: u16, on: bool) {
 /// Sent to the open dialog when the engine reported its adapters: refills the "Network"
 /// drop-down.
 const WM_APP_ADAPTERS: u32 = WM_APP + 1;
+/// After a DPI change: the dialog back inside the screen's work area.
+const WM_APP_ON_SCREEN: u32 = WM_APP + 2;
 
 thread_local! {
     /// The dialog while it is open, for [`adapters_changed`].
@@ -1579,6 +1601,8 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             lock_action(dlg, st, None);
             // the greyed controls' tooltips where `fit` left the controls
             place_tips(dlg, st);
+            // centred on its owner it may still run past an edge of the screen
+            crate::dialogs::keep_in_work_area(dlg);
             return 1;
         }
         let st = GetWindowLongPtrW(dlg, DWLP_USER) as *mut State<'_>;
@@ -1587,10 +1611,31 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         }
         let st = &mut *st;
         match msg {
-            // a DPI change with the dialog open (Windows rescales its controls and fonts): the
-            // page tree's symbols and indent follow; its result is the default handling's
+            // a DPI change with the dialog open: Windows rescales its controls and fonts, and the
+            // page tree's symbols and indent follow. A live dialog keeps its template's font
+            // size, so rescaled it may run past the screen (100 % to 150 % on a 1080-line one):
+            // it is moved so that at least its buttons are on it. (Turning Windows' rescale off
+            // with `SetDialogDpiChangeBehavior` here is too late for this change and breaks the
+            // next one; reopening at a smaller size would lose what was typed.) The result is the
+            // default handling's.
             windows_sys::Win32::UI::WindowsAndMessaging::WM_DPICHANGED => {
                 tree_images(dlg, st);
+                windows_sys::Win32::UI::WindowsAndMessaging::PostMessageW(dlg, WM_APP_ON_SCREEN, 0, 0);
+                0
+            }
+            // not while the user drags it (onto a monitor of another scale): it is theirs to place
+            WM_APP_ON_SCREEN => {
+                if !st.moving {
+                    crate::dialogs::keep_in_work_area(dlg);
+                }
+                1
+            }
+            windows_sys::Win32::UI::WindowsAndMessaging::WM_ENTERSIZEMOVE => {
+                st.moving = true;
+                0
+            }
+            windows_sys::Win32::UI::WindowsAndMessaging::WM_EXITSIZEMOVE => {
+                st.moving = false;
                 0
             }
             WM_TIMER if wp == HELP_TIMER => {

@@ -1522,7 +1522,7 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   at 60 % of the width, so a label over about 215 px ends in "..." there (pseudo-locale's
   address label does; English fits).
 
-## Discoverability (2026-12-03, 1.2.103-1.2.111)
+## Discoverability (2026-12-03, 1.2.103-1.2.112)
 
 - **Built:** View ▾ at the left of a strip over the Files and Peers tabs: Tree View and Show Piece
   Bars, or Resolve Countries, the same items as the tabs' right-click menus. Win32 in 1.2.103
@@ -1564,13 +1564,27 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   150 % indent back at 100 % (a tree view widens its indent for bigger images, never narrows
   it), now `controls::set_tree_images`; and the Preferences page tree, made once at the dialog's
   DPI, now follows `WM_DPICHANGED` (icons 16 ↔ 24 px, indent 19 ↔ 27).
+- **Built (1.2.112):** Preferences opens at the largest point size (9 pt down to 7) that fits the
+  owner monitor's work area: 8 pt at 1080p 150 % and 1280x720, 7 pt at 175 % and 1440p 200 %;
+  the size is predicted before the dialog exists (`dialogs::dialog_size`).
 - **Open:**
   - the Web UI's header title is only read from the page (a browser draws `title` itself);
   - after a live 100 → 150 % change, comctl32 still opens tooltips 18 px below the pointer
     (26 px when started at 150 %), so the pointer on a tag button's bottom quarter can run onto
     the tip, which then hides;
-  - Preferences, open during a live change to 150 %, grows to 1100x1153 by Windows' own
-    dialog scaling and runs past the bottom of a 1080 px screen.
+  - Preferences, open during a live change to 150 %, still grows to 1100x1153 (a live dialog
+    keeps its template's font size); since 1.2.112 its buttons are kept on the screen and its
+    title bar goes above it. Only reopening would give the smaller font, which needs a record
+    of unapplied edits first (Apply is always enabled). `SetDialogDpiChangeBehavior` from
+    `WM_DPICHANGED` comes too late for that change and breaks the next one;
+  - other dialogs run past a 1080 px screen at 150 % when opened fresh (VM, work area 1008):
+    Torrent Properties 772x1156 with OK / Cancel off-screen, Add Torrent 1072x1090 and Create
+    Torrent 772x1050 with their buttons behind the taskbar. `dialogs::fit_points` could size
+    them as it does Preferences;
+  - after a live change to 125 %, Connection's "Address range:" label is 96 px wide (100 on a
+    fresh open) and shows only "Address" (seen in 1.2.111's build too);
+  - the drag skip in Preferences' move after a DPI change (`WM_ENTERSIZEMOVE`) and dragging
+    between monitors of different scale are untested.
 
 ## uTP and seeding (D85, D86, issue #8; 2026-12-01, 1.2.90-1.2.91)
 
