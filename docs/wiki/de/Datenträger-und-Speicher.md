@@ -125,7 +125,7 @@ Er hat kein Kästchen auf der Seite Festplatten-Cache; zwei Zeilen der Tabelle u
 | Einstellung | Bedeutung | Standard |
 |---|---|---|
 | `use_write_cache` | Schaltet den Schreibcache ein oder aus. | true |
-| `write_cache_size` | Seine Größe in Blöcken zu 16 KiB, geteilt von allen Festplatten-Threads. -1 ist automatisch, 4096 Blöcke (64 MB); 0 schaltet ihn aus; 16384 sind 256 MB. | -1 |
+| `write_cache_size` | Seine Größe in Blöcken zu 16 KiB, geteilt von allen Festplatten-Threads. -1 ist automatisch, 4096 Blöcke (64 MB); 0 schaltet ihn aus; 16384 sind 256 MB; höchstens 262144 (4 GB). | -1 |
 
 - **Wenn er voll ist**, werden die Teile mit den meisten Blöcken zuerst geschrieben, auch unfertige: Diese Teile werden dann geschrieben wie ohne Cache. Ein für einen Download zu kleiner Cache kostet also nichts, er hilft nur weniger.
 - **Erhöhen** Sie ihn, wenn Sie auf eine Festplatte laden, oft Torrents mit großen Teilen (8 oder 16 MB) und vielen Peers haben und Speicher übrig ist: 30 Peers, die jeder einen anderen Teil von 16 MB füllen, brauchen etwa 480 MB, damit jeder Teil ganz bleibt. Wie viel das bringt, hat noch niemand gemessen.

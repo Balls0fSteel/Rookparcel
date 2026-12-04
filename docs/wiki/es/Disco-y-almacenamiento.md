@@ -125,7 +125,7 @@ No tiene casilla en la página Caché de disco; la ajustan dos filas de la tabla
 | Ajuste | Significado | Predeterminado |
 |---|---|---|
 | `use_write_cache` | Activa o desactiva la caché de escritura. | true |
-| `write_cache_size` | Su tamaño en bloques de 16 KiB, compartido por todos los hilos de disco. -1 es automático, 4096 bloques (64 MB); 0 la desactiva; 16384 son 256 MB. | -1 |
+| `write_cache_size` | Su tamaño en bloques de 16 KiB, compartido por todos los hilos de disco. -1 es automático, 4096 bloques (64 MB); 0 la desactiva; 16384 son 256 MB; como máximo 262144 (4 GB). | -1 |
 
 - **Cuando se llena**, se escriben primero las piezas que más ocupan, aunque no estén completas: esas piezas se escriben entonces como sin la caché, así que una caché demasiado pequeña para una descarga no cuesta nada, solo ayuda menos.
 - **Auméntela** si descarga a un disco duro, suele tener torrents con piezas grandes (8 o 16 MB) y muchos pares, y le sobra memoria: 30 pares que llenan cada uno una pieza distinta de 16 MB necesitan unos 480 MB para mantener enteras todas las piezas. Nadie ha medido aún cuánto mejora.

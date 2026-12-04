@@ -711,6 +711,45 @@ and v1.2.46 have no section here (the 2026-11-05 bug hunt and the 1.2.44 bug rev
 - **The search helper's surrogates:** a high surrogate followed by an escape that is not a low
   one drops the second escape (older than v1.2.46; one character lost).
 
+## Release 1.2.134 (since v1.2.127)
+
+Date: 2026-12-04_203321_1796412801. Scope: `git diff v1.2.127..main -- crates .github` (1.2.128-1.2.133): the write
+hold (`disk/write_hold.rs`, `disk/mod.rs`), the picker's `write_failed` and smart ban's
+no-blame path for restored blocks, the ports of libtorrent 2.0.16 and 2.1.3 (tracker URL
+check, redirect caps, intervals, web-seed redirect depth, PEX ports, DHT storage, node and
+routing table, v2 shared roots, renames), remote protocol 23, the Win32 `dialogs::with_state`
+lending, the workflows' read-only tokens. One read-only reviewer; each finding checked against
+the code here. Nothing critical or high.
+
+- **Medium, fixed in 1.2.134:** the new web-seed redirect depth could be got around. A server
+  redirecting a file to a fresh URL, which redirected it back to the original seed, landed on
+  that seed at its old depth (0), so every cycle added a seed and the limit never came. A seed
+  a redirect lands on now takes the deeper depth (`add_redirect`); the cycle ends after about
+  five seeds (`a_redirect_cycle_reaches_the_depth_limit`).
+- **Low, fixed in 1.2.134:** the tracker URL check stops at `#`, but the request line carried
+  the fragment, so `/announce#/../admin` reached a loopback server that resolves it. Requests
+  no longer send a fragment (`proto/http.rs` `request_target`).
+- **Low, fixed in 1.2.134:** a piece whose restored block was missing dropped its held blocks
+  unwritten; smart ban then read stale data back and could ban the honest sender once the
+  piece passed. They are written first (`a_failed_restore_writes_the_held_blocks_first`).
+- **Low, fixed in 1.2.134:** the two-minute write-out of idle held blocks, and the read
+  cache's expiry, ran only when a disk thread's queue was empty; a busy thread never ran them.
+  They run after any job once due.
+- **Low, fixed in 1.2.134:** `write_cache_size` had no upper limit; it is capped at 262144
+  blocks (4 GiB).
+- **Judged fine:** the hold's counters on every path, the alignment of held blocks, fences,
+  barriers, reads and shutdown writing or dropping them in order; `write_failed` freeing the
+  piece; the no-blame path (only resume data makes downloader-less blocks, once per piece,
+  block hashes still recorded); the interval clamps, redirect URL caps, PEX port filter, DHT
+  /56 cap and sampling, self-ID skip, split replacements, v2 root matching, `check_file_roots`;
+  protocol 23's exact match and decoding; `with_state` strictly nested, Search Results freed
+  after its lend; `contents: read` tokens.
+- **Not checked:** each `with_state` closure for message pumping in Add, Closing, Create,
+  Properties, the setup guide, the updater and the search helper; raw-pointer dialogs outside
+  the diff (`dialogs.rs`, `remote_ui.rs`, `shutdown.rs`); the DHT sampling loops beyond the
+  changed lines; findings against upstream 2.1.3 itself. Nothing was run by the reviewer; the
+  fixes' tests and the workspace suite were run here.
+
 ## Release 1.2.127 (since v1.2.102)
 
 Date: 2026-12-04_162232_1796397752. Scope: `git diff v1.2.102..main -- crates fuzz .github`

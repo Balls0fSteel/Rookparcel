@@ -54,12 +54,19 @@ impl Url {
     }
 }
 
+/// The request target of `path`: a fragment (`#...`) is the client's, never sent (RFC 9110
+/// 7.1). Sent, `/announce#/../x` would get past the tracker URL check to a server that takes `#`
+/// as part of the path and resolves the dot segments.
+fn request_target(path: &str) -> &str {
+    path.split('#').next().unwrap_or(path)
+}
+
 /// A `GET` request (libtorrent `http_connection::get`). We never ask for compression, so
 /// trackers answer with identity encoding and no inflater is needed.
 pub fn get_request(url: &Url, user_agent: &str) -> Vec<u8> {
     format!(
         "GET {} HTTP/1.1\r\nHost: {}\r\nUser-Agent: {}\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n",
-        url.path,
+        request_target(&url.path),
         url.host_header(),
         user_agent
     )
@@ -69,7 +76,8 @@ pub fn get_request(url: &Url, user_agent: &str) -> Vec<u8> {
 /// A `GET` request to an HTTP proxy for a plain `http://` URL (libtorrent `http_connection::get`
 /// with an HTTP proxy): the absolute URL as the target, basic authentication for the proxy.
 pub fn proxy_get_request(url: &Url, user_agent: &str, proxy_auth: Option<(&str, &str)>) -> Vec<u8> {
-    let mut r = format!("GET {}://{}{} HTTP/1.1\r\n", url.scheme, url.host_header(), url.path);
+    let mut r =
+        format!("GET {}://{}{} HTTP/1.1\r\n", url.scheme, url.host_header(), request_target(&url.path));
     if let Some((user, pass)) = proxy_auth {
         r.push_str("Proxy-Authorization: Basic ");
         r.push_str(&crate::util::string::base64encode(format!("{user}:{pass}").as_bytes()));
@@ -430,6 +438,17 @@ fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The fragment is the client's: `/announce#/../admin` asks the server for `/announce`
+    /// (release review 1.2.134).
+    #[test]
+    fn a_fragment_is_not_sent() {
+        let u = Url::parse("http://127.0.0.1:8080/announce#/../admin/x").unwrap();
+        let r = String::from_utf8(get_request(&u, "ua")).unwrap();
+        assert!(r.starts_with("GET /announce HTTP/1.1\r\n"), "{r}");
+        let r = String::from_utf8(proxy_get_request(&u, "ua", None)).unwrap();
+        assert!(r.starts_with("GET http://127.0.0.1:8080/announce HTTP/1.1\r\n"), "{r}");
+    }
 
     #[test]
     fn urls() {
