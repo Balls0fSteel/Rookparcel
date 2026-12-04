@@ -134,6 +134,24 @@ impl Tips {
     }
 }
 
+thread_local! {
+    /// The tooltips [`control_tip`] and [`part_tip`] made, for [`theme_control_tips`].
+    static CONTROL_TIPS: std::cell::RefCell<Vec<HWND>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// [`control_tip`]'s and [`part_tip`]'s tooltips follow the mode after a live switch (D64);
+/// made with the mode of their time, they kept it (light over a dark window).
+pub unsafe fn theme_control_tips() {
+    CONTROL_TIPS.with(|t| {
+        let mut tips = t.borrow_mut();
+        // SAFETY: a handle is used only while it is a window still
+        tips.retain(|&tip| unsafe { windows_sys::Win32::UI::WindowsAndMessaging::IsWindow(tip) } != 0);
+        for &tip in tips.iter() {
+            unsafe { crate::theme::theme_control(tip, crate::theme::Kind::Explorer) };
+        }
+    });
+}
+
 /// A plain tooltip on `ctl`, a child of `owner`, for one of the main window's small controls
 /// (the Files filter's ×). The tooltip goes with `owner`.
 pub unsafe fn control_tip(owner: HWND, ctl: HWND, text: &str) {
@@ -142,6 +160,7 @@ pub unsafe fn control_tip(owner: HWND, ctl: HWND, text: &str) {
         if tip.is_null() || ctl.is_null() {
             return;
         }
+        CONTROL_TIPS.with(|t| t.borrow_mut().push(tip));
         // the tooltip copies the text
         let mut w = wide(text);
         let mut ti = info(owner, ctl as usize, TTF_IDISHWND | TTF_SUBCLASS, &mut w);
@@ -162,6 +181,7 @@ pub unsafe fn part_tip(owner: HWND, ctl: HWND) -> HWND {
         if tip.is_null() || ctl.is_null() {
             return tip;
         }
+        CONTROL_TIPS.with(|t| t.borrow_mut().push(tip));
         // a tool added without a text is refused; `place_part_tip` sets the real one
         let mut text = wide(" ");
         let mut ti = info(ctl, PART_TOOL, TTF_SUBCLASS, &mut text);
