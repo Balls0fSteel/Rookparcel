@@ -728,9 +728,10 @@ against the code here. Nothing critical, high or medium.
 - **Low, fixed in 1.2.127:** `help::cursor_depth` sliced the cursor's mask with the colour
   image's size; a cursor made of a mask smaller than its colour image (another program's) would
   panic in a window procedure and abort. Rows are now read with `get` and the mask's own size.
-- **Low, open** (soundness, [BACKLOG](BACKLOG.md#win32-layout-and-dialogs)): Add Torrent's
-  `rescaled` and `resizable` hold a `&mut State` from `DWLP_USER` across `SetWindowPos`, which
-  re-enters the dialog procedure and derives a second one. No miscompile seen.
+- **Low, fixed in 1.2.128** (soundness): Add Torrent's `rescaled` and `resizable` held a
+  `&mut State` from `DWLP_USER` across `SetWindowPos`, which re-enters the dialog procedure and
+  derived a second one. The sizing fields are now cells, and the resize path and the messages it
+  sends back (`WM_SIZE`, `WM_GETMINMAXINFO`) use shared references only.
 - **Judged fine:** validators of the conditional fetch (control characters dropped, 1 KiB cap,
   sent only for the kept copy's own address, an unrequested 304 is an error); exclude patterns
   from local prefs only, capped, not saved when hosted; the search pool (32 threads, dropped
@@ -743,5 +744,6 @@ against the code here. Nothing critical, high or medium.
   from 0 and -1, the tray restore checks the lock.
 - **Not checked:** most of `preferences.rs`, `dialogs.rs` and `app.rs` outside the rescale
   code, `setup_guide.rs`, `create.rs`, GTK `detail.rs`/`list.rs`, most Cocoa changes; the new
-  fuzz targets' assertions. `fuzz.yml` has no `permissions:` block (unchanged here). Nothing was
-  run.
+  fuzz targets' assertions. `fuzz.yml` had no `permissions:` block (unchanged here); since
+  1.2.128 it, `ci.yml`, `freebsd.yml` and `macos-gate8.yml` run with `contents: read`. Nothing
+  was run.

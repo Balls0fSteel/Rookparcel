@@ -10,6 +10,7 @@
 //! them. The check boxes are state images drawn with the theme at the list's DPI (on, off and
 //! mixed for folders whose files differ); a click on one, or Space, toggles the rows.
 
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::mem::{size_of, zeroed};
 use std::ptr::{null, null_mut};
@@ -152,23 +153,26 @@ struct State {
     checks: HIMAGELIST,
     /// The tooltip with the whole name and comment, when one of them shows "...".
     tip: HWND,
+    // The sizing fields are cells: `SetWindowPos` and `layout` send `WM_GETMINMAXINFO` and
+    // `WM_SIZE` back into `proc_` while they run, so those messages see the state through a
+    // shared reference, never a second `&mut`.
     /// The client size the template gave (the rects in `rects` belong to it).
-    base: (i32, i32),
+    base: Cell<(i32, i32)>,
     /// The anchored controls with their rects at the template's size.
-    rects: Vec<(HWND, RECT, u8)>,
+    rects: RefCell<Vec<(HWND, RECT, u8)>>,
     /// The window's smallest size: the template's.
-    min: (i32, i32),
+    min: Cell<(i32, i32)>,
     /// The smallest size at open and its DPI: `min` at another DPI is scaled from it (not from the
     /// last one, which would drift a pixel a change).
-    min_at_open: ((i32, i32), u32),
+    min_at_open: Cell<((i32, i32), u32)>,
     /// Windows rescales the dialog (a monitor of another scale): `layout` waits, and the rects
     /// are taken again once it is done (`rescaled`).
-    rescaling: bool,
+    rescaling: Cell<bool>,
     /// The window's size when it closed (96-DPI pixels).
     window: (i32, i32),
     /// The size it opened with (pixels) where the remembered size was cut to the screen: closed
     /// at that size, the remembered one is kept for a larger screen.
-    cut: Option<(i32, i32)>,
+    cut: Cell<Option<(i32, i32)>>,
     /// "Don't show this again" was checked when OK was pressed.
     again: bool,
 }
@@ -186,13 +190,13 @@ impl State {
             icons: ShellIcons::default(),
             checks: 0,
             tip: null_mut(),
-            base: (0, 0),
-            rects: Vec::new(),
-            min: (0, 0),
-            min_at_open: ((0, 0), 96),
-            rescaling: false,
+            base: Cell::new((0, 0)),
+            rects: RefCell::new(Vec::new()),
+            min: Cell::new((0, 0)),
+            min_at_open: Cell::new(((0, 0), 96)),
+            rescaling: Cell::new(false),
             window: (0, 0),
-            cut: None,
+            cut: Cell::new(None),
             again: false,
         }
     }
@@ -324,15 +328,15 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         // controls from where `layout` put them, before `WM_DPICHANGED` (which comes after its
         // `WM_SIZE`); the smallest size scales with them, before that `WM_SIZE` asks for it
         if msg == windows_sys::Win32::UI::WindowsAndMessaging::WM_GETDPISCALEDSIZE {
-            let st = GetWindowLongPtrW(dlg, DWLP_USER) as *mut State;
+            let st = GetWindowLongPtrW(dlg, DWLP_USER) as *const State;
             if !st.is_null() {
-                rescaling(&mut *st, loword(wp) as u32);
+                rescaling(&*st, loword(wp) as u32);
             }
         }
         if msg == crate::dialogs::WM_APP_RESCALED {
-            let st = GetWindowLongPtrW(dlg, DWLP_USER) as *mut State;
+            let st = GetWindowLongPtrW(dlg, DWLP_USER) as *const State;
             if !st.is_null() {
-                rescaled(dlg, &mut *st);
+                rescaled(dlg, &*st);
                 return 1;
             }
         }
@@ -345,7 +349,7 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             init(dlg, &mut *(lp as *mut State));
             crate::fit::fit_texts(dlg, |_| Some(0));
             tips(dlg, &mut *(lp as *mut State));
-            resizable(dlg, &mut *(lp as *mut State));
+            resizable(dlg, &*(lp as *const State));
             layout(dlg, &*(lp as *mut State));
             // over other programs when a torrent came from one, also with the main window
             // left hidden ("Activate the program window" off)
@@ -356,6 +360,25 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         let st = GetWindowLongPtrW(dlg, DWLP_USER) as *mut State;
         if st.is_null() {
             return 0;
+        }
+        // sent while `resizable`, `rescaled` or `layout` run: shared, as theirs is
+        match msg {
+            WM_SIZE => {
+                if wp as u32 != SIZE_MINIMIZED {
+                    layout(dlg, &*st);
+                }
+                return 0;
+            }
+            WM_GETMINMAXINFO => {
+                let st = &*st;
+                let min = st.min.get();
+                // not while Windows rescales: its size is the one it lays the controls out for
+                if min != (0, 0) && !st.rescaling.get() {
+                    (*(lp as *mut MINMAXINFO)).ptMinTrackSize = POINT { x: min.0, y: min.1 };
+                }
+                return 1;
+            }
+            _ => {}
         }
         let st = &mut *st;
         match msg {
@@ -385,19 +408,6 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 context_menu(dlg, st, lp);
                 1
             }
-            WM_SIZE => {
-                if wp as u32 != SIZE_MINIMIZED {
-                    layout(dlg, st);
-                }
-                0
-            }
-            WM_GETMINMAXINFO => {
-                // not while Windows rescales: its size is the one it lays the controls out for
-                if st.min != (0, 0) && !st.rescaling {
-                    (*(lp as *mut MINMAXINFO)).ptMinTrackSize = POINT { x: st.min.0, y: st.min.1 };
-                }
-                1
-            }
             WM_DESTROY => {
                 // the size the dialog closed with (its normal one when maximized)
                 let mut wp: WINDOWPLACEMENT = zeroed();
@@ -405,7 +415,7 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 if GetWindowPlacement(dlg, &mut wp) != 0 {
                     let (r, dpi) = (wp.rcNormalPosition, GetDpiForWindow(dlg).max(96));
                     let size = (r.right - r.left, r.bottom - r.top);
-                    st.window = match (st.cut, st.setup.window) {
+                    st.window = match (st.cut.get(), st.setup.window) {
                         (Some(cut), Some(remembered)) if cut == size => remembered,
                         _ => (unscale(size.0, dpi), unscale(size.1, dpi)),
                     };
@@ -499,7 +509,7 @@ unsafe fn rect_in(dlg: HWND, h: HWND) -> RECT {
 
 /// A sizing border, the template's size as the smallest, the controls' rects noted for
 /// `layout`, and the remembered size (if any) around the same centre, kept on the screen.
-unsafe fn resizable(dlg: HWND, st: &mut State) {
+unsafe fn resizable(dlg: HWND, st: &State) {
     unsafe {
         let style = GetWindowLongPtrW(dlg, GWL_STYLE);
         SetWindowLongPtrW(dlg, GWL_STYLE, style | (WS_THICKFRAME | WS_MAXIMIZEBOX) as isize);
@@ -508,11 +518,12 @@ unsafe fn resizable(dlg: HWND, st: &mut State) {
         take_rects(dlg, st);
         let mut w: RECT = zeroed();
         GetWindowRect(dlg, &mut w);
-        st.min = (w.right - w.left, w.bottom - w.top);
+        let min = (w.right - w.left, w.bottom - w.top);
+        st.min.set(min);
         let dpi = GetDpiForWindow(dlg).max(96);
-        st.min_at_open = (st.min, dpi);
+        st.min_at_open.set((min, dpi));
         let Some((rw, rh)) = st.setup.window else { return };
-        let (mut cx, mut cy) = (scale(rw, dpi).max(st.min.0), scale(rh, dpi).max(st.min.1));
+        let (mut cx, mut cy) = (scale(rw, dpi).max(min.0), scale(rh, dpi).max(min.1));
         let mut mi: MONITORINFO = zeroed();
         mi.cbSize = size_of::<MONITORINFO>() as u32;
         let on_screen = GetMonitorInfoW(MonitorFromWindow(dlg, MONITOR_DEFAULTTONEAREST), &mut mi) != 0;
@@ -520,11 +531,11 @@ unsafe fn resizable(dlg: HWND, st: &mut State) {
             // a size remembered on a larger screen (or scale) is cut to this one's
             let work = mi.rcWork;
             let want = (cx, cy);
-            cx = cx.min(work.right - work.left).max(st.min.0);
-            cy = cy.min(work.bottom - work.top).max(st.min.1);
-            st.cut = Some((cx, cy)).filter(|&now| now != want);
+            cx = cx.min(work.right - work.left).max(min.0);
+            cy = cy.min(work.bottom - work.top).max(min.1);
+            st.cut.set(Some((cx, cy)).filter(|&now| now != want));
         }
-        let (mut x, mut y) = (w.left - (cx - st.min.0) / 2, w.top - (cy - st.min.1) / 2);
+        let (mut x, mut y) = (w.left - (cx - min.0) / 2, w.top - (cy - min.1) / 2);
         if on_screen {
             let work = mi.rcWork;
             x = x.min(work.right - cx).max(work.left);
@@ -536,48 +547,50 @@ unsafe fn resizable(dlg: HWND, st: &mut State) {
 
 /// The anchored controls' rects (`ANCHORS`) where they are now, at the client size they belong
 /// to.
-unsafe fn take_rects(dlg: HWND, st: &mut State) {
+unsafe fn take_rects(dlg: HWND, st: &State) {
     unsafe {
         let mut c: RECT = zeroed();
         GetClientRect(dlg, &mut c);
-        st.base = (c.right, c.bottom);
-        st.rects = ANCHORS
+        st.base.set((c.right, c.bottom));
+        let rects = ANCHORS
             .iter()
             .map(|&(id, a)| {
                 let h = item(dlg, id);
                 (h, rect_in(dlg, h), a)
             })
             .collect();
+        *st.rects.borrow_mut() = rects;
     }
 }
 
 /// Windows is about to rescale the dialog to `dpi` (`WM_GETDPISCALEDSIZE`): the smallest size
 /// follows, and `layout` waits until it is done.
-fn rescaling(st: &mut State, dpi: u32) {
-    let ((w, h), at) = st.min_at_open;
+fn rescaling(st: &State, dpi: u32) {
+    let ((w, h), at) = st.min_at_open.get();
     let by = |n: i32| (n as i64 * dpi.max(96) as i64 / at.max(1) as i64) as i32;
     if (w, h) != (0, 0) {
-        st.min = (by(w), by(h));
+        st.min.set((by(w), by(h)));
     }
-    st.rescaling = !st.rects.is_empty();
+    st.rescaling.set(!st.rects.borrow().is_empty());
 }
 
 /// After Windows rescaled the dialog: the texts fitted again, the controls' rects taken where
 /// it put them (the old ones belong to the old scale), the dialog grown to its smallest size
 /// and kept on its screen.
-unsafe fn rescaled(dlg: HWND, st: &mut State) {
+unsafe fn rescaled(dlg: HWND, st: &State) {
     unsafe {
         crate::fit::fit_texts(dlg, |_| Some(0));
-        if std::mem::take(&mut st.rescaling) {
+        if st.rescaling.replace(false) {
             take_rects(dlg, st);
             // Windows scales a dialog by its font, a little less than the DPI the smallest
             // size scales by: grown to it now (`layout` follows at its `WM_SIZE`)
             let mut w: RECT = zeroed();
             GetWindowRect(dlg, &mut w);
             let (cx, cy) = (w.right - w.left, w.bottom - w.top);
-            if cx < st.min.0 || cy < st.min.1 {
+            let min = st.min.get();
+            if cx < min.0 || cy < min.1 {
                 let flags = SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE;
-                SetWindowPos(dlg, null_mut(), 0, 0, cx.max(st.min.0), cy.max(st.min.1), flags);
+                SetWindowPos(dlg, null_mut(), 0, 0, cx.max(min.0), cy.max(min.1), flags);
             }
         }
         crate::dialogs::keep_rescaled_on_screen(dlg);
@@ -589,14 +602,17 @@ unsafe fn rescaled(dlg: HWND, st: &mut State) {
 /// template's size.
 unsafe fn layout(dlg: HWND, st: &State) {
     unsafe {
-        if st.rects.is_empty() || st.rescaling {
+        // a copy: moving the controls may send messages back here
+        let rects = st.rects.borrow().clone();
+        if rects.is_empty() || st.rescaling.get() {
             return;
         }
         let mut c: RECT = zeroed();
         GetClientRect(dlg, &mut c);
-        let (dx, dy) = (c.right - st.base.0, c.bottom - st.base.1);
-        let mut dwp = BeginDeferWindowPos(st.rects.len() as i32);
-        for &(h, r, a) in &st.rects {
+        let base = st.base.get();
+        let (dx, dy) = (c.right - base.0, c.bottom - base.1);
+        let mut dwp = BeginDeferWindowPos(rects.len() as i32);
+        for &(h, r, a) in &rects {
             let x = r.left + if a & MOVE_X != 0 { dx } else { 0 };
             let right = r.right + if a & (MOVE_X | GROW_X) != 0 { dx } else { 0 };
             let y = r.top + if a & MOVE_Y != 0 { dy } else { 0 };
@@ -1484,7 +1500,7 @@ mod tests {
         let dlg = f.dlg;
         unsafe {
             let st = &*f.st as *const State;
-            let min = (*st).min;
+            let min = (*st).min.get();
             // (the default handling may write the size it suggests)
             let mut suggested = windows_sys::Win32::Foundation::SIZE { cx: 0, cy: 0 };
             let dpi_scaled = |dpi: usize, s: &mut windows_sys::Win32::Foundation::SIZE| {
@@ -1496,8 +1512,8 @@ mod tests {
                 )
             };
             dpi_scaled(144, &mut suggested);
-            assert_eq!((*st).min, (min.0 * 3 / 2, min.1 * 3 / 2), "the smallest size at 150 %");
-            assert!((*st).rescaling);
+            assert_eq!((*st).min.get(), (min.0 * 3 / 2, min.1 * 3 / 2), "the smallest size at 150 %");
+            assert!((*st).rescaling.get());
             // Windows' part: the window larger, a control moved (as it scales them)
             let lv = item(dlg, ID_FILES);
             let list = rect_in(dlg, lv);
@@ -1517,7 +1533,7 @@ mod tests {
             GetWindowRect(dlg, &mut w);
             assert_eq!((w.right - w.left, w.bottom - w.top), size, "the smallest size waits too");
             SendMessageW(dlg, crate::dialogs::WM_APP_RESCALED, 0, 0);
-            assert!(!(*st).rescaling);
+            assert!(!(*st).rescaling.get());
             // grown to the smallest size at 150 % (Windows scales by the font, a little less:
             // the controls stopped short of the right edge on the owner's PC), as far as the
             // screen allows, and laid out from where Windows put them
@@ -1525,7 +1541,7 @@ mod tests {
             let fits = |n: i32, room: i32| n <= room;
             GetWindowRect(dlg, &mut w);
             let now = (w.right - w.left, w.bottom - w.top);
-            let min150 = (*st).min;
+            let min150 = (*st).min.get();
             if fits(min150.0, work.right - work.left) && fits(min150.1, work.bottom - work.top) {
                 assert_eq!(now, (size.0.max(min150.0), size.1.max(min150.1)));
             }
@@ -1547,7 +1563,7 @@ mod tests {
             );
             // back at 100 %: the smallest size is the one at open again, to the pixel
             dpi_scaled(96, &mut suggested);
-            assert_eq!((*st).min, min);
+            assert_eq!((*st).min.get(), min);
         }
     }
 
@@ -1566,7 +1582,7 @@ mod tests {
         // a size below the template's is lifted to it
         let small = Fixture::new(&FILES, Setup { window: Some((100, 100)), ..setup() });
         unsafe { GetWindowRect(small.dlg, &mut w) };
-        assert_eq!((w.right - w.left, w.bottom - w.top), small.st.min);
+        assert_eq!((w.right - w.left, w.bottom - w.top), small.st.min.get());
 
         // what the caller keeps: the size, and the preference after "Don't show this again"
         let mut prefs = Prefs::default();
