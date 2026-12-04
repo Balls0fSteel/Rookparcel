@@ -5208,6 +5208,46 @@ pub(crate) mod tests {
         let _ = std::fs::remove_dir_all(&r.dir);
     }
 
+    /// A held piece that cannot be written (here its folder is a file) reports the write
+    /// error, whether it fails as it completes or when a stop writes it out, and leaves nothing
+    /// counted as held.
+    #[test]
+    fn a_failed_write_out_reports_the_error_and_holds_nothing() {
+        let piece = 4 * BLOCK_SIZE;
+        let r = rig("disk-hold-error", &[("f", 2 * piece as usize)], piece);
+        let all = torrent_bytes(&r.contents);
+        let (tx, rx) = mpsc::channel();
+        let ctx = hold_ctx(tx, 1 << 20);
+        let mut w = Worker::default();
+        let blocker = r.dir.join("blocker");
+        std::fs::write(&blocker, b"a file, not a folder").unwrap();
+        let path = blocker.to_string_lossy().into_owned();
+        let s = Arc::new(Storage::new(93, path, r.storage.info.clone(), Vec::new(), Arc::default()));
+        let errors = |rx: &mpsc::Receiver<Completion>| {
+            rx.try_iter().filter(|c| matches!(c, Completion::Write { error: Some(_), .. })).count()
+        };
+        // completed: written before its verdict, which never comes
+        for b in 0..4 {
+            w.handle(write_job(&s, &all, piece, 0, b), &ctx);
+        }
+        let got: Vec<_> = rx.try_iter().collect();
+        assert!(
+            got.iter().any(|c| matches!(c, Completion::Write { piece: 0, error: Some(_), .. })),
+            "{got:?}"
+        );
+        assert!(!got.iter().any(|c| matches!(c, Completion::Hashed { .. })), "{got:?}");
+        assert_eq!((w.held_bytes, ctx.hold.held()), (0, 0));
+        // held at a stop
+        w.handle(write_job(&s, &all, piece, 1, 0), &ctx);
+        assert_eq!(w.held_bytes, BLOCK_SIZE as usize);
+        let fence = Arc::new(Fence { remaining: AtomicUsize::new(1), action: FenceAction::Release });
+        w.handle(Job::Fence { storage: s.clone(), fence }, &ctx);
+        assert_eq!(errors(&rx), 1);
+        assert_eq!((w.held_bytes, ctx.hold.held()), (0, 0));
+        drop(r.disk);
+        let _ = std::fs::remove_dir_all(&r.dir);
+    }
+
     /// Turned off, a thread writes out what it holds at its next block.
     #[test]
     fn a_hold_turned_off_is_written_out() {

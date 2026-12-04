@@ -1,6 +1,6 @@
 # Planning and changelog history
 
-Last updated: 2026-12-04_182143_1796404903
+Last updated: 2026-12-04_193221_1796409141
 
 Start with [PLAN.md](../../PLAN.md) and [CHANGELOG.md](../../CHANGELOG.md). Active decision rationale is in [DECISIONS.md](../DECISIONS.md); detailed unfinished work is in [BACKLOG.md](../BACKLOG.md).
 
@@ -128,3 +128,4 @@ Keep archives as plain Markdown so Git diffs, repository browsing and targeted s
 | [Changelog, Changelog 1.2.111-1.2.112](CHANGELOG-2026-12-04-v1.2.111-v1.2.112-2026-12-04_123733_1796384253.md) | `2026-12-04_094704_1796374024` and `2026-12-04_105310_1796377990` | 2 entries moved verbatim from the root changelog on 2026-12-04_123733_1796384253: The trees follow a live DPI change; Preferences fits the screen (Win32). |
 | [Changelog, CHANGELOG 1.2.113-1.2.115](CHANGELOG-2026-12-04-changelog-1.2.113-1.2.115-2026-12-04_141325_1796390005.md) | `2026-12-04_110722_1796378842` through `2026-12-04_115531_1796381731` | 3 entries moved verbatim from the root changelog on 2026-12-04_141325_1796390005: Dialogs that fit the screen, Preferences reopening on a live DPI change, the first backlog pass (tray, Trackers page, menus). |
 | [Changelog, 1.2.116-1.2.120](CHANGELOG-2026-12-04-v1.2.116-v1.2.120-2026-12-04_182143_1796404903.md) | `2026-12-04_120254_1796382174` through `2026-12-04_123733_1796384253` | 5 entries moved verbatim from the root changelog on 2026-12-04_182143_1796404903: the update box and tooltip (1.2.116), Web UI and list fixes (1.2.117), engine and nox fixes (1.2.118), five fuzz targets (1.2.119), the backlog pass's follow-up checks (1.2.120). |
+| [Changelog, 1.2.121-1.2.126](CHANGELOG-2026-12-04-v1.2.121-v1.2.126-2026-12-04_193221_1796409141.md) | `2026-12-04_125714_1796385434` through `2026-12-04_160012_1796396412` | 6 entries moved verbatim from the root changelog on 2026-12-04_193221_1796409141: the multi-monitor run and dialogs on rescaled screens (1.2.121-1.2.123), list columns following a dialog's scale (1.2.124, 1.2.125), Preferences and the setup guide after a rescale (1.2.126). |
