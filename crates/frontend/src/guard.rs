@@ -297,8 +297,10 @@ fn backup(file: &Path, old: &str) -> Option<PathBuf> {
 /// copies kept beside it: the lines of a `key=value` file ([`crate::prefs::without_secret_lines`],
 /// every other byte kept), or in nox's `webui.json` (a JSON object) its login hash
 /// (`password`) and the secret keys of its `options`. The keys are left out, not emptied: an
-/// empty value could mean "no password". A JSON object that does not parse loses every line
-/// that names a secret key (all of it when it is one line).
+/// empty value could mean "no password". The lists' addresses ([`crate::prefs::is_address_key`])
+/// stay, without their user name, password and query. A JSON object that does not parse loses
+/// every line that names a secret key (all of it when it is one line), and every line that names
+/// a list's address and may hold its credentials.
 pub fn without_secrets(bytes: &[u8]) -> Vec<u8> {
     let text = std::str::from_utf8(bytes).ok().map(|t| t.trim_start_matches('\u{feff}').trim_start());
     let Some(text) = text.filter(|t| t.starts_with('{')) else {
@@ -320,6 +322,17 @@ pub fn without_secrets(bytes: &[u8]) -> Vec<u8> {
             }
             if let Json::Object(options) = v {
                 options.retain(|(k, _)| !crate::prefs::is_secret_key(k));
+                for (k, v) in options.iter_mut() {
+                    let clean = match v {
+                        Json::String(url) if crate::prefs::is_address_key(k) => {
+                            crate::prefs::address_without_secrets(url)
+                        }
+                        _ => None,
+                    };
+                    if let Some(clean) = clean {
+                        *v = Json::String(clean);
+                    }
+                }
             }
         }
     }
@@ -327,11 +340,14 @@ pub fn without_secrets(bytes: &[u8]) -> Vec<u8> {
 }
 
 /// Whether a line of a JSON text that does not parse holds a quoted `"password"` or secret key
-/// ([`crate::prefs::is_secret_key`]) anywhere in it; every piece between quotes is looked at, so
-/// a stray quote cannot hide one.
+/// ([`crate::prefs::is_secret_key`]) anywhere in it, or a list's address key
+/// ([`crate::prefs::is_address_key`]) with an `@`, `?` or `#` (which its user name, password or
+/// query would bring); every piece between quotes is looked at, so a stray quote cannot hide one.
 fn names_a_secret(line: &[u8]) -> bool {
     let line = String::from_utf8_lossy(line);
-    line.split('"').map(str::trim).any(|s| s == "password" || crate::prefs::is_secret_key(s))
+    let mut pieces = line.split('"').map(str::trim);
+    pieces.clone().any(|s| s == "password" || crate::prefs::is_secret_key(s))
+        || (pieces.any(crate::prefs::is_address_key) && line.contains(['@', '?', '#']))
 }
 
 /// The copies kept beside `file` (its version-named `.bak` copies, its `.damaged-` copies) that
@@ -653,7 +669,7 @@ mod tests {
         let file = dir.join("webui.json");
         std::fs::write(
             &file,
-            r#"{"username":"admin","password":"pbkdf2$1$c2FsdA$aGFzaA","options":{"lt.proxy_password":"s3cret","webui.api_key":"pbkdf2$1$a$b","check.version":"1.0.0","lt.proxy_hostname":"h"},"categories":{"tv":"/tv"},"paused":["ab"]}"#,
+            r#"{"username":"admin","password":"pbkdf2$1$c2FsdA$aGFzaA","options":{"lt.proxy_password":"s3cret","webui.api_key":"pbkdf2$1$a$b","check.version":"1.0.0","lt.proxy_hostname":"h","trackers.url":"https://me:pin@lists.example/t.txt?key=k3y","ipfilter.url":"https://lists.example/l.gz"},"categories":{"tv":"/tv"},"paused":["ab"]}"#,
         )
         .unwrap();
         let mut options = Prefs::from_text("check.version=1.0.0\n");
@@ -668,12 +684,17 @@ mod tests {
         assert_eq!(doc.get("categories").and_then(|c| c.str("tv")), Some("/tv"));
         assert_eq!(doc.get("paused").map(Json::as_array).map(<[Json]>::len), Some(1));
         assert!(!copy.contains("s3cret") && !copy.contains("pbkdf2"));
+        // the lists' addresses stay, without their credentials
+        assert_eq!(o.str("trackers.url"), Some("https://lists.example/t.txt"));
+        assert_eq!(o.str("ipfilter.url"), Some("https://lists.example/l.gz"));
+        assert!(!copy.contains("pin") && !copy.contains("k3y"), "{copy}");
 
-        // a damaged one (cut short): every line naming a secret goes, the rest is kept
-        let cut = "{\n  \"username\": \"admin\",\n  \"password\": \"pbkdf2$1$a$b\",\n  \"options\": {\n    \"helper.api_key\": \"k\",\n    \"search.source.2.key\": \"k2\",\n    \"lt.proxy_hostname\": \"h\",\n";
+        // a damaged one (cut short): every line naming a secret goes, and a list's address that
+        // may hold credentials; the rest is kept
+        let cut = "{\n  \"username\": \"admin\",\n  \"password\": \"pbkdf2$1$a$b\",\n  \"options\": {\n    \"helper.api_key\": \"k\",\n    \"search.source.2.key\": \"k2\",\n    \"trackers.url\": \"https://me:pin@lists.example/t\",\n    \"ipfilter.url\": \"https://lists.example/l.gz\",\n    \"lt.proxy_hostname\": \"h\",\n";
         assert_eq!(
             String::from_utf8(without_secrets(cut.as_bytes())).unwrap(),
-            "{\n  \"username\": \"admin\",\n  \"options\": {\n    \"lt.proxy_hostname\": \"h\",\n"
+            "{\n  \"username\": \"admin\",\n  \"options\": {\n    \"ipfilter.url\": \"https://lists.example/l.gz\",\n    \"lt.proxy_hostname\": \"h\",\n"
         );
         // on one line, all of it
         assert!(without_secrets(br#"{"password":"pbkdf2$1$a$b","x":"#).is_empty());
@@ -687,7 +708,8 @@ mod tests {
         let dir = temp("scrub");
         let file = dir.join("rookparcel.ini");
         std::fs::write(&file, "a=1\n").unwrap();
-        let old = "a=1\nlt.proxy_password=s3cret\nb=2\n";
+        let old = "a=1\nlt.proxy_password=s3cret\nb=2\ntrackers.url=https://me:pin@l.example/t?k=1\n\
+                   ipfilter.url=https://l.example/c.gz\n";
         let (bak, damaged, mine) = (
             dir.join("rookparcel.ini.1.0.0.bak"),
             dir.join("rookparcel.ini.damaged-123"),
@@ -700,8 +722,13 @@ mod tests {
         std::fs::File::options().write(true).open(&bak).unwrap().set_modified(day_ago).unwrap();
         let c = on_start(&mut Prefs::load(&file), None);
         assert!(!c.hold, "{:?}", c.log);
+        // (the lists' addresses without their credentials, a clean one as it was)
         for f in [&bak, &damaged] {
-            assert_eq!(std::fs::read_to_string(f).unwrap(), "a=1\nb=2\n", "{f:?}");
+            assert_eq!(
+                std::fs::read_to_string(f).unwrap(),
+                "a=1\nb=2\ntrackers.url=https://l.example/t\nipfilter.url=https://l.example/c.gz\n",
+                "{f:?}"
+            );
         }
         assert_eq!(std::fs::read_to_string(&mine).unwrap(), old, "the user's own copy");
         let t = std::fs::metadata(&bak).unwrap().modified().unwrap();

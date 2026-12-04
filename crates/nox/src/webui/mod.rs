@@ -1878,16 +1878,14 @@ impl WebUi {
             run.added = added;
             run.finished = finished;
         }
-        let mut lines = Vec::new();
-        for a in alerts {
-            // the label is asked only when a program is about to run (the State lock, briefly);
-            // a magnet's "added" program waits for its Add dialog's OK, never runs on Cancel
-            lines.extend(run.runner.on_alert_held(
-                a,
-                |id| self.label_of(id),
-                |id| self.shared.lock().awaiting.holds(id),
-            ));
-        }
+        // the label is asked only when a program is about to run (the State lock, briefly); a
+        // magnet's "added" program waits for its Add dialog's OK, never runs on Cancel
+        let lines = run_batch(
+            &mut run.runner,
+            alerts,
+            |id| self.label_of(id),
+            |id| self.shared.lock().awaiting.holds(id),
+        );
         drop(run);
         if lines.is_empty() {
             return;
@@ -1936,6 +1934,29 @@ impl Drop for WebUi {
     fn drop(&mut self) {
         self.stop_now();
     }
+}
+
+/// Shows Run Program's starter (D67) a batch of alerts, one by one; its lines for the Logger.
+/// `holds` asks the magnets waiting for the Add dialog ([`State::awaiting`]) as they stand after
+/// the whole batch went through them ([`WebUi::on_alerts`]), so a torrent with a
+/// `TorrentRemoved` later in the batch counts as held too: its `TorrentRemoved` has already
+/// cleared a cancelled dialog's mark, and the status in front of it would otherwise run the
+/// "added" program for a magnet whose dialog was cancelled. The GUIs show the starter each alert
+/// before their waiting magnets see it, and hold it there.
+fn run_batch(
+    runner: &mut RunProgram,
+    alerts: &[Alert],
+    label_of: impl Fn(TorrentId) -> Option<String>,
+    holds: impl Fn(TorrentId) -> bool,
+) -> Vec<String> {
+    let mut lines = Vec::new();
+    for (i, a) in alerts.iter().enumerate() {
+        let removed_later = |id: TorrentId| {
+            alerts[i + 1..].iter().any(|b| matches!(b, Alert::TorrentRemoved { id: r, .. } if *r == id))
+        };
+        lines.extend(runner.on_alert_held(a, &label_of, |id| removed_later(id) || holds(id)));
+    }
+    lines
 }
 
 /// Preferences > Directories "Automatically load .torrents from": the new files in the folder,
@@ -2916,5 +2937,57 @@ mod tests {
         assert_eq!(st.tags_of(&later), names(&["d"]));
         assert_eq!(st.host_tags_change("torrent.x.label", Some("y")), None);
         assert!(st.options.take_changes().is_empty(), "nothing goes back");
+    }
+
+    /// Run Program (D67): a magnet whose Add dialog was cancelled in the Web UI (marked, then
+    /// removed) runs no "added" program when its status with the metadata and its removal come
+    /// in one batch: the waiting magnets see the whole batch first, and its `TorrentRemoved`
+    /// clears the mark before the starter sees the status. Another magnet's OK runs it.
+    #[test]
+    fn a_cancelled_magnet_removed_in_the_same_batch_runs_no_added_program() {
+        use rookparcel_frontend::add::AwaitingMetadata;
+        const PROGRAM: &str = "/nonexistent/rp-added";
+        let session = rookparcel_core::Session::start_mock(Default::default(), Default::default());
+        let handle = session.handle();
+        // as `WebUi::on_alerts`: the waiting magnets take the batch, then the starter
+        let feed = |r: &mut RunProgram, w: &mut AwaitingMetadata, alerts: &[Alert]| {
+            let mut prefs = rookparcel_frontend::prefs::Prefs::default();
+            for a in alerts {
+                w.on_alert(a, &handle, &mut prefs);
+            }
+            let lines = run_batch(r, alerts, |_| None, |id| w.holds(id));
+            lines.iter().filter(|l| l.contains(&format!("cannot start {PROGRAM}"))).count()
+        };
+        let new = |id: u64, has_metadata: bool| TorrentStatus {
+            has_metadata,
+            added_time: unix_now(),
+            ..status(id, id as u8)
+        };
+        let added = |id: u64| Alert::TorrentAdded {
+            id: TorrentId::from_raw(id),
+            info_hashes: InfoHashes::v1(Sha1Hash([id as u8; 20])),
+            name: format!("t{id}"),
+        };
+        let removed = |id: u64| Alert::TorrentRemoved {
+            id: TorrentId::from_raw(id),
+            info_hashes: InfoHashes::default(),
+        };
+        let mut r = RunProgram::new(&format!("{PROGRAM} %N"), "");
+        let mut w = AwaitingMetadata::default();
+        // two magnets without their metadata yet: nothing
+        let first = [added(1), added(2), Alert::StateUpdate(vec![new(1, false), new(2, false)])];
+        assert_eq!(feed(&mut r, &mut w, &first), 0);
+        // 1's dialog cancelled (`commands::finish_awaiting`): marked, then removed; the status
+        // with the metadata and the removal in one batch run only 2's program
+        w.cancel(TorrentId::from_raw(1));
+        let batch = [Alert::StateUpdate(vec![new(1, true), new(2, true)]), removed(1)];
+        assert_eq!(feed(&mut r, &mut w, &batch), 1, "2's program only");
+        assert!(!w.holds(TorrentId::from_raw(1)), "the mark is gone with the torrent");
+        // and nothing later
+        assert_eq!(feed(&mut r, &mut w, &[Alert::StateUpdate(vec![new(1, true), new(2, true)])]), 0);
+        // a removal earlier in the batch than the status holds nothing that is not removed
+        let (three, four) = ([added(3), added(4)], Alert::StateUpdate(vec![new(3, true), new(4, true)]));
+        assert_eq!(feed(&mut r, &mut w, &three), 0);
+        assert_eq!(feed(&mut r, &mut w, &[removed(3), four]), 1, "4's program");
     }
 }

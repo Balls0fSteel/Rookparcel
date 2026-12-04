@@ -11,6 +11,17 @@ belong in [PORTING.md](PORTING.md); document deliberate setting-default changes.
 Closed entries up to 2026-12-04 were moved to
 [archive/BACKLOG-closed-2026-12-04_213959_1796416799.md](archive/BACKLOG-closed-2026-12-04_213959_1796416799.md).
 
+## Release review 1.2.137 (2026-12-05)
+
+- Info items left (SECURITY-REVIEW.md "Release 1.2.137"): `rename_file` runs `create_dir_all`
+  before its rename without the mount check (`disk/mod.rs`), as `PartFile::flush_metadata`
+  does (Disk and storage); the host's "Trackers for new downloads" list is added to every new
+  public download, so a hosted Web UI session sees it in that torrent's Trackers tab; a
+  hand-edited stored list over 200 trackers, its box on, blocks every OK and Apply
+  (`pref_pages::check`; `from_stored` does not cap it), as invalid lines already did; an old
+  `.damaged-` copy of an ini file whose first byte is `{` is cleaned as JSON and keeps its
+  `key=value` secrets.
+
 ## Release review 1.2.93 (2026-12-02)
 
 - Left as they are: Linux caps the UDP buffers at `rmem_max`/`wmem_max` (208 KiB by default)

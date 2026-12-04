@@ -711,6 +711,44 @@ and v1.2.46 have no section here (the 2026-11-05 bug hunt and the 1.2.44 bug rev
 - **The search helper's surrogates:** a high surrogate followed by an escape that is not a low
   one drops the second escape (older than v1.2.46; one character lost).
 
+## Release 1.2.137 (since v1.2.134)
+
+Date: 2026-12-05_001237_1796425957. Scope: `git diff v1.2.134..main -- crates` (1.2.135-1.2.136): Web UI dates in the
+browser's zone (`rp_tz` cookie, `fmt::with_utc_offset`), the hosted Web UI's tracker list, Run
+Program's "added" program for magnets (`RunProgram::on_alert_held`, `AwaitingMetadata::cancel`),
+the Trackers page's refusals, secrets left out of settings copies (`guard.rs`, `prefs.rs`), the
+unmounted save path guard (`disk/save_device.rs`), the write cache's box. One read-only
+reviewer; each finding checked against the code here. Nothing critical, high or medium.
+
+- **Low, fixed in 1.2.137:** nox ran the "added" program for a magnet cancelled in the Web UI
+  when its last status and its removal came in one alert batch (`awaiting` saw the removal
+  first). An id removed in the same batch counts as held.
+- **Low, fixed in 1.2.137:** the Web UI's own check still let a changed tracker list with a line
+  that is no tracker, more than 200 trackers, or a non-https list or IP filter address through
+  while its box was off (cut or stored silently); it refuses them now, as the GUIs do.
+- **Low, fixed in 1.2.137:** the tracker list's and IP filter list's addresses, which can carry a
+  user name, password or key, stayed in the `.bak` and `.damaged-` copies; the copies leave
+  those parts out.
+- **Low, open (BACKLOG):** a magnet whose metadata or dialog is answered after a restart never
+  runs the "added" program (the wait is not saved).
+- **Low, open (BACKLOG):** a status posted before OK's rename and move reach the engine can run
+  the program with the old folder and name.
+- **Info, open (BACKLOG):** `PartFile::flush_metadata` and `rename_file`'s `create_dir_all` make
+  files or folders without the mount check; a torrent checked while its mount is gone notes the
+  file system above; the host's tracker list still shows in the Trackers tab of the hosted Web
+  UI's new public downloads (it is added to them); a hand-edited list over 200 trackers blocks
+  every OK with its box on; an old `.damaged-` ini copy starting with `{` keeps its secrets.
+- **Judged fine:** hostile `rp_tz` values, the per-request and per-WebSocket scoping and its
+  restore on unwind, no shared cache of formatted dates; nox's lock order (run, then State);
+  no program running twice, `unready` and `cancelled` bounded by the session's torrents; UTF-16
+  copies, rewritten copies 0600 through a temporary file without following links, only
+  version- and digit-named copies touched; symlinked save paths, the guard's cost on new files
+  only, Windows unchanged; `use_write_cache` on every page and the remote wire (protocol 23).
+- **Not checked:** the Mac's call sites; whether the host's Logger reaches hosted sessions;
+  `helper.ini`'s old damaged copies; the remote protocol from hosted sessions. The reviewer ran
+  the core and frontend tests of the changed areas; the fixes' tests and the workspace suite
+  were run here.
+
 ## Release 1.2.134 (since v1.2.127)
 
 Date: 2026-12-04_203321_1796412801. Scope: `git diff v1.2.127..main -- crates .github` (1.2.128-1.2.133): the write

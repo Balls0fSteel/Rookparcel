@@ -5897,6 +5897,14 @@ fn the_list_addresses_are_sent_without_their_credentials() {
         )
     };
     assert_eq!(stored(), (true, true));
+    // the copies kept beside the state file (a version change's `.bak`, a damaged file's) keep
+    // the addresses as shown
+    let file = std::fs::read(t.dir.join("state").join(STATE_FILE)).unwrap();
+    let copy = String::from_utf8(rookparcel_frontend::guard::without_secrets(&file)).unwrap();
+    assert!(!copy.contains("s3cr3t") && !copy.contains("4711"), "{copy}");
+    for key in ["ipfilter.url", "trackers.url"] {
+        assert!(copy.contains(&format!(r#""{key}":"{shown}""#)), "{key}: {copy}");
+    }
     let m = t.get(&sid, "/pa/prefs").json();
     let value = |id: &str| s(m.get("fields").unwrap().get(id).unwrap().get("value")).to_owned();
     assert_eq!((value("ipfilter.url"), value("trackers.url")), (shown.to_owned(), shown.to_owned()));

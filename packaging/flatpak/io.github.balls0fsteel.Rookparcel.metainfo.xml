@@ -95,6 +95,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.2.137" date="2026-12-05" type="stable">
+      <description>
+        <p>A box for the write cache on the Disk Cache page; Web UI dates in the browser's time zone; a download stops instead of filling the system disk when its drive is unmounted; settings backups keep no passwords; fixes for Run Program and the Trackers page.</p>
+      </description>
+    </release>
     <release version="1.2.134" date="2026-12-04" type="stable">
       <description>
         <p>A write cache keeps each downloading piece in memory until it is complete, so files downloaded slowly to a hard disk are less fragmented; the engine fixes of libtorrent 2.0.16 and 2.1.3 for the DHT, trackers, web seeds and peer exchange; a safety fix in the Windows dialogs.</p>
