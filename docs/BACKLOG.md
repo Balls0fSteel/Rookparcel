@@ -1,6 +1,6 @@
 # Detailed backlog
 
-Last updated: 2026-12-04_141325_1796390005 (Europe/Budapest).
+Last updated: 2026-12-04_213959_1796416799 (Europe/Budapest).
 
 Start with [PLAN.md](../PLAN.md) for priorities and release gates. Load only the
 topic needed here. These are open checks, known limitations and conditional
@@ -8,53 +8,17 @@ improvements; their presence does not make every item a 1.0 blocker. Completed
 work and the original wording remain in the [dated plan](archive/PLAN-2026-10-23.md).
 Approved constraints are in [DECISIONS.md](DECISIONS.md); implementation differences
 belong in [PORTING.md](PORTING.md); document deliberate setting-default changes.
+Closed entries up to 2026-12-04 were moved to
+[archive/BACKLOG-closed-2026-12-04_213959_1796416799.md](archive/BACKLOG-closed-2026-12-04_213959_1796416799.md).
 
 ## Release review 1.2.93 (2026-12-02)
 
-- 2026-12-02_054308_1796186588: a read-only review of `v1.2.81..35714c1d` (1.2.82-1.2.93) by
-  five parallel reviewers, each finding checked against the source. None of these 23 commits had
-  been through CI.
-  1. **Blocker:** `crates/cocoa/src/menu.rs` tests call `crate::detail::files::menu_items`, but
-     `detail` is macOS-only (`main.rs`): `cargo test --workspace` stops compiling on Windows,
-     Linux and FreeBSD (from 1.2.89).
-  2. D87: a running seed whose check is queued or running has a fresh, empty picker, so
-     `seed_rank` is 0 and `auto_manage` pauses it for queued seeds while a seed limit binds
-     (a set `active_seeds`, or more than `active_limit` 500); those then check and rank 0 in turn.
-  3. GeoIP: once this month's list is in, `next` stays `None`: a process running past the month's
-     end never fetches the new list (the help promises once a month).
-  4. Auto-scrape checks `session_paused` only, not `session_halted()`: under a network-rule hold
-     it fails every 5+ min, and through an HTTP proxy it goes out.
-  5. Minor: the check holds the check-point mutex across `stamp`'s file metadata calls (the engine
-     thread waits on it in `stop_torrent` and `save_resume`); `CheckStarted` shows the old check
-     point's count until the first progress report, even when the check point is dropped;
-     at a month's start every start re-fetches last month's list already cached; an IPv6 range
-     starting inside the previous range's last /64 and running past it is dropped; Win32's Show
-     Piece Bars resets the Files columns' widths; `nox <torrent>` adds get no per-torrent upload
-     slot limit (D86's unlimited global slots then unchoke every interested peer); the doc line of
-     `changed_status` sits above `post_status_now`.
-  **2026-12-02_054308_1796186588:** 1-5 fixed in 1.2.94 with tests (the owner: "fix all").
-  Left as they are: Linux caps the UDP buffers at `rmem_max`/`wmem_max` (208 KiB by default)
+- Left as they are: Linux caps the UDP buffers at `rmem_max`/`wmem_max` (208 KiB by default)
   unless raised, which the granted-size log shows; the Web UI's Peers menu replaces the browser's.
-  Clean: networking and uTP, `PROTOCOL` 22, the Web UI and qBittorrent shim, Win32 handles and
-  IDs, GTK and Cocoa. Checked: clippy, fmt, every suite outside the Mac crate, Win32 on the hidden
-  desktop, cross-clippy for macOS, Linux and FreeBSD.
 
 ## Bug hunt findings (2026-11-21)
 
-- 2026-11-21_002110_1795216870: a read-only review of `13d405d0` (1.2.70) by eighteen parallel
-  reviewers found 34 defects, none fixed yet; the list with file:line, triggers and fix directions
-  is [BUGHUNT-2026-11-21.md](BUGHUNT-2026-11-21.md). The two high ones: piece layers shipped in a
-  .torrent are never checked against the file roots (a forged layer is trusted for v2 piece
-  checks; libtorrent fails the torrent), and `/pa/remote` still bypasses `--webui-save-root`
-  through a Resume source's save path, `RenameFile` and `renamed_files`. Nine medium: the DHT
-  switch not applied live (answers the "Engine networking" check below: it fails both ways), a
-  late tracker reply after a stop blocking the next start's announce, banned peers accepted
-  inbound, `Reach::for_links_from` trusting its own DNS lookup, end-game duplicating too early,
-  RSS smart filters losing a failed episode, a stale DNS answer steering another tracker request,
-  a torn `resume.log` append retried, unbanned current-password guessing from bypass sessions.
-  23 low (12-34). **2026-11-21_093211_1795249931:** 1-11 and 13 fixed in 1.2.71 with tests;
-  12 and 14-34 open. **2026-11-21_111517_1795256117:** 12 and 14-34 fixed in 1.2.72 with
-  tests. **2026-11-21_114756_1795258076:** the GTK (25-27) and macOS (28) fixes passed on the
+- **2026-11-21_114756_1795258076:** the GTK (25-27) and macOS (28) fixes passed on the
   VMs (BUGHUNT-2026-11-21.md "VM run"); 34 has no trigger and stays read only.
   **2026-11-21_233038_1795300238:** the owner decided the follow-ups (that file's "Follow-ups
   decided"): A-H fixed in 1.2.73, I-N accepted as known behaviour. The
@@ -64,21 +28,7 @@ belong in [PORTING.md](PORTING.md); document deliberate setting-default changes.
 
 ## Bug hunt findings (2026-11-05)
 
-- 2026-11-05_082716_1793863636: a read-only review of all five crates found 38 defects, none fixed yet; the list with file:line,
-  scenarios and fix directions is [BUGHUNT-2026-11-05.md](BUGHUNT-2026-11-05.md). The five high ones: the
-  Web UI's bypass names as `SID` cookies, the `is_idna` panic on a non-ASCII web seed host, a borrowed
-  file name collapsing a path to the torrent root, a disk barrier waiting behind other torrents' checks
-  and stalling every peer, and `/pa/remote` skipping the path policy: all five fixed in 1.1.69 with tests.
-  The twelve medium ones (6-17) were fixed in 1.1.70 with tests (2026-11-05). The 21 low ones were
-  closed in 1.1.71-1.1.74 (2026-11-05_102610_1793870770): 20 fixed, 35 ruled out. Nothing from the
-  hunt is open. 1.2.52 (2026-11-14) also fixed its three "inherited quirks": a v2-only single file's
-  web seed URL, LSD at interval 0 (the read loop's `Err(_) => continue` was already a `break`), and
-  the JSON `\u+041` escape. 26 was hand-checked on the
-  hidden desktop (a saved rectangle on neither of two monitors came back inside the primary's work
-  area). 30 and 14, the GTK fixes never run, passed on the Xubuntu VM on 2026-11-14, each also run
-  against a build with its fix disabled, which showed the fault (CHANGELOG 1.2.53). That run found a
-  second SIGTERM or Ctrl+C during a close started by the first still killing the GTK GUI mid-save,
-  fixed in 1.2.53. Not run: the GTK tray's Exit during the closing window (it calls the same
+- Not run: the GTK tray's Exit during the closing window (it calls the same
   `quit_app`; a private bus has no tray). Driving GTK's save dialog under Xvfb: a close is ignored
   while that modal dialog is up, and it hands the file over about 0.5 s after Return.
 
@@ -173,11 +123,6 @@ the detail tabs, the Preferences pages and the menus. File-type icons stay the O
 - **GTK** (1.0.6–1.0.7), not yet seen running: sidebar, tabs and the Preferences page list
   (a `ListBox` in place of the `StackSidebar`, which shows no icons). Menus stay text only:
   GTK 4 popover menus show icons only in button rows.
-- **Revision 8 artwork** (1.0.7, 2026-10-28_111544_1793182544): website, check-updates,
-  notices, import, window, edit, feed-disabled and no-label, drawn here as pixel art (nothing
-  copied, so no third-party notice). Check / Uncheck reuse select-all / clear-selection.
-  Geometry audit clean; the [independent review](../assets/ui-icon-explorations/review-2026-10-28/revision8/REPORT.md)
-  passed all eight, and three of its optional refinements went into 1.0.8.
 
 Still to check: GTK on Linux (sidebar and Preferences row spacing, Alt+mnemonics on the tabs,
 the dark palette, an error jumping to a Preferences page selecting its row); Win32 at
@@ -253,7 +198,7 @@ globe and pylon, dedicated 48/64 px drawings, a Web UI globe matching the networ
   removes only entries naming this executable and does not restore the previous
   app. Startup checking defaults off and is skipped for `--minimized`.
 - Main window: second-monitor `WM_DPICHANGED` tried in 1.2.121 (100 % ↔ 150 %, clean both
-  ways; see Discoverability). Compare torrent-list
+  ways; the run is in the 2026-12-04 archive of closed entries). Compare torrent-list
   columns and Pieces columns with 2.2.1; Pieces' first column cannot be right
   aligned in a Win32 list view. Pause does not toggle to running; Start resumes.
   The accepted empty-session working set is about 20 MB; measure before memory
@@ -464,10 +409,7 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
   on an unlocked screen; macOS 15 shows "Preferences" as "Settings…" by itself.
   From wave 1 (2026-11-06_125550_1793966150): everything that needs a selected row, a mouse or
   the keyboard waits for an unlocked VM screen (context menus, sheets, check boxes, panels,
-  shortcuts, drops; scripts in the slices' scratch folders). The Add dialog's O(n²) tree lookup
-  is gone (1.2.19: `table.rs` keeps a parent's children from `numberOfChildrenOfItem:` for the
-  `child:ofItem:` calls after it); AppKit loads rows lazily, so only full walks paid it
-  (Accessibility over 30,000 files, debug build: 9.5 s, now 8.5 s, nearly all Accessibility's).
+  shortcuts, drops; scripts in the slices' scratch folders).
   Slice G (2026-11-06_132853_1793968133): `UNUserNotificationCenter` refuses the ad-hoc-signed
   app, so notifications go through the deprecated `NSUserNotificationCenter` until a Developer
   ID signature; logout with a sheet open may still be held up (AppKit's own terminate, not
@@ -485,20 +427,13 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
   and behind. **Follow-up (cosmetic):** usernoted files the id as a modern client, so the legacy
   centre is useless: its delegate, set at the start, only logs "You can't mix modern clients with
   legacy clients", and a legacy-only process was denied. Drop the legacy fallback and its delegate
-  at the next Mac change. (B) Done: a portable run copies the
-  `io.github.balls0fsteel.Rookparcel` defaults domain at the start and puts it back at Quit
-  (`mac/defaults.rs`). On the VM the panel wrote `NSNav*`, `NSOSPLastRootDirectory` and two
-  window frames during the run, and the domain was identical afterwards. Where there was no plist,
-  cfprefsd leaves an empty one (42 bytes), and a crash leaves the run's keys. (C) Fixed in the
+  at the next Mac change.
+  (C) Fixed in the
   engine: the stop came from the Add dialog ("Start torrent" unchecked: pause, then leave the
   metadata's upload mode), whose closed connections were reaped after upload mode had reset the
   peers' reconnect delay, so Start waited `min_reconnect_time` (60 s); a magnet added stopped
   keeps its `x.pe` peer across a restart (both in `tests/swarm.rs`). Not rechecked in the Mac GUI.
   A plain Stop and Start within 60 s still waits that long, as libtorrent 2.0.11 does.
-  (D) Done: `lifecycle::show_window` keeps our windows that were in front of the main one in front
-  (all of them while it was hidden), the front one with the keyboard. Checked with real clicks on
-  the status item, 1.2.17 against 1.2.19: with Finder in front, with the main window hidden, and
-  both. The plain show/hide toggle is unchanged.
   The 1.2.19 release dmg (2026-11-06_194729_1793990849): on GitHub's arm64 runner it ran 20 s and
   drew the Setup Guide; on the VM it mounted, verified, started portable and quit cleanly; its
   status icon is the coloured stamp, drawn the same in light and dark; `spctl` rejects a copy
@@ -673,10 +608,7 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
   answers 0), and a magnet
   added from the browser without metadata survives a window restart only in the
   window's Add dialog. The `--webui` daemon-only paths (`webui.json`) are
-  unchanged. Fixed in 1.1.8:
-  - a created category that no torrent uses yet is kept as the host's `webui.category.<name>` key;
-  - an add without a folder takes its category's `savePath` (both modes);
-  - a window-side `seed_*` change resends the torrent in `sync/maindata`.
+  unchanged.
 
   Since 1.1.9 the Win32 page has a Server domains field (`webui.domain_list`). GTK has no
   hosting page yet; the host side is in
@@ -707,9 +639,8 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
   Open: which error Windows gives for an unreachable share (a "not found" is held, another
   error stops the torrent as 1.2.70's); a real USB disk and `subst` drive by hand; a download
   running when a Linux mount is unmounted can still write into the empty mount point (the
-  folder exists, so `file_pool::open_file` makes the files there). The "saved with an empty set" half was closed earlier (the stored set is
-  kept until the check is done).
-  (b) Fixed in 1.2.70: a check waiting for its drive reads "Queued for checking". (c) A file a virus scanner removes is downloaded again at every
+  folder exists, so `file_pool::open_file` makes the files there).
+  (c) A file a virus scanner removes is downloaded again at every
   start (cheap since 1.2.46); a line that names the loop, or not fetching a file that vanished
   twice, would end it.
 - **Hashing without SHA extensions (BENCHMARKS.md, 2026-11-18):** on a Xeon Platinum 8280 (no
@@ -825,8 +756,7 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
   storage tests are later. BEP51 answering exists; querying and matching tests
   are not ported. BEP55 holepunch remains later. Consider more bootstrap hosts
   if the single libtorrent default becomes a problem, documenting a deliberate
-  default change in the porting notes. DHT disable/re-enable on a live
-  session: fixed in 1.2.71 (bug hunt 2026-11-21, item 3; swarm tests).
+  default change in the porting notes.
 - LSD: same-host clients are found on many interfaces; duplicate IDs prevent
   multiple connections but retries continue. A shared-ID/address hint could
   reduce them. Test another machine
@@ -1009,8 +939,7 @@ What was ported is listed in PORTING.md "Upstream fixes after 2.0.11".
   the mounted image; the macOS steps and dialog texts on a real Mac of 15 or newer and of
   11 to 14; the Windows drawings beside real SmartScreen and UAC windows; the page with
   JavaScript off and in Safari; real screenshots in place of the drawings; translations
-  (with the multilingual guide, V2.0 goal 4); `docs/wiki/Installing-Rookparcel.md` still says
-  1.1.40 is the latest release and that the Mac app is unreleased.
+  (with the multilingual guide, V2.0 goal 4).
 
 ## Profiles and portable mode (D42)
 
@@ -1019,20 +948,6 @@ tests, on this PC's hidden desktop and on the three VMs (CHANGELOG 2026-11-03_13
 both `tools/windows-clean` scripts, a profile's service under the real SCM, GTK profiles, File >
 Profiles and portable mode under Xvfb, the systemd template, the rc.d profile variables). Open:
 
-- **Windows:** done on the VM and this PC (CHANGELOG 2026-11-03_140153_1793710913: the wizard,
-  "Remove settings", a shell-opened `.torrent`, installed and portable forwarding, the "Port N in
-  use" click, the Samba move) and 2026-11-03_140518_1793711118 (Create Shortcut clicked in a
-  profile's window).
-- **Linux desktops and FreeBSD:** done 2026-11-03_145919_1793714359: GNOME 50, KDE 6.6, the
-  Flatpak, real AppImages, rc.d as root. The AppImage's X11-only start and `AppRun.wrapped`
-  window class were fixed in 1.1.52 (2026-11-03_151244_1793715164).
-- **Moving a portable folder:** done for a finished torrent (Windows -> the Samba share -> Linux
-  -> another drive letter) and an unfinished one (another drive letter), no recheck either time.
-- **macOS (gate 8):** done on GitHub's macOS 15 runner (2026-11-03_203047_1793734247,
-  `.github/workflows/macos-gate8.yml`, run by hand), an exFAT stick too
-  (2026-11-03_204931_1793735371). The owner's Intel macOS 15 VM did the rest
-  (2026-11-03_223519_1793741719): a real login started both profiles' LaunchAgents, and Open
-  Anyway, clicked with the owner's password, ran the app translocated with its notice.
 - **Building on an Intel Mac:** Homebrew no longer installs there, so the VM uses MacPorts
   (`gtk4 +quartz -x11`). `macos_bundle.py` cannot bundle MacPorts' SVG pixbuf loader (built
   without `-headerpad_max_install_names`, so `install_name_tool` has no room), and its own
@@ -1060,8 +975,6 @@ The owner asked whether a progress indicator is needed when a start or an exit t
   auto-manage pass finish; the Win32 status bar shows "Restoring torrents..." until
   `Alert::TorrentsRestored` (GTK does not yet). Synchronous
   GUI-thread I/O at start: the IP filter and `rss.dat` (settings folder, local).
-- **The auto-load folder poll** ran on the GUI thread every timer tick; both GUIs now use
-  `torrent_folders::Watcher` (done).
 - **Shutdown is the real case.** Win32 `on_destroy` hides the window and the tray icon at
   once, then blocks the GUI thread in `Session::shutdown` (a join); GTK blocks with the
   window still visible (looks hung). The engine waits for in-flight moves and renames with
@@ -1172,7 +1085,6 @@ Implemented 2026-10-27_112013_1793096413 (D35); see the changelog. Open:
 - An installed Windows copy hides page 4 at a first start, also for a new named profile the
   setup never asked about; Ctrl+G always shows it. The `GuideRouter` tooltip largely repeats
   the page's own text. The smart-disk box shows ticked only while all four D48 settings are on.
-- The owner confirmed the D53 answers as built (2026-11-04_224953_1793828993).
 
 ## Search helper (D51; built 2026-11-04, 1.1.59)
 
@@ -1363,12 +1275,6 @@ Found and left:
 - **Windows:** the reset question and "No lock PIN is set." have no owner, so they get a taskbar button; a locked start forgets the maximized state, as `--minimized` does; the Logger line after a reset was not read in the hidden run.
 - **Windows:** a second forwarded `--reset-lock` while the question is open stacks another
   question and clears `asking_reset` early; only the order of the dialogs changes.
-- **Fixed in 1.2.54:** Set PIN no longer replaces an existing PIN (`ui_lock::submit`, and
-  `on_command` checks the menu state for a posted command, as the Mac did).
-- **Fixed in 1.2.63 (security review):** GTK's window and application actions all pass a lock
-  gate (only Quit and Lock act while locked), also when activated over the session bus
-  (`org.gtk.Actions`; checked with `gdbus` on the Xubuntu VM). Win32 opens no context menu while
-  locked except the tray's.
 
 ## Download order, magnet links and export (D72, D73; built 2026-11-16, 1.2.59)
 
@@ -1402,7 +1308,6 @@ Found and left:
 - **Web UI:** the new fields (the pattern list, the address, Update Now, the status line) not yet seen on a phone or in Safari or Firefox.
 - **Text:** "block list" is a newly coined term in all 34 machine-translated tables; it wants a native speaker's review.
 - **Formats:** no zip support (gzip only).
-- **Fetch:** the list is fetched whole each time. No `ETag` / `If-Modified-Since`, which the fetch helper supports and RSS uses.
 
 ## Tags (D76; built 2026-11-16, 1.2.61)
 
@@ -1435,12 +1340,7 @@ Found and left:
 - **Not tested:** real NAS / SMB shares; real qBittorrent and µTorrent profiles with partial files (only constructed records and files); pad files in a real hybrid swarm; a hard kill exactly between a rename and the resume save in a live run (unit-tested only); Files tab Open on an unfinished file by hand in Win32 and on the Mac; a kill-and-resume run on the Mac. Unix's `rename_no_replace` (link, then unlink) and its crash case have run only on the Xubuntu VM so far (unit tests and live runs); CI's Linux and FreeBSD jobs run them once pushed.
 - **Loopback reconnect (not this feature's code):** once on the Xubuntu VM, the seeder kept a hard-killed loopback peer listed for about two minutes, so the restarted downloader could not reconnect. Needs its own look.
 - **GTK:** the hover-help box under a Preferences page cuts this setting's long help at three lines; the tooltip shows all of it.
-- **Logger:** fixed in 1.2.118: the failed-rename line uses `\` throughout on Windows.
 - **Text:** the two new strings are machine-translated in 34 tables; hu and nl start the check box with ".!ut", which wants a native review.
-
-## Security review 1.2.69 (v1.2.67..1.2.69; SECURITY-REVIEW.md)
-
-Both findings fixed; nothing left open.
 
 ## Security review 1.2.67 (v1.2.65..1.2.67; SECURITY-REVIEW.md)
 
@@ -1475,7 +1375,6 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
 
 - **By hand, layer 2:** an installed copy updated from 1.2.56 to the next version keeps `rookparcel.ini.1.2.56.bak` and stays quiet. A `check.guard` edited to name a proxy holds the transfers and lists the difference in the Logger.
 - **By hand:** the status bar's "Transfers held: confirm the settings" in the Win32, GTK and macOS GUIs, and the Logger's lines. Try a `rookparcel.ini` with `lt.proxy_type=9` in a scratch profile (`--profile`), never on the real HKCU registrations. Preferences' OK lifts the hold.
-- (Fixed in 1.2.57: a remote window's OK reaches nox's own confirmation through `Request::HoldTransfers`.)
 - A GUI-hosted Web UI (D40) cannot confirm: its changes reach the host as a journal, which never confirms (limits and the qBittorrent API go that way too). The host window's Preferences confirm. A confirm message from the hosted page to the host would close it.
 - The `.bak` and `.damaged-` copies keep old secrets (the proxy password, the Web UI's hash), with the settings file's permissions. Pruning them after a password change, or leaving the secrets out of the copies, is open.
 - The search helper process (Jackett, Prowlarr) is not stopped by the hold; searches fail while held, an already running helper keeps running.
@@ -1518,11 +1417,6 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
 - **1.2.85:** a torrent stopped mid-check shows the checkpoint's good pieces (progress, Done, pieces)
   and a queued check its hashed share, instead of 0 % (status only: nothing is had before the check).
 - **1.2.86:** the Files tab and piece map show them too (`file_progress`, `PostPieceInfo`).
-- **Fixed in 1.2.87:** right after a start with `--import`, the API could read a stopped torrent as
-  `forcedDL` at 0.0 % for a moment: the import's duplicate add posts `TorrentAdded`, and the Web UI
-  made a row from a default `TorrentStatus` before the torrent's first status. The engine now
-  posts the status right behind every `TorrentAdded` (`post_status_now`; the torrent stays marked
-  changed for the next `post_torrent_updates`).
 - **Help texts (1.2.88):** Start, Force Start, Start All and the toolbar's Start say that a
   stopped check continues; Force Re-Check that it checks from the first piece, starts a stopped
   torrent and starts such a check over. English only, as every help text (translations fall back).
@@ -1568,68 +1462,10 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   owner, menu-bar items should be app-wide) and the Web UI in 1.2.105. Win32's strip is
   repainted whole on each layout (trails when the window was dragged narrower); the owner's own
   drag is the check for that fix.
-- **Built (1.2.107):** Columns ▸ in Options (Win32, GTK), View (Mac) and the Web UI's ⋯ menu
-  (desktop only), the header menu's items; a `+` (New Tag, made known only) at the end of the
-  category list's Tags heading and a delete button on the selected tag's row, plus Delete there
-  (after the question). Delete in the category list no longer removes torrents (Win32, GTK).
-  Win32 draws its two buttons in the tree's custom draw and takes their clicks in a subclass
-  before the tree selects.
-- **Built (1.2.108):** the Win32 tree buttons' tooltips (the menu's texts), one rectangle tool
-  that follows the pointer onto the button under it; the tree's own clipped-text tip goes while
-  it is on one. Mac checked in Hebrew (right to left, light and dark) and at the narrowest
-  sidebar: the buttons sit at the trailing end, long tags truncate before the "−". GTK, Win32
-  and Mac clippy clean on 1.100.1, the newest stable.
-- **Built (1.2.109):** the torrent list's column headers say "Click to sort, right-click to
-  choose columns" (`HeaderTip`, 34 languages): Win32 a tooltip on the header window, GTK on
-  the column view's header row, the Mac each column's `headerToolTip`, the Web UI each header's
-  `title` after the column's name. Win32's tree tooltip is switched off (`TTM_ACTIVATE`) while
-  the pointer is on a row button: popped only, it came back on its timer beside "Delete Tag".
-  Seen under a real pointer: Win32 (Windows 11 VM), GTK (Xvfb), Mac (VM, English and Hebrew,
-  light and dark); the Mac narrow sidebar also in dark and in Hebrew.
 - **Not built: a columns button in the header's corner.** Options/View > Columns and the
   headers' tooltip cover it, and it cannot be the same everywhere: GTK4 column headers hold no
   widgets, macOS shows no corner view beside overlay scrollers, and the Win32 header has no
   corner (the scroll bar runs beside it).
-- **Built (1.2.110):** the main window's own tooltips (`help::control_tip`, `part_tip`: the
-  header, the tree's buttons, View ▾, the Files filter's ×) follow a live mode switch
-  (`help::theme_control_tips` from `theme_controls`); made with the mode of their time, they
-  stayed light over a dark window. Checked on the Windows 11 VM: dark at 100 %, light and dark
-  at 150 % (hit area = the drawn 24 px icon), live switches both ways.
-- **Built (1.2.111):** a live DPI change with the app running (Windows 11 VM, 100 → 150 → 100 %,
-  light and dark): the tooltips rescale (20 → 30 px tall), the tree buttons and their hit areas
-  follow (16 ↔ 24 px), old places give no tip. Fixed on the way: the category tree kept its
-  150 % indent back at 100 % (a tree view widens its indent for bigger images, never narrows
-  it), now `controls::set_tree_images`; and the Preferences page tree, made once at the dialog's
-  DPI, now follows `WM_DPICHANGED` (icons 16 ↔ 24 px, indent 19 ↔ 27).
-- **Built (1.2.112):** Preferences opens at the largest point size (9 pt down to 7) that fits the
-  owner monitor's work area: 8 pt at 1080p 150 % and 1280x720, 7 pt at 175 % and 1440p 200 %;
-  the size is predicted before the dialog exists (`dialogs::dialog_size`).
-- **Built (1.2.113):** Torrent Properties, Add Torrent and Create Torrent the same way (8 pt at
-  1080p 150 %, 7 pt at 175 %); Add Torrent cuts a remembered size to the screen and keeps the
-  remembered one when closed at the cut size. The other templates are at most 292 dialog units
-  tall (RSS Downloader) and fit 1080p at 150 %; the setup guide grows with its text, unchecked.
-- **Built (1.2.114):** Preferences, open during a live change of scale, closes and opens again at
-  the font size that fits (8 pt at 150 %, back to 9 pt at 100 %; Windows 11 VM) with every
-  unapplied edit carried over: texts, check boxes, choices, the schedule grid, the page, the
-  Advanced row and its typed value, and the window's centre. It stays as it is while dragged,
-  while disabled (a message box or picker over it) and off the owner's monitor; then the old
-  placement (buttons on the screen) holds. Labels are fitted again after a rescale ("Address
-  range:" whole at 125 %). The tree's tooltip goes under the pointer's drawn depth (19 px at
-  100 %, 29 at 150 %, live or fresh; was 18 after a live change, so the tip hid). Add Torrent's
-  Size line stops before Select All / None (a unit test checks no two visible controls
-  overlap). An Advanced value typed and left unapplied survives visiting another page (was
-  lost). Seen on the VM: the Web UI header's native tooltip in Edge; the setup guide fits at
-  150 % (822x782, first page).
-- **Built (1.2.115):** a scale change during a drag is handled when the dialog is dropped
-  (reopened or fitted again; before, a dialog dropped on a 150 % monitor kept the oversize
-  layout); unit-tested with posted messages.
-- **Tried (1.2.121, owner's PC, one display set to 150 % for the run):** moves and framed drags
-  between 100 % and 150 %: the main window and Preferences rescale cleanly both ways; Properties
-  ran off the screen and was fixed (CHANGELOG 2026-12-04_125714), then reopens at the fitting
-  size both ways (1.2.122); Statistics fits at 150 % (415x725); Add Torrent's jumbled top half
-  after a rescale was fixed (1.2.123); dialogs' list columns kept their 100 % widths at 150 %
-  (every Search Results column cut off), and Add Torrent opened at its smallest size stopped
-  short of its right edge (1.2.124, fixed).
 - **Open:**
   - Add Torrent and Create Torrent do not reopen on a live change (1.2.121): their texts are
     fitted again and they are shrunk to and kept on the screen (Create Torrent fits at 150 %,
@@ -1690,8 +1526,6 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
 
 ## Validation and development environment
 
-- **macOS CI flake, `a_download_stopped_midway_resumes_with_its_names_and_pieces` (D77, seen 2026-11-17 on `fd496301`):** after the restart the leech downloaded one 16 KiB block more than it lacked (payload 34,393 against 18,009 left, none counted redundant). The figures fit one half-done piece (1 of 2 blocks restored) downloaded whole: either the check lost the restored block (a resume check that fails hashes the files and keeps no partial blocks; it stays in CheckingResumeData, so the old "rechecked" test missed it) or a block came twice live. 1.2.70 makes the test tell: it watches the Logger's "did not match" line and asserts that the bytes done after the check are not fewer than before. 120 runs under parallel load on Windows passed; wait for a recurrence on macOS CI and read its message. **Recurred 2026-11-22 on `b43500fd` (1.2.73, CI run 44959959415):** "the check kept the restored blocks: 591449 done after it, 607833 before; Logger: []": exactly one 16 KiB block lost, with no "did not match" line, so the resume check passed and still dropped a restored partial block. **Fixed in 1.2.74 (2026-11-22_005433_1795305273):** the "before" figure was one block too high. A piece whose last block was still being written at the stop was hashed after it; the late `Hashed` for the released storage set the piece in `have` but left it in `unfinished`, so the saved data had it both had and partial. A late hash now takes the piece out of `unfinished`, and loading drops partial pieces that are also had. Reproduced 19/20 with a 200 ms delay on the second block's write, 0/20 after; deterministic tests `engine/stop_hash_tests.rs`.
-
 - The remaining 100k measurements are a low-end 2-core/4 GB/HDD machine on
   Windows/light Linux, GTK using the compact model, Web UI per-client models,
   idle CPU and responsiveness there, and deleting 1,000 torrents at once
@@ -1722,9 +1556,6 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   smoke run that once cost 1.2.29 2.8 CPU s. Not looked into why (first touch of guest
   memory is the guess); `bench.py` could make one unmeasured warm-up download first. Other walks over every slot remain where they run on an event,
   not a tick (`torrent_ids` in the DHT, IP filter, listen and network-rule code).
-- Fixed in 1.2.70: `proxy.rs`'s `wait` dropped the alerts it skipped, so a `TorrentFinished`
-  ahead of the awaited tracker reply was lost (reproduced with a slow tracker); waits now keep
-  them (state updates excepted).
 - Benchmarks against other clients (`tools/bench`, docs/BENCHMARKS.md): the 2026-11-09 run is
   on the Xubuntu VM, where host load inflates CPU time; rerun on bare metal when possible, and
   before releases, with the last release as `--control`. Since 2026-11-18 a rented server
@@ -1785,15 +1616,6 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   allocator and a vectored-handler tracer are easy to rebuild (a `.CRT$XCU` initializer
   printing the test thread's name and a backtrace); attach a debugger (cdb) to page-heap
   runs for the stack.
-- Win32 test flakes under parallel load, fixed in 1.2.70: `the_helper_buttons_follow_the_install`
-  raced the main window's search test (`app.rs`, whose Enter-search points the process-wide
-  helper at a folder), now both hold `search_helper::test_lock`; the race itself was not
-  reproduced. `the_setup_round_trips_through_the_preferences` compares with the port it proposed
-  (failed 2 of 30 runs with 8080 toggled by another thread, 0 of 60 after).
-- Win32 test flake (2026-11-30, 1.2.87 build), fixed after 1.2.88: `app::search_tests::the_drop_down_picks_a_source_and_enter_searches_and_adds`
-  failed once at the Statistics window's text. `on_alerts` takes the posted alerts first and the
-  session's behind them, so the mock's answer to the window's stats timer could replace the
-  posted figures in the same batch; the test now posts again until its figures were the last.
 - Windows CI runner flake (2026-11-25, CI run 45576510819 on the docs-only `253d8c45`): three
   engine tests (`listen::session_tests::udp_picks_the_port_when_tcp_keeps_drawing_ports_taken_for_udp`,
   `unchanged_interfaces_change_nothing`, `network_rule::tests::a_session_started_held_runs_nothing_until_let_go`)
