@@ -457,6 +457,7 @@ progressbar.pa-done, progressbar.pa-done > trough { min-width: 16px; }
 progressbar.pa-done > trough, progressbar.pa-done > trough > progress { min-height: 16px; }
 .pa-done-text { font-size: smaller; }
 button.pa-expander { min-width: 16px; min-height: 16px; padding: 0; }
+button.pa-row-button { min-width: 16px; min-height: 16px; padding: 1px; margin: -2px 0; }
 button.text-button { min-height: 18px; padding-top: 3px; padding-bottom: 3px; }
 .toolbar > button { min-height: 16px; min-width: 16px; padding: 4px 6px; }
 entry, spinbutton { min-height: 26px; }
@@ -600,24 +601,10 @@ fn startup(app: &gtk::Application) {
     item(&quit_section, tr!(MenuExit), "app.quit");
     file.append_section(None, &quit_section);
     menubar.append_submenu(Some(&gtk_mnemonic(tr!(MenuFile))), &file);
-    let options = gio::Menu::new();
-    item(&options, tr!(MenuPreferences), "win.preferences");
-    item(&options, tr!(MenuSetupGuide), "win.setup-guide");
-    item(&options, tr!(MenuRss), "win.rss");
-    // Disabled | the client | the computer
-    let auto = gio::Menu::new();
-    let mut section = gio::Menu::new();
-    for (i, &m) in AutoMode::MENU.iter().enumerate() {
-        item(&section, AutoMode::label(m), &format!("win.auto-shutdown-{i}"));
-        if i == 0 || i == 2 || i == AutoMode::MENU.len() - 1 {
-            auto.append_section(None, &section);
-            section = gio::Menu::new();
-        }
-    }
-    let auto_section = gio::Menu::new();
-    auto_section.append_submenu(Some(&gtk_mnemonic(tr!(MenuAutoShutdown))), &auto);
-    options.append_section(None, &auto_section);
-    menubar.append_submenu(Some(&gtk_mnemonic(tr!(MenuOptions))), &options);
+    // Options > Columns: the list header's menu, filled with the window's actions (`add_actions`)
+    let columns = gio::Menu::new();
+    COLUMNS_MENU.with(|m| *m.borrow_mut() = Some(columns.clone()));
+    menubar.append_submenu(Some(&gtk_mnemonic(tr!(MenuOptions))), &options_menu(&columns));
     let help = gio::Menu::new();
     let web = gio::Menu::new();
     item(&web, tr!(MenuWebsite), "win.website");
@@ -635,37 +622,93 @@ fn startup(app: &gtk::Application) {
     app.set_menubar(Some(&menubar));
 }
 
+/// The menu bar's Options: Preferences, Setup Guide and RSS, then Columns (`columns`, the list
+/// header's menu), then Auto Shutdown.
+fn options_menu(columns: &gio::Menu) -> gio::Menu {
+    let options = gio::Menu::new();
+    item(&options, tr!(MenuPreferences), "win.preferences");
+    item(&options, tr!(MenuSetupGuide), "win.setup-guide");
+    item(&options, tr!(MenuRss), "win.rss");
+    let columns_section = gio::Menu::new();
+    columns_section.append_submenu(Some(&gtk_mnemonic(tr!(MenuColumns))), columns);
+    options.append_section(None, &columns_section);
+    // Disabled | the client | the computer
+    let auto = gio::Menu::new();
+    let mut section = gio::Menu::new();
+    for (i, &m) in AutoMode::MENU.iter().enumerate() {
+        item(&section, AutoMode::label(m), &format!("win.auto-shutdown-{i}"));
+        if i == 0 || i == 2 || i == AutoMode::MENU.len() - 1 {
+            auto.append_section(None, &section);
+            section = gio::Menu::new();
+        }
+    }
+    let auto_section = gio::Menu::new();
+    auto_section.append_submenu(Some(&gtk_mnemonic(tr!(MenuAutoShutdown))), &auto);
+    options.append_section(None, &auto_section);
+    options
+}
+
+/// The torrent list's column check items (`win.column-<key>`, made by `add_actions`), in
+/// `columns`' order: the header's right-click menu and Options > Columns.
+fn fill_columns(menu: &gio::Menu, columns: impl IntoIterator<Item = Column>) {
+    menu.remove_all();
+    for column in columns {
+        menu.append(Some(column.title()), Some(&format!("win.{}", column_action(column))));
+    }
+}
+
+/// The window action that shows or hides `column`.
+fn column_action(column: Column) -> String {
+    format!("column-{}", column.key())
+}
+
 /// The torrent list's shortcuts whose keys also edit text. Application shortcuts run before
 /// the focused widget sees the key, so they are taken off while the search box has the focus
 /// (Delete and Ctrl+A then edit its text) and put back when it loses it.
-const LIST_KEYS: [(&str, &[&str]); 3] = [
+static LIST_KEYS: [Keys; 3] = [
     ("win.remove", &["Delete"]),
     ("win.remove-data", &["<Shift>Delete"]),
     ("win.select-all", &["<Control>a"]),
 ];
 
+/// The [`LIST_KEYS`] that remove torrents: off while the category list has the focus, whose
+/// Delete deletes the selected tag (D76).
+static REMOVE_KEYS: &[Keys] = LIST_KEYS.split_at(2).0;
+
+/// An action and its shortcuts.
+type Keys = (&'static str, &'static [&'static str]);
+
 fn list_keys(app: &gtk::Application, on: bool) {
-    for (action, keys) in LIST_KEYS {
-        app.set_accels_for_action(action, if on { keys } else { &[] });
+    set_keys(app, &LIST_KEYS, on);
+}
+
+fn set_keys(app: &gtk::Application, keys: &[Keys], on: bool) {
+    for &(action, accels) in keys {
+        app.set_accels_for_action(action, if on { accels } else { &[] });
     }
 }
 
 /// Takes the [`LIST_KEYS`] off while `entry` has the focus.
 fn list_keys_off_in(app: &gtk::Application, entry: &impl IsA<gtk::Widget>) {
+    keys_off_in(app, entry, &LIST_KEYS);
+}
+
+/// Takes `keys` off while `widget` or a widget in it has the focus.
+fn keys_off_in(app: &gtk::Application, widget: &impl IsA<gtk::Widget>, keys: &'static [Keys]) {
     let focus = gtk::EventControllerFocus::new();
     let a = app.downgrade();
     focus.connect_enter(move |_| {
         if let Some(app) = a.upgrade() {
-            list_keys(&app, false);
+            set_keys(&app, keys, false);
         }
     });
     let a = app.downgrade();
     focus.connect_leave(move |_| {
         if let Some(app) = a.upgrade() {
-            list_keys(&app, true);
+            set_keys(&app, keys, true);
         }
     });
-    entry.add_controller(focus);
+    widget.add_controller(focus);
 }
 
 /// Opens (`Some(true)`), closes (`Some(false)`) or toggles (`None`) the Files tab's folder in
@@ -830,6 +873,8 @@ fn files_marks(a: &App) -> FileMarks {
 thread_local! {
     /// File > Profiles' submenu, filled again after New Profile.
     static PROFILES_MENU: RefCell<Option<gio::Menu>> = const { RefCell::new(None) };
+    /// Options > Columns' submenu, which is the list header's menu too.
+    static COLUMNS_MENU: RefCell<Option<gio::Menu>> = const { RefCell::new(None) };
 }
 
 /// Fills File > Profiles (D42): the default profile and the named ones, then New Profile,
@@ -1404,6 +1449,8 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
             }
         }),
     );
+    // its Delete deletes the selected tag, never the torrents
+    keys_off_in(app, &sidebar.widget, REMOVE_KEYS);
     // a feed's items, in the torrent list's place while a feed is picked
     let feed_text: crate::table::CellText = Rc::new(|row, column| {
         APP.with(|a| {
@@ -3081,7 +3128,19 @@ fn add_actions(window: &gtk::ApplicationWindow, list: &List) {
             refresh();
         })
     });
-    simple("tag-delete", delete_tag);
+    simple("tag-delete", || {
+        if let Some(name) = with_app(|a| a.menu_tag.clone()).flatten() {
+            delete_tag(name);
+        }
+    });
+    // the selected tag row's delete button and Delete key: that row's tag, asked first
+    let delete_row = action(crate::sidebar::DELETE_TAG_ACTION, Some(glib::VariantTy::STRING));
+    delete_row.connect_activate(|_, v| {
+        if let Some(name) = v.and_then(|v| v.get::<String>()).filter(|n| !n.is_empty()) {
+            delete_tag(name);
+        }
+    });
+    window.add_action(&delete_row);
     for (name, download) in [("dl-limit", true), ("ul-limit", false)] {
         let a = stateful_action(name, Some(glib::VariantTy::UINT32), &0u32.to_variant());
         a.connect_activate(move |_, v| {
@@ -3214,11 +3273,9 @@ fn add_actions(window: &gtk::ApplicationWindow, list: &List) {
         a.connect_activate(move |_, _| torrent_action(&n));
         window.add_action(&a);
     }
-    // the header's menu: one check item per column
-    let columns = gio::Menu::new();
+    // the header's menu: one check item per column; the same menu is Options > Columns
     for (column, col) in &list.columns {
-        let name = format!("column-{}", column.key());
-        let action = stateful_action(&name, None, &col.is_visible().to_variant());
+        let action = stateful_action(&column_action(*column), None, &col.is_visible().to_variant());
         let col = col.clone();
         action.connect_activate(move |a, _| {
             let on = !a.state().and_then(|s| s.get::<bool>()).unwrap_or(true);
@@ -3226,8 +3283,9 @@ fn add_actions(window: &gtk::ApplicationWindow, list: &List) {
             col.set_visible(on);
         });
         window.add_action(&action);
-        columns.append(Some(column.title()), Some(&format!("win.{name}")));
     }
+    let columns = COLUMNS_MENU.with(|m| m.borrow_mut().get_or_insert_with(gio::Menu::new).clone());
+    fill_columns(&columns, list.columns.iter().map(|&(c, _)| c));
     for (_, col) in &list.columns {
         col.set_header_menu(Some(&columns));
     }
@@ -3349,10 +3407,11 @@ fn tag_group_menu() -> gio::Menu {
     menu
 }
 
-/// The Tags group's Delete Tag (D76): after asking, the tag the menu was opened on is no longer
-/// known and every torrent loses it; a list filtered by it shows all torrents again.
-fn delete_tag() {
-    let Some((window, Some(name))) = with_app(|a| (a.window.clone(), a.menu_tag.clone())) else { return };
+/// The Tags group's Delete Tag (D76): after asking, `name` (the tag the menu was opened on, or
+/// the selected tag row's) is no longer known and every torrent loses it; a list filtered by it
+/// shows all torrents again.
+fn delete_tag(name: String) {
+    let Some(window) = with_app(|a| a.window.clone()) else { return };
     let d = gtk::AlertDialog::builder()
         .message(tr!(AskDeleteTag, name = name.as_str()))
         .buttons([tr!(BtnCancel), tr!(BtnOk)])
@@ -5234,6 +5293,32 @@ mod tests {
         menu_actions(group.upcast_ref(), "", &mut items);
         let actions: Vec<&str> = items.iter().map(|(_, a)| a.as_str()).collect();
         assert_eq!(actions, ["win.tag-create", "win.tag-delete"]);
+    }
+
+    /// Options > Columns is the list header's menu itself, in a section of its own after RSS
+    /// and before Auto Shutdown: a check item per column, the actions `add_actions` makes.
+    #[test]
+    fn options_hold_the_header_columns() {
+        let columns = gio::Menu::new();
+        fill_columns(&columns, Column::ALL);
+        let options = options_menu(&columns);
+        let mut items = Vec::new();
+        menu_actions(options.upcast_ref(), "", &mut items);
+        let expected: Vec<String> =
+            Column::ALL.iter().map(|&c| format!("win.{}", column_action(c))).collect();
+        let title = gtk_mnemonic(tr!(MenuColumns));
+        let in_columns: Vec<&String> = items.iter().filter(|(s, _)| *s == title).map(|(_, a)| a).collect();
+        assert_eq!(in_columns, expected.iter().collect::<Vec<_>>());
+        let at = |action: &str| items.iter().position(|(_, a)| a == action).unwrap();
+        assert!(at("win.rss") < at(&expected[0]));
+        assert!(at(&expected[expected.len() - 1]) < at("win.auto-shutdown-0"));
+        let sections: Vec<gio::MenuModel> =
+            (0..options.n_items()).filter_map(|i| options.item_link(i, "section")).collect();
+        let shared = sections.iter().filter(|s| s.n_items() == 1).filter_map(|s| s.item_link(0, "submenu"));
+        assert_eq!(shared.filter(|m| *m == columns.clone().upcast::<gio::MenuModel>()).count(), 1);
+        // filled again (a second window) it holds each column once
+        fill_columns(&columns, Column::ALL);
+        assert_eq!(columns.n_items() as usize, Column::ALL.len());
     }
 
     /// The Tags submenu of the torrent menu.

@@ -110,6 +110,7 @@ MenuShowToolbar=Покажи лентата с &инструменти
 MenuShowDetails=Покажи &подробностите
 MenuShowStatus=Покажи лентата на &състоянието
 MenuShowTree=Покажи списъка с &категории
+MenuColumns=&Колони
 MenuAutoShutdown=&Автоматично изключване
 MenuCloseToTray=Затваряй в &системната област
 MenuMinimizeToTray=&Минимизирай в системната област

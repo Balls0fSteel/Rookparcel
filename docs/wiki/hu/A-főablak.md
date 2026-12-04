@@ -22,7 +22,7 @@ A menüsor és a torrentlista kivételével minden rész elrejthető a **Beáll�
 ## A menük
 
 - **Fájl:** **Torrent hozzáadása...**, **Torrent hozzáadása URL-ről...**, **Új torrent létrehozása...**, **Importálás a qBittorrentből...**, **Importálás a µTorrentből...**, **Profilok**, **Csatlakozás távoli géphez...**, **Rookparcel zárolása** (<kbd>Ctrl</kbd>+<kbd>L</kbd>; lásd: [A Rookparcel zárolása](A-Rookparcel-zárolása)) és **Kilépés**.
-- **Beállítások:** **Tulajdonságok**, **Beállítási útmutató**, **RSS letöltő...**, a fenti négy **megjelenítés** elem, **Automatikus leállítás**, **Bezáráskor a tálcára** és **Kis méretnél a tálcára**.
+- **Beállítások:** **Tulajdonságok**, **Beállítási útmutató**, **RSS letöltő...**, a fenti négy **megjelenítés** elem, **Oszlopok** (lásd: [Oszlopok](#oszlopok)), **Automatikus leállítás**, **Bezáráskor a tálcára** és **Kis méretnél a tálcára**.
 - **Súgó:** **A Rookparcel webhelye**, **Frissítések keresése**, **Statisztika**, **Adományozás**, **A Rookparcel névjegye** és **Harmadik felek közleményei**. A **Statisztika** (új az 1.2.39-ben) megmutatja, mennyit töltött fel és le a Rookparcel az összes munkamenetében és ebben, a megosztási arányt, az eldobott adatokat, a csatlakozott peereket, valamint a lemezsort és az olvasási gyorsítótárat; az összesített számok a torrentek eltávolításakor megmaradnak. Az **Adományozás** (új az 1.2.34-ben) egy rövid megjegyzést és egy gombot mutat, amely a webhely adományozási oldalát nyitja meg a böngészőben.
 
 *A Fájl > Profilok az 1.1.48-ban jelent meg, a Beállítások > Beállítási útmutató az 1.1.62-ben.*
@@ -74,7 +74,7 @@ A bal oldali lista szűkíti a torrentlistát. Minden bejegyzés mutatja, hány 
 | **Jelölők** > *egy jelölő* | az adott jelölővel rendelkező torrentek; jelölőnként egy bejegyzés, olyan jelölőnél is, amellyel egy torrent sem rendelkezik (0) |
 | **Csatornák** | az RSS-csatornái; egyet kiválasztva az elemei jelennek meg a listában |
 
-A címkéket a torrentlista jobb gombos menüjéből hozhatja létre és adhatja meg. Lásd: [Torrentek kezelése](Torrentek-kezelése#címkék). A jelölők ugyanígy adhatók meg; a **Jelölők** ágon jobb gombbal az **Új jelölő...**, egy jelölőn pedig a **Jelölő törlése** érhető el. Lásd: [Torrentek kezelése](Torrentek-kezelése#jelölők) (*a jelölők az 1.2.63-ban jelentek meg*). A Csatornák ágnak saját jobb gombos menüje van; lásd: [RSS letöltő](RSS-letöltő).
+A címkéket a torrentlista jobb gombos menüjéből hozhatja létre és adhatja meg. Lásd: [Torrentek kezelése](Torrentek-kezelése#címkék). A jelölők ugyanígy adhatók meg. A **Jelölők** fejléc végén lévő **+** új jelölőt hoz létre, anélkül hogy bármelyik torrentnek odaadná. Jelöljön ki egy jelölőt; a sora végén lévő törlés gomb vagy a <kbd>Delete</kbd> megkérdezi, majd törli; a <kbd>Delete</kbd> a kategórialistában soha nem töröl torrenteket. Ugyanezt éri el a jobb gombos kattintás a **Jelölők** ágon (**Új jelölő...**) vagy egy jelölőn (**Jelölő törlése**). Lásd: [Torrentek kezelése](Torrentek-kezelése#jelölők) (*a jelölők az 1.2.63-ban, a gombok az 1.2.107-ben jelentek meg*). A Csatornák ágnak saját jobb gombos menüje van; lásd: [RSS letöltő](RSS-letöltő).
 
 ## A torrentlista
 
@@ -84,7 +84,7 @@ Egy befejezett torrentre duplán kattintva megnyílik a mappája az Intézőben.
 
 ### Oszlopok
 
-Az oszlopfejlécen jobb gombbal kattintva oszlopokat jeleníthet meg vagy rejthet el. A **Név** mindig látható. Egy fejlécet húzva az oszlop áthelyezhető; a szélét húzva a szélessége módosítható.
+Az oszlopfejlécen jobb gombbal kattintva, vagy a **Beállítások > Oszlopok** (a macOS-alkalmazásban **Nézet > Oszlopok**) paranccsal oszlopokat jeleníthet meg vagy rejthet el. A **Név** mindig látható. *A Beállítások > Oszlopok az 1.2.107-ben új.* Egy fejlécet húzva az oszlop áthelyezhető; a szélét húzva a szélessége módosítható.
 
 | Oszlop | Mit mutat | Kezdetben látható |
 |---|---|---|
@@ -165,15 +165,15 @@ A Rookparcel ikont tesz az értesítési területre. Fölé víve megjelenik a v
 ## A GTK-s változatban (Linux, BSD)
 
 - Ugyanaz az elrendezés: eszköztár, kategórialista, torrentlista, részletlapok és állapotsor. Az eszköztáron nincs **Tulajdonságok** gomb; használja a **Beállítások > Tulajdonságok** parancsot vagy a <kbd>Ctrl</kbd>+<kbd>P</kbd> billentyűkombinációt.
-- A **Beállítások** menüben **Tulajdonságok**, **Beállítási útmutató**, **RSS letöltő...** és **Automatikus leállítás** van. Nincsenek benne **megjelenítés** elemek és tálcaelemek. A **Fájl** menüben a **Rookparcel zárolása** ugyanúgy megvan, mint Windowson.
+- A **Beállítások** menüben **Tulajdonságok**, **Beállítási útmutató**, **RSS letöltő...**, **Oszlopok** és **Automatikus leállítás** van. Nincsenek benne **megjelenítés** elemek és tálcaelemek. A **Fájl** menüben a **Rookparcel zárolása** ugyanúgy megvan, mint Windowson.
 - A **Fájl > Kilépés** a <kbd>Ctrl</kbd>+<kbd>Q</kbd> is.
-- Az oszlopfejlécen jobb gombbal kattintva oszlopokat jeleníthet meg vagy rejthet el; a fejlécek húzással átrendezhetők.
+- Az oszlopfejlécen jobb gombbal kattintva vagy a **Beállítások > Oszlopok** paranccsal oszlopokat jeleníthet meg vagy rejthet el; a fejlécek húzással átrendezhetők.
 - A dupla kattintás úgy működik, mint Windowson: egy befejezett torrent megnyitja a mappáját, egy másik a Jellemzőket.
 
 ## A webes felületen
 
 - Az oldalon van eszköztár (**Torrent hozzáadása**, **URL hozzáadása**, **Eltávolítás**, **Indítás**, **Szünet**, **Leállítás**, **Fel**, **Le**, **RSS**, **Tulajdonságok** és **Keresés**), a kategórialista, a torrentlista és ugyanaz a hét részletlap, valamint egy keresőmező, amely név szerint szűri a listát.
-- Egy fejlécre kattintva rendezhet, húzással átrendezheti, a szélét húzva átméretezheti. A fejléceken jobb gombbal kattintva oszlopokat jeleníthet meg vagy rejthet el; az **Oszlopok visszaállítása** visszatér az alapértelmezéshez.
+- Egy fejlécre kattintva rendezhet, húzással átrendezheti, a szélét húzva átméretezheti. A fejléceken jobb gombbal kattintva, vagy a ⋯ gomb alatti **Oszlopok** paranccsal oszlopokat jeleníthet meg vagy rejthet el; az **Oszlopok visszaállítása** visszatér az alapértelmezéshez.
 - Telefonon a kategórialista a ☰ gombról nyílik meg, a ⋯ gombon pedig azok a műveletek vannak, amelyek nem férnek el, a **Rendezés** és a **Csökkenő rendezés**.
 
 Lásd: [Webes felület](Webes-felület).

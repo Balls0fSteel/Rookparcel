@@ -22,7 +22,7 @@ Cada parte, salvo los menús y la lista de torrents, puede ocultarse desde el me
 ## Los menús
 
 - **Archivo:** **Añadir torrent...**, **Añadir torrent desde URL...**, **Crear nuevo torrent...**, **Importar de qBittorrent...**, **Importar de µTorrent...**, **Perfiles**, **Conectar en remoto...**, **Bloquear Rookparcel** (<kbd>Ctrl</kbd>+<kbd>L</kbd>; consulte [Bloquear Rookparcel](Bloquear-Rookparcel)) y **Salir**.
-- **Opciones:** **Preferencias**, **Guía de configuración**, **Descargador RSS...**, los cuatro elementos **Mostrar** de arriba, **Apagado automático**, **Cerrar a la bandeja** y **Minimizar a la bandeja**.
+- **Opciones:** **Preferencias**, **Guía de configuración**, **Descargador RSS...**, los cuatro elementos **Mostrar** de arriba, **Columnas** (consulte [Columnas](#columnas)), **Apagado automático**, **Cerrar a la bandeja** y **Minimizar a la bandeja**.
 - **Ayuda:** **Sitio web de Rookparcel**, **Buscar actualizaciones**, **Estadísticas**, **Donar**, **Acerca de Rookparcel** y **Avisos de terceros**. **Estadísticas** (nuevo en la 1.2.39) muestra lo que Rookparcel subió y descargó en todas sus sesiones y en esta, la proporción de compartición, los datos descartados, los pares conectados y la cola de disco y la caché de lectura; los totales de todas las sesiones se conservan cuando se quitan torrents. **Donar** (nuevo en la 1.2.34) muestra una nota breve y un botón que abre en su navegador la página de donaciones del sitio web.
 
 *Archivo > Perfiles es nuevo en la 1.1.48 y Opciones > Guía de configuración en la 1.1.62.*
@@ -74,7 +74,7 @@ La lista de la izquierda acota la lista de torrents. Cada entrada muestra cuánt
 | **Marcas** > *una marca* | torrents con esa marca; una entrada por cada marca, también para una marca que ningún torrent tiene (0) |
 | **Canales** | sus canales RSS; al elegir uno se muestran sus elementos en la lista |
 
-Las etiquetas se crean y se asignan desde el menú contextual de la lista de torrents. Consulte [Gestionar torrents](Gestionar-torrents#etiquetas). Las marcas se asignan de la misma manera; haga clic derecho en la rama **Marcas** para **Nueva marca...**, o en una marca para **Borrar marca**. Consulte [Gestionar torrents](Gestionar-torrents#marcas) (*las marcas son nuevas en la 1.2.63*). La rama Canales tiene su propio menú contextual; consulte [Descargador RSS](Descargador-RSS).
+Las etiquetas se crean y se asignan desde el menú contextual de la lista de torrents. Consulte [Gestionar torrents](Gestionar-torrents#etiquetas). Las marcas se asignan de la misma manera. El **+** al final del encabezado **Marcas** crea una marca nueva sin asignarla a ningún torrent. Seleccione una marca; el botón de borrar al final de su fila, o <kbd>Delete</kbd>, la borra tras preguntar; <kbd>Delete</kbd> en la lista de categorías nunca quita torrents. Hacer clic derecho en la rama **Marcas** (**Nueva marca...**) o en una marca (**Borrar marca**) hace lo mismo. Consulte [Gestionar torrents](Gestionar-torrents#marcas) (*las marcas son nuevas en la 1.2.63, los botones en la 1.2.107*). La rama Canales tiene su propio menú contextual; consulte [Descargador RSS](Descargador-RSS).
 
 ## La lista de torrents
 
@@ -84,7 +84,7 @@ Haga doble clic en un torrent terminado para abrir su carpeta en el Explorador. 
 
 ### Columnas
 
-Haga clic derecho en los encabezados de columna para mostrar u ocultar columnas. **Nombre** se muestra siempre. Arrastre un encabezado para mover la columna; arrastre su borde para cambiar el ancho.
+Haga clic derecho en los encabezados de columna, o elija **Opciones > Columnas** (en la aplicación de macOS **Visualización > Columnas**), para mostrar u ocultar columnas. **Nombre** se muestra siempre. *Opciones > Columnas es nuevo en la 1.2.107.* Arrastre un encabezado para mover la columna; arrastre su borde para cambiar el ancho.
 
 | Columna | Muestra | Visible al principio |
 |---|---|---|
@@ -165,15 +165,15 @@ Rookparcel pone un icono en el área de notificación. Al dejar el puntero sobre
 ## En la versión GTK (Linux, BSD)
 
 - La misma disposición: barra de herramientas, lista de categorías, lista de torrents, pestañas de detalles y barra de estado. La barra de herramientas no tiene el botón **Preferencias**; use **Opciones > Preferencias** o <kbd>Ctrl</kbd>+<kbd>P</kbd>.
-- El menú **Opciones** tiene **Preferencias**, **Guía de configuración**, **Descargador RSS...** y **Apagado automático**. No tiene elementos **Mostrar** ni elementos de la bandeja. **Archivo** tiene **Bloquear Rookparcel** como en Windows.
+- El menú **Opciones** tiene **Preferencias**, **Guía de configuración**, **Descargador RSS...**, **Columnas** y **Apagado automático**. No tiene elementos **Mostrar** ni elementos de la bandeja. **Archivo** tiene **Bloquear Rookparcel** como en Windows.
 - **Archivo > Salir** es también <kbd>Ctrl</kbd>+<kbd>Q</kbd>.
-- Al hacer clic derecho en el encabezado de una columna se muestran u ocultan columnas; los encabezados se pueden arrastrar para reordenarlos.
+- Al hacer clic derecho en el encabezado de una columna, o en **Opciones > Columnas**, se muestran u ocultan columnas; los encabezados se pueden arrastrar para reordenarlos.
 - El doble clic funciona como en Windows: un torrent terminado abre su carpeta, otro abre Propiedades.
 
 ## En la interfaz web
 
 - La página tiene una barra de herramientas (**Añadir torrent**, **Añadir URL**, **Quitar**, **Iniciar**, **Pausa**, **Detener**, **Subir**, **Bajar**, **RSS**, **Preferencias** y **Buscar**), la lista de categorías, la lista de torrents y las mismas siete pestañas de detalles, además de un cuadro de búsqueda que filtra la lista por nombre.
-- Haga clic en un encabezado para ordenar, arrástrelo para reordenar, arrastre su borde para cambiar el tamaño. Haga clic derecho en los encabezados para mostrar u ocultar columnas; **Restablecer columnas** vuelve a las predeterminadas.
+- Haga clic en un encabezado para ordenar, arrástrelo para reordenar, arrastre su borde para cambiar el tamaño. Haga clic derecho en los encabezados, o elija **Columnas** en el botón ⋯, para mostrar u ocultar columnas; **Restablecer columnas** vuelve a las predeterminadas.
 - En un teléfono, la lista de categorías se abre desde el botón ☰, y el botón ⋯ tiene las acciones que no caben, **Ordenar por** y **Orden descendente**.
 
 Consulte [Interfaz web](Interfaz-web).

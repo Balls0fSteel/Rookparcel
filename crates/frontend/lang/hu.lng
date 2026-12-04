@@ -110,6 +110,7 @@ MenuShowToolbar=&Eszköztár megjelenítése
 MenuShowDetails=&Részletek megjelenítése
 MenuShowStatus=Állapot&sor megjelenítése
 MenuShowTree=&Kategórialista megjelenítése
+MenuColumns=&Oszlopok
 MenuAutoShutdown=&Automatikus leállítás
 MenuCloseToTray=Bezáráskor a &tálcára
 MenuMinimizeToTray=Kis &méretnél a tálcára

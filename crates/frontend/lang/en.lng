@@ -169,6 +169,10 @@ MenuShowToolbar=Show &Toolbar
 MenuShowDetails=Show &Detailed Info
 MenuShowStatus=Show &Status Bar
 MenuShowTree=Show &Category List
+
+# Options menu (macOS: View): the submenu of the torrent list's columns, each checked
+# while shown; the same choice as the list header's right-click menu.
+MenuColumns=Col&umns
 MenuAutoShutdown=&Auto Shutdown
 MenuCloseToTray=Close to Tra&y
 MenuMinimizeToTray=&Minimize to Tray
@@ -2288,6 +2292,7 @@ help.MenuShowToolbar=Shows or hides the toolbar with its buttons and the search 
 help.MenuShowDetails=Shows or hides the tabs under the torrent list with the selected torrent's details, files, peers, trackers and speed.
 help.MenuShowStatus=Shows or hides the status bar at the bottom of the window with the transfer rates and totals.
 help.MenuShowTree=Shows or hides the category list on the left that filters the torrents by state and label.
+help.MenuColumns=Chooses which columns the torrent list shows, as a right-click on its header does. Name always stays.
 help.MenuAutoShutdown=Quits Rookparcel or puts the computer on standby, hibernates or shuts it down when the torrents are done, once something has run since you chose it. Lasts for this run only.
 help.ShutdownDisabled=Turns Auto Shutdown off: nothing happens when the torrents are done.
 help.ShutdownQuitDownloads=Quits Rookparcel after a 30 second countdown once no started torrent is downloading any more.

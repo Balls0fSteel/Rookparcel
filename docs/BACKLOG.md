@@ -1522,7 +1522,7 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   at 60 % of the width, so a label over about 215 px ends in "..." there (pseudo-locale's
   address label does; English fits).
 
-## Discoverability (2026-12-03, 1.2.103-1.2.105)
+## Discoverability (2026-12-03, 1.2.103-1.2.107)
 
 - **Built:** View ▾ at the left of a strip over the Files and Peers tabs: Tree View and Show Piece
   Bars, or Resolve Countries, the same items as the tabs' right-click menus. Win32 in 1.2.103
@@ -1531,10 +1531,14 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   owner, menu-bar items should be app-wide) and the Web UI in 1.2.105. Win32's strip is
   repainted whole on each layout (trails when the window was dragged narrower); the owner's own
   drag is the check for that fix.
-- **Open:** still reachable only by right-click everywhere: which columns the torrent list shows
-  (issue #4), New Tag / Delete Tag on the sidebar. Ideas from the
-  review: Options > Columns ▸ (Mac: View), a columns button in the list header's corner, header
-  tooltips ("right-click to choose columns"), a `+` on the sidebar's Tags heading.
+- **Built (1.2.107):** Columns ▸ in Options (Win32, GTK), View (Mac) and the Web UI's ⋯ menu
+  (desktop only), the header menu's items; a `+` (New Tag, made known only) at the end of the
+  category list's Tags heading and a delete button on the selected tag's row, plus Delete there
+  (after the question). Delete in the category list no longer removes torrents (Win32, GTK).
+  Win32 draws its two buttons in the tree's custom draw (no tooltip) and takes their clicks in a
+  subclass before the tree selects.
+- **Open:** header tooltips ("right-click to choose columns") and a columns button in the
+  header's corner were not done; the Win32 tree buttons have no tooltip.
 
 ## uTP and seeding (D85, D86, issue #8; 2026-12-01, 1.2.90-1.2.91)
 

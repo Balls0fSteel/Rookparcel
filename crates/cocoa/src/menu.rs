@@ -7,7 +7,8 @@
 //! a [`Command`] through `RPTarget`; AppKit's own (Hide, Minimize, Cut, Full Screen, ...) send
 //! their standard action to the first responder (nil target), so they work wherever the focus
 //! is: Edit's items in the search field, Minimize on any window. The lists that change (File >
-//! Profiles, Torrent > Label, Torrent > Tags) are rebuilt each time they open ([`needs_update`]).
+//! Profiles, Torrent > Label, Torrent > Tags, View > Columns) are rebuilt each time they open
+//! ([`needs_update`]).
 
 use std::ffi::CStr;
 
@@ -65,6 +66,9 @@ pub enum Role {
     Labels,
     /// Torrent > Tags (D76): rebuilt when it opens.
     Tags,
+    /// View > Columns: filled when it opens with the torrent list header's own menu items
+    /// (`RPTableSource::fill_column_menu`), so both offer the same columns, checked alike.
+    Columns,
     /// The sidebar's context menu, filled for the row clicked: the Feeds rows' (slice H, `rss`)
     /// and the Tags rows' (D76, `sidebar`).
     Sidebar,
@@ -147,6 +151,8 @@ pub fn tree() -> Vec<Item> {
         c(ToggleSidebar, tr!(MacShowSidebar), control_cmd("s")),
         c(ToggleDetails, tr!(MenuShowDetails), None),
         c(ToggleStatusBar, tr!(MenuShowStatus), None),
+        Item::Sep,
+        sub(tr!(MenuColumns), Vec::new(), Role::Columns),
         Item::Sep,
         sys(c"toggleFullScreen:", tr!(MacEnterFullScreen), control_cmd("f")),
     ];
@@ -500,7 +506,7 @@ mod sys {
             Item::Sub { title, items, role } => {
                 let i = new_item(title, None, None, mtm);
                 let sub = build(title, items, mtm);
-                if matches!(role, Role::Profiles | Role::Labels | Role::Tags) {
+                if matches!(role, Role::Profiles | Role::Labels | Role::Tags | Role::Columns) {
                     sub.setDelegate(Some(ProtocolObject::from_ref(&*target(mtm))));
                     LIVE.with(|l| l.borrow_mut().push((sub.clone(), *role)));
                 }
@@ -578,7 +584,7 @@ mod sys {
     }
 
     /// `menuNeedsUpdate:` from `RPTarget`: rebuilds a live list (profiles, labels, tags, the
-    /// sidebar's menu).
+    /// columns, the sidebar's menu).
     pub fn needs_update(menu: &NSMenu) {
         let Some(role) =
             LIVE.with(|l| l.borrow().iter().find(|(m, _)| std::ptr::eq(&**m, menu)).map(|(_, r)| *r))
@@ -591,6 +597,13 @@ mod sys {
             Role::Labels => super::label_items(&crate::app::labels()),
             Role::Tags => super::tag_items(&crate::app::tags()),
             Role::Sidebar => crate::sidebar::menu_items(),
+            Role::Columns => {
+                // the list header's menu items, not commands: the same toggles and check marks
+                if let Some(u) = crate::app::ui() {
+                    u.list.fill_column_menu(menu);
+                }
+                return;
+            }
             _ => return,
         };
         fill(menu, &items, mtm);
@@ -719,6 +732,38 @@ mod tests {
             .collect();
         assert_eq!(titles, [text(tr!(MenuFilesTree)), text(tr!(MenuFilesPieceBars))]);
         assert_eq!(cmds(&peer_items()), [Command::ResolveCountries]);
+    }
+
+    /// View > Columns ▸, a group of its own after Show Status Bar, before Full Screen: a live
+    /// list, empty until it opens and takes the list header's column items.
+    #[test]
+    fn the_view_menu_holds_the_columns() {
+        let t = tree();
+        let Item::Sub { title, items: view, .. } = &t[3] else { panic!("View is the fourth menu") };
+        assert_eq!(title, &text(tr!(MacMenuView)));
+        let at = view
+            .iter()
+            .position(|i| matches!(i, Item::Cmd { cmd: Command::ToggleStatusBar, .. }))
+            .expect("Show Status Bar");
+        assert!(matches!(&view[at + 1], Item::Sep));
+        let Item::Sub { title, items, role } = &view[at + 2] else { panic!("Columns follows") };
+        assert_eq!((title.as_str(), *role), (text(tr!(MenuColumns)).as_str(), Role::Columns));
+        assert!(items.is_empty(), "filled as it opens");
+        assert!(matches!(&view[at + 3], Item::Sep));
+        assert!(matches!(&view[at + 4], Item::Sys { action, .. } if *action == c"toggleFullScreen:"));
+        // once in the menu bar, not in the locked one
+        fn columns(items: &[Item]) -> usize {
+            items
+                .iter()
+                .map(|i| match i {
+                    Item::Sub { role: Role::Columns, .. } => 1,
+                    Item::Sub { items, .. } => columns(items),
+                    _ => 0,
+                })
+                .sum()
+        }
+        assert_eq!(columns(&t), 1);
+        assert_eq!(columns(&locked_tree()), 0);
     }
 
     #[test]

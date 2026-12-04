@@ -22,7 +22,7 @@ Jeder Teil außer den Menüs und der Torrent-Liste kann im Menü **Optionen** au
 ## Die Menüs
 
 - **Datei:** **Torrent hinzufügen...**, **Torrent von URL hinzufügen...**, **Neuen Torrent erstellen...**, **Aus qBittorrent importieren...**, **Aus µTorrent importieren...**, **Profile**, **Mit Fernsitzung verbinden...**, **Rookparcel sperren** (<kbd>Ctrl</kbd>+<kbd>L</kbd>; siehe [Rookparcel sperren](Rookparcel-sperren)) und **Beenden**.
-- **Optionen:** **Einstellungen**, **Einrichtungsassistent**, **RSS-Downloader...**, die vier oben genannten Einträge **Anzeigen**, **Automatisch herunterfahren**, **Beim Schließen in den Infobereich** und **Beim Minimieren in den Infobereich**.
+- **Optionen:** **Einstellungen**, **Einrichtungsassistent**, **RSS-Downloader...**, die vier oben genannten Einträge **Anzeigen**, **Spalten** (siehe [Spalten](#spalten)), **Automatisch herunterfahren**, **Beim Schließen in den Infobereich** und **Beim Minimieren in den Infobereich**.
 - **Hilfe:** **Rookparcel-Website**, **Nach Updates suchen**, **Statistik**, **Spenden**, **Über Rookparcel** und **Hinweise zu Drittanbietern**. **Statistik** (neu in 1.2.39) zeigt, was Rookparcel in allen seinen Sitzungen und in dieser hoch- und heruntergeladen hat, das Verhältnis, die verworfenen Daten, die verbundenen Peers sowie die Datenträger-Warteschlange und den Lese-Cache; die Gesamtsummen bleiben erhalten, wenn Torrents entfernt werden. **Spenden** (neu in 1.2.34) zeigt einen kurzen Hinweis und eine Schaltfläche, die die Spendenseite der Website in Ihrem Browser öffnet.
 
 *Datei > Profile ist neu in 1.1.48 und Optionen > Einrichtungsassistent in 1.1.62.*
@@ -74,7 +74,7 @@ Die Liste links schränkt die Torrent-Liste ein. Jeder Eintrag zeigt, wie viele 
 | **Tags** > *ein Tag* | Torrents mit diesem Tag; ein Eintrag pro Tag, auch für ein Tag, das kein Torrent hat (0) |
 | **Feeds** | Ihre RSS-Feeds; wählen Sie einen, zeigt die Liste seine Einträge |
 
-Labels werden im Rechtsklickmenü der Torrent-Liste angelegt und vergeben. Siehe [Torrents verwalten](Torrents-verwalten#labels). Tags werden auf dieselbe Weise vergeben; klicken Sie den Zweig **Tags** mit der rechten Maustaste an für **Neues Tag...** oder ein Tag für **Tag löschen**. Siehe [Torrents verwalten](Torrents-verwalten#tags) (*Tags sind neu in 1.2.63*). Der Zweig Feeds hat sein eigenes Rechtsklickmenü; siehe [Downloads per RSS](Downloads-per-RSS).
+Labels werden im Rechtsklickmenü der Torrent-Liste angelegt und vergeben. Siehe [Torrents verwalten](Torrents-verwalten#labels). Tags werden auf dieselbe Weise vergeben. Das **+** am Ende der Überschrift **Tags** legt ein neues Tag an, ohne es einem Torrent zu geben. Wählen Sie ein Tag aus; die Löschen-Schaltfläche am Ende seiner Zeile oder <kbd>Delete</kbd> löscht es nach einer Rückfrage; <kbd>Delete</kbd> in der Kategorieliste entfernt nie Torrents. Ein Rechtsklick auf den Zweig **Tags** (**Neues Tag...**) oder auf ein Tag (**Tag löschen**) macht dasselbe. Siehe [Torrents verwalten](Torrents-verwalten#tags) (*Tags sind neu in 1.2.63, die Schaltflächen in 1.2.107*). Der Zweig Feeds hat sein eigenes Rechtsklickmenü; siehe [Downloads per RSS](Downloads-per-RSS).
 
 ## Die Torrent-Liste
 
@@ -84,7 +84,7 @@ Doppelklicken Sie einen fertigen Torrent, um seinen Ordner im Explorer zu öffne
 
 ### Spalten
 
-Klicken Sie die Spaltenköpfe mit der rechten Maustaste an, um Spalten ein- oder auszublenden. **Name** wird immer angezeigt. Ziehen Sie einen Kopf, um die Spalte zu verschieben; ziehen Sie seinen Rand, um die Breite zu ändern.
+Klicken Sie die Spaltenköpfe mit der rechten Maustaste an oder wählen Sie **Optionen > Spalten** (in der macOS-App **Darstellung > Spalten**), um Spalten ein- oder auszublenden. **Name** wird immer angezeigt. *Optionen > Spalten ist neu in 1.2.107.* Ziehen Sie einen Kopf, um die Spalte zu verschieben; ziehen Sie seinen Rand, um die Breite zu ändern.
 
 | Spalte | Zeigt | Anfangs angezeigt |
 |---|---|---|
@@ -165,15 +165,15 @@ Rookparcel legt ein Symbol in den Infobereich. Zeigen Sie darauf, sehen Sie die 
 ## In der GTK-Version (Linux, BSD)
 
 - Dasselbe Layout: Symbolleiste, Kategorieliste, Torrent-Liste, Detail-Reiter und Statusleiste. Die Symbolleiste hat keine Schaltfläche **Einstellungen**; verwenden Sie **Optionen > Einstellungen** oder <kbd>Ctrl</kbd>+<kbd>P</kbd>.
-- Das Menü **Optionen** hat **Einstellungen**, **Einrichtungsassistent**, **RSS-Downloader...** und **Automatisch herunterfahren**. Es gibt darin keine Einträge **Anzeigen** und keine Einträge für den Infobereich. **Datei** hat **Rookparcel sperren** wie unter Windows.
+- Das Menü **Optionen** hat **Einstellungen**, **Einrichtungsassistent**, **RSS-Downloader...**, **Spalten** und **Automatisch herunterfahren**. Es gibt darin keine Einträge **Anzeigen** und keine Einträge für den Infobereich. **Datei** hat **Rookparcel sperren** wie unter Windows.
 - **Datei > Beenden** ist auch <kbd>Ctrl</kbd>+<kbd>Q</kbd>.
-- Ein Rechtsklick auf einen Spaltenkopf blendet Spalten ein oder aus; Köpfe lassen sich ziehen, um sie neu anzuordnen.
+- Ein Rechtsklick auf einen Spaltenkopf oder **Optionen > Spalten** blendet Spalten ein oder aus; Köpfe lassen sich ziehen, um sie neu anzuordnen.
 - Der Doppelklick funktioniert wie unter Windows: Ein fertiger Torrent öffnet seinen Ordner, ein anderer öffnet die Eigenschaften.
 
 ## In der Weboberfläche
 
 - Die Seite hat eine Symbolleiste (**Torrent hinzufügen**, **URL hinzufügen**, **Entfernen**, **Starten**, **Anhalten**, **Stoppen**, **Nach oben**, **Nach unten**, **RSS**, **Einstellungen** und **Suchen**), die Kategorieliste, die Torrent-Liste und dieselben sieben Detail-Reiter sowie ein Suchfeld, das die Liste nach Namen filtert.
-- Klicken Sie auf einen Kopf, um zu sortieren, ziehen Sie ihn, um neu anzuordnen, ziehen Sie seinen Rand, um die Größe zu ändern. Klicken Sie die Köpfe mit der rechten Maustaste an, um Spalten ein- oder auszublenden; **Spalten zurücksetzen** geht zurück zum Standard.
+- Klicken Sie auf einen Kopf, um zu sortieren, ziehen Sie ihn, um neu anzuordnen, ziehen Sie seinen Rand, um die Größe zu ändern. Klicken Sie die Köpfe mit der rechten Maustaste an oder wählen Sie **Spalten** unter der Schaltfläche ⋯, um Spalten ein- oder auszublenden; **Spalten zurücksetzen** geht zurück zum Standard.
 - Auf einem Smartphone öffnet sich die Kategorieliste über die Schaltfläche ☰, und die Schaltfläche ⋯ hat die Aktionen, die nicht hineinpassen, **Sortieren nach** und **Absteigend sortieren**.
 
 Siehe [Weboberfläche](Weboberfläche).

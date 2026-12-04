@@ -30,25 +30,7 @@ pub fn build(
     mtm: MainThreadMarker,
 ) -> (Retained<NSScrollView>, Retained<RPTableView>, Retained<RPTableSource>) {
     let cols: Vec<Column> = columns.iter().map(|(c, _)| *c).collect();
-    let specs: Vec<ColumnSpec> = columns
-        .iter()
-        .map(|&(c, w)| ColumnSpec {
-            id: c.key().to_owned(),
-            title: c.title().to_owned(),
-            width: f64::from(w.unsigned_abs()),
-            min_width: 24.0,
-            align: if c.align() == ColAlign::Right { Align::Right } else { Align::Left },
-            kind: match c {
-                Column::Name => CellKind::IconText,
-                Column::Done => CellKind::Bar,
-                _ => CellKind::Text,
-            },
-            visible: w > 0,
-            hideable: c != Column::Name,
-            sortable: true,
-            descending_first: c.default_descending(),
-        })
-        .collect();
+    let specs: Vec<ColumnSpec> = columns.iter().map(|&(c, w)| spec(c, w)).collect();
     let cells = cols.clone();
     let mut hooks = Hooks::flat(
         || peek(|c| c.list().view().len()).unwrap_or(0),
@@ -133,6 +115,27 @@ pub fn build(
     (scroll, view, source)
 }
 
+/// Column `c`'s spec at width `w` (negative: hidden). Every column but Name may hide: the
+/// header's menu and View > Columns ▸ offer those (`RPTableSource::fill_column_menu`).
+fn spec(c: Column, w: i32) -> ColumnSpec {
+    ColumnSpec {
+        id: c.key().to_owned(),
+        title: c.title().to_owned(),
+        width: f64::from(w.unsigned_abs()),
+        min_width: 24.0,
+        align: if c.align() == ColAlign::Right { Align::Right } else { Align::Left },
+        kind: match c {
+            Column::Name => CellKind::IconText,
+            Column::Done => CellKind::Bar,
+            _ => CellKind::Text,
+        },
+        visible: w > 0,
+        hideable: c != Column::Name,
+        sortable: true,
+        descending_first: c.default_descending(),
+    }
+}
+
 fn ids_of(raw: &[u64]) -> Vec<TorrentId> {
     raw.iter().map(|&i| TorrentId::from_raw(i)).collect()
 }
@@ -180,4 +183,22 @@ pub fn add_files(paths: Vec<PathBuf>) {
         }
     }
     apply(with_core(|c| c.events()));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The header's menu and View > Columns ▸ switch every column but Name, shown or hidden.
+    #[test]
+    fn every_column_but_name_may_hide() {
+        for c in Column::ALL {
+            for w in [80, -80] {
+                let s = spec(c, w);
+                assert_eq!(s.hideable, c != Column::Name, "{c:?}");
+                assert_eq!(s.visible, w > 0);
+                assert_eq!(s.title, c.title());
+            }
+        }
+    }
 }

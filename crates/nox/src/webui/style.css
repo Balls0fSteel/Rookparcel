@@ -156,6 +156,29 @@ body.drag-size { cursor: col-resize; user-select: none; }
 #tree .item .n { color: var(--muted); font-variant-numeric: tabular-nums; }
 #tree .item.on .n { color: inherit; }
 #tree .empty { padding: 0 16px; color: var(--muted); font-style: italic; line-height: var(--row-h); }
+/* the Tags group's New Tag (+) and the selected tag's Delete Tag (x) */
+#tree .group[data-tags] { display: flex; align-items: center; justify-content: space-between; }
+#tree .item .t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#tree .tree-btn {
+  flex: none;
+  align-self: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 15px;
+  line-height: 20px;
+  text-transform: none;
+  cursor: pointer;
+}
+#tree .tree-btn:hover, #tree .tree-btn:focus-visible { background: var(--bg2); color: var(--fg); }
+#tree .item .tree-btn.del { display: none; }
+#tree .item.on .tree-btn.del { display: block; color: inherit; }
+#tree .item.on .tree-btn.del:hover { background: rgba(0, 0, 0, 0.15); }
 
 /* torrent list */
 #list { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -876,6 +899,7 @@ div.pg { border: 0; padding: 0 8px; }
   body.drawer #tree { transform: none; visibility: visible; }
   #tree .item { height: 44px; line-height: 44px; padding: 0 16px 0 20px; padding-inline: 20px 16px; }
   #tree .group { padding: 12px 12px 4px; }
+  #tree .tree-btn { width: 34px; height: 34px; line-height: 34px; font-size: 20px; }
 
   #detail {
     position: fixed;

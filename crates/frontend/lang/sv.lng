@@ -110,6 +110,7 @@ MenuShowToolbar=Visa &verktygsfält
 MenuShowDetails=Visa &detaljer
 MenuShowStatus=Visa &statusfält
 MenuShowTree=Visa &kategorilista
+MenuColumns=Kol&umner
 MenuAutoShutdown=Automatisk &avstängning
 MenuCloseToTray=Stäng till &meddelandefältet
 MenuMinimizeToTray=&Minimera till meddelandefältet

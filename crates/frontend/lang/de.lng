@@ -110,6 +110,7 @@ MenuShowToolbar=&Symbolleiste anzeigen
 MenuShowDetails=&Details anzeigen
 MenuShowStatus=Status&leiste anzeigen
 MenuShowTree=&Kategorieliste anzeigen
+MenuColumns=S&palten
 MenuAutoShutdown=&Automatisch herunterfahren
 MenuCloseToTray=Beim Schließen in den &Infobereich
 MenuMinimizeToTray=Beim &Minimieren in den Infobereich
