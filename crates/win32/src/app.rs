@@ -3992,7 +3992,7 @@ fn restore_ended(alert: &Alert) -> bool {
 }
 
 unsafe fn update_status_bar() {
-    let Some((status, hwnd, parts, tip, changed, net_icon, first)) = with_app(|a| {
+    let Some((status, hwnd, parts, tip, changed, net_icon, first, general_stale)) = with_app(|a| {
         let s = &a.stats;
         let has = s.has_incoming_connections;
         let net_icon = (a.net_shown != Some(has)).then(|| {
@@ -4011,7 +4011,10 @@ unsafe fn update_status_bar() {
         // "Waiting for the network" while "Use only this network" finds none (D54)
         let net = rookparcel_frontend::network::with_status(s, net);
         let net = if a.restoring_torrents { format!("{} | {net}", tr!(BarRestoring)) } else { net };
-        a.net_tip = rookparcel_frontend::network::tooltip(s);
+        let net_tip = rookparcel_frontend::network::tooltip(s);
+        // the General tab's last line shows the same address (D54): repaint it when it moves
+        let general_stale = net_tip != a.net_tip && a.show_details && a.page == Page::General;
+        a.net_tip = net_tip;
         let [down, up] = status::bar_rates(s);
         let parts = [net, tr!(BarDht, count = s.dht_nodes), down, up];
         let tip = tr!(
@@ -4035,10 +4038,13 @@ unsafe fn update_status_bar() {
         }
         // the update notice, when there is one, is the first part
         let first = usize::from(a.updates.notice().is_some());
-        (a.status, a.hwnd, parts, tip, changed, net_icon, first)
+        (a.status, a.hwnd, parts, tip, changed, net_icon, first, general_stale)
     }) else {
         return;
     };
+    if general_stale {
+        invalidate_page();
+    }
     unsafe {
         if let Some(icon) = net_icon {
             send(status, SB_SETICON, first, icon as LPARAM);

@@ -30,6 +30,10 @@
 //! While the D70 settings guard holds the transfers (`rookparcel_core::fetch::held`), a due
 //! fetch waits; it starts at the first tick after the hold is lifted, and a fetch that failed
 //! because the hold came meanwhile is tried again then, not an hour later.
+//!
+//! The kept copy's `ETag` and `Last-Modified` are kept in [`INFO_FILE`] too, and the next fetch
+//! of its address sends them back (as RSS does), so a list that has not changed answers
+//! `304 Not Modified` and is not downloaded again: the copy stays, and counts as fetched now.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -41,6 +45,7 @@ use rookparcel_core::util::private_file;
 use rookparcel_core::{IpFilter, IpFilterLoad};
 
 use crate::options::GuiOptions;
+use crate::rss::{Validators, validator};
 use crate::tracker_list::is_list_url;
 use crate::{fmt, tr};
 
@@ -99,17 +104,41 @@ pub fn parse_list(body: &[u8]) -> Result<IpFilterLoad, Reject> {
     Ok(l)
 }
 
+/// Whether the kept copy at `path` is still a list ([`parse_list`]).
+fn reads_as_list(path: &Path) -> bool {
+    std::fs::read(path).is_ok_and(|b| parse_list(&b).is_ok())
+}
+
+/// What a fetch brought.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Answer {
+    /// The answer as it came, with its `ETag` and `Last-Modified` (empty when it had none).
+    Body(Vec<u8>, Validators),
+    /// `304 Not Modified`: the copy the conditional request named is still the list.
+    NotModified,
+}
+
 /// Fetches `url` (blocking: call it on a worker thread). The body comes as the server sent it:
-/// `identity` is asked for, so a `.gz` file stays one, and [`parse_list`] inflates it.
-pub fn fetch(url: &str, proxy: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
+/// `identity` is asked for, so a `.gz` file stays one, and [`parse_list`] inflates it. With
+/// `since` (the kept copy's validators) the request is conditional, and an unchanged list
+/// answers [`Answer::NotModified`].
+pub fn fetch(url: &str, since: &Validators, proxy: Option<FetchProxy>) -> Result<Answer, Reject> {
     if !is_list_url(url) {
         return Err(Reject::NotHttps);
+    }
+    let mut headers = Vec::new();
+    if !since.etag.is_empty() {
+        headers.push(("If-None-Match".to_owned(), since.etag.clone()));
+    }
+    if !since.last_modified.is_empty() {
+        headers.push(("If-Modified-Since".to_owned(), since.last_modified.clone()));
     }
     let opts = FetchOptions {
         proxy,
         max_size: MAX_BYTES,
         timeout: TIMEOUT,
         no_downgrade: true,
+        headers,
         ..FetchOptions::default()
     };
     let resp = http_get(url, &opts).map_err(|e| {
@@ -119,7 +148,12 @@ pub fn fetch(url: &str, proxy: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
             e => e.to_string(),
         })
     })?;
-    Ok(resp.body)
+    if resp.not_modified() {
+        return Ok(Answer::NotModified);
+    }
+    let header = |name| validator(resp.header(name));
+    let validators = Validators { etag: header("etag"), last_modified: header("last-modified") };
+    Ok(Answer::Body(resp.body, validators))
 }
 
 /// The address as the Logger and error texts name it: scheme, host, port and
@@ -200,6 +234,8 @@ struct Info {
     /// Unix seconds.
     at: i64,
     rules: usize,
+    /// Its answer's `ETag` and `Last-Modified`; optional (a file of an older version has none).
+    validators: Validators,
 }
 
 fn read_info(dir: &Path) -> Option<Info> {
@@ -209,6 +245,10 @@ fn read_info(dir: &Path) -> Option<Info> {
         url: value("url")?.to_owned(),
         at: value("fetched")?.parse().ok()?,
         rules: value("rules")?.parse().ok()?,
+        validators: Validators {
+            etag: validator(value("etag")),
+            last_modified: validator(value("modified")),
+        },
     };
     (is_list_url(&info.url) && info.at > 0 && dir.join(CACHE_FILE).is_file()).then_some(info)
 }
@@ -245,9 +285,15 @@ pub fn page_status(
     }
 }
 
-/// A finished fetch: the address, the parsed list (written to the cache's `.part` file when
-/// there is a cache), and whether the transfers were held when it failed.
-type Fetched = (String, Result<IpFilterLoad, Reject>, bool);
+/// What a fetch's worker read: a new list (written to the cache's `.part` file when there is a
+/// cache) with its answer's validators, or `None` for `304 Not Modified`.
+type Got = Option<(IpFilterLoad, Validators)>;
+
+/// A finished fetch: the address, what it brought, and whether the transfers were held when it
+/// failed.
+type Fetched = (String, Result<Got, Reject>, bool);
+
+type Fetcher = fn(&str, &Validators, Option<FetchProxy>) -> Result<Answer, Reject>;
 
 /// Update Now with fields not applied yet ([`IpFilterList::try_config`]).
 struct Trial {
@@ -270,6 +316,8 @@ pub struct IpFilterList {
     fetched_url: String,
     fetched_at: i64,
     rules: usize,
+    /// The kept copy's validators, sent with the next fetch of its address.
+    validators: Validators,
     error: Option<Reject>,
     next: Option<Instant>,
     /// The fetch under way, and whether it is the trial's.
@@ -277,7 +325,7 @@ pub struct IpFilterList {
     trial: Option<Trial>,
     /// A new list for the engine.
     ready: Option<IpFilter>,
-    fetcher: fn(&str, Option<FetchProxy>) -> Result<Vec<u8>, Reject>,
+    fetcher: Fetcher,
     held: fn() -> bool,
 }
 
@@ -290,6 +338,7 @@ impl IpFilterList {
             fetched_url: String::new(),
             fetched_at: 0,
             rules: 0,
+            validators: Validators::default(),
             error: None,
             next: None,
             running: None,
@@ -302,6 +351,7 @@ impl IpFilterList {
             l.fetched_url = info.url;
             l.fetched_at = info.at;
             l.rules = info.rules;
+            l.validators = info.validators;
         }
         // a trial the last run left (its dialog never applied it)
         if let Some(t) = l.trial_file() {
@@ -312,7 +362,7 @@ impl IpFilterList {
     }
 
     #[cfg(test)]
-    fn with_fetcher(mut self, f: fn(&str, Option<FetchProxy>) -> Result<Vec<u8>, Reject>) -> IpFilterList {
+    fn with_fetcher(mut self, f: Fetcher) -> IpFilterList {
         self.fetcher = f;
         self
     }
@@ -415,6 +465,8 @@ impl IpFilterList {
         self.fetched_url = url.to_owned();
         self.fetched_at = at;
         self.rules = rules;
+        // (its next fetch takes the whole list again)
+        self.validators = Validators::default();
         self.error = None;
         let saved = match (self.trial_file(), self.cache()) {
             (Some(trial), Some(cache)) => std::fs::rename(trial, cache).is_ok() && self.write_info(),
@@ -469,6 +521,11 @@ impl IpFilterList {
         }
         let is_trial = self.trial.as_ref().is_some_and(|t| t.due);
         let part = if is_trial { self.trial_file() } else { self.part() };
+        // the kept copy of this address is named, so an unchanged list answers 304; never for a
+        // trial, nor without the copy on disk (a 304 leaves the rules as they are)
+        let kept = !is_trial && self.fetched_url == url && self.cache().is_some_and(|c| c.is_file());
+        let since = if kept { self.validators.clone() } else { Validators::default() };
+        let copy = if kept { self.cache() } else { None };
         match self.trial.as_mut().filter(|t| t.due) {
             Some(t) => t.due = false,
             None => self.next = None,
@@ -476,14 +533,20 @@ impl IpFilterList {
         let (tx, rx) = mpsc::channel();
         let (proxy, fetcher, held) = (proxy(), self.fetcher, self.held);
         let spawned = std::thread::Builder::new().name("ip-filter-list".into()).spawn(move || {
-            let result = fetcher(&url, proxy).and_then(|body| {
+            let mut answer = fetcher(&url, &since, proxy.clone());
+            // a 304 names the kept copy: one that no longer reads as a list is fetched whole
+            if matches!(answer, Ok(Answer::NotModified)) && !copy.as_deref().is_some_and(reads_as_list) {
+                answer = fetcher(&url, &Validators::default(), proxy);
+            }
+            let result = answer.and_then(|answer| {
+                let Answer::Body(body, validators) = answer else { return Ok(None) };
                 let list = parse_list(&body)?;
                 // a `.part` this answer could not be written to must not stand in for it
                 // (one an earlier run left would be kept as this address's list)
                 if let Some(part) = part.filter(|p| private_file::write(p, &body).is_err()) {
                     let _ = std::fs::remove_file(part);
                 }
-                Ok(list)
+                Ok(Some((list, validators)))
             });
             let held = result.is_err() && held();
             let _ = tx.send((url, result, held));
@@ -502,7 +565,7 @@ impl IpFilterList {
 
     /// A trial's fetch is done: kept for the page's line, and for [`IpFilterList::configure`]
     /// should its fields be applied. Nothing is logged (the page shows it).
-    fn trial_done(&mut self, url: String, result: Result<IpFilterLoad, Reject>, held: bool) {
+    fn trial_done(&mut self, url: String, result: Result<Got, Reject>, held: bool) {
         let Some(t) = self.trial.as_mut().filter(|t| t.config.url == url) else {
             if let Some(f) = self.trial_file() {
                 let _ = std::fs::remove_file(f);
@@ -510,33 +573,42 @@ impl IpFilterList {
             return;
         };
         match result {
-            Ok(l) => {
+            Ok(Some((l, _))) => {
                 t.result = Some(Ok((l.filter, rookparcel_core::util::time::unix_now(), l.rules)));
             }
+            // (a trial's request is never conditional)
+            Ok(None) => t.result = Some(Err(Reject::Fetch(String::new()))),
             // the hold came meanwhile: tried again once it is lifted
             Err(_) if held => t.due = true,
             Err(e) => t.result = Some(Err(e)),
         }
     }
 
-    fn fetch_done(
-        &mut self,
-        url: String,
-        result: Result<IpFilterLoad, Reject>,
-        held: bool,
-        log: &mut Vec<String>,
-    ) {
+    fn fetch_done(&mut self, url: String, result: Result<Got, Reject>, held: bool, log: &mut Vec<String>) {
         let shown = redact(&url);
         match result {
-            Ok(l) => {
+            Ok(Some((l, validators))) => {
                 log.push(tr!(LogIpFilterRules, count = l.rules, path = shown));
                 self.ready = Some(l.filter);
                 self.fetched_url = url;
                 self.fetched_at = rookparcel_core::util::time::unix_now();
                 self.rules = l.rules;
+                self.validators = validators;
                 self.error = None;
                 self.next = Some(Instant::now() + REFRESH);
                 self.save_cache();
+            }
+            // 304: the kept copy (its rules in force) is still the list, fetched as of now
+            Ok(None) if self.fetched_url == url && self.cache().is_some_and(|c| c.is_file()) => {
+                self.fetched_at = rookparcel_core::util::time::unix_now();
+                self.error = None;
+                self.next = Some(Instant::now() + REFRESH);
+                self.write_info();
+            }
+            // the copy went meanwhile: the whole list again
+            Ok(None) => {
+                self.validators = Validators::default();
+                self.next = Some(Instant::now());
             }
             // the hold came meanwhile: tried again once it is lifted
             Err(_) if held => self.next = Some(Instant::now()),
@@ -555,10 +627,12 @@ impl IpFilterList {
     }
 
     /// The `.part` the worker wrote becomes the kept list, with its info beside it.
-    fn save_cache(&self) {
+    fn save_cache(&mut self) {
         let (Some(part), Some(cache)) = (self.part(), self.cache()) else { return };
         if std::fs::rename(&part, &cache).is_err() {
             let _ = std::fs::remove_file(&part);
+            // the validators belong to a list that is not on disk
+            self.validators = Validators::default();
             return;
         }
         self.write_info();
@@ -567,7 +641,11 @@ impl IpFilterList {
     /// [`INFO_FILE`] for the list just saved as [`CACHE_FILE`].
     fn write_info(&self) -> bool {
         let Some(dir) = &self.dir else { return false };
-        let text = format!("url={}\nfetched={}\nrules={}\n", self.fetched_url, self.fetched_at, self.rules);
+        let v = &self.validators;
+        let text = format!(
+            "url={}\nfetched={}\nrules={}\netag={}\nmodified={}\n",
+            self.fetched_url, self.fetched_at, self.rules, v.etag, v.last_modified
+        );
         private_file::write(&dir.join(INFO_FILE), text.as_bytes()).is_ok()
     }
 
@@ -582,12 +660,15 @@ impl IpFilterList {
     }
 
     /// The status line for what a Preferences page shows now, applied or not: empty while its
-    /// box is off or its address empty; an address other than the one in use has no list and no
-    /// error yet.
+    /// box is off, asking for an address while that is empty; an address other than the one in
+    /// use has no list and no error yet.
     pub fn status_for(&self, from_url: bool, url: &str) -> String {
         let url = url.trim();
-        if !from_url || url.is_empty() {
+        if !from_url {
             return String::new();
+        }
+        if url.is_empty() {
+            return tr!(IpFilterStatusNoUrl).to_owned();
         }
         let ok = |rules: usize, at: i64| tr!(IpFilterStatusOk, count = rules, time = fmt::date_time(at));
         let have = (self.fetched_at > 0 && self.fetched_url == url).then(|| ok(self.rules, self.fetched_at));
@@ -653,21 +734,24 @@ mod tests {
         IpFilterList { held: never_held, ..l }
     }
 
-    fn good(url: &str, _: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
+    fn body(b: &[u8]) -> Result<Answer, Reject> {
+        Ok(Answer::Body(b.to_vec(), Validators::default()))
+    }
+
+    fn good(url: &str, _: &Validators, _: Option<FetchProxy>) -> Result<Answer, Reject> {
         assert!(url.starts_with("https://"));
-        Ok(LIST.as_bytes().to_vec())
+        body(LIST.as_bytes())
     }
 
-    fn html(_: &str, _: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
-        Ok(b"<!DOCTYPE html>\n<html><head><title>404</title></head>\n<body>Not found 1.2.3.4</body></html>\n"
-            .to_vec())
+    fn html(_: &str, _: &Validators, _: Option<FetchProxy>) -> Result<Answer, Reject> {
+        body(b"<!DOCTYPE html>\n<html><head><title>404</title></head>\n<body>Not found 1.2.3.4</body></html>\n")
     }
 
-    fn down(_: &str, _: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
+    fn down(_: &str, _: &Validators, _: Option<FetchProxy>) -> Result<Answer, Reject> {
         Err(Reject::Fetch("timed out".into()))
     }
 
-    fn never(_: &str, _: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
+    fn never(_: &str, _: &Validators, _: Option<FetchProxy>) -> Result<Answer, Reject> {
         panic!("fetched");
     }
 
@@ -706,7 +790,8 @@ mod tests {
         assert!(blocked(&l.filter, "10.9.8.7") && blocked(&l.filter, "5.6.7.8"));
         let l = parse_list(&gzipped()).unwrap();
         assert_eq!(l.rules, 3);
-        assert!(matches!(html("", None).map(|b| parse_list(&b)), Ok(Err(Reject::NotAList))));
+        let Ok(Answer::Body(page, _)) = html("", &Validators::default(), None) else { panic!() };
+        assert_eq!(parse_list(&page).unwrap_err(), Reject::NotAList);
         assert_eq!(parse_list(b"").unwrap_err(), Reject::NotAList);
         assert_eq!(parse_list(b"# only a comment\n").unwrap_err(), Reject::NotAList);
         // a broken gzip file
@@ -791,8 +876,8 @@ mod tests {
 
     #[test]
     fn a_gzipped_list_is_kept_gzipped() {
-        fn gz(_: &str, _: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
-            Ok(gzipped())
+        fn gz(_: &str, _: &Validators, _: Option<FetchProxy>) -> Result<Answer, Reject> {
+            body(&gzipped())
         }
         let dir = temp("gzip");
         let mut l = list(IpFilterList::new(Some(dir.clone()), config(URL)).with_fetcher(gz));
@@ -831,7 +916,7 @@ mod tests {
         let l = IpFilterList::new(None, config("http://lists.example/level1.dat"));
         assert_eq!(l.error, Some(Reject::NotHttps));
         assert_eq!(l.status(), tr!(TrackersStatusFailed, error = tr!(TrackersErrHttps)));
-        assert_eq!(fetch("http://lists.example/x", None), Err(Reject::NotHttps));
+        assert_eq!(fetch("http://lists.example/x", &Validators::default(), None), Err(Reject::NotHttps));
     }
 
     /// The page's line follows its own box and address, applied or not.
@@ -842,7 +927,9 @@ mod tests {
         let ok = l.status();
         assert_eq!(l.status_for(true, &format!(" {URL} ")), ok);
         assert_eq!(l.status_for(false, URL), "");
-        assert_eq!(l.status_for(true, " "), "");
+        assert_eq!(l.status_for(false, " "), "");
+        // ticked without an address: the line asks for one
+        assert_eq!(l.status_for(true, " "), tr!(IpFilterStatusNoUrl));
         assert_eq!(l.status_for(true, "https://other.example/x"), tr!(TrackersStatusNone));
         // the page's line: Reload's result first, then the list's, then the default file
         let dir = Path::new("S");
@@ -871,7 +958,7 @@ mod tests {
             assert_eq!(redact(url), shown, "{url}");
         }
         // the Logger gets the short form, the fetch the whole address
-        fn secret(url: &str, _: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
+        fn secret(url: &str, _: &Validators, _: Option<FetchProxy>) -> Result<Answer, Reject> {
             assert!(url.ends_with("?pin=123"));
             Err(Reject::Fetch("HTTP 403 Forbidden".into()))
         }
@@ -936,8 +1023,8 @@ mod tests {
         }
     }
 
-    fn other_down(url: &str, _: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
-        if url == URL { Ok(LIST.as_bytes().to_vec()) } else { Err(Reject::Fetch("timed out".into())) }
+    fn other_down(url: &str, _: &Validators, _: Option<FetchProxy>) -> Result<Answer, Reject> {
+        if url == URL { body(LIST.as_bytes()) } else { Err(Reject::Fetch("timed out".into())) }
     }
 
     /// A new address whose fetch fails loses nothing: the copy of the old one stays (unused for
@@ -993,12 +1080,8 @@ mod tests {
     /// the rules in force and the copy as they were; OK makes the trial's list the copy.
     #[test]
     fn a_trial_changes_nothing_until_its_fields_are_applied() {
-        fn other_list(url: &str, _: Option<FetchProxy>) -> Result<Vec<u8>, Reject> {
-            Ok(if url == URL {
-                LIST.as_bytes().to_vec()
-            } else {
-                b"9.9.9.0 - 9.9.9.255 , 000 , X\n".to_vec()
-            })
+        fn other_list(url: &str, _: &Validators, _: Option<FetchProxy>) -> Result<Answer, Reject> {
+            body(if url == URL { LIST.as_bytes() } else { b"9.9.9.0 - 9.9.9.255 , 000 , X\n" })
         }
         let dir = temp("trial");
         let mut l = list(IpFilterList::new(Some(dir.clone()), config(URL)).with_fetcher(other_list));
@@ -1077,6 +1160,95 @@ mod tests {
         assert!(l.take_filter().is_none());
         l.configure(config(other));
         assert!(blocked(&l.take_filter().expect("the trial's list"), "9.9.9.9"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// What [`tagged`] was asked: the address and the validators sent.
+    static ASKED: std::sync::Mutex<Vec<(String, Validators)>> = std::sync::Mutex::new(Vec::new());
+
+    fn v1() -> Validators {
+        Validators { etag: "\"v1\"".into(), last_modified: "Thu, 03 Dec 2026 10:00:00 GMT".into() }
+    }
+
+    /// A server whose list has the ETag `"v1"`: a request naming it is answered 304.
+    fn tagged(url: &str, since: &Validators, _: Option<FetchProxy>) -> Result<Answer, Reject> {
+        ASKED.lock().unwrap().push((url.to_owned(), since.clone()));
+        if since.etag == v1().etag {
+            return Ok(Answer::NotModified);
+        }
+        Ok(Answer::Body(LIST.as_bytes().to_vec(), v1()))
+    }
+
+    fn last_asked() -> (String, Validators) {
+        ASKED.lock().unwrap().last().cloned().expect("asked")
+    }
+
+    /// The kept copy's validators go with the next fetch of its address, so an unchanged list is
+    /// not downloaded again; never for another address, a trial, or without the copy on disk.
+    #[test]
+    fn an_unchanged_list_is_not_downloaded_again() {
+        let dir = temp("conditional");
+        let mut l = list(IpFilterList::new(Some(dir.clone()), config(URL)).with_fetcher(tagged));
+        assert_eq!(run(&mut l).len(), 1);
+        assert_eq!(last_asked(), (URL.to_owned(), Validators::default()), "the first fetch takes it whole");
+        assert!(l.take_filter().is_some());
+        let info = std::fs::read_to_string(dir.join(INFO_FILE)).unwrap();
+        assert!(info.contains("etag=\"v1\"\n") && info.contains("modified=Thu, 03 Dec 2026"), "{info}");
+
+        // Update Now: asked with the copy's validators, answered 304; nothing new for the engine,
+        // nothing logged, the copy stays and counts as fetched now
+        let copy = std::fs::read(dir.join(CACHE_FILE)).unwrap();
+        l.fetched_at = 5;
+        l.refresh_now();
+        assert!(run(&mut l).is_empty());
+        assert_eq!(last_asked(), (URL.to_owned(), v1()));
+        assert!(l.take_filter().is_none() && l.error.is_none());
+        assert!(l.fetched_at > 5 && l.status().contains('3'));
+        assert!(l.next.is_some_and(|t| t > Instant::now() + Duration::from_secs(23 * 3600)));
+        assert_eq!(std::fs::read(dir.join(CACHE_FILE)).unwrap(), copy);
+        assert!(
+            std::fs::read_to_string(dir.join(INFO_FILE))
+                .unwrap()
+                .contains(&format!("fetched={}", l.fetched_at))
+        );
+
+        // the next start reads them back
+        let mut l = list(IpFilterList::new(Some(dir.clone()), config(URL)).with_fetcher(tagged));
+        l.refresh_now();
+        assert!(run(&mut l).is_empty());
+        assert_eq!(last_asked().1, v1());
+
+        // a 304 for a copy that no longer reads as a list: fetched whole at once
+        std::fs::write(dir.join(CACHE_FILE), b"<html>damaged</html>").unwrap();
+        let before = ASKED.lock().unwrap().len();
+        l.refresh_now();
+        assert_eq!(run(&mut l).len(), 1);
+        let asked: Vec<_> = ASKED.lock().unwrap()[before..].iter().map(|(_, v)| v.clone()).collect();
+        assert_eq!(asked, [v1(), Validators::default()]);
+        assert!(l.take_filter().is_some());
+        assert_eq!(std::fs::read(dir.join(CACHE_FILE)).unwrap(), copy);
+
+        // a trial and another address are fetched whole
+        let other = "https://other.example/list.dat";
+        l.try_config(config(other));
+        run(&mut l);
+        assert_eq!(last_asked(), (other.to_owned(), Validators::default()));
+        l.configure(config(URL));
+        l.configure(config(other));
+        run(&mut l);
+        assert_eq!(last_asked(), (other.to_owned(), Validators::default()));
+
+        // without the copy on disk (or without a settings folder), whole too
+        let mut l = list(IpFilterList::new(Some(dir.clone()), config(URL)).with_fetcher(tagged));
+        std::fs::remove_file(dir.join(CACHE_FILE)).unwrap();
+        l.refresh_now();
+        assert_eq!(run(&mut l).len(), 1);
+        assert_eq!(last_asked(), (URL.to_owned(), Validators::default()));
+        let mut l = list(IpFilterList::new(None, config(URL)).with_fetcher(tagged));
+        run(&mut l);
+        l.refresh_now();
+        assert_eq!(run(&mut l).len(), 1);
+        assert_eq!(last_asked(), (URL.to_owned(), Validators::default()));
         let _ = std::fs::remove_dir_all(dir);
     }
 }

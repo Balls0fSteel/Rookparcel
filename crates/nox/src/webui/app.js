@@ -4951,14 +4951,14 @@
       if (it.disabled_by) b.dataset.disabledBy = it.disabled_by;
       return b;
     }
-    if (it.status === "trackers" || it.status === "ipfilter") {
-      // the fetched tracker list's (D66) or block list's (D75) status line, refreshed after
-      // Update Now
+    if (it.status) {
+      // the fetched tracker list's (D66), block list's (D75) or country database's (D82) status
+      // line, refreshed after Update Now and as its box and address change
       const p = document.createElement("p");
       p.className = "pf-note";
       p.dataset.status = it.status;
       p.setAttribute("aria-live", "polite");
-      p.textContent = (it.status === "trackers" ? prefsModel.trackers_status : prefsModel.ipfilter_status) || "";
+      p.textContent = statusLine(it.status);
       return p;
     }
     if (it.local === "theme") {
@@ -5109,7 +5109,23 @@
       prefsRanges.set(inp.dataset.id, [Number(inp.dataset.min), Number(inp.dataset.max), Number(inp.dataset.scale)]);
     }
     updateEnabled($("prefs-page"));
+    showStatusLines();
   });
+  /// A status line follows the page's box and address, applied or not, as `status_for` does:
+  /// empty while the box is off, asking for the IP filter's address while that is empty, "not
+  /// downloaded yet" for an address not applied; else the server's line, which is that of what
+  /// is applied (empty while the box ticked here is not, until Apply). The country database's
+  /// shows while its box is on and applied.
+  function statusLine(which) {
+    const text = prefsModel[which + "_status"] || "";
+    if (which === "geoip") return prefsEdits.has("peers.resolve_country") ? "" : text;
+    if (!prefValue(which + ".from_url")) return "";
+    if (!String(prefValue(which + ".url")).trim()) return which === "ipfilter" ? T("IpFilterStatusNoUrl") : "";
+    return prefsEdits.has(which + ".url") ? T("TrackersStatusNone") : text;
+  }
+  function showStatusLines() {
+    for (const el of $("prefs-page").querySelectorAll("[data-status]")) el.textContent = statusLine(el.dataset.status);
+  }
   /// "Move completed downloads to" and the like gate the controls under them, as in µTorrent
   /// (several space-separated ids: all must be on); a `disabled_by` box greys them while it is
   /// on (the IP filter's file while the list comes from an address, D75).
@@ -5303,8 +5319,7 @@
   let trackersPoll = 0;
   function showTrackersStatus(text) {
     prefsModel.trackers_status = text;
-    const el = $("prefs-page").querySelector('[data-status="trackers"]');
-    if (el) el.textContent = text;
+    showStatusLines();
   }
   async function updateTrackers() {
     if (!(await applyPrefs(false))) return; // the error shows at its field
@@ -5336,8 +5351,7 @@
   let ipFilterPoll = 0;
   function showIpFilterStatus(text) {
     prefsModel.ipfilter_status = text;
-    const el = $("prefs-page").querySelector('[data-status="ipfilter"]');
-    if (el) el.textContent = text;
+    showStatusLines();
   }
   async function updateIpFilter() {
     if (!(await applyPrefs(false))) return; // the error shows at its field
@@ -6000,9 +6014,9 @@
     try {
       for (let i = 0; i < list.length && i < EXPORT_MAX; i++) {
         if (i) await new Promise((r) => setTimeout(r, EXPORT_GAP));
-        if (!(await exportOne(list[i]))) break;
+        if (!(await exportOne(list[i]))) return; // the session ended
       }
-      if (list.length > EXPORT_MAX) flash(T("MenuExportTorrent") + " " + EXPORT_MAX + " / " + list.length);
+      if (list.length > EXPORT_MAX) flash(T("ExportTooMany", { count: EXPORT_MAX, total: list.length }));
     } finally {
       exporting = false;
     }

@@ -1124,22 +1124,20 @@ fn pages(settings_dir: &Path, hosted: bool, run_open: bool) -> Vec<Json> {
     // D77: µTorrent 2.2.1's group, last on the page (`frontend::pref_pages`); an engine
     // setting, so hosted it goes to the host like the others
     general.push(group(Some(tr!(PrefWhenDownloading)), vec![f("append_incomplete_ext")]));
+    // D82, as `frontend::pref_pages` places it, with its database's status line under it
+    // (hosted, the host's own database)
+    let mut display = vec![f("ui.confirm_delete"), f("peers.resolve_country")];
+    if !hosted {
+        display.push(Json::obj().with("status", "geoip"));
+    }
+    display.extend([f("webui.theme"), local("theme", tr!(PrefThemeBrowser), H::PrefThemeBrowser)]);
     let mut pages = vec![
         page("general", tr!(PageGeneral), general),
         page(
             "ui",
             tr!(PageUi),
             vec![
-                group(
-                    Some(tr!(PrefDisplay)),
-                    vec![
-                        f("ui.confirm_delete"),
-                        // D82, as `frontend::pref_pages` places it
-                        f("peers.resolve_country"),
-                        f("webui.theme"),
-                        local("theme", tr!(PrefThemeBrowser), H::PrefThemeBrowser),
-                    ],
-                ),
+                group(Some(tr!(PrefDisplay)), display),
                 group(
                     Some(tr!(PrefWhenAdding)),
                     vec![
@@ -1433,13 +1431,16 @@ fn pages(settings_dir: &Path, hosted: bool, run_open: bool) -> Vec<Json> {
 /// with optional `kb`, `min`, `max`, `enabled_by` (space-separated ids, greyed while any is
 /// off), `disabled_by` (greyed while any is on), `secret`; `{"row": [items]}`;
 /// `{"stub": label}`; `{"note": text}`; `{"button": label, "action": name}`;
-/// `{"status": "trackers"}` and `{"status": "ipfilter"}`, the lines that show
-/// `trackers_status` and `ipfilter_status`), `fields` (id to
+/// `{"status": "trackers"}`, `{"status": "ipfilter"}` and `{"status": "geoip"}`, the lines that
+/// show `trackers_status`, `ipfilter_status` and `geoip_status`), `fields` (id to
 /// `label`, `type`, `value`, `default`, `min` / `max` for ints, `options` for enums,
 /// `readonly`, `help`: the current language's help text, `wiki`: its wiki page once there is
 /// one), `advanced` (every engine setting's id, the table's order), `trackers_status` (the
-/// fetched tracker list's status line, D66; `GET /pa/prefs/trackers` gives it alone) and
-/// `ipfilter_status` (the IP filter's list from an address, D75; `GET /pa/prefs/ipfilter`).
+/// fetched tracker list's status line, D66; `GET /pa/prefs/trackers` gives it alone),
+/// `ipfilter_status` (the IP filter's list from an address, D75; `GET /pa/prefs/ipfilter`) and
+/// `geoip_status` (the peer countries' database, D82), each for what is applied: the page shows
+/// a line while its own box and address are the applied ones, and says itself what a box or
+/// address not applied yet means.
 ///
 /// `run`: whether the asking session may change the Run Program lines (D67, [`RunGate`]). When
 /// not, the four fields are `readonly` in this answer, the two command lines are left empty
@@ -1513,12 +1514,19 @@ pub(crate) fn model(shared: &Shared, st: &State, run: RunGate) -> Json {
         .with("advanced", Json::Arr(advanced))
         .with("trackers_status", trackers_status(shared))
         .with("ipfilter_status", ipfilter_status(shared))
+        .with("geoip_status", geoip_status(shared))
 }
 
 /// The status line of the IP filter's list from an address (D75, `IpFilterList::status`):
 /// empty while that is switched off, and hosted (the host's own list).
 pub(crate) fn ipfilter_status(shared: &Shared) -> String {
     shared.ip_list().map_or(String::new(), |l| l.status())
+}
+
+/// The status line of the peer countries' database (D82, `GeoIp::status`): empty while that is
+/// off, and hosted (the host's own).
+pub(crate) fn geoip_status(shared: &Shared) -> String {
+    shared.geoip().map_or(String::new(), |g| g.status())
 }
 
 /// `POST /pa/prefs/ipfilter/update`, the page's Update Now (D75): fetches the block list again
@@ -1591,6 +1599,12 @@ const TRACKER_FIELDS: [&str; 4] = [
 /// `POST /pa/prefs/ipfilter/update` 409.
 pub(crate) const HOSTED_NO_IPFILTER_URL: &str =
     "the IP filter's list address is set in the desktop client that hosts the Web UI";
+
+/// The typed tracker list (D66) in its tidy form: its trackers by tier, without comments,
+/// repeats or blank lines beyond one between tiers.
+fn tidy_trackers(list: &str) -> String {
+    tracker_list::to_text(&tracker_list::parse(list).tiers)
+}
 
 /// The IP filter's list from an address (D75): its switch and the address.
 const IPFILTER_URL_FIELDS: [&str; 2] = [pref_pages::IPFILTER_FROM_URL, pref_pages::IPFILTER_URL];
@@ -2102,9 +2116,11 @@ fn commit_read(
         return Err(("alt_enabled".to_owned(), HOSTED_NO_ALT.to_owned()).into());
     }
     // the typed tracker list in its own form (as the preferences file gives it back), so the
-    // same list sent again is no change
-    w.prefs.trackers_list = tracker_list::to_text(&tracker_list::parse(&w.prefs.trackers_list).tiers);
-    let old = Working::from_state(st);
+    // same list sent again is no change; the stored one too, which `webui.json` may hold in
+    // another form (edited by hand)
+    w.prefs.trackers_list = tidy_trackers(&w.prefs.trackers_list);
+    let mut old = Working::from_state(st);
+    old.prefs.trackers_list = tidy_trackers(&old.prefs.trackers_list);
     if st.hosted {
         // the host's own lists (D66, D75): never changed from a browser
         let changed = |ids: &[&'static str]| {
@@ -3037,11 +3053,31 @@ mod tests {
         read_back(&mut st);
         assert!(st.prefs.trackers_append);
         assert_eq!(st.prefs.trackers_list, format!("{A}\n\n{B}"));
+
+        // a list edited by hand in webui.json (a repeat, extra blanks) reads back as it is, and
+        // is no change either: an unrelated commit asks for no password, and stores it tidy
+        let untidy = format!("{A}  {A} - - {B}");
+        st.options.set("trackers.list", &untidy);
+        read_back(&mut st);
+        assert_eq!(st.prefs.trackers_list, format!("{A}\n{A}\n\n{B}"), "as it is");
+        drop(st);
+        let other = parse(&Json::obj().with("ui.confirm_delete", false)).unwrap();
+        commit_as(&shared, &other).unwrap();
+        let st = shared.lock();
+        assert_eq!(st.prefs.trackers_list, format!("{A}\n\n{B}"));
+        assert_eq!(st.options.get("trackers.list"), Some(format!("{A} - {B}").as_str()));
         drop(st);
         assert_eq!(update_trackers(&shared), Ok(String::new()), "nothing to fetch: no status");
 
         // hosted: refused whatever the password, and the host's values stay in its options
         shared.lock().hosted = true;
+        // (a list in another form is no change here either)
+        let mut st = shared.lock();
+        st.options.set("trackers.list", &untidy);
+        read_back(&mut st);
+        drop(st);
+        let other = parse(&Json::obj().with("ui.confirm_delete", true)).unwrap();
+        commit_as(&shared, &other).unwrap();
         let off =
             parse(&Json::obj().with("trackers.append", false).with("webui.current_password", "x")).unwrap();
         let refused = commit_as(&shared, &off).unwrap_err();
@@ -3053,6 +3089,32 @@ mod tests {
         st.prefs.apply_to(&mut g);
         assert!(!g.trackers_append && g.trackers_list.is_empty(), "a host's list is never overwritten");
         assert_eq!(g.trackers_url, "https://host.example/list");
+    }
+
+    /// The peer countries' database (D82) has a status line under its box, but not hosted (the
+    /// host's own database).
+    #[test]
+    fn the_country_database_has_a_status_line() {
+        let _table = crate::webui::GEOIP_TABLE.lock().unwrap_or_else(|e| e.into_inner());
+        let ui = |hosted: bool| {
+            let pages = pages(Path::new("S"), hosted, true);
+            pages.iter().find(|p| p.get("id").and_then(Json::as_str) == Some("ui")).unwrap().to_json()
+        };
+        assert!(ui(false).contains(r#""f":"peers.resolve_country"},{"status":"geoip"}"#), "{}", ui(false));
+        assert!(!ui(true).contains(r#""status":"geoip""#));
+
+        let dir = std::env::temp_dir().join(format!("nox-prefs-geoip-{}", std::process::id()));
+        let session = rookparcel_core::Session::start_mock(Settings::default(), Default::default());
+        let shared = State::shared_for_tests(session.handle(), dir);
+        let status = || model(&shared, &shared.lock(), RunGate::Open).get("geoip_status").cloned();
+        assert_eq!(status(), Some(Json::from("")), "off");
+        // the test state's database is the demo's three ranges
+        shared.geoip().unwrap().configure(true);
+        let on = tr!(GeoipStatusOk, count = 3, month = "1970-01");
+        assert_eq!(status(), Some(Json::from(on.as_str())));
+        assert_eq!(geoip_status(&shared), on);
+        shared.geoip().unwrap().configure(false);
+        assert_eq!(geoip_status(&shared), "");
     }
 
     /// Preferences > Advanced > Run Program (D67). Whoever changes these lines runs programs

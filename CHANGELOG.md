@@ -4,6 +4,25 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-04_121401_1796382841: 1.2.117, Web UI and list fixes: conditional IP filter fetch, status lines, GeoIP
+
+- **IP filter list:** fetched with `If-None-Match` / `If-Modified-Since` (the kept copy's
+  validators in its info file, never for a trial). A 304 keeps the copy and counts as fetched;
+  a copy that no longer reads as a list is fetched whole (`an_unchanged_list_is_not_downloaded_again`).
+- **Status lines:** the IP filter line asks for an address while its box is ticked and the
+  address is blank (`IpFilterStatusNoUrl`, every GUI). The Web UI's tracker and IP filter lines
+  and the Mac's tracker line follow the page's box and address, as Win32's and GTK's do.
+- **GeoIP:** the kept copy's load at start is logged (`LogGeoipKept`); `GeoIp::status()` gives
+  the list in use or the last error, shown in the Web UI under Resolve Countries (the desktop
+  GUIs do not show it yet).
+- **Web UI:** exporting more than 50 torrents says how many went (`ExportTooMany`). nox: a
+  hand-edited `trackers.list` not in its tidy form no longer counts as a change at every commit.
+- **Win32:** the General tab's "Your address as trackers see it" line repaints when the address
+  changes.
+- Merged from a helper's worktree and reviewed. 4 new strings, machine-made in 34 tables.
+  Frontend 490 tests, nox (webui 71), Win32 202, clippy `-D warnings` (the Mac crate
+  cross-linted by the helper). No browser or Mac run.
+
 ## 2026-12-04_120254_1796382174: 1.2.116, the update box waits for the window; the network part's own tooltip
 
 - **Update box held (Win32, GTK):** an automatic check that finds a new version while the

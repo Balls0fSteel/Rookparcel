@@ -1,6 +1,6 @@
 # Detailed backlog
 
-Last updated: 2026-12-04_120254_1796382174 (Europe/Budapest).
+Last updated: 2026-12-04_121401_1796382841 (Europe/Budapest).
 
 Start with [PLAN.md](../PLAN.md) for priorities and release gates. Load only the
 topic needed here. These are open checks, known limitations and conditional
@@ -1177,7 +1177,7 @@ Implemented 2026-10-27_112013_1793096413 (D35); see the changelog. Open:
   of scope in D54, its own slice.
 - Win32: the status bar's network part has its own tooltip since 1.2.116 (the native part
   showed one only when its text was cut off; unit-tested, not hovered live); the General tab's "Your address as
-  trackers see it" line repaints only with the tab. A stored `adapter:` rule whose adapter is
+  trackers see it" line repaints when the address changes since 1.2.117. A stored `adapter:` rule whose adapter is
   absent shows its GUID in the drop-down; remembering the friendly name would read better.
 - DNS lookups (the system resolver) and keep ping low's probes are not bound: not torrent traffic.
 
@@ -1259,8 +1259,12 @@ Implemented 2026-10-27_112013_1793096413 (D35); see the changelog. Open:
     the box has the focus, may be shown and never stored.
   - Hosted Web UI: the host's tracker list is readable by every session (the page is not shown,
     the fields are in `/pa/prefs`, `add_trackers` in the shim).
-  - nox: a `trackers.list` in `webui.json` that is not in its tidy form (edited by hand) makes
-    every preferences commit count as a tracker change (asks for the password; hosted: refused).
+  - nox: fixed in 1.2.117: a `trackers.list` in `webui.json` not in its tidy form (edited by
+    hand) no longer counts as a tracker change at every commit (the tidied forms are compared).
+    Still: such a list with a line that is no tracker, its box ticked, is refused by `validate`.
+  - Web UI and Mac (1.2.117): the status line follows the page's box and address
+    (`status_for`), as Win32's and GTK's; the Mac's fields send on Return or focus change, so
+    its line follows then. Neither seen live (no runtime test of the JS).
 - **Statistics (1.2.39), hand checks still open:** right-to-left in each client; a long
   translation in each client; the Web UI dialog in the nine themes and right-to-left; an
   upgrade of a real profile (the totals start from the torrents' sums).
@@ -1345,7 +1349,7 @@ Found and left:
 - **GTK:** the torrent menu is now taller than a 620 px window and scrolls.
 - **GTK:** the Export save dialog opens in GTK's default folder.
 - **Web UI:** the export saves through `fetch` and a hidden download link, and Copy Magnet Link writes through a `ClipboardItem` promise. Neither was seen in Safari, Firefox or on a phone.
-- **Web UI:** more than 50 torrents exported at once stop at 50, with only a count in the status bar (no proper string).
+- **Web UI:** more than 50 torrents exported at once stop at 50; since 1.2.117 a message says how many went and asks to export the rest again (`ExportTooMany`; not seen live).
 - **qBittorrent API:** the shim's `magnet_uri` field still has no trackers (the status carries no tracker list).
 - **Not tried:** a real video previewed while it downloads with both switches on.
 - **Text:** the 15 new strings are machine-translated in 34 tables.
@@ -1359,7 +1363,8 @@ Found and left:
 - **Excluded names, nox command line:** `rookparcel-nox add` and `run <file|magnet>` bypass the list, as they bypass every Web UI preference.
 - **IP filter address, live fetch:** run only in GTK on the Xubuntu VM against a local HTTPS server (a plain list, a gzipped one, an HTML page refused, the kept copy in force at restart). Not run in Win32 (no local HTTPS fixture) or on the Mac.
 - **IP filter address, not tried:** a fetch through a real proxy, and a GUI run under the D70 hold.
-- **IP filter address, status line:** empty while the box is ticked and the address is blank; it could say that an address is needed.
+- **IP filter address, status line:** since 1.2.117 it asks for an address while the box is ticked and the address is blank (`IpFilterStatusNoUrl`, every GUI through `status_for`; the Web UI's line follows the page too).
+- **IP filter address, conditional GET (1.2.117):** the kept copy's `ETag` and `Last-Modified` are kept in its info file and sent with the next fetch of that address (never a trial's); a 304 keeps the copy and counts as fetched, a copy that no longer reads as a list is fetched whole. Unit-tested against a stand-in fetcher; not tried against a real server. Known gap: a kept copy the engine failed to load at start but that still parses stays out of force after a 304 until a restart or Reload.
 - **macOS:** the Trackers page's Update Now now greys while its "from URL" box is unticked, a side effect of buttons greying with their row's field. Harmless, but it differs from the other interfaces.
 - **Windows, remote window:** the address's status line is empty, and Update Now does nothing, as the Trackers page's (the fetch belongs to the server; OK sends the address).
 - **Windows, Update Now:** with fields not applied yet it is a trial since 1.2.63: the line shows its result, and neither the rules in force nor the kept copy change until OK or Apply (Cancel leaves both). A new address keeps the old address's copy until the new one's list is saved. The shared help texts of both Update Now buttons still say "Applies the page", true of GTK and the Web UI only.
@@ -1463,9 +1468,11 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   `geoip.bin` 5.1 MB) and a restart reusing it. **Open:** Win32 at 150/200 % and light theme, the
   Preferences label's fit in long languages (`capture.ps1 -Audit`); a real Retina Mac; the Mac
   menu's toggle and VoiceOver's country name by hand; Preferences open while the menu toggles
-  (GTK's OK stores the dialog's older value, as for other menu toggles); a status line under the
-  box (`GeoIp` has no `status()` yet); a log
-  line when the kept copy is loaded at start; memory while on (the table is ~5 MB).
+  (GTK's OK stores the dialog's older value, as for other menu toggles); memory while on (the
+  table is ~5 MB). Since 1.2.117 the kept copy's load at start is logged (`LogGeoipKept`) and
+  `GeoIp::status()` / `Core::geoip_status()` exist; the Web UI shows the line under Resolve
+  Countries (not hosted; a snapshot of the page's opening, not polled). **Open:** that line in
+  Win32, GTK and the Mac (needs a `pref_pages::Item` status row or a place per toolkit).
 
 - **GeoIP mirror (D89, 2026-12-02_065958_1796191198):** the first run filled the `geoip`
   pre-release (two months, 1.2.81 still "Latest"), and a release nox with db-ip.com refused by a
