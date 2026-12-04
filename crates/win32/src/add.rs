@@ -1537,10 +1537,13 @@ mod tests {
             );
             let grown = (now.0 + 50, now.1 + 30);
             SetWindowPos(dlg, null_mut(), 0, 0, grown.0, grown.1, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+            // (on a small screen, as CI's, Windows may keep it from growing past the screen)
+            GetWindowRect(dlg, &mut w);
+            let (gx, gy) = (w.right - w.left - now.0, w.bottom - w.top - now.1);
             let r = rect_in(dlg, lv);
             assert_eq!(
                 (r.left, r.top, r.right - r.left, r.bottom - r.top),
-                (moved.0, moved.1, moved.2 + dx + 50, moved.3 + dy + 30)
+                (moved.0, moved.1, moved.2 + dx + gx, moved.3 + dy + gy)
             );
             // back at 100 %: the smallest size is the one at open again, to the pixel
             dpi_scaled(96, &mut suggested);
