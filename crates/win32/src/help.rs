@@ -209,6 +209,125 @@ pub unsafe fn place_part_tip(tip: HWND, ctl: HWND, part: Option<(RECT, &str)>) {
     }
 }
 
+/// Puts a tooltip about to show (`TTN_SHOW`) under the pointer's drawn shape at `dpi`, the
+/// DPI of the window under the pointer. comctl32 places it by the cursor's size at the
+/// process's start, so after a live change to 150 % it opened 18 px below the pointer where
+/// the arrow reaches 26, and a pointer on the bottom of a small button ran onto the tip.
+pub unsafe fn place_below_pointer(tip: HWND, dpi: u32) {
+    use windows_sys::Win32::Foundation::POINT;
+    use windows_sys::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetCursorPos, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos,
+    };
+    unsafe {
+        let mut pt = POINT { x: 0, y: 0 };
+        let mut r: RECT = zeroed();
+        if GetCursorPos(&mut pt) == 0 || GetWindowRect(tip, &mut r) == 0 {
+            return;
+        }
+        let (w, h) = (r.right - r.left, r.bottom - r.top);
+        let (mut x, mut y) = (pt.x, pt.y + pointer_depth(dpi));
+        // on the screen: above the pointer at the bottom edge, in from the right one
+        let mut mi: MONITORINFO = zeroed();
+        mi.cbSize = size_of::<MONITORINFO>() as u32;
+        if GetMonitorInfoW(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mut mi) != 0 {
+            let work = mi.rcWork;
+            if y + h > work.bottom {
+                y = pt.y - h;
+            }
+            x = x.min(work.right - w).max(work.left);
+            y = y.max(work.top);
+        }
+        SetWindowPos(tip, null_mut(), x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+}
+
+/// How far below its hot spot the pointer's drawn shape reaches at `dpi` (pixels): the lowest
+/// opaque row of the cursor's image, scaled to the cursor size at `dpi` (Windows draws a
+/// cursor at the monitor's scale from an image of another size).
+unsafe fn pointer_depth(dpi: u32) -> i32 {
+    use windows_sys::Win32::Graphics::Gdi::{
+        BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, DeleteObject, GetDC, GetDIBits,
+        GetObjectW, HBITMAP, ReleaseDC,
+    };
+    use windows_sys::Win32::UI::HiDpi::GetSystemMetricsForDpi;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        CURSORINFO, GetCursorInfo, GetIconInfo, ICONINFO, SM_CYCURSOR,
+    };
+    let size = unsafe { GetSystemMetricsForDpi(SM_CYCURSOR, dpi) };
+    // the arrow's own shape: 19 of its 32 rows
+    let fallback = (size * 19 + 16) / 32;
+    unsafe {
+        let mut ci: CURSORINFO = zeroed();
+        ci.cbSize = size_of::<CURSORINFO>() as u32;
+        let mut ii: ICONINFO = zeroed();
+        if GetCursorInfo(&mut ci) == 0 || ci.hCursor.is_null() || GetIconInfo(ci.hCursor, &mut ii) == 0 {
+            return fallback;
+        }
+        // 32-bit rows, top down
+        let pixels = |bmp: HBITMAP| -> Option<(i32, i32, Vec<u32>)> {
+            let mut bm: BITMAP = zeroed();
+            if bmp.is_null() || GetObjectW(bmp, size_of::<BITMAP>() as i32, &mut bm as *mut _ as *mut _) == 0
+            {
+                return None;
+            }
+            let (w, h) = (bm.bmWidth, bm.bmHeight);
+            let mut bi: BITMAPINFO = zeroed();
+            bi.bmiHeader = BITMAPINFOHEADER {
+                biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: w,
+                biHeight: -h,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB,
+                ..zeroed()
+            };
+            let mut buf = vec![0u32; (w * h).max(0) as usize];
+            let dc = GetDC(null_mut());
+            let rows = GetDIBits(dc, bmp, 0, h as u32, buf.as_mut_ptr() as *mut _, &mut bi, DIB_RGB_COLORS);
+            ReleaseDC(null_mut(), dc);
+            (rows == h).then_some((w, h, buf))
+        };
+        let mask = pixels(ii.hbmMask);
+        let color = pixels(ii.hbmColor);
+        DeleteObject(ii.hbmMask);
+        if !ii.hbmColor.is_null() {
+            DeleteObject(ii.hbmColor);
+        }
+        // the lowest row with a pixel drawn: by alpha in a colour image that has it, else where
+        // the AND mask keeps nothing of the screen (or, for a monochrome one, the XOR half
+        // inverts it)
+        let lowest = match (&color, &mask) {
+            (Some((w, h, c)), _) if c.iter().any(|p| p >> 24 != 0) => (0..*h)
+                .rev()
+                .find(|y| c[(y * w) as usize..((y + 1) * w) as usize].iter().any(|p| p >> 24 != 0))
+                .map(|y| (y, *h)),
+            (Some((w, h, _)), Some((_, _, m))) => (0..*h)
+                .rev()
+                .find(|y| m[(y * w) as usize..((y + 1) * w) as usize].iter().any(|p| p & 0xff_ffff == 0))
+                .map(|y| (y, *h)),
+            (None, Some((w, h2, m))) => {
+                let h = h2 / 2;
+                (0..h)
+                    .rev()
+                    .find(|y| {
+                        let and = &m[(y * w) as usize..((y + 1) * w) as usize];
+                        let xor = &m[((y + h) * w) as usize..((y + h + 1) * w) as usize];
+                        and.iter().zip(xor).any(|(a, x)| a & 0xff_ffff == 0 || x & 0xff_ffff != 0)
+                    })
+                    .map(|y| (y, h))
+            }
+            _ => None,
+        };
+        match lowest {
+            Some((row, h)) if h > 0 => ((row + 1 - ii.yHotspot as i32).max(1) * size + h / 2) / h,
+            _ => fallback,
+        }
+    }
+}
+
 unsafe fn tooltip(dlg: HWND) -> HWND {
     unsafe {
         let tip = CreateWindowExW(
@@ -317,6 +436,15 @@ unsafe fn show_simple(status: HWND, text: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A tip under the pointer clears its drawn shape at the scale it is drawn at now: deeper at
+    /// 150 % than at 100 % (comctl32 kept the start's depth after a live change).
+    #[test]
+    fn the_pointer_s_depth_follows_the_scale() {
+        let (at100, at150) = unsafe { (pointer_depth(96), pointer_depth(144)) };
+        assert!((8..=32).contains(&at100), "{at100} px at 100 %");
+        assert!(at150 > at100 && at150 <= 48, "{at150} px at 150 %, {at100} at 100 %");
+    }
 
     #[test]
     fn menu_texts_find_their_help() {

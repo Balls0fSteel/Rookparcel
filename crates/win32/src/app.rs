@@ -8909,6 +8909,18 @@ unsafe extern "system" fn tree_proc(
                 let (x, y) = point_from_lparam(lparam);
                 place_tree_tip(hwnd, POINT { x, y });
             }
+            // the buttons' tip under the pointer as it is drawn now (`help::place_below_pointer`)
+            WM_NOTIFY => {
+                let nm = &*(lparam as *const NMHDR);
+                let (tip, _) = TREE_TIP.with(|t| t.get());
+                if nm.code == windows_sys::Win32::UI::Controls::TTN_SHOW
+                    && nm.hwndFrom == tip
+                    && !tip.is_null()
+                {
+                    crate::help::place_below_pointer(tip, GetDpiForWindow(hwnd).max(96));
+                    return 1;
+                }
+            }
             // the buttons move with the rows: the next move places the tooltip again
             WM_MOUSEWHEEL | WM_VSCROLL | WM_HSCROLL | WM_SIZE => {
                 place_tree_tip(hwnd, POINT { x: -1, y: -1 });

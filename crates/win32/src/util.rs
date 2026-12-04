@@ -62,6 +62,15 @@ pub unsafe fn copy_to(dst: *mut u16, cap: i32, s: &str) {
     unsafe { *dst.add(n) = 0 };
 }
 
+/// A window's class name ("Edit", "Button", ...).
+pub fn class_name(h: HWND) -> String {
+    let mut class = [0u16; 64];
+    let n = unsafe {
+        windows_sys::Win32::UI::WindowsAndMessaging::GetClassNameW(h, class.as_mut_ptr(), class.len() as i32)
+    };
+    String::from_utf16_lossy(&class[..n.max(0) as usize])
+}
+
 pub fn scale(v: i32, dpi: u32) -> i32 {
     (v as i64 * dpi as i64 / 96) as i32
 }
