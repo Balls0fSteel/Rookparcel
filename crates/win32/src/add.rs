@@ -158,6 +158,12 @@ struct State {
     rects: Vec<(HWND, RECT, u8)>,
     /// The window's smallest size: the template's.
     min: (i32, i32),
+    /// The smallest size at open and its DPI: `min` at another DPI is scaled from it (not from the
+    /// last one, which would drift a pixel a change).
+    min_at_open: ((i32, i32), u32),
+    /// Windows rescales the dialog (a monitor of another scale): `layout` waits, and the rects
+    /// are taken again once it is done (`rescaled`).
+    rescaling: bool,
     /// The window's size when it closed (96-DPI pixels).
     window: (i32, i32),
     /// The size it opened with (pixels) where the remembered size was cut to the screen: closed
@@ -183,6 +189,8 @@ impl State {
             base: (0, 0),
             rects: Vec::new(),
             min: (0, 0),
+            min_at_open: ((0, 0), 96),
+            rescaling: false,
             window: (0, 0),
             cut: None,
             again: false,
@@ -312,7 +320,23 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         if let Some(r) = crate::theme::dialog_message(dlg, msg, wp, lp) {
             return r;
         }
-        // moved onto a monitor of another scale: kept on its screen
+        // moved onto a monitor of another scale: Windows sizes the window and moves and sizes the
+        // controls from where `layout` put them, before `WM_DPICHANGED` (which comes after its
+        // `WM_SIZE`); the smallest size scales with them, before that `WM_SIZE` asks for it
+        if msg == windows_sys::Win32::UI::WindowsAndMessaging::WM_GETDPISCALEDSIZE {
+            let st = GetWindowLongPtrW(dlg, DWLP_USER) as *mut State;
+            if !st.is_null() {
+                rescaling(&mut *st, loword(wp) as u32);
+            }
+        }
+        if msg == crate::dialogs::WM_APP_RESCALED {
+            let st = GetWindowLongPtrW(dlg, DWLP_USER) as *mut State;
+            if !st.is_null() {
+                rescaled(dlg, &mut *st);
+                return 1;
+            }
+        }
+        // kept on its screen
         if let Some(r) = crate::dialogs::rescale_message(dlg, msg) {
             return r;
         }
@@ -480,21 +504,13 @@ unsafe fn resizable(dlg: HWND, st: &mut State) {
         SetWindowLongPtrW(dlg, GWL_STYLE, style | (WS_THICKFRAME | WS_MAXIMIZEBOX) as isize);
         let keep = SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE;
         SetWindowPos(dlg, null_mut(), 0, 0, 0, 0, keep | SWP_FRAMECHANGED);
-        let mut c: RECT = zeroed();
-        GetClientRect(dlg, &mut c);
-        st.base = (c.right, c.bottom);
-        st.rects = ANCHORS
-            .iter()
-            .map(|&(id, a)| {
-                let h = item(dlg, id);
-                (h, rect_in(dlg, h), a)
-            })
-            .collect();
+        take_rects(dlg, st);
         let mut w: RECT = zeroed();
         GetWindowRect(dlg, &mut w);
         st.min = (w.right - w.left, w.bottom - w.top);
-        let Some((rw, rh)) = st.setup.window else { return };
         let dpi = GetDpiForWindow(dlg).max(96);
+        st.min_at_open = (st.min, dpi);
+        let Some((rw, rh)) = st.setup.window else { return };
         let (mut cx, mut cy) = (scale(rw, dpi).max(st.min.0), scale(rh, dpi).max(st.min.1));
         let mut mi: MONITORINFO = zeroed();
         mi.cbSize = size_of::<MONITORINFO>() as u32;
@@ -517,11 +533,52 @@ unsafe fn resizable(dlg: HWND, st: &mut State) {
     }
 }
 
+/// The anchored controls' rects (`ANCHORS`) where they are now, at the client size they belong
+/// to.
+unsafe fn take_rects(dlg: HWND, st: &mut State) {
+    unsafe {
+        let mut c: RECT = zeroed();
+        GetClientRect(dlg, &mut c);
+        st.base = (c.right, c.bottom);
+        st.rects = ANCHORS
+            .iter()
+            .map(|&(id, a)| {
+                let h = item(dlg, id);
+                (h, rect_in(dlg, h), a)
+            })
+            .collect();
+    }
+}
+
+/// Windows is about to rescale the dialog to `dpi` (`WM_GETDPISCALEDSIZE`): the smallest size
+/// follows, and `layout` waits until it is done.
+fn rescaling(st: &mut State, dpi: u32) {
+    let ((w, h), at) = st.min_at_open;
+    let by = |n: i32| (n as i64 * dpi.max(96) as i64 / at.max(1) as i64) as i32;
+    if (w, h) != (0, 0) {
+        st.min = (by(w), by(h));
+    }
+    st.rescaling = !st.rects.is_empty();
+}
+
+/// After Windows rescaled the dialog: the texts fitted again, the controls' rects taken where
+/// it put them (the old ones belong to the old scale), and the dialog kept on its screen.
+unsafe fn rescaled(dlg: HWND, st: &mut State) {
+    unsafe {
+        crate::fit::fit_texts(dlg, |_| Some(0));
+        if std::mem::take(&mut st.rescaling) {
+            take_rects(dlg, st);
+        }
+        crate::dialogs::keep_rescaled_on_screen(dlg);
+        layout(dlg, st);
+    }
+}
+
 /// Moves and grows the anchored controls with the window (`ANCHORS`), from their rects at the
 /// template's size.
 unsafe fn layout(dlg: HWND, st: &State) {
     unsafe {
-        if st.rects.is_empty() {
+        if st.rects.is_empty() || st.rescaling {
             return;
         }
         let mut c: RECT = zeroed();
@@ -1403,6 +1460,64 @@ mod tests {
             GetClientRect(lv, &mut c);
             let widths: Vec<i32> = (0..3).map(|i| send(lv, LVM_GETCOLUMNWIDTH, i, 0) as i32).collect();
             assert_eq!(widths.iter().sum::<i32>(), c.right, "{widths:?}");
+        }
+    }
+
+    /// A monitor of another scale: Windows sizes the window and moves the controls between
+    /// `WM_GETDPISCALEDSIZE` and `WM_DPICHANGED`; the layout keeps out of it, then takes the
+    /// controls from where they were put (laying them out from the old scale's rects jumbled the
+    /// dialog's top on the owner's PC). The smallest size scales from the one at open, both ways.
+    #[test]
+    fn a_rescale_leaves_the_controls_where_windows_puts_them() {
+        let f = Fixture::new(&FILES, setup());
+        let dlg = f.dlg;
+        unsafe {
+            let st = &*f.st as *const State;
+            let min = (*st).min;
+            // (the default handling may write the size it suggests)
+            let mut suggested = windows_sys::Win32::Foundation::SIZE { cx: 0, cy: 0 };
+            let dpi_scaled = |dpi: usize, s: &mut windows_sys::Win32::Foundation::SIZE| {
+                SendMessageW(
+                    dlg,
+                    windows_sys::Win32::UI::WindowsAndMessaging::WM_GETDPISCALEDSIZE,
+                    dpi,
+                    s as *mut _ as LPARAM,
+                )
+            };
+            dpi_scaled(144, &mut suggested);
+            assert_eq!((*st).min, (min.0 * 3 / 2, min.1 * 3 / 2), "the smallest size at 150 %");
+            assert!((*st).rescaling);
+            // Windows' part: the window larger, a control moved (as it scales them)
+            let lv = item(dlg, ID_FILES);
+            let list = rect_in(dlg, lv);
+            let moved =
+                (list.left + 7, list.top + 11, list.right - list.left + 13, list.bottom - list.top + 5);
+            SetWindowPos(lv, null_mut(), moved.0, moved.1, moved.2, moved.3, SWP_NOZORDER | SWP_NOACTIVATE);
+            let mut w: RECT = zeroed();
+            GetWindowRect(dlg, &mut w);
+            let size = (w.right - w.left + 60, w.bottom - w.top + 40);
+            SetWindowPos(dlg, null_mut(), 0, 0, size.0, size.1, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+            let r = rect_in(dlg, lv);
+            assert_eq!(
+                (r.left, r.top, r.right - r.left),
+                (moved.0, moved.1, moved.2),
+                "left alone while rescaling"
+            );
+            SendMessageW(dlg, crate::dialogs::WM_APP_RESCALED, 0, 0);
+            assert!(!(*st).rescaling);
+            // laid out from where Windows put it (from the size it has: the smallest at 150 % may
+            // be larger than the one asked for)
+            GetWindowRect(dlg, &mut w);
+            let grown = (w.right - w.left + 50, w.bottom - w.top + 30);
+            SetWindowPos(dlg, null_mut(), 0, 0, grown.0, grown.1, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+            let r = rect_in(dlg, lv);
+            assert_eq!(
+                (r.left, r.top, r.right - r.left, r.bottom - r.top),
+                (moved.0, moved.1, moved.2 + 50, moved.3 + 30)
+            );
+            // back at 100 %: the smallest size is the one at open again, to the pixel
+            dpi_scaled(96, &mut suggested);
+            assert_eq!((*st).min, min);
         }
     }
 

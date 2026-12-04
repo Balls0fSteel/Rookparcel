@@ -880,6 +880,13 @@ fn shrink_to_work_area(window: HWND) {
     }
 }
 
+/// A rescaled dialog on its screen: a resizable one no larger than the work area, its buttons on
+/// it ([`rescale_message`]'s end, for a dialog that handles [`WM_APP_RESCALED`] itself).
+pub fn keep_rescaled_on_screen(dlg: HWND) {
+    shrink_to_work_area(dlg);
+    keep_in_work_area(dlg);
+}
+
 /// Posted to a dialog after Windows rescaled it ([`rescale_message`]).
 pub const WM_APP_RESCALED: u32 = windows_sys::Win32::UI::WindowsAndMessaging::WM_APP + 30;
 
@@ -956,8 +963,7 @@ pub unsafe fn rescale_message(dlg: HWND, msg: u32) -> Option<isize> {
             }
             WM_APP_RESCALED => {
                 crate::fit::fit_texts(dlg, |_| Some(0));
-                shrink_to_work_area(dlg);
-                keep_in_work_area(dlg);
+                keep_rescaled_on_screen(dlg);
                 return Some(1);
             }
             WM_NCDESTROY => {
