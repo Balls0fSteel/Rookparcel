@@ -407,6 +407,7 @@ impl Core {
         let Start { session, remote, prefs, options: opts, dirs, wake, clock, updates, demo } = s;
         let handle = session.handle();
         let awaiting = AwaitingMetadata::load(&prefs);
+        let excluded = Pending::load(&prefs);
         let update_seen = prefs.get("update.seen").and_then(Version::parse);
         let tab = prefs.get("ui.tab").and_then(Tab::from_key).unwrap_or(Tab::General);
         let rss = RssDownloader::load(&dirs.settings.join(crate::rss::store::FILE_NAME));
@@ -459,7 +460,7 @@ impl Core {
             torrent_folders: opts.gui.torrent_folders.clone(),
             torrent_files: TorrentFiles::new(),
             exports: Exports::new(),
-            excluded: Pending::new(),
+            excluded,
             autoload: Watcher::new(),
             schedule: opts.gui.schedule.clone(),
             scheduler: Scheduler::new(),

@@ -10,8 +10,8 @@
 //! 5% a second while the queue stays under half the allowance and the rate uses it, and never
 //! falls below 10 kB/s or 5% of the highest rate seen on this network.
 //!
-//! uTP peers measure the queue too, per direction (`UtpManager::shared_delays`): with at least
-//! three busy ones, a direction's queue is the lower of the pings' and theirs, so a queue only
+//! uTP peers measure the queue too, per direction (`UtpManager::shared_delays`): with busy ones
+//! on at least three hosts, a direction's queue is the lower of the pings' and theirs, so a queue only
 //! the other direction has does not cut this one. Without pings (none answer, or the system
 //! gives none, as FreeBSD), the uTP peers' delays are the only signal.
 
@@ -46,7 +46,8 @@ const MIN_CAP: u32 = 10_000;
 const LOG_INTERVAL: Duration = Duration::from_secs(60);
 /// uTP peers count for a direction while they measured its delay this recently.
 const UTP_FRESH: Duration = Duration::from_secs(2);
-/// uTP peers needed for their delays to say something about the line.
+/// Hosts (an IPv4 address, an IPv6 /64) of uTP peers needed for their delays to say something
+/// about the line; one host's sockets count once.
 const UTP_PEERS: usize = 3;
 
 /// A direction's queue in milliseconds from the pings' (both directions) and the uTP peers'
@@ -409,8 +410,8 @@ impl Engine {
         }
     }
 
-    /// Per channel, the queue the busy uTP peers share, in milliseconds (`None` with fewer
-    /// than [`UTP_PEERS`] of them).
+    /// Per channel, the queue the busy uTP peers share, in milliseconds (`None` while they are
+    /// on fewer than [`UTP_PEERS`] hosts).
     fn utp_queues(&self, now: Instant) -> [Option<f64>; 2] {
         let since = now.checked_sub(UTP_FRESH).unwrap_or(now);
         // the manager's order is upload, download: the channels'

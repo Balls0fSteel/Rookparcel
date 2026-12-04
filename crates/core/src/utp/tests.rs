@@ -294,6 +294,33 @@ fn queue_delays_are_measured_where_data_flows() {
     assert_eq!(sim.a.shared_delays(sim.now + TICK).map(|d| d.1), [0, 0]);
 }
 
+/// Keep ping low needs delays from three hosts: one host's sockets count once, an IPv6 /64 is
+/// one host, and the lowest delay is still every socket's.
+#[test]
+fn shared_delays_count_hosts_not_sockets() {
+    let now = Instant::now();
+    let old = now - Duration::from_secs(10);
+    let fresh = |up: i32, down: i32| [(up, Some(now)), (down, Some(now))];
+    let one_host: Vec<_> =
+        (0..5).map(|i| (addr(&format!("10.0.0.9:{}", 6881 + i)), fresh(90_000, 90_000))).collect();
+    assert_eq!(super::shared_delays_of(one_host.iter().cloned(), now), [(90_000, 1), (90_000, 1)]);
+    // the same host as an IPv4-mapped IPv6 address, another /64 address of one host, and
+    // sockets that measured only one direction or long ago
+    let mixed = vec![
+        (addr("10.0.0.9:7000"), fresh(50_000, 70_000)),
+        (addr("[::ffff:10.0.0.9]:7001"), fresh(80_000, 80_000)),
+        (addr("[2001:db8:0:1::1]:6881"), fresh(-5, 60_000)),
+        (addr("[2001:db8:0:1::2]:6881"), fresh(1_000, 1_000)),
+        (addr("[2001:db8:0:2::1]:6881"), [(30_000, Some(now)), (0, None)]),
+        (addr("10.0.0.10:6881"), [(0, Some(old)), (0, Some(old))]),
+    ];
+    assert_eq!(
+        super::shared_delays_of(mixed.into_iter(), now - Duration::from_secs(2)),
+        [(0, 3), (1_000, 2)]
+    );
+    assert_eq!(super::shared_delays_of(std::iter::empty(), now), [(u32::MAX, 0); 2]);
+}
+
 #[test]
 fn transfers_both_ways_at_once() {
     let mut sim = Sim::new();

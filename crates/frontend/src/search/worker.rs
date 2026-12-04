@@ -6,7 +6,10 @@
 //!
 //! Each search has an id: [`Search::start`] and [`Search::stop`] change it, and an answer for
 //! an older id is dropped, so a slow source of a search the user replaced or stopped never
-//! shows. (A request under way is not interrupted; it ends within its 30 s timeout.)
+//! shows. The fetches of every search in the process share [`MAX_FETCHES`] threads; a source
+//! waiting for one is dropped unfetched once its search was replaced, stopped or dropped, so a
+//! client that starts and deletes searches in a loop cannot pile up threads. (A request under
+//! way is not interrupted; it ends within its 30 s timeout.)
 //!
 //! Network rules (SEC-26 and the owner's proxy rule, 2026-10-30): the query goes to the
 //! source's URL wherever it is (`Reach::User`: it is the user's); the engine's proxy is used
@@ -14,9 +17,10 @@
 //! network still answers with a proxy set. A result's link is followed with `Reach::User`
 //! only when it is on the source's own host, else public addresses only ([`download_reach`]).
 
-use std::collections::HashMap;
-use std::sync::Arc;
+use std::collections::{HashMap, VecDeque};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex, Weak};
 
 use rookparcel_core::fetch::{FetchOptions, FetchProxy, Reach, http_get, is_local_destination};
 
@@ -201,6 +205,87 @@ struct Answer {
     result: Result<Vec<SearchResult>, SearchError>,
 }
 
+/// The most source fetches that run at once, over every search of the process (the native
+/// search and the shim's jobs).
+pub const MAX_FETCHES: usize = 32;
+
+/// A source's fetch, waiting for a thread.
+struct Fetch {
+    /// Its search's current id; gone once the search is dropped.
+    current: Weak<AtomicU64>,
+    search: u64,
+    run: Box<dyn FnOnce() + Send>,
+}
+
+impl Fetch {
+    /// Whether its search still wants it: not replaced, stopped or dropped.
+    fn wanted(&self) -> bool {
+        self.current.upgrade().is_some_and(|c| c.load(Ordering::SeqCst) == self.search)
+    }
+}
+
+/// The threads fetches run on: at most `cap`, each taking the queued fetches until none is left.
+struct Pool {
+    cap: usize,
+    state: Mutex<PoolState>,
+}
+
+struct PoolState {
+    running: usize,
+    queue: VecDeque<Fetch>,
+}
+
+static FETCHES: Pool = Pool::new(MAX_FETCHES);
+
+impl Pool {
+    const fn new(cap: usize) -> Pool {
+        Pool { cap, state: Mutex::new(PoolState { running: 0, queue: VecDeque::new() }) }
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, PoolState> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Queues `f` (dropping the queued fetches nobody wants any more) and starts a thread
+    /// when fewer than `cap` run.
+    fn submit(&'static self, f: Fetch) {
+        let mut st = self.lock();
+        st.queue.retain(Fetch::wanted);
+        st.queue.push_back(f);
+        if st.running >= self.cap {
+            return;
+        }
+        st.running += 1;
+        drop(st);
+        let spawned = std::thread::Builder::new().name("search fetch".into()).spawn(move || self.work());
+        if spawned.is_err() {
+            // no thread now: the next submit tries again
+            self.lock().running -= 1;
+        }
+    }
+
+    fn work(&'static self) {
+        loop {
+            let next = {
+                let mut st = self.lock();
+                loop {
+                    match st.queue.pop_front() {
+                        Some(f) if f.wanted() => break Some(f),
+                        Some(_) => continue,
+                        None => {
+                            st.running -= 1;
+                            break None;
+                        }
+                    }
+                }
+            };
+            let Some(f) = next else { return };
+            // a panicking fetcher must not take the thread's slot with it
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f.run));
+        }
+    }
+}
+
 /// One search at a time over the enabled sources; see the module documentation.
 pub struct Search {
     tx: Sender<Answer>,
@@ -208,6 +293,9 @@ pub struct Search {
     notify: Arc<dyn Fn() + Send + Sync>,
     fetcher: Arc<dyn Fetcher>,
     id: u64,
+    /// `id` for the queued fetches: one of an older id is not started.
+    current: Arc<AtomicU64>,
+    pool: &'static Pool,
     query: Query,
     sources: Vec<SearchSource>,
     results: Vec<SearchResult>,
@@ -227,16 +315,29 @@ impl Search {
             notify: Arc::new(notify),
             fetcher,
             id: 0,
+            current: Arc::new(AtomicU64::new(0)),
+            pool: &FETCHES,
             query: Query::default(),
             sources: Vec::new(),
             results: Vec::new(),
         }
     }
 
+    /// The search on threads of `pool` (a test's own, smaller one).
+    #[cfg(test)]
+    fn with_pool(self, pool: &'static Pool) -> Search {
+        Search { pool, ..self }
+    }
+
+    fn set_id(&mut self, id: u64) {
+        self.id = id;
+        self.current.store(id, Ordering::SeqCst);
+    }
+
     /// Starts searching the enabled `sources` for `query`, dropping the previous search and its
     /// results; returns the new search's id. With no enabled source nothing starts.
     pub fn start(&mut self, sources: &[Source], query: Query, proxy: Option<&FetchProxy>) -> u64 {
-        self.id += 1;
+        self.set_id(self.id + 1);
         self.results.clear();
         self.sources = sources
             .iter()
@@ -248,7 +349,7 @@ impl Search {
             let (tx, notify, fetcher, proxy) =
                 (self.tx.clone(), self.notify.clone(), self.fetcher.clone(), proxy.cloned());
             let (source, query, search) = (s.source.clone(), self.query.clone(), self.id);
-            std::thread::spawn(move || {
+            let run = move || {
                 let result = fetcher.search(&source, &query, proxy.as_ref());
                 let result = result.map_err(|e| match e {
                     SearchError::Fetch(m) => SearchError::Fetch(source.redact(&m)),
@@ -260,14 +361,16 @@ impl Search {
                 if tx.send(Answer { search, source: i, result }).is_ok() {
                     notify();
                 }
-            });
+            };
+            let current = Arc::downgrade(&self.current);
+            self.pool.submit(Fetch { current, search, run: Box::new(run) });
         }
         self.id
     }
 
     /// Stops the search: answers still to come are dropped, the results so far stay.
     pub fn stop(&mut self) {
-        self.id += 1;
+        self.set_id(self.id + 1);
         for s in &mut self.sources {
             if s.status == SourceStatus::Searching {
                 s.status = SourceStatus::Stopped;
@@ -575,6 +678,9 @@ mod tests {
     struct Fake {
         answers: Mutex<Vec<(String, Duration, Answered)>>,
         queries: Mutex<Vec<String>>,
+        /// Fetches running now, and the most that ever ran at once.
+        running: AtomicUsize,
+        most: AtomicUsize,
     }
 
     impl Fetcher for Fake {
@@ -584,6 +690,16 @@ mod tests {
             query: &Query,
             _: Option<&FetchProxy>,
         ) -> Result<Vec<SearchResult>, SearchError> {
+            let now = self.running.fetch_add(1, Ordering::SeqCst) + 1;
+            self.most.fetch_max(now, Ordering::SeqCst);
+            let r = self.answer(source, query);
+            self.running.fetch_sub(1, Ordering::SeqCst);
+            r
+        }
+    }
+
+    impl Fake {
+        fn answer(&self, source: &Source, query: &Query) -> Result<Vec<SearchResult>, SearchError> {
             self.queries.lock().unwrap().push(format!("{}|{}", source.url, query.text));
             let found = self.answers.lock().unwrap().iter().find(|(u, ..)| *u == source.url).cloned();
             match found {
@@ -595,6 +711,16 @@ mod tests {
                     Err(SearchError::Fetch(format!("HTTP 401 for {}?apikey={}", source.url, source.api_key)))
                 }
             }
+        }
+    }
+
+    /// Waits until `fake` was asked `query` (`url|text`): a fetch replaced before it started
+    /// is never made.
+    fn fetching(fake: &Fake, query: &str) {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !fake.queries.lock().unwrap().iter().any(|q| q == query) {
+            assert!(Instant::now() < deadline, "{query} never fetched");
+            std::thread::sleep(Duration::from_millis(2));
         }
     }
 
@@ -684,6 +810,8 @@ mod tests {
             Query { text: "old".into(), ..Query::default() },
             None,
         );
+        // (a fetch replaced before it started is never made)
+        fetching(&fake, "http://slow/api|old");
         let id = s.start(
             &[source("http://fast/api", "", true)],
             Query { text: "new".into(), ..Query::default() },
@@ -699,6 +827,7 @@ mod tests {
         // stopped: the slow answer never shows, the status says stopped
         s.start(&[source("http://slow/api", "", true)], Query::default(), None);
         assert!(s.results().is_empty());
+        fetching(&fake, "http://slow/api|");
         s.stop();
         assert!(!s.is_running());
         assert_eq!(s.sources()[0].status, SourceStatus::Stopped);
@@ -709,5 +838,55 @@ mod tests {
         s.start(&[source("http://fast/api", "", false)], Query::default(), None);
         assert!(!s.is_running() && s.sources().is_empty());
         assert_eq!(fake.queries.lock().unwrap().len(), 3);
+    }
+
+    /// Fetches share a bounded set of threads, and a source still waiting for one is never
+    /// fetched once its search was replaced, stopped or dropped: a client starting and
+    /// deleting searches in a loop cannot pile up threads.
+    #[test]
+    fn waiting_fetches_of_a_search_nobody_wants_never_run() {
+        let pool: &'static Pool = Box::leak(Box::new(Pool::new(1)));
+        let fake = Arc::new(Fake::default());
+        {
+            let mut a = fake.answers.lock().unwrap();
+            a.push((
+                "http://slow/api".into(),
+                Duration::from_millis(200),
+                Ok(vec![res("Slow", "", 1, None)]),
+            ));
+            for u in ["http://b/api", "http://c/api"] {
+                a.push((u.into(), Duration::ZERO, Ok(vec![res(u, "", 1, None)])));
+            }
+        }
+        let query = |t: &str| Query { text: t.into(), ..Query::default() };
+        let (slow, b, c) = (
+            source("http://slow/api", "", true),
+            source("http://b/api", "", true),
+            source("http://c/api", "", true),
+        );
+        let mut s = Search::with_fetcher(fake.clone(), || {}).with_pool(pool);
+        // one thread: the slow source runs, b waits behind it and is replaced before its turn
+        s.start(&[slow.clone(), b.clone()], query("one"), None);
+        fetching(&fake, "http://slow/api|one");
+        s.start(&[c], query("two"), None);
+        wait(&mut s, |s| !s.is_running());
+        let names: Vec<&str> = s.results().iter().map(|r| r.name.as_str()).collect();
+        assert_eq!(names, ["http://c/api"]);
+        // stopped, and dropped, while b waits
+        s.start(&[slow.clone(), b.clone()], query("three"), None);
+        s.stop();
+        let mut t = Search::with_fetcher(fake.clone(), || {}).with_pool(pool);
+        t.start(&[slow, b], query("four"), None);
+        drop(t);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while pool.lock().running > 0 {
+            assert!(Instant::now() < deadline, "the pool's thread never ended");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let queries = fake.queries.lock().unwrap().clone();
+        assert!(queries.iter().all(|q| !q.starts_with("http://b/")), "{queries:?}");
+        assert_eq!(queries[..2], ["http://slow/api|one", "http://c/api|two"]);
+        assert_eq!(fake.most.load(Ordering::SeqCst), 1);
+        assert!(pool.lock().queue.is_empty());
     }
 }

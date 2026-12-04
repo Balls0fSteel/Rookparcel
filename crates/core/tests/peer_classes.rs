@@ -678,14 +678,21 @@ fn keep_ping_low_finds_the_router() {
 #[ignore = "pings the network"]
 fn keep_ping_low_reads_busy_utp_peers() {
     // three uTP seeds sending to the leech: their delays (about zero on loopback) become the
-    // second signal; `--ignored --nocapture` shows the Logger lines
+    // second signal; `--ignored --nocapture` shows the Logger lines. The signal needs three
+    // hosts, so each seed has its own loopback address (not on macOS without aliases).
+    if std::net::UdpSocket::bind("127.0.0.4:0").is_err() {
+        eprintln!("skipped: 127.0.0.2 to 127.0.0.4 cannot be bound here");
+        return;
+    }
     let f = fixture("utp-signal");
-    let seeds: Vec<_> = (0..3)
-        .map(|_| {
-            seeder(&f, |s| {
+    let seeds: Vec<_> = (2..5u8)
+        .map(|host| {
+            let (s, dir, port) = seeder(&f, |s| {
                 utp_only(s);
                 s.upload_rate_limit = 200_000;
-            })
+                s.listen_interfaces = format!("127.0.0.{host}:0");
+            });
+            (s, dir, SocketAddr::from(([127, 0, 0, host], port)))
         })
         .collect();
     let dir = temp_dir("leech");
@@ -696,8 +703,8 @@ fn keep_ping_low_reads_busy_utp_peers() {
     let mut w = Watch::new(leech.handle());
     let id = add(&mut w, &f, &dir);
     wait_state(&mut w, id, TorrentState::Downloading, 10);
-    for (_, _, port) in &seeds {
-        leech.handle().torrent(id).connect_peer(loopback(*port));
+    for (_, _, at) in &seeds {
+        leech.handle().torrent(id).connect_peer(*at);
     }
     wait(&mut w, 20, "the uTP signal", |a| match a {
         Alert::Log { id: None, message } if message.starts_with("Keep ping low: ") => {
