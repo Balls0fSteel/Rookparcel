@@ -1,6 +1,6 @@
 # Detailed backlog
 
-Last updated: 2026-12-04_125714_1796385434 (Europe/Budapest).
+Last updated: 2026-12-04_140006_1796389206 (Europe/Budapest).
 
 Start with [PLAN.md](../PLAN.md) for priorities and release gates. Load only the
 topic needed here. These are open checks, known limitations and conditional
@@ -1600,17 +1600,15 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   layout); unit-tested with posted messages.
 - **Tried (1.2.121, owner's PC, one display set to 150 % for the run):** moves and framed drags
   between 100 % and 150 %: the main window and Preferences rescale cleanly both ways; Properties
-  ran off the screen and was fixed (CHANGELOG 2026-12-04_125714).
+  ran off the screen and was fixed (CHANGELOG 2026-12-04_125714), then reopens at the fitting
+  size both ways (1.2.122); Statistics fits at 150 % (415x725).
 - **Open:**
-  - Properties, Add Torrent and Create Torrent do not reopen on a live change (1.2.121): their
-    texts are fitted again and they are shrunk to and kept on the screen. Properties is taller
-    than a 1080-line screen at 150 %, so its title bar goes above the top (Alt+Space moves it);
-    reopening it at the new scale, as Preferences does, would fit it. Add Torrent was not tried
-    live (the demo needs a `.torrent` to open it), nor Statistics or Search Results;
+  - Add Torrent and Create Torrent do not reopen on a live change (1.2.121): their texts are
+    fitted again and they are shrunk to and kept on the screen (Create Torrent fits at 150 %,
+    772x1050). Properties reopens at the size that fits (1.2.122). Add Torrent was not tried
+    live (the demo needs a `.torrent` to open it), nor Search Results (needs an indexer);
   - only the category tree's tooltip is placed by the pointer's depth; other comctl32 tips keep
     the offset cached at start;
-  - `the_pointer_s_depth_follows_the_scale` reads the live cursor, so it depends on the
-    machine's pointer scheme;
   - the setup guide was checked at 150 % on its first page only; the carry-over after the VM
     run (read-only edits skipped, the typed Advanced value) is unit-tested only.
 

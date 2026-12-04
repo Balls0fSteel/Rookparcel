@@ -248,22 +248,29 @@ pub unsafe fn place_below_pointer(tip: HWND, dpi: u32) {
 /// opaque row of the cursor's image, scaled to the cursor size at `dpi` (Windows draws a
 /// cursor at the monitor's scale from an image of another size).
 unsafe fn pointer_depth(dpi: u32) -> i32 {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{CURSORINFO, GetCursorInfo};
+    unsafe {
+        let mut ci: CURSORINFO = zeroed();
+        ci.cbSize = size_of::<CURSORINFO>() as u32;
+        let cursor = if GetCursorInfo(&mut ci) == 0 { null_mut() } else { ci.hCursor };
+        cursor_depth(cursor, dpi)
+    }
+}
+
+/// [`pointer_depth`] of `cursor` (the arrow's shape where there is none).
+unsafe fn cursor_depth(cursor: windows_sys::Win32::UI::WindowsAndMessaging::HCURSOR, dpi: u32) -> i32 {
     use windows_sys::Win32::Graphics::Gdi::{
         BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, DeleteObject, GetDC, GetDIBits,
         GetObjectW, HBITMAP, ReleaseDC,
     };
     use windows_sys::Win32::UI::HiDpi::GetSystemMetricsForDpi;
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        CURSORINFO, GetCursorInfo, GetIconInfo, ICONINFO, SM_CYCURSOR,
-    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetIconInfo, ICONINFO, SM_CYCURSOR};
     let size = unsafe { GetSystemMetricsForDpi(SM_CYCURSOR, dpi) };
     // the arrow's own shape: 19 of its 32 rows
     let fallback = (size * 19 + 16) / 32;
     unsafe {
-        let mut ci: CURSORINFO = zeroed();
-        ci.cbSize = size_of::<CURSORINFO>() as u32;
         let mut ii: ICONINFO = zeroed();
-        if GetCursorInfo(&mut ci) == 0 || ci.hCursor.is_null() || GetIconInfo(ci.hCursor, &mut ii) == 0 {
+        if cursor.is_null() || GetIconInfo(cursor, &mut ii) == 0 {
             return fallback;
         }
         // 32-bit rows, top down
@@ -441,10 +448,14 @@ mod tests {
     use super::*;
 
     /// A tip under the pointer clears its drawn shape at the scale it is drawn at now: deeper at
-    /// 150 % than at 100 % (comctl32 kept the start's depth after a live change).
+    /// 150 % than at 100 % (comctl32 kept the start's depth after a live change). Measured on the
+    /// arrow, not the live pointer (a text cursor under the user's mouse is shallower).
     #[test]
     fn the_pointer_s_depth_follows_the_scale() {
-        let (at100, at150) = unsafe { (pointer_depth(96), pointer_depth(144)) };
+        use windows_sys::Win32::UI::WindowsAndMessaging::{IDC_ARROW, LoadCursorW};
+        let arrow = unsafe { LoadCursorW(null_mut(), IDC_ARROW) };
+        assert!(!arrow.is_null());
+        let (at100, at150) = unsafe { (cursor_depth(arrow, 96), cursor_depth(arrow, 144)) };
         assert!((8..=32).contains(&at100), "{at100} px at 100 %");
         assert!(at150 > at100 && at150 <= 48, "{at150} px at 150 %, {at100} at 100 %");
     }

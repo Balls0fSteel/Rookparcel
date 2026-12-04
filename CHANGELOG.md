@@ -4,6 +4,19 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-04_140006_1796389206: 1.2.122, Properties reopens at the size that fits a rescaled screen
+
+- **Properties (Win32):** moved onto a monitor where another font size fits (`fit_points` of the
+  screen it is on), it closes and opens again there at that size with the fields as edited, as
+  Preferences does on its owner's monitor; not while a message box of its is open. Seen on the
+  owner's PC: dragged to the 150 % display it reopens at 697x980, title bar on the screen (was
+  772x1156 cut off, then 1080 tall with the title bar above the top); dragged back, 541x699 as
+  at open; a plain move does the same. Statistics fits at 150 % (415x725). `REOPEN`,
+  `centre_of` and `centre_at` are shared in `dialogs`.
+- **Test:** `the_pointer_s_depth_follows_the_scale` measures the arrow, not the live pointer; it
+  failed with a text cursor under the user's mouse (5 px).
+- Win32 204 tests, clippy `-D warnings`.
+
 ## 2026-12-04_125714_1796385434: 1.2.121, multi-monitor run on the owner's PC; dialogs kept on a rescaled screen
 
 - **Run (owner's PC, two 1920x1080 displays, one set to 150 % for the test and set back):** a
