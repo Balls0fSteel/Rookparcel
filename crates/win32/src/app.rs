@@ -1919,7 +1919,7 @@ unsafe fn apply_dpi(hwnd: HWND, dpi: u32) {
         send(trackers, LVM_SETIMAGELIST, LVSIL_SMALL as usize, states.0);
         let (tree, tabs) = with_app(|a| (a.tree, a.tabs)).unwrap_or_default();
         icons::menu_icons(GetMenu(hwnd), dpi, &command_icon);
-        send(tree, TVM_SETIMAGELIST, TVSIL_NORMAL as usize, nav_images);
+        controls::set_tree_images(tree, nav_images);
         send(tabs, TCM_SETIMAGELIST, 0, nav_images);
         rebuild_columns();
         update_status_bar();

@@ -177,7 +177,7 @@ the detail tabs, the Preferences pages and the menus. File-type icons stay the O
 
 Still to check: GTK on Linux (sidebar and Preferences row spacing, Alt+mnemonics on the tabs,
 the dark palette, an error jumping to a Preferences page selecting its row); Win32 at
-125–200 % (the Preferences list is made once at the dialog's DPI), RTL (mirrored menus may
+125–200 % (since 1.2.111 the Preferences page tree follows a live DPI change), RTL (mirrored menus may
 mirror the bitmaps) and the tray menu on screen; the Web UI (`nox`) was not audited.
 
 Toolbar redesign (2026-12-02, 1.2.99, D90): the owner found the bold toolbar icons hard to
@@ -1522,7 +1522,7 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   at 60 % of the width, so a label over about 215 px ends in "..." there (pseudo-locale's
   address label does; English fits).
 
-## Discoverability (2026-12-03, 1.2.103-1.2.110)
+## Discoverability (2026-12-03, 1.2.103-1.2.111)
 
 - **Built:** View ▾ at the left of a strip over the Files and Peers tabs: Tree View and Show Piece
   Bars, or Resolve Countries, the same items as the tabs' right-click menus. Win32 in 1.2.103
@@ -1558,8 +1558,19 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   (`help::theme_control_tips` from `theme_controls`); made with the mode of their time, they
   stayed light over a dark window. Checked on the Windows 11 VM: dark at 100 %, light and dark
   at 150 % (hit area = the drawn 24 px icon), live switches both ways.
-- **Open:** the Web UI's header title is only read from the page (a browser draws `title`
-  itself); a live DPI change with the app running was not tried for these tooltips.
+- **Built (1.2.111):** a live DPI change with the app running (Windows 11 VM, 100 → 150 → 100 %,
+  light and dark): the tooltips rescale (20 → 30 px tall), the tree buttons and their hit areas
+  follow (16 ↔ 24 px), old places give no tip. Fixed on the way: the category tree kept its
+  150 % indent back at 100 % (a tree view widens its indent for bigger images, never narrows
+  it), now `controls::set_tree_images`; and the Preferences page tree, made once at the dialog's
+  DPI, now follows `WM_DPICHANGED` (icons 16 ↔ 24 px, indent 19 ↔ 27).
+- **Open:**
+  - the Web UI's header title is only read from the page (a browser draws `title` itself);
+  - after a live 100 → 150 % change, comctl32 still opens tooltips 18 px below the pointer
+    (26 px when started at 150 %), so the pointer on a tag button's bottom quarter can run onto
+    the tip, which then hides;
+  - Preferences, open during a live change to 150 %, grows to 1100x1153 by Windows' own
+    dialog scaling and runs past the bottom of a 1080 px screen.
 
 ## uTP and seeding (D85, D86, issue #8; 2026-12-01, 1.2.90-1.2.91)
 

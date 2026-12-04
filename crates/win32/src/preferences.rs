@@ -39,8 +39,8 @@ use windows_sys::Win32::UI::Controls::{
     LVS_NOSORTHEADER, LVS_REPORT, LVS_SHOWSELALWAYS, LVS_SINGLESEL, NM_CLICK, NM_CUSTOMDRAW, NM_RETURN,
     NMHDR, NMLISTVIEW, NMLVCUSTOMDRAW, NMTREEVIEWW, TVE_EXPAND, TVGN_CARET, TVI_LAST, TVI_ROOT, TVIF_IMAGE,
     TVIF_PARAM, TVIF_SELECTEDIMAGE, TVIF_TEXT, TVINSERTSTRUCTW, TVM_EXPAND, TVM_INSERTITEMW, TVM_SELECTITEM,
-    TVM_SETIMAGELIST, TVN_SELCHANGEDW, TVS_DISABLEDRAGDROP, TVS_HASBUTTONS, TVS_HASLINES, TVS_LINESATROOT,
-    TVS_NOHSCROLL, TVS_SHOWSELALWAYS, TVSIL_NORMAL,
+    TVN_SELCHANGEDW, TVS_DISABLEDRAGDROP, TVS_HASBUTTONS, TVS_HASLINES, TVS_LINESATROOT, TVS_NOHSCROLL,
+    TVS_SHOWSELALWAYS,
 };
 use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, GetFocus, SetFocus};
@@ -1587,6 +1587,12 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         }
         let st = &mut *st;
         match msg {
+            // a DPI change with the dialog open (Windows rescales its controls and fonts): the
+            // page tree's symbols and indent follow; its result is the default handling's
+            windows_sys::Win32::UI::WindowsAndMessaging::WM_DPICHANGED => {
+                tree_images(dlg, st);
+                0
+            }
             WM_TIMER if wp == HELP_TIMER => {
                 update_help_pane(dlg, st);
                 1
@@ -1652,7 +1658,7 @@ unsafe fn tree_images(dlg: HWND, st: &mut State<'_>) {
         st.icons_drawn = icon_pack::generation();
         let images = crate::icons::ui_images(scale(16, GetDpiForWindow(dlg)) as usize);
         let tree = item(dlg, ID_TREE);
-        send(tree, TVM_SETIMAGELIST, TVSIL_NORMAL as usize, images);
+        crate::controls::set_tree_images(tree, images);
         let old = std::mem::replace(&mut st.images, images);
         if old != 0 {
             ImageList_Destroy(old);
