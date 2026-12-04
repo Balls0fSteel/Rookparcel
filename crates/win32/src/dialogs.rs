@@ -716,10 +716,133 @@ pub struct Template {
     count_at: usize,
 }
 
+/// A fixed dialog's frame styles (`Template::new`), for [`dialog_size`].
+const FRAME: u32 = WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME as u32;
+
+/// The smallest point size [`fit_points`] shrinks a dialog to. A check box's row is 10 dialog
+/// units; at 7 pt Segoe UI that row is still taller than the box (13 px at 100 %) at every
+/// scale, at 6 pt it is not at 150 % (18 px for a 20 px box).
+const MIN_POINTS: u16 = 7;
+
+/// The window size (pixels) a fixed dialog of `cx` × `cy` dialog units gets with the message
+/// font at `points` and `dpi`: the dialog manager's base units are the font's cell height and
+/// its average letter width.
+pub fn dialog_size(cx: i16, cy: i16, points: u16, dpi: u32) -> (i32, i32) {
+    use windows_sys::Win32::Graphics::Gdi::{
+        CreateCompatibleDC, CreateFontIndirectW, DeleteDC, DeleteObject, GetTextExtentPoint32W,
+        GetTextMetricsW, LOGFONTW, SelectObject, TEXTMETRICW,
+    };
+    use windows_sys::Win32::UI::HiDpi::AdjustWindowRectExForDpi;
+    use windows_sys::Win32::UI::WindowsAndMessaging::WS_EX_DLGMODALFRAME;
+    let (face, _) = message_font();
+    unsafe {
+        let mut lf: LOGFONTW = zeroed();
+        lf.lfHeight = -((points as i32 * dpi as i32 + 36) / 72);
+        lf.lfWeight = 400;
+        lf.lfCharSet = 1; // DEFAULT_CHARSET
+        for (d, s) in lf.lfFaceName.iter_mut().zip(face.encode_utf16().take(31)) {
+            *d = s;
+        }
+        let dc = CreateCompatibleDC(null_mut());
+        let font = CreateFontIndirectW(&lf);
+        let old = SelectObject(dc, font);
+        let mut tm: TEXTMETRICW = zeroed();
+        GetTextMetricsW(dc, &mut tm);
+        let letters: Vec<u16> = ('A'..='Z').chain('a'..='z').map(|c| c as u16).collect();
+        let mut size = zeroed();
+        GetTextExtentPoint32W(dc, letters.as_ptr(), letters.len() as i32, &mut size);
+        SelectObject(dc, old);
+        DeleteObject(font);
+        DeleteDC(dc);
+        let (bx, by) = ((size.cx / 26 + 1) / 2, tm.tmHeight);
+        let mut rc = windows_sys::Win32::Foundation::RECT {
+            left: 0,
+            top: 0,
+            right: (cx as i32 * bx + 2) / 4,
+            bottom: (cy as i32 * by + 4) / 8,
+        };
+        AdjustWindowRectExForDpi(&mut rc, FRAME, 0, WS_EX_DLGMODALFRAME, dpi);
+        (rc.right - rc.left, rc.bottom - rc.top)
+    }
+}
+
+/// The work area of the monitor `owner` is on (the primary one without an owner) and its DPI.
+pub fn work_area(owner: HWND) -> (windows_sys::Win32::Foundation::RECT, u32) {
+    use windows_sys::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromWindow,
+    };
+    use windows_sys::Win32::UI::HiDpi::{GetDpiForSystem, GetDpiForWindow};
+    unsafe {
+        let mut mi: MONITORINFO = zeroed();
+        mi.cbSize = size_of::<MONITORINFO>() as u32;
+        GetMonitorInfoW(MonitorFromWindow(owner, MONITOR_DEFAULTTOPRIMARY), &mut mi);
+        let dpi = if owner.is_null() { 0 } else { GetDpiForWindow(owner) };
+        (mi.rcWork, if dpi == 0 { GetDpiForSystem() } else { dpi })
+    }
+}
+
+/// Whether a `size` window fits inside `work`.
+fn fits((w, h): (i32, i32), work: &windows_sys::Win32::Foundation::RECT) -> bool {
+    w <= work.right - work.left && h <= work.bottom - work.top
+}
+
+/// The point size a dialog of `cx` × `cy` dialog units opened by `owner` takes so that it fits
+/// the screen: `None` (the system's size) where that fits, else the largest smaller size that
+/// does, down to [`MIN_POINTS`] (a tall dialog at 150 % on a 1080-line screen).
+pub fn fit_points(owner: HWND, cx: i16, cy: i16) -> Option<u16> {
+    let (work, dpi) = work_area(owner);
+    let (_, system) = message_font();
+    if fits(dialog_size(cx, cy, system, dpi), &work) {
+        return None;
+    }
+    Some(
+        (MIN_POINTS..system)
+            .rev()
+            .find(|&p| fits(dialog_size(cx, cy, p, dpi), &work))
+            .unwrap_or(MIN_POINTS.min(system)),
+    )
+}
+
+/// Moves `window` back inside its monitor's work area where it runs past an edge. A window
+/// taller than the area keeps its bottom on it, where a dialog's buttons are (the title bar
+/// goes above the screen; Alt+Space still moves it).
+pub fn keep_in_work_area(window: HWND) {
+    use windows_sys::Win32::Foundation::RECT;
+    use windows_sys::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetWindowRect, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos,
+    };
+    unsafe {
+        let mut mi: MONITORINFO = zeroed();
+        mi.cbSize = size_of::<MONITORINFO>() as u32;
+        let mut r: RECT = zeroed();
+        if GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &mut mi) == 0
+            || GetWindowRect(window, &mut r) == 0
+        {
+            return;
+        }
+        let w = mi.rcWork;
+        let x = r.left.min(w.right - (r.right - r.left)).max(w.left);
+        let height = r.bottom - r.top;
+        let y =
+            if height > w.bottom - w.top { w.bottom - height } else { r.top.clamp(w.top, w.bottom - height) };
+        if (x, y) != (r.left, r.top) {
+            SetWindowPos(window, null_mut(), x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    }
+}
+
 impl Template {
     pub fn new(cx: i16, cy: i16) -> Template {
+        Template::with_points(cx, cy, None)
+    }
+
+    /// With the message font at `points` instead of its system size ([`fit_points`]).
+    pub fn with_points(cx: i16, cy: i16, points: Option<u16>) -> Template {
         let mut t = Template { t: Vec::new(), count_at: 0 };
-        let style = WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME as u32 | DS_CENTER as u32 | DS_SETFONT;
+        let style = FRAME | DS_CENTER as u32 | DS_SETFONT;
         t.dword(style);
         // a dialog has an owner, so the process's right-to-left default does not reach it
         t.dword(rtl(WS_EX_LAYOUTRTL));
@@ -729,8 +852,8 @@ impl Template {
         t.t.push(0); // no menu
         t.t.push(0); // default class
         t.text("");
-        let (face, points) = message_font();
-        t.t.push(points);
+        let (face, system) = message_font();
+        t.t.push(points.unwrap_or(system));
         t.text(&face);
         t
     }
@@ -825,6 +948,44 @@ mod tests {
             let bf = SendMessageW(GetDlgItem(dlg, IDOK), WM_GETFONT, 0, 0) as HFONT;
             assert_eq!(bf, font);
             drop(window);
+        }
+    }
+
+    /// [`dialog_size`] predicts the window the dialog manager makes, at the system's point size
+    /// and below it ([`fit_points`] picks a size by it before the dialog exists).
+    #[test]
+    fn a_dialog_s_size_is_known_before_it_opens() {
+        let (_, system) = message_font();
+        for points in [system, system - 1, MIN_POINTS] {
+            let mut t = Template::with_points(431, 351, Some(points));
+            t.item(BUTTON, IDOK as u16, WS_CHILD | BS_PUSHBUTTON as u32, [7, 330, 50, 14], "OK");
+            let template = t.finish();
+            unsafe {
+                let dlg = CreateDialogIndirectParamW(
+                    GetModuleHandleW(null()),
+                    template.as_ptr() as *const DLGTEMPLATE,
+                    null_mut(),
+                    Some(nop),
+                    0,
+                );
+                assert!(!dlg.is_null());
+                let window = TestWindow(dlg);
+                let mut r: windows_sys::Win32::Foundation::RECT = zeroed();
+                windows_sys::Win32::UI::WindowsAndMessaging::GetWindowRect(dlg, &mut r);
+                let dpi = windows_sys::Win32::UI::HiDpi::GetDpiForWindow(dlg);
+                assert_eq!(
+                    dialog_size(431, 351, points, dpi),
+                    (r.right - r.left, r.bottom - r.top),
+                    "{points} pt"
+                );
+                drop(window);
+            }
+        }
+        // a smaller font gives a smaller dialog; the smallest still has check-box-high rows
+        for dpi in [96, 120, 144, 168, 192] {
+            assert!(dialog_size(431, 351, system - 1, dpi).1 < dialog_size(431, 351, system, dpi).1);
+            let row = (dialog_size(4, 80, MIN_POINTS, dpi).1 - dialog_size(4, 0, MIN_POINTS, dpi).1) / 8;
+            assert!(row >= (13 * dpi as i32 + 95) / 96, "{row} px at {dpi}");
         }
     }
 
