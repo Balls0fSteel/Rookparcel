@@ -19,7 +19,8 @@ use rookparcel_frontend::tr;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{
     CreateFontIndirectW, DT_CALCRECT, DT_NOPREFIX, DT_WORDBREAK, DeleteObject, DrawTextW, FW_BOLD, GetDC,
-    GetObjectW, HDC, HFONT, LOGFONTW, ReleaseDC, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
+    GetObjectW, HDC, HFONT, InvalidateRect, LOGFONTW, ReleaseDC, SelectObject, SetBkMode, SetTextColor,
+    TRANSPARENT,
 };
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Controls::BST_CHECKED;
@@ -400,6 +401,18 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             return 0;
         }
         let st = &mut *st;
+        // moved onto a monitor of another scale: the texts wrap anew, so every page is laid
+        // out again (the first page's text was cut after two of its three lines at 150 %), and
+        // the dialog kept on the screen (once dropped)
+        if msg == crate::dialogs::WM_APP_RESCALED {
+            layout(dlg, st);
+            crate::dialogs::keep_rescaled_on_screen(dlg);
+            InvalidateRect(dlg, null(), 1);
+            return 1;
+        }
+        if let Some(r) = crate::dialogs::rescale_message(dlg, msg) {
+            return r;
+        }
         match msg {
             WM_COMMAND => command(dlg, st, loword(wp), hiword(wp) as u32) as isize,
             // the help texts under the controls in grey
@@ -737,6 +750,37 @@ mod tests {
 
     fn defaults() -> Options {
         Options::load(&Prefs::default(), r"C:\Downloads")
+    }
+
+    /// After a rescale every page is laid out again: a text whose height no longer fits its
+    /// wrapped lines (it wraps anew at another scale) gets its height back, the rest follow.
+    #[test]
+    fn a_rescale_lays_the_pages_out_again() {
+        let f = Fixture::new(defaults(), ALL);
+        let intro = page_base(0) + 1;
+        let rect = |id: u16| unsafe {
+            let mut r: RECT = zeroed();
+            windows_sys::Win32::UI::WindowsAndMessaging::GetWindowRect(item(f.dlg, id), &mut r);
+            r
+        };
+        let (before, next) = (rect(intro), rect(ID_NEXT));
+        unsafe {
+            let h = item(f.dlg, intro);
+            let r = rect(intro);
+            windows_sys::Win32::UI::WindowsAndMessaging::SetWindowPos(
+                h,
+                null_mut(),
+                0,
+                0,
+                r.right - r.left,
+                2,
+                windows_sys::Win32::UI::WindowsAndMessaging::SWP_NOMOVE | SWP_NOZORDER,
+            );
+            assert_eq!(rect(intro).bottom - rect(intro).top, 2);
+            SendMessageW(f.dlg, crate::dialogs::WM_APP_RESCALED, 0, 0);
+        }
+        assert_eq!(rect(intro).bottom - rect(intro).top, before.bottom - before.top);
+        assert_eq!(rect(ID_NEXT).top - rect(intro).top, next.top - before.top);
     }
 
     #[test]

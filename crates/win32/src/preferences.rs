@@ -1092,9 +1092,10 @@ struct State<'a> {
 pub fn show_at(owner: HWND, opts: Options, settings_dir: &Path, hooks: Hooks<'_>, page: usize) -> bool {
     let mut st = State::new(opts, settings_dir, hooks);
     st.page = page.min(PAGES.len() - 1);
+    // a smaller font where the dialog would run past the screen (150 % on a 1080-line one); a
+    // reopen keeps the size that fits the screen it was on (`reopen_wanted`)
+    st.points = crate::dialogs::fit_points(owner, DLG_W, DLG_H);
     loop {
-        // a smaller font where the dialog would run past the screen (150 % on a 1080-line one)
-        st.points = crate::dialogs::fit_points(owner, DLG_W, DLG_H);
         let template = build_at(st.points).0;
         let ended = unsafe {
             let r = DialogBoxIndirectParamW(
@@ -1282,24 +1283,16 @@ unsafe fn restore(dlg: HWND, st: &mut State<'_>, c: &Carry) {
     }
 }
 
-/// After a DPI change: whether the dialog should open again at another font size, the size it
-/// opened with no longer being the one that fits ([`crate::dialogs::fit_points`]). Only on its
-/// owner's monitor (where it opens again), not while another window of its is in front (a
-/// message, a folder picker: the dialog is disabled) and not during a drag.
-unsafe fn reopen_wanted(dlg: HWND, st: &State<'_>) -> bool {
-    use windows_sys::Win32::Graphics::Gdi::{
-        MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTOPRIMARY, MonitorFromWindow,
-    };
-    use windows_sys::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled;
-    use windows_sys::Win32::UI::WindowsAndMessaging::{GW_OWNER, GetWindow};
-    unsafe {
-        let owner = GetWindow(dlg, GW_OWNER);
-        !st.moving
-            && IsWindowEnabled(dlg) != 0
-            && MonitorFromWindow(dlg, MONITOR_DEFAULTTONEAREST)
-                == MonitorFromWindow(owner, MONITOR_DEFAULTTOPRIMARY)
-            && crate::dialogs::fit_points(owner, DLG_W, DLG_H) != st.points
+/// After a DPI change: the font size the dialog should open again at, the size it opened with
+/// no longer being the one that fits the screen it is on ([`crate::dialogs::reopen_points`]);
+/// not while another window of its is in front (a message, a folder picker: the dialog is
+/// disabled) and not during a drag. (Only on its owner's monitor until 1.2.126: dragged alone
+/// onto a 150 % screen of 1080 lines it ran 73 px above the top.)
+unsafe fn reopen_wanted(dlg: HWND, st: &State<'_>) -> Option<Option<u16>> {
+    if st.moving {
+        return None;
     }
+    unsafe { crate::dialogs::reopen_points(dlg, DLG_W, DLG_H, st.points) }
 }
 
 /// The texts fitted again where a rescale left them (a DPI change Windows rescaled the dialog
@@ -1817,7 +1810,8 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 0
             }
             WM_APP_ON_SCREEN => {
-                if reopen_wanted(dlg, st) {
+                if let Some(points) = reopen_wanted(dlg, st) {
+                    st.points = points;
                     st.carry = Some(carry(dlg));
                     EndDialog(dlg, REOPEN);
                     return 1;

@@ -1611,7 +1611,11 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
     772x1050; Add Torrent laid out cleanly both ways since 1.2.123). Properties reopens at the
     size that fits (1.2.122). Search Results was tried live against a mock Torznab source
     (1.2.124): laid out cleanly both ways; its list columns, like every dialog's, now follow the
-    dialog's units (1.2.125). RSS (both tabs) and Add RSS Feed were tried too (1.2.125);
+    dialog's units (1.2.125). RSS (both tabs) and Add RSS Feed were tried too (1.2.125); so
+    were Preferences, Search Sources, Add Torrent from URL, Donate and the setup guide (1.2.126:
+    Preferences reopens on any screen, the guide is laid out again). Not tried live: Connect to
+    Remote, a search source's Edit dialog, the Search Helper picker. About (Windows' message
+    box) keeps a grey block of its old button strip after a rescale: Windows' painting;
   - only the category tree's tooltip is placed by the pointer's depth; other comctl32 tips keep
     the offset cached at start;
   - the setup guide was checked at 150 % on its first page only; the carry-over after the VM
