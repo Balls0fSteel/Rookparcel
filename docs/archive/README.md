@@ -1,6 +1,6 @@
 # Planning and changelog history
 
-Last updated: 2026-12-04_193221_1796409141
+Last updated: 2026-12-04_213959_1796416799
 
 Start with [PLAN.md](../../PLAN.md) and [CHANGELOG.md](../../CHANGELOG.md). Active decision rationale is in [DECISIONS.md](../DECISIONS.md); detailed unfinished work is in [BACKLOG.md](../BACKLOG.md).
 
@@ -48,6 +48,7 @@ These are historical snapshots, not current instructions or task lists. Load the
 | [Changelog, 2026-11-04, v1.1.63 and the search guide](CHANGELOG-2026-11-04--2026-11-04-v1.1.63-search-guide.md) | `2026-11-04_113334_1793788414:` through `2026-11-04_153257_1793802777:` | 3 entries moved verbatim from the root changelog on 2026-11-05_082716_1793863636: the real Jackett run and the helper's job object (1.1.63, D51), the real-Jackett checklist on three systems, the Windows search guide |
 | [Plan snapshot, 2026-10-23](PLAN-2026-10-23.md) | Last updated `2026-10-23_155639_1792763799` | The complete original plan, including phase checklists, decisions D1-D26, resolved questions and historical TODO notes. Superseded claims remain as historical evidence. |
 | [Plan snapshot, 2026-11-13](PLAN-2026-11-13.md) | Last updated `2026-11-11_085623_1794383783` | The plan as it was before the UI lock (D69), verbatim: the long status and next-step paragraphs of releases 1.2.29 to 1.2.46, which the active plan now summarizes. |
+| [Backlog, closed entries moved on 2026-12-04](BACKLOG-closed-2026-12-04_213959_1796416799.md) | BACKLOG as of 1.2.134 | Entries of docs/BACKLOG.md that were fixed, done or superseded, moved verbatim under their original headings with the original line ranges: the 1.2.93 review's fixed items, the bug hunts' closed parts, the 1.2.69 review, the Discoverability build and try narrative (1.2.107-1.2.121), fixed flakes, profile, UI lock, settings guard and check-progress fixes. |
 | [Changelog, 2026-11-04, v1.1.64 to v1.1.68](CHANGELOG-2026-11-04--2026-11-04-v1.1.64-v1.1.68.md) | `2026-11-04_211029_1793823029:` through `2026-11-04_235726_1793833046:` | 8 entries moved verbatim from the root changelog on 2026-11-05_090015_1793865615: the user guide on the wiki, the FreeBSD CI skip, the owner's settled decisions, the Files filter's × (1.1.64, D50/D53), the help texts checked (1.1.65, D55), the `reqq` engine fix (1.1.66), the helper in nox and the Web UI (1.1.67, D51), the cancelled helper update (1.1.68) |
 | [Changelog, 2026-11-05, the bug hunt, v1.1.69 and v1.1.70](CHANGELOG-2026-11-05--2026-11-05-bughunt-v1.1.69-v1.1.70.md) | `2026-11-05_082716_1793863636:` through `2026-11-05_091957_1793866797:` | 3 entries moved verbatim from the root changelog on 2026-11-05_152150_1793888510: the bug hunt over all five crates (38 findings), its five high findings fixed (1.1.69), its twelve medium findings fixed (1.1.70) |
 
