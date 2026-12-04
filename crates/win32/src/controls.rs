@@ -23,6 +23,12 @@ use windows_sys::Win32::UI::Controls::{
     LVS_SHAREIMAGELISTS, LVS_SHOWSELALWAYS, LVSICF_NOINVALIDATEALL, LVSICF_NOSCROLL, NMLVCUSTOMDRAW,
     NMLVFINDITEMW, WC_LISTVIEWW,
 };
+use windows_sys::Win32::UI::Controls::{
+    HIMAGELIST, ImageList_GetIconSize, TVM_GETIMAGELIST, TVM_GETINDENT, TVM_SETIMAGELIST, TVM_SETINDENT,
+    TVSIL_NORMAL,
+};
+#[cfg(test)]
+use windows_sys::Win32::UI::Controls::{ImageList_Destroy, TVS_HASBUTTONS, TVS_LINESATROOT, WC_TREEVIEWW};
 use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetFocus;
 use windows_sys::Win32::UI::WindowsAndMessaging::{WS_CHILD, WS_CLIPSIBLINGS, WS_EX_CLIENTEDGE, WS_TABSTOP};
@@ -436,10 +442,81 @@ pub unsafe fn selection_custom_draw(cd: &mut NMLVCUSTOMDRAW) -> LRESULT {
     }
 }
 
+/// Gives the tree view `tree` the image list `images` (its symbols at a new DPI), the indent
+/// following the images' width: a tree widens its indent for bigger images by itself but never
+/// narrows it for smaller ones, so a live change from 150 % back to 100 % kept the 150 % indent
+/// and clipped the labels.
+pub unsafe fn set_tree_images(tree: HWND, images: HIMAGELIST) {
+    unsafe {
+        let width = |list: HIMAGELIST| {
+            let (mut w, mut h) = (0, 0);
+            if list != 0 && ImageList_GetIconSize(list, &mut w, &mut h) != 0 { w } else { 0 }
+        };
+        let old = send(tree, TVM_GETIMAGELIST, TVSIL_NORMAL as usize, 0) as HIMAGELIST;
+        let (from, to) = (width(old), width(images));
+        let indent = send(tree, TVM_GETINDENT, 0, 0) as i32;
+        send(tree, TVM_SETIMAGELIST, TVSIL_NORMAL as usize, images);
+        if from != 0 && to != 0 && from != to {
+            send(tree, TVM_SETINDENT, (indent - from + to).max(0) as usize, 0);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::theme::{DARK_SYS_RGB, SysPalette, bgr};
+
+    /// A tree's indent after 16 px, then 24 px, then 16 px symbols again (a live DPI change up
+    /// and back) is the indent of a tree that only ever had the 16 px ones.
+    #[test]
+    fn a_tree_s_indent_follows_its_symbols_both_ways() {
+        unsafe {
+            use windows_sys::Win32::UI::Controls::{
+                ICC_TREEVIEW_CLASSES, INITCOMMONCONTROLSEX, InitCommonControlsEx,
+            };
+            use windows_sys::Win32::UI::WindowsAndMessaging::DestroyWindow;
+            let icc = INITCOMMONCONTROLSEX {
+                dwSize: size_of::<INITCOMMONCONTROLSEX>() as u32,
+                dwICC: ICC_TREEVIEW_CLASSES,
+            };
+            InitCommonControlsEx(&icc);
+            let make = || {
+                windows_sys::Win32::UI::WindowsAndMessaging::CreateWindowExW(
+                    0,
+                    WC_TREEVIEWW,
+                    std::ptr::null(),
+                    TVS_HASBUTTONS | TVS_LINESATROOT,
+                    0,
+                    0,
+                    200,
+                    200,
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    std::ptr::null(),
+                )
+            };
+            let (small, big, small_again) =
+                (crate::icons::ui_images(16), crate::icons::ui_images(24), crate::icons::ui_images(16));
+            let fresh = make();
+            set_tree_images(fresh, small);
+            let fresh_indent = send(fresh, TVM_GETINDENT, 0, 0);
+            let tree = make();
+            set_tree_images(tree, small_again);
+            set_tree_images(tree, big);
+            let big_indent = send(tree, TVM_GETINDENT, 0, 0);
+            set_tree_images(tree, small_again);
+            let back = send(tree, TVM_GETINDENT, 0, 0);
+            DestroyWindow(fresh);
+            DestroyWindow(tree);
+            for l in [small, big, small_again] {
+                ImageList_Destroy(l);
+            }
+            assert!(big_indent > fresh_indent, "wider for 24 px: {big_indent} vs {fresh_indent}");
+            assert_eq!(back, fresh_indent, "narrow again at 16 px");
+        }
+    }
 
     /// Windows 10/11's light system colours, as `GetSysColor` gives them (`COLORREF`s).
     fn light() -> SysPalette {
