@@ -1229,6 +1229,10 @@ thread_local! {
     static COLUMNS_MENU: std::cell::Cell<HMENU> = const { std::cell::Cell::new(null_mut()) };
     /// File > Profiles' submenu and the profiles it lists, by [`cmd::PROFILE_BASE`] offset.
     static PROFILES: RefCell<(HMENU, Vec<Option<String>>)> = const { RefCell::new((null_mut(), Vec::new())) };
+    /// The category list's row buttons' tooltip, and the button it is on now (its row and
+    /// which), moved by [`tree_proc`] as the pointer goes.
+    static TREE_TIP: std::cell::Cell<(HWND, Option<(HTREEITEM, TreeButton)>)> =
+        const { std::cell::Cell::new((null_mut(), None)) };
 }
 
 /// Fills File > Profiles (D42): the default profile and the named ones in the application
@@ -1444,7 +1448,10 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
             WS_EX_CLIENTEDGE,
             IDC_TREE,
         );
-        // the Tags group's buttons take their clicks before the tree does
+        // the Tags group's buttons' tooltip, then the subclass that takes their clicks before
+        // the tree does; installed after the tooltip's own, it runs first and moves the
+        // tooltip's tool before the tooltip sees the pointer
+        TREE_TIP.with(|t| t.set((crate::help::part_tip(hwnd, tree), None)));
         SetWindowSubclass(tree, Some(tree_proc), 1, 0);
         let lv = controls::create_report(hwnd, IDC_LIST, true);
         // the state icon goes in the Name column wherever it is
@@ -6390,6 +6397,7 @@ fn theme_controls(a: &App) {
         tooltip(search_menu, TB_GETTOOLTIPS);
         tooltip(a.lv, LVM_GETTOOLTIPS);
         tooltip(a.tree, TVM_GETTOOLTIPS);
+        theme_control(TREE_TIP.with(|t| t.get().0), Kind::Explorer);
     }
 }
 
@@ -8743,6 +8751,48 @@ impl TreeButton {
             TreeButton::DeleteTag => cmd::TREE_TAG_DELETE,
         }
     }
+
+    /// Its tooltip: the right-click menu's text for the same command.
+    fn tip(self) -> String {
+        lang::plain(match self {
+            TreeButton::NewTag => tr!(MenuNewTag),
+            TreeButton::DeleteTag => tr!(MenuDeleteTag),
+        })
+    }
+}
+
+/// The category list's button under `pt` (client coordinates): its row, which, and where.
+unsafe fn tree_button_at(tree: HWND, pt: POINT) -> Option<(HTREEITEM, TreeButton, RECT)> {
+    unsafe {
+        let mut hit: TVHITTESTINFO = zeroed();
+        hit.pt = pt;
+        let item = send(tree, TVM_HITTEST, 0, &mut hit as *mut TVHITTESTINFO as LPARAM) as HTREEITEM;
+        if item == 0 {
+            return None;
+        }
+        let button = tree_button(tree, item)?;
+        let r = tree_button_rect(tree, item).filter(|r| PtInRect(r, pt) != 0)?;
+        Some((item, button, r))
+    }
+}
+
+/// Puts the row buttons' tooltip on the button under `pt`, or on nothing, when that changed;
+/// over a button, the tree's own tooltip (a clipped row's whole text) goes.
+unsafe fn place_tree_tip(tree: HWND, pt: POINT) {
+    unsafe {
+        let at = tree_button_at(tree, pt);
+        let (tip, was) = TREE_TIP.with(|t| t.get());
+        let now = at.map(|(item, button, _)| (item, button));
+        if at.is_some() {
+            send(send(tree, TVM_GETTOOLTIPS, 0, 0) as HWND, TTM_POP, 0, 0);
+        }
+        if now == was {
+            return;
+        }
+        TREE_TIP.with(|t| t.set((tip, now)));
+        let text = at.map(|(_, button, r)| (r, button.tip()));
+        crate::help::place_part_tip(tip, tree, text.as_ref().map(|(r, s)| (*r, s.as_str())));
+    }
 }
 
 /// The button `item` of the category list `tree` shows, if any.
@@ -8844,19 +8894,28 @@ unsafe extern "system" fn tree_proc(
     _data: usize,
 ) -> LRESULT {
     unsafe {
-        if msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK {
-            let (x, y) = point_from_lparam(lparam);
-            let pt = POINT { x, y };
-            let mut hit: TVHITTESTINFO = zeroed();
-            hit.pt = pt;
-            let item = send(hwnd, TVM_HITTEST, 0, &mut hit as *mut TVHITTESTINFO as LPARAM) as HTREEITEM;
-            if item != 0
-                && let Some(button) = tree_button(hwnd, item)
-                && tree_button_rect(hwnd, item).is_some_and(|r| PtInRect(&r, pt) != 0)
-            {
-                PostMessageW(GetParent(hwnd), WM_COMMAND, button.command() as WPARAM, 0);
-                return 0;
+        match msg {
+            WM_MOUSEMOVE => {
+                let (x, y) = point_from_lparam(lparam);
+                place_tree_tip(hwnd, POINT { x, y });
             }
+            // the buttons move with the rows: the next move places the tooltip again
+            WM_MOUSEWHEEL | WM_VSCROLL | WM_HSCROLL | WM_SIZE => {
+                place_tree_tip(hwnd, POINT { x: -1, y: -1 });
+            }
+            WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {
+                let (x, y) = point_from_lparam(lparam);
+                if let Some((_, button, _)) = tree_button_at(hwnd, POINT { x, y }) {
+                    // the click never reaches the tooltip, which would go on its own
+                    let (tip, _) = TREE_TIP.with(|t| t.get());
+                    if !tip.is_null() {
+                        send(tip, TTM_POP, 0, 0);
+                    }
+                    PostMessageW(GetParent(hwnd), WM_COMMAND, button.command() as WPARAM, 0);
+                    return 0;
+                }
+            }
+            _ => {}
         }
         DefSubclassProc(hwnd, msg, wparam, lparam)
     }
@@ -9142,6 +9201,7 @@ unsafe fn on_notify(hwnd: HWND, nm: *const NMHDR) -> LRESULT {
                 for item in [tv.itemOld.hItem, tv.itemNew.hItem] {
                     redraw_tree_row((*nm).hwndFrom, item);
                 }
+                place_tree_tip((*nm).hwndFrom, POINT { x: -1, y: -1 });
                 let idx = tv.itemNew.lParam as usize;
                 if with_app(|a| a.feed_tree_busy || a.tree_busy) != Some(false) {
                     return 0;
@@ -10533,6 +10593,32 @@ mod tests {
             let unselected = tree_button(tree, tv);
             send(tree, TVM_SELECTITEM, TVGN_CARET as usize, tv);
             let selected = (tree_button(tree, tv), selected_tree_tag());
+            // the buttons' tooltip goes onto the delete button under the pointer, and off it
+            let lparam_of = |x: i32, y: i32| ((y as u16 as usize) << 16 | x as u16 as usize) as LPARAM;
+            let tool = || {
+                use windows_sys::Win32::UI::Controls::{TTM_GETTOOLINFOW, TTTOOLINFOW};
+                let mut text = [0u16; 128];
+                let mut ti: TTTOOLINFOW = zeroed();
+                ti.cbSize = size_of::<TTTOOLINFOW>() as u32;
+                ti.hwnd = tree;
+                ti.uId = 1;
+                ti.lpszText = text.as_mut_ptr();
+                SendMessageW(TREE_TIP.with(|t| t.get().0), TTM_GETTOOLINFOW, 0, &mut ti as *mut _ as LPARAM);
+                let n = text.iter().position(|&c| c == 0).unwrap_or(0);
+                (String::from_utf16_lossy(&text[..n]), ti.rect)
+            };
+            let delete_rect = tree_button_rect(tree, tv).unwrap();
+            let (cx, cy) =
+                ((delete_rect.left + delete_rect.right) / 2, (delete_rect.top + delete_rect.bottom) / 2);
+            SendMessageW(tree, WM_MOUSEMOVE, 0, lparam_of(cx, cy));
+            let on_delete = tool();
+            SendMessageW(
+                tree,
+                WM_MOUSEMOVE,
+                0,
+                lparam_of(cx - 3 * (delete_rect.right - delete_rect.left), cy),
+            );
+            let off_delete = tool();
             send(tree, TVM_SELECTITEM, TVGN_CARET as usize, no_tag);
             let on_no_tag = (tree_button(tree, no_tag), selected_tree_tag());
             // a click on the + posts New Tag and leaves the selection where it was
@@ -10561,6 +10647,14 @@ mod tests {
             assert_eq!(unselected, None, "a tag's button only on the selected row");
             assert_eq!(selected, (Some(TreeButton::DeleteTag), Some("tv".to_owned())));
             assert_eq!(on_no_tag, (None, None));
+            assert_eq!(on_delete.0, lang::plain(tr!(MenuDeleteTag)), "the menu's text, no mnemonic");
+            let r1 = on_delete.1;
+            assert_eq!(
+                (r1.left, r1.top, r1.right, r1.bottom),
+                (delete_rect.left, delete_rect.top, delete_rect.right, delete_rect.bottom)
+            );
+            let r0 = off_delete.1;
+            assert!(r0.right <= r0.left || r0.bottom <= r0.top, "off a button, the tool covers nothing");
             assert!(r.is_some(), "the button has a place");
             assert!(posted && posted_cmd == cmd::TREE_TAG_NEW, "New Tag posted");
             assert_eq!(caret, no_tag, "the click selected nothing");

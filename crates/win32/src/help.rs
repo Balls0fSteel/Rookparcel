@@ -12,7 +12,7 @@ use windows_sys::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Controls::{
     SB_SETTEXTW, SB_SIMPLE, SB_SIMPLEID, TOOLTIPS_CLASSW, TTDT_AUTOPOP, TTDT_INITIAL, TTF_ABSOLUTE,
-    TTF_IDISHWND, TTF_SUBCLASS, TTF_TRACK, TTM_ADDTOOLW, TTM_NEWTOOLRECTW, TTM_SETDELAYTIME,
+    TTF_IDISHWND, TTF_SUBCLASS, TTF_TRACK, TTM_ADDTOOLW, TTM_NEWTOOLRECTW, TTM_POP, TTM_SETDELAYTIME,
     TTM_SETMAXTIPWIDTH, TTM_TRACKACTIVATE, TTM_TRACKPOSITION, TTM_UPDATETIPTEXTW, TTS_ALWAYSTIP,
     TTS_NOPREFIX, TTTOOLINFOW,
 };
@@ -146,6 +146,46 @@ pub unsafe fn control_tip(owner: HWND, ctl: HWND, text: &str) {
         let mut w = wide(text);
         let mut ti = info(owner, ctl as usize, TTF_IDISHWND | TTF_SUBCLASS, &mut w);
         send(tip, TTM_ADDTOOLW, 0, &mut ti as *mut _ as LPARAM);
+    }
+}
+
+/// [`part_tip`]'s one tool.
+const PART_TOOL: usize = 1;
+
+/// A tooltip on a part of `ctl` that moves (the category list's row buttons): one rectangle
+/// tool, on nothing until [`place_part_tip`] puts it somewhere. It subclasses `ctl` to see the
+/// pointer, so a subclass of `ctl`'s own installed after it runs first. The tooltip goes with
+/// `owner`.
+pub unsafe fn part_tip(owner: HWND, ctl: HWND) -> HWND {
+    unsafe {
+        let tip = tooltip(owner);
+        if tip.is_null() || ctl.is_null() {
+            return tip;
+        }
+        // a tool added without a text is refused; `place_part_tip` sets the real one
+        let mut text = wide(" ");
+        let mut ti = info(ctl, PART_TOOL, TTF_SUBCLASS, &mut text);
+        send(tip, TTM_ADDTOOLW, 0, &mut ti as *mut _ as LPARAM);
+        tip
+    }
+}
+
+/// Moves [`part_tip`]'s tool to `rect` of `ctl`, saying `text`, or to nothing (`None`); a tip
+/// showing goes.
+pub unsafe fn place_part_tip(tip: HWND, ctl: HWND, part: Option<(RECT, &str)>) {
+    if tip.is_null() {
+        return;
+    }
+    unsafe {
+        send(tip, TTM_POP, 0, 0);
+        let mut w = wide(part.map_or(" ", |(_, text)| text));
+        let mut ti = info(ctl, PART_TOOL, 0, &mut w);
+        if let Some((r, _)) = part {
+            ti.rect = r;
+        }
+        send(tip, TTM_NEWTOOLRECTW, 0, &mut ti as *mut _ as LPARAM);
+        // the tooltip copies the text
+        send(tip, TTM_UPDATETIPTEXTW, 0, &mut ti as *mut _ as LPARAM);
     }
 }
 
