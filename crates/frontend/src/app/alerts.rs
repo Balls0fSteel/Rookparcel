@@ -72,6 +72,9 @@ impl Core {
         }
         // magnets added without the dialog: their files once known (D74)
         self.excluded.on_alert(&alert, &self.handle);
+        if self.excluded.save(&mut self.prefs) {
+            self.save_prefs();
+        }
         if self.awaiting.on_alert(&alert, &self.handle, &mut self.prefs) {
             self.ev.magnet_ready = true;
         }

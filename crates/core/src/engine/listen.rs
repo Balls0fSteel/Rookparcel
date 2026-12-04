@@ -401,9 +401,29 @@ impl Engine {
                 .filter(|e| e.addr.is_ipv4() == v4)
                 .min_by_key(|e| (!e.addr.is_unspecified(), e.is_local_network()));
             let Some(pick) = pick else { continue };
-            match self.listeners.iter().position(|l| &l.ep == pick) {
-                Some(i) => udp_opened[!v4 as usize] = self.open_udp_for(i, ifs),
-                None => udp_for[!v4 as usize] = Some(pick.clone()),
+            let Some(i) = self.listeners.iter().position(|l| &l.ep == pick) else {
+                udp_for[!v4 as usize] = Some(pick.clone());
+                continue;
+            };
+            match self.open_udp_for(i, ifs) {
+                Ok(()) => udp_opened[!v4 as usize] = true,
+                // refused on the kept port: with no port configured, every socket moves to a
+                // new one, as a reopen does (`open_listen_socket`)
+                Err(_) if want_tcp && all.iter().all(|e| e.port == 0) => {
+                    let port = self.listeners[i].local.port();
+                    let message = format!("UDP refused on port {port}: listening on a new port");
+                    self.out.push(Alert::Log { id: None, message });
+                    for l in std::mem::take(&mut self.listeners) {
+                        self.close_listen_socket(l);
+                    }
+                    self.listen_port = 0;
+                    // nothing is kept now, so this pass cannot come back here
+                    return self.reopen_with(ifs, routes, false);
+                }
+                Err(e) => {
+                    let address = SocketAddr::new(pick.addr, self.listeners[i].local.port()).to_string();
+                    self.out.push(Alert::ListenFailed { address, protocol: Protocol::Udp, error: e.into() });
+                }
             }
         }
         for ep in eps {
@@ -624,21 +644,12 @@ impl Engine {
     }
 
     /// A kept listen socket takes over its family's UDP socket (the one that had it closed).
-    fn open_udp_for(&mut self, i: usize, ifs: &[IpInterface]) -> bool {
+    fn open_udp_for(&mut self, i: usize, ifs: &[IpInterface]) -> io::Result<()> {
         let (ep, port) = (self.listeners[i].ep.clone(), self.listeners[i].local.port());
-        let res = sys::udp_socket(bind_addr(&ep, port, ifs), false)
-            .and_then(|u| self.register_udp(u, ep.addr.is_ipv4()));
-        match res {
-            Ok(_) => {
-                self.listeners[i].udp = true;
-                true
-            }
-            Err(e) => {
-                let address = SocketAddr::new(ep.addr, port).to_string();
-                self.out.push(Alert::ListenFailed { address, protocol: Protocol::Udp, error: e.into() });
-                false
-            }
-        }
+        sys::udp_socket(bind_addr(&ep, port, ifs), false)
+            .and_then(|u| self.register_udp(u, ep.addr.is_ipv4()))?;
+        self.listeners[i].udp = true;
+        Ok(())
     }
 
     fn close_listen_socket(&mut self, l: ListenSocket) {
@@ -1011,6 +1022,63 @@ mod session_tests {
             _ => None,
         });
         assert_ne!(tcp.port(), old.port());
+        assert_eq!(tcp.port(), udp.port());
+        PENDING.with_borrow_mut(|p| p.clear());
+    }
+
+    /// The same for a kept listener that only gains its family's UDP socket: two listeners
+    /// share a port, the one holding UDP goes, and UDP is refused on the other one's address.
+    #[test]
+    fn udp_refused_for_a_kept_listener_moves_every_socket_to_a_new_port() {
+        if std::net::UdpSocket::bind("127.0.0.2:0").is_err() {
+            eprintln!("skipped: 127.0.0.2 cannot be bound here");
+            return;
+        }
+        let settings = |listen: &str| Settings {
+            listen_interfaces: listen.into(),
+            tick_interval: 100,
+            aio_threads: 2,
+            enable_dht: false,
+            enable_lsd: false,
+            enable_upnp: false,
+            enable_natpmp: false,
+            ..Settings::default()
+        };
+        let both = "127.0.0.1:0,127.0.0.2:0";
+        let (s, udp_at, other, _taken) = (0..10)
+            .find_map(|_| {
+                let s = Session::start(SessionParams {
+                    settings: settings(both),
+                    state_dir: None,
+                    ..Default::default()
+                })
+                .expect("session starts");
+                let udp_at = wait(&s.handle(), 5, "the UDP socket", listening(Protocol::Udp));
+                PENDING.with_borrow_mut(|p| p.clear());
+                let other: IpAddr =
+                    if udp_at.ip() == IpAddr::from([127, 0, 0, 1]) { [127, 0, 0, 2] } else { [127, 0, 0, 1] }
+                        .into();
+                let taken = std::net::UdpSocket::bind(SocketAddr::new(other, udp_at.port())).ok()?;
+                Some((s, udp_at, other, taken))
+            })
+            .expect("the test takes UDP on the other listener's port");
+        let h = s.handle();
+        // the listener holding UDP goes; the other one stays and would take UDP over
+        h.apply_settings(settings(&format!("{other}:0")));
+        let moved = format!("UDP refused on port {}", udp_at.port());
+        wait(&h, 5, "the move to a new port", |a| match a {
+            Alert::ListenFailed { protocol: Protocol::Udp, error, .. } => panic!("no UDP socket: {error}"),
+            Alert::Log { message, .. } if message.contains(&moved) => Some(()),
+            _ => None,
+        });
+        let tcp = wait(&h, 5, "the new TCP listener", listening(Protocol::Tcp));
+        let udp = wait(&h, 5, "the UDP socket", |a| match a {
+            Alert::ListenSucceeded { address, protocol: Protocol::Udp } => Some(*address),
+            Alert::ListenFailed { protocol: Protocol::Udp, error, .. } => panic!("no UDP socket: {error}"),
+            _ => None,
+        });
+        assert_eq!((tcp.ip(), udp.ip()), (other, other));
+        assert_ne!(tcp.port(), udp_at.port());
         assert_eq!(tcp.port(), udp.port());
         PENDING.with_borrow_mut(|p| p.clear());
     }

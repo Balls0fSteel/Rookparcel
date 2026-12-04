@@ -159,11 +159,6 @@ fn add(shared: &Shared, req: AddRequest, d: Download) {
             }
         },
     };
-    let hash = source.hash();
-    if shared.lock().by_hash.contains_key(&hash) {
-        shared.lock().push_log(None, format!("RSS: {}: already in the torrent list", req.title), now);
-        return;
-    }
     let o = AddOptions {
         save: Some(req.save_path.trim().to_owned()).filter(|s| !s.is_empty()),
         // a feed named after its URL makes no label
@@ -173,13 +168,17 @@ fn add(shared: &Shared, req: AddRequest, d: Download) {
         name: matches!(source, Source::Magnet(_)).then(|| req.title.clone()),
         ..AddOptions::default()
     };
-    match commands::add(shared, source, &o) {
+    // (listed, or added a moment ago and not listed yet)
+    match commands::add_new(shared, source, &o) {
         Ok(hash) if req.paused => {
             let mut st = shared.lock();
             st.user_paused.insert(hash);
             shared.save(&mut st);
         }
         Ok(_) => {}
+        Err(e) if e.status == 409 => {
+            shared.lock().push_log(None, format!("RSS: {}: already in the torrent list", req.title), now)
+        }
         Err(e) => shared.lock().push_log(None, format!("RSS: {}: {}", req.title, e.msg), now),
     }
 }
