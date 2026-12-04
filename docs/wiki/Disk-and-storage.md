@@ -123,7 +123,7 @@ It has no box on the Disk Cache page; two rows of the **Advanced** table set it 
 | Setting | Meaning | Default |
 |---|---|---|
 | `use_write_cache` | Turns the write cache on or off. | true |
-| `write_cache_size` | Its size in 16 KiB blocks, shared by all disk threads. -1 is automatic, 4096 blocks (64 MB); 0 turns it off; 16384 is 256 MB. | -1 |
+| `write_cache_size` | Its size in 16 KiB blocks, shared by all disk threads. -1 is automatic, 4096 blocks (64 MB); 0 turns it off; 16384 is 256 MB; at most 262144 (4 GB). | -1 |
 
 - **When it is full**, the pieces holding the most are written first, even unfinished: those pieces are then written as without the cache, so a cache too small for a download costs nothing, it only helps less.
 - **Raise it** if you download to a hard disk, often have torrents with big pieces (8 or 16 MB) and many peers, and have memory to spare: 30 peers each filling a different 16 MB piece need about 480 MB to keep every piece whole. Nobody has measured how much this gains yet.

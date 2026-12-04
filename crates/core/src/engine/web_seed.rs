@@ -159,7 +159,8 @@ impl WebSeeds {
 
     /// libtorrent 2.1.3 `torrent::add_web_seed_redirect` (63881a2e9): an ephemeral web seed
     /// for a URL another one redirected to, `redirect_depth` redirects from the original. A
-    /// seed that was there already keeps its depth.
+    /// seed that was there already takes the deeper of the two depths (ours: kept as it was,
+    /// a server redirecting a file back and forth to fresh URLs added seeds without end).
     pub fn add_redirect(
         &mut self,
         url: &str,
@@ -171,8 +172,9 @@ impl WebSeeds {
     ) -> usize {
         let before = self.list.len();
         let i = self.add(url, kind, auth, extra_headers, true, no_local_ips);
-        if i >= before {
-            self.list[i].redirect_depth = redirect_depth;
+        let w = &mut self.list[i];
+        if i >= before || w.redirect_depth < redirect_depth {
+            w.redirect_depth = redirect_depth;
         }
         i
     }
@@ -1746,8 +1748,44 @@ mod tests {
         l.list[0].have_files = Bitfield::new(2, true);
         l.list[0].have_files.set(0, false);
         assert_eq!(l.to_connect(1, now), [l.list[0].id]);
-        // a seed already there keeps its depth
+        // a seed already there takes the deeper depth, never a shallower one
         let n = l.add_redirect("http://s/redirect1", WebSeedKind::UrlSeed, "", &[], false, 5);
-        assert_eq!((n, l.list[n].redirect_depth), (1, 1));
+        assert_eq!((n, l.list[n].redirect_depth), (1, 5));
+        let n = l.add_redirect("http://s/redirect2", WebSeedKind::UrlSeed, "", &[], false, 1);
+        assert_eq!((n, l.list[n].redirect_depth), (2, 2));
+    }
+
+    /// A server that redirects a file to a fresh URL and from there back to the original
+    /// seed: the original takes the chain's depth, so the cycle ends at the redirect limit
+    /// instead of adding seeds without end (release review 1.2.134).
+    #[test]
+    fn a_redirect_cycle_reaches_the_depth_limit() {
+        let mut l = WebSeeds::default();
+        let s0 = l.add("http://evil/a/", WebSeedKind::UrlSeed, "", &[], false, false);
+        let mut seeds = 1;
+        for round in 1..=20 {
+            // the original redirects the file to a fresh seed, one deeper than itself
+            let depth = l.list[s0].redirect_depth;
+            if depth >= MAX_REDIRECT_DEPTH {
+                break;
+            }
+            let x = l.add_redirect(
+                &format!("http://evil/x{round}/"),
+                WebSeedKind::UrlSeed,
+                "",
+                &[],
+                false,
+                depth + 1,
+            );
+            seeds += 1;
+            // which redirects it back
+            let back = l.list[x].redirect_depth;
+            if back >= MAX_REDIRECT_DEPTH {
+                break;
+            }
+            assert_eq!(l.add_redirect("http://evil/a/", WebSeedKind::UrlSeed, "", &[], false, back + 1), s0);
+        }
+        assert!(seeds <= 1 + MAX_REDIRECT_DEPTH as usize, "{seeds} seeds");
+        assert_eq!(l.list.len(), seeds);
     }
 }

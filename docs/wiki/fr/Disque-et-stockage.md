@@ -125,7 +125,7 @@ Il n'a pas de case sur la page Cache disque ; deux lignes du tableau **Avancé**
 | Réglage | Signification | Par défaut |
 |---|---|---|
 | `use_write_cache` | Active ou désactive le cache d'écriture. | true |
-| `write_cache_size` | Sa taille en blocs de 16 Kio, partagée par tous les threads disque. -1 est automatique, 4096 blocs (64 Mo) ; 0 le désactive ; 16384 font 256 Mo. | -1 |
+| `write_cache_size` | Sa taille en blocs de 16 Kio, partagée par tous les threads disque. -1 est automatique, 4096 blocs (64 Mo) ; 0 le désactive ; 16384 font 256 Mo ; au plus 262144 (4 Go). | -1 |
 
 - **Quand il est plein**, les pièces qui en occupent le plus sont écrites en premier, même incomplètes : ces pièces sont alors écrites comme sans le cache. Un cache trop petit pour un téléchargement ne coûte donc rien, il aide seulement moins.
 - **Augmentez-le** si vous téléchargez vers un disque dur, avez souvent des torrents à grandes pièces (8 ou 16 Mo) et beaucoup de pairs, et avez de la mémoire en trop : 30 pairs remplissant chacun une pièce différente de 16 Mo demandent environ 480 Mo pour garder chaque pièce entière. Personne n'a encore mesuré le gain.

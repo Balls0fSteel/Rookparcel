@@ -1378,7 +1378,8 @@ impl DiskIo {
     /// I/O threads; a negative size is the default, 4096 = 64 MiB). Off, the blocks held now are
     /// written as their threads next take a block or after [`HOLD_EXPIRY`].
     pub fn set_write_cache(&self, enabled: bool, cache_blocks: i32) {
-        let blocks = if cache_blocks < 0 { 4096 } else { cache_blocks as usize };
+        // at most 262144 blocks (4 GiB): a typo is not a budget without end
+        let blocks = if cache_blocks < 0 { 4096 } else { (cache_blocks as usize).min(262_144) };
         self.hold.set(if enabled { blocks * BLOCK_SIZE as usize } else { 0 });
     }
 
@@ -1668,11 +1669,14 @@ fn disk_thread(rx: mpsc::Receiver<Job>, ctx: Ctx) {
         match job {
             Some(Job::Shutdown) => break,
             Some(job) => w.handle(job, &ctx),
-            None => {
-                let now = Instant::now();
-                w.cache.expire(now, expiry);
-                w.write_out(&ctx, |p| p.held_at.is_some_and(|t| now >= t + HOLD_EXPIRY));
-            }
+            None => {}
+        }
+        // due expiries run also on a thread that always has a job waiting (`recv_timeout`
+        // hands over a queued job before it times out)
+        let now = Instant::now();
+        if check.is_some_and(|at| now >= at) {
+            w.cache.expire(now, expiry);
+            w.write_out(&ctx, |p| p.held_at.is_some_and(|t| now >= t + HOLD_EXPIRY));
         }
         if let Some(b) = ctx.stats.cache_bytes.get(ctx.index) {
             b.store(w.cache.bytes(), Ordering::Relaxed);
@@ -2192,7 +2196,10 @@ fn advance_hash(
                         state.hasher.update(&buf);
                     }
                     Err(_) if state.restored[b as usize] => {
-                        // The resume data promised a block the files do not hold.
+                        // The resume data promised a block the files do not hold. The held
+                        // blocks are written first: smart ban reads them back from the files
+                        // (an error here goes with the failed piece).
+                        let _ = write_held(storage, ctx, state, piece, cached_bytes, held_bytes);
                         drop_partial(partial, cached_bytes, held_bytes, ctx, storage.id, piece);
                         return Ok(Some(HashVerdict::Failed));
                     }
@@ -5244,6 +5251,41 @@ pub(crate) mod tests {
         w.handle(Job::Fence { storage: s.clone(), fence }, &ctx);
         assert_eq!(errors(&rx), 1);
         assert_eq!((w.held_bytes, ctx.hold.held()), (0, 0));
+        drop(r.disk);
+        let _ = std::fs::remove_dir_all(&r.dir);
+    }
+
+    /// A piece whose restored block is not in the files fails, and its held blocks are
+    /// written before its state goes: smart ban reads them back from the files (release
+    /// review 1.2.134).
+    #[test]
+    fn a_failed_restore_writes_the_held_blocks_first() {
+        let piece = 4 * BLOCK_SIZE;
+        let r = rig("disk-hold-restore", &[("f", 2 * piece as usize)], piece);
+        let all = torrent_bytes(&r.contents);
+        let (tx, rx) = mpsc::channel();
+        let ctx = hold_ctx(tx, 1 << 20);
+        let mut w = Worker::default();
+        let s = r.storage.clone();
+        for b in 1..4 {
+            w.handle(write_job(&s, &all, piece, 1, b), &ctx);
+        }
+        let path = r.dir.join("test/f");
+        assert!(!path.exists());
+        // the resume data says block 0 is on disk; the file is not even there
+        w.handle(
+            Job::Restore { storage: s.clone(), piece: 1, blocks: vec![true, false, false, false] },
+            &ctx,
+        );
+        assert!(
+            rx.try_iter()
+                .any(|c| matches!(c, Completion::Hashed { piece: 1, verdict: HashVerdict::Failed, .. }))
+        );
+        let on_disk = std::fs::read(&path).unwrap();
+        let (b, p) = (BLOCK_SIZE as usize, piece as usize);
+        assert_eq!(&on_disk[p + b..2 * p], &all[p + b..2 * p]);
+        assert_eq!((w.held_bytes, ctx.hold.held(), w.cached_bytes), (0, 0, 0));
+        ctx.pool.release(s.id);
         drop(r.disk);
         let _ = std::fs::remove_dir_all(&r.dir);
     }

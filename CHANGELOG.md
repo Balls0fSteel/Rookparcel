@@ -4,6 +4,18 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-04_203321_1796412801: 1.2.134, the release review's findings fixed
+
+- **Release review** (SECURITY-REVIEW.md "Release 1.2.134"): one Medium, four Low, all fixed.
+  A redirect cycle between a web seed and fresh URLs no longer adds seeds without end (a seed a
+  redirect lands on takes the deeper depth); request lines carry no `#` fragment; a failed
+  restore writes the piece's held blocks before dropping it, so smart ban reads real data;
+  hold and read-cache expiries also run on a busy disk thread; `write_cache_size` is capped at
+  4 GiB (help text and wiki say so).
+- Release notes `docs/releases/1.2.134.md` (1.2.128-1.2.133 unpublished), Flatpak metainfo.
+- Tests: `a_redirect_cycle_reaches_the_depth_limit`, `a_fragment_is_not_sent`,
+  `a_failed_restore_writes_the_held_blocks_first`; workspace clippy `-D warnings` and tests.
+
 ## 2026-12-04_193208_1796409128: 1.2.133, a crash with blocks held blames no peer
 
 - **Review of the hold:** resume data counts held blocks as finished. After a killed process

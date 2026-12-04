@@ -125,7 +125,7 @@ A Lemezgyorsítótár lapon nincs jelölőnégyzete; a **Haladó** táblázat k�
 | Beállítás | Jelentés | Alapérték |
 |---|---|---|
 | `use_write_cache` | Be- vagy kikapcsolja az írási gyorsítótárat. | true |
-| `write_cache_size` | A mérete 16 KiB-os blokkokban, az összes lemezszálon közösen. A -1 automatikus, 4096 blokk (64 MB); a 0 kikapcsolja; a 16384 256 MB. | -1 |
+| `write_cache_size` | A mérete 16 KiB-os blokkokban, az összes lemezszálon közösen. A -1 automatikus, 4096 blokk (64 MB); a 0 kikapcsolja; a 16384 256 MB; legfeljebb 262144 (4 GB). | -1 |
 
 - **Ha megtelik**, a legtöbbet foglaló részek íródnak ki először, befejezetlenül is: ezek a részek ilyenkor úgy íródnak ki, mint gyorsítótár nélkül. A letöltéshez túl kicsi gyorsítótár tehát nem árt, csak kevésbé segít.
 - **Növelje**, ha merevlemezre tölt, gyakran vannak nagy részekből (8 vagy 16 MB) álló, sok peeres torrentjei, és van szabad memóriája: 30 peer, amelyek mind más 16 MB-os részt töltenek, kb. 480 MB-ot igényel, hogy minden rész egyben maradjon. Azt, hogy ez mennyit hoz, még senki nem mérte meg.

@@ -539,7 +539,7 @@ helps! {
     /// engine: crates/core/src/disk/write_hold.rs, disk/mod.rs (write_block, DiskIo::set_write_cache), default true
     AdvUseWriteCache = "Keeps a downloading piece's blocks in memory until the piece is complete, then writes it in one go, so a slowly downloaded file is not scattered over a hard disk. Blocks of a piece nothing has joined for two minutes are written anyway. Default on.";
     /// engine: crates/core/src/disk/mod.rs (DiskIo::set_write_cache: -1 is 4096 blocks), write_hold.rs (HoldLimits), default -1
-    AdvWriteCacheSize = "Memory for the write cache in 16 KiB blocks, shared by the disk threads. -1, the default, is 4096 blocks, 64 MiB. When it is full, the pieces holding the most are written first. 0 turns the write cache off.";
+    AdvWriteCacheSize = "Memory for the write cache in 16 KiB blocks, shared by the disk threads. -1, the default, is 4096 blocks, 64 MiB. When it is full, the pieces holding the most are written first. 0 turns the write cache off; at most 262144 (4 GB).";
     /// engine: crates/core/src/disk/drive.rs (overridden), engine/mod.rs (set_smart_disk), default empty
     AdvDriveOverrides = "Corrects drives whose type is detected wrongly: comma-separated path=type pairs, the type one of ssd, hdd, network or removable, such as 'D:/=hdd, /mnt/nas=network'. The longest matching path wins; malformed pairs are ignored.";
     /// engine: crates/core/src/engine/web_seed.rs (web_request_blocks), default 5

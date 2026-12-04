@@ -95,6 +95,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.2.134" date="2026-12-04" type="stable">
+      <description>
+        <p>A write cache keeps each downloading piece in memory until it is complete, so files downloaded slowly to a hard disk are less fragmented; the engine fixes of libtorrent 2.0.16 and 2.1.3 for the DHT, trackers, web seeds and peer exchange; a safety fix in the Windows dialogs.</p>
+      </description>
+    </release>
     <release version="1.2.127" date="2026-12-04" type="stable">
       <description>
         <p>A View button over the Files and Peers tabs, the torrent list's columns in a menu, buttons to add and delete tags; Windows dialogs fit a 1080p screen at 150 % and follow a monitor with another scale; fixes for the Trackers page, the IP filter list and the update question.</p>

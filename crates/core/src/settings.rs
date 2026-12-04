@@ -372,7 +372,7 @@ pub struct Settings {
     /// caching of disk writes"): a downloading piece's blocks wait in memory and the complete
     /// piece is written with one call per run, so a slowly downloaded file is not scattered over
     /// a hard disk. Up to `write_cache_size` blocks of 16 KiB are held (shared by the
-    /// `aio_threads`; -1, the default, is automatic: 4096 = 64 MiB); blocks of a piece nothing
+    /// `aio_threads`; -1, the default, is automatic: 4096 = 64 MiB; at most 262144 = 4 GiB); blocks of a piece nothing
     /// joined for two minutes are written out.
     pub use_write_cache: bool,
     pub write_cache_size: i32,
