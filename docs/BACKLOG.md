@@ -1,6 +1,6 @@
 # Detailed backlog
 
-Last updated: 2026-12-04_123112_1796383872 (Europe/Budapest).
+Last updated: 2026-12-04_123733_1796384253 (Europe/Budapest).
 
 Start with [PLAN.md](../PLAN.md) for priorities and release gates. Load only the
 topic needed here. These are open checks, known limitations and conditional
@@ -1441,7 +1441,7 @@ Left open by decision:
 - **Lock gate:** context menus inside the RSS and Add dialogs are not lock-gated (those dialogs are hidden while locked).
 - **Tracker text:** a tracker's `failure reason` reaches the Trackers tab and the Logger uncleaned (the fetcher's reason phrases are cleaned since 1.2.63).
 - **D77:** a user rename giving two files of a torrent the same name is allowed, as in libtorrent; `rename_no_replace` on a file system without hard links is check-then-rename; a µTorrent or qBittorrent partial that was adopted but never verified is kept on Remove and Delete Data.
-- **Fuzzing:** since 1.2.119 targets reach `ip_filter_list::parse_list`, `patterns` and `exclude`, `tags` and `import.rs` (each run 60 s locally without a crash; CI's Linux runs not seen yet).
+- **Fuzzing:** since 1.2.119 targets reach `ip_filter_list::parse_list`, `patterns` and `exclude`, `tags` and `import.rs` (each run 60 s locally without a crash; CI's Linux runs not seen yet). The `import` target skips every µTorrent record holding a `/` or `\` byte (so no key can name a file outside its scratch folder), which also skips save paths and binary strings with one; filtering on the parsed keys only would cover more.
 
 ## Settings guard (D70; 2026-11-15, 1.2.55-)
 

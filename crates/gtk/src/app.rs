@@ -2290,6 +2290,13 @@ fn unlocked() {
     if magnets {
         magnet_dialogs();
     }
+    // a newer version found while locked (the window hidden) is asked about once the main
+    // window is back; one that was in the tray before the lock keeps it held
+    if with_app(|a| a.window.is_visible()) == Some(true) {
+        if let Some((v, current)) = HELD_UPDATE.with(|h| h.borrow_mut().take()) {
+            glib::idle_add_local_once(move || ask_open_release(&v, &current));
+        }
+    }
 }
 
 /// The prompt's Cancel or close: the torrents handed over meanwhile are dropped. Without a
