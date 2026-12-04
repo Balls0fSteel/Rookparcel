@@ -118,7 +118,20 @@ En **Caché de lectura del disco**:
 | **Reemplazar el tamaño automático de la caché (MB):** | Usa el tamaño indicado al lado en lugar de los 32 MB automáticos. Una caché mayor puede ayudar en una siembra intensa, a costa de memoria. | Desactivado |
 | **Quitar los bloques sin usar durante más de (segundos):** | Descarta los bloques en caché que ningún par ha pedido en ese tiempo. Desactivado, permanecen hasta que bloques más nuevos los desplazan. | Activado, 300 |
 
-Las descargas tienen su propia caché de escritura: los bloques de una pieza se quedan en memoria hasta que la pieza está completa y luego se escriben juntos, así un archivo descargado despacio no queda repartido por el disco duro y después se lee más rápido. Está activada por defecto y usa hasta 64 MB; los bloques de una pieza que deja de recibir datos se escriben a los dos minutos. Está en la tabla de Avanzado: `use_write_cache` la desactiva y `write_cache_size` fija su tamaño en bloques de 16 KiB. En cualquier caso, Rookparcel escribe a través de la caché del sistema.
+**Caché de escritura.** Las descargas tienen su propia caché de escritura: los bloques de una pieza se quedan en memoria hasta que la pieza está completa y luego se escriben juntos. Así un archivo descargado despacio no queda repartido por el disco duro y después se lee más rápido: en un disco duro USB a 5 MB/s, el archivo tuvo un tercio menos de fragmentos y se leyó un 10 % más rápido. A toda velocidad no hay diferencia medible, y en un SSD no aporta nada pero solo cuesta la memoria. En cualquier caso, Rookparcel escribe a través de la caché del sistema.
+
+No tiene casilla en la página Caché de disco; la ajustan dos filas de la tabla de **Avanzado** (escriba `write_cache` en **Filtro:**):
+
+| Ajuste | Significado | Predeterminado |
+|---|---|---|
+| `use_write_cache` | Activa o desactiva la caché de escritura. | true |
+| `write_cache_size` | Su tamaño en bloques de 16 KiB, compartido por todos los hilos de disco. -1 es automático, 4096 bloques (64 MB); 0 la desactiva; 16384 son 256 MB. | -1 |
+
+- **Cuando se llena**, se escriben primero las piezas que más ocupan, aunque no estén completas: esas piezas se escriben entonces como sin la caché, así que una caché demasiado pequeña para una descarga no cuesta nada, solo ayuda menos.
+- **Auméntela** si descarga a un disco duro, suele tener torrents con piezas grandes (8 o 16 MB) y muchos pares, y le sobra memoria: 30 pares que llenan cada uno una pieza distinta de 16 MB necesitan unos 480 MB para mantener enteras todas las piezas. Nadie ha medido aún cuánto mejora.
+- **Redúzcala o desactívela** en un equipo con poca memoria, como un NAS pequeño o una VM de 1 GB.
+- Los bloques de una pieza que deja de recibir datos se escriben a los dos minutos. Detener, mover o renombrar un torrent y cerrar Rookparcel escriben antes todo.
+- **Si Rookparcel se cierra a la fuerza o falla**, se pierde lo que había en la caché (como mucho su tamaño). No se daña nada: una pieza solo cuenta como descargada cuando está escrita, y los bloques perdidos fallan la comprobación al siguiente inicio y se descargan de nuevo.
 
 En **Cola de disco y archivos**:
 

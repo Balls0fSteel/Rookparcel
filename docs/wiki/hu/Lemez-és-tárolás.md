@@ -118,7 +118,20 @@ A **Lemezolvasási gyorsítótár** alatt:
 | **Automatikus gyorsítótárméret felülbírálása (MB):** | A mellette megadott méretet használja az automatikus 32 MB helyett. Nagyobb gyorsítótár segíthet a forgalmas megosztásnál, a memória terhére. | Ki |
 | **Ennél régebben nem használt blokkok eltávolítása (másodperc):** | Eldobja azokat a gyorsítótárazott blokkokat, amelyeket ennyi ideje egy peer sem kért. Kikapcsolva, addig maradnak, amíg újabb blokkok ki nem szorítják őket. | Be, 300 |
 
-A letöltéseknek saját írási gyorsítótáruk van: egy rész blokkjai a memóriában maradnak, amíg a rész teljes nem lesz, aztán együtt íródnak ki. Így egy lassan letöltött fájl nem szóródik szét a merevlemezen, és később gyorsabban olvasható vissza. Alapból be van kapcsolva, és legfeljebb 64 MB-ot használ; annak a résznek a blokkjai, amelyhez nem jön több adat, két perc után kiíródnak. A Haladó táblázatban állítható: a `use_write_cache` kikapcsolja, a `write_cache_size` a méretét adja meg 16 KiB-os blokkokban. A Rookparcel mindenképp a rendszer gyorsítótárán keresztül ír.
+**Írási gyorsítótár.** A letöltéseknek saját írási gyorsítótáruk van: egy rész blokkjai a memóriában maradnak, amíg a rész teljes nem lesz, aztán együtt íródnak ki. Így egy lassan letöltött fájl nem szóródik szét a merevlemezen, és később gyorsabban olvasható vissza: egy USB-s merevlemezen 5 MB/s-nál a fájl nagyjából harmadával kevesebb darabból állt, és kb. 10%-kal gyorsabban olvasható vissza. Teljes sebességnél nincs mérhető különbség, SSD-n pedig nem hoz semmit, csak a memóriát foglalja. A Rookparcel mindenképp a rendszer gyorsítótárán keresztül ír.
+
+A Lemezgyorsítótár lapon nincs jelölőnégyzete; a **Haladó** táblázat két sora állítja (írja a **Szűrő:** mezőbe: `write_cache`):
+
+| Beállítás | Jelentés | Alapérték |
+|---|---|---|
+| `use_write_cache` | Be- vagy kikapcsolja az írási gyorsítótárat. | true |
+| `write_cache_size` | A mérete 16 KiB-os blokkokban, az összes lemezszálon közösen. A -1 automatikus, 4096 blokk (64 MB); a 0 kikapcsolja; a 16384 256 MB. | -1 |
+
+- **Ha megtelik**, a legtöbbet foglaló részek íródnak ki először, befejezetlenül is: ezek a részek ilyenkor úgy íródnak ki, mint gyorsítótár nélkül. A letöltéshez túl kicsi gyorsítótár tehát nem árt, csak kevésbé segít.
+- **Növelje**, ha merevlemezre tölt, gyakran vannak nagy részekből (8 vagy 16 MB) álló, sok peeres torrentjei, és van szabad memóriája: 30 peer, amelyek mind más 16 MB-os részt töltenek, kb. 480 MB-ot igényel, hogy minden rész egyben maradjon. Azt, hogy ez mennyit hoz, még senki nem mérte meg.
+- **Csökkentse vagy kapcsolja ki** kevés memóriájú gépen, például kis NAS-on vagy 1 GB-os virtuális gépen.
+- Annak a résznek a blokkjai, amelyhez nem jön több adat, két perc után kiíródnak. Egy torrent leállítása, áthelyezése vagy átnevezése és a Rookparcel bezárása előbb mindent kiír.
+- **Ha a Rookparcelt leállítják vagy összeomlik**, elvész, ami a gyorsítótárban volt (legfeljebb annak mérete). Semmi nem sérül: egy rész csak akkor számít letöltöttnek, ha ki van írva, az elveszett blokkok a következő indításkor nem mennek át az ellenőrzésen, és újra letöltődnek.
 
 A **Lemezsor és fájlok** alatt:
 
