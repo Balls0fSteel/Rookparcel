@@ -1508,7 +1508,7 @@ const SS_ETCHEDHORZ: u32 = 0x10;
 pub unsafe fn dialog_message(dlg: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
     // SAFETY: the dialog procedure's own window and message arguments.
     unsafe {
-        crate::dialogs::rescale_columns(dlg, msg, wparam);
+        crate::dialogs::rescale_columns(dlg, msg);
         match msg {
             WM_INITDIALOG => {
                 dialog_init(dlg);

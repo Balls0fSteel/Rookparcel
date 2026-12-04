@@ -928,19 +928,29 @@ pub fn centre_at(dlg: HWND, (x, y): (i32, i32)) {
     }
 }
 
-/// The DPI a dialog's list columns are sized for.
-const PROP_COLUMNS_DPI: &str = "RookparcelColumnsDpi";
+/// The width of 1000 horizontal dialog units, in pixels, the dialog's list columns are sized for.
+const PROP_COLUMNS_UNITS: &str = "RookparcelColumnsUnits";
+
+/// The width of 1000 horizontal dialog units of `dlg`, in pixels (its font's, at its scale).
+pub fn dialog_units(dlg: HWND) -> u32 {
+    use windows_sys::Win32::Foundation::RECT;
+    use windows_sys::Win32::UI::WindowsAndMessaging::MapDialogRect;
+    let mut r = RECT { left: 0, top: 0, right: 1000, bottom: 0 };
+    unsafe { MapDialogRect(dlg, &mut r) };
+    r.right.max(0) as u32
+}
 
 /// Keeps the columns of a dialog's lists at its scale: Windows rescales a per-monitor dialog's
 /// controls and fonts when it moves onto a monitor of another scale, but not a list's column
-/// widths, so every column was cut off at 150 % (Search Results, seen on the owner's PC). Takes
-/// the dialog's DPI at `WM_INITDIALOG`; at `WM_DPICHANGED` (new DPI in `wp`) scales every list's
-/// columns from it. Every dialog gets it through `theme::dialog_message`.
-pub unsafe fn rescale_columns(dlg: HWND, msg: u32, wp: WPARAM) {
+/// widths, so every column was cut off at 150 % (Search Results, seen on the owner's PC). The
+/// columns scale as the dialog's units do, which is how Windows scales the controls (by the
+/// font, a little less than the DPI: scaled by the DPI, RSS's History columns ran past their
+/// list). Takes the units at `WM_INITDIALOG`; at `WM_DPICHANGED` scales every list's columns
+/// from them. Every dialog gets it through `theme::dialog_message`.
+pub unsafe fn rescale_columns(dlg: HWND, msg: u32) {
     use windows_sys::Win32::UI::Controls::{
         HDM_GETITEMCOUNT, LVM_GETCOLUMNWIDTH, LVM_GETHEADER, LVM_SETCOLUMNWIDTH,
     };
-    use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         EnumChildWindows, GetClassNameW, GetPropW, RemovePropW, SendMessageW, SetPropW, WM_DPICHANGED,
         WM_INITDIALOG, WM_NCDESTROY,
@@ -964,15 +974,15 @@ pub unsafe fn rescale_columns(dlg: HWND, msg: u32, wp: WPARAM) {
             1
         }
     }
-    let prop = wide(PROP_COLUMNS_DPI);
+    let prop = wide(PROP_COLUMNS_UNITS);
     unsafe {
         match msg {
             WM_INITDIALOG => {
-                SetPropW(dlg, prop.as_ptr(), GetDpiForWindow(dlg) as usize as _);
+                SetPropW(dlg, prop.as_ptr(), dialog_units(dlg) as usize as _);
             }
             WM_DPICHANGED => {
-                let (from, to) = (GetPropW(dlg, prop.as_ptr()) as usize as u32, loword(wp) as u32);
-                if from > 0 && to > 0 && from != to {
+                let (from, to) = (GetPropW(dlg, prop.as_ptr()) as usize as u32, dialog_units(dlg));
+                if (1..=0xFFFF).contains(&from) && (1..=0xFFFF).contains(&to) && from != to {
                     EnumChildWindows(dlg, Some(scale_list), ((from << 16) | to) as LPARAM);
                 }
                 if to > 0 {
@@ -1272,15 +1282,14 @@ mod tests {
         }
     }
 
-    /// A list's columns follow the dialog's scale: Windows rescales the fonts but not the
+    /// A list's columns follow the dialog's units: Windows rescales the fonts but not the
     /// widths (Search Results at 150 % cut every column off); a hidden column stays hidden.
     #[test]
     fn a_rescale_scales_the_list_columns() {
         use windows_sys::Win32::UI::Controls::{
             ICC_LISTVIEW_CLASSES, INITCOMMONCONTROLSEX, InitCommonControlsEx, LVM_GETCOLUMNWIDTH, LVS_REPORT,
         };
-        use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
-        use windows_sys::Win32::UI::WindowsAndMessaging::{WM_DPICHANGED, WM_INITDIALOG};
+        use windows_sys::Win32::UI::WindowsAndMessaging::{GetPropW, SetPropW, WM_DPICHANGED, WM_INITDIALOG};
         let mut t = Template::new(200, 100);
         t.item(Class::Name("SysListView32"), 10, WS_CHILD | LVS_REPORT, [7, 7, 180, 80], "");
         let template = t.finish();
@@ -1303,15 +1312,22 @@ mod tests {
             crate::controls::set_columns(lv, &[("A", 100, false), ("B", 0, false), ("C", 31, true)]);
             let widths =
                 || (0..3).map(|i| SendMessageW(lv, LVM_GETCOLUMNWIDTH, i, 0) as i32).collect::<Vec<_>>();
-            let dpi = GetDpiForWindow(dlg) as usize;
-            rescale_columns(dlg, WM_INITDIALOG, 0);
-            rescale_columns(dlg, WM_DPICHANGED, (dpi * 3 / 2) | ((dpi * 3 / 2) << 16));
-            assert_eq!(widths(), [150, 0, 47]);
-            // the same scale again changes nothing; back, as they were
-            rescale_columns(dlg, WM_DPICHANGED, (dpi * 3 / 2) | ((dpi * 3 / 2) << 16));
-            assert_eq!(widths(), [150, 0, 47]);
-            rescale_columns(dlg, WM_DPICHANGED, dpi | (dpi << 16));
-            assert_eq!(widths(), [100, 0, 31]);
+            // the units now; the columns as if set where they were 2/3 as wide (100 % to 150 %)
+            let units = dialog_units(dlg) as i32;
+            assert!(units > 1000, "{units}");
+            let prop = wide(PROP_COLUMNS_UNITS);
+            rescale_columns(dlg, WM_INITDIALOG);
+            assert_eq!(GetPropW(dlg, prop.as_ptr()) as usize, units as usize);
+            let from = units * 2 / 3;
+            SetPropW(dlg, prop.as_ptr(), from as usize as _);
+            rescale_columns(dlg, WM_DPICHANGED);
+            let by = |w: i32| (w * units + from / 2) / from;
+            assert_eq!(widths(), [by(100), 0, by(31)]);
+            assert!((149..=151).contains(&by(100)), "{}", by(100));
+            // no change of units changes nothing
+            let now = widths();
+            rescale_columns(dlg, WM_DPICHANGED);
+            assert_eq!(widths(), now);
             drop(window);
         }
     }
