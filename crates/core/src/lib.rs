@@ -82,6 +82,9 @@ pub use mock::MockConfig;
 pub mod fuzzing {
     pub use crate::dht::{DhtSettings, DhtState, DhtTracker};
     pub use crate::disk::part_file::SlotMap as PartFileSlotMap;
+    pub use crate::engine::hash_picker::{
+        HashPicker, HashRequest, SetBlockHashStatus, validate_hash_request,
+    };
     pub use crate::net::probe::fuzz_icmp as icmp;
     pub use crate::proto::http::{Url, parse_response, resolve_redirect};
     pub use crate::proto::http_parser::{

@@ -1,6 +1,6 @@
 # Detailed backlog
 
-Last updated: 2026-12-04_121820_1796383100 (Europe/Budapest).
+Last updated: 2026-12-04_123112_1796383872 (Europe/Budapest).
 
 Start with [PLAN.md](../PLAN.md) for priorities and release gates. Load only the
 topic needed here. These are open checks, known limitations and conditional
@@ -87,8 +87,11 @@ belong in [PORTING.md](PORTING.md); document deliberate setting-default changes.
 - Open from the 1.1.32 review (2026-11-02_220138_1793653298; details and proposals in
   [SECURITY-REVIEW.md](SECURITY-REVIEW.md#open-2)): the self-update's checksum and setup share
   one origin (sign `SHA256SUMS` or the setup); `ROOKPARCEL_UPDATE_URL` / `_FILES` still work in
-  release builds (https, or plain http to this machine only); no fuzz target for the merkle
-  tree or hash picker. Fixed in 1.2.118: search fetches run on a shared pool of 32 and a
+  release builds (https, or plain http to this machine only). The merkle tree and hash picker
+  have a fuzz target since 1.2.119 (`hash_picker`); it found that `HashPicker::verify_block_hashes`
+  (no engine caller yet) leads to block-hash requests whose proof `validate_hash_request` rejects
+  when it reaches the root (the in-piece layers counted twice in `pick_hashes`, it seems): fix
+  when it is wired up. Fixed in 1.2.118: search fetches run on a shared pool of 32 and a
   replaced or stopped search's queued fetches are never made (one in flight still runs to its
   30 s timeout: `http_get` has no cancel); a v2 file tree's directory paths are capped at 16×
   the info section, at least 1 MiB (`MetadataTooLarge`); keep ping low's uTP signal counts
@@ -1438,7 +1441,7 @@ Left open by decision:
 - **Lock gate:** context menus inside the RSS and Add dialogs are not lock-gated (those dialogs are hidden while locked).
 - **Tracker text:** a tracker's `failure reason` reaches the Trackers tab and the Logger uncleaned (the fetcher's reason phrases are cleaned since 1.2.63).
 - **D77:** a user rename giving two files of a torrent the same name is allowed, as in libtorrent; `rename_no_replace` on a file system without hard links is check-then-rename; a µTorrent or qBittorrent partial that was adopted but never verified is kept on Remove and Delete Data.
-- **Fuzzing:** no target reaches `ip_filter_list::parse_list`, `patterns`, `exclude`, `tags` or `import.rs`.
+- **Fuzzing:** since 1.2.119 targets reach `ip_filter_list::parse_list`, `patterns` and `exclude`, `tags` and `import.rs` (each run 60 s locally without a crash; CI's Linux runs not seen yet).
 
 ## Settings guard (D70; 2026-11-15, 1.2.55-)
 
@@ -1498,8 +1501,8 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   stopped check continues; Force Re-Check that it checks from the first piece, starts a stopped
   torrent and starts such a check over. English only, as every help text (translations fall back).
 - **Open:** the GUIs and a Mac not tried by hand (the
-  engine is shared); no unit test with a v2 or hybrid torrent (the same `PieceHasher` path); a
-  file replaced by one of the same length and modification time is trusted, as resume data is.
+  engine is shared); a v2-only and a hybrid torrent are unit-tested since 1.2.119
+  (`a_stopped_check_continues_for_v2_and_hybrid_torrents`); a file replaced by one of the same length and modification time is trusted, as resume data is.
 - **Owner:** answer issue #5 once released.
 
 ## Files tab piece bars (D84, issue #6; built 2026-12-01, 1.2.89)

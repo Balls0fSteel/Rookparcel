@@ -4075,6 +4075,66 @@ pub(crate) mod tests {
         let _ = std::fs::remove_dir_all(&r.dir);
     }
 
+    /// D83: the same for a v2-only and a hybrid torrent, whose pieces go through `PieceHasher`'s
+    /// SHA-256 path (and are padded to file boundaries): a check stopped after 3 pieces
+    /// continues with the others, each read once, and finds what a whole check finds, a spoilt
+    /// piece in the part not yet hashed included.
+    #[test]
+    fn a_stopped_check_continues_for_v2_and_hybrid_torrents() {
+        use crate::metainfo::{CreateFlags, CreateTorrent, FileStorage, add_files, set_piece_hashes};
+        for (name, flags) in
+            [("check-continue-v2", CreateFlags::V2_ONLY), ("check-continue-hybrid", CreateFlags::empty())]
+        {
+            let dir = temp_dir(name);
+            let root = dir.join("test");
+            std::fs::create_dir_all(&root).unwrap();
+            let (_, contents) = make_torrent(SKIP_MIDDLE, BLOCK_SIZE);
+            for (&(file, _), data) in SKIP_MIDDLE.iter().zip(&contents) {
+                std::fs::write(root.join(file), data).unwrap();
+            }
+            let mut fs = FileStorage::new();
+            add_files(&mut fs, &root, &mut |_| true, flags).unwrap();
+            let mut ct = CreateTorrent::new(fs, BLOCK_SIZE, flags).unwrap();
+            set_piece_hashes(&mut ct, &dir, &mut |_| true).unwrap();
+            let info = Arc::new(TorrentInfo::from_bytes(&ct.generate_buf().unwrap()).unwrap());
+            assert!(info.v2(), "{name}: a v2 hash for every piece");
+            assert_eq!(info.v1(), flags.is_empty(), "{name}");
+            let (tx, rx) = mpsc::channel();
+            let mut disk = DiskIo::new(3, 8, tx, Arc::new(|| {}));
+            let storage = disk.new_storage(dir.to_string_lossy().into_owned(), info.clone(), Vec::new());
+            let r = Rig { disk, rx, storage, dir: dir.clone(), contents };
+
+            // c's first piece is spoilt: it lies in the part the stopped check has not hashed
+            let c = (0..info.num_files()).find(|&i| info.files().file_path(i, "").ends_with("/c")).unwrap();
+            let bad = info.files().piece_index_at_file(c);
+            let mut data = r.contents[2].clone();
+            data[0] ^= 0xff;
+            std::fs::write(root.join("c"), data).unwrap();
+
+            let n = info.num_pieces();
+            assert!(n > 4 && bad >= 3, "{name}: {n} pieces, c from {bad}");
+            let (_, hashed, cp) = check_from(&r, Vec::new(), None, Some(3));
+            assert_eq!(hashed, 3, "{name}");
+            let cp = cp.expect("the stopped check's progress is kept");
+            assert_eq!(wanted(&cp.done), [0, 1, 2], "{name}");
+            assert_eq!(wanted(&cp.have), [0, 1, 2], "{name}");
+
+            let (res, hashed, left) = check_from(&r, Vec::new(), Some(cp), None);
+            assert_eq!(hashed, n - 3, "{name}: only the pieces not hashed before are read");
+            assert!(!res.have.get(bad as usize), "{name}: the spoilt piece fails");
+            assert_eq!(left.map(|cp| cp.num_done()), Some(n), "{name}");
+
+            // a whole check agrees
+            let (whole, hashed, _) = check_from(&r, Vec::new(), None, None);
+            assert_eq!(hashed, n, "{name}");
+            assert_eq!(res.have, whole.have, "{name}");
+            // the pieces of a and b, and c's others, pass
+            assert!((0..n).filter(|&p| p != bad).all(|p| whole.have.get(p as usize)), "{name}");
+            drop(r);
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
+
     /// D83: a file found otherwise than the stopped check read it (another modification time
     /// or length) has its pieces hashed again; the other files' pieces are not.
     #[test]
