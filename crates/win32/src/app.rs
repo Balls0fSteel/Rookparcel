@@ -6402,7 +6402,8 @@ fn theme_controls(a: &App) {
         tooltip(search_menu, TB_GETTOOLTIPS);
         tooltip(a.lv, LVM_GETTOOLTIPS);
         tooltip(a.tree, TVM_GETTOOLTIPS);
-        theme_control(TREE_TIP.with(|t| t.get().0), Kind::Explorer);
+        // the tooltips of the header, the tree's buttons, the Files filter's × and View ▾
+        crate::help::theme_control_tips();
     }
 }
 

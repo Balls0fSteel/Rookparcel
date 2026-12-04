@@ -1522,7 +1522,7 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   at 60 % of the width, so a label over about 215 px ends in "..." there (pseudo-locale's
   address label does; English fits).
 
-## Discoverability (2026-12-03, 1.2.103-1.2.109)
+## Discoverability (2026-12-03, 1.2.103-1.2.110)
 
 - **Built:** View ▾ at the left of a strip over the Files and Peers tabs: Tree View and Show Piece
   Bars, or Resolve Countries, the same items as the tabs' right-click menus. Win32 in 1.2.103
@@ -1553,8 +1553,13 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   headers' tooltip cover it, and it cannot be the same everywhere: GTK4 column headers hold no
   widgets, macOS shows no corner view beside overlay scrollers, and the Win32 header has no
   corner (the scroll bar runs beside it).
-- **Open:** not checked: Win32 tooltips in dark mode or above 100 %; the Web UI's header title
-  is only read from the page (a browser draws `title` itself).
+- **Built (1.2.110):** the main window's own tooltips (`help::control_tip`, `part_tip`: the
+  header, the tree's buttons, View ▾, the Files filter's ×) follow a live mode switch
+  (`help::theme_control_tips` from `theme_controls`); made with the mode of their time, they
+  stayed light over a dark window. Checked on the Windows 11 VM: dark at 100 %, light and dark
+  at 150 % (hit area = the drawn 24 px icon), live switches both ways.
+- **Open:** the Web UI's header title is only read from the page (a browser draws `title`
+  itself); a live DPI change with the app running was not tried for these tooltips.
 
 ## uTP and seeding (D85, D86, issue #8; 2026-12-01, 1.2.90-1.2.91)
 
