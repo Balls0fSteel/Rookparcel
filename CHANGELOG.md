@@ -4,6 +4,18 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-04_155200_1796395920: 1.2.125, list columns scale by the dialog's units; RSS tried on a second monitor
+
+- **Run (owner's PC):** the RSS window with two feeds, two filters and a mock feed's items
+  (the demo's `rss.dat`), dragged onto the 150 % display and back, both tabs; Add RSS Feed opened
+  there. Laid out and fitted cleanly both ways.
+- **Found:** History's columns ran past their list at 150 %. 1.2.124 scaled columns by the DPI
+  (1.5), but Windows scales a dialog's controls by its font (about 1.43 here). **Fixed:**
+  `rescale_columns` scales by the dialog's units (`MapDialogRect`, which Windows updates by
+  `WM_DPICHANGED`). Seen again: History and Search Results keep their 100 % proportions at 150 %,
+  and are pixel-identical back at 100 %.
+- Win32 206 tests, clippy `-D warnings`.
+
 ## 2026-12-04_154328_1796395408: 1.2.124, list columns follow a dialog's scale; Search Results tried on a second monitor
 
 - **Run (owner's PC):** Search Results against a mock Torznab source (40 results), dragged onto
