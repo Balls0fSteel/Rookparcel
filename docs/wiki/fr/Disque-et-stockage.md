@@ -118,7 +118,20 @@ Sous **Cache de lecture du disque** :
 | **Remplacer la taille automatique du cache (Mo) :** | Utilise la taille indiquée à côté au lieu des 32 Mo automatiques. Un cache plus grand peut aider un partage intense, au prix de la mémoire. | Désactivé |
 | **Retirer les blocs inutilisés depuis plus de (secondes) :** | Abandonne les blocs en cache qu'aucun pair n'a demandés pendant ce temps. Désactivé, ils restent jusqu'à ce que des blocs plus récents les chassent. | Activé, 300 |
 
-Les téléchargements ont leur propre cache d'écriture : les blocs d'une pièce restent en mémoire jusqu'à ce que la pièce soit complète, puis sont écrits ensemble. Ainsi, un fichier téléchargé lentement n'est pas éparpillé sur le disque dur et se relit plus vite ensuite. Il est activé par défaut et utilise jusqu'à 64 Mo ; les blocs d'une pièce qui ne reçoit plus de données sont écrits au bout de deux minutes. Il se règle dans le tableau Avancé : `use_write_cache` le désactive, `write_cache_size` fixe sa taille en blocs de 16 Kio. Rookparcel écrit de toute façon à travers le cache du système.
+**Cache d'écriture.** Les téléchargements ont leur propre cache d'écriture : les blocs d'une pièce restent en mémoire jusqu'à ce que la pièce soit complète, puis sont écrits ensemble. Ainsi, un fichier téléchargé lentement n'est pas éparpillé sur le disque dur et se relit plus vite ensuite : sur un disque dur USB à 5 Mo/s, le fichier avait environ un tiers de fragments en moins et se relisait environ 10 % plus vite. À pleine vitesse, la différence n'est pas mesurable, et sur un SSD il n'apporte rien mais ne coûte que la mémoire. Rookparcel écrit de toute façon à travers le cache du système.
+
+Il n'a pas de case sur la page Cache disque ; deux lignes du tableau **Avancé** le règlent (tapez `write_cache` dans **Filtre :**) :
+
+| Réglage | Signification | Par défaut |
+|---|---|---|
+| `use_write_cache` | Active ou désactive le cache d'écriture. | true |
+| `write_cache_size` | Sa taille en blocs de 16 Kio, partagée par tous les threads disque. -1 est automatique, 4096 blocs (64 Mo) ; 0 le désactive ; 16384 font 256 Mo. | -1 |
+
+- **Quand il est plein**, les pièces qui en occupent le plus sont écrites en premier, même incomplètes : ces pièces sont alors écrites comme sans le cache. Un cache trop petit pour un téléchargement ne coûte donc rien, il aide seulement moins.
+- **Augmentez-le** si vous téléchargez vers un disque dur, avez souvent des torrents à grandes pièces (8 ou 16 Mo) et beaucoup de pairs, et avez de la mémoire en trop : 30 pairs remplissant chacun une pièce différente de 16 Mo demandent environ 480 Mo pour garder chaque pièce entière. Personne n'a encore mesuré le gain.
+- **Réduisez-le ou désactivez-le** sur un ordinateur à court de mémoire, comme un petit NAS ou une VM de 1 Go.
+- Les blocs d'une pièce qui ne reçoit plus de données sont écrits au bout de deux minutes. Arrêter, déplacer ou renommer un torrent et fermer Rookparcel écrivent tout d'abord.
+- **Si Rookparcel est tué ou plante**, ce qui était dans le cache est perdu (au plus sa taille). Rien n'est abîmé : une pièce ne compte comme téléchargée qu'une fois écrite, et les blocs perdus échouent à la vérification au démarrage suivant et sont téléchargés à nouveau.
 
 Sous **File disque et fichiers** :
 

@@ -116,7 +116,20 @@ Under **Disk Read Cache**:
 | **Override the automatic cache size (MB):** | Uses the size beside instead of the automatic 32 MB. A bigger cache can help busy seeding, at the cost of memory. | Off |
 | **Remove blocks unused for more than (seconds):** | Drops cached blocks no peer has asked for in that time. Off, they stay until newer blocks push them out. | On, 300 |
 
-Downloads have a write cache of their own: a piece's blocks stay in memory until the piece is complete and are then written together, so a slowly downloaded file is not scattered over a hard disk, and the file reads back faster later. It is on by default and uses up to 64 MB; blocks of a piece that stops getting data are written after two minutes. It is in the Advanced table: `use_write_cache` turns it off, `write_cache_size` sets its size in 16 KiB blocks. Rookparcel writes through the system's cache either way.
+**Write cache.** Downloads have a write cache of their own: a piece's blocks stay in memory until the piece is complete and are then written together. A slowly downloaded file is then not scattered over a hard disk and reads back faster later: on a USB hard disk at 5 MB/s, the file had about a third fewer fragments and read back about 10% faster. At full speed it makes no measurable difference, and on an SSD it gains nothing but costs only the memory. Rookparcel writes through the system's own cache either way.
+
+It has no box on the Disk Cache page; two rows of the **Advanced** table set it (type `write_cache` into **Filter:**):
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `use_write_cache` | Turns the write cache on or off. | true |
+| `write_cache_size` | Its size in 16 KiB blocks, shared by all disk threads. -1 is automatic, 4096 blocks (64 MB); 0 turns it off; 16384 is 256 MB. | -1 |
+
+- **When it is full**, the pieces holding the most are written first, even unfinished: those pieces are then written as without the cache, so a cache too small for a download costs nothing, it only helps less.
+- **Raise it** if you download to a hard disk, often have torrents with big pieces (8 or 16 MB) and many peers, and have memory to spare: 30 peers each filling a different 16 MB piece need about 480 MB to keep every piece whole. Nobody has measured how much this gains yet.
+- **Lower it or turn it off** on a computer short of memory, such as a small NAS or a 1 GB VM.
+- Blocks of a piece that stops getting data are written after two minutes. Stopping, moving or renaming a torrent and closing Rookparcel write everything first.
+- **If Rookparcel is killed or crashes**, what was in the cache is lost (at most the cache's size). Nothing is damaged: a piece counts as downloaded only once it is written, and the lost blocks fail their check at the next start and are downloaded again.
 
 Under **Disk Queue and Files**:
 

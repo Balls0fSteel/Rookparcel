@@ -118,7 +118,20 @@ Unter **Lesecache**:
 | **Automatische Cachegröße überschreiben (MB):** | Verwendet die daneben stehende Größe statt der automatischen 32 MB. Ein größerer Cache kann bei viel Seeding helfen, auf Kosten von Speicher. | Aus |
 | **Blöcke entfernen, die länger ungenutzt sind als (Sekunden):** | Verwirft zwischengespeicherte Blöcke, die in dieser Zeit kein Peer angefordert hat. Aus bleiben sie, bis neuere Blöcke sie verdrängen. | An, 300 |
 
-Downloads haben einen eigenen Schreibcache: Die Blöcke eines Teils bleiben im Speicher, bis der Teil vollständig ist, und werden dann zusammen geschrieben. So wird eine langsam geladene Datei nicht über die Festplatte verstreut und lässt sich später schneller lesen. Er ist standardmäßig an und belegt bis zu 64 MB; Blöcke eines Teils, für den keine Daten mehr kommen, werden nach zwei Minuten geschrieben. Er steht in der Tabelle unter Erweitert: `use_write_cache` schaltet ihn aus, `write_cache_size` legt seine Größe in Blöcken zu 16 KiB fest. Geschrieben wird in jedem Fall über den Cache des Systems.
+**Schreibcache.** Downloads haben einen eigenen Schreibcache: Die Blöcke eines Teils bleiben im Speicher, bis der Teil vollständig ist, und werden dann zusammen geschrieben. So wird eine langsam geladene Datei nicht über die Festplatte verstreut und lässt sich später schneller lesen: Auf einer USB-Festplatte bei 5 MB/s hatte die Datei etwa ein Drittel weniger Fragmente und wurde etwa 10 % schneller gelesen. Bei voller Geschwindigkeit macht er keinen messbaren Unterschied, und auf einer SSD bringt er nichts, kostet aber nur den Speicher. Geschrieben wird in jedem Fall über den Cache des Systems.
+
+Er hat kein Kästchen auf der Seite Festplatten-Cache; zwei Zeilen der Tabelle unter **Erweitert** stellen ihn ein (geben Sie `write_cache` bei **Filter** ein):
+
+| Einstellung | Bedeutung | Standard |
+|---|---|---|
+| `use_write_cache` | Schaltet den Schreibcache ein oder aus. | true |
+| `write_cache_size` | Seine Größe in Blöcken zu 16 KiB, geteilt von allen Festplatten-Threads. -1 ist automatisch, 4096 Blöcke (64 MB); 0 schaltet ihn aus; 16384 sind 256 MB. | -1 |
+
+- **Wenn er voll ist**, werden die Teile mit den meisten Blöcken zuerst geschrieben, auch unfertige: Diese Teile werden dann geschrieben wie ohne Cache. Ein für einen Download zu kleiner Cache kostet also nichts, er hilft nur weniger.
+- **Erhöhen** Sie ihn, wenn Sie auf eine Festplatte laden, oft Torrents mit großen Teilen (8 oder 16 MB) und vielen Peers haben und Speicher übrig ist: 30 Peers, die jeder einen anderen Teil von 16 MB füllen, brauchen etwa 480 MB, damit jeder Teil ganz bleibt. Wie viel das bringt, hat noch niemand gemessen.
+- **Verkleinern oder ausschalten** Sie ihn auf einem Computer mit wenig Speicher, etwa einem kleinen NAS oder einer VM mit 1 GB.
+- Blöcke eines Teils, für den keine Daten mehr kommen, werden nach zwei Minuten geschrieben. Stoppen, Verschieben oder Umbenennen eines Torrents und das Beenden von Rookparcel schreiben vorher alles.
+- **Wird Rookparcel beendet oder stürzt es ab**, geht verloren, was im Cache war (höchstens seine Größe). Beschädigt wird nichts: Ein Teil gilt erst als geladen, wenn er geschrieben ist, und die verlorenen Blöcke fallen beim nächsten Start durch die Prüfung und werden erneut geladen.
 
 Unter **Festplatten-Warteschlange und Dateien**:
 
