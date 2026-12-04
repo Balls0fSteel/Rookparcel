@@ -119,6 +119,10 @@ const WM_APP_RESET_LOCK: u32 = WM_APP + 13;
 /// Preferences chose another icon pack (D91): every icon is drawn again from it, once the
 /// state that applied the choice is released.
 const WM_APP_ICONS: u32 = WM_APP + 14;
+/// The main window was shown: the box about a newer version, held while it was hidden or
+/// minimized ([`update_done`]), comes now. Posted, as the window may be shown inside a message
+/// another program waits for (the tray's click).
+const WM_APP_HELD_UPDATE: u32 = WM_APP + 15;
 /// `COPYDATASTRUCT::dwData` for arguments forwarded by a second instance.
 pub const COPYDATA_ARGS: usize = 0x4c54_4152;
 
@@ -549,11 +553,16 @@ struct App {
     title_speed: bool,
     title: String,
     status_texts: Vec<String>,
-    /// The network part's tooltip as last set ("Your address as trackers see it", D54).
+    /// The network part's tooltip text ("Your address as trackers see it", D54).
     net_tip: String,
+    /// The network part's own tooltip ([`place_net_tip`]), and where and what it was last put.
+    net_part_tip: HWND,
+    net_tip_at: Option<(i32, i32, i32, i32, String)>,
     /// Our other windows (Statistics, Search Results) hidden with the main window into the
     /// tray, with whether each was minimized: shown again with it ([`hide_to_tray`]).
     tray_hidden: Vec<(HWND, bool)>,
+    /// A newer version's box, waiting for the window to be shown (`WM_APP_HELD_UPDATE`).
+    update_held: Option<Version>,
     quitting: bool,
     taskbar_created: u32,
     /// Torrents (by `InfoHashes::key_hex`) to move to the top of the queue once added.
@@ -1639,7 +1648,10 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
             title: profile::name_build(),
             status_texts: Vec::new(),
             net_tip: String::new(),
+            net_part_tip: crate::help::part_tip(hwnd, status),
+            net_tip_at: None,
             tray_hidden: Vec::new(),
+            update_held: None,
             quitting: false,
             taskbar_created: RegisterWindowMessageW(w!("TaskbarCreated")),
             queue_top: HashSet::new(),
@@ -3980,7 +3992,7 @@ fn restore_ended(alert: &Alert) -> bool {
 }
 
 unsafe fn update_status_bar() {
-    let Some((status, hwnd, parts, tip, changed, net_icon, first, net_tip)) = with_app(|a| {
+    let Some((status, hwnd, parts, tip, changed, net_icon, first)) = with_app(|a| {
         let s = &a.stats;
         let has = s.has_incoming_connections;
         let net_icon = (a.net_shown != Some(has)).then(|| {
@@ -3999,11 +4011,7 @@ unsafe fn update_status_bar() {
         // "Waiting for the network" while "Use only this network" finds none (D54)
         let net = rookparcel_frontend::network::with_status(s, net);
         let net = if a.restoring_torrents { format!("{} | {net}", tr!(BarRestoring)) } else { net };
-        let net_tip = rookparcel_frontend::network::tooltip(s);
-        let net_tip = (net_tip != a.net_tip).then(|| {
-            a.net_tip.clone_from(&net_tip);
-            net_tip
-        });
+        a.net_tip = rookparcel_frontend::network::tooltip(s);
         let [down, up] = status::bar_rates(s);
         let parts = [net, tr!(BarDht, count = s.dht_nodes), down, up];
         let tip = tr!(
@@ -4027,7 +4035,7 @@ unsafe fn update_status_bar() {
         }
         // the update notice, when there is one, is the first part
         let first = usize::from(a.updates.notice().is_some());
-        (a.status, a.hwnd, parts, tip, changed, net_icon, first, net_tip)
+        (a.status, a.hwnd, parts, tip, changed, net_icon, first)
     }) else {
         return;
     };
@@ -4035,14 +4043,11 @@ unsafe fn update_status_bar() {
         if let Some(icon) = net_icon {
             send(status, SB_SETICON, first, icon as LPARAM);
         }
-        if let Some(t) = net_tip {
-            let w = wide(&t);
-            send(status, SB_SETTIPTEXTW, first, w.as_ptr() as LPARAM);
-        }
         for (i, text) in &parts {
             let w = wide(text);
             send(status, SB_SETTEXTW, first + *i, w.as_ptr() as LPARAM);
         }
+        place_net_tip(status, first);
     }
     if changed {
         tray::set_tip(hwnd, &tip);
@@ -4234,6 +4239,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                     }
                 } else {
                     layout(hwnd);
+                    // restored from the taskbar
+                    if IsWindowVisible(hwnd) != 0 {
+                        post_held_update(hwnd);
+                    }
                 }
                 0
             }
@@ -4249,6 +4258,12 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             }
             WM_APP_ICONS => {
                 apply_icons(hwnd);
+                0
+            }
+            WM_APP_HELD_UPDATE => {
+                if let Some(v) = with_app(|a| a.update_held.take()).flatten() {
+                    show_or_hold(hwnd, Popup::Update(v));
+                }
                 0
             }
             // the menu bar in dark (D64): Windows asks the window to paint it
@@ -4519,6 +4534,14 @@ unsafe fn show_window(hwnd: HWND) {
         let others = with_app(|a| std::mem::take(&mut a.tray_hidden)).unwrap_or_default();
         crate::lock::restore_windows(&others);
         SetForegroundWindow(hwnd);
+        post_held_update(hwnd);
+    }
+}
+
+/// The box about a newer version held while the window was away comes once it is shown.
+unsafe fn post_held_update(hwnd: HWND) {
+    if with_app(|a| a.update_held.is_some()) == Some(true) {
+        unsafe { PostMessageW(hwnd, WM_APP_HELD_UPDATE, 0, 0) };
     }
 }
 
@@ -7238,6 +7261,49 @@ mod search_tests {
             assert_eq!(with_app(|a| a.stats.num_peers_connected), Some(4321));
             assert!(shown().contains(&peers), "{}", shown());
 
+            // an automatic check finds a newer version while the window is hidden (in the
+            // tray, a `--minimized` start): the notice shows, the box waits for the window
+            assert_eq!(IsWindowVisible(hwnd), 0);
+            update_done(hwnd, Ok(Manifest::parse("stable=999.0.0\n")));
+            let held = with_app(|a| a.update_held.clone()).unwrap();
+            assert_eq!(held.map(|v| v.to_string()).as_deref(), Some("999.0.0"));
+            assert!(dialogs::take_told().is_empty());
+            with_app(|a| a.update_held = None);
+
+            // the network part has a tooltip of its own on the part (the status bar's own
+            // shows only a text that is cut off), moved with it behind the update notice
+            let net_tool = || {
+                use windows_sys::Win32::UI::Controls::{TTM_GETTOOLINFOW, TTTOOLINFOW};
+                let status = with_app(|a| a.status).unwrap();
+                let mut text = [0u16; 256];
+                let mut ti: TTTOOLINFOW = zeroed();
+                ti.cbSize = size_of::<TTTOOLINFOW>() as u32;
+                ti.hwnd = status;
+                ti.uId = 1;
+                ti.lpszText = text.as_mut_ptr();
+                SendMessageW(
+                    with_app(|a| a.net_part_tip).unwrap(),
+                    TTM_GETTOOLINFOW,
+                    0,
+                    &mut ti as *mut _ as LPARAM,
+                );
+                let n = text.iter().position(|&c| c == 0).unwrap_or(0);
+                (String::from_utf16_lossy(&text[..n]), ti.rect)
+            };
+            let part_rect = |i: usize| {
+                let mut r: RECT = zeroed();
+                send(with_app(|a| a.status).unwrap(), SB_GETRECT, i, &mut r as *mut RECT as LPARAM);
+                r
+            };
+            update_status_bar();
+            let want = with_app(|a| rookparcel_frontend::network::tooltip(&a.stats)).unwrap();
+            let (text, rect) = net_tool();
+            assert_eq!(text, want);
+            // after the update notice above: the second part
+            let first = usize::from(with_app(|a| a.updates.notice().is_some()).unwrap());
+            let r = part_rect(first);
+            assert_eq!((rect.left, rect.right), (r.left, r.right));
+
             // Run Program (D67): a window started as the tests start it has none, as a remote
             // window and a demo have none, and applying options gives it none
             let run_lines =
@@ -8237,7 +8303,11 @@ unsafe fn update_done(hwnd: HWND, result: Result<Manifest, String>) {
         match (f.kind, f.answer) {
             (Kind::Automatic, Ok(Some(v))) => {
                 show_update_notice(hwnd);
-                if f.announce {
+                // not over the desktop of a window in the tray or minimized (a `--minimized`
+                // start at login): the box waits for the window (`WM_APP_HELD_UPDATE`)
+                if f.announce && (IsWindowVisible(hwnd) == 0 || IsIconic(hwnd) != 0) {
+                    with_app(|a| a.update_held = Some(v));
+                } else if f.announce {
                     show_or_hold(hwnd, Popup::Update(v));
                 }
             }
@@ -8313,6 +8383,32 @@ unsafe fn show_update_notice(hwnd: HWND) {
             send(status, SB_SETICON, 0, icon as LPARAM);
         }
         update_status_bar();
+    }
+}
+
+/// The network part's tooltip ("Your address as trackers see it", D54) on the part where it is
+/// now (`first`: after the update notice, when there is one). A status bar's own tooltip shows
+/// only for a part whose text is cut off, so the part has a tooltip of its own
+/// ([`crate::help::part_tip`]); it is moved only when its place or text changed, as moving it
+/// takes a showing tip away.
+unsafe fn place_net_tip(status: HWND, first: usize) {
+    unsafe {
+        let mut r: RECT = zeroed();
+        if send(status, SB_GETRECT, first, &mut r as *mut RECT as LPARAM) == 0 {
+            return;
+        }
+        let Some((tip, text)) = with_app(|a| {
+            let now = (r.left, r.top, r.right, r.bottom, a.net_tip.clone());
+            (a.net_tip_at.as_ref() != Some(&now)).then(|| {
+                a.net_tip_at = Some(now);
+                (a.net_part_tip, a.net_tip.clone())
+            })
+        })
+        .flatten() else {
+            return;
+        };
+        let part = (!text.is_empty()).then_some((r, text.as_str()));
+        crate::help::place_part_tip(tip, status, part);
     }
 }
 

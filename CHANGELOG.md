@@ -4,6 +4,17 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-04_120254_1796382174: 1.2.116, the update box waits for the window; the network part's own tooltip
+
+- **Update box held (Win32, GTK):** an automatic check that finds a new version while the
+  window is in the tray or minimized (a `--minimized` start) no longer pops its box over the
+  desktop; the box is asked when the window is shown. The status-bar notice shows at once and
+  the version counts as seen, so a user who never opens the window keeps only the notice.
+- **Network part tooltip (Win32, D54):** the status bar's network part has its own tooltip
+  control (`help::part_tip`), moved only when the part or its text changes; the native part
+  tip showed only when the text was cut off. Unit-tested, not hovered live.
+- Win32 202 tests, clippy `-D warnings` (GTK cross-linted for Linux).
+
 ## 2026-12-04_115531_1796381731: 1.2.115, backlog pass: the tray, the Trackers page, menu help, an icon-pack Low
 
 - **The owner asked** to work on the rest of the backlog. This first change set takes the items
