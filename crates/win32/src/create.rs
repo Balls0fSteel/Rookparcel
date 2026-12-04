@@ -191,6 +191,10 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         if let Some(r) = crate::theme::dialog_message(dlg, msg, wp, lp) {
             return r;
         }
+        // moved onto a monitor of another scale: kept on its screen
+        if let Some(r) = crate::dialogs::rescale_message(dlg, msg) {
+            return r;
+        }
         if msg == WM_INITDIALOG {
             SetWindowLongPtrW(dlg, DWLP_USER, lp);
             init(dlg, &(*(lp as *const State)).remembered);

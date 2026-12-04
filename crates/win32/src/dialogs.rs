@@ -840,6 +840,98 @@ pub fn keep_in_work_area(window: HWND) {
     }
 }
 
+/// A resizable `window` (Add Torrent) larger than its monitor's work area takes the area's size
+/// at most; a fixed one is left as it is.
+fn shrink_to_work_area(window: HWND) {
+    use windows_sys::Win32::Foundation::RECT;
+    use windows_sys::Win32::Graphics::Gdi::{
+        GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GWL_STYLE, GetWindowLongW, GetWindowRect, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, SetWindowPos,
+        WS_THICKFRAME,
+    };
+    unsafe {
+        if GetWindowLongW(window, GWL_STYLE) as u32 & WS_THICKFRAME == 0 {
+            return;
+        }
+        let mut mi: MONITORINFO = zeroed();
+        mi.cbSize = size_of::<MONITORINFO>() as u32;
+        let mut r: RECT = zeroed();
+        if GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &mut mi) == 0
+            || GetWindowRect(window, &mut r) == 0
+        {
+            return;
+        }
+        let w = mi.rcWork;
+        let (width, height) = (r.right - r.left, r.bottom - r.top);
+        let fitted = (width.min(w.right - w.left), height.min(w.bottom - w.top));
+        if fitted != (width, height) {
+            SetWindowPos(
+                window,
+                null_mut(),
+                0,
+                0,
+                fitted.0,
+                fitted.1,
+                SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
+            );
+        }
+    }
+}
+
+/// Posted to a dialog after Windows rescaled it ([`rescale_message`]).
+const WM_APP_RESCALED: u32 = windows_sys::Win32::UI::WindowsAndMessaging::WM_APP + 30;
+/// The dialog's window properties while the user drags it, and once its scale changed on the way.
+const PROP_MOVING: &str = "RookparcelMoving";
+const PROP_RESCALED: &str = "RookparcelRescaled";
+
+/// A DPI change of a dialog that opens at a size fitted to its screen (Properties, Add Torrent,
+/// Create Torrent; `fit_points`): Windows rescales its controls and fonts, which may run it past
+/// a smaller screen of a larger scale (a 1080-line one at 150 %). Its texts are fitted again and
+/// its buttons kept on the screen ([`keep_in_work_area`]); while the user drags it, once it is
+/// dropped (it is theirs to place until then). Observes `WM_DPICHANGED` and the drag's
+/// messages (`None`: the default handling stays); `Some` for its own posted message. Call it
+/// from the dialog procedure before anything else that handles these messages.
+pub unsafe fn rescale_message(dlg: HWND, msg: u32) -> Option<isize> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetPropW, PostMessageW, RemovePropW, SetPropW, WM_DPICHANGED, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE,
+        WM_NCDESTROY,
+    };
+    let (moving, rescaled) = (wide(PROP_MOVING), wide(PROP_RESCALED));
+    unsafe {
+        match msg {
+            WM_DPICHANGED if !GetPropW(dlg, moving.as_ptr()).is_null() => {
+                SetPropW(dlg, rescaled.as_ptr(), 1 as _);
+            }
+            WM_DPICHANGED => {
+                PostMessageW(dlg, WM_APP_RESCALED, 0, 0);
+            }
+            WM_ENTERSIZEMOVE => {
+                SetPropW(dlg, moving.as_ptr(), 1 as _);
+            }
+            WM_EXITSIZEMOVE => {
+                RemovePropW(dlg, moving.as_ptr());
+                if !RemovePropW(dlg, rescaled.as_ptr()).is_null() {
+                    PostMessageW(dlg, WM_APP_RESCALED, 0, 0);
+                }
+            }
+            WM_APP_RESCALED => {
+                crate::fit::fit_texts(dlg, |_| Some(0));
+                shrink_to_work_area(dlg);
+                keep_in_work_area(dlg);
+                return Some(1);
+            }
+            WM_NCDESTROY => {
+                RemovePropW(dlg, moving.as_ptr());
+                RemovePropW(dlg, rescaled.as_ptr());
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
 impl Template {
     pub fn new(cx: i16, cy: i16) -> Template {
         Template::with_points(cx, cy, None)
@@ -992,6 +1084,87 @@ mod tests {
             assert!(size(351, system - 1) < size(351, system));
             let row = (size(80, MIN_POINTS) - size(0, MIN_POINTS)) / 8;
             assert!(row >= (13 * dpi as i32 + 95) / 96, "{row} px at {dpi}");
+        }
+    }
+
+    unsafe extern "system" fn rescaling(dlg: HWND, msg: u32, _: WPARAM, _: LPARAM) -> isize {
+        unsafe { rescale_message(dlg, msg).unwrap_or(0) }
+    }
+
+    /// A dialog Windows rescaled (moved onto a monitor of another scale) and left running past
+    /// its screen's bottom is moved back so its buttons show, at once or, while dragged, when it
+    /// is dropped (Properties, Add Torrent and Create Torrent: seen on a 1080-line monitor at
+    /// 150 %, where Properties' OK went below the screen).
+    #[test]
+    fn a_rescaled_dialog_is_kept_on_its_screen() {
+        use windows_sys::Win32::Foundation::RECT;
+        use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            DispatchMessageW, GetWindowRect, MSG, PM_REMOVE, PeekMessageW, SWP_NOSIZE, SWP_NOZORDER,
+            SetWindowPos, WM_DPICHANGED, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE,
+        };
+        let mut t = Template::new(200, 100);
+        t.item(BUTTON, IDOK as u16, WS_CHILD | BS_PUSHBUTTON as u32, [7, 79, 50, 14], "OK");
+        let template = t.finish();
+        unsafe {
+            let dlg = CreateDialogIndirectParamW(
+                GetModuleHandleW(null()),
+                template.as_ptr() as *const DLGTEMPLATE,
+                null_mut(),
+                Some(rescaling),
+                0,
+            );
+            assert!(!dlg.is_null());
+            let window = TestWindow(dlg);
+            let (work, _) = work_area(dlg);
+            let rect = || {
+                let mut r: RECT = zeroed();
+                GetWindowRect(dlg, &mut r);
+                r
+            };
+            let pump = || {
+                let mut m: MSG = zeroed();
+                while PeekMessageW(&mut m, dlg, 0, 0, PM_REMOVE) != 0 {
+                    DispatchMessageW(&m);
+                }
+            };
+            // a rescale (the same DPI and rectangle: Windows' own handling changes nothing)
+            let rescale = || {
+                let dpi = GetDpiForWindow(dlg) as usize;
+                let r = rect();
+                SendMessageW(dlg, WM_DPICHANGED, dpi | (dpi << 16), &r as *const RECT as isize);
+            };
+            let hang = || {
+                SetWindowPos(
+                    dlg,
+                    null_mut(),
+                    work.left + 10,
+                    work.bottom - 20,
+                    0,
+                    0,
+                    SWP_NOSIZE | SWP_NOZORDER,
+                );
+            };
+            hang();
+            rescale();
+            pump();
+            assert!(rect().bottom <= work.bottom, "on the screen again");
+            // dragged: the user places it; dropped, it is kept on the screen
+            SendMessageW(dlg, WM_ENTERSIZEMOVE, 0, 0);
+            hang();
+            rescale();
+            pump();
+            assert_eq!(rect().top, work.bottom - 20, "not while dragged");
+            SendMessageW(dlg, WM_EXITSIZEMOVE, 0, 0);
+            pump();
+            assert!(rect().bottom <= work.bottom, "dropped");
+            // a drag without a rescale leaves it where it was dropped
+            SendMessageW(dlg, WM_ENTERSIZEMOVE, 0, 0);
+            hang();
+            SendMessageW(dlg, WM_EXITSIZEMOVE, 0, 0);
+            pump();
+            assert_eq!(rect().top, work.bottom - 20);
+            drop(window);
         }
     }
 
