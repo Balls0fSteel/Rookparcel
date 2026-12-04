@@ -676,6 +676,12 @@ impl Core {
         &self.extra_trackers
     }
 
+    /// The tracker list from the web, for a Preferences page's status line
+    /// ([`TrackerList::status_for`]); `None` in a remote window.
+    pub fn tracker_list(&self) -> Option<&TrackerList> {
+        self.trackers.as_ref()
+    }
+
     /// Preferences > Advanced > Trackers' status line for the list from the web
     /// ([`TrackerList::status`]); empty when there is none to show.
     pub fn tracker_list_status(&self) -> String {
@@ -741,6 +747,11 @@ impl Core {
     /// list is there.
     pub fn resolve_countries(&self) -> bool {
         self.geoip.enabled()
+    }
+
+    /// The peer countries' database for a status line ([`GeoIp::status`]): empty while off.
+    pub fn geoip_status(&self) -> String {
+        self.geoip.status()
     }
 
     /// The Peers tab's Resolve Countries: the option stored (and saved) and put into effect,

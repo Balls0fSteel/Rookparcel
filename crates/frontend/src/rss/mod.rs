@@ -724,7 +724,7 @@ const MAX_VALIDATOR: usize = 1024;
 
 /// A response's validator as kept: trimmed; dropped (no conditional request) when longer than
 /// [`MAX_VALIDATOR`] or holding control characters, which a valid one never does.
-fn validator(value: Option<&str>) -> String {
+pub(crate) fn validator(value: Option<&str>) -> String {
     let v = value.unwrap_or_default().trim();
     if v.len() > MAX_VALIDATOR || v.chars().any(char::is_control) { String::new() } else { v.to_owned() }
 }

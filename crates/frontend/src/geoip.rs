@@ -478,6 +478,11 @@ pub struct GeoIp {
     enabled: bool,
     /// The table in use (also published), or `None`.
     table: Option<Arc<CountryTable>>,
+    /// Its [`CountryTable::ranges`], counted once.
+    ranges: usize,
+    /// A line for the Logger from [`GeoIp::configure`] (the kept copy loaded), which the next
+    /// [`GeoIp::tick`] gives.
+    pending: Option<String>,
     error: Option<Reject>,
     next: Option<Instant>,
     running: Option<mpsc::Receiver<Fetched>>,
@@ -507,6 +512,8 @@ impl GeoIp {
             dir: settings_dir.filter(|_| !demo),
             enabled: false,
             table: None,
+            ranges: 0,
+            pending: None,
             error: None,
             next: None,
             running: None,
@@ -537,6 +544,7 @@ impl GeoIp {
         self.enabled = enabled;
         if !enabled {
             self.table = None;
+            self.pending = None;
             self.error = None;
             self.next = None;
             // a fetch under way runs out (`tick` drops its list): one turned on again waits for
@@ -549,16 +557,35 @@ impl GeoIp {
             return;
         }
         if let Some(t) = self.cache().and_then(|p| load_cache(&p)) {
+            let month = month_text(t.month);
             self.set_table(t);
+            self.pending = Some(tr!(LogGeoipKept, count = self.ranges, month = month));
         }
         let fresh = self.table.as_ref().is_some_and(|t| t.month >= month_of((self.now)()));
         self.next = (!fresh).then(Instant::now);
     }
 
     fn set_table(&mut self, t: CountryTable) {
+        self.ranges = t.ranges();
         let t = Arc::new(t);
         self.table = Some(t.clone());
         publish(Some(t));
+    }
+
+    /// The Preferences' status line under the box: empty while it is off; the list in use (its
+    /// ranges and month), after the last download's error when that failed.
+    pub fn status(&self) -> String {
+        if !self.enabled {
+            return String::new();
+        }
+        let have =
+            self.table.as_ref().map(|t| tr!(GeoipStatusOk, count = self.ranges, month = month_text(t.month)));
+        match (&self.error, have) {
+            (Some(e), Some(have)) => format!("{} {have}", tr!(TrackersStatusFailed, error = e.text())),
+            (Some(e), None) => tr!(TrackersStatusFailed, error = e.text()),
+            (None, Some(have)) => have,
+            (None, None) => tr!(TrackersStatusNone).to_owned(),
+        }
     }
 
     /// Whether peer countries are on.
@@ -575,7 +602,7 @@ impl GeoIp {
     /// transfers are held. `proxy` is asked only when a fetch starts. Returns lines for the
     /// Logger.
     pub fn tick(&mut self, proxy: impl FnOnce() -> Option<FetchProxy>) -> Vec<String> {
-        let mut log = Vec::new();
+        let mut log: Vec<String> = self.pending.take().into_iter().collect();
         if let Some(rx) = &self.running {
             match rx.try_recv() {
                 Ok((result, held)) => {
@@ -633,11 +660,7 @@ impl GeoIp {
         let current = month_of((self.now)());
         match result {
             Ok(t) => {
-                log.push(tr!(
-                    LogGeoipLoaded,
-                    count = t.ranges(),
-                    month = format!("{}-{:02}", t.month / 100, t.month % 100)
-                ));
+                log.push(tr!(LogGeoipLoaded, count = t.ranges(), month = month_text(t.month)));
                 // last month's list: this month's is tried again tomorrow
                 self.next = (t.month < current).then(|| Instant::now() + REFRESH);
                 self.error = None;
@@ -677,6 +700,11 @@ impl Drop for GeoIp {
             publish(None);
         }
     }
+}
+
+/// A list's month (`yyyymm`) as the Logger and the status line name it: `2026-11`.
+fn month_text(ym: u32) -> String {
+    format!("{}-{:02}", ym / 100, ym % 100)
 }
 
 fn part_of(cache: PathBuf) -> PathBuf {
@@ -1219,12 +1247,16 @@ mod tests {
         let dir = temp("schedule");
         let mut g = geo(Some(dir.clone()), csv_now);
         g.configure(true);
+        assert_eq!(g.status(), tr!(TrackersStatusNone));
         let log = run(&mut g);
         assert_eq!(log.len(), 1, "{log:?}");
         assert!(log[0].contains("2026-11"), "{log:?}");
         assert_eq!(lookup(ip("5.6.7.8")).map(Country::code), Some("DE"));
         assert!(dir.join(CACHE_FILE).is_file() && !dir.join("geoip.bin.part").exists());
         assert!(g.next.is_none(), "this month's list waits for next month");
+        let ranges = g.table().unwrap().ranges();
+        let ok = tr!(GeoipStatusOk, count = ranges, month = "2026-11");
+        assert_eq!(g.status(), ok);
 
         // a program left running into the next month asks for its list; not out yet, last
         // month's is the one in use: it is not fetched again, and nothing is logged
@@ -1237,14 +1269,24 @@ mod tests {
         assert_eq!(lookup(ip("5.6.7.8")).map(Country::code), Some("DE"));
         g.now = nov_2026;
 
-        // off drops the table, the file stays; on again loads it without a fetch
+        // off drops the table, the file stays; on again loads it without a fetch, and the Logger
+        // says so at the next tick
         g.configure(false);
         assert!(current().is_none());
+        assert_eq!(g.status(), "");
         assert!(dir.join(CACHE_FILE).is_file());
         g.fetcher = never;
         g.configure(true);
-        assert!(run(&mut g).is_empty());
+        assert_eq!(run(&mut g), [tr!(LogGeoipKept, count = ranges, month = "2026-11")]);
+        assert!(run(&mut g).is_empty(), "once");
         assert_eq!(lookup(ip("1.0.2.1")).map(Country::code), Some("CN"));
+        assert_eq!(g.status(), ok);
+        // turned off before the tick: nothing is said
+        g.configure(false);
+        g.configure(true);
+        g.configure(false);
+        assert!(run(&mut g).is_empty());
+        g.configure(true);
         drop(g);
         assert!(current().is_none(), "dropped with its owner");
 
@@ -1264,6 +1306,8 @@ mod tests {
         assert_eq!(log.len(), 1);
         assert_eq!(g.error(), Some(&Reject::NotAList));
         assert_eq!(lookup(ip("5.6.7.8")).map(Country::code), Some("DE"));
+        let failed = tr!(TrackersStatusFailed, error = tr!(GeoipErrNotList));
+        assert_eq!(g.status(), format!("{failed} {}", tr!(GeoipStatusOk, count = ranges, month = "2026-10")));
         drop(g);
         let _ = std::fs::remove_dir_all(dir);
 
