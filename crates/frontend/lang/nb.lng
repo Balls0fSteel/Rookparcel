@@ -110,6 +110,7 @@ MenuShowToolbar=Vis &verktøylinje
 MenuShowDetails=Vis &detaljer
 MenuShowStatus=Vis &statuslinje
 MenuShowTree=Vis &kategoriliste
+MenuColumns=Kol&onner
 MenuAutoShutdown=Automatisk a&vslutning
 MenuCloseToTray=Lukk til &systemstatusfeltet
 MenuMinimizeToTray=&Minimer til systemstatusfeltet

@@ -614,6 +614,8 @@ helps! {
     MenuShowStatus = "Shows or hides the status bar at the bottom of the window with the transfer rates and totals.";
     /// win32 app.rs cmd::SHOW_TREE -> toggles show_tree, update_visibility
     MenuShowTree = "Shows or hides the category list on the left that filters the torrents by state and label.";
+    /// win32 app.rs COLUMNS_MENU, fill_column_menu -> toggle_column
+    MenuColumns = "Chooses which columns the torrent list shows, as a right-click on its header does. Name always stays.";
     /// win32 app.rs main_menu, AutoMode::MENU; frontend auto_shutdown
     MenuAutoShutdown = "Quits Rookparcel or puts the computer on standby, hibernates or shuts it down when the torrents are done, once something has run since you chose it. Lasts for this run only.";
     /// win32 app.rs cmd::AUTO_SHUTDOWN_BASE -> auto_shutdown.set_mode(None)

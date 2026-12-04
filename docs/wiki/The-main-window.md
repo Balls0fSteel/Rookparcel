@@ -20,7 +20,7 @@ Each part except the menus and the torrent list can be hidden from the **Options
 ## The menus
 
 - **File:** **Add Torrent...**, **Add Torrent from URL...**, **Create New Torrent...**, **Import from qBittorrent...**, **Import from µTorrent...**, **Profiles**, **Connect to Remote...**, **Lock Rookparcel** (<kbd>Ctrl</kbd>+<kbd>L</kbd>; see [Locking Rookparcel](Locking-Rookparcel)) and **Exit**.
-- **Options:** **Preferences**, **Setup Guide**, **RSS Downloader...**, the four **Show** items above, **Auto Shutdown**, **Close to Tray** and **Minimize to Tray**.
+- **Options:** **Preferences**, **Setup Guide**, **RSS Downloader...**, the four **Show** items above, **Columns** (see [Columns](#columns)), **Auto Shutdown**, **Close to Tray** and **Minimize to Tray**.
 - **Help:** **Rookparcel Website**, **Check for Updates**, **Statistics**, **Donate**, **About Rookparcel** and **Third-Party Notices**. **Statistics** (new in 1.2.39) shows what Rookparcel uploaded and downloaded in all its sessions and in this one, the share ratio, the data thrown away, the connected peers and the disk queue and read cache; the all-time totals stay when torrents are removed. **Donate** (new in 1.2.34) shows a short note and a button that opens the website's donation page in your browser.
 
 *File > Profiles is new in 1.1.48 and Options > Setup Guide in 1.1.62.*
@@ -72,7 +72,7 @@ The list on the left narrows the torrent list. Each entry shows how many torrent
 | **Tags** > *a tag* | torrents with that tag; one entry per tag, also for a tag no torrent has (0) |
 | **Feeds** | your RSS feeds; picking one shows its items in the list |
 
-Labels are made and given from the torrent list's right-click menu. See [Managing torrents](Managing-torrents#labels). Tags are given the same way; right-click the **Tags** branch for **New Tag...**, or a tag for **Delete Tag**. See [Managing torrents](Managing-torrents#tags) (*tags are new in 1.2.63*). The Feeds branch has its own right-click menu; see [RSS Downloader](RSS-Downloader).
+Labels are made and given from the torrent list's right-click menu. See [Managing torrents](Managing-torrents#labels). Tags are given the same way. The **+** at the end of the **Tags** heading makes a new tag without giving it to any torrent. Select a tag and the delete button at the end of its row, or <kbd>Delete</kbd>, deletes it after asking; <kbd>Delete</kbd> in the category list never removes torrents. Right-clicking the **Tags** branch (**New Tag...**) or a tag (**Delete Tag**) does the same. See [Managing torrents](Managing-torrents#tags) (*tags are new in 1.2.63, the buttons in 1.2.107*). The Feeds branch has its own right-click menu; see [RSS Downloader](RSS-Downloader).
 
 ## The torrent list
 
@@ -82,7 +82,7 @@ Double-click a finished torrent to open its folder in Explorer. Double-click a t
 
 ### Columns
 
-Right-click the column headers to show or hide columns. **Name** is always shown. Drag a header to move the column; drag its edge to change the width.
+Right-click the column headers, or choose **Options > Columns** (in the macOS app **View > Columns**), to show or hide columns. **Name** is always shown. *Options > Columns is new in 1.2.107.* Drag a header to move the column; drag its edge to change the width.
 
 | Column | Shows | Shown at first |
 |---|---|---|
@@ -163,15 +163,15 @@ Rookparcel puts an icon in the notification area. Hovering it shows the version 
 ## In the GTK version (Linux, BSD)
 
 - The same layout: toolbar, category list, torrent list, detail tabs and status bar. The toolbar has no **Preferences** button; use **Options > Preferences** or <kbd>Ctrl</kbd>+<kbd>P</kbd>.
-- The **Options** menu has **Preferences**, **Setup Guide**, **RSS Downloader...** and **Auto Shutdown**. There are no **Show** items and no tray items in it. **File** has **Lock Rookparcel** as on Windows.
+- The **Options** menu has **Preferences**, **Setup Guide**, **RSS Downloader...**, **Columns** and **Auto Shutdown**. There are no **Show** items and no tray items in it. **File** has **Lock Rookparcel** as on Windows.
 - **File > Exit** is also <kbd>Ctrl</kbd>+<kbd>Q</kbd>.
-- Right-clicking a column header shows or hides columns; headers can be dragged to reorder them.
+- Right-clicking a column header, or **Options > Columns**, shows or hides columns; headers can be dragged to reorder them.
 - Double-click works as on Windows: a finished torrent opens its folder, another one opens Properties.
 
 ## In the Web UI
 
 - The page has a toolbar (**Add Torrent**, **Add URL**, **Remove**, **Start**, **Pause**, **Stop**, **Up**, **Down**, **RSS**, **Preferences** and **Find**), the category list, the torrent list and the same seven detail tabs, plus a search box that filters the list by name.
-- Click a header to sort, drag it to reorder, drag its edge to resize. Right-click the headers to show or hide columns; **Reset Columns** goes back to the default.
+- Click a header to sort, drag it to reorder, drag its edge to resize. Right-click the headers, or choose **Columns** under the ⋯ button, to show or hide columns; **Reset Columns** goes back to the default.
 - On a phone, the category list opens from the ☰ button, and the ⋯ button has the actions that do not fit, **Sort By** and **Sort Descending**.
 
 See [Web UI](Web-UI).

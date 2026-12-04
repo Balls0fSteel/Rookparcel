@@ -129,7 +129,7 @@ A torrent has one label, but it can have any number of tags besides it, such as 
 - **Tags >** *a tag* gives that tag to the selected torrents. A tag every selected torrent has is ticked; choosing it takes it off them all. A tag only some of them have is not ticked (the macOS app shows a mixed mark), and choosing it gives it to all.
 - **Tags > Remove All Tags** takes every tag off the selected torrents. The tags themselves stay.
 
-A tag stays in the category list when no torrent has it any more, with a count of 0. To get rid of it, right-click it in the category list and choose **Delete Tag**: Rookparcel asks "Delete the tag "*name*"? Every torrent that has it loses it." The torrents themselves stay. **New Tag...** in that menu makes a tag without giving it to any torrent.
+A tag stays in the category list when no torrent has it any more, with a count of 0. To get rid of it, select it in the category list and click the delete button at the end of its row, or press <kbd>Delete</kbd>, or right-click it and choose **Delete Tag**: Rookparcel asks "Delete the tag "*name*"? Every torrent that has it loses it." The torrents themselves stay. The **+** at the end of the **Tags** heading (or **New Tag...** in its right-click menu) makes a tag without giving it to any torrent. *The buttons are new in 1.2.107.*
 
 A name cannot be empty or contain a comma, a tab or a line break. Spaces at either end are dropped, and a name longer than 128 bytes is cut. Names are case-sensitive: `tv` and `TV` are two tags. There can be at most 1024 tags.
 

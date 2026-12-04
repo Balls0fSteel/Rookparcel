@@ -110,6 +110,7 @@ MenuShowToolbar=Показывать панель &инструментов
 MenuShowDetails=Показывать &подробности
 MenuShowStatus=Показывать строку &состояния
 MenuShowTree=Показывать список &категорий
+MenuColumns=Стол&бцы
 MenuAutoShutdown=&Автовыключение
 MenuCloseToTray=Закрывать в &трей
 MenuMinimizeToTray=&Сворачивать в трей

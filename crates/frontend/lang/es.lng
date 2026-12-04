@@ -110,6 +110,7 @@ MenuShowToolbar=Mostrar barra de &herramientas
 MenuShowDetails=Mostrar &detalles
 MenuShowStatus=Mostrar barra de &estado
 MenuShowTree=Mostrar lista de &categorías
+MenuColumns=Col&umnas
 MenuAutoShutdown=&Apagado automático
 MenuCloseToTray=Cerrar a la &bandeja
 MenuMinimizeToTray=&Minimizar a la bandeja

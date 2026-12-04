@@ -1091,6 +1091,8 @@
           },
         },
         { label: T("WebSortBy"), sub: sortBy },
+        // the phone's list has no columns
+        ...(phone ? [] : [{ label: T("MenuColumns"), sub: columnItems() }]),
         { label: T("WebSortDescending"), chk: !!sort[1], run: () => setSort([sort[0], !sort[1]]) },
         { label: T("WebTheme"), sub: themeItems() },
         "-",
@@ -1235,9 +1237,9 @@
     hdr.addEventListener("pointerup", up);
     hdr.addEventListener("pointercancel", up);
   }
-  hdr.addEventListener("contextmenu", (ev) => {
-    ev.preventDefault();
-    if (!hello) return;
+  /// The torrent list's columns, each checked while shown (Name stays), then Reset Columns:
+  /// the header's menu, and Columns under the toolbar's ⋯.
+  function columnItems() {
     const hiddenSet = new Set(layout.hidden);
     const items = hello.columns.map((c) => ({
       label: c.title,
@@ -1260,7 +1262,12 @@
         applyColumns(true);
       },
     });
-    openMenu(items, ev.clientX, ev.clientY);
+    return items;
+  }
+  hdr.addEventListener("contextmenu", (ev) => {
+    ev.preventDefault();
+    if (!hello) return;
+    openMenu(columnItems(), ev.clientX, ev.clientY);
   });
 
   // ---- category tree -------------------------------------------------------------------
@@ -1303,7 +1310,9 @@
     const tg = document.createElement("div");
     tg.className = "group";
     tg.dataset.tags = "";
-    tg.textContent = T("CatTags");
+    const tgt = document.createElement("span");
+    tgt.textContent = T("CatTags");
+    tg.append(tgt, treeButton("+", T("MenuNewTag"), newTag));
     tree.appendChild(tg);
     for (const name of ["", ...tags]) {
       const it = document.createElement("div");
@@ -1317,10 +1326,27 @@
       n.className = "n";
       n.textContent = tagCounts.has(name) ? String(tagCounts.get(name)) : "";
       it.append(t, n);
+      // Delete Tag, shown on the selected tag's row
+      if (name) it.append(treeButton("×", T("MenuDeleteTag"), () => deleteTag(name), "del"));
       tree.appendChild(it);
     }
     rssRenderTree();
     markTree();
+  }
+  /// A small button in the category list (the Tags group's New Tag, a tag's Delete Tag): its
+  /// click is its own, not the row's.
+  function treeButton(text, title, run, extra) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "tree-btn" + (extra ? " " + extra : "");
+    b.textContent = text;
+    b.title = title;
+    b.setAttribute("aria-label", title);
+    b.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      run();
+    });
+    return b;
   }
   function markTree() {
     for (const it of $("tree").querySelectorAll(".item")) {
@@ -1356,7 +1382,8 @@
     for (const it of $("tree").querySelectorAll(".item[data-tag]")) {
       const n = tagCounts.get(it.dataset.tag);
       const text = n === undefined ? "" : String(n);
-      if (it.lastChild.textContent !== text) it.lastChild.textContent = text;
+      const el = it.querySelector(".n");
+      if (el.textContent !== text) el.textContent = text;
     }
   }
   /// The tick's Labels branch: the names when they changed (another client or the qBittorrent

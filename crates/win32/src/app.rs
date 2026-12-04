@@ -65,11 +65,11 @@ use windows_sys::Win32::UI::Controls::*;
 use windows_sys::Win32::UI::HiDpi::{GetDpiForWindow, SystemParametersInfoForDpi};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetFocus, GetKeyState, ReleaseCapture, SetCapture, SetFocus, VK_ADD, VK_CONTROL, VK_DELETE, VK_DOWN,
-    VK_ESCAPE, VK_LEFT, VK_RETURN, VK_RIGHT, VK_SUBTRACT,
+    VK_ESCAPE, VK_LEFT, VK_RETURN, VK_RIGHT, VK_SHIFT, VK_SUBTRACT,
 };
 use windows_sys::Win32::UI::Shell::{
-    DragAcceptFiles, DragFinish, DragQueryFileW, FOLDERID_Downloads, HDROP, SHGetKnownFolderPath,
-    ShellExecuteW,
+    DefSubclassProc, DragAcceptFiles, DragFinish, DragQueryFileW, FOLDERID_Downloads, HDROP,
+    SHGetKnownFolderPath, SetWindowSubclass, ShellExecuteW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 use windows_sys::core::{PCWSTR, w};
@@ -388,6 +388,10 @@ mod cmd {
     pub const RESOLVE_COUNTRIES: u16 = 166;
     /// The Files tab's menu: Show Piece Bars (D84), `ui.files_piece_bars`.
     pub const FILES_PIECE_BARS: u16 = 167;
+    /// The category list's buttons on the Tags group (and the Delete key there): New Tag...
+    /// (made known, on no torrent) and Delete Tag on the selected tag's row.
+    pub const TREE_TAG_NEW: u16 = 168;
+    pub const TREE_TAG_DELETE: u16 = 169;
     /// File > Profiles' list, by `profile::menu` index (at most 256 entries).
     pub const PROFILE_BASE: u16 = 3700;
     /// The torrent menu's Label list, by `App::menu_labels` index (at most `LABEL_COUNT`).
@@ -1130,6 +1134,17 @@ pub fn run(args: Args) -> i32 {
                 with_app(|a| ((a.search == msg.hwnd || a.files_filter == msg.hwnd), a.lv == msg.hwnd))
                     .unwrap_or((false, false));
             let enter = msg.message == WM_KEYDOWN && msg.wParam as u16 == VK_RETURN;
+            // Delete in the category list never removes torrents: on a tag's row it deletes the
+            // tag (after asking), elsewhere it does nothing
+            if msg.message == WM_KEYDOWN
+                && msg.wParam as u16 == VK_DELETE
+                && with_app(|a| a.tree == msg.hwnd) == Some(true)
+            {
+                if GetKeyState(VK_SHIFT as i32) >= 0 && selected_tree_tag().is_some() {
+                    PostMessageW(hwnd, WM_COMMAND, cmd::TREE_TAG_DELETE as WPARAM, 0);
+                }
+                continue;
+            }
             if in_search || (enter && !in_list) || TranslateAcceleratorW(hwnd, haccel, &msg) == 0 {
                 TranslateMessage(&msg);
                 DispatchMessageW(&msg);
@@ -1174,6 +1189,10 @@ unsafe fn main_menu() -> HMENU {
         append(options, cmd::SHOW_DETAILS, tr!(MenuShowDetails));
         append(options, cmd::SHOW_STATUS, tr!(MenuShowStatus));
         append(options, cmd::SHOW_TREE, tr!(MenuShowTree));
+        // Options > Columns: the header's column menu, filled as it opens
+        let columns = CreatePopupMenu();
+        COLUMNS_MENU.with(|m| m.set(columns));
+        submenu(options, columns, tr!(MenuColumns));
         separator(options);
         let auto = CreatePopupMenu();
         for (i, &m) in AutoMode::MENU.iter().enumerate() {
@@ -1206,6 +1225,8 @@ unsafe fn main_menu() -> HMENU {
 }
 
 thread_local! {
+    /// Options > Columns' submenu, filled by [`fill_column_menu`] each time it opens.
+    static COLUMNS_MENU: std::cell::Cell<HMENU> = const { std::cell::Cell::new(null_mut()) };
     /// File > Profiles' submenu and the profiles it lists, by [`cmd::PROFILE_BASE`] offset.
     static PROFILES: RefCell<(HMENU, Vec<Option<String>>)> = const { RefCell::new((null_mut(), Vec::new())) };
 }
@@ -1423,6 +1444,8 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
             WS_EX_CLIENTEDGE,
             IDC_TREE,
         );
+        // the Tags group's buttons take their clicks before the tree does
+        SetWindowSubclass(tree, Some(tree_proc), 1, 0);
         let lv = controls::create_report(hwnd, IDC_LIST, true);
         // the state icon goes in the Name column wherever it is
         send(lv, LVM_SETEXTENDEDLISTVIEWSTYLE, LVS_EX_SUBITEMIMAGES as usize, LVS_EX_SUBITEMIMAGES as isize);
@@ -4076,6 +4099,16 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                 rss_collect();
                 0
             }
+            // Options > Columns opening: the columns as they are now
+            WM_INITMENUPOPUP if COLUMNS_MENU.with(|m| m.get()) == wparam as HMENU => {
+                if let Some(cols) = with_app(|a| {
+                    sync_columns(a);
+                    a.columns.clone()
+                }) {
+                    fill_column_menu(wparam as HMENU, &cols);
+                }
+                0
+            }
             // File > Profiles opening: the profiles as they are now
             WM_INITMENUPOPUP if PROFILES.with(|p| p.borrow().0) == wparam as HMENU => {
                 fill_profiles(wparam as HMENU);
@@ -4976,15 +5009,24 @@ unsafe fn column_menu(hwnd: HWND, p: POINT) {
         };
         let menu = build_column_menu(&cols);
         let id = popup(hwnd, menu, p.x, p.y);
-        if id >= cmd::COLUMN_BASE && ((id - cmd::COLUMN_BASE) as usize) < Column::ALL.len() {
-            let col = Column::ALL[(id - cmd::COLUMN_BASE) as usize];
-            with_app(|a| {
-                if let Some(slot) = a.columns.iter_mut().find(|(c, _)| *c == col) {
-                    slot.1 = -slot.1;
-                }
-            });
-            rebuild_columns();
+        if (cmd::COLUMN_BASE..cmd::COLUMN_BASE + Column::ALL.len() as u16).contains(&id) {
+            toggle_column(id);
         }
+    }
+}
+
+/// A column item of the header's menu or Options > Columns ([`cmd::COLUMN_BASE`] + its
+/// index): shows the column or hides it.
+unsafe fn toggle_column(id: u16) {
+    unsafe {
+        let Some(&col) = Column::ALL.get((id - cmd::COLUMN_BASE) as usize) else { return };
+        with_app(|a| {
+            sync_columns(a);
+            if let Some(slot) = a.columns.iter_mut().find(|(c, _)| *c == col) {
+                slot.1 = -slot.1;
+            }
+        });
+        rebuild_columns();
     }
 }
 
@@ -4992,12 +5034,23 @@ unsafe fn column_menu(hwnd: HWND, p: POINT) {
 unsafe fn build_column_menu(cols: &[(Column, i32)]) -> HMENU {
     unsafe {
         let menu = CreatePopupMenu();
+        fill_column_menu(menu, cols);
+        menu
+    }
+}
+
+/// [`build_column_menu`]'s items, put into `menu` in place of what it held (also Options >
+/// Columns, as it opens).
+unsafe fn fill_column_menu(menu: HMENU, cols: &[(Column, i32)]) {
+    unsafe {
+        while GetMenuItemCount(menu) > 0 {
+            DeleteMenu(menu, 0, MF_BYPOSITION);
+        }
         for (idx, c) in Column::ALL.into_iter().enumerate() {
             let shown = cols.iter().any(|&(d, w)| d == c && w > 0);
             let flags = checked(shown) | grayed(c == Column::Name);
             append_flags(menu, flags, cmd::COLUMN_BASE + idx as u16, c.title());
         }
-        menu
     }
 }
 
@@ -5371,6 +5424,10 @@ unsafe fn on_command(hwnd: HWND, id: u16) {
             id if (cmd::IMPORT_BASE..cmd::IMPORT_BASE + import::Client::ALL.len() as u16).contains(&id) => {
                 import_from(hwnd, import::Client::ALL[(id - cmd::IMPORT_BASE) as usize]);
             }
+            // Options > Columns
+            id if (cmd::COLUMN_BASE..cmd::COLUMN_BASE + Column::ALL.len() as u16).contains(&id) => {
+                toggle_column(id);
+            }
             id if (cmd::AUTO_SHUTDOWN_BASE..cmd::AUTO_SHUTDOWN_BASE + AutoMode::MENU.len() as u16)
                 .contains(&id) =>
             {
@@ -5497,6 +5554,12 @@ unsafe fn on_command(hwnd: HWND, id: u16) {
                 }
             }
             cmd::TAG_NEW => new_tag(hwnd, &selected_ids()),
+            cmd::TREE_TAG_NEW => new_tag(hwnd, &[]),
+            cmd::TREE_TAG_DELETE => {
+                if let Some(tag) = selected_tree_tag() {
+                    delete_tag(hwnd, &tag);
+                }
+            }
             cmd::TAG_CLEAR => {
                 let ids = selected_ids();
                 change_tags(|a| tags::clear(&mut a.list, &mut a.prefs, &ids));
@@ -8658,6 +8721,147 @@ unsafe fn build_tag_menu(on_tag: bool) -> HMENU {
     }
 }
 
+/// A button the category list draws at the end of a row: New Tag on the Tags group's row, and
+/// Delete Tag on the selected tag's.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum TreeButton {
+    NewTag,
+    DeleteTag,
+}
+
+impl TreeButton {
+    fn icon(self) -> UiIcon {
+        match self {
+            TreeButton::NewTag => UiIcon::NewLabel,
+            TreeButton::DeleteTag => UiIcon::Remove,
+        }
+    }
+
+    fn command(self) -> u16 {
+        match self {
+            TreeButton::NewTag => cmd::TREE_TAG_NEW,
+            TreeButton::DeleteTag => cmd::TREE_TAG_DELETE,
+        }
+    }
+}
+
+/// The button `item` of the category list `tree` shows, if any.
+unsafe fn tree_button(tree: HWND, item: HTREEITEM) -> Option<TreeButton> {
+    unsafe {
+        let caret = send(tree, TVM_GETNEXTITEM, TVGN_CARET as usize, 0) as HTREEITEM;
+        with_app(|a| {
+            let i = a.tree_items.iter().position(|(h, _)| *h == item)?;
+            match &a.tree_items[i].1 {
+                _ if i == TREE_TAGS => Some(TreeButton::NewTag),
+                Filter::Tag(t) if !t.is_empty() && item == caret => Some(TreeButton::DeleteTag),
+                _ => None,
+            }
+        })
+        .flatten()
+    }
+}
+
+/// The tag of the category list's selected row (not No Tag), for Delete Tag.
+unsafe fn selected_tree_tag() -> Option<String> {
+    unsafe {
+        let tree = with_app(|a| a.tree)?;
+        let caret = send(tree, TVM_GETNEXTITEM, TVGN_CARET as usize, 0) as HTREEITEM;
+        with_app(|a| match a.tree_items.iter().find(|(h, _)| *h == caret) {
+            Some((_, Filter::Tag(t))) if !t.is_empty() => Some(t.clone()),
+            _ => None,
+        })
+        .flatten()
+    }
+}
+
+/// Where `item`'s button goes: an icon at the end of its row, inside the visible width.
+unsafe fn tree_button_rect(tree: HWND, item: HTREEITEM) -> Option<RECT> {
+    unsafe {
+        let mut row: RECT = zeroed();
+        // TVM_GETITEMRECT takes the item in the rectangle; FALSE: the whole row
+        *(&mut row as *mut RECT as *mut HTREEITEM) = item;
+        if send(tree, TVM_GETITEMRECT, 0, &mut row as *mut RECT as LPARAM) == 0 {
+            return None;
+        }
+        let images = send(tree, TVM_GETIMAGELIST, TVSIL_NORMAL as usize, 0) as HIMAGELIST;
+        let (mut w, mut h) = (0, 0);
+        if images == 0 || ImageList_GetIconSize(images, &mut w, &mut h) == 0 {
+            return None;
+        }
+        let mut client: RECT = zeroed();
+        GetClientRect(tree, &mut client);
+        let gap = ((row.bottom - row.top) - h).max(0) / 2;
+        let right = client.right - gap.max(2);
+        let top = row.top + gap;
+        Some(RECT { left: right - w, top, right, bottom: top + h })
+    }
+}
+
+/// Repaints `item`'s whole row (its button comes and goes with the selection).
+unsafe fn redraw_tree_row(tree: HWND, item: HTREEITEM) {
+    unsafe {
+        if item == 0 {
+            return;
+        }
+        let mut row: RECT = zeroed();
+        *(&mut row as *mut RECT as *mut HTREEITEM) = item;
+        if send(tree, TVM_GETITEMRECT, 0, &mut row as *mut RECT as LPARAM) != 0 {
+            InvalidateRect(tree, &row, 1);
+        }
+    }
+}
+
+/// The category list's custom draw: the buttons ([`tree_button`]) over the finished rows.
+unsafe fn tree_custom_draw(cd: &NMTVCUSTOMDRAW) -> LRESULT {
+    unsafe {
+        match cd.nmcd.dwDrawStage {
+            CDDS_PREPAINT => CDRF_NOTIFYITEMDRAW as LRESULT,
+            CDDS_ITEMPREPAINT => CDRF_NOTIFYPOSTPAINT as LRESULT,
+            CDDS_ITEMPOSTPAINT => {
+                let tree = cd.nmcd.hdr.hwndFrom;
+                let item = cd.nmcd.dwItemSpec as HTREEITEM;
+                if let Some(button) = tree_button(tree, item)
+                    && let Some(r) = tree_button_rect(tree, item)
+                {
+                    let images = send(tree, TVM_GETIMAGELIST, TVSIL_NORMAL as usize, 0) as HIMAGELIST;
+                    ImageList_Draw(images, button.icon() as i32, cd.nmcd.hdc, r.left, r.top, ILD_TRANSPARENT);
+                }
+                CDRF_DODEFAULT as LRESULT
+            }
+            _ => CDRF_DODEFAULT as LRESULT,
+        }
+    }
+}
+
+/// The category list's subclass: a left click on a row's button ([`tree_button`]) runs it
+/// (posted to the main window) and neither selects nor drags.
+unsafe extern "system" fn tree_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+    _id: usize,
+    _data: usize,
+) -> LRESULT {
+    unsafe {
+        if msg == WM_LBUTTONDOWN || msg == WM_LBUTTONDBLCLK {
+            let (x, y) = point_from_lparam(lparam);
+            let pt = POINT { x, y };
+            let mut hit: TVHITTESTINFO = zeroed();
+            hit.pt = pt;
+            let item = send(hwnd, TVM_HITTEST, 0, &mut hit as *mut TVHITTESTINFO as LPARAM) as HTREEITEM;
+            if item != 0
+                && let Some(button) = tree_button(hwnd, item)
+                && tree_button_rect(hwnd, item).is_some_and(|r| PtInRect(&r, pt) != 0)
+            {
+                PostMessageW(GetParent(hwnd), WM_COMMAND, button.command() as WPARAM, 0);
+                return 0;
+            }
+        }
+        DefSubclassProc(hwnd, msg, wparam, lparam)
+    }
+}
+
 /// A Feeds branch command on feed `feed` (`None`: the Feeds node).
 unsafe fn feed_command(hwnd: HWND, id: u16, feed: Option<FeedId>) {
     unsafe {
@@ -8931,8 +9135,13 @@ unsafe fn on_notify(hwnd: HWND, nm: *const NMHDR) -> LRESULT {
                 }
                 0
             }
+            (IDC_TREE, NM_CUSTOMDRAW) => tree_custom_draw(&*(nm as *const NMTVCUSTOMDRAW)),
             (IDC_TREE, TVN_SELCHANGEDW) => {
                 let tv = &*(nm as *const NMTREEVIEWW);
+                // the delete button moves with the selection
+                for item in [tv.itemOld.hItem, tv.itemNew.hItem] {
+                    redraw_tree_row((*nm).hwndFrom, item);
+                }
                 let idx = tv.itemNew.lParam as usize;
                 if with_app(|a| a.feed_tree_busy || a.tree_busy) != Some(false) {
                     return 0;
@@ -10231,6 +10440,131 @@ mod tests {
         assert_eq!(tree_target(&items, Some(TREE_FIXED + 3), &tv), Some(TREE_FIXED + 2), "moved down");
         assert_eq!(tree_target(&items, None, &Filter::Tag(String::new())), Some(TREE_TAGS + 1));
         assert_eq!(tree_target(&items, Some(TREE_FIXED), &Filter::Tag("gone".into())), None);
+    }
+
+    /// What the header's and the tree's right-click menus held, without a right-click: Options >
+    /// Columns (the header's column menu, filled as it opens; its items show and hide columns),
+    /// the Tags group's New Tag button and the selected tag's Delete Tag button, whose click is
+    /// posted to the window and neither selects nor drags.
+    #[test]
+    fn columns_and_tags_need_no_right_click() {
+        unsafe {
+            let icc = INITCOMMONCONTROLSEX {
+                dwSize: size_of::<INITCOMMONCONTROLSEX>() as u32,
+                dwICC: ICC_WIN95_CLASSES
+                    | ICC_BAR_CLASSES
+                    | ICC_TAB_CLASSES
+                    | ICC_LISTVIEW_CLASSES
+                    | ICC_TREEVIEW_CLASSES,
+            };
+            InitCommonControlsEx(&icc);
+            let instance = GetModuleHandleW(null());
+            let mut wc: WNDCLASSEXW = zeroed();
+            wc.cbSize = size_of::<WNDCLASSEXW>() as u32;
+            wc.lpfnWndProc = Some(wndproc);
+            wc.hInstance = instance;
+            wc.lpszClassName = w!("RookparcelNoRightClickTestWnd");
+            RegisterClassExW(&wc);
+            wc.lpfnWndProc = Some(panel_proc);
+            wc.lpszClassName = PANEL_CLASS;
+            RegisterClassExW(&wc);
+            let hwnd = CreateWindowExW(
+                0,
+                w!("RookparcelNoRightClickTestWnd"),
+                w!("Rookparcel no right-click test"),
+                WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+                0,
+                0,
+                900,
+                600,
+                null_mut(),
+                null_mut(),
+                instance,
+                null(),
+            );
+            assert!(!hwnd.is_null());
+            let window = TestWindow(hwnd);
+            SetMenu(hwnd, main_menu());
+            let session = Session::start_mock(
+                Settings::default(),
+                MockConfig { initial_torrents: 2, active_fraction: 0.0, ..MockConfig::default() },
+            );
+            let mut prefs = Prefs::default();
+            prefs.set_bool("ui.show_add_dialog", false);
+            init(hwnd, session, prefs);
+            layout(hwnd);
+
+            // Options > Columns
+            let options = GetSubMenu(GetMenu(hwnd), 1);
+            let columns = COLUMNS_MENU.with(|m| m.get());
+            let position = (0..GetMenuItemCount(options)).find(|&i| GetSubMenu(options, i) == columns);
+            let mut title = [0u16; 64];
+            let n = GetMenuStringW(options, position.unwrap() as u32, title.as_mut_ptr(), 64, MF_BYPOSITION);
+            let title = String::from_utf16_lossy(&title[..n as usize]);
+            SendMessageW(hwnd, WM_INITMENUPOPUP, columns as WPARAM, 0);
+            let count = GetMenuItemCount(columns);
+            let state =
+                |idx: usize| GetMenuState(columns, cmd::COLUMN_BASE as u32 + idx as u32, MF_BYCOMMAND);
+            let name = Column::ALL.iter().position(|&c| c == Column::Name).unwrap();
+            let name_state = state(name);
+            let size = Column::ALL.iter().position(|&c| c == Column::Size).unwrap();
+            let shown = |c: Column| with_app(|a| a.columns.iter().any(|&(d, w)| d == c && w > 0)).unwrap();
+            let size_before = (shown(Column::Size), state(size) & MF_CHECKED != 0);
+            on_command(hwnd, cmd::COLUMN_BASE + size as u16);
+            let size_toggled = shown(Column::Size);
+            SendMessageW(hwnd, WM_INITMENUPOPUP, columns as WPARAM, 0);
+            let size_checked_after = state(size) & MF_CHECKED != 0;
+            on_command(hwnd, cmd::COLUMN_BASE + size as u16);
+            let size_back = shown(Column::Size);
+
+            // the Tags group's buttons
+            change_tags(|a| {
+                tags::create(&mut a.list, &mut a.prefs, "tv").unwrap();
+            });
+            let tree = with_app(|a| a.tree).unwrap();
+            ShowWindow(tree, SW_SHOWNA);
+            let item = |f: &Filter| {
+                with_app(|a| a.tree_items.iter().find(|(_, g)| g == f).map(|(h, _)| *h)).flatten()
+            };
+            let root = with_app(|a| a.tree_items[TREE_TAGS].0).unwrap();
+            let tv = item(&Filter::Tag("tv".into())).unwrap();
+            let no_tag = item(&Filter::Tag(String::new())).unwrap();
+            let root_button = tree_button(tree, root);
+            let unselected = tree_button(tree, tv);
+            send(tree, TVM_SELECTITEM, TVGN_CARET as usize, tv);
+            let selected = (tree_button(tree, tv), selected_tree_tag());
+            send(tree, TVM_SELECTITEM, TVGN_CARET as usize, no_tag);
+            let on_no_tag = (tree_button(tree, no_tag), selected_tree_tag());
+            // a click on the + posts New Tag and leaves the selection where it was
+            let mut msg: MSG = zeroed();
+            while PeekMessageW(&mut msg, hwnd, WM_COMMAND, WM_COMMAND, PM_REMOVE) != 0 {}
+            let r = tree_button_rect(tree, root);
+            if let Some(r) = r {
+                let at = ((((r.top + r.bottom) / 2) as u16 as usize) << 16
+                    | ((r.left + r.right) / 2) as u16 as usize) as LPARAM;
+                SendMessageW(tree, WM_LBUTTONDOWN, 0x0001, at);
+                SendMessageW(tree, WM_LBUTTONUP, 0, at);
+            }
+            let posted = PeekMessageW(&mut msg, hwnd, WM_COMMAND, WM_COMMAND, PM_REMOVE) != 0;
+            let posted_cmd = msg.wParam as u16;
+            let caret = send(tree, TVM_GETNEXTITEM, TVGN_CARET as usize, 0) as HTREEITEM;
+            drop(window);
+
+            assert_eq!(title, tr!(MenuColumns));
+            assert_eq!(count, Column::ALL.len() as i32);
+            assert_ne!(name_state & MF_GRAYED, 0, "Name stays");
+            assert_eq!(size_before, (true, true));
+            assert!(!size_toggled, "hidden");
+            assert!(!size_checked_after);
+            assert!(size_back, "shown again");
+            assert_eq!(root_button, Some(TreeButton::NewTag));
+            assert_eq!(unselected, None, "a tag's button only on the selected row");
+            assert_eq!(selected, (Some(TreeButton::DeleteTag), Some("tv".to_owned())));
+            assert_eq!(on_no_tag, (None, None));
+            assert!(r.is_some(), "the button has a place");
+            assert!(posted && posted_cmd == cmd::TREE_TAG_NEW, "New Tag posted");
+            assert_eq!(caret, no_tag, "the click selected nothing");
+        }
     }
 
     /// The Tags column (D76): its cell the torrent's tags in order, in the header's menu as the

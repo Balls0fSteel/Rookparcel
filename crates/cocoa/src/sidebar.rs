@@ -4,7 +4,8 @@
 //! (every feed's items) with each feed (slice H's `rss::sidebar_rows`). Each row shows its count;
 //! a pick shows those torrents (`Core::show_torrents`) or a feed's items (`rss::show_feed`).
 //! The context menu ([`menu_items`]) is the feeds' on the Feeds rows, New Tag (and Delete Tag on
-//! a tag's row) on the Tags rows ([`run`]).
+//! a tag's row) on the Tags rows ([`run`]). Without it: a "+" at the Tags heading's end makes a
+//! tag, a "−" at the selected tag's end (or ⌫, ⌘⌫ there) deletes it ([`row_button`]).
 //!
 //! Rows are `RPTableSource` outline items keyed by a `u64`: fixed ids for the fixed rows, a label
 //! or tag keeps the id it first got while the process runs (so the selection survives a label
@@ -25,7 +26,7 @@ use rookparcel_frontend::tr;
 use crate::app::{apply, peek, ui, with_core};
 use crate::commands::Command;
 use crate::menu::Item;
-use crate::table::{self, CellKind, CellValue, ColumnSpec, Hooks, RPTableSource, TableKind};
+use crate::table::{self, CellKind, CellValue, ColumnSpec, Hooks, Key, RPTableSource, RowButton, TableKind};
 use crate::{images, mainq};
 
 /// Torrents (every torrent); the other categories follow it: `TORRENTS + i` is
@@ -238,6 +239,13 @@ pub fn build(
     hooks.is_group = Some(Box::new(|id| id == LABELS || id == TAGS));
     hooks.rows_of = Box::new(rows_of);
     hooks.selection = Some(Box::new(select));
+    hooks.button = Some(Box::new(row_button));
+    hooks.button_click = Some(Box::new(button_clicked));
+    // ⌫ and ⌘⌫ on a tag's row: Delete Tag (never Remove, whose ⌘⌫ it is in the list)
+    hooks.key = Some(Box::new(|key, ids| {
+        let tag = ids.first().and_then(|&id| tag_of(id)).filter(|_| key == Key::Delete);
+        tag.map(ask_delete_tag).is_some()
+    }));
     let (scroll, outline, source) = table::outline(TableKind("sidebar"), vec![spec], hooks, true, mtm);
     outline.setAllowsEmptySelection(false);
     // the Feeds rows' (slice H) and the Tags rows' (D76) context menu (empty, so not shown, on
@@ -251,6 +259,38 @@ pub fn build(
 pub fn select_all_torrents() {
     if let Some(u) = ui() {
         u.sidebar.select(&[TORRENTS]);
+    }
+}
+
+/// The tag of a tag's own row (not the Tags heading, not No Tag).
+fn tag_of(id: u64) -> Option<String> {
+    if !(TAG_BASE..FEED_BASE).contains(&id) {
+        return None;
+    }
+    STATE.with(|s| s.borrow().tag_name(id).map(str::to_owned))
+}
+
+/// The button at a row's end, for the Tags rows' commands without the context menu: New Tag's
+/// "+" on the Tags heading, always (as Mail's and Finder's headings carry theirs), and Delete
+/// Tag's "−" on a tag's row while it is selected. The tooltips are the menu's texts.
+fn row_button((id, selected): (u64, bool)) -> Option<RowButton> {
+    if id == TAGS {
+        return Some(RowButton { symbol: "plus", tip: crate::ui::text(tr!(MenuNewTag)) });
+    }
+    if selected && tag_of(id).is_some() {
+        return Some(RowButton { symbol: "minus.circle", tip: crate::ui::text(tr!(MenuDeleteTag)) });
+    }
+    None
+}
+
+/// A row's button: the context menu's New Tag (a tag with no torrent), or Delete Tag of that
+/// row's tag.
+fn button_clicked(id: u64) {
+    if id == TAGS {
+        return run(Command::SidebarNewTag);
+    }
+    if let Some(name) = tag_of(id) {
+        ask_delete_tag(name);
     }
 }
 
@@ -277,9 +317,7 @@ pub fn menu_items() -> Vec<Item> {
     let Some(id) = clicked_id() else { return Vec::new() };
     let tag = match id {
         TAGS | NO_TAG => None,
-        _ if (TAG_BASE..FEED_BASE).contains(&id) => {
-            STATE.with(|s| s.borrow().tag_name(id).map(str::to_owned))
-        }
+        _ if (TAG_BASE..FEED_BASE).contains(&id) => tag_of(id),
         _ => return crate::rss::sidebar_menu_items(),
     };
     STATE.with(|s| s.borrow_mut().menu_tag = tag);
@@ -292,7 +330,7 @@ pub fn menu_on_tag() -> bool {
 }
 
 /// The Tags rows' context menu (D76): New Tag makes a tag known with no torrent; Delete Tag
-/// asks first, then takes the tag off every torrent (a list showing it shows all torrents).
+/// deletes the tag of the row the menu is on ([`ask_delete_tag`]).
 pub fn run(cmd: Command) {
     match cmd {
         Command::SidebarNewTag => crate::torrent_menu::ask_tag(|name| {
@@ -300,30 +338,37 @@ pub fn run(cmd: Command) {
             Some(made.map(|ev| apply(Some(ev))))
         }),
         Command::DeleteTag => {
-            let Some(name) = STATE.with(|s| s.borrow().menu_tag.clone()) else { return };
-            let Some(mtm) = MainThreadMarker::new() else { return };
-            let window = ui().map(|u| u.window.clone());
-            crate::ui::sheet(
-                window.as_deref(),
-                crate::ui::Style::Warning,
-                &tr!(AskDeleteTag, name = name),
-                "",
-                &[tr!(BtnOk), tr!(BtnCancel)],
-                move |button| {
-                    if button != 0 {
-                        return;
-                    }
-                    apply(with_core(|c| {
-                        c.delete_tag(&name);
-                        c.events()
-                    }));
-                    select_filter();
-                },
-                mtm,
-            );
+            if let Some(name) = STATE.with(|s| s.borrow().menu_tag.clone()) {
+                ask_delete_tag(name);
+            }
         }
         _ => {}
     }
+}
+
+/// Delete Tag (the context menu's, a tag row's button, ⌫): asks first, then takes the tag off
+/// every torrent (a list showing it shows all torrents).
+fn ask_delete_tag(name: String) {
+    let Some(mtm) = MainThreadMarker::new() else { return };
+    let window = ui().map(|u| u.window.clone());
+    crate::ui::sheet(
+        window.as_deref(),
+        crate::ui::Style::Warning,
+        &tr!(AskDeleteTag, name = name),
+        "",
+        &[tr!(BtnOk), tr!(BtnCancel)],
+        move |button| {
+            if button != 0 {
+                return;
+            }
+            apply(with_core(|c| {
+                c.delete_tag(&name);
+                c.events()
+            }));
+            select_filter();
+        },
+        mtm,
+    );
 }
 
 /// Selects the row of the list's filter (after Delete Tag reset it), unless a feed's items are

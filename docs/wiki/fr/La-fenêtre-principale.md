@@ -22,7 +22,7 @@ Chaque élément, sauf les menus et la liste des torrents, peut être masqué de
 ## Les menus
 
 - **Fichier :** **Ajouter un torrent...**, **Ajouter un torrent depuis une URL...**, **Créer un nouveau torrent...**, **Importer depuis qBittorrent...**, **Importer depuis µTorrent...**, **Profils**, **Se connecter à distance...**, **Verrouiller Rookparcel** (<kbd>Ctrl</kbd>+<kbd>L</kbd> ; voir [Verrouiller Rookparcel](Verrouiller-Rookparcel)) et **Quitter**.
-- **Options :** **Préférences**, **Assistant de configuration**, **Téléchargeur RSS...**, les quatre éléments **Afficher** ci-dessus, **Arrêt automatique**, **Fermer dans la zone de notification** et **Réduire dans la zone de notification**.
+- **Options :** **Préférences**, **Assistant de configuration**, **Téléchargeur RSS...**, les quatre éléments **Afficher** ci-dessus, **Colonnes** (voir [Colonnes](#colonnes)), **Arrêt automatique**, **Fermer dans la zone de notification** et **Réduire dans la zone de notification**.
 - **Aide :** **Site web de Rookparcel**, **Rechercher des mises à jour**, **Statistiques**, **Faire un don**, **À propos de Rookparcel** et **Mentions des tiers**. **Statistiques** (nouveau dans la 1.2.39) montre ce que Rookparcel a envoyé et reçu pendant toutes ses sessions et pendant celle-ci, le ratio de partage, les données jetées, les pairs connectés ainsi que la file du disque et le cache de lecture ; les totaux de tous les temps restent quand des torrents sont supprimés. **Faire un don** (nouveau dans la 1.2.34) montre une courte note et un bouton qui ouvre la page de dons du site dans votre navigateur.
 
 *Fichier > Profils existe depuis la 1.1.48 et Options > Assistant de configuration depuis la 1.1.62.*
@@ -74,7 +74,7 @@ La liste de gauche restreint la liste des torrents. Chaque entrée indique combi
 | **Tags** > *un tag* | les torrents portant ce tag ; une entrée par tag, y compris pour un tag qu'aucun torrent n'a (0) |
 | **Flux** | vos flux RSS ; en choisir un montre ses éléments dans la liste |
 
-Les étiquettes se créent et s'attribuent depuis le menu du clic droit de la liste des torrents. Voir [Gérer les torrents](Gérer-les-torrents#étiquettes). Les tags s'attribuent de la même façon ; faites un clic droit sur la branche **Tags** pour **Nouveau tag...**, ou sur un tag pour **Supprimer le tag**. Voir [Gérer les torrents](Gérer-les-torrents#tags) (*les tags existent depuis la 1.2.63*). La branche Flux a son propre menu du clic droit ; voir [Téléchargeur RSS](Téléchargeur-RSS).
+Les étiquettes se créent et s'attribuent depuis le menu du clic droit de la liste des torrents. Voir [Gérer les torrents](Gérer-les-torrents#étiquettes). Les tags s'attribuent de la même façon. Le **+** au bout de l'intitulé **Tags** crée un nouveau tag sans l'attribuer à aucun torrent. Sélectionnez un tag ; le bouton de suppression au bout de sa ligne, ou <kbd>Delete</kbd>, le supprime après confirmation ; <kbd>Delete</kbd> dans la liste des catégories ne supprime jamais de torrents. Un clic droit sur la branche **Tags** (**Nouveau tag...**) ou sur un tag (**Supprimer le tag**) fait la même chose. Voir [Gérer les torrents](Gérer-les-torrents#tags) (*les tags existent depuis la 1.2.63, les boutons depuis la 1.2.107*). La branche Flux a son propre menu du clic droit ; voir [Téléchargeur RSS](Téléchargeur-RSS).
 
 ## La liste des torrents
 
@@ -84,7 +84,7 @@ Double-cliquez sur un torrent terminé pour ouvrir son dossier dans l'Explorateu
 
 ### Colonnes
 
-Faites un clic droit sur les en-têtes de colonnes pour afficher ou masquer des colonnes. **Nom** est toujours affichée. Faites glisser un en-tête pour déplacer la colonne ; faites glisser son bord pour changer sa largeur.
+Faites un clic droit sur les en-têtes de colonnes, ou choisissez **Options > Colonnes** (dans l'application macOS **Présentation > Colonnes**), pour afficher ou masquer des colonnes. **Nom** est toujours affichée. *Options > Colonnes est nouveau dans la 1.2.107.* Faites glisser un en-tête pour déplacer la colonne ; faites glisser son bord pour changer sa largeur.
 
 | Colonne | Montre | Affichée au départ |
 |---|---|---|
@@ -165,15 +165,15 @@ Rookparcel place une icône dans la zone de notification. La survoler montre la 
 ## Dans la version GTK (Linux, BSD)
 
 - La même disposition : barre d'outils, liste des catégories, liste des torrents, onglets de détails et barre d'état. La barre d'outils n'a pas de bouton **Préférences** ; utilisez **Options > Préférences** ou <kbd>Ctrl</kbd>+<kbd>P</kbd>.
-- Le menu **Options** contient **Préférences**, **Assistant de configuration**, **Téléchargeur RSS...** et **Arrêt automatique**. Il n'y a ni éléments **Afficher** ni éléments de la zone de notification. **Fichier** contient **Verrouiller Rookparcel** comme sous Windows.
+- Le menu **Options** contient **Préférences**, **Assistant de configuration**, **Téléchargeur RSS...**, **Colonnes** et **Arrêt automatique**. Il n'y a ni éléments **Afficher** ni éléments de la zone de notification. **Fichier** contient **Verrouiller Rookparcel** comme sous Windows.
 - **Fichier > Quitter** est aussi <kbd>Ctrl</kbd>+<kbd>Q</kbd>.
-- Un clic droit sur un en-tête de colonne affiche ou masque des colonnes ; les en-têtes peuvent être glissés pour réordonner les colonnes.
+- Un clic droit sur un en-tête de colonne, ou **Options > Colonnes**, affiche ou masque des colonnes ; les en-têtes peuvent être glissés pour réordonner les colonnes.
 - Le double-clic fonctionne comme sous Windows : un torrent terminé ouvre son dossier, un autre ouvre les Propriétés.
 
 ## Dans l'interface web
 
 - La page a une barre d'outils (**Ajouter un torrent**, **Ajouter une URL**, **Supprimer**, **Démarrer**, **Pause**, **Arrêter**, **Monter**, **Descendre**, **RSS**, **Préférences** et **Rechercher**), la liste des catégories, la liste des torrents et les mêmes sept onglets de détails, plus une case de recherche qui filtre la liste par nom.
-- Cliquez sur un en-tête pour trier, faites-le glisser pour réordonner, faites glisser son bord pour redimensionner. Faites un clic droit sur les en-têtes pour afficher ou masquer des colonnes ; **Réinitialiser les colonnes** revient au réglage par défaut.
+- Cliquez sur un en-tête pour trier, faites-le glisser pour réordonner, faites glisser son bord pour redimensionner. Faites un clic droit sur les en-têtes, ou choisissez **Colonnes** sous le bouton ⋯, pour afficher ou masquer des colonnes ; **Réinitialiser les colonnes** revient au réglage par défaut.
 - Sur un téléphone, la liste des catégories s'ouvre avec le bouton ☰, et le bouton ⋯ contient les actions qui ne tiennent pas, **Trier par** et **Tri décroissant**.
 
 Voir [Interface web](Interface-Web).

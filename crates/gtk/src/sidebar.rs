@@ -1,17 +1,23 @@
 //! The category list on the left, µTorrent 2.2.1's tree as a flat list: Torrents, Downloading,
 //! Completed, Active and Inactive with their counts, then the Labels: "No Label" and every
 //! label in use, then the Tags (D76): "No Tag" and every known tag, then the Feeds (all feeds'
-//! items, then each feed's), as the Win32 tree shows them.
+//! items, then each feed's), as the Win32 tree shows them. The Tags heading has a New Tag
+//! button at its end, the selected tag's row a Delete Tag button, as its right-click menu.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use gtk::prelude::*;
 use rookparcel_frontend::icons::{UiIcon, category_icon};
+use rookparcel_frontend::lang;
 use rookparcel_frontend::model::{Filter, TorrentList};
 use rookparcel_frontend::rss::FeedId;
 use rookparcel_frontend::status::Category;
 use rookparcel_frontend::tr;
+
+/// The window action (`win.`) that deletes the tag named by its string parameter, after
+/// asking (D76): the selected tag row's button and Delete key.
+pub const DELETE_TAG_ACTION: &str = "tag-delete-named";
 
 /// What a row shows in the main list.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,6 +41,8 @@ pub struct Sidebar {
     rows: RefCell<Vec<(Option<Pick>, gtk::Label)>>,
     /// The Tags heading's row index.
     tags_heading: Cell<usize>,
+    /// The tag rows' delete buttons, shown while their row is selected.
+    delete_buttons: RefCell<Vec<(gtk::ListBoxRow, gtk::Button)>>,
     /// The labels, tags and feeds the rows were built for.
     labels: RefCell<Vec<String>>,
     tags: RefCell<Vec<String>>,
@@ -56,6 +64,7 @@ impl Sidebar {
             widget,
             rows: RefCell::default(),
             tags_heading: Cell::new(usize::MAX),
+            delete_buttons: RefCell::default(),
             labels: RefCell::default(),
             tags: RefCell::default(),
             feeds: RefCell::default(),
@@ -64,7 +73,9 @@ impl Sidebar {
         });
         let weak = Rc::downgrade(&sidebar);
         sidebar.widget.connect_row_selected(move |_, row| {
-            let (Some(s), Some(row)) = (weak.upgrade(), row) else { return };
+            let Some(s) = weak.upgrade() else { return };
+            s.show_delete_button(row);
+            let Some(row) = row else { return };
             if s.rebuilding.get() {
                 return;
             }
@@ -97,8 +108,36 @@ impl Sidebar {
             }
         });
         sidebar.widget.add_controller(click);
+        // Delete on a selected tag row is its Delete Tag (the torrent list's Delete is off while
+        // the list has the focus)
+        let keys = gtk::EventControllerKey::new();
+        let weak = Rc::downgrade(&sidebar);
+        keys.connect_key_pressed(move |_, key, _, state| {
+            use gtk::gdk::{Key, ModifierType};
+            let modifiers = ModifierType::CONTROL_MASK
+                | ModifierType::SHIFT_MASK
+                | ModifierType::ALT_MASK
+                | ModifierType::SUPER_MASK;
+            let Some(s) = weak.upgrade() else { return gtk::glib::Propagation::Proceed };
+            if state.intersects(modifiers) || !matches!(key, Key::Delete | Key::KP_Delete) {
+                return gtk::glib::Propagation::Proceed;
+            }
+            let Some(row) = s.widget.selected_row() else { return gtk::glib::Propagation::Proceed };
+            let tag = s.rows.borrow().get(row.index() as usize).and_then(|(p, _)| deletable_tag(p.as_ref()));
+            let Some(tag) = tag else { return gtk::glib::Propagation::Proceed };
+            let _ = s.widget.activate_action(&format!("win.{DELETE_TAG_ACTION}"), Some(&tag.to_variant()));
+            gtk::glib::Propagation::Stop
+        });
+        sidebar.widget.add_controller(keys);
         sidebar.rebuild(&[], &[], &[]);
         sidebar
+    }
+
+    /// Shows the delete button of `selected`'s row only.
+    fn show_delete_button(&self, selected: Option<&gtk::ListBoxRow>) {
+        for (row, button) in self.delete_buttons.borrow().iter() {
+            button.set_visible(Some(row) == selected);
+        }
     }
 
     /// What the list shows now.
@@ -150,7 +189,10 @@ impl Sidebar {
         while let Some(row) = self.widget.row_at_index(0) {
             self.widget.remove(&row);
         }
+        // the Tags group (D76): after the categories, the Labels heading, No Label and the labels
+        let tags_heading = Category::ALL.len() + 2 + labels.len();
         let mut rows = Vec::new();
+        let mut delete_buttons = Vec::new();
         let mut add = |pick: Option<Pick>, text: &str, icon: UiIcon, indent: bool, heading: bool| {
             let label = gtk::Label::new(Some(text));
             label.set_xalign(0.0);
@@ -159,7 +201,27 @@ impl Sidebar {
             if indent {
                 content.set_margin_start(14);
             }
+            // the Tags heading's New Tag... (it only makes the tag) and a tag's Delete Tag at the
+            // row's end
             let row = gtk::ListBoxRow::new();
+            let button = if rows.len() == tags_heading {
+                let b = row_button("list-add-symbolic", tr!(MenuNewTag));
+                b.set_action_name(Some("win.tag-create"));
+                Some(b)
+            } else if let Some(tag) = deletable_tag(pick.as_ref()) {
+                let b = row_button("user-trash-symbolic", tr!(MenuDeleteTag));
+                b.set_action_name(Some(&format!("win.{DELETE_TAG_ACTION}")));
+                b.set_action_target_value(Some(&tag.to_variant()));
+                b.set_visible(false);
+                delete_buttons.push((row.clone(), b.clone()));
+                Some(b)
+            } else {
+                None
+            };
+            if let Some(b) = button {
+                label.set_hexpand(true);
+                content.append(&b);
+            }
             row.set_child(Some(&content));
             if heading {
                 label.add_css_class("heading");
@@ -181,9 +243,7 @@ impl Sidebar {
         for l in labels {
             add(Some(Pick::Torrents(Filter::Label(l.clone()))), l, UiIcon::Labels, true, false);
         }
-        // the Tags group (D76): no symbol of its own yet, the Labels' stand in
-        // after the categories, the Labels heading, No Label and the labels
-        let tags_heading = Category::ALL.len() + 2 + labels.len();
+        // the Tags group: no symbol of its own yet, the Labels' stand in
         add(None, tr!(CatTags), UiIcon::Labels, false, true);
         let no_tag = Some(Pick::Torrents(Filter::Tag(String::new())));
         add(no_tag, tr!(CatNoTag), UiIcon::NoLabel, true, false);
@@ -202,11 +262,69 @@ impl Sidebar {
             *self.current.borrow_mut() = Pick::Torrents(Filter::default());
         }
         *self.rows.borrow_mut() = rows;
+        *self.delete_buttons.borrow_mut() = delete_buttons;
         *self.labels.borrow_mut() = labels.to_vec();
         *self.tags.borrow_mut() = tags.to_vec();
         self.tags_heading.set(tags_heading);
         *self.feeds.borrow_mut() = feeds.to_vec();
         self.widget.select_row(self.widget.row_at_index(index.unwrap_or(0) as i32).as_ref());
+        self.show_delete_button(self.widget.selected_row().as_ref());
         self.rebuilding.set(false);
+    }
+}
+
+/// The tag a row's Delete Tag deletes: a tag's row, not No Tag's or another row's.
+fn deletable_tag(pick: Option<&Pick>) -> Option<String> {
+    match pick {
+        Some(Pick::Torrents(Filter::Tag(tag))) if !tag.is_empty() => Some(tag.clone()),
+        _ => None,
+    }
+}
+
+/// A small flat button with `icon` (symbolic: it follows the theme's colours) at a row's end,
+/// its tooltip `text`, a menu item's.
+fn row_button(icon: &str, text: &str) -> gtk::Button {
+    let b = gtk::Button::from_icon_name(icon);
+    b.add_css_class("flat");
+    b.add_css_class("pa-row-button");
+    b.set_valign(gtk::Align::Center);
+    b.set_halign(gtk::Align::End);
+    b.set_focus_on_click(false);
+    b.set_tooltip_text(Some(&tip(text)));
+    b
+}
+
+/// A menu item's text as a button's tooltip: no mnemonic and no "..." (the button acts at once
+/// or opens what the item opens).
+fn tip(text: &str) -> String {
+    let plain = lang::plain(text);
+    plain.trim_end().trim_end_matches("...").trim_end_matches('\u{2026}').trim_end().to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// D76: only a tag's row has a Delete Tag button and key; No Tag, a label and the
+    /// categories do not.
+    #[test]
+    fn only_a_tag_row_is_deletable() {
+        let tag = Pick::Torrents(Filter::Tag("linux".into()));
+        assert_eq!(deletable_tag(Some(&tag)).as_deref(), Some("linux"));
+        assert_eq!(deletable_tag(Some(&Pick::Torrents(Filter::Tag(String::new())))), None);
+        assert_eq!(deletable_tag(Some(&Pick::Torrents(Filter::Label("linux".into())))), None);
+        assert_eq!(deletable_tag(Some(&Pick::Torrents(Filter::default()))), None);
+        assert_eq!(deletable_tag(Some(&Pick::Feed(None))), None);
+        assert_eq!(deletable_tag(None), None);
+    }
+
+    /// The buttons' tooltips are their menu items' texts without the mnemonic and the "...".
+    #[test]
+    fn the_buttons_tips_are_the_menu_texts() {
+        assert_eq!(tip("&New Tag..."), "New Tag");
+        assert_eq!(tip("&Delete Tag"), "Delete Tag");
+        assert_eq!(tip("新建标签(&N)..."), "新建标签");
+        assert_eq!(tip("Nouvelle étiquette\u{2026}"), "Nouvelle étiquette");
+        assert_eq!(tip("R&&B"), "R&B");
     }
 }

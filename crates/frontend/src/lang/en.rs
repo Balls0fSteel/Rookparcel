@@ -184,6 +184,9 @@ strings! {
     MenuShowDetails = "Show &Detailed Info";
     MenuShowStatus = "Show &Status Bar";
     MenuShowTree = "Show &Category List";
+    /// Options menu (macOS: View): the submenu of the torrent list's columns, each checked
+    /// while shown; the same choice as the list header's right-click menu.
+    MenuColumns = "Col&umns";
     MenuAutoShutdown = "&Auto Shutdown";
     MenuCloseToTray = "Close to Tra&y";
     MenuMinimizeToTray = "&Minimize to Tray";

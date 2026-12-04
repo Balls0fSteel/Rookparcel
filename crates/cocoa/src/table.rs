@@ -14,8 +14,10 @@
 //! - the header's menu shows and hides the columns that may hide; moving, resizing, showing or
 //!   hiding one calls `hooks.layout` (to keep it in prefs);
 //! - selection: `hooks.selection(ids)` with the selected rows' ids; double-click
-//!   (`hooks.activate`), Return and ⌫ (`hooks.key`, through `RPTableView`'s `keyDown:`), the
-//!   context menu (`hooks.menu`, through `RPTableView`'s `menuForEvent:`);
+//!   (`hooks.activate`), Return and ⌫ (`hooks.key`, through `RPTableView`'s and
+//!   `RPOutlineView`'s `keyDown:`), the context menu (`hooks.menu`, through `RPTableView`'s
+//!   `menuForEvent:`);
+//! - a small button at the end of a row's first cell (`hooks.button`, `hooks.button_click`);
 //! - [`RPTableSource::reload_visible`] redraws the rows on screen (the 1 s refresh) and
 //!   [`RPTableSource::reload_keep_selection`] reloads everything and selects the same ids again
 //!   (after the rows moved).
@@ -27,11 +29,12 @@ use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel};
 use objc2_app_kit::{
-    NSButton, NSControl, NSControlStateValueOff, NSControlStateValueOn, NSControlTextEditingDelegate,
-    NSEvent, NSImage, NSImageView, NSLayoutPriority, NSLineBreakMode, NSMenu, NSMenuItem,
-    NSMenuItemValidation, NSOutlineView, NSOutlineViewDataSource, NSOutlineViewDelegate, NSResponder,
-    NSTableCellView, NSTableColumn, NSTableView, NSTableViewDataSource, NSTableViewDelegate,
-    NSTableViewStyle, NSTextAlignment, NSTextField, NSUserInterfaceItemIdentification, NSView,
+    NSButton, NSCellImagePosition, NSControl, NSControlStateValueOff, NSControlStateValueOn,
+    NSControlTextEditingDelegate, NSEvent, NSImage, NSImageScaling, NSImageView, NSLayoutPriority,
+    NSLineBreakMode, NSMenu, NSMenuItem, NSMenuItemValidation, NSOutlineView, NSOutlineViewDataSource,
+    NSOutlineViewDelegate, NSResponder, NSTableCellView, NSTableColumn, NSTableView, NSTableViewDataSource,
+    NSTableViewDelegate, NSTableViewStyle, NSTextAlignment, NSTextField, NSUserInterfaceItemIdentification,
+    NSView,
 };
 use objc2_foundation::{
     NSArray, NSIndexSet, NSMutableIndexSet, NSNotFound, NSNotification, NSNumber, NSPoint, NSRange, NSRect,
@@ -130,6 +133,13 @@ pub enum Key {
 /// A column as shown: (spec index, width, visible).
 pub type ColumnState = (usize, f64, bool);
 
+/// The small borderless button at the trailing end of a row's first cell (`hooks.button`): an
+/// SF Symbol and its tooltip (the sidebar's New Tag and Delete Tag).
+pub struct RowButton {
+    pub symbol: &'static str,
+    pub tip: String,
+}
+
 /// A hook taking one value.
 pub type Hook<A, R> = Box<dyn Fn(A) -> R>;
 /// A hook taking ids (read during the call only).
@@ -173,6 +183,11 @@ pub struct Hooks {
     /// starting with them): a row's name, by row as `cell` takes it (an item's id in a tree).
     /// None: the list has no type-select.
     pub type_select: Option<Hook<u64, Option<String>>>,
+    /// The button a row shows at its end, by row as `cell` takes it and whether the row is
+    /// selected; `None`: no button. Set, every cell of the column has room for one.
+    pub button: Option<Hook<(u64, bool), Option<RowButton>>>,
+    /// A row's button was clicked: the row, as `cell` takes it.
+    pub button_click: Option<Hook<u64, ()>>,
 }
 
 impl Hooks {
@@ -197,6 +212,8 @@ impl Hooks {
             layout: None,
             check: None,
             type_select: None,
+            button: None,
+            button_click: None,
         }
     }
 }
@@ -268,6 +285,20 @@ define_class!(
             let Some(id) = self.id_of_row(&tv, row as usize) else { return };
             if let Some(f) = &self.ivars().hooks.check {
                 f((id, sender.state() == NSControlStateValueOn));
+            }
+        }
+
+        /// A row's button (`hooks.button`) was clicked.
+        #[unsafe(method(rowButtonClicked:))]
+        fn row_button_clicked(&self, sender: &NSButton) {
+            let Some(tv) = self.table() else { return };
+            let row = tv.rowForView(sender);
+            if row < 0 {
+                return;
+            }
+            let Some(key) = self.cell_key(&tv, row as usize) else { return };
+            if let Some(f) = &self.ivars().hooks.button_click {
+                f(key);
             }
         }
     }
@@ -381,6 +412,17 @@ define_class!(
         #[unsafe(method(outlineView:isGroupItem:))]
         fn is_group_item(&self, _ov: &NSOutlineView, item: &AnyObject) -> bool {
             self.group(item)
+        }
+
+        /// A row whose button shows unselected (the sidebar's Tags heading) has no show/hide:
+        /// a source list's heading shows it at its end on hover, taking the button's place, so
+        /// a click aimed at the button would hide the group.
+        #[unsafe(method(outlineView:shouldShowOutlineCellForItem:))]
+        fn should_show_outline_cell(&self, _ov: &NSOutlineView, item: &AnyObject) -> bool {
+            match (&self.ivars().hooks.button, item_id(item)) {
+                (Some(f), Some(id)) => f((id, false)).is_none(),
+                _ => true,
+            }
         }
 
         #[unsafe(method(outlineView:shouldSelectItem:))]
@@ -529,6 +571,25 @@ impl RPTableSource {
         (self.ivars().hooks.id)(row)
     }
 
+    /// A row as the `cell` hook takes it: the row of a flat table, the item's id in a tree.
+    fn cell_key(&self, tv: &NSTableView, row: usize) -> Option<u64> {
+        if self.ivars().hooks.children.is_some() {
+            return self.id_of_row(tv, row);
+        }
+        Some(row as u64)
+    }
+
+    /// Whether the row the `cell` hook knows as `key` is selected, as of the last selection
+    /// change.
+    fn key_selected(&self, key: u64) -> bool {
+        let id = if self.ivars().hooks.children.is_some() {
+            Some(key)
+        } else {
+            usize::try_from(key).ok().and_then(|r| (self.ivars().hooks.id)(r))
+        };
+        id.is_some_and(|id| self.ivars().selected.borrow().contains(&id))
+    }
+
     fn spec_of(&self, column: &NSTableColumn) -> Option<usize> {
         self.ivars().columns.borrow().iter().position(|c| std::ptr::eq(&**c, column))
     }
@@ -543,7 +604,9 @@ impl RPTableSource {
         let view = match old {
             Some(v) => v,
             None => {
-                let v = make_cell(spec, mtm);
+                // the row's button sits in the first column's cells
+                let button = self.ivars().hooks.button.is_some() && i == 0;
+                let v = make_cell(spec, button, mtm);
                 v.setIdentifier(Some(&reuse));
                 if let Some(b) = check_box(&v) {
                     // SAFETY: `checkClicked:` is this source's action; the button keeps its target
@@ -551,6 +614,13 @@ impl RPTableSource {
                     unsafe {
                         b.setTarget(Some(self));
                         b.setAction(Some(sel!(checkClicked:)));
+                    }
+                }
+                if let Some(b) = row_button(&v) {
+                    // SAFETY: as above, with `rowButtonClicked:`.
+                    unsafe {
+                        b.setTarget(Some(self));
+                        b.setAction(Some(sel!(rowButtonClicked:)));
                     }
                 }
                 v
@@ -561,6 +631,9 @@ impl RPTableSource {
             icon_room(&view, matches!(value, CellValue::IconText(..)));
         }
         fill_cell(&view, value);
+        if let (Some(f), 0) = (&self.ivars().hooks.button, i) {
+            show_button(&view, f((id, self.key_selected(id))));
+        }
         Some(view)
     }
 
@@ -574,6 +647,10 @@ impl RPTableSource {
         *self.ivars().selected.borrow_mut() = ids.clone();
         if let Some(f) = &self.ivars().hooks.selection {
             f(&ids);
+        }
+        // a row's button may follow the selection (the sidebar's Delete Tag)
+        if self.ivars().hooks.button.is_some() {
+            self.reload_visible();
         }
     }
 
@@ -718,6 +795,31 @@ impl RPTableSource {
             c.setHidden(!visible);
         }
     }
+
+    /// Fills `menu` with the header menu's items: a new item per column that may hide, in spec
+    /// order, running `toggleColumn:` on this source, whose `validateMenuItem:` checks it while
+    /// the column shows. The header's own menu and View > Columns ▸ in the menu bar (filled as
+    /// it opens) are both made here, so they offer the same choice.
+    pub fn fill_column_menu(&self, menu: &NSMenu) {
+        let mtm = MainThreadMarker::from(self);
+        menu.removeAllItems();
+        for (i, s) in self.ivars().specs.iter().enumerate().filter(|(_, s)| s.hideable) {
+            // SAFETY: `toggleColumn:` is RPTableSource's action; the source is the target and
+            // outlives the menu (both live as long as the table's owner keeps them).
+            let item = unsafe {
+                NSMenuItem::initWithTitle_action_keyEquivalent(
+                    NSMenuItem::alloc(mtm),
+                    &NSString::from_str(&s.title),
+                    Some(sel!(toggleColumn:)),
+                    &NSString::from_str(""),
+                )
+            };
+            item.setTag(i as isize);
+            // SAFETY: as above.
+            unsafe { item.setTarget(Some(self)) };
+            menu.addItem(&item);
+        }
+    }
 }
 
 /// The rows of `rows` that a table of `count` rows has: `rows_of` may map ids to rows that are
@@ -777,8 +879,8 @@ fn text_cell(spec: &ColumnSpec, mtm: MainThreadMarker) -> Retained<NSTextField> 
 /// constraints".
 const GIVE_WAY: NSLayoutPriority = 999.0;
 
-/// A new cell view for `spec`'s column.
-fn make_cell(spec: &ColumnSpec, mtm: MainThreadMarker) -> Retained<NSView> {
+/// A new cell view for `spec`'s column; `button`: with room for a row's button at its end.
+fn make_cell(spec: &ColumnSpec, button: bool, mtm: MainThreadMarker) -> Retained<NSView> {
     use crate::ui::layout::activate;
     if spec.kind == CellKind::Bar {
         return Retained::into_super(RPCanvas::new(
@@ -830,7 +932,34 @@ fn make_cell(spec: &ColumnSpec, mtm: MainThreadMarker) -> Retained<NSView> {
     } else {
         cell.leadingAnchor().constraintEqualToAnchor_constant(&text.leadingAnchor(), -2.0)
     };
-    let trailing = text.trailingAnchor().constraintEqualToAnchor_constant(&cell.trailingAnchor(), -2.0);
+    let trailing = if button {
+        // the button after the text, at the cell's trailing end; without one, it takes no room
+        // (`show_button`)
+        let b = NSButton::new(mtm);
+        b.setBordered(false);
+        b.setImagePosition(NSCellImagePosition::ImageOnly);
+        b.setImageScaling(NSImageScaling::ScaleProportionallyDown);
+        b.setTitle(&NSString::from_str(""));
+        // a click acts, the focus stays in the list
+        b.setRefusesFirstResponder(true);
+        b.setIdentifier(Some(&NSString::from_str(BUTTON_ID)));
+        b.setHidden(true);
+        auto(&b);
+        cell.addSubview(&b);
+        let width = b.widthAnchor().constraintEqualToConstant(0.0);
+        width.setIdentifier(Some(&NSString::from_str(BUTTON_WIDTH_ID)));
+        activate(&[
+            b.trailingAnchor().constraintEqualToAnchor_constant(&cell.trailingAnchor(), -2.0),
+            b.centerYAnchor().constraintEqualToAnchor(&cell.centerYAnchor()),
+            width,
+            b.heightAnchor().constraintEqualToConstant(BUTTON_WIDTH),
+        ]);
+        let gap = text.trailingAnchor().constraintEqualToAnchor_constant(&b.leadingAnchor(), 0.0);
+        gap.setIdentifier(Some(&NSString::from_str(BUTTON_GAP_ID)));
+        gap
+    } else {
+        text.trailingAnchor().constraintEqualToAnchor_constant(&cell.trailingAnchor(), -2.0)
+    };
     trailing.setPriority(GIVE_WAY);
     activate(&[leading, trailing, text.centerYAnchor().constraintEqualToAnchor(&cell.centerYAnchor())]);
     // SAFETY: the text field is the cell's subview and lives with it.
@@ -844,6 +973,52 @@ const ICON_GAP: f64 = 4.0;
 /// The identifiers of those two constraints, found again by [`icon_room`].
 const ICON_WIDTH_ID: &str = "rp.icon.width";
 const ICON_GAP_ID: &str = "rp.icon.gap";
+/// A row's button's width (and height) and the space before it, in points.
+const BUTTON_WIDTH: f64 = 16.0;
+const BUTTON_GAP: f64 = 4.0;
+/// The identifiers of the row's button and of its two constraints ([`show_button`]).
+const BUTTON_ID: &str = "rp.row.button";
+const BUTTON_WIDTH_ID: &str = "rp.button.width";
+const BUTTON_GAP_ID: &str = "rp.button.gap";
+
+/// The row's button of a cell made with room for one.
+fn row_button(view: &NSView) -> Option<Retained<NSButton>> {
+    view.subviews().iter().find_map(|v| {
+        let id = v.identifier()?;
+        if id.to_string() != BUTTON_ID {
+            return None;
+        }
+        v.downcast::<NSButton>().ok()
+    })
+}
+
+/// Shows `button` at the end of a cell made with room for one (its symbol and tooltip), or
+/// hides it: its width and the gap before it go to 0, and the text reaches the cell's end.
+fn show_button(view: &NSView, button: Option<RowButton>) {
+    let Some(b) = row_button(view) else { return };
+    let shown = button.is_some();
+    for c in b.constraints().iter().chain(view.constraints().iter()) {
+        let Some(id) = c.identifier() else { continue };
+        let constant = match id.to_string().as_str() {
+            BUTTON_WIDTH_ID => BUTTON_WIDTH,
+            BUTTON_GAP_ID => -BUTTON_GAP,
+            _ => continue,
+        };
+        c.setConstant(if shown { constant } else { 0.0 });
+    }
+    match button {
+        Some(RowButton { symbol, tip }) => {
+            b.setImage(crate::images::symbol(symbol, &tip).as_deref());
+            crate::ui::tooltip(&b, &tip);
+            b.setHidden(false);
+        }
+        None => {
+            b.setImage(None);
+            crate::ui::tooltip(&b, "");
+            b.setHidden(true);
+        }
+    }
+}
 
 /// Gives a [`CellKind::OptionalIcon`] cell's image its room (`room`), or none: its width and the
 /// gap after it go to 0, and the text starts where a plain text cell's does.
@@ -944,7 +1119,8 @@ pub fn outline(
     source_list: bool,
     mtm: MainThreadMarker,
 ) -> (Retained<objc2_app_kit::NSScrollView>, Retained<NSOutlineView>, Retained<RPTableSource>) {
-    let ov = NSOutlineView::new(mtm);
+    // its keys go to `hooks.key` (the sidebar's Delete Tag)
+    let ov: Retained<NSOutlineView> = Retained::into_super(RPOutlineView::make(mtm));
     let source = build(&ov, kind, specs, hooks, mtm);
     if let Some(c) = source.ivars().columns.borrow().first() {
         // SAFETY: the column is the outline's own, kept by the source.
@@ -1040,9 +1216,8 @@ fn build(
     let is_tree = hooks.children.is_some();
     let source = RPTableSource::new(kind, specs, hooks, mtm);
     *source.ivars().view.borrow_mut() = Weak::from(tv);
-    let header_menu = NSMenu::new(mtm);
     let mut columns = Vec::new();
-    for (i, s) in source.ivars().specs.iter().enumerate() {
+    for s in &source.ivars().specs {
         let c = NSTableColumn::initWithIdentifier(NSTableColumn::alloc(mtm), &NSString::from_str(&s.id));
         c.setTitle(&NSString::from_str(&s.title));
         c.setWidth(s.width);
@@ -1059,26 +1234,12 @@ fn build(
             c.setSortDescriptorPrototype(Some(&d));
         }
         tv.addTableColumn(&c);
-        if s.hideable {
-            // SAFETY: `toggleColumn:` is RPTableSource's action; the source is the target and
-            // outlives the menu (both live as long as the table's owner keeps them).
-            let item = unsafe {
-                NSMenuItem::initWithTitle_action_keyEquivalent(
-                    NSMenuItem::alloc(mtm),
-                    &NSString::from_str(&s.title),
-                    Some(sel!(toggleColumn:)),
-                    &NSString::from_str(""),
-                )
-            };
-            item.setTag(i as isize);
-            // SAFETY: as above.
-            unsafe { item.setTarget(Some(&source)) };
-            header_menu.addItem(&item);
-        }
         columns.push(c);
     }
     *source.ivars().columns.borrow_mut() = columns;
     if let Some(h) = tv.headerView() {
+        let header_menu = NSMenu::new(mtm);
+        source.fill_column_menu(&header_menu);
         // SAFETY: the header keeps its menu.
         unsafe { h.setMenu(Some(&header_menu)) };
     }
@@ -1113,19 +1274,7 @@ define_class!(
         /// Return opens, ⌫ removes (through the source's `key` hook); other keys as usual.
         #[unsafe(method(keyDown:))]
         fn key_down(&self, event: &NSEvent) {
-            let key = match event.keyCode() {
-                36 | 76 => Some(Key::Return),
-                51 | 117 => Some(Key::Delete),
-                _ => None,
-            };
-            let handled = match (key, self.source()) {
-                (Some(k), Some(s)) => match &s.ivars().hooks.key {
-                    Some(f) => f(k, &s.selected()),
-                    None => false,
-                },
-                _ => false,
-            };
-            if !handled {
+            if !send_key(self, key_of(event)) {
                 // SAFETY: NSTableView's own keyDown:, with the same event.
                 unsafe { msg_send![super(self), keyDown: event] }
             }
@@ -1171,10 +1320,88 @@ impl RPTableView {
     }
 
     fn source(&self) -> Option<Retained<RPTableSource>> {
-        // SAFETY: `delegate` is NSTableView's property; ours is always an RPTableSource.
-        let d: Option<Retained<AnyObject>> = unsafe { msg_send![self, delegate] };
-        d.and_then(|d| d.downcast::<RPTableSource>().ok())
+        source_of(self)
     }
+}
+
+/// A table's or outline's `RPTableSource` (its delegate).
+fn source_of(tv: &NSTableView) -> Option<Retained<RPTableSource>> {
+    // SAFETY: `delegate` is NSTableView's property; ours is always an RPTableSource.
+    let d: Option<Retained<AnyObject>> = unsafe { msg_send![tv, delegate] };
+    d.and_then(|d| d.downcast::<RPTableSource>().ok())
+}
+
+/// The list's key of a key event: Return or Enter, ⌫ or ⌦.
+fn key_of(event: &NSEvent) -> Option<Key> {
+    match event.keyCode() {
+        36 | 76 => Some(Key::Return),
+        51 | 117 => Some(Key::Delete),
+        _ => None,
+    }
+}
+
+/// Gives `key` to `tv`'s `key` hook with the selected ids; true when handled.
+fn send_key(tv: &NSTableView, key: Option<Key>) -> bool {
+    match (key, source_of(tv)) {
+        (Some(k), Some(s)) => match &s.ivars().hooks.key {
+            Some(f) => f(k, &s.selected()),
+            None => false,
+        },
+        _ => false,
+    }
+}
+
+define_class!(
+    // SAFETY: NSOutlineView may be subclassed; RPOutlineView adds no ivars and does not implement
+    // Drop.
+    #[unsafe(super(NSOutlineView, NSTableView, NSControl, NSView, NSResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "RPOutlineView"]
+    pub struct RPOutlineView;
+
+    impl RPOutlineView {
+        /// Return and ⌫ through the source's `key` hook (the sidebar's Delete Tag); other keys
+        /// as usual.
+        #[unsafe(method(keyDown:))]
+        fn key_down(&self, event: &NSEvent) {
+            if !send_key(self, key_of(event)) {
+                // SAFETY: NSOutlineView's own keyDown:, with the same event.
+                unsafe { msg_send![super(self), keyDown: event] }
+            }
+        }
+
+        /// ⌘⌫ while the outline has the focus goes to its `key` hook as ⌫ first: the menu bar
+        /// would take it as Torrent > Remove, for the list's selection. Not handled (no hook, or
+        /// the hook passes), the menu bar gets it as before.
+        #[unsafe(method(performKeyEquivalent:))]
+        fn perform_key_equivalent(&self, event: &NSEvent) -> bool {
+            let ours = is_command_delete(event) && self.has_focus() && send_key(self, Some(Key::Delete));
+            // SAFETY: NSOutlineView's own performKeyEquivalent:, with the same event.
+            ours || unsafe { msg_send![super(self), performKeyEquivalent: event] }
+        }
+    }
+);
+
+impl RPOutlineView {
+    fn make(mtm: MainThreadMarker) -> Retained<RPOutlineView> {
+        let this = RPOutlineView::alloc(mtm).set_ivars(());
+        let frame = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(200.0, 200.0));
+        // SAFETY: NSOutlineView's designated initializer.
+        unsafe { msg_send![super(this), initWithFrame: frame] }
+    }
+
+    /// Whether the outline is its window's first responder.
+    fn has_focus(&self) -> bool {
+        let Some(r) = self.window().and_then(|w| w.firstResponder()) else { return false };
+        std::ptr::eq(Retained::as_ptr(&r).cast::<AnyObject>(), (self as *const Self).cast::<AnyObject>())
+    }
+}
+
+/// ⌘⌫ or ⌘⌦, with no other modifier.
+fn is_command_delete(event: &NSEvent) -> bool {
+    use objc2_app_kit::NSEventModifierFlags as M;
+    let mods = event.modifierFlags() & (M::Command | M::Shift | M::Option | M::Control);
+    mods == M::Command && key_of(event) == Some(Key::Delete)
 }
 
 #[cfg(test)]
