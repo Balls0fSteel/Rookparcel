@@ -4,6 +4,22 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-04_154328_1796395408: 1.2.124, list columns follow a dialog's scale; Search Results tried on a second monitor
+
+- **Run (owner's PC):** Search Results against a mock Torznab source (40 results), dragged onto
+  the 150 % display and back. Its layout (from dialog units at each `WM_SIZE`) held both ways.
+- **Found:** its list columns kept their 100 % pixel widths at 150 % (every column cut off, a
+  third of the list empty). Windows rescales a per-monitor dialog's fonts but not list column
+  widths. **Fixed for every dialog:** `dialogs::rescale_columns`, through
+  `theme::dialog_message`, scales each list's columns from the DPI they were set at. Search
+  Results also gets the shared rescale handling (kept on the screen, its smallest size again).
+- **Found:** Add Torrent opened at its smallest size and dragged to 150 % stopped about 50 px
+  short of its right edge. Windows scales a dialog by its font (about 1.43 here), and the
+  smallest size at 150 % held the window wider than the controls were placed for. **Fixed:** the
+  smallest size waits while Windows rescales, then the window grows to it and is laid out.
+  Seen again: clean at 150 % (1126x1080) and back at 100 %.
+- Win32 206 tests, clippy `-D warnings`.
+
 ## 2026-12-04_141325_1796390005: 1.2.123, Add Torrent laid out right after a scale change
 
 - **Found (owner's PC, a generated 6-file `.torrent` opened in the `--demo`):** Add Torrent dragged

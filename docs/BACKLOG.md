@@ -266,9 +266,9 @@ globe and pylon, dedicated 48/64 px drawings, a Web UI globe matching the networ
 - Torrent search (D41 slice 3, 2026-10-30_123154_1793359914): tried at 100 %
   in a portable `--demo 40` copy against the VM's Prowlarr (the drop-down's
   hint, Enter to Search Results, live results, Test "OK, 8 categories", the
-  Edit dialog's empty key box). Still check by hand: real 150 % and 200 % DPI
-  and a second monitor's `WM_DPICHANGED` on the resizable Search Results
-  window; the translations' lengths in the arrow's menu, the hints and the
+  Edit dialog's empty key box). A second monitor's `WM_DPICHANGED` (100 % to
+  150 % and back) was tried on the owner's PC (1.2.124). Still check by hand:
+  200 % DPI; the translations' lengths in the arrow's menu, the hints and the
   results window's buttons (they widen to their text; the source dialogs use
   `fit_texts`); a live Add in a real session (the Add dialog on and off, a
   magnet and a `.torrent`, a result already in the list); the drop-down's
@@ -1602,14 +1602,16 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   between 100 % and 150 %: the main window and Preferences rescale cleanly both ways; Properties
   ran off the screen and was fixed (CHANGELOG 2026-12-04_125714), then reopens at the fitting
   size both ways (1.2.122); Statistics fits at 150 % (415x725); Add Torrent's jumbled top half
-  after a rescale was fixed (1.2.123).
+  after a rescale was fixed (1.2.123); dialogs' list columns kept their 100 % widths at 150 %
+  (every Search Results column cut off), and Add Torrent opened at its smallest size stopped
+  short of its right edge (1.2.124, fixed).
 - **Open:**
   - Add Torrent and Create Torrent do not reopen on a live change (1.2.121): their texts are
     fitted again and they are shrunk to and kept on the screen (Create Torrent fits at 150 %,
     772x1050; Add Torrent laid out cleanly both ways since 1.2.123). Properties reopens at the
-    size that fits (1.2.122). Search Results was not tried live (needs an indexer); it lays out
-    from dialog units on each `WM_SIZE`, which may run before Windows' font change, so check
-    that it is laid out again after a rescale;
+    size that fits (1.2.122). Search Results was tried live against a mock Torznab source
+    (1.2.124): laid out cleanly both ways; its list columns, like every dialog's, now follow the
+    scale;
   - only the category tree's tooltip is placed by the pointer's depth; other comctl32 tips keep
     the offset cached at start;
   - the setup guide was checked at 150 % on its first page only; the carry-over after the VM

@@ -392,7 +392,8 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 0
             }
             WM_GETMINMAXINFO => {
-                if st.min != (0, 0) {
+                // not while Windows rescales: its size is the one it lays the controls out for
+                if st.min != (0, 0) && !st.rescaling {
                     (*(lp as *mut MINMAXINFO)).ptMinTrackSize = POINT { x: st.min.0, y: st.min.1 };
                 }
                 1
@@ -562,12 +563,22 @@ fn rescaling(st: &mut State, dpi: u32) {
 }
 
 /// After Windows rescaled the dialog: the texts fitted again, the controls' rects taken where
-/// it put them (the old ones belong to the old scale), and the dialog kept on its screen.
+/// it put them (the old ones belong to the old scale), the dialog grown to its smallest size
+/// and kept on its screen.
 unsafe fn rescaled(dlg: HWND, st: &mut State) {
     unsafe {
         crate::fit::fit_texts(dlg, |_| Some(0));
         if std::mem::take(&mut st.rescaling) {
             take_rects(dlg, st);
+            // Windows scales a dialog by its font, a little less than the DPI the smallest
+            // size scales by: grown to it now (`layout` follows at its `WM_SIZE`)
+            let mut w: RECT = zeroed();
+            GetWindowRect(dlg, &mut w);
+            let (cx, cy) = (w.right - w.left, w.bottom - w.top);
+            if cx < st.min.0 || cy < st.min.1 {
+                let flags = SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE;
+                SetWindowPos(dlg, null_mut(), 0, 0, cx.max(st.min.0), cy.max(st.min.1), flags);
+            }
         }
         crate::dialogs::keep_rescaled_on_screen(dlg);
         layout(dlg, st);
@@ -1503,17 +1514,33 @@ mod tests {
                 (moved.0, moved.1, moved.2),
                 "left alone while rescaling"
             );
+            GetWindowRect(dlg, &mut w);
+            assert_eq!((w.right - w.left, w.bottom - w.top), size, "the smallest size waits too");
             SendMessageW(dlg, crate::dialogs::WM_APP_RESCALED, 0, 0);
             assert!(!(*st).rescaling);
-            // laid out from where Windows put it (from the size it has: the smallest at 150 % may
-            // be larger than the one asked for)
+            // grown to the smallest size at 150 % (Windows scales by the font, a little less:
+            // the controls stopped short of the right edge on the owner's PC), as far as the
+            // screen allows, and laid out from where Windows put them
+            let (work, _) = crate::dialogs::work_area(dlg);
+            let fits = |n: i32, room: i32| n <= room;
             GetWindowRect(dlg, &mut w);
-            let grown = (w.right - w.left + 50, w.bottom - w.top + 30);
+            let now = (w.right - w.left, w.bottom - w.top);
+            let min150 = (*st).min;
+            if fits(min150.0, work.right - work.left) && fits(min150.1, work.bottom - work.top) {
+                assert_eq!(now, (size.0.max(min150.0), size.1.max(min150.1)));
+            }
+            let (dx, dy) = (now.0 - size.0, now.1 - size.1);
+            let r = rect_in(dlg, lv);
+            assert_eq!(
+                (r.left, r.top, r.right - r.left, r.bottom - r.top),
+                (moved.0, moved.1, moved.2 + dx, moved.3 + dy)
+            );
+            let grown = (now.0 + 50, now.1 + 30);
             SetWindowPos(dlg, null_mut(), 0, 0, grown.0, grown.1, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
             let r = rect_in(dlg, lv);
             assert_eq!(
                 (r.left, r.top, r.right - r.left, r.bottom - r.top),
-                (moved.0, moved.1, moved.2 + 50, moved.3 + 30)
+                (moved.0, moved.1, moved.2 + dx + 50, moved.3 + dy + 30)
             );
             // back at 100 %: the smallest size is the one at open again, to the pixel
             dpi_scaled(96, &mut suggested);
