@@ -1200,7 +1200,7 @@ unsafe fn carry(dlg: HWND) -> Carry {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         BS_3STATE, BS_AUTO3STATE, BS_AUTOCHECKBOX, BS_AUTORADIOBUTTON, BS_CHECKBOX, BS_RADIOBUTTON,
         BS_TYPEMASK, CB_GETCURSEL, CBS_DROPDOWNLIST, GW_CHILD, GW_HWNDNEXT, GWL_STYLE, GetDlgCtrlID,
-        GetWindow, GetWindowLongW, GetWindowRect,
+        GetWindow, GetWindowLongW,
     };
     unsafe {
         let mut kept = Vec::new();
@@ -1239,9 +1239,7 @@ unsafe fn carry(dlg: HWND) -> Carry {
             }
             h = GetWindow(h, GW_HWNDNEXT);
         }
-        let mut r: RECT = std::mem::zeroed();
-        GetWindowRect(dlg, &mut r);
-        Carry { kept, row: selected_row(dlg), centre: ((r.left + r.right) / 2, (r.top + r.bottom) / 2) }
+        Carry { kept, row: selected_row(dlg), centre: crate::dialogs::centre_of(dlg) }
     }
 }
 
@@ -1304,19 +1302,6 @@ unsafe fn reopen_wanted(dlg: HWND, st: &State<'_>) -> bool {
     }
 }
 
-/// Moves the dialog so its centre is at `centre` (screen pixels).
-unsafe fn centre_at(dlg: HWND, (x, y): (i32, i32)) {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetWindowRect, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos,
-    };
-    unsafe {
-        let mut r: RECT = std::mem::zeroed();
-        GetWindowRect(dlg, &mut r);
-        let (w, h) = (r.right - r.left, r.bottom - r.top);
-        SetWindowPos(dlg, null_mut(), x - w / 2, y - h / 2, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-    }
-}
-
 /// The texts fitted again where a rescale left them (a DPI change Windows rescaled the dialog
 /// for: a label's text grows by more than its width did).
 unsafe fn refit(dlg: HWND, st: &State<'_>) {
@@ -1330,7 +1315,7 @@ unsafe fn refit(dlg: HWND, st: &State<'_>) {
 }
 
 /// The result of a dialog that closed to open again at another font size ([`Carry`]).
-const REOPEN: isize = 0x5245;
+const REOPEN: isize = crate::dialogs::REOPEN;
 
 /// The dialog's size (dialog units).
 const DLG_W: i16 = 431;
@@ -1804,7 +1789,7 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             // the greyed controls' tooltips where `fit` left the controls
             place_tips(dlg, st);
             if let Some(c) = carried {
-                centre_at(dlg, c.centre);
+                crate::dialogs::centre_at(dlg, c.centre);
             }
             // centred on its owner it may still run past an edge of the screen
             crate::dialogs::keep_in_work_area(dlg);

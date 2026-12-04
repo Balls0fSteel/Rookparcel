@@ -51,24 +51,54 @@ struct State {
     changes: Option<Changes>,
     /// The last validation error (also shown in a message box outside tests).
     error: Option<FieldError>,
+    /// The font size the dialog opened at (`dialogs::fit_points`).
+    points: Option<u16>,
+    /// Where a dialog that closed to open again at another font size was (its centre); the
+    /// fields as edited are in `props`.
+    reopen_at: Option<(i32, i32)>,
+}
+
+impl State {
+    fn new(title: &str, props: Properties, points: Option<u16>) -> State {
+        State { title: title.to_owned(), props, changes: None, error: None, points, reopen_at: None }
+    }
 }
 
 /// Shows the dialog; the changes on OK (possibly none), `None` on Cancel.
 pub fn show(owner: HWND, title: &str, props: Properties) -> Option<Changes> {
     let multi = props.count > 1;
-    let mut st = State { title: title.to_owned(), props, changes: None, error: None };
     // a smaller font where the dialog would run past the screen (150 % on a 1080-line one)
-    let template = template(multi, crate::dialogs::fit_points(owner, W, H));
-    unsafe {
-        DialogBoxIndirectParamW(
-            GetModuleHandleW(null()),
-            template.as_ptr() as *const DLGTEMPLATE,
-            owner,
-            Some(proc_),
-            &mut st as *mut State as LPARAM,
-        );
+    let mut st = State::new(title, props, crate::dialogs::fit_points(owner, W, H));
+    loop {
+        let template = template(multi, st.points);
+        let ended = unsafe {
+            DialogBoxIndirectParamW(
+                GetModuleHandleW(null()),
+                template.as_ptr() as *const DLGTEMPLATE,
+                owner,
+                Some(proc_),
+                &mut st as *mut State as LPARAM,
+            )
+        };
+        // moved onto a screen it fits at another font size (`rescaled`)
+        if ended != dialogs::REOPEN || st.reopen_at.is_none() {
+            return st.changes;
+        }
     }
-    st.changes
+}
+
+/// After Windows rescaled the dialog (a monitor of another scale): where it fits that screen at
+/// another font size (Properties is taller than a 1080-line one at 150 %), it closes to open
+/// again at that size where it was, with the fields as edited. Whether it did.
+unsafe fn rescaled(dlg: HWND, st: &mut State) -> bool {
+    unsafe {
+        let Some(points) = dialogs::reopen_points(dlg, W, H, st.points) else { return false };
+        st.props.fields = read_fields(dlg);
+        st.points = points;
+        st.reopen_at = Some(dialogs::centre_of(dlg));
+        EndDialog(dlg, dialogs::REOPEN);
+        true
+    }
 }
 
 /// The dialog's size (dialog units).
@@ -155,14 +185,26 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         if let Some(r) = crate::theme::dialog_message(dlg, msg, wp, lp) {
             return r;
         }
+        if msg == dialogs::WM_APP_RESCALED {
+            let st = GetWindowLongPtrW(dlg, DWLP_USER) as *mut State;
+            if !st.is_null() && rescaled(dlg, &mut *st) {
+                return 1;
+            }
+        }
         // moved onto a monitor of another scale: kept on its screen
         if let Some(r) = crate::dialogs::rescale_message(dlg, msg) {
             return r;
         }
         if msg == WM_INITDIALOG {
             SetWindowLongPtrW(dlg, DWLP_USER, lp);
-            init(dlg, &*(lp as *const State));
+            let st = &mut *(lp as *mut State);
+            init(dlg, st);
             crate::fit::fit_texts(dlg, |_| Some(0));
+            // opened again: where it was (on the screen it was moved to)
+            if let Some(c) = st.reopen_at.take() {
+                dialogs::centre_at(dlg, c);
+                dialogs::keep_in_work_area(dlg);
+            }
             return 1;
         }
         let st = GetWindowLongPtrW(dlg, DWLP_USER) as *mut State;
@@ -329,8 +371,7 @@ mod tests {
             let defaults = Defaults { upload_slots: 4, seed_goal: SeedGoal::default() };
             let props = Properties::load(items, defaults);
             let multi = props.count > 1;
-            let mut st =
-                Box::new(State { title: "Properties - t".into(), props, changes: None, error: None });
+            let mut st = Box::new(State::new("Properties - t", props, None));
             let template = template(multi, None);
             let dlg = unsafe {
                 CreateDialogIndirectParamW(
@@ -559,6 +600,29 @@ mod tests {
                 assert!(apart, "{id} overlaps {other}");
             }
         }
+    }
+
+    /// Rescaled onto a screen it fits at another font size, the dialog closes to open again at
+    /// that size where it was, with the fields as edited; at the same size, or with a message box
+    /// in front, it stays.
+    #[test]
+    fn a_rescale_to_another_fitting_size_reopens_with_the_edits() {
+        let mut f = Fixture::new(&[torrent()]);
+        let fits = crate::dialogs::fit_points(f.dlg, W, H);
+        let rescale = |f: &Fixture| unsafe { SendMessageW(f.dlg, dialogs::WM_APP_RESCALED, 0, 0) };
+        f.st.points = fits;
+        rescale(&f);
+        assert!(f.st.reopen_at.is_none(), "the size it opened at still fits");
+        f.set(ID_UL, "77");
+        f.st.points = Some(fits.unwrap_or(9) - 1);
+        unsafe { EnableWindow(f.dlg, 0) };
+        rescale(&f);
+        assert!(f.st.reopen_at.is_none(), "a message box in front");
+        unsafe { EnableWindow(f.dlg, 1) };
+        rescale(&f);
+        assert_eq!(f.st.reopen_at, Some(crate::dialogs::centre_of(f.dlg)));
+        assert_eq!(f.st.points, fits);
+        assert_eq!(f.st.props.fields.upload_kib, "77", "carried");
     }
 
     #[test]

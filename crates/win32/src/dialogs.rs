@@ -881,7 +881,45 @@ fn shrink_to_work_area(window: HWND) {
 }
 
 /// Posted to a dialog after Windows rescaled it ([`rescale_message`]).
-const WM_APP_RESCALED: u32 = windows_sys::Win32::UI::WindowsAndMessaging::WM_APP + 30;
+pub const WM_APP_RESCALED: u32 = windows_sys::Win32::UI::WindowsAndMessaging::WM_APP + 30;
+
+/// The result of a modal dialog that closed to open again at another font size.
+pub const REOPEN: isize = 0x5245;
+
+/// On [`WM_APP_RESCALED`]: the font size a `cx` × `cy` dialog that opened at `opened` should
+/// open again at on the screen it is on now (`fit_points`), where that is another size; `None`
+/// keeps it (the same size, or another window of its is in front: a message box).
+pub unsafe fn reopen_points(dlg: HWND, cx: i16, cy: i16, opened: Option<u16>) -> Option<Option<u16>> {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::IsWindowEnabled;
+    if unsafe { IsWindowEnabled(dlg) } == 0 {
+        return None;
+    }
+    let points = fit_points(dlg, cx, cy);
+    (points != opened).then_some(points)
+}
+
+/// Where `dlg`'s centre is (screen pixels), for [`centre_at`].
+pub fn centre_of(dlg: HWND) -> (i32, i32) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowRect;
+    unsafe {
+        let mut r: windows_sys::Win32::Foundation::RECT = zeroed();
+        GetWindowRect(dlg, &mut r);
+        ((r.left + r.right) / 2, (r.top + r.bottom) / 2)
+    }
+}
+
+/// Moves the dialog so its centre is at `centre` (screen pixels).
+pub fn centre_at(dlg: HWND, (x, y): (i32, i32)) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetWindowRect, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos,
+    };
+    unsafe {
+        let mut r: windows_sys::Win32::Foundation::RECT = zeroed();
+        GetWindowRect(dlg, &mut r);
+        let (w, h) = (r.right - r.left, r.bottom - r.top);
+        SetWindowPos(dlg, null_mut(), x - w / 2, y - h / 2, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+}
 /// The dialog's window properties while the user drags it, and once its scale changed on the way.
 const PROP_MOVING: &str = "RookparcelMoving";
 const PROP_RESCALED: &str = "RookparcelRescaled";
