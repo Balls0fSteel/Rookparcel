@@ -48,6 +48,21 @@
     <!-- Newest first. site/build.py makes news.atom and the home page's latest-news line from
          these articles: keep the id, data-date, news-title and news-lede (docs/WEBSITE.md). -->
 
+    <article class="news-entry" id="v1.2.137" data-date="2026-12-05" aria-labelledby="v1.2.137-h">
+      <h2 id="v1.2.137-h"><a href="#v1.2.137"><time datetime="2026-12-05">Sat 5 Dec 2026</time> — <span class="news-title">Rookparcel 1.2.137</span></a></h2>
+      <p class="news-lede">The write cache gets its box on the Disk Cache page, and six fixes from the backlog.</p>
+      <ul class="changes">
+        <li><span class="tag tag-new">New</span><span class="vh">:</span> <span>Options &gt; Preferences &gt; Advanced &gt; Disk Cache has an "Enable caching of disk writes" box, in every GUI and the Web UI. It is on by default; the size stays in the Advanced table.</span></li>
+        <li><span class="tag tag-area">Web UI</span><span class="vh">:</span> <span>Dates are shown in the browser's time zone instead of UTC. Programs using the qBittorrent-compatible API get the server's zone.</span></li>
+        <li><span class="tag tag-fix">Fix</span><span class="vh">:</span> <span>Linux, macOS and FreeBSD: a download whose drive was unmounted while it ran stops with an error instead of filling the disk underneath the empty mount folder.</span></li>
+        <li><span class="tag tag-sec">Security</span><span class="vh">:</span> <span>Settings backups and the copies of damaged settings files no longer keep passwords, API keys, the lock PIN or the credentials in a list address.</span></li>
+        <li><span class="tag tag-fix">Fix</span><span class="vh">:</span> <span>Run Program's "When a torrent is added" waits for a magnet's metadata and the Add Torrent dialog's OK, so the placeholders have the real name and folder.</span></li>
+        <li><span class="tag tag-fix">Fix</span><span class="vh">:</span> <span>Preferences &gt; Trackers refuses lines it cannot store with a message instead of dropping them without a word, in Windows, Linux and the Web UI.</span></li>
+      </ul>
+      <p class="news-note">The versions 1.2.135 and 1.2.136 were not published.</p>
+      <p class="news-links"><a href="https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.2.137">Download 1.2.137 on GitHub</a> · <a href="https://github.com/Balls0fSteel/Rookparcel/blob/main/docs/releases/1.2.137.md">Full release notes</a></p>
+    </article>
+
     <article class="news-entry" id="v1.2.134" data-date="2026-12-04" aria-labelledby="v1.2.134-h">
       <h2 id="v1.2.134-h"><a href="#v1.2.134"><time datetime="2026-12-04">Fri 4 Dec 2026</time> — <span class="news-title">Rookparcel 1.2.134</span></a></h2>
       <p class="news-lede">A write cache that keeps slowly downloaded files in one piece on a hard disk, and the engine fixes of libtorrent 2.0.16 and 2.1.3.</p>
