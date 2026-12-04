@@ -21,12 +21,14 @@ pub const USER_AGENT: &str = concat!("Rookparcel/", env!("CARGO_PKG_VERSION"));
 /// 1.1.20's v2 hash-request fixes), `-PA1013-` with 1.2.0 (the `reqq` fix of 1.1.66, the bug
 /// hunt's engine fixes in 1.1.70 and 1.1.74, upload mode's cancelled requests in 1.1.76),
 /// `-RP1014-` with the rename to Rookparcel (the client code itself changed), `-RP1015-` with
-/// 1.2.90 (uTP advertises a 4 MiB receive window and caps its selective ACK at 252 bytes), and
-/// the number goes up by one only
+/// 1.2.90 (uTP advertises a 4 MiB receive window and caps its selective ACK at 252 bytes),
+/// `-RP1016-` with 1.2.132 (1.2.130's libtorrent 2.0.16 and 2.1.3 fixes: PEX passes on only
+/// listen ports our port filter allows, DHT lookups never query our own ID), and the number goes
+/// up by one only
 /// with an engine change that alters how the client behaves on the wire. Peers only need to
 /// tell engine behaviour apart, and the version moves with every change set, far faster than
 /// four characters can follow.
-pub const PEER_ID_PREFIX: &str = "-RP1015-";
+pub const PEER_ID_PREFIX: &str = "-RP1016-";
 
 #[cfg(test)]
 mod tests {

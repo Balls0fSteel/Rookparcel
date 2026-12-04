@@ -73,7 +73,7 @@ Pour vous assurer qu'un fichier est bien celui qui a été publié, comparez sa 
 
 ## Puis-je utiliser Rookparcel sur des trackers privés ?
 
-Pas encore. Les trackers privés n'acceptent que les clients qu'ils ont mis sur liste blanche, et l'identifiant client de Rookparcel (son identifiant de pair commence par `-RP1015-`, suivi de caractères aléatoires ; il envoie `Rookparcel/<version>` aux trackers et `Rookparcel <version>` aux pairs) n'est encore sur la liste blanche d'aucun. Les quatre chiffres de l'identifiant de pair ne sont pas la version : ils n'augmentent que lorsque le comportement du moteur sur le réseau change. Rookparcel se déclare toujours honnêtement comme Rookparcel : l'utiliser sur un tracker privé pourrait donc causer des ennuis à votre compte. Consultez d'abord la liste des clients autorisés de votre tracker.
+Pas encore. Les trackers privés n'acceptent que les clients qu'ils ont mis sur liste blanche, et l'identifiant client de Rookparcel (son identifiant de pair commence par `-RP1016-`, suivi de caractères aléatoires ; il envoie `Rookparcel/<version>` aux trackers et `Rookparcel <version>` aux pairs) n'est encore sur la liste blanche d'aucun. Les quatre chiffres de l'identifiant de pair ne sont pas la version : ils n'augmentent que lorsque le comportement du moteur sur le réseau change. Rookparcel se déclare toujours honnêtement comme Rookparcel : l'utiliser sur un tracker privé pourrait donc causer des ennuis à votre compte. Consultez d'abord la liste des clients autorisés de votre tracker.
 
 Les torrents marqués privés n'utilisent jamais le DHT, la découverte de pairs locaux ni l'échange de pairs, quels que soient les réglages des Préférences.
 

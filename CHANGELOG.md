@@ -4,6 +4,22 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-04_192307_1796408587: 1.2.132, the write hold measured in the engine; write errors; peer ID `-RP1016-`
+
+- **Engine A/B** (`lt-swarm download-disk --write-cache both`, the USB mirror, PC in use so CPU
+  is noise): 1 GiB at 5 MB/s, hold on 390-392 fragments and 114-116 MB/s read back, off 594-635
+  and 105-106 (1.2.130: 614, 97); 4 GiB at full speed, the time to disk unchanged (37.4 s on,
+  36.1 off, 37.5 for 1.2.130), layout the same. The default stays on; tables in DISKIO.md "The
+  write hold".
+- **Write errors** (review of the hold): the disk drops a piece's hash state on a write error,
+  but the picker freed only the failed block, so the piece's finished blocks (with the hold, maybe
+  never written) could never complete it until a recheck. `PiecePicker::write_failed` now frees
+  the whole piece (PORTING divergence). A crash loses what was held: resume data counts it as
+  finished, the blocks fail their hash after the restart and are downloaded again.
+- **Peer ID `-RP1016-`**: 1.2.130's PEX and DHT fixes change what we send (README, site FAQ and
+  wiki FAQ updated).
+- Tests: picker `a_write_error_frees_the_whole_piece`; workspace clippy `-D warnings` and tests.
+
 ## 2026-12-04_185854_1796407134: 1.2.131, the write hold (issue #12's write cache)
 
 - **Measured first** (`lt-swarm write-disk`, new: one 4 GiB file written as a download would,
@@ -43,7 +59,7 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
 - **v2 and renames:** hash replies for files that share a root are matched; a torrent whose
   files share a root but not a size is refused (`TorrentInconsistentFileRoots`); a rename back
   to a sanitized duplicate name survives a restart.
-- **Peer ID unchanged** (`-RP1015-`): none of this alters peer-wire messages.
+- **Peer ID:** `-RP1016-` from 1.2.132, as the PEX and DHT fixes change what we send.
 - Tests: upstream's new DHT, storage, tracker, PEX, web-seed (`redirect_chain`,
   `redirect_chain_limit`) and rename tests ported; core suite passes.
 

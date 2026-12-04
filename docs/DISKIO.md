@@ -128,6 +128,48 @@ Settings in 1.1.36 (remote protocol 13): `check_gently`, `check_rate_limit` / `c
 - **Busy disk:** while either throttle box is on (nothing is timed otherwise), writes (whole write jobs) and file reads for peers are timed per drive; a drive is busy while the 90th percentile of its last two seconds is more than its allowance above the lowest per-second 10th percentile of three minutes. The engine then halves the download (writes) or upload (reads) rate, holds three seconds, halves again while busy, grows 5% a second when quiet and drops the cap after 30 quiet seconds, never below 50 kB/s. It is one global cap per direction, merged with keep ping low's (the lower wins), shown as the status bar's "(auto ...)" and in the Logger, not a per-drive factor or a "slowed for the disk" tooltip.
 - **Open:** measured numbers for the allowances and the throttle on real disks (a hard disk, the Samba share, a USB disk), and drive detection on macOS and FreeBSD hardware (BACKLOG "Disk and storage").
 
+## The write hold
+
+Issue #12 asked for a write cache. Until 1.2.131 every 16 KiB block was written as it came, through the system's cache. Since 1.2.131 (D3's write-back cache, `disk/write_hold.rs`) a piece's blocks wait in memory, hashed as they come in order, and the complete piece is written before its verdict, one call per run of adjacent blocks, still through the system's cache. `use_write_cache` (on) and `write_cache_size` (-1: 4096 blocks, 64 MiB, for all disk threads; 0 off) are in the Advanced table. Over the budget, the thread that took a block writes its pieces holding the most until it is under 7/8; blocks of a piece nothing has joined for two minutes are written; reads, checks, moves, renames, priority changes, stops and shutdown write a storage's held blocks first, and a delete drops them. A write error frees the whole piece in the picker (1.2.132). A crash loses what was held (up to 64 MiB): resume data counts held blocks as finished, so after a crash they fail their hash and are downloaded again.
+
+### Measurements, 2026-12-04
+
+The owner's PC, Windows 11, `E:` a Storage Spaces two-way mirror of two USB hard disks (NTFS, sparse files), the PC in use meanwhile: CPU seconds and finish times are not reliable, file layout and read-back are. "Fragments" are the file's extents (`FSCTL_GET_RETRIEVAL_POINTERS`); "read back" reads the whole file cold after the write. `lt-swarm write-disk` writes one file as a download would (blocks of `--inflight` pieces in parallel, shuffled), in a mode per run; `lt-swarm download-disk` runs the engine (four local seeds, one downloader into `--dir`).
+
+Writing patterns, `write-disk`, 4 GiB, 1 MiB pieces, 32 in flight, full speed (two rounds each):
+
+| Mode | To disk | Fragments | Read back |
+|---|---|---|---|
+| Blocks through the cache (before 1.2.131) | 35-40 s | 1,422-2,562 | 107-125 MB/s |
+| Whole pieces through the cache (the hold) | 35-37 s | 2,265-2,286 | 113-117 MB/s |
+| Write-through (`FILE_FLAG_WRITE_THROUGH`) | 34-37 s | 4,086-4,094 | 62-63 MB/s |
+| Write-through plus a flush per piece (libtorrent 2.1's Windows default) | 50 s | 4,094-4,096 | 62-63 MB/s |
+| Unbuffered (`FILE_FLAG_NO_BUFFERING`) | 53-55 s | 4,070-4,093 | 62 MB/s |
+| Blocks into a file allocated in full first (`set_len`, not sparse) | 75 s | 1 | 149 MB/s |
+
+The allocated file's time includes NTFS filling it with zeros before the first write, so it is not the cost of writing alone; Rookparcel does not allocate (sparse files, BACKLOG "Disk and storage").
+
+A slow line, `write-disk --rate 5`, 1 GiB at 5 MB/s, 4 MiB pieces, 8 in flight (three rounds each): blocks made 1,474-1,506 fragments and read back at 62-63 MB/s; whole pieces 384-410 fragments and 117-120 MB/s. With another program reading the same disk (`--load 1`), blocks and whole pieces were within each other's range (1,004-2,587 fragments, 112-138 MB/s).
+
+The engine, `download-disk`, hold off and on in turns:
+
+| Run | Hold | Fragments | Read back |
+|---|---|---|---|
+| 1 GiB at 5 MB/s, 4 MiB pieces, 1.2.130 | (none) | 614 | 97 MB/s |
+| the same, 1.2.131, two rounds | off | 594-635 | 105-106 MB/s |
+| the same, 1.2.131, two rounds | on | 390-392 | 114-116 MB/s |
+| 4 GiB at full speed, 1.2.130, two rounds | (none) | 1,771-2,080 | 133-135 MB/s |
+| the same, 1.2.131, one round | off | 2,286 | 112 MB/s |
+| the same, 1.2.131, one round | on | 2,258 | 136 MB/s |
+
+At full speed the time to disk stayed the same (36.1 s off, 37.4 s on, 37.5-37.6 s for 1.2.130); a piece now counts as had only once written, so the finish moves towards that time (24.1 s off, 28.8 s on). Not measured: a Linux or macOS hard disk, an SSD (no seek to save), a machine with little memory, CPU on an idle PC. To repeat (a few minutes per run; `--dir` on the disk to test):
+
+```text
+lt-swarm write-disk --dir E:\bench --mb 1024 --piece-kib 4096 --rate 5 --inflight 8 --modes block,piece --rounds 3
+lt-swarm download-disk --dir E:\bench --mb 1024 --piece-kib 4096 --seeds 4 --rate 5 --write-cache both --rounds 2
+lt-swarm download-disk --dir E:\bench --mb 4096 --seeds 4 --write-cache both --rounds 2
+```
+
 ## Sources
 
 - [SetThreadPriority, THREAD_MODE_BACKGROUND_BEGIN](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-setthreadpriority)

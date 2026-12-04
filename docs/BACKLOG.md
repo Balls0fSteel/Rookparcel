@@ -745,8 +745,9 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
   immediate need. The timer wheel is conditional on profiles showing tick cost.
   A full session-counter table remains open. D3's write-back cache is the write hold since
   1.2.131 (DISKIO.md "The write hold"). Open there: a Disk Cache page box ("Enable caching of
-  disk writes") in the GUIs and the Web UI (now Advanced table only); a measurement on a Linux
-  hard disk and on a machine with little memory; whether a hold sized by the machine's memory
+  disk writes") in the GUIs and the Web UI (now Advanced table only); CPU and finish times on
+  the owner's PC left idle (30-40 min, the commands in DISKIO.md; the 2026-12-04 runs had the PC
+  in use); a measurement on a Linux hard disk and on a machine with little memory; whether a hold sized by the machine's memory
   beats the fixed 64 MiB; the reorder cache (`cached`) could join the hold's budget.
 - Read cache: test Linux HDD seeding under competing load and evaluate
   `posix_fadvise(RANDOM)` against kernel/Btrfs/ZFS readahead. Whole-piece lines
@@ -1763,7 +1764,7 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   OpenBSD lacks CI. Do not infer desktop coverage from these jobs.
 - The version is bumped with every change set and the peer ID is a separate
   counter (D37, `-PA1010-` with 1.0.1, `-PA1011-` with 1.1.0, `-PA1012-` with 1.1.18, `-PA1013-` with 1.2.0,
-  `-RP1014-` with the rename (D59), now `-RP1015-`; bump it only for a wire-behaviour
+  `-RP1014-` with the rename (D59), `-RP1015-` with 1.2.90, now `-RP1016-`; bump it only for a wire-behaviour
   change). Make release notes/tagged draft artifacts and request `RP`
   recognition from libtorrent, Transmission, webtorrent's peer-id parser and
   the BEP20 list. The DHT's `v` key follows the peer ID (`RP` and the counter,
