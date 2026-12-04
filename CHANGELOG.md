@@ -4,6 +4,17 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-04_162232_1796397752: 1.2.127 released; the release review's two Low findings fixed
+
+- **Release 1.2.127** (1.2.103-1.2.126 unpublished): notes in
+  [docs/releases/1.2.127.md](docs/releases/1.2.127.md).
+- **Security review** ([SECURITY-REVIEW.md](docs/SECURITY-REVIEW.md#release-12127-since-v12102)):
+  nothing critical, high or medium. Fixed: the v2 path budget now charges what the file storage
+  really holds per directory (`2 * len + 64`, about half the earlier ceiling); the cursor depth
+  for tooltips no longer slices past a smaller mask, which would have aborted the GUI. Open in
+  the backlog: Add Torrent's re-entrant `&mut State` (soundness) and `fuzz.yml` permissions.
+- Core metainfo 179 tests, Win32 207 tests, clippy `-D warnings`.
+
 ## 2026-12-04_160012_1796396412: 1.2.126, Preferences reopens on any screen; the setup guide laid out again after a rescale
 
 - **Run (owner's PC):** Preferences (Advanced page), Search Sources, Add Torrent from URL,

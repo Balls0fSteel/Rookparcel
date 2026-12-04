@@ -1038,12 +1038,18 @@ struct ExtractCtx<'a> {
 }
 
 /// How many bytes of directory paths a v2 file tree of an info section of `len` bytes may make:
-/// 16 times its size, and at least 1 MiB. The tree names each directory once, but the file
-/// storage keeps every directory's whole path, so long names over many small subdirectories
+/// 16 times its size, and at least 1 MiB. Each new directory is charged [`stored_path_cost`].
+/// The tree names each directory once, but the file storage keeps every directory's whole path, so long names over many small subdirectories
 /// made about 210 times the input (2 GB at the token limit). Real torrents stay far below:
 /// a directory pays its name and its files' entries. libtorrent has no such limit.
 fn v2_path_budget(len: usize) -> usize {
     len.saturating_mul(16).max(1 << 20)
+}
+
+/// What the file storage holds for a new directory path of `len` bytes: the path twice (its
+/// list and its index's key) and about 64 bytes of `String` and map overhead.
+fn stored_path_cost(len: usize) -> usize {
+    len.saturating_mul(2).saturating_add(64)
 }
 
 fn file_attributes(dict: Node<'_>) -> FileFlags {
@@ -1275,8 +1281,11 @@ fn extract_files2(
             extract_single_file2(entry, target, &path, name, ctx)?;
             // a new directory's path is kept whole (`v2_path_budget`)
             if let Some(p) = target.paths().get(known..).and_then(<[String]>::first) {
-                let left =
-                    ctx.path_budget.get().checked_sub(p.len()).ok_or(MetainfoError::MetadataTooLarge)?;
+                let left = ctx
+                    .path_budget
+                    .get()
+                    .checked_sub(stored_path_cost(p.len()))
+                    .ok_or(MetainfoError::MetadataTooLarge)?;
                 ctx.path_budget.set(left);
             }
             continue;
@@ -2133,6 +2142,7 @@ mod tests {
         assert_eq!(TorrentInfo::from_bytes(&torrent(big)).unwrap_err(), MetainfoError::MetadataTooLarge);
         assert_eq!(v2_path_budget(10), 1 << 20);
         assert_eq!(v2_path_budget(1 << 20), 16 << 20);
+        assert_eq!(stored_path_cost(100), 264);
     }
 
     /// libtorrent 2.0.13 test_http_parser (is_valid_tracker_url, and the hostname cases

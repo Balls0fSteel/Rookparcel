@@ -306,23 +306,25 @@ unsafe fn cursor_depth(cursor: windows_sys::Win32::UI::WindowsAndMessaging::HCUR
         // the lowest row with a pixel drawn: by alpha in a colour image that has it, else where
         // the AND mask keeps nothing of the screen (or, for a monochrome one, the XOR half
         // inverts it)
+        // row `y` of a `w` wide image; empty past its end (a mask need not match its colour
+        // image's size, and a panic here would abort the program)
+        let row = |px: &[u32], w: i32, y: i32| -> Vec<u32> {
+            px.get((y * w) as usize..((y + 1) * w) as usize).map(<[u32]>::to_vec).unwrap_or_default()
+        };
         let lowest = match (&color, &mask) {
-            (Some((w, h, c)), _) if c.iter().any(|p| p >> 24 != 0) => (0..*h)
-                .rev()
-                .find(|y| c[(y * w) as usize..((y + 1) * w) as usize].iter().any(|p| p >> 24 != 0))
-                .map(|y| (y, *h)),
-            (Some((w, h, _)), Some((_, _, m))) => (0..*h)
-                .rev()
-                .find(|y| m[(y * w) as usize..((y + 1) * w) as usize].iter().any(|p| p & 0xff_ffff == 0))
-                .map(|y| (y, *h)),
+            (Some((w, h, c)), _) if c.iter().any(|p| p >> 24 != 0) => {
+                (0..*h).rev().find(|&y| row(c, *w, y).iter().any(|p| p >> 24 != 0)).map(|y| (y, *h))
+            }
+            (Some(_), Some((w, h, m))) => {
+                (0..*h).rev().find(|&y| row(m, *w, y).iter().any(|p| p & 0xff_ffff == 0)).map(|y| (y, *h))
+            }
             (None, Some((w, h2, m))) => {
                 let h = h2 / 2;
                 (0..h)
                     .rev()
-                    .find(|y| {
-                        let and = &m[(y * w) as usize..((y + 1) * w) as usize];
-                        let xor = &m[((y + h) * w) as usize..((y + h + 1) * w) as usize];
-                        and.iter().zip(xor).any(|(a, x)| a & 0xff_ffff == 0 || x & 0xff_ffff != 0)
+                    .find(|&y| {
+                        let (and, xor) = (row(m, *w, y), row(m, *w, y + h));
+                        and.iter().zip(&xor).any(|(a, x)| a & 0xff_ffff == 0 || x & 0xff_ffff != 0)
                     })
                     .map(|y| (y, h))
             }
