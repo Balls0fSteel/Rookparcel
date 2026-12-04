@@ -1094,6 +1094,8 @@ LangRestart=Rookparcel shows the new language from its next start.
 # have a number field beside them.
 PrefReadCache=Disk Read Cache
 PrefReadCacheEnable=Enable caching of disk reads
+PrefWriteCache=Disk Write Cache
+PrefWriteCacheEnable=Enable caching of disk writes
 PrefCacheOverride=Override the automatic cache size (MB):
 PrefCacheExpire=Remove blocks unused for more than (seconds):
 
@@ -2161,7 +2163,8 @@ help.PrefTrue=Turns the selected switch on when you press Set.
 help.PrefFalse=Turns the selected switch off when you press Set.
 help.PrefSet=Gives the selected setting the value entered; the other pages show it too. It takes effect with OK or Apply.
 help.PrefReset=Puts the selected setting back to its default value. It takes effect with OK or Apply.
-help.PrefReadCacheEnable=Keeps recently read pieces in memory, reading a block peers ask for together with its neighbours, which saves disk seeks when seeding. Downloads have their own write cache (Advanced: use_write_cache).
+help.PrefReadCacheEnable=Keeps recently read pieces in memory, reading a block peers ask for together with its neighbours, which saves disk seeks when seeding. Downloads have their own write cache, below.
+help.PrefWriteCacheEnable=Keeps a downloading piece's blocks in memory until the piece is complete, then writes it in one go, so a slowly downloaded file is not scattered over a hard disk. Blocks of a piece nothing has joined for two minutes are written anyway. Its size is write_cache_size on the Advanced page (64 MB by default). Default on.
 help.PrefCacheOverride=Uses the size beside instead of the automatic 32 MB for the read cache, shared by the disk threads. A bigger cache can help busy seeding, at the cost of memory.
 help.PrefCacheExpire=Drops cached blocks no peer has asked for in the number of seconds beside. Off, they stay until newer blocks push them out.
 help.PrefDiskWriteQueue=How much downloaded data may wait to be written to disk; above it, Rookparcel stops reading from peers until the disk catches up. Values below 4 MB act as 4 MB.

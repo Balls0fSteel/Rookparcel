@@ -118,7 +118,7 @@ Under **Disk Read Cache**:
 
 **Write cache** (1.2.131 and later). Downloads have a write cache of their own: a piece's blocks stay in memory until the piece is complete and are then written together. A slowly downloaded file is then not scattered over a hard disk and reads back faster later: on a USB hard disk at 5 MB/s, the file had about a third fewer fragments and read back about 10% faster. At full speed it makes no measurable difference, and on an SSD it gains nothing but costs only the memory. Rookparcel writes through the system's own cache either way.
 
-It has no box on the Disk Cache page; two rows of the **Advanced** table set it (type `write_cache` into **Filter:**):
+From 1.2.136 the Disk Cache page has a box for it, **Enable caching of disk writes** (the same as `use_write_cache` below). Its size is set only in the **Advanced** table (type `write_cache` into **Filter:**):
 
 | Setting | Meaning | Default |
 |---|---|---|

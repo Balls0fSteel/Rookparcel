@@ -4,6 +4,16 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-04_231430_1796422470: 1.2.136, the write cache's box on the Disk Cache page
+
+- **Enable caching of disk writes** (`use_write_cache`, D3) on the Disk Cache page of every
+  GUI and the Web UI, in a Disk Write Cache group between the read cache and the disk queue;
+  the size stays in the Advanced table (owner: power users experiment there). Two new strings
+  (`PrefWriteCache`, `PrefWriteCacheEnable`) in 34 translations, after the read cache's; the
+  box's help text; the wiki's Write cache section in five languages.
+- Tests: `write_cache_box_on_disk_cache` (Win32), the page lookup in `pref_pages`; frontend,
+  nox and Win32 suites. GTK and the Mac take the box from the shared page model; not seen live.
+
 ## 2026-12-04_224040_1796420440: 1.2.135, six backlog items fixed
 
 - **Web UI dates in the browser's zone** (owner's choice): the page sends an `rp_tz` cookie;

@@ -679,8 +679,8 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
 - Block-buffer pooling and preallocation are deferred; sparse files reduce the
   immediate need. The timer wheel is conditional on profiles showing tick cost.
   A full session-counter table remains open. D3's write-back cache is the write hold since
-  1.2.131 (DISKIO.md "The write hold"). Open there: a Disk Cache page box ("Enable caching of
-  disk writes") in the GUIs and the Web UI (now Advanced table only); CPU and finish times on
+  1.2.131 (DISKIO.md "The write hold"). The Disk Cache page has its box since 1.2.136 (the size
+  stays in the Advanced table). Open there: CPU and finish times on
   the owner's PC left idle (30-40 min, the commands in DISKIO.md; the 2026-12-04 runs had the PC
   in use); a measurement on a Linux hard disk and on a machine with little memory; whether a hold sized by the machine's memory
   beats the fixed 64 MiB; the reorder cache (`cached`) could join the hold's budget.
