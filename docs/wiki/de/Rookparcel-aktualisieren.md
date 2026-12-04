@@ -11,7 +11,7 @@ Etwa zehn Sekunden nach dem Start von Rookparcel und danach alle 12 Stunden, sol
 Ist eine neuere Version erschienen:
 
 - Ein Fragefenster erscheint, einmal für jede neue Version.
-- Danach bleibt ein Hinweis in der Statusleiste, bis Sie darauf klicken: „Rookparcel 1.2.134 ist verfügbar - zum Herunterladen hier klicken“.
+- Danach bleibt ein Hinweis in der Statusleiste, bis Sie darauf klicken: „Rookparcel 1.2.137 ist verfügbar - zum Herunterladen hier klicken“.
 - Der Reiter Protokoll hat ebenfalls eine Zeile mit dem Link.
 
 Um sofort zu prüfen, wählen Sie **Hilfe > Nach Updates suchen** (unter macOS **Rookparcel > Nach Updates suchen**). Es antwortet in beiden Fällen, mit der neueren Version oder mit „Sie haben die neueste Version“.
@@ -20,7 +20,7 @@ Um sofort zu prüfen, wählen Sie **Hilfe > Nach Updates suchen** (unter macOS *
 
 Ein Rookparcel, das mit dem Windows-Setup installiert wurde, kann die neue Version selbst installieren. *Neu in 1.1.40.*
 
-1. Die Frage lautet „Rookparcel 1.2.134 ist verfügbar. Sie haben 1.2.81. Jetzt herunterladen und installieren?“. Klicken Sie auf **Herunterladen und installieren**. (**Downloadseite öffnen** öffnet stattdessen die Release-Seite in Ihrem Browser; **Abbrechen** tut nichts.)
+1. Die Frage lautet „Rookparcel 1.2.137 ist verfügbar. Sie haben 1.2.81. Jetzt herunterladen und installieren?“. Klicken Sie auf **Herunterladen und installieren**. (**Downloadseite öffnen** öffnet stattdessen die Release-Seite in Ihrem Browser; **Abbrechen** tut nichts.)
 2. Ein kleines Fenster zeigt den Fortschritt des Downloads. Rookparcel prüft das heruntergeladene Setup gegen die `SHA256SUMS` der Version, bevor es es verwendet.
 3. Rookparcel fragt: „Zum Installieren wird Rookparcel jetzt beendet und nach dem Setup neu gestartet. Jetzt beenden und installieren?“. Klicken Sie auf **Ja**.
 4. Rookparcel speichert alles und schließt sich. Das Setup installiert die neue Version still in denselben Ordner und startet Rookparcel erneut.
@@ -93,7 +93,7 @@ Um den Daemon zu aktualisieren, beenden Sie ihn, ersetzen `rookparcel-nox` durch
 
 Jedes Mal, wenn Rookparcel seine Einstellungen speichert, vermerkt es auch seine Version und wie es die Einstellungen gelesen hat, die bestimmen, wohin Ihr Datenverkehr geht: den Proxy, **Nur dieses Netzwerk verwenden**, die Listen-Schnittstellen, die Verschlüsselung und den IP-Filter. Startet eine andere Version, vergleicht sie diesen Vermerk mit ihrer eigenen Lesart derselben Datei:
 
-- Zuerst legt sie daneben eine Kopie der Datei an, wie sie sie vorgefunden hat: `rookparcel.ini.<alte Version>.bak` (`webui.json.<alte Version>.bak` für `rookparcel-nox`). Die letzten drei bleiben erhalten. Ab 1.2.135 lassen die Kopien Passwörter, API-Schlüssel und die Sperr-PIN weg, hier und in den `.damaged-`-Kopien weiter unten; nachdem Sie eine zurückkopiert haben, geben Sie sie erneut ein.
+- Zuerst legt sie daneben eine Kopie der Datei an, wie sie sie vorgefunden hat: `rookparcel.ini.<alte Version>.bak` (`webui.json.<alte Version>.bak` für `rookparcel-nox`). Die letzten drei bleiben erhalten. Ab 1.2.137 lassen die Kopien Passwörter, API-Schlüssel und die Sperr-PIN weg, hier und in den `.damaged-`-Kopien weiter unten; nachdem Sie eine zurückkopiert haben, geben Sie sie erneut ein.
 - Jede Einstellung, die anders gelesen wird, kommt in den Reiter **Protokoll**, zum Beispiel `proxy: socks5 10.8.0.1:1080 peers trackers names → none`.
 - Würden der Proxy, die Netzwerkregel oder die Listen-Schnittstellen verloren gehen, verbindet sich nichts: Die Statusleiste sagt **Übertragungen angehalten: Einstellungen bestätigen**, und die Torrents warten. Prüfen Sie **Optionen > Einstellungen > Verbindung** und klicken Sie dann auf **OK**, und die Übertragungen starten. In der Weboberfläche speichern Sie deren Einstellungsseite. RSS-Feeds, `.torrent`-Links und die Update-Prüfung warten ebenfalls. Um stattdessen zurückzugehen, beenden Sie Rookparcel und kopieren die `.bak`-Datei über die Einstellungsdatei.
 

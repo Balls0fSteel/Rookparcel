@@ -9,7 +9,7 @@ About ten seconds after Rookparcel starts, and then every 12 hours while it runs
 When a newer version is out:
 
 - A question box appears, once for each new version.
-- After that, a notice stays in the status bar until you click it: "Rookparcel 1.2.134 is available - click here to download it".
+- After that, a notice stays in the status bar until you click it: "Rookparcel 1.2.137 is available - click here to download it".
 - The Logger tab has a line with the link too.
 
 To check at once, choose **Help > Check for Updates** (on macOS **Rookparcel > Check for Updates**). It answers either way, with the newer version or with "You have the newest version".
@@ -18,7 +18,7 @@ To check at once, choose **Help > Check for Updates** (on macOS **Rookparcel > C
 
 A Rookparcel installed by the Windows setup can install the new version itself. *New in 1.1.40.*
 
-1. The question reads "Rookparcel 1.2.134 is available. You have 1.2.81. Download and install it now?". Click **Download and install**. (**Open download page** opens the release page in your browser instead; **Cancel** does nothing.)
+1. The question reads "Rookparcel 1.2.137 is available. You have 1.2.81. Download and install it now?". Click **Download and install**. (**Open download page** opens the release page in your browser instead; **Cancel** does nothing.)
 2. A small window shows the download's progress. Rookparcel checks the downloaded setup against the release's `SHA256SUMS` before it uses it.
 3. Rookparcel asks: "To install it, Rookparcel closes now and starts again when Setup is done. Close and install now?". Click **Yes**.
 4. Rookparcel saves everything and closes. The setup installs the new version silently into the same folder and starts Rookparcel again.
@@ -91,7 +91,7 @@ To update the daemon, stop it, replace `rookparcel-nox` with the new one and sta
 
 Each time Rookparcel saves its settings, it also notes its version and how it read the settings that decide where your traffic goes: the proxy, **Use only this network**, the listen interfaces, encryption and the IP filter. When another version starts, it compares that note with its own reading of the same file:
 
-- It first keeps a copy of the file as it found it, beside it: `rookparcel.ini.<old version>.bak` (`webui.json.<old version>.bak` for `rookparcel-nox`). The last three are kept. From 1.2.135 the copies leave out passwords, API keys and the lock PIN, here and in the `.damaged-` copies below; after copying one back, enter them again.
+- It first keeps a copy of the file as it found it, beside it: `rookparcel.ini.<old version>.bak` (`webui.json.<old version>.bak` for `rookparcel-nox`). The last three are kept. From 1.2.137 the copies leave out passwords, API keys and the lock PIN, here and in the `.damaged-` copies below; after copying one back, enter them again.
 - Each setting that reads differently goes to the **Logger** tab, for example `proxy: socks5 10.8.0.1:1080 peers trackers names → none`.
 - If the proxy, the network rule or the listen interfaces would be lost, nothing connects: the status bar says **Transfers held: confirm the settings**, and the torrents wait. Check **Options > Preferences > Connection**, then press **OK**, and the transfers start. In the Web UI, save its Preferences page. RSS feeds, `.torrent` links and the update check wait as well. To go back instead, exit Rookparcel and copy the `.bak` file over the settings file.
 

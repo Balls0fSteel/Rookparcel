@@ -11,7 +11,7 @@ A Rookparcel indítása után körülbelül tíz másodperccel, majd futás köz
 Ha megjelent egy újabb verzió:
 
 - Megjelenik egy kérdésablak, minden új verziónál egyszer.
-- Ezután egy értesítés marad az állapotsorban, amíg rá nem kattint: „Elérhető a Rookparcel 1.2.134 - kattintson ide a letöltéshez”.
+- Ezután egy értesítés marad az állapotsorban, amíg rá nem kattint: „Elérhető a Rookparcel 1.2.137 - kattintson ide a letöltéshez”.
 - A Napló lapon is van egy sor a hivatkozással.
 
 Az azonnali ellenőrzéshez válassza a **Súgó > Frissítések keresése** parancsot (macOS-en **Rookparcel > Frissítések keresése**). Mindkét esetben válaszol: az újabb verzióval, vagy azzal, hogy „Ön a legújabb verziót használja”.
@@ -20,7 +20,7 @@ Az azonnali ellenőrzéshez válassza a **Súgó > Frissítések keresése** par
 
 A Windows-telepítővel telepített Rookparcel maga is telepítheti az új verziót. *Új az 1.1.40-ben.*
 
-1. A kérdés így szól: „Elérhető a Rookparcel 1.2.134. Az Ön verziója: 1.2.81. Letölti és telepíti most?”. Kattintson a **Letöltés és telepítés** gombra. (A **Letöltési oldal megnyitása** a kiadási oldalt nyitja meg a böngészőben; a **Mégse** nem csinál semmit.)
+1. A kérdés így szól: „Elérhető a Rookparcel 1.2.137. Az Ön verziója: 1.2.81. Letölti és telepíti most?”. Kattintson a **Letöltés és telepítés** gombra. (A **Letöltési oldal megnyitása** a kiadási oldalt nyitja meg a böngészőben; a **Mégse** nem csinál semmit.)
 2. Egy kis ablak mutatja a letöltés előrehaladását. A Rookparcel a letöltött telepítőt a használat előtt ellenőrzi a kiadás `SHA256SUMS` fájlja alapján.
 3. A Rookparcel megkérdezi: „A telepítéshez a Rookparcel most bezárul, és a telepítő végeztével újraindul. Bezárja és telepíti most?”. Kattintson az **Igen** gombra.
 4. A Rookparcel elmenti az összes adatot, és bezárul. A telepítő csendben telepíti az új verziót ugyanabba a mappába, és újra elindítja a Rookparcelt.
@@ -93,7 +93,7 @@ A démon frissítéséhez állítsa le, cserélje le a `rookparcel-nox`-ot az ú
 
 A Rookparcel minden beállításmentéskor azt is feljegyzi, melyik verzió mentette, és hogyan olvasta azokat a beállításokat, amelyek eldöntik, merre megy a forgalma: a proxyt, a **Csak ennek a hálózatnak a használata** beállítást, a figyelő interfészeket, a titkosítást és az IP-szűrőt. Amikor egy másik verzió elindul, összeveti ezt a feljegyzést a saját olvasatával ugyanarról a fájlról:
 
-- Először másolatot tart a fájlról úgy, ahogy találta, mellette: `rookparcel.ini.<old version>.bak` (a `rookparcel-nox` esetén `webui.json.<old version>.bak`). Az utolsó hármat megtartja. Az 1.2.135-től a másolatokból kimaradnak a jelszavak, az API-kulcsok és a zárolási PIN, itt és a lenti `.damaged-` másolatokban is; ha visszamásol egyet, adja meg őket újra.
+- Először másolatot tart a fájlról úgy, ahogy találta, mellette: `rookparcel.ini.<old version>.bak` (a `rookparcel-nox` esetén `webui.json.<old version>.bak`). Az utolsó hármat megtartja. Az 1.2.137-től a másolatokból kimaradnak a jelszavak, az API-kulcsok és a zárolási PIN, itt és a lenti `.damaged-` másolatokban is; ha visszamásol egyet, adja meg őket újra.
 - Minden másként olvasott beállítás a **Napló** lapra kerül, például `proxy: socks5 10.8.0.1:1080 peers trackers names → none`.
 - Ha a proxy, a hálózati szabály vagy a figyelő interfészek elvesznének, semmi sem csatlakozik: az állapotsor ezt mutatja: **Átvitelek visszatartva: erősítse meg a beállításokat**, és a torrentek várakoznak. Ellenőrizze a **Beállítások > Tulajdonságok > Kapcsolat** oldalt, majd nyomja meg az **OK** gombot, és az átvitelek elindulnak. A webes felületen mentse a Tulajdonságok oldalát. Az RSS-csatornák, a `.torrent` hivatkozások és a frissítésellenőrzés is várakozik. A visszatéréshez inkább lépjen ki a Rookparcelből, és másolja a `.bak` fájlt a beállításfájl fölé.
 

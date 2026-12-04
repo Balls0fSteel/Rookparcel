@@ -11,7 +11,7 @@ Environ dix secondes après son démarrage, puis toutes les 12 heures tant qu'il
 Quand une version plus récente est sortie :
 
 - Une boîte de question apparaît, une fois pour chaque nouvelle version.
-- Ensuite, un avis reste dans la barre d'état jusqu'à ce que vous cliquiez dessus : « Rookparcel 1.2.134 est disponible - cliquez ici pour le télécharger ».
+- Ensuite, un avis reste dans la barre d'état jusqu'à ce que vous cliquiez dessus : « Rookparcel 1.2.137 est disponible - cliquez ici pour le télécharger ».
 - L'onglet Journal contient aussi une ligne avec le lien.
 
 Pour rechercher tout de suite, choisissez **Aide > Rechercher des mises à jour** (sous macOS **Rookparcel > Rechercher des mises à jour**). Elle répond dans les deux cas, avec la version plus récente ou avec « Vous avez la version la plus récente ».
@@ -20,7 +20,7 @@ Pour rechercher tout de suite, choisissez **Aide > Rechercher des mises à jour*
 
 Un Rookparcel installé par l'installeur Windows peut installer lui-même la nouvelle version. *Nouveau dans la 1.1.40.*
 
-1. La question indique « Rookparcel 1.2.134 est disponible. Vous avez la version 1.2.81. Le télécharger et l'installer maintenant ? ». Cliquez sur **Télécharger et installer**. (**Ouvrir la page de téléchargement** ouvre à la place la page de la version dans votre navigateur ; **Annuler** ne fait rien.)
+1. La question indique « Rookparcel 1.2.137 est disponible. Vous avez la version 1.2.81. Le télécharger et l'installer maintenant ? ». Cliquez sur **Télécharger et installer**. (**Ouvrir la page de téléchargement** ouvre à la place la page de la version dans votre navigateur ; **Annuler** ne fait rien.)
 2. Une petite fenêtre montre la progression du téléchargement. Rookparcel vérifie l'installeur téléchargé avec le `SHA256SUMS` de la version avant de l'utiliser.
 3. Rookparcel demande : « Pour l'installer, Rookparcel se ferme maintenant et redémarre une fois l'installation terminée. Fermer et installer maintenant ? ». Cliquez sur **Oui**.
 4. Rookparcel enregistre tout et se ferme. L'installeur installe la nouvelle version en silence dans le même dossier et relance Rookparcel.
@@ -93,7 +93,7 @@ Pour mettre le démon à jour, arrêtez-le, remplacez `rookparcel-nox` par le no
 
 À chaque enregistrement de ses réglages, Rookparcel note aussi sa version et la façon dont il a lu les réglages qui décident par où passe votre trafic : le proxy, **Utiliser uniquement ce réseau**, les interfaces d'écoute, le chiffrement et le filtre IP. Quand une autre version démarre, elle compare cette note avec sa propre lecture du même fichier :
 
-- Elle garde d'abord une copie du fichier tel qu'elle l'a trouvé, à côté de lui : `rookparcel.ini.<ancienne version>.bak` (`webui.json.<ancienne version>.bak` pour `rookparcel-nox`). Les trois dernières sont conservées. Depuis la 1.2.135, les copies omettent les mots de passe, les clés d'API et le code PIN de verrouillage, ici et dans les copies `.damaged-` plus bas ; après en avoir recopié une, saisissez-les de nouveau.
+- Elle garde d'abord une copie du fichier tel qu'elle l'a trouvé, à côté de lui : `rookparcel.ini.<ancienne version>.bak` (`webui.json.<ancienne version>.bak` pour `rookparcel-nox`). Les trois dernières sont conservées. Depuis la 1.2.137, les copies omettent les mots de passe, les clés d'API et le code PIN de verrouillage, ici et dans les copies `.damaged-` plus bas ; après en avoir recopié une, saisissez-les de nouveau.
 - Chaque réglage lu différemment est écrit dans l'onglet **Journal**, par exemple `proxy: socks5 10.8.0.1:1080 peers trackers names → none`.
 - Si le proxy, la règle de réseau ou les interfaces d'écoute étaient perdus, rien ne se connecte : la barre d'état affiche **Transferts suspendus : confirmez les préférences**, et les torrents attendent. Vérifiez **Options > Préférences > Connexion**, puis cliquez sur **OK**, et les transferts démarrent. Dans l'interface web, enregistrez sa page Préférences. Les flux RSS, les liens `.torrent` et la recherche de mises à jour attendent eux aussi. Pour revenir en arrière à la place, quittez Rookparcel et copiez le fichier `.bak` par-dessus le fichier de réglages.
 
