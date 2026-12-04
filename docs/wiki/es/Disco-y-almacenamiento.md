@@ -118,7 +118,7 @@ En **Caché de lectura del disco**:
 | **Reemplazar el tamaño automático de la caché (MB):** | Usa el tamaño indicado al lado en lugar de los 32 MB automáticos. Una caché mayor puede ayudar en una siembra intensa, a costa de memoria. | Desactivado |
 | **Quitar los bloques sin usar durante más de (segundos):** | Descarta los bloques en caché que ningún par ha pedido en ese tiempo. Desactivado, permanecen hasta que bloques más nuevos los desplazan. | Activado, 300 |
 
-**Caché de escritura.** Las descargas tienen su propia caché de escritura: los bloques de una pieza se quedan en memoria hasta que la pieza está completa y luego se escriben juntos. Así un archivo descargado despacio no queda repartido por el disco duro y después se lee más rápido: en un disco duro USB a 5 MB/s, el archivo tuvo un tercio menos de fragmentos y se leyó un 10 % más rápido. A toda velocidad no hay diferencia medible, y en un SSD no aporta nada pero solo cuesta la memoria. En cualquier caso, Rookparcel escribe a través de la caché del sistema.
+**Caché de escritura** (desde 1.2.131). Las descargas tienen su propia caché de escritura: los bloques de una pieza se quedan en memoria hasta que la pieza está completa y luego se escriben juntos. Así un archivo descargado despacio no queda repartido por el disco duro y después se lee más rápido: en un disco duro USB a 5 MB/s, el archivo tuvo un tercio menos de fragmentos y se leyó un 10 % más rápido. A toda velocidad no hay diferencia medible, y en un SSD no aporta nada pero solo cuesta la memoria. En cualquier caso, Rookparcel escribe a través de la caché del sistema.
 
 No tiene casilla en la página Caché de disco; la ajustan dos filas de la tabla de **Avanzado** (escriba `write_cache` en **Filtro:**):
 
