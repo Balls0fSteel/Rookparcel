@@ -930,6 +930,7 @@ MenuFilesPieceBars=&Stückbalken anzeigen
 ColPieceBar=Stücke
 DetailView=Ansicht
 DetailViewTip=Anzeigeoptionen dieser Registerkarte
+HeaderTip=Klicken zum Sortieren, Rechtsklick zum Auswählen der Spalten
 MenuImportQbt=Aus &qBittorrent importieren...
 MenuImportUt=Aus &µTorrent importieren...
 ImportPickFolder=Ordner von {client} auswählen

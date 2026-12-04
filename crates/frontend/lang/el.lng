@@ -930,6 +930,7 @@ MenuFilesPieceBars=Εμφάνιση &γραμμών κομματιών
 ColPieceBar=Κομμάτια
 DetailView=Προβολή
 DetailViewTip=Επιλογές προβολής για αυτή την καρτέλα
+HeaderTip=Κλικ για ταξινόμηση, δεξί κλικ για επιλογή στηλών
 MenuImportQbt=Εισαγωγή από &qBittorrent...
 MenuImportUt=Εισαγωγή από &µTorrent...
 ImportPickFolder=Επιλέξτε τον φάκελο του {client}

@@ -1445,6 +1445,9 @@ strings! {
     DetailView = "View";
     /// Its tooltip.
     DetailViewTip = "Display options for this tab";
+    /// The torrent list's column headers' tooltip: what a click and a right-click on them do
+    /// (the right-click menu is the same as Options > Columns; macOS: View > Columns).
+    HeaderTip = "Click to sort, right-click to choose columns";
 
     // ---- File > Import: torrents from another client; {client} is qBittorrent or µTorrent
 

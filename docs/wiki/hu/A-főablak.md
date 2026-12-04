@@ -84,7 +84,7 @@ Egy befejezett torrentre duplán kattintva megnyílik a mappája az Intézőben.
 
 ### Oszlopok
 
-Az oszlopfejlécen jobb gombbal kattintva, vagy a **Beállítások > Oszlopok** (a macOS-alkalmazásban **Nézet > Oszlopok**) paranccsal oszlopokat jeleníthet meg vagy rejthet el. A **Név** mindig látható. *A Beállítások > Oszlopok az 1.2.107-ben új.* Egy fejlécet húzva az oszlop áthelyezhető; a szélét húzva a szélessége módosítható.
+Az oszlopfejlécen jobb gombbal kattintva, vagy a **Beállítások > Oszlopok** (a macOS-alkalmazásban **Nézet > Oszlopok**) paranccsal oszlopokat jeleníthet meg vagy rejthet el. A **Név** mindig látható. *A Beállítások > Oszlopok az 1.2.107-ben új.* Ha az egérmutatót egy fejléc fölé viszi, egy tipp is erre emlékeztet (*1.2.109-ben új*). Egy fejlécet húzva az oszlop áthelyezhető; a szélét húzva a szélessége módosítható.
 
 | Oszlop | Mit mutat | Kezdetben látható |
 |---|---|---|

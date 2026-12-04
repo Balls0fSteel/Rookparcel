@@ -84,7 +84,7 @@ Haga doble clic en un torrent terminado para abrir su carpeta en el Explorador. 
 
 ### Columnas
 
-Haga clic derecho en los encabezados de columna, o elija **Opciones > Columnas** (en la aplicación de macOS **Visualización > Columnas**), para mostrar u ocultar columnas. **Nombre** se muestra siempre. *Opciones > Columnas es nuevo en la 1.2.107.* Arrastre un encabezado para mover la columna; arrastre su borde para cambiar el ancho.
+Haga clic derecho en los encabezados de columna, o elija **Opciones > Columnas** (en la aplicación de macOS **Visualización > Columnas**), para mostrar u ocultar columnas. **Nombre** se muestra siempre. *Opciones > Columnas es nuevo en la 1.2.107.* Al pasar el puntero sobre un encabezado, un aviso lo recuerda (*nuevo en la 1.2.109*). Arrastre un encabezado para mover la columna; arrastre su borde para cambiar el ancho.
 
 | Columna | Muestra | Visible al principio |
 |---|---|---|

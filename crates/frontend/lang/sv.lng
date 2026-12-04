@@ -930,6 +930,7 @@ MenuFilesPieceBars=Visa &delstaplar
 ColPieceBar=Delar
 DetailView=Visa
 DetailViewTip=Visningsalternativ för den här fliken
+HeaderTip=Klicka för att sortera, högerklicka för att välja kolumner
 MenuImportQbt=Importera från &qBittorrent...
 MenuImportUt=Importera från &µTorrent...
 ImportPickFolder=Välj mappen för {client}

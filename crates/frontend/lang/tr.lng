@@ -930,6 +930,7 @@ MenuFilesPieceBars=&Parça çubuklarını göster
 ColPieceBar=Parçalar
 DetailView=Görünüm
 DetailViewTip=Bu sekmenin görünüm seçenekleri
+HeaderTip=Sıralamak için tıklayın, sütunları seçmek için sağ tıklayın
 MenuImportQbt=&qBittorrent'ten içe aktar...
 MenuImportUt=&µTorrent'ten içe aktar...
 ImportPickFolder={client} klasörünü seçin

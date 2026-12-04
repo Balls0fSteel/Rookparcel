@@ -930,6 +930,7 @@ MenuFilesPieceBars=Показывать &полосы частей
 ColPieceBar=Части
 DetailView=Вид
 DetailViewTip=Параметры отображения этой вкладки
+HeaderTip=Щелчок — сортировка, правый щелчок — выбор столбцов
 MenuImportQbt=Импортировать из &qBittorrent...
 MenuImportUt=Импортировать из &µTorrent...
 ImportPickFolder=Выберите папку {client}

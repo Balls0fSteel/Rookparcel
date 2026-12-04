@@ -84,7 +84,7 @@ Doppelklicken Sie einen fertigen Torrent, um seinen Ordner im Explorer zu öffne
 
 ### Spalten
 
-Klicken Sie die Spaltenköpfe mit der rechten Maustaste an oder wählen Sie **Optionen > Spalten** (in der macOS-App **Darstellung > Spalten**), um Spalten ein- oder auszublenden. **Name** wird immer angezeigt. *Optionen > Spalten ist neu in 1.2.107.* Ziehen Sie einen Kopf, um die Spalte zu verschieben; ziehen Sie seinen Rand, um die Breite zu ändern.
+Klicken Sie die Spaltenköpfe mit der rechten Maustaste an oder wählen Sie **Optionen > Spalten** (in der macOS-App **Darstellung > Spalten**), um Spalten ein- oder auszublenden. **Name** wird immer angezeigt. *Optionen > Spalten ist neu in 1.2.107.* Wenn Sie mit der Maus auf einen Kopf zeigen, erscheint ein Hinweis darauf (*neu in 1.2.109*). Ziehen Sie einen Kopf, um die Spalte zu verschieben; ziehen Sie seinen Rand, um die Breite zu ändern.
 
 | Spalte | Zeigt | Anfangs angezeigt |
 |---|---|---|

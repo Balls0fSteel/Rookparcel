@@ -930,6 +930,7 @@ MenuFilesPieceBars=הצג &פסי חלקים
 ColPieceBar=חלקים
 DetailView=תצוגה
 DetailViewTip=אפשרויות תצוגה עבור כרטיסייה זו
+HeaderTip=לחצו למיון, לחיצה ימנית לבחירת עמודות
 MenuImportQbt=ייבוא מ-&qBittorrent...
 MenuImportUt=ייבוא מ-&µTorrent...
 ImportPickFolder=בחירת התיקייה של {client}

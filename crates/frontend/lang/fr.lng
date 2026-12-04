@@ -930,6 +930,7 @@ MenuFilesPieceBars=Afficher les barres de &pièces
 ColPieceBar=Pièces
 DetailView=Affichage
 DetailViewTip=Options d'affichage de cet onglet
+HeaderTip=Cliquez pour trier, clic droit pour choisir les colonnes
 MenuImportQbt=Importer depuis &qBittorrent...
 MenuImportUt=Importer depuis &µTorrent...
 ImportPickFolder=Sélectionner le dossier de {client}

@@ -930,6 +930,7 @@ MenuFilesPieceBars=Afișează barele de &bucăți
 ColPieceBar=Bucăți
 DetailView=Vizualizare
 DetailViewTip=Opțiuni de afișare pentru această filă
+HeaderTip=Clic pentru sortare, clic dreapta pentru a alege coloanele
 MenuImportQbt=Importă din &qBittorrent...
 MenuImportUt=Importă din &µTorrent...
 ImportPickFolder=Selectați folderul {client}

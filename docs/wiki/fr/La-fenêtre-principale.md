@@ -84,7 +84,7 @@ Double-cliquez sur un torrent terminé pour ouvrir son dossier dans l'Explorateu
 
 ### Colonnes
 
-Faites un clic droit sur les en-têtes de colonnes, ou choisissez **Options > Colonnes** (dans l'application macOS **Présentation > Colonnes**), pour afficher ou masquer des colonnes. **Nom** est toujours affichée. *Options > Colonnes est nouveau dans la 1.2.107.* Faites glisser un en-tête pour déplacer la colonne ; faites glisser son bord pour changer sa largeur.
+Faites un clic droit sur les en-têtes de colonnes, ou choisissez **Options > Colonnes** (dans l'application macOS **Présentation > Colonnes**), pour afficher ou masquer des colonnes. **Nom** est toujours affichée. *Options > Colonnes est nouveau dans la 1.2.107.* Une info-bulle le rappelle au survol d'un en-tête (*nouveau dans la 1.2.109*). Faites glisser un en-tête pour déplacer la colonne ; faites glisser son bord pour changer sa largeur.
 
 | Colonne | Montre | Affichée au départ |
 |---|---|---|

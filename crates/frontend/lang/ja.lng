@@ -930,6 +930,7 @@ MenuFilesPieceBars=ピース バーを表示(&P)
 ColPieceBar=ピース
 DetailView=表示
 DetailViewTip=このタブの表示オプション
+HeaderTip=クリックで並べ替え、右クリックで表示する列を選択
 MenuImportQbt=qBittorrent からインポート(&Q)...
 MenuImportUt=µTorrent からインポート(&U)...
 ImportPickFolder={client} のフォルダーを選択してください

@@ -930,6 +930,7 @@ MenuFilesPieceBars=Tampilkan &bilah bagian
 ColPieceBar=Bagian
 DetailView=Tampilan
 DetailViewTip=Opsi tampilan untuk tab ini
+HeaderTip=Klik untuk mengurutkan, klik kanan untuk memilih kolom
 MenuImportQbt=Impor dari &qBittorrent...
 MenuImportUt=Impor dari &µTorrent...
 ImportPickFolder=Pilih folder {client}

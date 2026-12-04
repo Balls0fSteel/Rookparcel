@@ -930,6 +930,7 @@ MenuFilesPieceBars=إظهار &أشرطة القطع
 ColPieceBar=القطع
 DetailView=عرض
 DetailViewTip=خيارات العرض لهذا التبويب
+HeaderTip=انقر للفرز، وانقر بزر الفأرة الأيمن لاختيار الأعمدة
 MenuImportQbt=استيراد من &qBittorrent...
 MenuImportUt=استيراد من &µTorrent...
 ImportPickFolder=اختر مجلد {client}
