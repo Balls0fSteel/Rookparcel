@@ -3552,7 +3552,7 @@ impl Engine {
                         let mut save_path = None;
                         if let Some(t) = self.torrent(id) {
                             if let Some(p) = t.picker.as_mut() {
-                                p.write_failed(piece, block);
+                                p.write_failed(piece);
                             }
                             // libtorrent stops the torrent with the error (disk full and the like).
                             t.error = Some(format!("{file}: {error}"));

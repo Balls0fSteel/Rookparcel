@@ -541,12 +541,15 @@ impl PiecePicker {
         }
     }
 
-    /// The disk failed to write the block; it must be downloaded again.
-    pub fn write_failed(&mut self, piece: u32, block: u32) {
-        if let Some(s) = self.downloading.get_mut(&piece).and_then(|d| d.blocks.get_mut(block as usize)) {
-            *s = BlockState::Free;
+    /// The disk failed to write a block of the piece: the whole piece is downloaded again.
+    /// Diverges from libtorrent, which frees only that block: our disk threads hash a piece as
+    /// its blocks come and drop that state on a write error, and the write hold (`disk/
+    /// write_hold.rs`) reports blocks as written that were only held, so blocks marked finished
+    /// may not be on disk either.
+    pub fn write_failed(&mut self, piece: u32) {
+        if self.downloading.remove(&piece).is_some() {
+            self.order_dirty = true;
         }
-        self.drop_if_untouched(piece);
     }
 
     /// The piece hashed correctly (libtorrent `piece_passed` + `we_have`).
@@ -746,6 +749,27 @@ mod tests {
         assert!(p.restore_partial(0, &bits("1000")).is_some());
         assert_eq!(p.block_state(0, 3), BlockState::Finished);
         assert_eq!(p.unfinished_pieces().len(), 1);
+    }
+
+    /// A write error frees every block of the piece, finished ones too: the disk dropped the
+    /// piece's hash state, and held blocks reported as written may never have reached the file.
+    #[test]
+    fn a_write_error_frees_the_whole_piece() {
+        let mut p = PiecePicker::new(2, 4 * B, 4 * B, B);
+        for b in 0..3 {
+            assert!(p.mark_as_writing(0, b, A));
+        }
+        p.mark_as_finished(0, 0);
+        p.mark_as_finished(0, 1);
+        assert_eq!(p.unfinished_pieces().len(), 1);
+        p.write_failed(0);
+        assert!(p.unfinished_pieces().is_empty());
+        for b in 0..4 {
+            assert_eq!(p.block_state(0, b), BlockState::Free);
+        }
+        // a block still on its way to the disk starts the piece again
+        assert!(p.mark_as_writing(0, 2, A));
+        assert_eq!(p.block_state(0, 0), BlockState::Free);
     }
 
     #[test]

@@ -51,7 +51,7 @@ pub struct Outgoing {
 /// taken from [`PEER_ID_PREFIX`](crate::PEER_ID_PREFIX) so the DHT and the peer wire name the
 /// same client. libtorrent sends `major, minor << 4 | tiny` of its version, which cannot hold
 /// ours (D37: the patch number runs past 15), so the bytes are the peer ID's counter instead,
-/// big-endian (`-RP1015-` is `RP` 0x03 0xF7).
+/// big-endian (`-RP1016-` is `RP` 0x03 0xF8).
 fn version_bytes() -> [u8; 4] {
     let p = crate::PEER_ID_PREFIX.as_bytes();
     let counter: u16 = crate::PEER_ID_PREFIX[3..7].parse().unwrap_or(0);
