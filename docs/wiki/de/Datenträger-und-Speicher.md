@@ -120,7 +120,7 @@ Unter **Lesecache**:
 
 **Schreibcache** (ab 1.2.131). Downloads haben einen eigenen Schreibcache: Die Blöcke eines Teils bleiben im Speicher, bis der Teil vollständig ist, und werden dann zusammen geschrieben. So wird eine langsam geladene Datei nicht über die Festplatte verstreut und lässt sich später schneller lesen: Auf einer USB-Festplatte bei 5 MB/s hatte die Datei etwa ein Drittel weniger Fragmente und wurde etwa 10 % schneller gelesen. Bei voller Geschwindigkeit macht er keinen messbaren Unterschied, und auf einer SSD bringt er nichts, kostet aber nur den Speicher. Geschrieben wird in jedem Fall über den Cache des Systems.
 
-Ab 1.2.136 hat die Seite Festplatten-Cache ein Kästchen dafür, **Schreibzugriffe auf die Festplatte zwischenspeichern** (dasselbe wie `use_write_cache` unten). Seine Größe wird nur in der Tabelle unter **Erweitert** eingestellt (geben Sie `write_cache` bei **Filter** ein):
+Ab 1.2.137 hat die Seite Festplatten-Cache ein Kästchen dafür, **Schreibzugriffe auf die Festplatte zwischenspeichern** (dasselbe wie `use_write_cache` unten). Seine Größe wird nur in der Tabelle unter **Erweitert** eingestellt (geben Sie `write_cache` bei **Filter** ein):
 
 | Einstellung | Bedeutung | Standard |
 |---|---|---|

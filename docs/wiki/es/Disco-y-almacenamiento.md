@@ -120,7 +120,7 @@ En **Caché de lectura del disco**:
 
 **Caché de escritura** (desde 1.2.131). Las descargas tienen su propia caché de escritura: los bloques de una pieza se quedan en memoria hasta que la pieza está completa y luego se escriben juntos. Así un archivo descargado despacio no queda repartido por el disco duro y después se lee más rápido: en un disco duro USB a 5 MB/s, el archivo tuvo un tercio menos de fragmentos y se leyó un 10 % más rápido. A toda velocidad no hay diferencia medible, y en un SSD no aporta nada pero solo cuesta la memoria. En cualquier caso, Rookparcel escribe a través de la caché del sistema.
 
-Desde la 1.2.136 la página Caché de disco tiene una casilla para ella, **Activar la caché de escrituras del disco** (lo mismo que `use_write_cache` más abajo). Su tamaño solo se ajusta en la tabla de **Avanzado** (escriba `write_cache` en **Filtro:**):
+Desde la 1.2.137 la página Caché de disco tiene una casilla para ella, **Activar la caché de escrituras del disco** (lo mismo que `use_write_cache` más abajo). Su tamaño solo se ajusta en la tabla de **Avanzado** (escriba `write_cache` en **Filtro:**):
 
 | Ajuste | Significado | Predeterminado |
 |---|---|---|
