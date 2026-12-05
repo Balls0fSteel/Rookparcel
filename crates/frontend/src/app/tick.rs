@@ -116,8 +116,9 @@ impl Core {
                 let t = self.handle.torrent(id);
                 if on {
                     t.set_flags(TorrentFlags::UPLOAD_MODE);
-                } else if !self.awaiting.holds(id) {
-                    // a magnet waiting for the Add dialog stays in upload mode until its OK
+                } else if !self.awaiting.holds(id) && !self.checks.keeps_upload_mode(id) {
+                    // a magnet waiting for the Add dialog stays in upload mode until its OK, and
+                    // one the fake download check waits for or holds until it is let go (D93)
                     t.unset_flags(TorrentFlags::UPLOAD_MODE);
                 }
             }

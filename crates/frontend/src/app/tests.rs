@@ -1093,3 +1093,84 @@ fn a_new_country_table_is_a_change() {
     assert!(!table_changed(Some(&a), Some(&a.clone())));
     assert!(table_changed(Some(&a), Some(&b)), "a newer list of the same content");
 }
+
+/// D93: a fake `.torrent` added without the dialog is held (stopped, in upload mode, marked,
+/// logged); Start opens its reasons instead of starting it; Download Anyway lets it go with a
+/// warning left, which Clear takes off. Through the dialog, a torrent is only marked.
+#[test]
+fn a_fake_torrent_is_held_until_the_review_lets_it_go() {
+    use crate::fake_check::Level;
+    use crate::fake_hold::Choice;
+    let mut s = Setup::new();
+    s.prefs.set_bool("ui.show_add_dialog", false);
+    let mut core = s.start("fake-hold");
+    let fake = multi_torrent("Film 2024 1080p WEB-DL", &[(&["Film.2024.1080p.WEB-DL.mp4.exe"], 16_000)]);
+    assert!(matches!(core.add_file(fake), AddStep::Added));
+    let held = |c: &Core| {
+        c.list().ids().find(|&id| {
+            c.list().extra(id).fake == Some(Level::Hold)
+                && c.list()
+                    .get(id)
+                    .is_some_and(|s| s.flags.contains(TorrentFlags::PAUSED | TorrentFlags::UPLOAD_MODE))
+        })
+    };
+    let ev = pump(&mut core, "the held torrent", |c| held(c).is_some());
+    assert!(ev.sidebar);
+    let id = held(&core).unwrap();
+    assert_eq!(core.list().suspicious(), 1);
+    assert!(logged(&core, "Held “Film 2024 1080p WEB-DL”"), "{:?}", core.detail().log);
+    assert!(core.suspicious(id).is_some());
+    assert!(core.prefs().entries().any(|(k, v)| k.ends_with(".fake") && v.starts_with("hold:")));
+
+    // Start: the reasons, not a start (Start All, several torrents: it stays held)
+    core.torrent_action(TorrentAction::Start, &[id]);
+    assert_eq!(core.events().review, Some(id));
+    let r = core.review(id).unwrap();
+    assert!(r.held && r.choices.iter().any(|c| c.0 == Choice::Anyway));
+    core.choose(id, Choice::Anyway);
+    pump(&mut core, "the torrent let go", |c| {
+        c.list()
+            .get(id)
+            .is_some_and(|s| !s.flags.intersects(TorrentFlags::PAUSED | TorrentFlags::UPLOAD_MODE))
+    });
+    assert_eq!(core.list().extra(id).fake, Some(Level::Warn));
+    core.torrent_action(TorrentAction::Start, &[id]);
+    assert_eq!(core.events().review, None, "a marked torrent starts as any");
+    core.choose(id, Choice::Clear);
+    assert_eq!(core.list().extra(id).fake, None);
+    assert!(core.review(id).is_none());
+    assert!(!core.prefs().entries().any(|(k, _)| k.ends_with(".fake")));
+
+    // through the dialog: added as chosen, only marked
+    core.prefs_mut().set_bool("ui.show_add_dialog", true);
+    let other = multi_torrent("Film 2023 1080p WEB-DL", &[(&["Film.2023.1080p.WEB-DL.mp4.exe"], 16_000)]);
+    let AddStep::Dialog(r) = core.add_file(other) else { panic!("no dialog") };
+    assert!(r.setup.fake_check);
+    core.finish_add(r, Some(choice()));
+    let marked = |c: &Core| c.list().ids().find(|&i| i != id && c.list().extra(i).fake == Some(Level::Warn));
+    pump(&mut core, "the marked torrent", |c| marked(c).is_some());
+    let other = marked(&core).unwrap();
+    assert!(!core.list().get(other).unwrap().flags.contains(TorrentFlags::UPLOAD_MODE));
+}
+
+/// D93: a magnet added without the dialog waits in upload mode for its file list; found clean,
+/// it leaves upload mode and is not marked.
+#[test]
+fn a_magnet_waits_for_the_check_in_upload_mode() {
+    let mut s = Setup::new();
+    s.prefs.set_bool("ui.show_add_dialog", false);
+    let mut core = s.start("fake-magnet");
+    let hex = "00112233445566778899aabbccddeeff00112233";
+    assert!(matches!(core.add_magnet(format!("magnet:?xt=urn:btih:{hex}&dn=Show")), AddStep::Added));
+    pump(&mut core, "the magnet in upload mode", |c| {
+        c.list().ids().filter_map(|id| c.list().get(id)).any(|s| s.flags.contains(TorrentFlags::UPLOAD_MODE))
+    });
+    pump(&mut core, "the magnet let go", |c| {
+        c.list()
+            .ids()
+            .filter_map(|id| c.list().get(id))
+            .any(|s| s.has_metadata && !s.flags.contains(TorrentFlags::UPLOAD_MODE))
+    });
+    assert!(core.list().ids().all(|id| core.list().extra(id).fake.is_none()));
+    assert!(core.checks.is_empty());
+}

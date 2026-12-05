@@ -192,6 +192,9 @@ pub struct Events {
     pub update_notice: bool,
     /// The list's alternating row colours were switched to this (Preferences).
     pub alternate_rows: Option<bool>,
+    /// Start on one torrent the fake download check holds (D93): open its Why Suspicious?
+    /// ([`Core::review`]) instead.
+    pub review: Option<TorrentId>,
 }
 
 impl Events {
@@ -217,6 +220,7 @@ impl Events {
         self.update = other.update.or(self.update.take());
         self.update_notice |= other.update_notice;
         self.alternate_rows = other.alternate_rows.or(self.alternate_rows);
+        self.review = other.review.or(self.review);
     }
 
     /// While the windows are locked (D69, [`crate::ui_lock`]): takes out what would open a
@@ -231,6 +235,7 @@ impl Events {
             adds: std::mem::take(&mut self.adds),
             magnet_ready: std::mem::take(&mut self.magnet_ready),
             update: self.update.take(),
+            review: self.review.take(),
             ..Events::default()
         }
     }
@@ -282,6 +287,10 @@ pub struct Core {
     exports: Exports,
     /// Magnets added without the Add New Torrent dialog, until their files are known (D74).
     excluded: Pending,
+    /// The fake download check (D93): magnets waiting for their file list, the held and marked
+    /// torrents. Never fed an add in a remote window: the server's engine is not this window's
+    /// to hold (BACKLOG).
+    checks: crate::fake_hold::Checks,
     autoload: Watcher,
     schedule: Schedule,
     scheduler: Scheduler,
@@ -408,6 +417,7 @@ impl Core {
         let handle = session.handle();
         let awaiting = AwaitingMetadata::load(&prefs);
         let excluded = Pending::load(&prefs);
+        let checks = crate::fake_hold::Checks::load(&prefs);
         let update_seen = prefs.get("update.seen").and_then(Version::parse);
         let tab = prefs.get("ui.tab").and_then(Tab::from_key).unwrap_or(Tab::General);
         let rss = RssDownloader::load(&dirs.settings.join(crate::rss::store::FILE_NAME));
@@ -461,6 +471,7 @@ impl Core {
             torrent_files: TorrentFiles::new(),
             exports: Exports::new(),
             excluded,
+            checks,
             autoload: Watcher::new(),
             schedule: opts.gui.schedule.clone(),
             scheduler: Scheduler::new(),

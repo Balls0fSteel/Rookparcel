@@ -542,6 +542,13 @@ impl Checks {
                 self.private.remove(id);
                 self.dirty |= self.ids.remove(id).is_some();
             }
+            // a held torrent started past its owner's review (a Web UI's or the qBittorrent
+            // API's Start, a remote window's): stopped again, only the review lets it go
+            Alert::TorrentResumed { id } if self.is_held(*id) => {
+                let t = handle.torrent(*id);
+                t.unset_flags(TorrentFlags::AUTO_MANAGED);
+                t.pause();
+            }
             _ => {}
         }
         out
@@ -624,6 +631,103 @@ impl Checks {
     /// Nothing waits or is marked.
     pub fn is_empty(&self) -> bool {
         self.keys.is_empty() && self.ids.is_empty()
+    }
+
+    /// The held and marked torrents, with their marks (the Web UI's list).
+    pub fn marks(&self) -> impl Iterator<Item = (TorrentId, Level)> + '_ {
+        self.ids.iter().filter_map(|(id, e)| e.level().map(|l| (*id, l)))
+    }
+
+    /// Why Suspicious? for `id` (`name`: the torrent's name as the list shows it), or `None`
+    /// when it is neither held nor marked.
+    pub fn review(&self, id: TorrentId, name: &str) -> Option<Review> {
+        let held = self.level(id)? == Level::Hold;
+        let name = fake_check::shown_name(name);
+        let reasons =
+            self.verdict(id).map(|v| v.sorted().iter().map(|f| f.text()).collect()).unwrap_or_default();
+        let mut choices = Vec::new();
+        if held {
+            if self.skip(id).is_some() {
+                choices.push((Choice::Skip, tr!(FcSkipFlagged)));
+            }
+            choices.push((Choice::Anyway, tr!(FcDownloadAnyway)));
+        } else {
+            choices.push((Choice::Clear, tr!(FcClearWarning)));
+        }
+        choices.push((Choice::Remove, tr!(FcRemove)));
+        choices.push((Choice::Close, if held { tr!(FcKeepHeld) } else { tr!(BtnClose) }));
+        let heading = if held { tr!(FcHeldIntro, name = &name) } else { tr!(FcWarnIntro, name = &name) };
+        Some(Review { held, name, heading, reasons, choices })
+    }
+
+    /// Carries out a Why Suspicious? choice on `id`, but Remove (the owner removes the torrent,
+    /// keeping its files: nothing of a held one was downloaded) and Close. True when the mark
+    /// changed: the owner shows [`Checks::level`] now, saves ([`Checks::save`]) and, for Skip and
+    /// Anyway, takes its own pause mark off. `keep_upload_mode`: the scheduler's Seeding only hours.
+    pub fn choose(
+        &mut self,
+        id: TorrentId,
+        choice: Choice,
+        handle: &SessionHandle,
+        keep_upload_mode: bool,
+    ) -> bool {
+        match choice {
+            Choice::Skip => {
+                let skip = self.skip(id).map(<[_]>::to_vec);
+                skip.is_some() && self.allow(id, handle, keep_upload_mode, skip)
+            }
+            Choice::Anyway => self.allow(id, handle, keep_upload_mode, None),
+            Choice::Clear => self.dismiss(id),
+            Choice::Remove | Choice::Close => false,
+        }
+    }
+}
+
+/// A choice of Why Suspicious? ([`Review`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Choice {
+    /// Skip Flagged Files: a held torrent downloads the rest ([`Checks::skip`]).
+    Skip,
+    /// Download Anyway (asked again first, [`Review::confirm_anyway`]): the hold becomes a mark.
+    Anyway,
+    /// A marked torrent loses its mark.
+    Clear,
+    Remove,
+    /// Keep on Hold, or Close: nothing changes.
+    Close,
+}
+
+/// What Why Suspicious? shows (D93), the same in every interface: the title `FcTitle`, the
+/// heading, the reasons as a list, the note `FcNote` at the bottom and the choices, the last
+/// one the window's cancel answer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Review {
+    pub held: bool,
+    /// The torrent's name as the texts show it ([`fake_check::shown_name`]).
+    pub name: String,
+    pub heading: String,
+    pub reasons: Vec<String>,
+    pub choices: Vec<(Choice, &'static str)>,
+}
+
+impl Review {
+    /// The question Download Anyway asks first.
+    pub fn confirm_anyway(&self) -> String {
+        tr!(FcConfirmAnyway, name = &self.name)
+    }
+
+    /// The reasons as bullet lines.
+    pub fn reasons_text(&self) -> String {
+        self.reasons.iter().map(|r| format!("• {r}")).collect::<Vec<_>>().join("\n")
+    }
+}
+
+/// The Logger's line for a torrent the check held or marked (`name` as the list shows it).
+pub fn log_line(level: Level, name: &str, verdict: &Verdict) -> String {
+    let name = fake_check::shown_name(name);
+    match level {
+        Level::Hold => tr!(LogFakeHeld, name, reason = verdict.summary()),
+        Level::Warn => tr!(LogFakeWarned, name, reason = verdict.summary()),
     }
 }
 
@@ -813,6 +917,106 @@ mod tests {
         assert!(!checks.allow(id, &handle, false, None), "only once");
         assert!(checks.dismiss(id));
         assert!(checks.level(id).is_none());
+    }
+
+    /// Why Suspicious?'s choices: a held torrent's, then a marked one's; Skip only when it is
+    /// offered.
+    #[test]
+    fn the_review_offers_what_fits_the_mark() {
+        let session = Session::start_mock(Default::default(), Default::default());
+        let handle = session.handle();
+        let mut checks = Checks::new();
+        let add = |checks: &mut Checks, bytes: Vec<u8>, raw: u64| {
+            let mut p = AddTorrentParams::new(TorrentSource::TorrentFile(bytes), "/dl");
+            let h = hashes_of(&p).unwrap();
+            checks.on_add(&mut p, &gui(true), |_| false);
+            let id = TorrentId::from_raw(raw);
+            checks.on_alert(
+                &Alert::TorrentAdded { id, info_hashes: h, name: "x".into() },
+                &handle,
+                || None,
+                false,
+            );
+            id
+        };
+        let lone = add(&mut checks, torrent("Film 2024 1080p WEB-DL", &[(&["Film.mp4.exe"], 2_000_000)]), 1);
+        let film = add(
+            &mut checks,
+            torrent("Film 2022 1080p BluRay", &[(&["Film.mkv"], 4_000_000_000), (&["Codec.exe"], 3_000_000)]),
+            2,
+        );
+        let kinds = |r: &Review| r.choices.iter().map(|c| c.0).collect::<Vec<_>>();
+        let r = checks.review(lone, "Film.2024.1080p.WEB-DL").unwrap();
+        assert!(r.held && r.name == "Film.2024.1080p.WEB-DL" && r.reasons.len() == 2, "{r:?}");
+        assert_eq!(kinds(&r), [Choice::Anyway, Choice::Remove, Choice::Close]);
+        assert!(r.reasons_text().starts_with("• "));
+        assert_eq!(
+            kinds(&checks.review(film, "f").unwrap()),
+            [Choice::Skip, Choice::Anyway, Choice::Remove, Choice::Close]
+        );
+        assert!(!checks.choose(lone, Choice::Skip, &handle, false), "not offered");
+        assert!(checks.choose(lone, Choice::Anyway, &handle, false));
+        let r = checks.review(lone, "f").unwrap();
+        assert!(!r.held);
+        assert_eq!(kinds(&r), [Choice::Clear, Choice::Remove, Choice::Close]);
+        assert!(checks.choose(lone, Choice::Clear, &handle, false));
+        assert!(checks.review(lone, "f").is_none());
+        assert!(checks.choose(film, Choice::Skip, &handle, false));
+        assert!(checks.level(film).is_none(), "skipped: nothing suspicious is downloaded");
+        assert_eq!(checks.marks().count(), 0);
+        assert!(log_line(Level::Hold, "a.b", &Verdict::default()).contains("a.b"));
+    }
+
+    /// A held torrent something else started (a Web UI's Start, the qBittorrent API's) is
+    /// stopped again; one let go through the review is not.
+    #[test]
+    fn a_held_torrent_started_elsewhere_is_stopped_again() {
+        let session = Session::start_mock(Default::default(), Default::default());
+        let handle = session.handle();
+        let bytes = torrent("Film 2024 1080p WEB-DL", &[(&["Film.mp4.exe"], 2_000_000)]);
+        let mut p = AddTorrentParams::new(TorrentSource::TorrentFile(bytes), "/dl");
+        let h = hashes_of(&p).unwrap();
+        let mut checks = Checks::new();
+        checks.on_add(&mut p, &gui(true), |_| false);
+        session.handle().add_torrent(p);
+        let alerts = || {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            let mut v = Vec::new();
+            handle.pop_alerts(&mut v);
+            v
+        };
+        let id = (0..250)
+            .flat_map(|_| alerts())
+            .find_map(|a| match a {
+                Alert::TorrentAdded { id, .. } => Some(id),
+                _ => None,
+            })
+            .expect("added");
+        checks.on_alert(
+            &Alert::TorrentAdded { id, info_hashes: h, name: "x".into() },
+            &handle,
+            || None,
+            false,
+        );
+        let paused = |want: bool| {
+            (0..250).any(|_| {
+                handle.post_torrent_updates();
+                alerts().iter().any(|a| match a {
+                    Alert::StateUpdate(v) => {
+                        v.iter().any(|st| st.id == id && st.flags.contains(TorrentFlags::PAUSED) == want)
+                    }
+                    _ => false,
+                })
+            })
+        };
+        assert!(paused(true));
+        handle.torrent(id).resume();
+        assert!(paused(false));
+        checks.on_alert(&Alert::TorrentResumed { id }, &handle, || None, false);
+        assert!(paused(true), "stopped again");
+        assert!(checks.choose(id, Choice::Anyway, &handle, false));
+        checks.on_alert(&Alert::TorrentResumed { id }, &handle, || None, false);
+        assert!(paused(false), "let go");
     }
 
     #[test]

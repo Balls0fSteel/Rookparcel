@@ -26,7 +26,7 @@ use rookparcel_core::{
 use rookparcel_frontend::auto_shutdown::{self, AutoShutdown, Mode as AutoMode, Step};
 use rookparcel_frontend::columns::Column;
 use rookparcel_frontend::detail::{self, PRIORITIES};
-use rookparcel_frontend::fake_check::{self, Level};
+use rookparcel_frontend::fake_check::Level;
 use rookparcel_frontend::fake_hold;
 use rookparcel_frontend::geoip::{Country, GeoIp};
 use rookparcel_frontend::icon_pack;
@@ -3649,11 +3649,7 @@ fn on_fake_outcomes(a: &mut App, outcomes: Vec<fake_hold::Outcome>, added: Optio
         // a mark read back after a restart has no reasons yet, and says nothing
         if let (Some(level), Some(v)) = (mark, verdict.filter(|v| !v.is_clean())) {
             let name = a.list.get(id).map_or(added.unwrap_or_default(), |st| st.name.as_str());
-            let name = fake_check::shown_name(name);
-            let line = match level {
-                Level::Hold => tr!(LogFakeHeld, name, reason = v.summary()),
-                Level::Warn => tr!(LogFakeWarned, name, reason = v.summary()),
-            };
+            let line = fake_hold::log_line(level, name, &v);
             a.detail.push_log(format!("{} {line}", now_hms()));
         }
         shown |= a.detail.id == Some(id);
@@ -3788,12 +3784,13 @@ unsafe fn on_alerts(hwnd: HWND) {
                 }
             }
             // Run Program (D67): it starts the programs itself and says so in the Logger; a
-            // magnet's "added" program waits for its Add dialog's OK
+            // magnet's "added" program waits for its Add dialog's OK, and a torrent's for the
+            // fake download check to let it go (D93: never, while it is held)
             let run_lines = match a.run_program.as_mut() {
                 Some(r) => r.on_alert_held(
                     &alert,
                     |id| Some(a.list.extra(id).label.to_owned()),
-                    |id| a.awaiting.holds(id),
+                    |id| a.awaiting.holds(id) || a.checks.keeps_upload_mode(id),
                 ),
                 None => Vec::new(),
             };
@@ -6164,64 +6161,30 @@ unsafe fn show_in_explorer(target: &Path, save_path: &Path) {
 /// held torrent can skip the flagged files (when that leaves something it passes), download
 /// anyway (asked again) or be removed; a marked one can lose its warning or be removed.
 unsafe fn review_suspicious(hwnd: HWND, id: TorrentId) {
-    #[derive(Clone, Copy, PartialEq)]
-    enum Choice {
-        Skip,
-        Anyway,
-        Clear,
-        Remove,
-        Close,
-    }
-    let Some((name, held, reasons, skip)) = with_app(|a| {
-        let level = a.checks.level(id)?;
-        let name = a.list.get(id).map(|st| fake_check::shown_name(&st.name)).unwrap_or_default();
-        let reasons: Vec<String> = a
-            .checks
-            .verdict(id)
-            .map(|v| v.sorted().iter().map(|f| format!("• {}", f.text())).collect())
-            .unwrap_or_default();
-        Some((name, level == Level::Hold, reasons.join("\n"), a.checks.skip(id).map(<[_]>::to_vec)))
-    })
-    .flatten() else {
+    use fake_hold::Choice;
+    let Some(r) =
+        with_app(|a| a.checks.review(id, a.list.get(id).map_or("", |st| st.name.as_str()))).flatten()
+    else {
         return;
     };
-    let mut choices = Vec::new();
-    if held {
-        if skip.is_some() {
-            choices.push((Choice::Skip, tr!(FcSkipFlagged)));
-        }
-        choices.push((Choice::Anyway, tr!(FcDownloadAnyway)));
-    } else {
-        choices.push((Choice::Clear, tr!(FcClearWarning)));
-    }
-    choices.push((Choice::Remove, tr!(FcRemove)));
-    choices.push((Choice::Close, if held { tr!(FcKeepHeld) } else { tr!(BtnClose) }));
-    let heading = if held { tr!(FcHeldIntro, name = &name) } else { tr!(FcWarnIntro, name = &name) };
-    let labels: Vec<&str> = choices.iter().map(|(_, l)| *l).collect();
-    let i = dialogs::warn_choose(hwnd, tr!(FcTitle), &heading, &reasons, tr!(FcNote), &labels);
-    let choice = choices[i].0;
-    if choice == Choice::Anyway && !dialogs::confirm(hwnd, &tr!(FcConfirmAnyway, name = &name)) {
+    let labels: Vec<&str> = r.choices.iter().map(|(_, l)| *l).collect();
+    let i = dialogs::warn_choose(hwnd, tr!(FcTitle), &r.heading, &r.reasons_text(), tr!(FcNote), &labels);
+    let choice = r.choices[i].0;
+    if choice == Choice::Anyway && !dialogs::confirm(hwnd, &r.confirm_anyway()) {
         return;
     }
     with_app(|a| {
-        let seed_only = a.scheduler.mode() == Mode::SeedOnly;
         match choice {
-            Choice::Skip => {
-                a.checks.allow(id, &a.handle, seed_only, skip);
-            }
-            Choice::Anyway => {
-                a.checks.allow(id, &a.handle, seed_only, None);
-            }
-            Choice::Clear => {
-                a.checks.dismiss(id);
-            }
             // the files stay: nothing of a held torrent was downloaded, and a marked one's are
             // the user's to judge
             Choice::Remove => a.handle.remove_torrent(id, RemoveFlags::DELETE_PARTFILE),
             Choice::Close => return,
-        }
-        if matches!(choice, Choice::Skip | Choice::Anyway) {
-            set_paused(a, id, false);
+            _ => {
+                let seed_only = a.scheduler.mode() == Mode::SeedOnly;
+                if a.checks.choose(id, choice, &a.handle, seed_only) && choice != Choice::Clear {
+                    set_paused(a, id, false);
+                }
+            }
         }
         let level = a.checks.level(id);
         a.list.set_fake_mark(id, level);
