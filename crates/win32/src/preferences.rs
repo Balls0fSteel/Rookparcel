@@ -126,6 +126,8 @@ const ID_CHECK_UPDATES: u16 = id(0, 9);
 const ID_UPDATE_BETA: u16 = id(0, 10);
 /// "Append .!ut to incomplete files" (D77), under When Downloading.
 const ID_APPEND_INCOMPLETE: u16 = id(0, 11);
+/// "Pre-allocate all files" (D92), under it; greyed for this computer's engine (Windows).
+const ID_PREALLOCATE: u16 = id(0, 12);
 // UI Settings
 const ID_CONFIRM_DELETE: u16 = id(1, 1);
 const ID_BALLOONS: u16 = id(1, 2);
@@ -332,6 +334,7 @@ const FIELD_KEYS: &[(u16, &str)] = &[
     (ID_CHECK_UPDATES, "update.check"),
     (ID_UPDATE_BETA, "update.beta"),
     (ID_APPEND_INCOMPLETE, "append_incomplete_ext"),
+    (ID_PREALLOCATE, "preallocate_files"),
     (ID_CONFIRM_DELETE, "ui.confirm_delete"),
     (ID_ALT_ROWS, "ui.alternate_rows"),
     (ID_TITLE_SPEED, "ui.title_speed"),
@@ -515,6 +518,11 @@ static FIELDS: &[Field] = &[
         id: ID_APPEND_INCOMPLETE,
         get: |o| o.settings.append_incomplete_ext,
         set: |o, v| o.settings.append_incomplete_ext = v,
+    },
+    Field::Check {
+        id: ID_PREALLOCATE,
+        get: |o| o.settings.preallocate_files,
+        set: |o, v| o.settings.preallocate_files = v,
     },
     Field::Check { id: ID_SCHED, get: |o| o.gui.schedule.enabled, set: |o, v| o.gui.schedule.enabled = v },
     Field::Num {
@@ -1452,8 +1460,10 @@ fn build_at(points: Option<u16>) -> (Vec<u16>, Vec<(u16, u16)>) {
     b.ctl(BUTTON, ID_CHECK_UPDATES, CHECK, [8, 172, 290, 10], tr!(PrefCheckUpdates));
     b.ctl(BUTTON, ID_UPDATE_BETA, CHECK, [8, 186, 290, 10], tr!(PrefUpdateBeta));
     // last on the page, as in µTorrent 2.2.1 (D77)
-    b.group([0, 212, W, 32], tr!(PrefWhenDownloading));
+    b.group([0, 212, W, 46], tr!(PrefWhenDownloading));
     b.ctl(BUTTON, ID_APPEND_INCOMPLETE, CHECK, [8, 226, 290, 10], tr!(PrefAppendIncomplete));
+    // beside it in µTorrent; under it here, as the Privacy boxes, for longer translations
+    b.ctl(BUTTON, ID_PREALLOCATE, CHECK, [8, 240, 290, 10], tr!(PrefPreallocate));
 
     b.page(1);
     b.group([0, 0, W, 124], tr!(PrefDisplay));
@@ -2305,6 +2315,12 @@ unsafe fn update_dependents(dlg: HWND, st: &mut State<'_>) {
         update_tracker_controls(dlg);
         update_run_controls(dlg, st);
         update_proxy_controls(dlg);
+        // D92: Windows cannot pre-allocate without writing the files twice; a remote window's
+        // engine may be on Linux, FreeBSD or macOS, which can (the help text says which)
+        EnableWindow(
+            item(dlg, ID_PREALLOCATE),
+            (rookparcel_core::PREALLOCATE_SUPPORTED || remote_window(st)) as i32,
+        );
     }
 }
 
@@ -4624,6 +4640,45 @@ mod tests {
         assert!(o.settings.append_incomplete_ext);
         let g = Fixture::new(o.clone());
         unsafe { assert!(checked(g.dlg, ID_APPEND_INCOMPLETE)) };
+        g.click(ID_APPLY);
+        assert_eq!(g.last_applied(), o);
+    }
+
+    /// General > When Downloading (D92): "Pre-allocate all files" under the .!ut box and inside
+    /// the page, off by default. Greyed for this computer's engine (Windows cannot pre-allocate),
+    /// live in a remote window, whose engine may run where it can; its value is kept either way.
+    #[test]
+    fn preallocate_on_general() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowRect;
+        let rect = |f: &Fixture, id: u16| unsafe {
+            let mut r: RECT = std::mem::zeroed();
+            GetWindowRect(item(f.dlg, id), &mut r);
+            r
+        };
+        let enabled = |f: &Fixture| unsafe { IsWindowEnabled(item(f.dlg, ID_PREALLOCATE)) != 0 };
+        let mut o = defaults();
+        let mut f = Fixture::new(o.clone());
+        unsafe {
+            assert!(shown(item(f.dlg, ID_PREALLOCATE)));
+            assert!(!checked(f.dlg, ID_PREALLOCATE), "off by default, as in µTorrent");
+        }
+        assert_eq!(f.text(ID_PREALLOCATE), tr!(PrefPreallocate));
+        let (check, above, tree) =
+            (rect(&f, ID_PREALLOCATE), rect(&f, ID_APPEND_INCOMPLETE), rect(&f, ID_TREE));
+        assert!(check.top >= above.bottom, "under the .!ut box");
+        assert!(check.bottom < tree.bottom, "inside the page");
+        assert!(!enabled(&f), "this computer's engine is on Windows");
+        f.web.borrow_mut().status = WebStatus::Unavailable;
+        f.st.webui = f.web.borrow().clone();
+        unsafe { write_controls(f.dlg, &mut f.st) };
+        assert!(enabled(&f), "a remote window's engine may pre-allocate");
+        f.check(ID_PREALLOCATE, true);
+        f.click(ID_APPLY);
+        assert!(f.last_applied().settings.preallocate_files);
+        // set elsewhere (the Advanced table, a remote window): kept by a local window's OK
+        o.settings.preallocate_files = true;
+        let g = Fixture::new(o.clone());
+        unsafe { assert!(checked(g.dlg, ID_PREALLOCATE)) };
         g.click(ID_APPLY);
         assert_eq!(g.last_applied(), o);
     }

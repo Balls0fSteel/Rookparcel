@@ -15,6 +15,8 @@
 //!   `piece-wt`, and `FlushFileBuffers` after each write (its `sync_file`).
 //! * `piece-nb` (Windows): as `piece`, unbuffered (`FILE_FLAG_NO_BUFFERING`), the
 //!   "Disable Windows caching of disk writes" of µTorrent 2.2.1.
+//! * `block-alloc`, `piece-alloc`: as `block` / `piece` into a file allocated in full first: on
+//!   Windows made that long (not sparse), elsewhere with the engine's `preallocate` (D92).
 //!
 //! Each run reports: the time until every write returned (what the download sees), the time
 //! until the data is on the disk (a flush at the end), the process CPU time, the file's extents
@@ -93,8 +95,9 @@ pub fn run(o: &Options) -> ExitCode {
         println!("{k}={v}");
     }
     if !cfg!(windows) {
-        if let Some(m) = o.modes.iter().find(|m| !matches!(m.as_str(), "block" | "piece")) {
-            eprintln!("mode {m} is Windows only (block and piece run everywhere)");
+        let unix = |m: &str| matches!(m, "block" | "piece" | "block-alloc" | "piece-alloc");
+        if let Some(m) = o.modes.iter().find(|m| !unix(m)) {
+            eprintln!("mode {m} is Windows only (block, piece and their -alloc run everywhere)");
             return ExitCode::from(2);
         }
     }
@@ -183,10 +186,21 @@ fn run_once(o: &Options, mode: &str, seed: u64) -> Result<RunResult, String> {
     let pieces = size.div_ceil(piece as u64) as u32;
     let file = Arc::new(open_for(mode, &path).map_err(|e| format!("{}: {e}", path.display()))?);
     let t_alloc = Instant::now();
-    if mode.ends_with("-alloc") {
+    if mode.ends_with("-alloc") && cfg!(windows) {
         // allocated up front, not sparse (the clusters are reserved; NTFS zero-fills below the
         // valid data length on a write past it)
         file.set_len(size).map_err(|e| format!("allocate: {e}"))?;
+    } else if mode.ends_with("-alloc") {
+        // the engine's "Pre-allocate all files" (D92): the file system's own call
+        let t = Instant::now();
+        match rookparcel_core::preallocate(&file, size).map_err(|e| format!("allocate: {e}"))? {
+            rookparcel_core::Allocation::Reserved => {
+                eprintln!("{mode}: reserved {} MiB in {:.3} s", size >> 20, t.elapsed().as_secs_f64())
+            }
+            rookparcel_core::Allocation::Unsupported => {
+                return Err("this file system cannot pre-allocate".into());
+            }
+        }
     } else {
         set_sparse(&file);
     }

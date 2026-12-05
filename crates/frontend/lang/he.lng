@@ -719,6 +719,7 @@ IpFilterStatusNoUrl=הזינו את כתובת רשימת החסימה להור�
 IpFilterErrNotList=הקובץ אינו רשימת חסימה בתבנית ipfilter.dat, P2P או CIDR
 PrefWhenDownloading=בעת הורדה
 PrefAppendIncomplete=&הוספת ‎.!ut לקבצים שלא הושלמו
+PrefPreallocate=הקצאת מקום &מראש לכל הקבצים
 PrefUtpNote=uTP מפנה את הדרך מעצמו כשתעבורה אחרת צריכה את הקו, ומתאים לחיבורים ביתיים וסלולריים. כשהתיבה לא מסומנת, Rookparcel משתמשת ב־TCP בלבד: מהיר יותר בקווים של 1 Gbit/s ומעלה, אבל הטורנטים כבר לא מפנים את הדרך לתעבורה אחרת מעצמם (מגבלת מהירות או "שמירה על פינג נמוך" עושות זאת), ועמיתים שמקבלים רק uTP לא יכולים להתחבר.
 RssTitle=מוריד RSS
 RssAddFeed=הוספת הזנת RSS

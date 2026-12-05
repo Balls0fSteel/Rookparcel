@@ -719,6 +719,7 @@ IpFilterStatusNoUrl=Wpisz adres listy blokowania do pobrania.
 IpFilterErrNotList=plik nie jest listą blokowania w formacie ipfilter.dat, P2P ani CIDR
 PrefWhenDownloading=Przy pobieraniu
 PrefAppendIncomplete=Dodawaj .!&ut do niepełnych plików
+PrefPreallocate=&Wstępnie przydzielaj miejsce dla wszystkich plików
 PrefUtpNote=uTP sam ustępuje, gdy łącze jest potrzebne innemu ruchowi, i sprawdza się na łączach domowych i mobilnych. Po odznaczeniu Rookparcel używa tylko TCP: szybciej na łączach 1 Gbit/s lub szybszych, ale torrenty nie ustępują już same innemu ruchowi (robi to limit prędkości lub „Utrzymuj niski ping”), a peery akceptujące tylko uTP nie mogą się połączyć.
 RssTitle=Pobieranie RSS
 RssAddFeed=Dodaj kanał RSS

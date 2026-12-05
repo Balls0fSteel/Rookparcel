@@ -21,6 +21,7 @@
 //! Disk I/O: a thread pool doing file reads, writes, piece hashing and file checking for the
 //! network thread.
 
+pub(crate) mod allocate;
 pub(crate) mod drive;
 pub(crate) mod file_pool;
 pub(crate) mod gentle;
@@ -793,6 +794,29 @@ impl Storage {
             }
         }
     }
+
+    /// D92: the length file `file` is pre-allocated to when it is made, while "Pre-allocate all
+    /// files" is on and the platform can (`None` otherwise, and for an empty file).
+    fn allocate_len(&self, ctx: &Ctx, file: usize) -> Option<u64> {
+        let len = self.info.files().file_size(file);
+        (allocate::SUPPORTED && ctx.config.preallocate() && len > 0).then_some(len)
+    }
+
+    /// D92: makes `file` at its full length with its space reserved, if it is wanted and not on
+    /// disk. `Ok(false)`: the file system cannot pre-allocate (nothing is left behind).
+    fn make_allocated(&self, ctx: &Ctx, file: usize) -> io::Result<bool> {
+        let Some(len) = self.allocate_len(ctx, file).filter(|_| !self.skip_file(file)) else {
+            return Ok(true);
+        };
+        match file_pool::create_allocated(&self.file_path(file), len, &|| self.may_create())? {
+            Some(allocate::Allocation::Unsupported) => Ok(false),
+            Some(allocate::Allocation::Reserved) => {
+                self.note_ours(file);
+                Ok(true)
+            }
+            None => Ok(true),
+        }
+    }
 }
 
 /// libtorrent `default_priority`.
@@ -995,8 +1019,8 @@ pub(crate) struct CheckResult {
     /// Files the resume data counted on that are gone, when that was all that was wrong with
     /// it: `have` is the resume data's set without their pieces, and nothing was hashed.
     pub missing: Vec<usize>,
-    /// D77: files found under another name than the one they should have, for the Logger
-    /// ([`Storage::probe_names`]).
+    /// For the Logger: files found under another name than the one they should have (D77,
+    /// [`Storage::probe_names`]); a save path whose file system cannot pre-allocate (D92).
     pub names: Vec<String>,
 }
 
@@ -1431,6 +1455,13 @@ impl DiskIo {
         // at most 262144 blocks (4 GiB): a typo is not a budget without end
         let blocks = if cache_blocks < 0 { 4096 } else { (cache_blocks as usize).min(262_144) };
         self.hold.set(if enabled { blocks * BLOCK_SIZE as usize } else { 0 });
+    }
+
+    /// "Pre-allocate all files" (D92, `Settings::preallocate_files`): from now on, the wanted
+    /// files a check finds missing and every file made later are made at their full length with
+    /// the space reserved. Unix only; nothing changes elsewhere.
+    pub fn set_preallocate(&self, on: bool) {
+        self.config.set_preallocate(on);
     }
 
     pub fn counters(&self) -> DiskCounters {
@@ -2149,7 +2180,14 @@ fn write_run(
             let path = storage.file_path(slice.file_index);
             let file = ctx
                 .pool
-                .open_or_create(storage.id, slice.file_index as u32, &path, true, &|| storage.may_create())
+                .open_or_create(
+                    storage.id,
+                    slice.file_index as u32,
+                    &path,
+                    true,
+                    &|| storage.may_create(),
+                    storage.allocate_len(ctx, slice.file_index),
+                )
                 .map_err(|e| io_error(storage, slice.file_index, e))?;
             write_at(&file, &data[pos..pos + n], slice.offset)
                 .map_err(|e| io_error(storage, slice.file_index, e))?;
@@ -2401,20 +2439,51 @@ fn absent(e: &Error) -> bool {
 }
 
 /// `poll` is called before the pieces are hashed and after each one: the thread's chance to take
-/// the jobs queued meanwhile ([`Worker::poll_during_check`]).
+/// the jobs queued meanwhile ([`Worker::poll_during_check`]). D92: with "Pre-allocate all files"
+/// on, a check that went through then makes the wanted files that are not on disk at their full
+/// length, after it looked at the files (an allocated file is not "nothing on disk"); a full
+/// disk is the check's error, and a file system that cannot pre-allocate a Logger line.
 fn check_files(
     storage: &Storage,
     ctx: &Ctx,
     mode: CheckMode,
     poll: &mut dyn FnMut(),
 ) -> Result<CheckResult, (String, Error)> {
+    let mut sizes = vec![None; storage.info.files().num_files()];
+    let mut res = check_files_probed(storage, ctx, mode, poll, &mut sizes)?;
+    if res.inconsistent.is_none() && allocate::SUPPORTED && ctx.config.preallocate() {
+        let priority = storage.lock_files().priority.clone();
+        for (f, size) in sizes.iter().enumerate() {
+            // the probe found it (an existing file is left as it is), or it is not wanted
+            if aborted(storage) || size.is_some() || priority.get(f).is_none_or(|&p| p == 0) {
+                continue;
+            }
+            if !storage.make_allocated(ctx, f).map_err(|e| io_error(storage, f, e))? {
+                let save = storage.save_path();
+                res.names.push(format!(
+                    "Pre-allocate all files: the file system of {save} cannot reserve space; files are \
+                     made as they download"
+                ));
+                break;
+            }
+        }
+    }
+    Ok(res)
+}
+
+fn check_files_probed(
+    storage: &Storage,
+    ctx: &Ctx,
+    mode: CheckMode,
+    poll: &mut dyn FnMut(),
+    sizes: &mut [Option<u64>],
+) -> Result<CheckResult, (String, Error)> {
     let fs = storage.info.files();
     let num_pieces = storage.info.num_pieces();
     let mut resume_failed = false;
     // D77: every file under the name it has on disk, before anything looks at the files; the
     // lengths of those found serve the resume data's test below
-    let mut sizes = vec![None; fs.num_files()];
-    let mut names = storage.probe(matches!(mode, CheckMode::Full), Some(&mut sizes));
+    let mut names = storage.probe(matches!(mode, CheckMode::Full), Some(&mut *sizes));
 
     // D79: a resume check that finds none of the files its pieces are in (a drive pulled, a
     // share or mount not there, the save path gone) is a storage that is missing, not data
@@ -2430,7 +2499,7 @@ fn check_files(
         CheckMode::Resume(have) => Some(have),
         CheckMode::Full => continued.as_ref(),
     };
-    if let Some(path) = claimed.and_then(|have| storage_gone(storage, have, &sizes)) {
+    if let Some(path) = claimed.and_then(|have| storage_gone(storage, have, sizes)) {
         return Err((path, Error::Io { kind: io::ErrorKind::NotFound, message: STORAGE_GONE.into() }));
     }
     // the file system the files are made on from now on: one unmounted under the running
@@ -2465,7 +2534,7 @@ fn check_files(
             let path = storage.file_path(f);
             if !path.exists() {
                 ctx.pool
-                    .open_or_create(storage.id, f as u32, &path, true, &|| storage.may_create())
+                    .open_or_create(storage.id, f as u32, &path, true, &|| storage.may_create(), None)
                     .map_err(|e| io_error(storage, f, e))?;
             }
         }
@@ -2473,7 +2542,7 @@ fn check_files(
 
     if let CheckMode::Resume(mut have) = mode {
         let files = if have.len() == num_pieces as usize {
-            resume_files(storage, &have, &sizes)
+            resume_files(storage, &have, sizes)
         } else {
             ResumeFiles::Mismatch
         };
@@ -2899,6 +2968,9 @@ fn set_file_priority(storage: &Storage, ctx: &Ctx, priorities: &[u8]) -> Result<
             if let (true, Some(part)) = (st.use_partfile[f], st.part.clone()) {
                 export_file(storage, ctx, &part, f)?;
             }
+            // D92: a file ticked now gets its space at once (a refusal leaves it to be made
+            // as it downloads; the check said so in the Logger)
+            storage.make_allocated(ctx, f).map_err(|e| io_error(storage, f, e))?;
         } else if old != 0 && new == 0 {
             // libtorrent does not move existing data into the part file: a file already on
             // disk keeps its blocks.
@@ -2929,9 +3001,14 @@ fn export_file(storage: &Storage, ctx: &Ctx, part: &PartFile, f: usize) -> Resul
                 offset,
                 size,
                 |offset, buf| {
-                    let file = ctx
-                        .pool
-                        .open_or_create(storage.id, f as u32, &path, true, &|| storage.may_create())?;
+                    let file = ctx.pool.open_or_create(
+                        storage.id,
+                        f as u32,
+                        &path,
+                        true,
+                        &|| storage.may_create(),
+                        storage.allocate_len(ctx, f),
+                    )?;
                     write_at(&file, buf, offset)
                 },
                 || Ok(()),
@@ -2948,7 +3025,12 @@ fn export_file(storage: &Storage, ctx: &Ctx, part: &PartFile, f: usize) -> Resul
         |offset, buf| {
             let mut file = file.borrow_mut();
             if file.is_none() {
-                *file = Some(file_pool::open_or_create(&tmp, true, &|| storage.may_create())?);
+                *file = Some(file_pool::open_or_create(
+                    &tmp,
+                    true,
+                    &|| storage.may_create(),
+                    storage.allocate_len(ctx, f),
+                )?);
             }
             write_at(file.as_ref().expect("opened above"), buf, offset)
         },
@@ -4009,6 +4091,80 @@ pub(crate) mod tests {
             c => panic!("unexpected {c:?}"),
         }
         assert_eq!(std::fs::metadata(r.dir.join("test/empty")).unwrap().len(), 0, "empty files are created");
+        drop(r.disk);
+        let _ = std::fs::remove_dir_all(&r.dir);
+    }
+
+    /// Whether the rig's save path can pre-allocate (D92): Unix with a file system that has the
+    /// call (the temp folder's may not).
+    fn can_preallocate(dir: &Path) -> bool {
+        let p = dir.join("probe.bin");
+        let f = std::fs::File::create(&p).unwrap();
+        let r = allocate::preallocate(&f, 4096).unwrap() == allocate::Allocation::Reserved;
+        drop(f);
+        std::fs::remove_file(&p).unwrap();
+        r
+    }
+
+    /// D92: with "Pre-allocate all files" on, a check that finds nothing on disk still hashes
+    /// nothing, then makes the wanted files at full length; a skipped file (its blocks go to the
+    /// part file) and one already on disk are left alone. Where the platform or the file system
+    /// cannot, nothing is made and the Logger says why (the file system's case).
+    #[test]
+    fn a_check_preallocates_the_wanted_files_not_on_disk() {
+        let files = [("a", 100_000), ("skip", 50_000), ("there", 40_000), ("empty", 0)];
+        let r = rig_with("disk-prealloc", &files, 16 * 1024, vec![4, 0, 4, 4]);
+        std::fs::create_dir_all(r.dir.join("test")).unwrap();
+        std::fs::write(r.dir.join("test/there"), b"short").unwrap();
+        let can = allocate::SUPPORTED && can_preallocate(&r.dir);
+        r.disk.set_preallocate(true);
+        r.disk.async_check(&r.storage, CheckMode::Full);
+        let res = checked(&r.rx);
+        assert!(res.have.none_set());
+        let len = |n: &str| std::fs::metadata(r.dir.join("test").join(n)).ok().map(|m| m.len());
+        assert_eq!(len("a"), can.then_some(100_000));
+        assert_eq!(len("skip"), None, "a skipped file is not made");
+        assert_eq!(len("there"), Some(5), "a file on disk is left as it is");
+        assert_eq!(len("empty"), Some(0));
+        let said = res.names.iter().any(|l| l.contains("cannot reserve space"));
+        assert_eq!(said, allocate::SUPPORTED && !can, "{:?}", res.names);
+
+        // a second start finds them and makes nothing (nor fails on the file now there)
+        r.disk.async_check(
+            &r.storage,
+            CheckMode::Resume(Bitfield::new(r.storage.info.num_pieces() as usize, false)),
+        );
+        assert!(checked(&r.rx).have.none_set());
+        drop(r.disk);
+        let _ = std::fs::remove_dir_all(&r.dir);
+    }
+
+    /// D92: a file ticked while the torrent runs, and a file a block is the first data of, are
+    /// made at full length while the box is on; with it off they are made as they download.
+    #[test]
+    fn a_ticked_file_and_a_new_file_are_preallocated() {
+        let files = [("a", 32_768), ("b", 40_000)];
+        let mut r = rig_with("disk-prealloc-later", &files, 16 * 1024, vec![4, 0]);
+        let can = allocate::SUPPORTED && can_preallocate(&r.dir);
+        r.disk.async_check(&r.storage, CheckMode::Full);
+        checked(&r.rx);
+        let len = |n: &str| std::fs::metadata(r.dir.join("test").join(n)).ok().map(|m| m.len());
+        assert_eq!(len("a"), None, "off at the check: nothing made");
+        r.disk.set_preallocate(true);
+        r.disk.async_set_file_priority(&r.storage, vec![4, 4]);
+        assert!(matches!(next(&r.rx), Completion::FilePriority { error: None, .. }));
+        assert_eq!(len("b"), can.then_some(40_000), "ticked: made at once");
+        // the first block of "a" (piece 0 is one block of it)
+        r.disk.async_write(&r.storage, 0, 0, r.contents[0][..16_384].to_vec());
+        loop {
+            if let Completion::Hashed { verdict, .. } = next(&r.rx) {
+                assert_eq!(verdict, HashVerdict::Passed);
+                break;
+            }
+        }
+        r.disk.async_fence(&r.storage, FenceAction::Release);
+        while !matches!(next(&r.rx), Completion::Fenced { .. }) {}
+        assert_eq!(len("a"), Some(if can { 32_768 } else { 16_384 }), "made by its first block");
         drop(r.disk);
         let _ = std::fs::remove_dir_all(&r.dir);
     }

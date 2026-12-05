@@ -1,8 +1,8 @@
 # Rookparcel plan
 
-Last updated: 2026-12-05_004211_1796427731
+Last updated: 2026-12-05_090050_1796457650
 
-Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D91](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
+Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D92](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
 ## Vision
 
@@ -19,20 +19,20 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Current status
 
+- **1.2.138 (unpublished):** issue #13, **Pre-allocate all files** on Linux, FreeBSD and macOS, grey on Windows (D92, DISKIO.md "Pre-allocation"). Open: answer issue #13; read-back on a real Unix hard disk; the box on a real Mac and FreeBSD.
 - **1.2.137 (published 2026-12-05; carries 1.2.135-1.2.136):** the Disk Cache page's write cache box, Web UI dates in the browser's zone, the unmounted save path guard, settings copies without secrets, Run Program's "added" after a magnet's OK, the Trackers page's refusals. Its review: three Lows fixed, two Lows and the Info items in BACKLOG "Release review 1.2.137".
 - **1.2.134 (2026-12-04):** issue #12, the write hold (D3; DISKIO.md), libtorrent 2.0.16 and 2.1.3 (PORTING.md), client ID -RP1016-. **1.2.127 (2026-12-04):** DPI and discoverability. **1.2.102 (2026-12-03):** issue #9, icon packs (D91), toolbar icons (D90); its one Low left (BACKLOG "Icon skins").
 - **1.2.96 (2026-12-02; carries 1.2.82-1.2.95):** D82-D89 (peer countries, checks that continue, piece bars, uTP on fast lines, seeding by demand, the connection question, the country list mirror). **1.2.79-1.2.81:** the Gaming page (D80), AppImages on Ubuntu 22.04 (D81). **1.2.70-1.2.77:** review fixes, the storage hold (D79).
 - **Settings guard (D70, 1.2.55-1.2.57):** loss paths closed, the engine's hold (fetches too), the fixture test, a stamp compared at each start with backups; 1.2.57 has the release review's fixes. Hand checks: BACKLOG "Settings guard".
 - **Native macOS GUI (D52, D61, [MACOS_GUI.md](docs/MACOS_GUI.md)):** since 1.2.19; arm64 and Retina by hand are open (BACKLOG "macOS").
 - **Renamed PaTorrent to Rookparcel** (D59, 1.2.5). Open: upgrading a real PaTorrent 1.2 install on each platform.
-- **Artwork:** the Postal Rook won ([small marks](docs/art/postal-rook-small-2026-11-05/README.md)); the [96 UI icon studies](docs/art/rookparcel-ui-2026-11-05/README.md) and the [toolbar candidates](docs/art/toolbar-candidates-2026-12-02/README.md): C is the toolbar since 1.2.99 (D90).
+- **Artwork:** the app icon is the Postal Rook (D60; [small marks](docs/art/postal-rook-small-2026-11-05/README.md), the stamp from 48 px in `assets/rookparcel-icons`); toolbar candidate C since 1.2.99 (D90, [candidates](docs/art/toolbar-candidates-2026-12-02/README.md)).
 - **Releases:** 1.0.1 to 1.2.81, 1.2.96, 1.2.102, 1.2.127, 1.2.134 and 1.2.137 published ([notes](docs/releases/)). RELEASING.md step 5 by hand is open for 1.2.63-1.2.69. Open in BACKLOG: those features' sections, "Security review 1.2.63", "Files tab sort and the unfocused selection" (the owner's retest), "Trackers and Peers tab sort", a macOS swarm-test flake ("Validation").
 - **Version texts:** the README, `docs/wiki` (pushed to the GitHub wiki) and the site's news are at 1.2.137. At each release: update the version lines in `docs/wiki/Home.md`, `Installing-Rookparcel.md` and their fr/es/de/hu copies (`grep -rl 1.2.137 docs/wiki`). The small nox add race was fixed in 1.2.118.
 - **UI lock (D69, released in 1.2.54; D71's off switch in 1.2.63):** a 4-6 digit PIN hides all three GUIs' windows in the tray; Ctrl or Option at start, or `--reset-lock`, removes a forgotten one; wiki page `Locking-Rookparcel`. Open: BACKLOG "UI lock".
 - **Benchmarks:** [BENCHMARKS.md](docs/BENCHMARKS.md) (on the website), on a Hetzner CCX23: 10,000 torrents use 67.5 MB after restart (qBittorrent 612 MB), idle 0.03 %, adding 10,000 takes 1.59 s (qBittorrent 2.16 s); Win32 lists 100,000 in 1.37-1.49 s. BACKLOG "Disk and storage": the SHA-1 suspect without SHA-NI, an unreproduced 10,000-listing delay.
 - CI, FreeBSD and Fuzz green for 1.2.96 and the GeoIP mirror's run.
 - Scale baselines on this PC: [plan snapshot](docs/archive/PLAN-2026-11-13.md); the low-end gate (item 5) is open.
-- The app icon is the Postal Rook (D60): drawn marks below 48 px, the generated stamp from 48 px (`assets/rookparcel-icons`).
 
 ## Next steps
 
@@ -86,7 +86,7 @@ The approved decisions D1-D40 remain active in [DECISIONS.md](docs/DECISIONS.md)
 Q1-Q15 are resolved; their answers and the original Q10 interop setup are in the [plan snapshot](docs/archive/PLAN-2026-10-23.md). Current testing constraints and setup notes are in [BACKLOG.md](docs/BACKLOG.md#validation-and-development-environment).
 
 - Compare Properties > Advanced, `rss.*`, the Add dialog's wording and all 15 Preferences pages with the owner's µTorrent 2.2.1 captures in `z_exclude_uTorrent/` (BACKLOG "Win32 layout and dialogs"; Road to 1.0 item 9).
-- D46 and D50-D91 are settled.
+- D46 and D50-D92 are settled.
 - Flathub (item 7): the owner will not submit (2026-12-02), given Flathub's Generative AI policy; a volunteer may, with [docs/FLATHUB.md](docs/FLATHUB.md). Agents keep the GitHub bundle building and never open Flathub PRs.
 
 ## V1.1

@@ -719,6 +719,7 @@ IpFilterStatusNoUrl=Digite o endereço da lista de bloqueio a baixar.
 IpFilterErrNotList=o arquivo não é uma lista de bloqueio no formato ipfilter.dat, P2P ou CIDR
 PrefWhenDownloading=Ao baixar
 PrefAppendIncomplete=Acrescentar .!&ut aos arquivos incompletos
+PrefPreallocate=&Pré-alocar espaço para todos os arquivos
 PrefUtpNote=O uTP cede espaço sozinho quando outro tráfego precisa da linha, e combina com conexões domésticas e móveis. Desmarcado, o Rookparcel usa só TCP: mais rápido em linhas de 1 Gbit/s ou mais, mas os torrents deixam de ceder espaço sozinhos a outro tráfego (um limite de velocidade ou "Manter o ping baixo" faz isso), e pares que aceitam só uTP não conseguem se conectar.
 RssTitle=Baixador de RSS
 RssAddFeed=Adicionar feed RSS

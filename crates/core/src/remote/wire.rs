@@ -636,6 +636,7 @@ wire_struct!(Settings {
     disk_slow_downloads,
     disk_slow_uploads,
     append_incomplete_ext,
+    preallocate_files,
     urlseed_pipeline_size,
     urlseed_timeout,
     urlseed_wait_retry,

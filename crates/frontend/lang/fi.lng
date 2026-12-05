@@ -719,6 +719,7 @@ IpFilterStatusNoUrl=Anna ladattavan estoluettelon osoite.
 IpFilterErrNotList=tiedosto ei ole estoluettelo muodossa ipfilter.dat, P2P tai CIDR
 PrefWhenDownloading=Ladattaessa
 PrefAppendIncomplete=Lisää .!&ut keskeneräisiin tiedostoihin
+PrefPreallocate=&Varaa tila kaikille tiedostoille etukäteen
 PrefUtpNote=uTP väistää itsestään, kun muu liikenne tarvitsee linjaa, ja sopii koti- ja mobiiliyhteyksille. Kun ruutu ei ole valittuna, Rookparcel käyttää vain TCP:tä: se on nopeampi vähintään 1 Gbit/s:n linjoilla, mutta torrentit eivät enää väistä muuta liikennettä itsestään (sen tekee nopeusrajoitus tai "Pidä ping matalana"), eivätkä vain uTP:tä hyväksyvät vertaiset voi muodostaa yhteyttä.
 RssTitle=RSS-lataaja
 RssAddFeed=Lisää RSS-syöte

@@ -806,6 +806,7 @@ const LABELS: &[(&str, S)] = &[
     ("disk_slow_downloads", S::PrefDiskSlowDownloads),
     ("disk_slow_uploads", S::PrefDiskSlowUploads),
     ("append_incomplete_ext", S::PrefAppendIncomplete),
+    ("preallocate_files", S::PrefPreallocate),
 ];
 
 /// Engine settings the pages show without a caption: a number beside its check box, whose
@@ -897,7 +898,11 @@ impl Def {
     }
 
     fn readonly(&self) -> bool {
-        matches!(self, Def::Own(f) if f.readonly)
+        match self {
+            Def::Own(f) => f.readonly,
+            // D92: an engine on Windows cannot pre-allocate; the box shows why in its help
+            Def::Setting(e) => e.name == "preallocate_files" && !rookparcel_core::PREALLOCATE_SUPPORTED,
+        }
     }
 
     pub fn get(&self, w: &Working) -> Value {
@@ -1124,7 +1129,11 @@ fn pages(settings_dir: &Path, hosted: bool, run_open: bool) -> Vec<Json> {
     }
     // D77: µTorrent 2.2.1's group, last on the page (`frontend::pref_pages`); an engine
     // setting, so hosted it goes to the host like the others
-    general.push(group(Some(tr!(PrefWhenDownloading)), vec![f("append_incomplete_ext")]));
+    // D92 beside it: greyed (`Def::readonly`) where this engine runs on Windows
+    general.push(group(
+        Some(tr!(PrefWhenDownloading)),
+        vec![f("append_incomplete_ext"), f("preallocate_files")],
+    ));
     // D82, as `frontend::pref_pages` places it, with its database's status line under it
     // (hosted, the host's own database)
     let mut display = vec![f("ui.confirm_delete"), f("peers.resolve_country")];
@@ -3011,6 +3020,34 @@ mod tests {
         st.settings = w.settings;
         store(&mut st, &[]);
         assert_eq!(st.options.get("lt.append_incomplete_ext"), Some("true"));
+    }
+
+    /// Preferences > General > When Downloading (D92): "Pre-allocate all files" after the .!ut
+    /// box, hosted too; read-only (greyed, a change refused) where the engine runs on Windows,
+    /// edited and stored as `lt.preallocate_files` elsewhere.
+    #[test]
+    fn preallocate_is_on_the_general_page_and_fixed_where_it_cannot_work() {
+        let def = find("preallocate_files").unwrap();
+        assert_eq!(def.label(), "Pre-allocate all files");
+        assert_eq!(def.help_key(), Some(H::PrefPreallocate));
+        for hosted in [false, true] {
+            let general = pages(Path::new("."), hosted, true).remove(0).to_json();
+            assert!(
+                general.contains(r#"{"f":"append_incomplete_ext"},{"f":"preallocate_files"}"#),
+                "{general}"
+            );
+        }
+        let mut st = state();
+        assert_eq!(def.readonly(), !rookparcel_core::PREALLOCATE_SUPPORTED);
+        let r = edited(&st, r#"{"preallocate_files":true}"#);
+        if rookparcel_core::PREALLOCATE_SUPPORTED {
+            st.settings = r.unwrap().settings;
+            assert!(st.settings.preallocate_files);
+            store(&mut st, &[]);
+            assert_eq!(st.options.get("lt.preallocate_files"), Some("true"));
+        } else {
+            assert!(r.is_err(), "Windows refuses it as the greyed box");
+        }
     }
 
     /// Preferences > Advanced > Trackers (D66): the four fields are security fields, checked by

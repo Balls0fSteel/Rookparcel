@@ -53,6 +53,18 @@ Ha kilép, miközben fájlokat helyeznek át, a záródó ablak megvárja az át
 
 Az **Eltávolítás és > Adatok törlése** a `.!ut` vagy `.!qB` fájlt csak akkor törli, ha az ennek a torrentnek az adatait tartalmazza: a Rookparcel írt bele, vagy a benne lévő darabok átmentek az ellenőrzésen. Az ilyen nevű részleges fájlt, amelyhez a torrent soha nem nyúlt (másik programé, vagy felvett, de még nem ellenőrzött), megtartja, és a Napló megnevezi.
 
+### Fájlok előzetes lefoglalása
+
+*Új az 1.2.138-ban, még nincs kiadott verzióban.* Ha a **Beállítások > Tulajdonságok > Általános > Hely előzetes lefoglalása minden fájlnak** be van jelölve (a **Letöltéskor** alatt, alapértelmezés szerint ki van kapcsolva), a Rookparcel minden fájlt a teljes méretében hoz létre, lefoglalt lemezhellyel, még mielőtt bármi letöltődne belőle: a torrent kért fájljait az induláskor, a **Ne töltse le** értékről más prioritásra állított fájlt pedig azonnal.
+
+- **Mit nyer vele:** a letöltés, amely nem fér el, az elején leáll **disk full** hibával, nem a vége felé, és a fájlrendszer kevés töredékben tarthatja a fájlokat. A merevlemez gyorsabban olvassa vissza az ilyen fájlt; az SSD ezzel nem nyer semmit. Egy tesztlemezen egy véletlen sorrendben darabonként letöltött 4 GB-os fájl a négyzet nélkül 56–123 töredékből állt, vele 3-ból.
+- **Mibe kerül:** a hely lefoglalásához semmi nem íródik ki, így a torrent indítása nem tart tovább. A rendszer által mutatott szabad hely azonnal a torrent teljes méretével csökken.
+- **Érintetlenül marad:** a lemezen már meglévő fájlok (részben letöltöttek, vagy másik programtól átvettek) és a **Ne töltse le** értékű fájlok. Az üres fájlok és a kitöltő fájlok nem foglalnak helyet.
+- **Linux, FreeBSD és macOS:** a fájlrendszer saját hívása foglalja le a helyet (`fallocate` Linuxon, `posix_fallocate` FreeBSD-n, `F_PREALLOCATE` macOS-en). Egyes fájlrendszereknek nincs ilyen hívásuk, például sok hálózati megosztásnak: ott a **Napló** ellenőrzésenként egyszer kiírja, hogy a mentési mappa fájlrendszere nem tud helyet lefoglalni, és a fájlok letöltés közben jönnek létre, mint kikapcsolt négyzetnél. A másolás-íráskor (copy-on-write) fájlrendszereken (Btrfs, ZFS, APFS) a fájlrendszeren múlik, mennyire tartja a lefoglalás kevés töredékben a fájlt.
+- **Windows: nem elérhető**, és a négyzet szürke. A Windows nem ad egy átlagos programnak olyan hívást, amely helyet foglal annak kiírása nélkül: a Rookparcel csak úgy tudná, hogy előbb minden fájlt teleír nullákkal, ami mindent kétszer ír ki, és minden torrentet várakoztat a letöltés előtt (mérve: kb. fél perc 4 GB-onként egy USB-s merevlemezen). A Rookparcel ehelyett ritka (sparse) fájlként jelöli meg a fájljait, így a fájl vége közelébe írás sosem készteti az NTFS-t arra, hogy az előtte lévő részt nullákkal töltse ki.
+- **Egy másik számítógépen futó Rookparcelre nyíló ablak** (lásd [Távvezérlés](Távvezérlés)) a négyzetet úgy mutatja bejelölve vagy nem, ahogy ott be van állítva, és Windowson be tudja kapcsolni egy Linux, FreeBSD vagy macOS gazdán.
+- Egy olyan torrent **Kényszerített ellenőrzés** parancsa, amelynek a fájljai előre le vannak foglalva, minden fájlt teljes egészében beolvas, mivel az összes fájl ott van a teljes méretében, ezért addig tart, mint egy kész letöltés ellenőrzése.
+
 ## Ha egy meghajtó vagy megosztás hiányzik
 
 *Új az 1.2.76-ban.* Ha egy olyan torrent, amelynek már le volt töltve adata, indításkor egyetlen fájlját sem találja, vagy a mentési mappája eltűnt (kihúzott USB-lemez, nem elérhető hálózati megosztás vagy csatolás, még nem kész meghajtóbetűjel), a Rookparcel nem tölti le újra az adatokat. A torrent hibával leáll, amely a hiányzó útvonallal kezdődik, és ezt mondja: **files missing (the drive, share or folder is not available)**, a meglévő darabjait pedig megtartja. A Rookparcel 30 másodpercenként újra megnézi, és amint a mappa visszatér, a torrent magától elindul, és a fájlok újraellenőrzése nélkül folytatja. Ugyanez történik, ha a meghajtó letöltés közben tűnik el. A Rookparcel közbeni bezárása nem változtat semmit: a következő indításkor a torrentet ismét hiányzónak vagy visszatértnek találja. A visszatartott torrenten a **Start** azonnal újrapróbálja, és ha a fájlok még mindig hiányoznak, újra visszatartják. A visszatartott torrent hibás, ezért az [Automatikus leállítás](Automatikus-leállítás) nem vár rá.
@@ -142,11 +154,11 @@ A **Lemezsor és fájlok** alatt:
 | **Lemez I/O szálak (a következő indítástól):** | A torrentadatokat író és olvasó szálak. | 10 |
 | **Hash-szálak (nincs használatban):** | Kompatibilitás miatt marad meg; ez a verzió nem használja. Az ellenőrzések meghajtónként egyesével futnak, a Játék oldalon beállítva. | |
 
-A Rookparcelben nincs beállítás a fájlok előre lefoglalására. A fájl akkor jön létre, amikor az első adat megérkezik hozzá, Windowson pedig ritka (sparse) fájlként van megjelölve, így a vége közelébe írás nem készteti az NTFS-t arra, hogy az előtte lévő részt nullákkal töltse ki.
+Ha a **Hely előzetes lefoglalása minden fájlnak** nincs bejelölve ([fent](#fájlok-előzetes-lefoglalása)), a fájl akkor jön létre, amikor az első adat megérkezik hozzá, Windowson pedig ritka (sparse) fájlként van megjelölve, így a vége közelébe írás nem készteti az NTFS-t arra, hogy az előtte lévő részt nullákkal töltse ki.
 
 ## A GTK ablakban és a webes felületen
 
-- **GTK ablak** (Linux, BSD), **macOS** és a **webes felület**: a **.!ut hozzáfűzése a befejezetlen fájlokhoz** az Általános oldalon is megtalálható, a **Letöltéskor** alatt.
+- **GTK ablak** (Linux, BSD), **macOS** és a **webes felület**: a **.!ut hozzáfűzése a befejezetlen fájlokhoz** és a **Hely előzetes lefoglalása minden fájlnak** az Általános oldalon is megtalálható, a **Letöltéskor** alatt. A webes felületen a négyzet szürke, ha a Rookparcel Windowson fut.
 - **macOS-alkalmazás**: ugyanazok az oldalak és beállítások; a Tulajdonságok azonnal érvénybe lépnek, **OK** nélkül ([A beállítások leírása](A-beállítások-leírása#különbségek-macos-en)).
 - **GTK ablak** (Linux, BSD): ugyanaz a Mappák, Lemezgyorsítótár és Játék oldal. A meghajtótípusokat Linuxon, macOS-en és FreeBSD-n is felismeri, mindegyiken a rendszer saját módszereivel.
 - **Webes felület**: ugyanezek az oldalak a **Tulajdonságok** alatt, a **Lemezgyorsítótár** a **Haladó** alatt, a lemezbeállítások a **Játék** alatt. Az ottani mappák a Rookparcelt futtató számítógép mappái, nem a böngészőé.

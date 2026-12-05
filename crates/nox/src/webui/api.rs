@@ -1167,6 +1167,8 @@ fn preferences(st: &State, shared: &Shared, local: bool) -> Json {
         // "Append .!ut to incomplete files" (D77): qBittorrent's own suffix is `.!qB`, ours
         // µTorrent's `.!ut` (both are picked up when a torrent starts)
         .with("incomplete_files_ext", s.append_incomplete_ext)
+        // D92: qBittorrent's "Pre-allocate disk space for all files"
+        .with("preallocate_all", s.preallocate_files)
         // read-only here: setPreferences does not take them (a block list is read under the
         // lock there, and the shim cannot report one that does not load); the list from an
         // address (D75) has no qBittorrent key
@@ -1302,6 +1304,10 @@ fn shim_changes(v: &Json) -> Vec<prefs::Change> {
             "excluded_file_names" => one(pref_pages::EXCLUDE_LIST, val.as_str().map(Json::from)),
             // D77, the engine setting; the suffix is `.!ut`, not qBittorrent's `.!qB`
             "incomplete_files_ext" => one("append_incomplete_ext", Some(val.clone())),
+            // D92; ignored where the engine cannot (Windows), as the page's greyed box
+            "preallocate_all" if rookparcel_core::PREALLOCATE_SUPPORTED => {
+                one("preallocate_files", Some(val.clone()))
+            }
             // D82: a plain option (the database's address is fixed in code)
             "resolve_peer_countries" => one("peers.resolve_country", Some(val.clone())),
             "dl_limit" => one("download_rate_limit", kib(val)),

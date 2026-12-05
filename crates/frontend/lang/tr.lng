@@ -719,6 +719,7 @@ IpFilterStatusNoUrl=İndirilecek engelleme listesinin adresini girin.
 IpFilterErrNotList=dosya ipfilter.dat, P2P ya da CIDR biçiminde bir engelleme listesi değil
 PrefWhenDownloading=İndirirken
 PrefAppendIncomplete=Tamamlanmamış dosyalara .!&ut ekle
+PrefPreallocate=Tüm dosyalar için alanı &önceden ayır
 PrefUtpNote=uTP, başka trafik hatta ihtiyaç duyduğunda kendiliğinden yol verir ve ev ile mobil bağlantılara uygundur. İşaretli değilken Rookparcel yalnızca TCP kullanır: 1 Gbit/s veya daha hızlı hatlarda daha hızlıdır, ancak torrentler artık başka trafiğe kendiliğinden yol vermez (bunu bir hız sınırı veya "Pingi düşük tut" yapar) ve yalnızca uTP kabul eden eşler bağlanamaz.
 RssTitle=RSS indirici
 RssAddFeed=RSS akışı ekle

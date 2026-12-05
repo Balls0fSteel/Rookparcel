@@ -719,6 +719,7 @@ IpFilterStatusNoUrl=Masukkan alamat daftar blokir yang akan diunduh.
 IpFilterErrNotList=berkas bukan daftar blokir dalam format ipfilter.dat, P2P, atau CIDR
 PrefWhenDownloading=Saat mengunduh
 PrefAppendIncomplete=Tambahkan .!&ut ke berkas yang belum selesai
+PrefPreallocate=&Praalokasikan ruang untuk semua berkas
 PrefUtpNote=uTP mengalah dengan sendirinya saat lalu lintas lain membutuhkan jalur, dan cocok untuk koneksi rumahan dan seluler. Jika tidak dicentang, Rookparcel hanya memakai TCP: lebih cepat pada jalur 1 Gbit/s atau lebih, tetapi torrent tidak lagi mengalah dengan sendirinya kepada lalu lintas lain (batas kecepatan atau "Jaga ping tetap rendah" yang melakukannya), dan peer yang hanya menerima uTP tidak dapat terhubung.
 RssTitle=Pengunduh RSS
 RssAddFeed=Tambah umpan RSS

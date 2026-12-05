@@ -30,6 +30,8 @@ pub(crate) struct Config {
     generation: AtomicU64,
     /// Time writes and reads (the busy-disk throttle is on).
     measure: AtomicBool,
+    /// "Pre-allocate all files" (D92).
+    preallocate: AtomicBool,
 }
 
 impl Default for Config {
@@ -42,6 +44,7 @@ impl Default for Config {
             overrides: Mutex::new(String::new()),
             generation: AtomicU64::new(0),
             measure: AtomicBool::new(false),
+            preallocate: AtomicBool::new(false),
         }
     }
 }
@@ -69,6 +72,14 @@ impl Config {
 
     pub fn measure(&self) -> bool {
         self.measure.load(Ordering::Relaxed)
+    }
+
+    pub fn set_preallocate(&self, on: bool) {
+        self.preallocate.store(on, Ordering::Relaxed);
+    }
+
+    pub fn preallocate(&self) -> bool {
+        self.preallocate.load(Ordering::Relaxed)
     }
 
     pub fn generation(&self) -> u64 {

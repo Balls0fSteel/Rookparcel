@@ -663,6 +663,14 @@ pub fn pages(features: Features) -> Vec<Page> {
             |o| o.settings.append_incomplete_ext,
             |o, v| o.settings.append_incomplete_ext = v,
         )),
+        // D92: µTorrent 2.2.1's box beside it; GTK and the Mac run on systems that can (the
+        // Windows program and the Web UI grey it for an engine on Windows themselves)
+        F(checkbox(
+            "preallocate_files",
+            S::PrefPreallocate,
+            |o| o.settings.preallocate_files,
+            |o, v| o.settings.preallocate_files = v,
+        )),
     ]);
     vec![
         Page { key: "general", title: S::PageGeneral, parent: None, items: general },

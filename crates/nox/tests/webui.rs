@@ -4068,6 +4068,24 @@ fn piece_states_report_the_pieces_being_downloaded() {
     }
 }
 
+/// "Pre-allocate all files" (D92) through the shim: `preallocate_all` reads the engine setting
+/// and sets it where the engine can pre-allocate; on Windows it stays off (the page greys it).
+#[test]
+fn the_shims_preallocate_all_follows_the_setting() {
+    let t = Harness::start("prealloc-shim");
+    let sid = t.login();
+    let pref = |key: &str| t.get(&sid, "/api/v2/app/preferences").json().get(key).cloned();
+    assert_eq!(pref("preallocate_all"), Some(Json::Bool(false)));
+    let body = enc(r#"{"preallocate_all":true}"#);
+    assert_eq!(t.post(&sid, "/api/v2/app/setPreferences", &format!("json={body}")).status, 200);
+    let on = rookparcel_core::PREALLOCATE_SUPPORTED;
+    assert_eq!(pref("preallocate_all"), Some(Json::Bool(on)));
+    let m = t.get(&sid, "/pa/prefs").json();
+    let field = m.get("fields").and_then(|f| f.get("preallocate_files")).cloned().unwrap();
+    assert_eq!(field.get("value"), Some(&Json::Bool(on)));
+    assert_eq!(field.get("readonly").is_some(), !on, "{}", field.to_json());
+}
+
 /// "Append .!ut to incomplete files" (D77) through both APIs: the shim's `incomplete_files_ext`
 /// reads and sets the engine setting, as does the native page's `append_incomplete_ext` on the
 /// General page; then a real transfer from a seed on loopback, the leech limited so the files

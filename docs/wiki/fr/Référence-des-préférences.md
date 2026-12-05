@@ -33,10 +33,13 @@ Les textes ci-dessous sont des versions courtes de cette aide intégrée. Les vi
 | **Rechercher automatiquement les mises à jour** (Confidentialité) | Environ dix secondes après le démarrage, puis toutes les 12 heures, demande au site web du projet si une version plus récente est sortie. Rien n'est téléchargé ni installé sans demander. **Aide > Rechercher des mises à jour** fonctionne dans les deux cas. |
 | **Mettre à jour vers les versions bêta** (Confidentialité) | Propose aussi les versions préliminaires (bêta) lors de la recherche de mises à jour. |
 | **Ajouter .!ut aux fichiers incomplets** (Pendant le téléchargement) | Un fichier encore en cours de téléchargement est stocké avec `.!ut` après son nom (`film.mkv.!ut`) et reprend son nom normal dès qu'il est entièrement téléchargé et a passé sa vérification. L'activer ou le désactiver renomme aussitôt les fichiers des torrents en cours, et ceux des torrents arrêtés quand ils démarrent. Désactivé par défaut. |
+| **Préallouer l'espace de tous les fichiers** (Pendant le téléchargement) | Crée chaque fichier à sa taille complète, avec son espace disque réservé, avant qu'il soit téléchargé : un téléchargement qui ne tient pas s'arrête donc à son début, et les fichiers restent en peu de fragments sur un disque dur. Linux, FreeBSD et macOS seulement ; grisé sous Windows. Désactivé par défaut. |
 
 Sous Windows, les cases d'intégration se trouvent sous **Intégration à Windows** ; dans la version GTK, le groupe s'appelle **Intégration au bureau**.
 
 *Ajouter .!ut aux fichiers incomplets est nouveau dans la 1.2.63.* Les fichiers laissés en `.!ut` par µTorrent ou en `.!qB` par qBittorrent sont pris en compte que la case soit cochée ou non. Un fichier qu'un autre programme tient ouvert garde son nom jusqu'à ce qu'il puisse être renommé. Un fichier dont le nom avec `.!ut` est celui d'un autre fichier du même torrent garde son nom simple, et Supprimer et > Effacer les données n'efface un fichier `.!ut` ou `.!qB` que lorsqu'il contient les données de ce torrent.
+
+*Préallouer l'espace de tous les fichiers est nouveau dans la 1.2.138.* Les fichiers déjà sur le disque et les fichiers réglés sur Ne pas télécharger sont laissés tels quels ; là où le système de fichiers ne peut pas réserver d'espace, le Journal l'indique et les fichiers sont créés au fil du téléchargement. Détails et raison pour laquelle Windows n'a pas cette option : [Disque et stockage](Disque-et-stockage#préallouer-les-fichiers).
 
 Voir aussi : [Zone de notification, notifications et démarrage](Zone-de-notification-et-démarrage), [Ajouter des torrents](Ajouter-des-torrents), [Mettre à jour Rookparcel](Mettre-à-jour-Rookparcel), [Profils](Profils), [Disque et stockage](Disque-et-stockage#fichiers-incomplets-et-ut).
 

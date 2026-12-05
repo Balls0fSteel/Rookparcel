@@ -53,6 +53,18 @@ Si sale mientras se mueven archivos, la ventana de cierre espera a que terminen 
 
 **Quitar y > Borrar datos** borra un archivo `.!ut` o `.!qB` solo cuando contiene datos de este torrent: Rookparcel escribió en él, o las piezas que contiene superaron su comprobación. Un archivo parcial con ese nombre que el torrent nunca tocó (de otro programa, o recogido pero aún sin comprobar) se conserva, y el Registro lo nombra.
 
+### Preasignar los archivos
+
+*Nuevo en 1.2.138, aún no en una versión publicada.* Con **Opciones > Preferencias > General > Preasignar espacio para todos los archivos** marcada (en **Al descargar**, desactivada de forma predeterminada), Rookparcel crea cada archivo con su tamaño completo, con su espacio en disco reservado, antes de que se descargue nada de él: los archivos deseados de un torrent cuando este se inicia, y al instante un archivo que usted pasa de **No descargar** a otra prioridad.
+
+- **Lo que aporta:** una descarga que no cabe se detiene con **disk full** al empezar y no cerca del final, y el sistema de archivos puede mantener cada archivo en pocos fragmentos. Un disco duro lee un archivo así más deprisa; un SSD no gana nada con eso. En un disco de prueba, un archivo de 4 GB descargado pieza a pieza en orden aleatorio quedó en 56 a 123 fragmentos sin la casilla y en 3 con ella.
+- **Lo que cuesta:** no se escribe nada para reservar el espacio, así que iniciar un torrent no tarda más. El espacio libre que muestra el sistema baja de golpe en el tamaño completo del torrent.
+- **Se dejan como están:** los archivos que ya están en el disco (descargados en parte, o traídos de otro programa) y los archivos puestos en **No descargar**. Los archivos vacíos y los archivos de relleno no ocupan espacio.
+- **Linux, FreeBSD y macOS:** la propia llamada del sistema de archivos reserva el espacio (`fallocate` en Linux, `posix_fallocate` en FreeBSD, `F_PREALLOCATE` en macOS). Algunos sistemas de archivos no tienen tal llamada, por ejemplo muchos recursos compartidos de red: allí el **Registro** dice una vez por comprobación que el sistema de archivos de la carpeta de destino no puede reservar espacio, y los archivos se crean a medida que se descargan, como con la casilla desmarcada. En los sistemas de archivos de copia en escritura (Btrfs, ZFS, APFS), hasta qué punto la reserva mantiene un archivo en pocos fragmentos depende del sistema de archivos.
+- **Windows: no disponible**, y la casilla está en gris. Windows no da a un programa normal ninguna llamada que reserve espacio sin escribirlo: Rookparcel solo podría escribir antes cada archivo lleno de ceros, lo que escribe todo dos veces y hace esperar a cada torrent antes de descargar (medido: unos treinta segundos por cada 4 GB en un disco duro USB). En su lugar, Rookparcel marca sus archivos como dispersos, de modo que escribir cerca del final de un archivo nunca hace que NTFS rellene de ceros la parte anterior.
+- **Una ventana a Rookparcel en otro equipo** (véase [Control remoto](Control-remoto)) muestra la casilla marcada o no según esté ajustada allí y, en Windows, puede activarla en un anfitrión Linux, FreeBSD o macOS.
+- **Forzar comprobación** de un torrent cuyos archivos están preasignados lee cada archivo entero, ya que todos los archivos están ahí con su tamaño completo, así que tarda lo mismo que comprobar una descarga terminada.
+
 ## Cuando falta una unidad o un recurso compartido
 
 *Nuevo en 1.2.76.* Si un torrent que tenía datos descargados no encuentra ninguno de sus archivos al iniciarse, o su carpeta de destino ha desaparecido (un disco USB desconectado, un recurso compartido de red o un montaje que no está, una letra de unidad que aún no está lista), Rookparcel no vuelve a descargar los datos. El torrent se detiene con un error que empieza por la ruta que falta y dice **files missing (the drive, share or folder is not available)**, y conserva las piezas que tenía. Cada 30 segundos Rookparcel vuelve a mirar y, cuando la carpeta ha vuelto, el torrent se inicia solo y continúa sin comprobar de nuevo los archivos. Lo mismo ocurre cuando la unidad desaparece mientras un torrent está descargando. Cerrar Rookparcel mientras tanto no cambia nada: el siguiente inicio encuentra el torrent de nuevo ausente, o de vuelta. **Iniciar** en un torrent retenido lo intenta de inmediato, y vuelve a quedar retenido si los archivos siguen faltando. Un torrent retenido tiene un error, así que el [Apagado automático](Apagado-automático) no lo espera.
@@ -142,11 +154,11 @@ En **Cola de disco y archivos**:
 | **Hilos de E/S de disco (desde el próximo inicio):** | Los hilos que leen y escriben los datos de los torrents. | 10 |
 | **Hilos de hash (no se usa):** | Se conserva por compatibilidad; esta versión no lo usa. Las comprobaciones se ejecutan una por unidad, como se define en la página Juegos. | |
 
-Rookparcel no tiene ningún ajuste para preasignar archivos. Un archivo se crea cuando llegan los primeros datos para él y, en Windows, se marca como disperso, de modo que escribir cerca de su final no hace que NTFS rellene de ceros la parte anterior.
+A menos que **Preasignar espacio para todos los archivos** esté marcada ([arriba](#preasignar-los-archivos)), un archivo se crea cuando llegan los primeros datos para él y, en Windows, se marca como disperso, de modo que escribir cerca de su final no hace que NTFS rellene de ceros la parte anterior.
 
 ## En la ventana GTK y en la interfaz web
 
-- **Ventana GTK** (Linux, BSD), **macOS** y la **interfaz web**: **Añadir .!ut a los archivos incompletos** también está en la página General, en **Al descargar**.
+- **Ventana GTK** (Linux, BSD), **macOS** y la **interfaz web**: **Añadir .!ut a los archivos incompletos** y **Preasignar espacio para todos los archivos** también están en la página General, en **Al descargar**. En la interfaz web la casilla aparece en gris cuando Rookparcel se ejecuta en Windows.
 - **Aplicación de macOS**: las mismas páginas y ajustes; las Preferencias se aplican de inmediato, sin **Aceptar** ([Referencia de preferencias](Referencia-de-preferencias#diferencias-en-macos)).
 - **Ventana GTK** (Linux, BSD): las mismas páginas Carpetas, Caché de disco y Juegos. Los tipos de unidad también se detectan en Linux, macOS y FreeBSD, cada uno con los métodos propios del sistema.
 - **Interfaz web**: las mismas páginas en **Preferencias**, con **Caché de disco** dentro de **Avanzado** y los ajustes de disco en **Juegos**. Las carpetas allí son carpetas del equipo donde se ejecuta Rookparcel, no del navegador.
