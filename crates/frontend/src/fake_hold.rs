@@ -1882,6 +1882,28 @@ mod tests {
         assert!(checks.file_mark(TorrentId::from_raw(99), 31).is_none());
     }
 
+    /// 10,000 files, every one flagged: the review still lists 20, and marking every row of the
+    /// Files tab (what a Web UI refresh does) stays quick.
+    #[test]
+    fn ten_thousand_flagged_files_stay_quick() {
+        let dir = "New.Film.2025.1080p.WEB-DL";
+        let files: Vec<FileEntry> =
+            (0..10_000).map(|i| entry(&format!("{dir}/part {i:05}.exe"), 1_000_000)).collect();
+        let (v, _) = verdict_of_entries(dir, &files, false, &[], &[]);
+        assert_eq!(v.level(), Some(Level::Hold));
+        let t = std::time::Instant::now();
+        let (list, more) = review_files(&files, &v);
+        let review = t.elapsed();
+        assert_eq!((list.len(), more), (REVIEW_FILES, 10_000 - REVIEW_FILES));
+        assert_eq!(list[0].path, "part 00000.exe");
+        let t = std::time::Instant::now();
+        let marked = (0..files.len()).filter(|&i| file_mark(&v, i).is_some()).count();
+        let marks = t.elapsed();
+        assert_eq!(marked, 10_000);
+        eprintln!("review {review:?}, 10,000 marks {marks:?}");
+        assert!(review + marks < std::time::Duration::from_secs(5), "{review:?} + {marks:?}");
+    }
+
     /// A held `.torrent` add gets its file list for Why Suspicious? once it is in the session;
     /// before that the review has the reasons but no files.
     #[test]
