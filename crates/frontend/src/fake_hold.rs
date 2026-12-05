@@ -33,6 +33,7 @@ use rookparcel_core::{
 use crate::fake_check::{self, Level, Verdict};
 use crate::options::GuiOptions;
 use crate::prefs::Prefs;
+use crate::tr;
 
 const SUFFIX: &str = ".fake";
 
@@ -53,8 +54,11 @@ struct Entry {
     verdict: Verdict,
     /// The rules as kept: `1,3`.
     codes: String,
-    /// The torrent's file priorities when it was checked (for Skip Flagged Files).
+    /// The torrent's file priorities when it was checked.
     priorities: Vec<DownloadPriority>,
+    /// A held torrent's priorities for Skip Flagged Files, when skipping helps
+    /// ([`skip_priorities`]).
+    skip: Option<Vec<DownloadPriority>>,
     /// Read back after a restart: found at its first status.
     loaded: bool,
     /// The file list was asked for to fill in `verdict`.
@@ -63,7 +67,16 @@ struct Entry {
 
 impl Entry {
     fn new(key: &str, state: State, verdict: Verdict, priorities: Vec<DownloadPriority>) -> Entry {
-        Entry { key: key.to_owned(), state, codes: verdict.codes(), verdict, priorities, loaded: false, asked: false }
+        Entry {
+            key: key.to_owned(),
+            state,
+            codes: verdict.codes(),
+            verdict,
+            priorities,
+            skip: None,
+            loaded: false,
+            asked: false,
+        }
     }
 
     fn stored(&self) -> String {
@@ -127,14 +140,23 @@ pub fn verdict_of(ti: &TorrentInfo, priorities: &[DownloadPriority]) -> Verdict 
     fake_check::check(ti.name(), &files, ti.is_private(), fake_check::this_year())
 }
 
-/// The verdict on a torrent in the session from its file list: `exclude` the files D74's list
-/// is about to leave out (they do not count).
-fn verdict_of_entries(name: &str, files: &[FileEntry], private: bool, exclude: &[bool]) -> Verdict {
+/// The verdict on a torrent in the session from its file list, with Skip Flagged Files'
+/// priorities from `base` ([`skip_priorities`]): `exclude` the files D74's list is about to
+/// leave out (they do not count).
+fn verdict_of_entries(
+    name: &str,
+    files: &[FileEntry],
+    private: bool,
+    exclude: &[bool],
+    base: &[DownloadPriority],
+) -> (Verdict, Option<Vec<DownloadPriority>>) {
     let mut v = fake_check::files_of_entries(files);
     for (f, out) in v.iter_mut().zip(exclude) {
         f.wanted &= !out;
     }
-    fake_check::check(name, &v, private, fake_check::this_year())
+    let verdict = fake_check::check(name, &v, private, fake_check::this_year());
+    let skip = skip_priorities(name, &v, base, &verdict, private);
+    (verdict, skip)
 }
 
 /// The priorities that leave `files` out of `base` (all Normal when `base` is empty).
@@ -149,12 +171,72 @@ pub fn without(base: &[DownloadPriority], num_files: usize, files: &[usize]) -> 
     v
 }
 
-/// Whether skipping the files a verdict holds for leaves something to download (of `wanted`
-/// files) that the check passes: Skip Flagged Files is offered then. `check_again` checks the
-/// torrent without the files it is given.
-pub fn skip_helps(verdict: &Verdict, wanted: usize, check_again: impl FnOnce(&[usize]) -> Verdict) -> bool {
+/// The priorities Skip Flagged Files sets (`base` with the files a held verdict names left
+/// out), when that leaves files to download that the check does not hold: the button is offered
+/// then. `None` when it would leave nothing, or the rest would be held too.
+pub fn skip_priorities(
+    name: &str,
+    files: &[fake_check::File<'_>],
+    base: &[DownloadPriority],
+    verdict: &Verdict,
+    private: bool,
+) -> Option<Vec<DownloadPriority>> {
     let flagged = verdict.files_at(Level::Hold);
-    !flagged.is_empty() && flagged.len() < wanted && check_again(&flagged).level() != Some(Level::Hold)
+    let mut rest = files.to_vec();
+    for &i in &flagged {
+        if let Some(f) = rest.get_mut(i) {
+            f.wanted = false;
+        }
+    }
+    let left = rest.iter().any(|f| f.wanted && !f.pad);
+    let passes = || fake_check::check(name, &rest, private, fake_check::this_year()).level() != Some(Level::Hold);
+    (!flagged.is_empty() && left && passes()).then(|| without(base, files.len(), &flagged))
+}
+
+/// What the Add New Torrent window shows of the check (D93): it only informs, and its choices
+/// only mark the torrent ([`Checks::record`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AddWarning {
+    pub verdict: Verdict,
+    /// The files that start unchecked: those a hold names, when leaving them out leaves files
+    /// the check passes ([`skip_priorities`]); none otherwise.
+    pub unchecked: Vec<usize>,
+    /// The files a hold names.
+    pub held: Vec<usize>,
+}
+
+impl AddWarning {
+    /// The line above the reasons.
+    pub fn intro(&self) -> &'static str {
+        if self.unchecked.is_empty() { tr!(AddSuspiciousAll) } else { tr!(AddSuspicious) }
+    }
+
+    /// Whether OK downloads a file a hold names, with `priorities` (the window's choices): OK
+    /// says "Download anyway" then.
+    pub fn downloads_flagged(&self, priorities: &[DownloadPriority]) -> bool {
+        self.held.iter().any(|&i| priorities.get(i).is_some_and(|p| *p != DownloadPriority::DONT_DOWNLOAD))
+    }
+}
+
+/// The check on a `.torrent` the Add New Torrent window shows, with the files D74's `exclude`
+/// list (as [`crate::add::Setup::exclude`]) leaves out not counted; `None` when it is clean.
+pub fn add_warning(ti: &TorrentInfo, exclude: &str) -> Option<AddWarning> {
+    let patterns = crate::patterns::SkipPatterns::parse(exclude);
+    let out = if patterns.is_empty() { Vec::new() } else { crate::exclude::excluded_by(ti, &patterns) };
+    let n = ti.files().num_files();
+    let base: Vec<DownloadPriority> = (0..n)
+        .map(|i| if out.get(i) == Some(&true) { DownloadPriority::DONT_DOWNLOAD } else { DownloadPriority::NORMAL })
+        .collect();
+    let paths = fake_check::paths_of(ti);
+    let files = fake_check::files_with_paths(ti, &paths, &base);
+    let verdict = fake_check::check(ti.name(), &files, ti.is_private(), fake_check::this_year());
+    if verdict.is_clean() {
+        return None;
+    }
+    let held = verdict.files_at(Level::Hold);
+    let skip = skip_priorities(ti.name(), &files, &base, &verdict, ti.is_private());
+    let unchecked = if skip.is_some() { held.clone() } else { Vec::new() };
+    Some(AddWarning { verdict, unchecked, held })
 }
 
 /// A torrent's name from its file list: the folder every path starts with, or the one file's
@@ -234,12 +316,16 @@ impl Checks {
         match &p.source {
             TorrentSource::TorrentFile(bytes) => {
                 let ti = TorrentInfo::from_bytes(bytes).ok()?;
-                let v = verdict_of(&ti, &p.file_priorities);
+                let paths = fake_check::paths_of(&ti);
+                let files = fake_check::files_with_paths(&ti, &paths, &p.file_priorities);
+                let v = fake_check::check(ti.name(), &files, ti.is_private(), fake_check::this_year());
                 match v.level()? {
                     Level::Hold => {
                         p.flags = (p.flags | TorrentFlags::PAUSED | TorrentFlags::UPLOAD_MODE)
                             & !TorrentFlags::AUTO_MANAGED;
-                        self.keys.insert(key.clone(), Entry::new(&key, State::Held, v.clone(), p.file_priorities.clone()));
+                        let mut e = Entry::new(&key, State::Held, v.clone(), p.file_priorities.clone());
+                        e.skip = skip_priorities(ti.name(), &files, &p.file_priorities, &v, ti.is_private());
+                        self.keys.insert(key.clone(), e);
                     }
                     Level::Warn => {
                         self.keys.insert(key.clone(), Entry::new(&key, State::Warned, v.clone(), p.file_priorities.clone()));
@@ -386,13 +472,14 @@ impl Checks {
                         let exclude = exclude().map_or_else(Vec::new, |p| {
                             crate::exclude::mask(files.iter().map(|f| (f.path.as_str(), f.pad_file)), &p)
                         });
-                        let v = verdict_of_entries(name, files, private, &exclude);
                         let t = handle.torrent(*id);
                         e.priorities = files
                             .iter()
                             .zip(exclude.iter().chain(std::iter::repeat(&false)))
                             .map(|(f, out)| if *out { DownloadPriority::DONT_DOWNLOAD } else { f.priority })
                             .collect();
+                        let (v, skip) = verdict_of_entries(name, files, private, &exclude, &e.priorities);
+                        e.skip = skip;
                         e.codes = v.codes();
                         e.verdict = v.clone();
                         self.dirty = true;
@@ -420,9 +507,9 @@ impl Checks {
                     }
                     State::Held | State::Warned if e.verdict.is_clean() && e.asked => {
                         // a mark read back: its reasons, from the files as they are now
-                        let v = verdict_of_entries(name, files, private, &[]);
                         e.priorities = files.iter().map(|f| f.priority).collect();
-                        e.verdict = v;
+                        let (v, skip) = verdict_of_entries(name, files, private, &[], &e.priorities);
+                        (e.verdict, e.skip) = (v, skip);
                         out.push(Outcome::Reasons(*id));
                     }
                     _ => {}
@@ -461,6 +548,12 @@ impl Checks {
     /// The file priorities `id` had when it was checked.
     pub fn priorities(&self, id: TorrentId) -> Option<&[DownloadPriority]> {
         self.ids.get(&id).map(|e| e.priorities.as_slice())
+    }
+
+    /// A held torrent's priorities for Skip Flagged Files, when the button is offered
+    /// ([`skip_priorities`]).
+    pub fn skip(&self, id: TorrentId) -> Option<&[DownloadPriority]> {
+        self.ids.get(&id).filter(|e| e.state == State::Held).and_then(|e| e.skip.as_deref())
     }
 
     /// Download Anyway: a held torrent leaves upload mode (unless `keep_upload_mode`) and joins
@@ -596,7 +689,6 @@ mod tests {
             assert!(p.flags.contains(TorrentFlags::UPLOAD_MODE | TorrentFlags::AUTO_MANAGED));
             let id = TorrentId::from_raw(if fake { 1 } else { 2 });
             let name = "Film 2024 1080p WEB-DL".to_owned();
-            let o = gui(true);
             let added = Alert::TorrentAdded { id, info_hashes: h, name };
             assert!(checks.on_alert(&added, &handle, || None, false).is_empty());
             assert!(checks.keeps_upload_mode(id) && checks.level(id).is_none());
@@ -620,7 +712,7 @@ mod tests {
             if held {
                 assert_eq!(checks.priorities(id), Some(&[N, N][..]));
                 // Skip Flagged Files: what made it suspicious is left out, and no mark stays
-                let skip = without(checks.priorities(id).unwrap(), 2, &[1]);
+                let skip = checks.skip(id).expect("the film is left").to_vec();
                 assert_eq!(skip, [N, X]);
                 assert!(checks.allow(id, &handle, false, Some(skip)));
                 assert!(checks.level(id).is_none() && !checks.keeps_upload_mode(id));
@@ -646,6 +738,7 @@ mod tests {
         );
         assert!(matches!(&out[..], [Outcome::Held(i, _)] if *i == id));
         assert!(checks.is_held(id));
+        assert!(checks.skip(id).is_none(), "skipping the one file would leave nothing");
         assert!(!checks.dismiss(id), "a hold is not dismissed");
         assert!(checks.allow(id, &handle, false, None));
         assert_eq!(checks.level(id), Some(Level::Warn));

@@ -142,6 +142,9 @@ pub struct PaintCtx<'a> {
     pub bold: HFONT,
     pub status: Option<(&'a TorrentStatus, RowExtra<'a>)>,
     pub detail: &'a Detail,
+    /// The fake download check's reasons for the torrent shown, when it held or marked it
+    /// (D93): a line under Status.
+    pub suspicious: Option<String>,
 }
 
 impl PaintCtx<'_> {
@@ -227,7 +230,17 @@ unsafe fn general(c: &PaintCtx<'_>) {
             }
             y += line;
         }
-        wide_pair(c, left, y, right - left, g.status.0, &g.status.1);
+        // held or marked by the fake download check: the Status column's text, and why (D93)
+        if x.fake.is_some() {
+            let status = rookparcel_frontend::status::row_status_text(st, x);
+            wide_pair(c, left, y, right - left, g.status.0, &status);
+        } else {
+            wide_pair(c, left, y, right - left, g.status.0, &g.status.1);
+        }
+        if let Some(why) = c.suspicious.as_deref().filter(|w| !w.is_empty()) {
+            y += line;
+            wide_pair(c, left, y, right - left, tr!(GenSuspicious), why);
+        }
         y += line + c.s(6);
 
         y = section(c, tr!(GenGeneral), y);

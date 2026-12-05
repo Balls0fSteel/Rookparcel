@@ -52,6 +52,8 @@ use rookparcel_frontend::torrent_folders::{self, TorrentFiles, TorrentFolders, W
 use rookparcel_frontend::tracker_list::{self, TrackerList};
 use rookparcel_frontend::ui_lock::{self, Form};
 use rookparcel_frontend::update::{self, Checker, Kind, Manifest, Version};
+use rookparcel_frontend::fake_check::{self, Level};
+use rookparcel_frontend::fake_hold;
 use rookparcel_frontend::{actions, add, create, exclude, export, fmt, profile, settings, tr};
 use rookparcel_nox::webui::{Rss, WebUi};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM};
@@ -396,6 +398,9 @@ mod cmd {
     /// (made known, on no torrent) and Delete Tag on the selected tag's row.
     pub const TREE_TAG_NEW: u16 = 168;
     pub const TREE_TAG_DELETE: u16 = 169;
+    /// The torrent menu's Why Suspicious? (D93), on one torrent the fake download check held or
+    /// marked.
+    pub const WHY_SUSPICIOUS: u16 = 170;
     /// File > Profiles' list, by `profile::menu` index (at most 256 entries).
     pub const PROFILE_BASE: u16 = 3700;
     /// The torrent menu's Label list, by `App::menu_labels` index (at most `LABEL_COUNT`).
@@ -610,6 +615,9 @@ struct App {
     /// Magnets added without the Add New Torrent dialog, until their files are known (D74),
     /// fed every alert.
     excluded: exclude::Pending,
+    /// The fake download check (D93): magnets waiting for their file list, the held and marked
+    /// torrents, fed every alert.
+    checks: fake_hold::Checks,
     /// Preferences > Advanced > Run Program (D67): the programs started when a torrent is added
     /// and when one finishes downloading, fed every alert. `None` in a remote window, whose
     /// server runs its own, and in a demo, which never starts a program.
@@ -1564,6 +1572,8 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
         let awaiting = add::AwaitingMetadata::load(&prefs);
         // kept over a restart (`torrent.<key>.exclude`)
         let excluded = exclude::Pending::load(&prefs);
+        // and the fake download check's marks (`torrent.<key>.fake`, D93)
+        let checks = fake_hold::Checks::load(&prefs);
         let update_seen = prefs.get("update.seen").and_then(Version::parse);
         let mut list = TorrentList::new();
         list.set_sort(prefs.sort());
@@ -1675,6 +1685,7 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
             flags_table: 0,
             demo: false,
             excluded,
+            checks,
             run_program: None,
             rss,
             rss_dialog: null_mut(),
@@ -2394,11 +2405,13 @@ unsafe fn insert_tree(tree: HWND, parent: HTREEITEM, text: &str, param: usize, i
     }
 }
 
-/// The tree's rows after the fixed ones: one per label (under Labels), then one per known tag,
-/// used or not (under Tags, D76).
+/// The tree's rows after the fixed ones: Suspicious (under Torrents) while the fake download
+/// check held or marked any (D93), one per label (under Labels), then one per known tag, used
+/// or not (under Tags, D76).
 fn group_rows(list: &TorrentList) -> Vec<Filter> {
+    let suspicious = (list.suspicious() > 0).then_some(Filter::Suspicious);
     let labels = list.labels().into_iter().map(|(l, _)| Filter::Label(l));
-    labels.chain(list.tags().iter().map(|t| Filter::Tag(t.clone()))).collect()
+    suspicious.into_iter().chain(labels).chain(list.tags().iter().map(|t| Filter::Tag(t.clone()))).collect()
 }
 
 /// The torrent counts the tree shows beside the labels and the tags.
@@ -2427,6 +2440,7 @@ fn tree_text(list: &TorrentList, counts: &TreeCounts, i: usize, f: &Filter) -> S
         (_, Filter::Label(l)) => format!("{l} ({})", counts.labels.get(l).copied().unwrap_or(0)),
         (_, Filter::Tag(t)) if t.is_empty() => format!("{} ({})", tr!(CatNoTag), list.untagged()),
         (_, Filter::Tag(t)) => format!("{t} ({})", counts.tags.get(t).copied().unwrap_or(0)),
+        (_, Filter::Suspicious) => format!("{} ({})", tr!(CatSuspicious), list.suspicious()),
     }
 }
 
@@ -2495,7 +2509,7 @@ unsafe fn rebuild_group_rows(tree: HWND, rows: Vec<Filter>) {
         let Some((stale, parents, selected)) = with_app(|a| {
             a.tree_busy = true;
             let stale: Vec<HTREEITEM> = a.tree_items[TREE_FIXED..].iter().map(|(h, _)| *h).collect();
-            let parents = (a.tree_items[TREE_LABELS].0, a.tree_items[TREE_TAGS].0);
+            let parents = (a.tree_items[TREE_LABELS].0, a.tree_items[TREE_TAGS].0, a.tree_items[0].0);
             let selected = a.tree_items.iter().position(|(h, _)| *h == caret);
             (stale, parents, selected)
         }) else {
@@ -2506,12 +2520,14 @@ unsafe fn rebuild_group_rows(tree: HWND, rows: Vec<Filter>) {
         }
         let mut new_items = Vec::with_capacity(rows.len());
         for f in rows {
-            let (parent, name) = match &f {
-                Filter::Tag(t) => (parents.1, t.as_str()),
-                Filter::Label(l) => (parents.0, l.as_str()),
+            let (parent, name, icon) = match &f {
+                Filter::Tag(t) => (parents.1, t.as_str(), UiIcon::Labels),
+                Filter::Label(l) => (parents.0, l.as_str(), UiIcon::Labels),
+                // no symbol of the set says warning: Skip's stands in
+                Filter::Suspicious => (parents.2, tr!(CatSuspicious), UiIcon::Skip),
                 Filter::Category(_) => continue,
             };
-            let h = insert_tree(tree, parent, name, TREE_FIXED + new_items.len(), UiIcon::Labels);
+            let h = insert_tree(tree, parent, name, TREE_FIXED + new_items.len(), icon);
             new_items.push((h, f));
         }
         let Some((target, filter_changed)) = with_app(|a| {
@@ -3606,10 +3622,41 @@ fn autoload(a: &mut App) {
 fn add_without_dialog(a: &mut App, mut p: AddTorrentParams) {
     let gui = GuiOptions::load(&a.prefs, &a.save_path);
     a.excluded.add(&mut p, &gui, |h| a.list.has(h));
-    if a.excluded.save(&mut a.prefs) {
+    // then the fake download check (D93): a fake `.torrent` is added held, a magnet waits in
+    // upload mode for its file list
+    a.checks.on_add(&mut p, &gui, |h| a.list.has(h));
+    if a.excluded.save(&mut a.prefs) | a.checks.save(&mut a.prefs) {
         save_prefs_now(a);
     }
     add_to_session(a, p);
+}
+
+/// The fake download check's decisions (D93): the list's marks and the Logger's lines (`added`:
+/// the name a torrent-added alert gave). True when the detail pane shows one of the torrents.
+fn on_fake_outcomes(a: &mut App, outcomes: Vec<fake_hold::Outcome>, added: Option<&str>) -> bool {
+    use fake_hold::Outcome;
+    let mut shown = false;
+    for o in outcomes {
+        let (id, mark, verdict) = match o {
+            Outcome::Held(id, v) => (id, Some(Level::Hold), Some(v)),
+            Outcome::Warned(id, v) => (id, Some(Level::Warn), Some(v)),
+            Outcome::Clean(id) => (id, None, None),
+            Outcome::Reasons(id) => (id, a.checks.level(id), None),
+        };
+        a.list.set_fake_mark(id, mark);
+        // a mark read back after a restart has no reasons yet, and says nothing
+        if let (Some(level), Some(v)) = (mark, verdict.filter(|v| !v.is_clean())) {
+            let name = a.list.get(id).map_or(added.unwrap_or_default(), |st| st.name.as_str());
+            let name = fake_check::shown_name(name);
+            let line = match level {
+                Level::Hold => tr!(LogFakeHeld, name, reason = v.summary()),
+                Level::Warn => tr!(LogFakeWarned, name, reason = v.summary()),
+            };
+            a.detail.push_log(format!("{} {line}", now_hms()));
+        }
+        shown |= a.detail.id == Some(id);
+    }
+    shown
 }
 
 /// Hands a torrent to the engine; a `.torrent`'s copy is stored once it is added.
@@ -3651,8 +3698,9 @@ fn run_scheduler(a: &mut App, applied: Option<&Options>) {
             let t = a.handle.torrent(id);
             if on {
                 t.set_flags(TorrentFlags::UPLOAD_MODE);
-            } else if !a.awaiting.holds(id) {
-                // a magnet waiting for the Add dialog stays in upload mode until its OK
+            } else if !a.awaiting.holds(id) && !a.checks.keeps_upload_mode(id) {
+                // a magnet waiting for the Add dialog stays in upload mode until its OK, and one
+                // the fake download check waits for or holds until it is let go (D93)
                 t.unset_flags(TorrentFlags::UPLOAD_MODE);
             }
         }
@@ -3708,7 +3756,23 @@ unsafe fn on_alerts(hwnd: HWND) {
             // magnets added without the dialog: their files once known (D74); the file list it
             // asks for reaches the detail pane only when that shows the torrent, as any other
             a.excluded.on_alert(&alert, &a.handle);
-            if a.excluded.save(&mut a.prefs) {
+            // and the fake download check's (D93), which counts only the files D74 leaves in
+            let seed_only = a.scheduler.mode() == Mode::SeedOnly;
+            let (prefs, save_path) = (&a.prefs, &a.save_path);
+            let outcomes = a.checks.on_alert(
+                &alert,
+                &a.handle,
+                || exclude::patterns(&GuiOptions::load(prefs, save_path)),
+                seed_only,
+            );
+            if !outcomes.is_empty() {
+                let added = match &alert {
+                    Alert::TorrentAdded { name, .. } => Some(name.as_str()),
+                    _ => None,
+                };
+                repaint_page |= on_fake_outcomes(a, outcomes, added);
+            }
+            if a.excluded.save(&mut a.prefs) | a.checks.save(&mut a.prefs) {
                 save_prefs_now(a);
             }
             // A torrent's first status: the label the Add dialog or an import stored for it,
@@ -5160,6 +5224,8 @@ struct TorrentMenu {
     tags: Vec<(String, TagState)>,
     /// Some torrent has a tag: Remove All Tags is enabled.
     can_clear_tags: bool,
+    /// One torrent, held or marked by the fake download check: Why Suspicious? (D93).
+    suspicious: bool,
 }
 
 impl TorrentMenu {
@@ -5192,6 +5258,7 @@ impl TorrentMenu {
             remote: crate::remote_ui::is_remote(),
             tags: tag_states,
             can_clear_tags: tags::any_tagged(&a.list, ids),
+            suspicious: matches!(ids, [id] if a.checks.level(*id).is_some()),
         }
     }
 }
@@ -5220,6 +5287,11 @@ unsafe fn build_torrent_menu(m: &TorrentMenu) -> HMENU {
         let TorrentMenu { labels, current_label, .. } = m;
         let (dl, ul) = (m.dl, m.ul);
         let menu = CreatePopupMenu();
+        if m.suspicious {
+            append(menu, cmd::WHY_SUSPICIOUS, tr!(MenuWhySuspicious));
+            SetMenuDefaultItem(menu, cmd::WHY_SUSPICIOUS as u32, 0);
+            separator(menu);
+        }
         append_flags(
             menu,
             grayed(m.remote),
@@ -5605,6 +5677,10 @@ unsafe fn on_command(hwnd: HWND, id: u16) {
                     let ids: Vec<TorrentId> = a.list.ids().collect();
                     for tid in ids {
                         let t = a.handle.torrent(tid);
+                        // a torrent the fake download check holds stays held (D93)
+                        if id == cmd::START_ALL && a.checks.is_held(tid) {
+                            continue;
+                        }
                         if id == cmd::START_ALL {
                             actions::start(&t);
                         } else {
@@ -5616,6 +5692,11 @@ unsafe fn on_command(hwnd: HWND, id: u16) {
                 });
             }
             cmd::REMOVE | cmd::REMOVE_DATA => remove_selected(hwnd, id == cmd::REMOVE_DATA),
+            cmd::WHY_SUSPICIOUS => {
+                if let [tid] = selected_ids()[..] {
+                    review_suspicious(hwnd, tid);
+                }
+            }
             cmd::LABEL_NEW => {
                 if let Some(l) = dialogs::input(hwnd, tr!(NewLabelTitle), tr!(NewLabelPrompt), "") {
                     if !l.is_empty() {
@@ -5954,9 +6035,22 @@ unsafe fn delete_tag(hwnd: HWND, name: &str) {
 }
 
 unsafe fn torrent_action(id: u16) {
-    let ids = selected_ids();
+    let mut ids = selected_ids();
     if ids.is_empty() {
         return;
+    }
+    // Start on a torrent the fake download check holds opens its reasons instead (one), or
+    // leaves it held (several, D93)
+    if matches!(id, cmd::START | cmd::FORCE_START) {
+        let Some((hwnd, held)) = with_app(|a| (a.hwnd, ids.iter().copied().filter(|&t| a.checks.is_held(t)).collect::<Vec<_>>()))
+        else {
+            return;
+        };
+        if let ([one], [_]) = (&held[..], &ids[..]) {
+            unsafe { review_suspicious(hwnd, *one) };
+            return;
+        }
+        ids.retain(|t| !held.contains(t));
     }
     let folder = with_app(|a| {
         // Queue moves go in an order that keeps the selection's relative order.
@@ -6061,6 +6155,76 @@ unsafe fn show_in_explorer(target: &Path, save_path: &Path) {
             CoUninitialize();
         }
     }
+}
+
+/// Why Suspicious? (D93): the reasons the fake download check gave for `id` and what to do. A
+/// held torrent can skip the flagged files (when that leaves something it passes), download
+/// anyway (asked again) or be removed; a marked one can lose its warning or be removed.
+unsafe fn review_suspicious(hwnd: HWND, id: TorrentId) {
+    #[derive(Clone, Copy, PartialEq)]
+    enum Choice {
+        Skip,
+        Anyway,
+        Clear,
+        Remove,
+        Close,
+    }
+    let Some((name, held, reasons, skip)) = with_app(|a| {
+        let level = a.checks.level(id)?;
+        let name = a.list.get(id).map(|st| fake_check::shown_name(&st.name)).unwrap_or_default();
+        let reasons: Vec<String> =
+            a.checks.verdict(id).map(|v| v.sorted().iter().map(|f| format!("• {}", f.text())).collect()).unwrap_or_default();
+        Some((name, level == Level::Hold, reasons.join("\n"), a.checks.skip(id).map(<[_]>::to_vec)))
+    })
+    .flatten() else {
+        return;
+    };
+    let mut choices = Vec::new();
+    if held {
+        if skip.is_some() {
+            choices.push((Choice::Skip, tr!(FcSkipFlagged)));
+        }
+        choices.push((Choice::Anyway, tr!(FcDownloadAnyway)));
+    } else {
+        choices.push((Choice::Clear, tr!(FcClearWarning)));
+    }
+    choices.push((Choice::Remove, tr!(FcRemove)));
+    choices.push((Choice::Close, if held { tr!(FcKeepHeld) } else { tr!(BtnClose) }));
+    let heading = if held { tr!(FcHeldIntro, name = &name) } else { tr!(FcWarnIntro, name = &name) };
+    let labels: Vec<&str> = choices.iter().map(|(_, l)| *l).collect();
+    let i = dialogs::warn_choose(hwnd, tr!(FcTitle), &heading, &reasons, tr!(FcNote), &labels);
+    let choice = choices[i].0;
+    if choice == Choice::Anyway && !dialogs::confirm(hwnd, &tr!(FcConfirmAnyway, name = &name)) {
+        return;
+    }
+    with_app(|a| {
+        let seed_only = a.scheduler.mode() == Mode::SeedOnly;
+        match choice {
+            Choice::Skip => {
+                a.checks.allow(id, &a.handle, seed_only, skip);
+            }
+            Choice::Anyway => {
+                a.checks.allow(id, &a.handle, seed_only, None);
+            }
+            Choice::Clear => {
+                a.checks.dismiss(id);
+            }
+            // the files stay: nothing of a held torrent was downloaded, and a marked one's are
+            // the user's to judge
+            Choice::Remove => a.handle.remove_torrent(id, RemoveFlags::DELETE_PARTFILE),
+            Choice::Close => return,
+        }
+        if matches!(choice, Choice::Skip | Choice::Anyway) {
+            set_paused(a, id, false);
+        }
+        let level = a.checks.level(id);
+        a.list.set_fake_mark(id, level);
+        if a.checks.save(&mut a.prefs) {
+            save_prefs_now(a);
+        }
+        a.handle.post_torrent_updates();
+    });
+    unsafe { refresh_list() };
 }
 
 unsafe fn remove_selected(hwnd: HWND, delete_data: bool) {
@@ -6199,6 +6363,7 @@ unsafe fn magnet_dialogs(hwnd: HWND) {
         .flatten();
         let Some((key, w, setup)) = next else { return };
         let (Some(id), Some(ti)) = (w.id, w.ti.clone()) else { return };
+        let fake_check = setup.fake_check;
         // the dialog runs its own message loop; nothing is borrowed across it
         let shown = crate::add::show(hwnd, &ti, setup);
         with_app(|a| {
@@ -6214,6 +6379,14 @@ unsafe fn magnet_dialogs(hwnd: HWND) {
                     }
                     let seed_only = a.scheduler.mode() == Mode::SeedOnly;
                     c.apply_to_torrent(&a.handle.torrent(id), &ti, &w.save_path, seed_only);
+                    // what the fake download check finds in the files chosen only marks it (D93)
+                    if fake_check {
+                        let v = fake_hold::verdict_of(&ti, &c.file_priorities);
+                        let marked = !v.is_clean();
+                        a.checks.record(&key, Some(id), v, c.file_priorities.clone());
+                        a.list.set_fake_mark(id, marked.then_some(Level::Warn));
+                        a.checks.save(&mut a.prefs);
+                    }
                     a.handle.post_torrent_updates();
                 }
                 None => {
@@ -6250,6 +6423,7 @@ fn add_torrent_file(hwnd: HWND, bytes: Vec<u8>) {
         dialogs::info(hwnd, &tr!(InfoAlreadyInList, name = ti.name()));
         return;
     }
+    let setup_check = setup.fake_check;
     // the dialog runs its own message loop; nothing is borrowed across it
     let shown = crate::add::show(hwnd, &ti, setup);
     with_app(|a| {
@@ -6261,6 +6435,13 @@ fn add_torrent_file(hwnd: HWND, bytes: Vec<u8>) {
             return;
         };
         add::remember_dir(&mut a.prefs, &choice.save_path);
+        // what the fake download check finds in the files chosen only marks it (D93), once the
+        // engine has it
+        if setup_check {
+            let v = fake_hold::verdict_of(&ti, &choice.file_priorities);
+            a.checks.record(&key, None, v, choice.file_priorities.clone());
+            a.checks.save(&mut a.prefs);
+        }
         if !choice.label.is_empty() {
             // picked up when the torrent first shows up in the list, like a restored label
             a.prefs.set(&format!("torrent.{key}.label"), &choice.label);
@@ -9801,6 +9982,7 @@ unsafe extern "system" fn panel_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpara
                         bold: a.bold,
                         status,
                         detail: &a.detail,
+                        suspicious: a.detail.id.and_then(|id| a.checks.verdict(id)).map(|v| v.summary()),
                     };
                     if let Some(p) = page {
                         crate::details::paint(p, &ctx);

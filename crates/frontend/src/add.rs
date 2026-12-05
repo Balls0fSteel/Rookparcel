@@ -808,6 +808,9 @@ pub struct Setup {
     /// Preferences' "Do not download files named" list while it is on, else empty (D74): the
     /// files it names start unchecked ([`FileTree::for_add`]).
     pub exclude: String,
+    /// Preferences' fake download check is on (D93): the window shows what it finds
+    /// ([`crate::fake_hold::add_warning`]).
+    pub fake_check: bool,
 }
 
 impl Setup {
@@ -820,6 +823,7 @@ impl Setup {
             in_session: false,
             window: window_size(prefs),
             exclude: if gui.exclude_names { gui.exclude_list.clone() } else { String::new() },
+            fake_check: gui.fake_check,
         }
     }
 

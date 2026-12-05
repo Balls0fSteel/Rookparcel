@@ -30,8 +30,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 use windows_sys::Win32::UI::Controls::{
     EM_LIMITTEXT, EM_SETSEL, TASKDIALOG_BUTTON, TASKDIALOGCONFIG, TDCBF_CANCEL_BUTTON,
-    TDF_ALLOW_DIALOG_CANCELLATION, TDF_POSITION_RELATIVE_TO_WINDOW, TDF_RTL_LAYOUT, TDF_SIZE_TO_CONTENT,
-    TaskDialogIndirect,
+    TD_INFORMATION_ICON, TD_WARNING_ICON, TDF_ALLOW_DIALOG_CANCELLATION, TDF_POSITION_RELATIVE_TO_WINDOW,
+    TDF_RTL_LAYOUT, TDF_SIZE_TO_CONTENT, TaskDialogIndirect,
 };
 
 use crate::util::{from_wide, from_wide_ptr, loword, rtl, wide, window_text};
@@ -200,6 +200,48 @@ pub fn choose(owner: HWND, text: &str, buttons: &[&str]) -> Option<usize> {
             return None;
         }
         (pressed >= 100).then(|| (pressed - 100) as usize)
+    }
+}
+
+/// A warning with a heading, buttons of its own (the first the default) and a footnote; the
+/// last button is the one that leaves things as they are: Escape and the close box choose it
+/// too (the fake download check's review, D93). The index of the button chosen.
+pub fn warn_choose(owner: HWND, title: &str, heading: &str, text: &str, footer: &str, buttons: &[&str]) -> usize {
+    let last = buttons.len().saturating_sub(1);
+    if cfg!(test) {
+        told(&format!("{heading}\n{text}"));
+        return last;
+    }
+    let (ti, h, t, f) = (wide(title), wide(heading), wide(text), wide(footer));
+    let texts: Vec<Vec<u16>> = buttons.iter().map(|b| wide(b)).collect();
+    let buttons: Vec<TASKDIALOG_BUTTON> = texts
+        .iter()
+        .enumerate()
+        .map(|(i, b)| TASKDIALOG_BUTTON { nButtonID: 100 + i as i32, pszButtonText: b.as_ptr() })
+        .collect();
+    unsafe {
+        let mut cfg: TASKDIALOGCONFIG = zeroed();
+        cfg.cbSize = size_of::<TASKDIALOGCONFIG>() as u32;
+        cfg.hwndParent = owner;
+        cfg.hInstance = GetModuleHandleW(null());
+        cfg.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION
+            | TDF_POSITION_RELATIVE_TO_WINDOW
+            | TDF_SIZE_TO_CONTENT
+            | rtl(TDF_RTL_LAYOUT as u32) as i32;
+        cfg.pszWindowTitle = ti.as_ptr();
+        cfg.Anonymous1.pszMainIcon = TD_WARNING_ICON;
+        cfg.pszMainInstruction = h.as_ptr();
+        cfg.pszContent = t.as_ptr();
+        cfg.Anonymous2.pszFooterIcon = TD_INFORMATION_ICON;
+        cfg.pszFooter = f.as_ptr();
+        cfg.cButtons = buttons.len() as u32;
+        cfg.pButtons = buttons.as_ptr();
+        cfg.nDefaultButton = 100;
+        let mut pressed = 0i32;
+        if TaskDialogIndirect(&cfg, &mut pressed, null_mut(), null_mut()) < 0 {
+            return last;
+        }
+        if pressed >= 100 { ((pressed - 100) as usize).min(last) } else { last }
     }
 }
 
