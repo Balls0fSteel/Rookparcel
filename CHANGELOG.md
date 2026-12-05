@@ -26,6 +26,11 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
   check test with its folder on exFAT takes the Logger path. Mac VM (APFS): the allocate tests
   (blocks kept after close), 64 MiB on a 16 MiB volume gives StorageFull, FAT reserves. Not run:
   a real Mac, FreeBSD (CI), read-back on a real Unix hard disk, the GTK and Mac boxes live.
+- **Checked after the commit:** a pre-allocated unfinished file is made as `name.!ut` with
+  `append_incomplete_ext` on (test, passes on ext4); the grey Win32 box keeps its hover help (the
+  greyed-control rectangle tip and pane); a full disk shows the system's "No space left on
+  device", not "disk full", so the help text and wiki say that; exFAT on Linux named as the
+  file system without the call.
 
 ## 2026-12-05_001237_1796425957: 1.2.137, the release review's findings
 
