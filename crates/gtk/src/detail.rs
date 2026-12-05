@@ -43,6 +43,10 @@ pub type Peek = fn(&mut Visit<'_>);
 /// What a [`Peek`] runs: the data and the selected torrent's status with its Pause flag.
 pub type Visit<'a> = dyn FnMut(&Detail, Option<(&TorrentStatus, bool)>) + 'a;
 
+/// The selected torrent's Status text and the fake download check's reasons, while the check
+/// held or marked it (D93): the General tab shows them, unless the application state is busy.
+pub type Suspicion = fn() -> Option<(String, String)>;
+
 fn with<R>(peek: Peek, f: impl FnOnce(&Detail, Option<(&TorrentStatus, bool)>) -> R) -> Option<R> {
     let mut f = Some(f);
     let mut out = None;
@@ -94,6 +98,10 @@ struct General {
     general_title: gtk::Label,
     /// (label, value) pairs in [`detail::General`]'s order: transfer, status, general, hash.
     pairs: Vec<(gtk::Label, gtk::Label)>,
+    /// "Suspicious:" and the fake download check's reasons under Status, shown while it held or
+    /// marked the torrent (D93).
+    suspicious: (gtk::Label, gtk::Label),
+    suspicion: Suspicion,
 }
 
 /// Opens (`Some(true)`), closes (`Some(false)`) or toggles (`None`) the folder in a Files tab
@@ -103,9 +111,10 @@ pub type ExpandFolder = Rc<dyn Fn(usize, Option<bool>) -> bool>;
 impl Details {
     /// `on_switch` gets the tab the user picks; `peers_menu` and `files_menu` open the Peers
     /// and the Files tab's menus; `expand` opens and closes the Files tab's folders (their
-    /// arrows, Right and Left).
+    /// arrows, Right and Left); `suspicion` gives the General tab's fake download check line.
     pub fn new(
         peek: Peek,
+        suspicion: Suspicion,
         tab: Tab,
         on_switch: impl Fn(Tab) + 'static,
         peers_menu: ContextMenu,
@@ -115,7 +124,7 @@ impl Details {
         let notebook = gtk::Notebook::new();
         notebook.set_scrollable(true);
 
-        let general = General::new(peek);
+        let general = General::new(peek, suspicion);
         let text = |tab: Tab| -> crate::table::CellText {
             Rc::new(move |row, col| with(peek, |d, _| d.cell(tab, row, col)).unwrap_or_default())
         };
@@ -648,7 +657,7 @@ fn section(title: &gtk::Label) -> gtk::Box {
 }
 
 impl General {
-    fn new(peek: Peek) -> General {
+    fn new(peek: Peek, suspicion: Suspicion) -> General {
         let hint = gtk::Label::new(Some(tr!(GenSelectTorrent)));
         hint.set_xalign(0.0);
         hint.set_yalign(0.0);
@@ -704,15 +713,24 @@ impl General {
             }
         }
         pair(&grid, 0, 7, 5);
+        // under Status, the fake download check's reasons (D93), hidden until it has some
+        let suspicious = (label(true), label(false));
+        suspicious.1.set_hexpand(true);
+        suspicious.1.set_selectable(true);
+        suspicious.1.set_can_focus(false);
+        grid.attach(&suspicious.0, 0, 8, 1, 1);
+        grid.attach(&suspicious.1, 1, 8, 5, 1);
+        suspicious.0.set_visible(false);
+        suspicious.1.set_visible(false);
         let general_title = label(true);
-        grid.attach(&section(&general_title), 0, 8, 6, 1);
+        grid.attach(&section(&general_title), 0, 9, 6, 1);
         for row in 0..3 {
-            pair(&grid, 0, 9 + row, 3);
-            pair(&grid, 4, 9 + row, 1);
+            pair(&grid, 0, 10 + row, 3);
+            pair(&grid, 4, 10 + row, 1);
         }
-        pair(&grid, 0, 12, 5);
-        // "Your address as trackers see it" (D54)
         pair(&grid, 0, 13, 5);
+        // "Your address as trackers see it" (D54)
+        pair(&grid, 0, 14, 5);
 
         let info =
             gtk::ScrolledWindow::builder().child(&grid).hscrollbar_policy(gtk::PolicyType::Never).build();
@@ -720,7 +738,7 @@ impl General {
         stack.add_named(&hint, Some("hint"));
         stack.add_named(&info, Some("info"));
         stack.set_visible_child_name("hint");
-        General { stack, bars, transfer_title, general_title, pairs }
+        General { stack, bars, transfer_title, general_title, pairs, suspicious, suspicion }
     }
 
     fn refresh(&self, peek: Peek) {
@@ -737,14 +755,26 @@ impl General {
             set_text(v, value);
             c.queue_draw();
         }
+        // held or marked by the fake download check: the Status column's text, and why (D93)
+        let (status, why) = match (self.suspicion)() {
+            Some((status, why)) => ((g.status.0, status), Some(why).filter(|w| !w.is_empty())),
+            None => (g.status.clone(), None),
+        };
         let texts =
-            g.transfer.iter().flatten().chain([&g.status]).chain(g.general.iter().flatten()).chain([&g.hash]);
+            g.transfer.iter().flatten().chain([&status]).chain(g.general.iter().flatten()).chain([&g.hash]);
         let external = rookparcel_frontend::network::general_row();
         let external = (external.0, external.1);
         let texts = texts.map(|(l, v)| (*l, v.clone())).chain([external]);
         for ((l, v), (label, value)) in self.pairs.iter().zip(texts) {
             set_text(l, label);
             set_text(v, &value);
+        }
+        let (l, v) = &self.suspicious;
+        l.set_visible(why.is_some());
+        v.set_visible(why.is_some());
+        if let Some(why) = why {
+            set_text(l, tr!(GenSuspicious));
+            set_text(v, &why);
         }
     }
 }

@@ -508,6 +508,46 @@ fn labels_and_pause_marks_go_to_the_host_as_its_keys() {
     assert!(t.host.changes().is_empty(), "{:?}", t.host.changes());
 }
 
+/// The fake download check (D93) is the host's: its marks (`torrent.<key>.fake`) show in Why
+/// Suspicious?, whose reasons come from the file list, and a choice goes back to the host as
+/// the key's `choose:` value for it to carry out.
+#[test]
+fn the_hosts_fake_check_marks_show_and_choices_go_back_to_it() {
+    let t = Harness::start("fake-marks", Prefs::default(), Some(PASS));
+    let sid = t.login();
+    let hashes = t.hashes(&sid);
+    let a = &hashes[0];
+    let key = format!("torrent.{a}.fake");
+    assert_eq!(t.get(&sid, &format!("/pa/suspicious?hash={a}")).status, 404, "no mark");
+    t.web.options_changed(&[(key.clone(), Some("hold:1".to_owned()))]);
+    // the reasons need the file list: asked for, then there
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let review = loop {
+        let r = t.get(&sid, &format!("/pa/suspicious?hash={a}"));
+        if r.status == 200 {
+            break r.json();
+        }
+        assert_eq!(r.status, 503, "{}", r.text());
+        assert!(Instant::now() < deadline, "no file list");
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    assert_eq!(review.get("held"), Some(&Json::Bool(true)), "{}", review.to_json());
+    assert!(review.to_json().contains(r#"["anyway","#), "{}", review.to_json());
+
+    // Download Anyway: the host's key says so
+    t.host.clear();
+    let r = t.pa(&sid, "/pa/suspicious", &format!(r#"{{"hash":"{a}","choice":"anyway"}}"#));
+    assert_eq!(r.status, 204, "{}", r.text());
+    assert_eq!(t.host.value_of(&key), Some(Some("choose:anyway".to_owned())));
+    // the host lets it go and writes the mark back: a warning now
+    t.web.options_changed(&[(key.clone(), Some("warn:1".to_owned()))]);
+    let review = t.get(&sid, &format!("/pa/suspicious?hash={a}")).json();
+    assert_eq!(review.get("held"), Some(&Json::Bool(false)), "{}", review.to_json());
+    // Clear: gone
+    t.web.options_changed(&[(key, None)]);
+    assert_eq!(t.get(&sid, &format!("/pa/suspicious?hash={a}")).status, 404);
+}
+
 #[test]
 fn the_hosts_changes_show_in_the_lists_and_a_new_hash_ends_the_sessions() {
     let t = Harness::start("labels-in", Prefs::default(), Some(PASS));

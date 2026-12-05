@@ -5696,6 +5696,136 @@ fn a_magnet_added_without_the_dialog_is_excluded_with_its_metadata() {
 }
 
 // ---------------------------------------------------------------------------------------------
+// The fake download check (D93)
+
+/// A torrent of these files (name, size), filled with the two-file torrent's bytes.
+fn torrent_of_files(name: &str, files: &[(&str, usize)]) -> (Vec<u8>, String) {
+    let piece = 16 * 1024;
+    let total: usize = files.iter().map(|f| f.1).sum();
+    let data: Vec<u8> = (0..total).map(|i| (i * 7 % 251) as u8).collect();
+    let pieces: Vec<u8> = data.chunks(piece).flat_map(|c| Sha1::digest(c).0).collect();
+    let mut info = Entry::new_dict();
+    let mut list = Entry::new_list();
+    for (path, len) in files {
+        let mut f = Entry::new_dict();
+        *f.key("length") = Entry::Int(*len as i64);
+        *f.key("path") = Entry::List(vec![Entry::Bytes(path.as_bytes().to_vec())]);
+        list.list_mut().push(f);
+    }
+    *info.key("files") = list;
+    *info.key("name") = Entry::Bytes(name.as_bytes().to_vec());
+    *info.key("piece length") = Entry::Int(piece as i64);
+    *info.key("pieces") = Entry::Bytes(pieces);
+    let hash = Sha1::digest(&info.bencode()).to_hex();
+    let mut t = Entry::new_dict();
+    *t.key("info") = info;
+    (t.bencode(), hash)
+}
+
+/// A film that is a program: held by the fake download check.
+fn fake_film(name: &str) -> (Vec<u8>, String) {
+    torrent_of_files(name, &[("Film.2024.1080p.WEB-DL.mp4.exe", 40_000), ("Sample.mkv", 10_000)])
+}
+
+/// Why Suspicious?'s choices for a torrent, as `GET /pa/suspicious` gives them.
+fn suspicious_choices(t: &Harness, sid: &str, hash: &str) -> Vec<String> {
+    let r = t.get(sid, &format!("/pa/suspicious?hash={hash}"));
+    assert_eq!(r.status, 200, "{}", r.text());
+    let Some(Json::Arr(choices)) = r.json().get("choices").cloned() else { panic!("{}", r.text()) };
+    choices
+        .iter()
+        .map(|c| match c {
+            Json::Arr(v) => s(v.first()).to_owned(),
+            _ => String::new(),
+        })
+        .collect()
+}
+
+/// An add without the dialog (the shim's, as Sonarr's) holds a fake torrent stopped: Start
+/// elsewhere does not get past the hold, Why Suspicious? lets it go and then clears its mark;
+/// the marks are kept in the state file. The page's dialog is told what it found, and an add
+/// from the dialog is only marked.
+#[test]
+fn the_fake_download_check_holds_adds_without_the_dialog() {
+    let t = Harness::start("fake-check");
+    let sid = t.login();
+    let stopped = |x: &Json| matches!(s(x.get("state")), "pausedDL" | "stoppedDL");
+
+    // the shim's add, started: held
+    let (bytes, hash) = fake_film("Film 2024 1080p WEB-DL");
+    let (body, boundary) = multipart(&[("paused", "false")], &bytes);
+    let r = t.req("POST", "/api/v2/torrents/add", &[("Cookie", &sid)], Body::Multipart(&body, boundary));
+    assert_eq!(r.status, 200, "{}", r.text());
+    t.wait_for(&sid, &hash, "the held torrent", stopped);
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while t.get(&sid, &format!("/pa/suspicious?hash={hash}")).status != 200 {
+        assert!(Instant::now() < deadline, "no mark");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let r = t.get(&sid, &format!("/pa/suspicious?hash={hash}")).json();
+    assert_eq!(r.get("held"), Some(&Json::Bool(true)), "{}", r.to_json());
+    assert!(s(r.get("heading")).contains("Film 2024 1080p WEB-DL"), "{}", r.to_json());
+    let Some(Json::Arr(reasons)) = r.get("reasons") else { panic!("{}", r.to_json()) };
+    assert!(!reasons.is_empty());
+    assert_eq!(suspicious_choices(&t, &sid, &hash).last().map(String::as_str), Some("close"));
+    assert!(suspicious_choices(&t, &sid, &hash).contains(&"anyway".to_owned()));
+    let file = std::fs::read_to_string(t.dir.join("state").join(STATE_FILE)).unwrap();
+    assert!(file.contains(".fake\":\"hold:"), "{file}");
+
+    // Start through the shim: stopped again
+    assert_eq!(t.post(&sid, "/api/v2/torrents/start", &format!("hashes={hash}")).status, 200);
+    std::thread::sleep(Duration::from_millis(600));
+    t.wait_for(&sid, &hash, "held after Start", stopped);
+
+    // Download Anyway: it starts, marked
+    assert_eq!(
+        t.pa(&sid, "/pa/suspicious", &format!(r#"{{"hash":"{hash}","choice":"anyway"}}"#)).status,
+        204
+    );
+    t.wait_for(&sid, &hash, "let go", |x| !stopped(x));
+    assert_eq!(suspicious_choices(&t, &sid, &hash), ["clear", "remove", "close"]);
+    // a choice it no longer offers
+    assert_eq!(
+        t.pa(&sid, "/pa/suspicious", &format!(r#"{{"hash":"{hash}","choice":"anyway"}}"#)).status,
+        409
+    );
+    // Clear the Warning: no mark left
+    assert_eq!(t.pa(&sid, "/pa/suspicious", &format!(r#"{{"hash":"{hash}","choice":"clear"}}"#)).status, 204);
+    assert_eq!(t.get(&sid, &format!("/pa/suspicious?hash={hash}")).status, 404);
+    let file = std::fs::read_to_string(t.dir.join("state").join(STATE_FILE)).unwrap();
+    assert!(!file.contains(".fake\""), "{file}");
+
+    // the page's dialog: the warning, the program flagged and started unchecked
+    let (bytes, hash) = fake_film("Another Film 2024");
+    let info = t.pa_upload(&sid, "/pa/torrent-info", "{}", &bytes).json();
+    let fake = info.get("fake").expect("the warning");
+    assert!(!s(fake.get("intro")).is_empty(), "{}", info.to_json());
+    let Some(Json::Arr(files)) = info.get("files") else { panic!("{}", info.to_json()) };
+    assert_eq!(files[0].get("flagged"), Some(&Json::Bool(true)), "{}", info.to_json());
+    // OK with the program ticked (Download Anyway): added as chosen, only marked
+    let r =
+        t.pa_upload(&sid, "/pa/add", r#"{"dialog":true,"start":true,"priorities":{"0":4,"1":4}}"#, &bytes);
+    assert_eq!(r.status, 204, "{}", r.text());
+    t.wait_for(&sid, &hash, "the dialog's add", |x| !stopped(x));
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while t.get(&sid, &format!("/pa/suspicious?hash={hash}")).status != 200 {
+        assert!(Instant::now() < deadline, "no mark");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert_eq!(suspicious_choices(&t, &sid, &hash), ["clear", "remove", "close"]);
+
+    // off: nothing is held
+    assert_eq!(t.pa(&sid, "/pa/prefs", r#"{"files.fake_check":false}"#).status, 204);
+    let (bytes, hash) = fake_film("Third Film 2024");
+    assert!(t.pa_upload(&sid, "/pa/torrent-info", "{}", &bytes).json().get("fake") == Some(&Json::Null));
+    let (body, boundary) = multipart(&[("paused", "false")], &bytes);
+    let r = t.req("POST", "/api/v2/torrents/add", &[("Cookie", &sid)], Body::Multipart(&body, boundary));
+    assert_eq!(r.status, 200, "{}", r.text());
+    t.wait_for(&sid, &hash, "started", |x| !stopped(x));
+    assert_eq!(t.get(&sid, &format!("/pa/suspicious?hash={hash}")).status, 404);
+}
+
+// ---------------------------------------------------------------------------------------------
 // The IP filter's block list from an https address (D75): BitTorrent > IP Filter
 
 /// An address nothing answers at: loopback, so no test leaves this machine.

@@ -756,7 +756,7 @@ div.pg { border: 0; padding: 0 8px; }
 }
 
 /* the torrent search (query bar, status lines, results; Manage Sources and its edit dialog) */
-#find, #find-sources, #find-edit, #find-helper, #find-sites, #donate, #stats, #magnets {
+#find, #find-sources, #find-edit, #find-helper, #find-sites, #donate, #stats, #magnets, #suspicious {
   padding: 10px 12px;
   border: 1px solid var(--line);
   background: var(--bg);
@@ -769,6 +769,13 @@ div.pg { border: 0; padding: 0 8px; }
 #find-helper { width: min(520px, calc(100vw - 32px)); }
 /* Donate: a few lines and the button to the website's donation page */
 #donate { width: min(460px, calc(100vw - 32px)); }
+/* Why Suspicious? (D93): the heading, the reasons as a list, the note, the choices */
+#suspicious { width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
+#suspicious ul, .add-fake ul { margin: 6px 0; padding-inline-start: 20px; }
+#suspicious-note { margin-bottom: 12px; color: var(--muted); }
+#suspicious-btns { flex-wrap: wrap; }
+/* the Add dialog's warning (D93) above the files */
+.add-fake { border: 1px solid var(--line); border-inline-start: 3px solid #c80; padding: 4px 8px; margin-bottom: 6px; }
 #donate-text { margin-bottom: 12px; }
 /* Statistics: headings and label / value lines, the values at the line's end */
 #stats { width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
@@ -799,8 +806,8 @@ div.pg { border: 0; padding: 0 8px; }
   word-break: break-all;
 }
 #magnets-text:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-#find::backdrop, #find-sources::backdrop, #find-edit::backdrop, #find-helper::backdrop, #find-sites::backdrop, #donate::backdrop, #stats::backdrop, #magnets::backdrop { background: var(--scrim); }
-#find h2, #find-sources h2, #find-edit h2, #find-helper h2, #find-sites h2, #donate h2, #stats h2, #magnets h2 { font-size: 13px; font-weight: 600; margin: 0 0 8px; }
+#find::backdrop, #find-sources::backdrop, #find-edit::backdrop, #find-helper::backdrop, #find-sites::backdrop, #donate::backdrop, #stats::backdrop, #magnets::backdrop, #suspicious::backdrop { background: var(--scrim); }
+#find h2, #find-sources h2, #find-edit h2, #find-helper h2, #find-sites h2, #donate h2, #stats h2, #magnets h2, #suspicious h2 { font-size: 13px; font-weight: 600; margin: 0 0 8px; }
 #find-body, #find-sources-body { display: flex; flex-direction: column; gap: 8px; height: 100%; }
 #find select, #find input:not([type="checkbox"]) { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 3px; padding: 2px 4px; min-width: 0; }
 .find-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

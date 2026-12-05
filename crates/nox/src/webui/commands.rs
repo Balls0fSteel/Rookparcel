@@ -21,6 +21,7 @@ use rookparcel_core::{
 };
 use rookparcel_frontend::add::{self, AddChoice, AwaitingMetadata};
 use rookparcel_frontend::exclude;
+use rookparcel_frontend::fake_hold;
 use rookparcel_frontend::options::GuiOptions;
 use rookparcel_frontend::properties::{self, Changes, Field, Fields, Properties, TorrentProps, Tri};
 use rookparcel_frontend::scheduler::Mode;
@@ -1206,6 +1207,10 @@ pub fn add(shared: &Shared, source: Source, o: &AddOptions) -> Result<String, Cm
     };
     let mut st = shared.lock();
     let save_path = o.save.clone().unwrap_or_else(|| st.prefs.save_path.clone());
+    // the fake download check (D93) on a `.torrent` from the page's Add dialog: the dialog
+    // showed its findings, which only mark the torrent (with the files the user kept); not
+    // hosted, whose host keeps the marks
+    let fake_dialog = o.dialog && !st.hosted && st.prefs.fake_check;
     let file_priorities = match &source {
         Source::Torrent(_, ti) => file_priorities(ti, o)?,
         Source::Magnet(_) if o.priorities.is_empty() => Vec::new(),
@@ -1224,12 +1229,16 @@ pub fn add(shared: &Shared, source: Source, o: &AddOptions) -> Result<String, Cm
     };
     // the Preferences' per-torrent defaults first, then the dialog's choices, as the Win32 add does
     let defaults = st.prefs.gui();
+    let mut fake_verdict = None;
     let (params, meta) = match source {
         Source::Torrent(bytes, ti) => {
             let mut p = AddTorrentParams::new(TorrentSource::TorrentFile(bytes), save_path.as_str());
             defaults.apply_to_new(&mut p);
             st.scheduler.apply_to_new(&mut p);
             choice.apply_to(&ti, &mut p);
+            if fake_dialog {
+                fake_verdict = Some(fake_hold::verdict_of(&ti, &p.file_priorities));
+            }
             (p, Some(meta_of(&ti)))
         }
         Source::Magnet(m) => {
@@ -1264,6 +1273,23 @@ pub fn add(shared: &Shared, source: Source, o: &AddOptions) -> Result<String, Cm
         if !st.hosted {
             st.excluded.save(&mut st.options);
         }
+    }
+    // the fake download check (D93), after D74 (whose files do not count): an add without the
+    // dialog (the shim, the page with its dialog off, a URL, RSS, the auto-load folder, a search
+    // result) is checked now, a magnet once its files are known; a held `.torrent` is added
+    // stopped in upload mode. Hosted, the host's adds are its own; the Web UI's are not checked.
+    if let (Some(v), Some(key)) = (fake_verdict, &key) {
+        st.checks.record(key, None, v, params.file_priorities.clone());
+    } else if !o.dialog && !st.hosted {
+        let st = &mut *st;
+        let torrents = &st.torrents;
+        st.checks.on_add(&mut params, &defaults, |h| {
+            torrents.values().any(|e| exclude::same_torrent(&e.status.info_hashes, h))
+        });
+    }
+    if !st.hosted {
+        let st = &mut *st;
+        st.checks.save(&mut st.options);
     }
     if !label.is_empty() {
         st.set_label_keyed(&hash, key.as_deref(), label);
@@ -1414,6 +1440,15 @@ pub fn finish_awaiting(shared: &Shared, hash: &str, o: &AddOptions, cancel: bool
         let _ = st.add_tags_keyed(hash, key.as_deref(), &o.tags);
     }
     st.meta.insert(hash.to_owned(), meta_of(&ti));
+    // the fake download check (D93): the dialog showed its findings, which only mark the
+    // torrent, with the files the user kept
+    if !st.hosted && st.prefs.fake_check {
+        let v = fake_hold::verdict_of(&ti, &choice.file_priorities);
+        let s = &mut *st;
+        s.checks.record(&key, Some(id), v, choice.file_priorities.clone());
+        s.checks.save(&mut s.options);
+        st.touch(hash);
+    }
     let seed_only = st.scheduler.mode() == Mode::SeedOnly;
     let s = &mut *st;
     s.awaiting.finish(&mut s.options, &key);
@@ -1428,6 +1463,79 @@ pub fn finish_awaiting(shared: &Shared, hash: &str, o: &AddOptions, cancel: bool
         h.set_upload_limit(o.upload_limit);
     }
     choice.apply_to_torrent(&h, &ti, &w.save_path, seed_only);
+    shared.handle.post_torrent_updates();
+    Ok(())
+}
+
+/// `GET /pa/suspicious?hash=`: Why Suspicious? (D93) as every interface shows it: `title`,
+/// `heading`, `reasons`, `note`, `choices` as `[id, label]` (the last one the window's cancel
+/// answer), `confirm` (Download Anyway's question). Hosted, the reasons come from the file list:
+/// 503 until the engine sent it (asked for now), the page asks again.
+pub fn suspicious(shared: &Shared, hash: &str) -> Result<Json, CmdError> {
+    let st = shared.lock();
+    let id = st.by_hash.get(hash).copied().ok_or_else(not_found)?;
+    let e = &st.torrents[&id];
+    if st.fake_mark(e).is_none() {
+        return Err(err(404, "the torrent is not suspicious"));
+    }
+    let Some(r) = st.fake_review(e) else {
+        drop(st);
+        shared.handle.torrent(id).post_file_list();
+        return Err(err(503, "the file list is on its way"));
+    };
+    let choices =
+        r.choices.iter().map(|(c, label)| Json::Arr(vec![c.id().into(), (*label).into()])).collect();
+    Ok(Json::obj()
+        .with("title", tr!(FcTitle))
+        .with("heading", r.heading.as_str())
+        .with("reasons", Json::Arr(r.reasons.iter().map(|s| Json::Str(s.clone())).collect()))
+        .with("note", tr!(FcNote))
+        .with("choices", Json::Arr(choices))
+        .with("confirm", r.confirm_anyway())
+        .with("held", r.held))
+}
+
+/// `POST /pa/suspicious`: Why Suspicious?'s answer (D93). Skip Flagged Files and Download Anyway
+/// let a held torrent go (it starts, its pause mark gone), Clear takes a mark off, Remove
+/// removes the torrent and keeps its files (nothing of a held one was downloaded). Hosted, the
+/// choice goes to the host in its preferences (`fake_hold::web_choice_value`), which carries it
+/// out and writes the mark back.
+pub fn choose_suspicious(shared: &Shared, hash: &str, choice: fake_hold::Choice) -> Result<(), CmdError> {
+    use fake_hold::Choice;
+    let mut st = shared.lock();
+    let id = st.by_hash.get(hash).copied().ok_or_else(not_found)?;
+    if st.fake_mark(&st.torrents[&id]).is_none() {
+        return Err(err(404, "the torrent is not suspicious"));
+    }
+    match choice {
+        Choice::Close => return Ok(()),
+        Choice::Remove => {
+            drop(st);
+            shared.handle.remove_torrent(id, RemoveFlags::DELETE_PARTFILE);
+            return Ok(());
+        }
+        _ => {}
+    }
+    if st.hosted {
+        let key = format!("torrent.{}.fake", st.torrents[&id].status.info_hashes.key_hex());
+        let value = fake_hold::web_choice_value(choice).expect("Skip, Anyway or Clear");
+        st.options.set(&key, value);
+        shared.save(&mut st);
+        return Ok(());
+    }
+    let seed_only = st.scheduler.mode() == Mode::SeedOnly;
+    if !st.checks.choose(id, choice, &shared.handle, seed_only) {
+        return Err(err(409, "the choice does not apply to this torrent"));
+    }
+    if choice != Choice::Clear {
+        // let go: the user's Pause mark goes with the hold, as Start would take it off
+        st.set_user_paused(hash, false);
+    }
+    let s = &mut *st;
+    s.checks.save(&mut s.options);
+    st.touch(hash);
+    shared.save(&mut st);
+    drop(st);
     shared.handle.post_torrent_updates();
     Ok(())
 }
@@ -1490,6 +1598,10 @@ pub fn save_in(st: &State) -> Vec<String> {
 pub fn torrent_info(ti: &TorrentInfo, gui: &GuiOptions) -> Json {
     let fs = ti.files();
     let excluded = exclude::excluded(ti, gui);
+    // the fake download check's warning (D93): it only informs; the files a hold names start
+    // unchecked when the rest passes, and OK says Download Anyway while one of them is ticked
+    let exclude_list = if gui.exclude_names { gui.exclude_list.as_str() } else { "" };
+    let warning = if gui.fake_check { fake_hold::add_warning(ti, exclude_list) } else { None };
     let mut files = Vec::new();
     for i in 0..fs.num_files() {
         if fs.pad_file_at(i) {
@@ -1508,10 +1620,25 @@ pub fn torrent_info(ti: &TorrentInfo, gui: &GuiOptions) -> Json {
         if excluded.get(i).copied().unwrap_or(false) {
             file.set("excluded", true);
         }
+        if let Some(w) = &warning {
+            if w.unchecked.contains(&i) {
+                file.set("excluded", true);
+            }
+            if w.held.contains(&i) {
+                file.set("flagged", true);
+            }
+        }
         files.push(file);
     }
     let total: u64 = (0..fs.num_files()).filter(|&i| !fs.pad_file_at(i)).map(|i| fs.file_size(i)).sum();
+    let fake = match &warning {
+        Some(w) => Json::obj()
+            .with("intro", w.intro())
+            .with("reasons", Json::Arr(w.verdict.sorted().iter().map(|f| Json::Str(f.text())).collect())),
+        None => Json::Null,
+    };
     Json::obj()
+        .with("fake", fake)
         .with("name", ti.name())
         .with("comment", ti.comment())
         .with("created_by", ti.creator())
@@ -1737,6 +1864,12 @@ fn serve_inner(shared: &Shared, endpoint: &str, req: &Request, key: &str) -> Res
                 let hash = q.iter().find(|(k, _)| k == "hash").map(|(_, v)| v.as_str()).unwrap_or_default();
                 Ok(Response::json(&awaiting_info(&shared.lock(), hash)?))
             }
+            // Why Suspicious? (D93) for a held or marked torrent
+            "suspicious" => {
+                let q = parse_urlencoded(req.head.query.as_bytes());
+                let hash = q.iter().find(|(k, _)| k == "hash").map(|(_, v)| v.trim().to_ascii_lowercase());
+                Ok(Response::json(&suspicious(shared, &hash.unwrap_or_default())?))
+            }
             "prefs" => {
                 // the adapter list refreshes for the next time the page asks (D54)
                 shared.handle.post_network_adapters();
@@ -1820,6 +1953,17 @@ fn serve_inner(shared: &Shared, endpoint: &str, req: &Request, key: &str) -> Res
         }
         "session/limits" => {
             set_session_limits(shared, &json_body(req)?)?;
+            Ok(no_content())
+        }
+        // Why Suspicious?'s answer (D93): `{"hash", "choice"}`, a choice it offered
+        "suspicious" => {
+            let body = json_body(req)?;
+            let hash = body.get("hash").and_then(Json::as_str).map(|h| h.trim().to_ascii_lowercase());
+            let choice = body.get("choice").and_then(Json::as_str).and_then(fake_hold::Choice::from_id);
+            let (Some(hash), Some(choice)) = (hash, choice) else {
+                return Err(err(400, "missing hash or choice"));
+            };
+            choose_suspicious(shared, &hash, choice)?;
             Ok(no_content())
         }
         // New Tag on the Tags group (D76): the name as kept, 400 / 409 with the GUIs' message

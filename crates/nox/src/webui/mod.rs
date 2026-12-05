@@ -717,6 +717,10 @@ pub(crate) struct State {
     /// to Don't Download then (D74). Fed every alert by [`WebUi::on_alerts`]; not kept over a
     /// restart.
     pub excluded: Pending,
+    /// The fake download check (D93): the torrents it waits for, holds or marks, kept in
+    /// `options` (`torrent.<key>.fake`). Fed every alert by [`WebUi::on_alerts`]. Hosted, empty:
+    /// the host checks, and its marks come in its preferences ([`State::fake_mark`]).
+    pub checks: rookparcel_frontend::fake_hold::Checks,
     /// The newer Rookparcel nox's update check found (`update.rs`), for the page's status bar;
     /// never set hosted (the host checks).
     pub update: Option<rookparcel_frontend::update::Version>,
@@ -1083,8 +1087,9 @@ impl Shared {
                 let t = self.handle.torrent(*id);
                 if on {
                     t.set_flags(TorrentFlags::UPLOAD_MODE);
-                } else if !st.awaiting.holds(*id) {
-                    // a magnet waiting for the Add dialog stays in upload mode until its OK
+                } else if !st.awaiting.holds(*id) && !st.checks.keeps_upload_mode(*id) {
+                    // a magnet waiting for the Add dialog stays in upload mode until its OK, and
+                    // one the fake download check waits for or holds until it is let go (D93)
                     t.unset_flags(TorrentFlags::UPLOAD_MODE);
                 }
             }
@@ -1279,6 +1284,11 @@ impl WebUi {
             Some(_) => Pending::new(),
             None => Pending::load(&options),
         };
+        // the fake download check's marks (D93); hosted, the host's own
+        let checks = match hosted {
+            Some(_) => rookparcel_frontend::fake_hold::Checks::new(),
+            None => rookparcel_frontend::fake_hold::Checks::load(&options),
+        };
         let settings = config.settings.clone();
         let mut prefs = Prefs::defaults(&config.save_path, &settings);
         if let Some(d) = &config.move_completed_dir {
@@ -1355,6 +1365,7 @@ impl WebUi {
                 awaiting,
                 adds_version: 1,
                 excluded,
+                checks,
                 update: None,
             }),
             replied: Condvar::new(),
@@ -1625,8 +1636,12 @@ impl WebUi {
                         continue;
                     };
                     st.paused_cached(&hash, value.as_deref() == Some("1"));
-                } else if let Some(k) = k.strip_suffix(".seed_ratio").or_else(|| k.strip_suffix(".seed_time"))
+                } else if let Some(k) = k
+                    .strip_suffix(".seed_ratio")
+                    .or_else(|| k.strip_suffix(".seed_time"))
+                    .or_else(|| k.strip_suffix(".fake"))
                 {
+                    // the fake download check's mark (D93) is read from `options` too
                     // the override is read from `options`; `sync/maindata` resends the torrent's
                     // `ratio_limit` / `seeding_time_limit` only when its version moves
                     let hash = st.by_key.get(k).and_then(|id| st.torrents.get(id)).map(|e| e.hash.clone());
@@ -1815,6 +1830,11 @@ impl WebUi {
                 Alert::TorrentFile { id, data } => replied |= st.torrent_file_answer(*id, data),
                 _ => {}
             }
+            // the fake download check (D93): after D74 (whose files do not count) and once the
+            // cache has the torrent; hosted, the host's
+            if !hosted {
+                self.fake_check(&mut st, a, now);
+            }
             if logged(a) {
                 st.log_line(a, now);
             }
@@ -1866,6 +1886,44 @@ impl WebUi {
         self.run_programs(alerts);
     }
 
+    /// The fake download check (D93) follows an alert: a torrent it holds or marks gets its
+    /// mark in the lists and a Logger line; the marks are saved when they changed.
+    fn fake_check(&self, st: &mut State, a: &Alert, now: i64) {
+        use rookparcel_frontend::fake_check::Level;
+        use rookparcel_frontend::fake_hold::{self, Outcome};
+        if st.checks.is_empty() {
+            return;
+        }
+        let seed_only = st.scheduler.mode() == Mode::SeedOnly;
+        let gui = &st.prefs;
+        let outcomes = st.checks.on_alert(
+            a,
+            &self.shared.handle,
+            || rookparcel_frontend::exclude::patterns(&gui.gui()),
+            seed_only,
+        );
+        for o in outcomes {
+            let (id, line) = match &o {
+                Outcome::Held(id, v) | Outcome::Warned(id, v) => {
+                    let level = if matches!(o, Outcome::Held(..)) { Level::Hold } else { Level::Warn };
+                    let name = st.torrents.get(id).map_or("", |e| e.status.name.as_str());
+                    (*id, Some(fake_hold::log_line(level, name, v)))
+                }
+                Outcome::Clean(id) | Outcome::Reasons(id) => (*id, None),
+            };
+            if let Some(hash) = st.torrents.get(&id).map(|e| e.hash.clone()) {
+                st.touch(&hash);
+            }
+            if let Some(line) = line {
+                st.push_log(Some(id), line, now);
+            }
+        }
+        let s = &mut *st;
+        if s.checks.save(&mut s.options) {
+            self.shared.save(st);
+        }
+    }
+
     /// Run Program (D67): points the daemon's starter at the command lines in force, then
     /// shows it every alert of the batch; it starts the programs itself. Its lines (a program
     /// started, ended, failed) go to the Logger and to the daemon's output. Hosted: nothing
@@ -1890,7 +1948,11 @@ impl WebUi {
             &mut run.runner,
             alerts,
             |id| self.label_of(id),
-            |id| self.shared.lock().awaiting.holds(id),
+            |id| {
+                // and the fake download check's until it is let go (D93)
+                let st = self.shared.lock();
+                st.awaiting.holds(id) || st.checks.keeps_upload_mode(id)
+            },
         );
         drop(run);
         if lines.is_empty() {
@@ -2523,6 +2585,32 @@ impl State {
         }
     }
 
+    /// The fake download check's mark on a torrent (D93): the check's own, hosted the host's
+    /// (`torrent.<key>.fake` in the mirror).
+    pub(crate) fn fake_mark(&self, e: &Entry) -> Option<rookparcel_frontend::fake_check::Level> {
+        if self.hosted {
+            let key = format!("torrent.{}.fake", e.status.info_hashes.key_hex());
+            rookparcel_frontend::fake_hold::stored_level(self.options.get(&key))
+        } else {
+            self.checks.level(e.status.id)
+        }
+    }
+
+    /// Why Suspicious? for a held or marked torrent (D93). Hosted, the host keeps only the
+    /// mark: the reasons come from the file list, `None` until the engine sent it (asked for
+    /// then).
+    pub(crate) fn fake_review(&self, e: &Entry) -> Option<rookparcel_frontend::fake_hold::Review> {
+        use rookparcel_frontend::fake_hold;
+        let level = self.fake_mark(e)?;
+        if !self.hosted {
+            return self.checks.review(e.status.id, &e.status.name);
+        }
+        let Some(Reply::Files(files)) = self.cached(e.status.id, ReplyKind::Files) else { return None };
+        let private = self.meta.get(&e.hash).is_some_and(|m| m.private);
+        let (v, skip) = fake_hold::verdict_of_files(&e.status.name, files, private);
+        Some(fake_hold::review_of(level, &e.status.name, &v, skip))
+    }
+
     /// Bumps a torrent's version after a change the engine does not report (its category).
     pub fn touch(&mut self, hash: &str) {
         if let Some(e) = self.by_hash.get(hash).and_then(|id| self.torrents.get_mut(id)) {
@@ -2633,6 +2721,7 @@ impl State {
             awaiting: Default::default(),
             adds_version: 1,
             excluded: Pending::new(),
+            checks: Default::default(),
             update: None,
         }
     }

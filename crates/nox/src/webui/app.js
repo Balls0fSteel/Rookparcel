@@ -1305,6 +1305,11 @@
       const it = document.createElement("div");
       it.className = "item";
       it.dataset.cat = c.id;
+      // Suspicious (D93): shown while it counts any torrent, or is the one picked
+      if (c.auto) {
+        it.dataset.auto = "1";
+        it.hidden = filter.category !== c.id;
+      }
       const t = document.createElement("span");
       t.className = "t";
       t.textContent = c.title;
@@ -1437,6 +1442,10 @@
       const el = it.lastChild;
       const text = n === undefined ? "" : String(n);
       if (el.textContent !== text) el.textContent = text;
+      if (it.dataset.auto) {
+        const hide = !n && !it.classList.contains("on");
+        if (it.hidden !== hide) it.hidden = hide;
+      }
     }
   }
   $("tree").addEventListener("click", (ev) => {
@@ -1566,6 +1575,12 @@
   function selectedCount() {
     return selAll ? total : sel.size;
   }
+  /// The fake download check's mark (D93) on the one selected torrent: "hold", "warn" or null.
+  function oneFake() {
+    if (selAll || sel.size !== 1) return null;
+    const c = cells.get([...sel][0]);
+    return (c && c.fake) || null;
+  }
   /// The Remove question for the selection: by name for one torrent, else by count.
   function removeQuestion(data) {
     let name = null;
@@ -1585,6 +1600,11 @@
     const body = selection();
     if (!body) return;
     let path;
+    // Start on one torrent the fake download check holds (D93) opens Why Suspicious? instead
+    if ((name === "start" || name === "force_start") && oneFake() === "hold") {
+      openSuspicious([...sel][0]);
+      return;
+    }
     switch (name) {
       case "start":
       case "force_start":
@@ -1752,6 +1772,8 @@
       "-",
       { label: T("MenuProperties"), run: () => openProps(false) },
     ];
+    // Why Suspicious? (D93) on one torrent the fake download check held or marked, first
+    if (oneFake()) items.unshift({ label: T("MenuWhySuspicious"), run: () => openSuspicious([...sel][0]) }, "-");
     // the phone's sheet: no folder to open on a phone; the detail sheet first (a tap opens it
     // too, but not in selection mode)
     if (phone) items.splice(0, 2);
@@ -3494,6 +3516,18 @@
     // the download order is chosen for each add, never remembered (D72)
     $("add-seq").checked = false;
     $("add-fl").checked = false;
+    // the fake download check's warning (D93): it only informs; OK says Download Anyway while
+    // a file a hold names is ticked
+    const fake = info.fake;
+    $("add-fake").hidden = !fake;
+    setText("add-fake-intro", fake ? fake.intro : "");
+    const reasons = $("add-fake-reasons");
+    reasons.textContent = "";
+    for (const r of (fake && fake.reasons) || []) {
+      const li = document.createElement("li");
+      li.textContent = r;
+      reasons.appendChild(li);
+    }
     setText("add-t-name", info.name || "");
     setText("add-t-comment", info.comment || "");
     setText("add-t-date", info.date_text || "");
@@ -3517,6 +3551,9 @@
     const st = addState;
     if (!st) return;
     const { tree } = st;
+    const flagged = new Set((st.info.files || []).filter((f) => f.flagged).map((f) => f.i));
+    const anyway = tree.nodes.some((node) => !node.dir && node.wanted && flagged.has(node.i));
+    setText("add-ok", T(anyway ? "FcDownloadAnyway" : "BtnOk"));
     const shown = st.filter && st.filter.shown;
     const count = $("add-filter-count");
     count.hidden = !st.filter;
@@ -3842,7 +3879,7 @@
     if (name && name !== st.info.name) options.name = name;
     // with files the preferences left out (D74), every file's priority is sent, so the
     // server takes this choice even when the user ticked them all back
-    const every = (st.info.files || []).some((f) => f.excluded);
+    const every = (st.info.files || []).some((f) => f.excluded || f.flagged);
     for (const node of st.tree.nodes) {
       if (node.dir) continue;
       const p = node.wanted ? node.prio : 0;
@@ -3854,7 +3891,9 @@
       } else {
         const fd = new FormData();
         fd.append("torrent", st.file, st.file.name);
-        fd.append("options", JSON.stringify(options));
+        // from the dialog: the fake download check's findings were shown here, so they only
+        // mark the torrent (D93)
+        fd.append("options", JSON.stringify(Object.assign({ dialog: true }, options)));
         await pa("add", fd);
       }
     } catch (e) {
@@ -5946,6 +5985,60 @@
       showApp();
     } else $("login-error").textContent = r.status === 403 ? text : T("WebWrongLogin");
   });
+  // ---- Why Suspicious? (D93): why the fake download check held or marked a torrent ----------
+  // GET pa/suspicious gives the heading, the reasons, the note and the choices; a choice goes
+  // back to POST pa/suspicious (Download Anyway asks first). The last choice is the cancel one.
+  const susDlg = $("suspicious");
+  let susHash = null;
+  async function openSuspicious(hash, tries = 0) {
+    if (susDlg.open || $("app").hidden) return;
+    let r;
+    try {
+      r = await pa("suspicious?hash=" + encodeURIComponent(hash));
+    } catch (e) {
+      // hosted, the reasons come from the file list, which is on its way: asked again
+      if (e && e.status === 503 && tries < 5) setTimeout(() => openSuspicious(hash, tries + 1), 400);
+      return; // shown by pa()
+    }
+    susHash = hash;
+    setText("suspicious-title", r.title);
+    setText("suspicious-heading", r.heading);
+    setText("suspicious-note", r.note);
+    const list = $("suspicious-reasons");
+    list.textContent = "";
+    for (const reason of r.reasons || []) {
+      const li = document.createElement("li");
+      li.textContent = reason;
+      list.appendChild(li);
+    }
+    const btns = $("suspicious-btns");
+    btns.textContent = "";
+    for (const [id, label] of r.choices) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = label;
+      b.addEventListener("click", () => chooseSuspicious(id, r.confirm));
+      btns.appendChild(b);
+    }
+    susDlg.showModal();
+    layerOpened(closeSuspicious);
+    if (btns.lastChild) btns.lastChild.focus();
+  }
+  async function chooseSuspicious(id, question) {
+    const hash = susHash;
+    if (id === "anyway" && !confirm(question)) return;
+    closeSuspicious();
+    if (id === "close" || !hash) return;
+    try {
+      await pa("suspicious", { hash, choice: id });
+    } catch (e) {
+      /* shown by pa() */
+    }
+  }
+  function closeSuspicious() {
+    if (susDlg.open) susDlg.close();
+  }
+  susDlg.addEventListener("close", () => layerClosed(closeSuspicious));
   // ---- Donate: a few lines and the website's donation page, as the GUIs' Help > Donate ------
   const donateDlg = $("donate");
   function openDonate() {

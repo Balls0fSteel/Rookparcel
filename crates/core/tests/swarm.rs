@@ -1213,6 +1213,69 @@ fn connection_attempts_go_round_robin_over_the_torrents() {
     let _ = std::fs::remove_dir_all(seed_dir);
 }
 
+/// The files under `dir`, at any depth.
+fn files_under(dir: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            out.extend(files_under(&p));
+        } else {
+            out.push(p);
+        }
+    }
+    out
+}
+
+#[test]
+fn a_held_magnet_writes_no_data_until_it_is_let_go() {
+    // The fake download check (D93): a magnet added without the Add dialog waits in upload mode
+    // for its file list, and one the check holds is stopped there, outside the queue. No data
+    // may reach the save folder (no part file, no preallocation, no byte of a file) until
+    // Download Anyway takes it out of upload mode and starts it. The check creates the
+    // torrent's empty files, as libtorrent's does, upload mode or not: they hold nothing.
+    let f = fixture(None);
+    let (seed, seed_dir, port, _) = seeder(&f);
+    let dir = temp_dir("leech-magnet-held");
+    let leech = start(None);
+    let mut w = Watch::new(leech.handle());
+    let uri = format!("magnet:?xt=urn:btih:{}", hex(&f.info_hash));
+    let mut p = AddTorrentParams::new(TorrentSource::Magnet(uri), dir.to_string_lossy());
+    p.flags = TorrentFlags::UPLOAD_MODE | TorrentFlags::AUTO_MANAGED;
+    leech.handle().add_torrent(p);
+    let id = wait(&mut w, 5, "add magnet", |a| match a {
+        Alert::TorrentAdded { id, .. } => Some(*id),
+        _ => None,
+    });
+    let h = leech.handle().torrent(id);
+    h.connect_peer(SocketAddr::from(([127, 0, 0, 1], port)));
+    wait(&mut w, 30, "metadata", |a| {
+        matches!(a, Alert::MetadataReceived { id: i } if *i == id).then_some(())
+    });
+    // held, as `fake_hold::Checks` holds it
+    h.unset_flags(TorrentFlags::AUTO_MANAGED);
+    h.pause();
+    std::thread::sleep(Duration::from_secs(2));
+    let written = |dir: &Path| -> Vec<PathBuf> {
+        files_under(dir).into_iter().filter(|p| std::fs::metadata(p).map_or(true, |m| m.len() > 0)).collect()
+    };
+    assert_eq!(written(&dir), Vec::<PathBuf>::new(), "a held magnet wrote nothing");
+    // Start elsewhere while it is held: still in upload mode, nothing written
+    h.resume();
+    std::thread::sleep(Duration::from_secs(1));
+    assert_eq!(written(&dir), Vec::<PathBuf>::new(), "upload mode wrote nothing");
+    // Download Anyway (`Checks::allow`)
+    h.unset_flags(TorrentFlags::UPLOAD_MODE);
+    h.set_flags(TorrentFlags::AUTO_MANAGED);
+    h.resume();
+    wait(&mut w, 60, "finished", |a| matches!(a, Alert::TorrentFinished { id: i } if *i == id).then_some(()));
+    leech.shutdown();
+    seed.shutdown();
+    assert_files(&f, &dir);
+    let _ = std::fs::remove_dir_all(dir);
+    let _ = std::fs::remove_dir_all(seed_dir);
+}
+
 #[test]
 fn a_magnet_in_upload_mode_hands_out_its_torrent_file_and_waits() {
     // The Add New Torrent dialog for a magnet: metadata fetched without writing anything, the

@@ -47,6 +47,9 @@ pub struct Sidebar {
     labels: RefCell<Vec<String>>,
     tags: RefCell<Vec<String>>,
     feeds: RefCell<Vec<(FeedId, String)>>,
+    /// The Suspicious row is there (under Torrents, while the fake download check held or
+    /// marked any torrent, D93).
+    suspicious: Cell<bool>,
     /// The row picked last.
     current: RefCell<Pick>,
     /// Rows are being rebuilt: their selection changes are not the user's.
@@ -68,6 +71,7 @@ impl Sidebar {
             labels: RefCell::default(),
             tags: RefCell::default(),
             feeds: RefCell::default(),
+            suspicious: Cell::new(false),
             current: RefCell::new(Pick::Torrents(Filter::default())),
             rebuilding: Cell::new(false),
         });
@@ -129,7 +133,7 @@ impl Sidebar {
             gtk::glib::Propagation::Stop
         });
         sidebar.widget.add_controller(keys);
-        sidebar.rebuild(&[], &[], &[]);
+        sidebar.rebuild(&[], &[], &[], false);
         sidebar
     }
 
@@ -151,12 +155,14 @@ impl Sidebar {
         let labels = list.labels();
         let names: Vec<String> = labels.iter().map(|(l, _)| l.clone()).collect();
         let tags = list.tag_counts();
+        let suspicious = list.suspicious() > 0;
         let changed = *self.labels.borrow() != names
             || *self.feeds.borrow() != feeds
+            || self.suspicious.get() != suspicious
             || !self.tags.borrow().iter().eq(tags.iter().map(|(t, _)| t));
         if changed {
             let tag_names: Vec<String> = tags.iter().map(|(t, _)| t.clone()).collect();
-            self.rebuild(&names, &tag_names, feeds);
+            self.rebuild(&names, &tag_names, feeds, suspicious);
         }
         let labelled: usize = labels.iter().map(|(_, n)| n).sum();
         for (pick, label) in self.rows.borrow().iter() {
@@ -176,6 +182,9 @@ impl Sidebar {
                     let n = tags.iter().find(|(x, _)| x == t).map_or(0, |(_, n)| *n);
                     format!("{t} ({n})")
                 }
+                Some(Pick::Torrents(Filter::Suspicious)) => {
+                    format!("{} ({})", tr!(CatSuspicious), list.suspicious())
+                }
                 _ => continue,
             };
             if label.text() != text {
@@ -184,13 +193,15 @@ impl Sidebar {
         }
     }
 
-    fn rebuild(&self, labels: &[String], tags: &[String], feeds: &[(FeedId, String)]) {
+    /// `suspicious`: the Suspicious row under the categories (D93).
+    fn rebuild(&self, labels: &[String], tags: &[String], feeds: &[(FeedId, String)], suspicious: bool) {
         self.rebuilding.set(true);
         while let Some(row) = self.widget.row_at_index(0) {
             self.widget.remove(&row);
         }
-        // the Tags group (D76): after the categories, the Labels heading, No Label and the labels
-        let tags_heading = Category::ALL.len() + 2 + labels.len();
+        // the Tags group (D76): after the categories (and Suspicious), the Labels heading, No
+        // Label and the labels
+        let tags_heading = Category::ALL.len() + usize::from(suspicious) + 2 + labels.len();
         let mut rows = Vec::new();
         let mut delete_buttons = Vec::new();
         let mut add = |pick: Option<Pick>, text: &str, icon: UiIcon, indent: bool, heading: bool| {
@@ -237,6 +248,12 @@ impl Sidebar {
         for (i, c) in Category::ALL.iter().enumerate() {
             add(Some(Pick::Torrents(Filter::Category(*c))), c.label(), category_icon(*c), i > 0, false);
         }
+        // the torrents the fake download check held or marked (D93), while there are any; no
+        // symbol of the set says warning: Skip's stands in, as in the Win32 tree
+        if suspicious {
+            let text = format!("{} (0)", tr!(CatSuspicious));
+            add(Some(Pick::Torrents(Filter::Suspicious)), &text, UiIcon::Skip, true, false);
+        }
         add(None, tr!(CatLabels), UiIcon::Labels, false, true);
         let no_label = Some(Pick::Torrents(Filter::Label(String::new())));
         add(no_label, tr!(CatNoLabel), UiIcon::NoLabel, true, false);
@@ -267,6 +284,7 @@ impl Sidebar {
         *self.tags.borrow_mut() = tags.to_vec();
         self.tags_heading.set(tags_heading);
         *self.feeds.borrow_mut() = feeds.to_vec();
+        self.suspicious.set(suspicious);
         self.widget.select_row(self.widget.row_at_index(index.unwrap_or(0) as i32).as_ref());
         self.show_delete_button(self.widget.selected_row().as_ref());
         self.rebuilding.set(false);

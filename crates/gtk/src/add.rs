@@ -27,7 +27,7 @@ use rookparcel_frontend::add::{self, AddChoice, Check, FileTree, Setup};
 use rookparcel_frontend::detail::{PRIORITIES, priority_text};
 use rookparcel_frontend::lang::{self, gtk_mnemonic};
 use rookparcel_frontend::typeahead::TypeAhead;
-use rookparcel_frontend::{fmt, tr};
+use rookparcel_frontend::{fake_hold, fmt, tr};
 
 use crate::table::CountModel;
 
@@ -69,6 +69,10 @@ struct Dialog {
     count: gtk::Label,
     /// The letters typed into the list.
     typeahead: RefCell<TypeAhead>,
+    /// What the fake download check found (D93), shown over the contents; OK says "Download
+    /// anyway" while a file it flags is to be downloaded.
+    warning: Option<fake_hold::AddWarning>,
+    ok: gtk::Button,
     done: RefCell<Option<Done>>,
 }
 
@@ -176,9 +180,23 @@ pub fn show(
     let filter_bar = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     filter_bar.append(&filter);
     filter_bar.append(&count);
+    // the files Preferences leave out start unchecked (D74), and those the fake download check
+    // flags when the rest is worth having (D93)
+    let warning = if setup.fake_check { fake_hold::add_warning(ti, &setup.exclude) } else { None };
+    let mut tree = FileTree::for_add(ti, &setup);
+    if let Some(w) = warning.as_ref().filter(|w| !w.unchecked.is_empty()) {
+        let mut mask = vec![false; tree.num_files()];
+        for &i in &w.unchecked {
+            if let Some(m) = mask.get_mut(i) {
+                *m = true;
+            }
+        }
+        tree.uncheck(&mask);
+    }
+    let banner = warning.as_ref().map(warning_banner);
+    let ok = gtk::Button::with_label(tr!(BtnOk));
     let d = Rc::new(Dialog {
-        // the files Preferences leave out start unchecked (D74)
-        tree: RefCell::new(FileTree::for_add(ti, &setup)),
+        tree: RefCell::new(tree),
         model,
         selection,
         bound: RefCell::default(),
@@ -187,6 +205,8 @@ pub fn show(
         size,
         count,
         typeahead: RefCell::default(),
+        warning,
+        ok: ok.clone(),
         done: RefCell::new(Some(Box::new(done))),
     });
     let menu = files_menu();
@@ -206,6 +226,9 @@ pub fn show(
     select.append(&all);
     select.append(&none);
     let contents = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    if let Some(banner) = &banner {
+        contents.append(banner);
+    }
     contents.append(&info);
     contents.append(&filter_bar);
     contents.append(&files);
@@ -218,7 +241,6 @@ pub fn show(
     columns.append(&left);
     columns.append(&right);
 
-    let ok = gtk::Button::with_label(tr!(BtnOk));
     ok.add_css_class("suggested-action");
     let cancel = gtk::Button::with_label(tr!(BtnCancel));
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 6);
@@ -605,6 +627,14 @@ impl Dialog {
             text.push_str(&tr!(AddDiskSpace, free = fmt::size(free)));
         }
         set_text(&self.size, &text);
+        // OK downloads a file the fake download check flagged: it says so (D93)
+        if let Some(w) = &self.warning {
+            let anyway = w.downloads_flagged(&self.tree.borrow().file_priorities());
+            let text = if anyway { tr!(FcDownloadAnyway) } else { tr!(BtnOk) };
+            if self.ok.label().as_deref() != Some(text) {
+                self.ok.set_label(text);
+            }
+        }
     }
 
     /// A click on a row's check box.
@@ -791,6 +821,32 @@ pub(crate) fn entry_with_choices(choices: &[String]) -> (gtk::Box, gtk::Entry) {
     more.set_popover(Some(&popover));
     row.append(&more);
     (row, entry)
+}
+
+/// The fake download check's warning over the contents (D93): a warning symbol, the line that
+/// says the torrent looks suspicious and the reasons in short.
+fn warning_banner(w: &fake_hold::AddWarning) -> gtk::Box {
+    let icon = gtk::Image::from_icon_name("dialog-warning-symbolic");
+    icon.add_css_class("warning");
+    icon.set_valign(gtk::Align::Start);
+    let intro = gtk::Label::new(Some(w.intro()));
+    intro.add_css_class("heading");
+    let reasons = gtk::Label::new(Some(&w.verdict.summary()));
+    for l in [&intro, &reasons] {
+        l.set_xalign(0.0);
+        l.set_wrap(true);
+        l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        l.set_selectable(true);
+        l.set_can_focus(false);
+    }
+    let texts = gtk::Box::new(gtk::Orientation::Vertical, 2);
+    texts.set_hexpand(true);
+    texts.append(&intro);
+    texts.append(&reasons);
+    let banner = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    banner.append(&icon);
+    banner.append(&texts);
+    banner
 }
 
 /// A value of the Torrent Contents box: selectable, ellipsized.

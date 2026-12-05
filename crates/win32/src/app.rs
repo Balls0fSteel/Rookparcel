@@ -6828,6 +6828,21 @@ fn on_web_changes() {
         for (k, v) in &changes {
             apply_web_change(&mut a.list, &a.keys, k, v.as_deref());
         }
+        // Why Suspicious? answered in the browser (D93): carried out here, the mark written
+        // back (saved below with the rest)
+        for (k, v) in &changes {
+            let Some((key, choice)) = fake_hold::web_choice(k, v.as_deref()) else { continue };
+            let seed_only = a.scheduler.mode() == Mode::SeedOnly;
+            if let Some((id, changed)) = a.checks.choose_from_web(key, choice, &a.handle, seed_only) {
+                if changed && choice != fake_hold::Choice::Clear {
+                    set_paused(a, id, false);
+                }
+                let level = a.checks.level(id);
+                a.list.set_fake_mark(id, level);
+                a.handle.post_torrent_updates();
+            }
+        }
+        a.checks.save(&mut a.prefs);
         let after = Options::load(&a.prefs, &a.save_path);
         if after != before {
             apply_options_from(a, &before, &after);
