@@ -711,6 +711,50 @@ and v1.2.46 have no section here (the 2026-11-05 bug hunt and the 1.2.44 bug rev
 - **The search helper's surrogates:** a high surrogate followed by an escape that is not a low
   one drops the second escape (older than v1.2.46; one character lost).
 
+## Release 1.2.145 (since v1.2.141)
+
+Date: 2026-12-05_212341_1796502221. Scope: `git diff v1.2.141..HEAD -- crates` (1.2.142-1.2.144):
+D93, the fake download check (`fake_check.rs`'s rules over untrusted file names and sizes,
+`fake_hold.rs`'s hold and its marks in the preferences, the Why Suspicious? endpoints, the hosted
+Web UI's relay of `torrent.<hash>.fake`, the dialogs in every GUI). One read-only reviewer with a
+release-build benchmark; each finding checked against the code here. Nothing critical or high.
+
+- **Medium, fixed in 1.2.145:** the check was quadratic in the number of program files (each
+  looked for among the disguised ones), and the Web UI's torrent-info marked flagged files the
+  same way: a crafted torrent of 100,000 `a<n>.mp4.exe` files took 6.0 s per check in a release
+  build, run twice per add on a GUI's thread or under nox's lock. Masks by index now: 82 ms at
+  100,000 files (`a_huge_file_list_is_quick` covers disguised programs too).
+- **Low, fixed in 1.2.145:** a v2-only magnet's mark, kept under its v2 hash, was not found after
+  a restart once its metadata had brought a v1 hash (`key_hex` prefers v1): a held torrent came
+  back without upload mode or its mark. A read-back mark is now also looked for under the v2 hash
+  and kept under the new key (`a_v2_magnets_mark_is_found_under_its_v1_hash_after_a_restart`).
+- **Low, fixed in 1.2.145:** course words beside a claim of a film (`New Film 2025 1080p
+  Lessons` holding only a program) only warned; a `.jar` was excused under any folder named
+  `bdmv`; a book named as a film could excuse scripts in code folders. Now held, `BDMV/JAR/`
+  only, and the code-folder exemption needs a name that claims no video.
+- **Low, fixed in 1.2.145:** on Windows two presses of Enter released a held torrent (the review's
+  default was its first button, the question's Yes). The review defaults to Keep on hold and the
+  question to No (`dialogs::confirm_risk`); GTK's question defaults to Cancel, and on the Mac
+  Return no longer answers Download Anyway.
+- **Low, fixed in 1.2.145:** a browser's `torrent.<hash>.fake` value for a torrent the Windows
+  host already marks stayed in the host's preferences until its next change. The host writes its
+  marks back after any such change (`Checks::rewrite`).
+- **Info, open (BACKLOG):** read-back marks whose torrent is gone are never dropped, and such a
+  stale mark makes a later add of the same torrent skip the check; a waiting magnet with its
+  metadata runs about a second after a restart before its upload mode comes back; the hosted Web
+  UI's General tab runs the check on each refresh of a selected torrent; the review's shortened
+  name (80 characters) can hide a trailing `.exe` (the reason still says "program").
+- **Judged fine:** slicing, overflow and empty lists in the rules; no markup or format strings
+  from names in GTK, Win32 (no hyperlinks, `SS_NOPREFIX`), AppKit or the page (`textContent`);
+  direction and control characters shown as `[U+XXXX]`; both endpoints behind the session check,
+  the POST behind `X-Requested-With`, hashes looked up, choices from a fixed list and re-checked
+  against the torrent's state; `adopt` takes only `hold`/`warn`/`wait` for keys it does not
+  know; the hold (upload mode, stopped, outside the queue, re-paused on any resume) against
+  Start, Force Start, Start All, Recheck, the scheduler and Run Program.
+- **Not checked by the reviewer:** the qBittorrent shim endpoint by endpoint, the Cocoa Add
+  window, a remote window's local marks against a server's torrents, size caps on `.torrent`
+  files from RSS or the watched folder.
+
 ## Release 1.2.141 (since v1.2.137)
 
 Date: 2026-12-05_114945_1796467785. Scope: `git diff v1.2.137..main -- crates` (1.2.138-1.2.139): D92, Pre-allocate

@@ -4,6 +4,18 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-05_212341_1796502221: 1.2.145, the release of the fake download check (D93)
+
+- **The release review** (docs/SECURITY-REVIEW.md "Release 1.2.145"): nothing critical or high.
+  Fixed: the check was quadratic in program files (a crafted 100,000-file torrent took 6 s per
+  check in a release build; now 82 ms), a v2-only magnet's mark was lost at restart once its
+  metadata brought a v1 hash, course words beside a film's name only warned about a torrent of
+  programs, a `.jar` was excused under any `bdmv` folder, Enter twice released a held torrent on
+  Windows (the review now defaults to Keep on hold, the question to No; Cancel on GTK, no Return
+  on the Mac), and a browser's mark value could outlive the Windows host's own.
+- **Release text:** docs/releases/1.2.145.md (carries 1.2.142-1.2.144), the Flatpak metainfo,
+  the version lines of the README and the wiki.
+
 ## 2026-12-05_203239_1796499159: 1.2.144 (branch `fake-download-check`), the fake download check ready (D93)
 
 - **The owner accepted the trial**; the rules were reworked (D93 addendum, wiki "Torrents that

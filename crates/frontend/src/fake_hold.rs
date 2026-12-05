@@ -378,6 +378,12 @@ impl Checks {
         self.keys.get(key).is_some_and(|e| e.loaded) || self.ids.values().any(|e| e.key == key)
     }
 
+    /// The next [`Checks::save`] writes every mark again: something else (a hosted Web UI) may
+    /// have changed a `torrent.<key>.fake` value in the preferences.
+    pub fn rewrite(&mut self) {
+        self.dirty = true;
+    }
+
     /// Writes the marks to `prefs` when they changed; true when it did, and the preferences
     /// want saving.
     pub fn save(&mut self, prefs: &mut Prefs) -> bool {
@@ -565,7 +571,15 @@ impl Checks {
                     }
                     let key = st.info_hashes.key_hex();
                     if !self.keys.get(&key).is_some_and(|e| e.loaded) {
-                        continue;
+                        // a v2 magnet's mark is kept under its v2 hash, and its metadata may have
+                        // brought a v1 hash, which names the torrent now: kept under that from now
+                        let Some(v2) = st.info_hashes.v1.and(st.info_hashes.v2).map(|h| h.to_hex()) else {
+                            continue;
+                        };
+                        let Some(mut e) = self.keys.remove(&v2) else { continue };
+                        e.key = key.clone();
+                        self.keys.insert(key.clone(), e);
+                        self.dirty = true;
                     }
                     if let Some(p) = st.private {
                         self.private.insert(st.id, p);
@@ -1543,6 +1557,31 @@ mod tests {
             assert!(matches!(&out[..], [Outcome::Held(i, _)] if *i == restored));
             assert!(back.is_held(restored));
         }
+    }
+
+    /// A v2 magnet's mark, kept under its v2 hash, is found after a restart although its
+    /// metadata brought a v1 hash that names the torrent now; it is kept under that one.
+    #[test]
+    fn a_v2_magnets_mark_is_found_under_its_v1_hash_after_a_restart() {
+        let session = Session::start_mock(Default::default(), Default::default());
+        let handle = session.handle();
+        let v2 = rookparcel_core::Sha256Hash([7; 32]);
+        let mut prefs = Prefs::default();
+        let old = InfoHashes { v1: None, v2: Some(v2) };
+        prefs.set(&format!("torrent.{}.fake", old.key_hex()), "hold:2");
+        let mut checks = Checks::load(&prefs);
+        let now = InfoHashes { v1: Some(Sha1Hash([7; 20])), v2: Some(v2) };
+        let st = rookparcel_core::TorrentStatus {
+            id: TorrentId::from_raw(16),
+            info_hashes: now,
+            has_metadata: true,
+            ..Default::default()
+        };
+        let out = checks.on_alert(&Alert::StateUpdate(vec![st.clone()]), &handle, || gui(true), false);
+        assert!(matches!(&out[..], [Outcome::Held(i, _)] if *i == st.id));
+        assert!(checks.save(&mut prefs));
+        assert_eq!(prefs.get(&format!("torrent.{}.fake", now.key_hex())), Some("hold:2"));
+        assert_eq!(prefs.get(&format!("torrent.{}.fake", old.key_hex())), None);
     }
 
     /// An add without the window of a torrent restored but not shown yet: the engine names the

@@ -112,7 +112,7 @@ A magnet link added without the window whose file list arrives only after Rookpa
 
 ## Torrents that look fake
 
-*New in 1.2.144.* Some torrents are not what their name says: a "film" that is really a program, or a video locked in an archive whose password you are told to buy somewhere. Before a torrent you add downloads anything, Rookparcel looks at its file names and sizes for such signs. It only reads the names and sizes; nothing is sent anywhere, and the files themselves are left to your antivirus.
+*New in 1.2.145.* Some torrents are not what their name says: a "film" that is really a program, or a video locked in an archive whose password you are told to buy somewhere. Before a torrent you add downloads anything, Rookparcel looks at its file names and sizes for such signs. It only reads the names and sizes; nothing is sent anywhere, and the files themselves are left to your antivirus.
 
 **Held.** Strong signs stop the torrent before it downloads anything or reserves space on the disk:
 

@@ -1620,6 +1620,20 @@ pub fn torrent_info(ti: &TorrentInfo, gui: &GuiOptions) -> Json {
     // unchecked when the rest passes, and OK says Download Anyway while one of them is ticked
     let exclude_list = if gui.exclude_names { gui.exclude_list.as_str() } else { "" };
     let warning = if gui.fake_check { fake_hold::add_warning(ti, exclude_list) } else { None };
+    // by index: a torrent may have 100,000 files, every one of them flagged
+    let mask = |list: &[usize]| {
+        let mut m = vec![false; fs.num_files()];
+        for &i in list {
+            if let Some(b) = m.get_mut(i) {
+                *b = true;
+            }
+        }
+        m
+    };
+    let (unchecked, flagged) = match &warning {
+        Some(w) => (mask(&w.unchecked), mask(&w.held)),
+        None => (Vec::new(), Vec::new()),
+    };
     let mut files = Vec::new();
     for i in 0..fs.num_files() {
         if fs.pad_file_at(i) {
@@ -1638,13 +1652,11 @@ pub fn torrent_info(ti: &TorrentInfo, gui: &GuiOptions) -> Json {
         if excluded.get(i).copied().unwrap_or(false) {
             file.set("excluded", true);
         }
-        if let Some(w) = &warning {
-            if w.unchecked.contains(&i) {
-                file.set("excluded", true);
-            }
-            if w.held.contains(&i) {
-                file.set("flagged", true);
-            }
+        if unchecked.get(i).copied().unwrap_or(false) {
+            file.set("excluded", true);
+        }
+        if flagged.get(i).copied().unwrap_or(false) {
+            file.set("flagged", true);
         }
         files.push(file);
     }

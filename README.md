@@ -41,7 +41,7 @@ Please donate - if you can. Your support means the world to us, but only give if
 [Donate with PayPal](https://www.paypal.com/ncp/payment/2UDQNM8TGRUA4) or [sponsor on GitHub](https://github.com/sponsors/Balls0fSteel) (both also on the website's [donation page](https://balls0fsteel.github.io/Rookparcel/donate.html), which Help > Donate opens).
 
 > [!NOTE]
-> **Rookparcel 1.2.144 is the latest stable release.** It has been used mostly by its author so far, and nothing is code-signed. Do not use it on private trackers yet: its client ID is not whitelisted anywhere.
+> **Rookparcel 1.2.145 is the latest stable release.** It has been used mostly by its author so far, and nothing is code-signed. Do not use it on private trackers yet: its client ID is not whitelisted anywhere.
 >
 > Feedback and [bug reports](https://github.com/Balls0fSteel/Rookparcel/issues) are welcome.
 
@@ -86,7 +86,7 @@ For what changed release by release, see the [News](https://balls0fsteel.github.
 
 ## Download
 
-Release builds are on the [Releases page](https://github.com/Balls0fSteel/Rookparcel/releases); the newest is [1.2.144](https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.2.144). The archives need no installation: unpack and run. Windows also has an installer. Each release has `SHA256SUMS` and notes with the first-run steps for each platform.
+Release builds are on the [Releases page](https://github.com/Balls0fSteel/Rookparcel/releases); the newest is [1.2.145](https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.2.145). The archives need no installation: unpack and run. Windows also has an installer. Each release has `SHA256SUMS` and notes with the first-run steps for each platform.
 
 | Platform | File | What is inside |
 |---|---|---|

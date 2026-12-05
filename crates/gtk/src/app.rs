@@ -3793,7 +3793,7 @@ fn review_suspicious(id: TorrentId) {
                     .message(r.confirm_anyway())
                     .buttons([lang::plain(tr!(BtnCancel)), lang::plain(tr!(FcDownloadAnyway))])
                     .cancel_button(0)
-                    .default_button(1)
+                    .default_button(0)
                     .modal(true)
                     .build();
                 confirm.choose(Some(&window), None::<&gio::Cancellable>, move |r| {

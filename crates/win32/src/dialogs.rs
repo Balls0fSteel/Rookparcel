@@ -20,12 +20,12 @@ use windows_sys::Win32::UI::HiDpi::SystemParametersInfoForDpi;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     BS_DEFPUSHBUTTON, BS_PUSHBUTTON, DLGTEMPLATE, DS_CENTER, DS_MODALFRAME, DestroyIcon,
     DialogBoxIndirectParamW, ES_AUTOHSCROLL, ES_NUMBER, ES_PASSWORD, EndDialog, GetDlgItem,
-    GetWindowLongPtrW, HICON, ICON_BIG, ICON_SMALL, IDCANCEL, IDOK, IDYES, MB_ICONERROR, MB_ICONINFORMATION,
-    MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_RIGHT, MB_RTLREADING, MB_SETFOREGROUND, MB_USERICON, MB_YESNO,
-    MSGBOXPARAMSW, MessageBoxIndirectW, MessageBoxW, NONCLIENTMETRICSW, SPI_GETNONCLIENTMETRICS,
-    SendMessageW, SetForegroundWindow, SetWindowLongPtrW, SetWindowTextW, WM_COMMAND, WM_INITDIALOG,
-    WM_NEXTDLGCTL, WM_SETICON, WS_BORDER, WS_CAPTION, WS_CHILD, WS_EX_LAYOUTRTL, WS_MAXIMIZEBOX,
-    WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_TABSTOP, WS_THICKFRAME, WS_VISIBLE,
+    GetWindowLongPtrW, HICON, ICON_BIG, ICON_SMALL, IDCANCEL, IDOK, IDYES, MB_DEFBUTTON2, MB_ICONERROR,
+    MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_RIGHT, MB_RTLREADING, MB_SETFOREGROUND,
+    MB_USERICON, MB_YESNO, MSGBOXPARAMSW, MessageBoxIndirectW, MessageBoxW, NONCLIENTMETRICSW,
+    SPI_GETNONCLIENTMETRICS, SendMessageW, SetForegroundWindow, SetWindowLongPtrW, SetWindowTextW,
+    WM_COMMAND, WM_INITDIALOG, WM_NEXTDLGCTL, WM_SETICON, WS_BORDER, WS_CAPTION, WS_CHILD, WS_EX_LAYOUTRTL,
+    WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_POPUP, WS_SYSMENU, WS_TABSTOP, WS_THICKFRAME, WS_VISIBLE,
 };
 
 use windows_sys::Win32::UI::Controls::{
@@ -159,6 +159,12 @@ pub fn confirm(owner: HWND, text: &str) -> bool {
     message(owner, text, MB_YESNO | MB_ICONWARNING) == IDYES
 }
 
+/// A Yes / No question whose Yes takes a risk (Download Anyway, D93): No is the default, so
+/// Enter does not say yes.
+pub fn confirm_risk(owner: HWND, text: &str) -> bool {
+    message(owner, text, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES
+}
+
 /// A Yes / No question that risks nothing (Help > Check for Updates).
 pub fn ask(owner: HWND, text: &str) -> bool {
     message(owner, text, MB_YESNO | MB_ICONQUESTION) == IDYES
@@ -203,9 +209,9 @@ pub fn choose(owner: HWND, text: &str, buttons: &[&str]) -> Option<usize> {
     }
 }
 
-/// A warning with a heading, buttons of its own (the first the default) and a footnote; the
-/// last button is the one that leaves things as they are: Escape and the close box choose it
-/// too (the fake download check's review, D93). The index of the button chosen.
+/// A warning with a heading, buttons of its own and a footnote; the last button is the one that
+/// leaves things as they are: it is the default, and Escape and the close box choose it too
+/// (the fake download check's review, D93). The index of the button chosen.
 pub fn warn_choose(
     owner: HWND,
     title: &str,
@@ -243,7 +249,7 @@ pub fn warn_choose(
         cfg.pszFooter = f.as_ptr();
         cfg.cButtons = buttons.len() as u32;
         cfg.pButtons = buttons.as_ptr();
-        cfg.nDefaultButton = 100;
+        cfg.nDefaultButton = 100 + last as i32;
         let mut pressed = 0i32;
         if TaskDialogIndirect(&cfg, &mut pressed, null_mut(), null_mut()) < 0 {
             return last;
