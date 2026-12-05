@@ -18,14 +18,14 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
   Checked on the hidden desktop with the real engine: two held samples stayed held over two
   restarts and Start All, and nothing was written to the download folder.
 - **Review fixes:** an add of a torrent already held (the Add window's or not, also before the
-  first status after a restart) no longer replaces its hold; Recheck no longer starts a held
+  first status after a restart) no longer replaces its hold, and one that names a torrent restored but not shown yet leaves it as it was; Recheck no longer starts a held
   torrent (it got stuck stopped); a magnet's check waits for its status to say whether it is
   private; Skip Flagged Files sets only the flagged files (a Files tab edit made while held
   stands); a status's key is worked out only while a mark read back is still unmatched.
 - **The Windows-hosted Web UI's adds** without the dialog are checked in its nox and handed to
   the host; a magnet waiting when the check is turned off is let go; a warning icon for the
   Suspicious category (the set's warning sign, 70 navigation icons).
-- **Validation:** frontend 546 (fake_ 42), nox, Win32 216, the settings fixture, workspace and GTK clippy; GTK run on the Xubuntu VM (holds, marks, the review and its choices, Start, a restart, the Add window: all as expected; notes in BACKLOG).
+- **Validation:** frontend 547 (fake_ 43), nox, Win32 216, the settings fixture, workspace and GTK clippy; GTK run on the Xubuntu VM (holds, marks, the review and its choices, Start, a restart, the Add window: all as expected; notes in BACKLOG).
 
 ## 2026-12-05_194823_1796496503: 1.2.143 (branch `fake-download-check`), the fake download check everywhere (D93)
 

@@ -71,6 +71,8 @@ struct Entry {
     /// A magnet's file list came before its status said whether it is private: the status was
     /// asked for, and the file list is asked for again when it comes.
     retried: bool,
+    /// The file list was asked for again once that status came.
+    reasked: bool,
 }
 
 impl Entry {
@@ -86,6 +88,7 @@ impl Entry {
             seen: false,
             asked: false,
             retried: false,
+            reasked: false,
         }
     }
 
@@ -272,17 +275,30 @@ pub fn add_warning(ti: &TorrentInfo, exclude: &str) -> Option<AddWarning> {
     Some(AddWarning { verdict, unchecked, held })
 }
 
-/// A held torrent or a magnet still waiting for its check, at its first status in the tracker:
-/// the engine keeps no upload mode over a restart, and a duplicate add or a hosted Web UI's
-/// mark may name a torrent added without the flags, so it gets upload mode (and a held one is
-/// stopped, outside the queue) if it lacks them.
-fn enforce(e: &mut Entry, st: &rookparcel_core::TorrentStatus, handle: &SessionHandle) {
+/// An entry at its torrent's first status in the tracker; false when it is to go.
+///
+/// - A mark read back after a restart, or a hosted Web UI's: the engine keeps no upload mode
+///   over a restart, and the page's add may come with the flags or not, so a held torrent or a
+///   magnet still waiting for its check gets upload mode (and a held one is stopped, outside
+///   the queue) if it lacks them.
+/// - An add of this run whose torrent lacks the flags the add set (or a waiting magnet that has
+///   its metadata already, with no `MetadataReceived`): the engine named a torrent in the
+///   session instead (an add of a torrent restored but not shown yet), which the add did not
+///   change. The entry goes; the torrent is left as it was.
+fn enforce(e: &mut Entry, st: &rookparcel_core::TorrentStatus, handle: &SessionHandle) -> bool {
     if e.seen {
-        return;
+        return true;
     }
     e.seen = true;
-    if matches!(e.state, State::Held | State::Waiting { .. }) && !st.flags.contains(TorrentFlags::UPLOAD_MODE)
-    {
+    let upload_mode = st.flags.contains(TorrentFlags::UPLOAD_MODE);
+    if !e.loaded {
+        return match e.state {
+            State::Held => upload_mode,
+            State::Waiting { .. } => upload_mode && !(st.has_metadata && !e.asked),
+            State::Warned => true,
+        };
+    }
+    if matches!(e.state, State::Held | State::Waiting { .. }) && !upload_mode {
         handle.torrent(st.id).set_flags(TorrentFlags::UPLOAD_MODE);
     }
     if e.state == State::Held
@@ -292,6 +308,7 @@ fn enforce(e: &mut Entry, st: &rookparcel_core::TorrentStatus, handle: &SessionH
         t.unset_flags(TorrentFlags::AUTO_MANAGED);
         t.pause();
     }
+    true
 }
 
 /// A torrent's name from its file list: the folder every path starts with, or the one file's
@@ -515,7 +532,17 @@ impl Checks {
                         if let Some(p) = st.private {
                             self.private.insert(st.id, p);
                         }
-                        enforce(e, st, handle);
+                        if !enforce(e, st, handle) {
+                            let level = e.level();
+                            self.ids.remove(&st.id);
+                            self.private.remove(&st.id);
+                            self.dirty = true;
+                            if level.is_some() {
+                                // the mark shown at its add goes
+                                out.push(Outcome::Clean(st.id));
+                            }
+                            continue;
+                        }
                         if !st.has_metadata {
                             continue;
                         }
@@ -526,12 +553,9 @@ impl Checks {
                                 *arrived = true;
                             }
                             handle.torrent(st.id).post_file_list();
-                        } else if e.retried
-                            && st.private.is_some()
-                            && e.state == (State::Waiting { arrived: true })
-                        {
+                        } else if e.retried && !e.reasked && e.state == (State::Waiting { arrived: true }) {
                             // the status a magnet's check waited for, to know whether it is private
-                            e.retried = false;
+                            e.reasked = true;
                             handle.torrent(st.id).post_file_list();
                         }
                         continue;
@@ -548,7 +572,7 @@ impl Checks {
                     }
                     self.found(&key, st.id);
                     let Some(e) = self.ids.get_mut(&st.id) else { continue };
-                    enforce(e, st, handle);
+                    enforce(e, st, handle); // a mark read back: never dropped
                     match e.state {
                         State::Held => out.push(Outcome::Held(st.id, e.verdict.clone())),
                         State::Warned => out.push(Outcome::Warned(st.id, e.verdict.clone())),
@@ -1519,6 +1543,89 @@ mod tests {
             assert!(matches!(&out[..], [Outcome::Held(i, _)] if *i == restored));
             assert!(back.is_held(restored));
         }
+    }
+
+    /// An add without the window of a torrent restored but not shown yet: the engine names the
+    /// one in the session, whose first status lacks the add's flags. The entry goes, and the
+    /// torrent (accepted long ago) is not stopped or put in upload mode.
+    #[test]
+    fn an_add_that_names_a_restored_torrent_leaves_it_alone() {
+        let session = Session::start_mock(Default::default(), Default::default());
+        let handle = session.handle();
+        // a magnet: the restored torrent has its metadata and no upload mode
+        let h = InfoHashes::v1(Sha1Hash([13; 20]));
+        let mut p = AddTorrentParams::new(
+            TorrentSource::Magnet(format!("magnet:?xt=urn:btih:{}", h.key_hex())),
+            "/dl",
+        );
+        let mut checks = Checks::new();
+        checks.on_add(&mut p, &gui(true), |_| false);
+        let id = TorrentId::from_raw(13);
+        checks.on_alert(
+            &Alert::TorrentAdded { id, info_hashes: h, name: "x".into() },
+            &handle,
+            || gui(true),
+            false,
+        );
+        assert!(checks.keeps_upload_mode(id));
+        let st = rookparcel_core::TorrentStatus {
+            id,
+            info_hashes: h,
+            has_metadata: true,
+            flags: TorrentFlags::AUTO_MANAGED,
+            ..Default::default()
+        };
+        let out = checks.on_alert(&Alert::StateUpdate(vec![st]), &handle, || gui(true), false);
+        assert!(out.is_empty());
+        assert!(checks.is_empty() && !checks.keeps_upload_mode(id));
+        // a `.torrent` the check holds: the restored one runs, and stays running
+        let bytes = torrent("Film 2024 1080p WEB-DL", &[(&["Film.mp4.exe"], 2_000_000)]);
+        let mut p = AddTorrentParams::new(TorrentSource::TorrentFile(bytes), "/dl");
+        let h = hashes_of(&p).unwrap();
+        checks.on_add(&mut p, &gui(true), |_| false);
+        let id = TorrentId::from_raw(14);
+        let out = checks.on_alert(
+            &Alert::TorrentAdded { id, info_hashes: h, name: "x".into() },
+            &handle,
+            || gui(true),
+            false,
+        );
+        assert!(matches!(&out[..], [Outcome::Held(..)]));
+        let st = rookparcel_core::TorrentStatus {
+            id,
+            info_hashes: h,
+            has_metadata: true,
+            flags: TorrentFlags::AUTO_MANAGED,
+            ..Default::default()
+        };
+        let out = checks.on_alert(&Alert::StateUpdate(vec![st]), &handle, || gui(true), false);
+        assert_eq!(out, [Outcome::Clean(id)]);
+        assert!(checks.is_empty());
+        // its own add, in upload mode: kept
+        let mut q = AddTorrentParams::new(
+            TorrentSource::Magnet(format!(
+                "magnet:?xt=urn:btih:{}",
+                InfoHashes::v1(Sha1Hash([15; 20])).key_hex()
+            )),
+            "/dl",
+        );
+        checks.on_add(&mut q, &gui(true), |_| false);
+        let own = TorrentId::from_raw(15);
+        let h15 = InfoHashes::v1(Sha1Hash([15; 20]));
+        checks.on_alert(
+            &Alert::TorrentAdded { id: own, info_hashes: h15, name: "x".into() },
+            &handle,
+            || gui(true),
+            false,
+        );
+        let st = rookparcel_core::TorrentStatus {
+            id: own,
+            info_hashes: h15,
+            flags: TorrentFlags::AUTO_MANAGED | TorrentFlags::UPLOAD_MODE,
+            ..Default::default()
+        };
+        checks.on_alert(&Alert::StateUpdate(vec![st]), &handle, || gui(true), false);
+        assert!(checks.keeps_upload_mode(own));
     }
 
     /// A magnet's file list that comes before its status said whether it is private waits for
