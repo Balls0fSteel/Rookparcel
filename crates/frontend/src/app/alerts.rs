@@ -3,6 +3,9 @@
 use rookparcel_core::{Alert, QueueMove, TorrentFlags};
 
 use super::{Core, Events};
+use crate::fake_check::Level;
+use crate::fake_hold::Outcome;
+use crate::options::GuiOptions;
 use crate::scheduler::Mode;
 use crate::tr;
 
@@ -52,13 +55,36 @@ impl Core {
                 }
             }
         }
+        // the fake download check (D93), which counts only the files D74 leaves in; before Run
+        // Program, which waits for it to let a torrent go
+        let seed_only = self.scheduler.mode() == Mode::SeedOnly;
+        let (prefs, save_path) = (&self.prefs, &self.save_path);
+        let outcomes = self.checks.on_alert(
+            &alert,
+            &self.handle,
+            || crate::exclude::patterns(&GuiOptions::load(prefs, save_path)),
+            seed_only,
+        );
+        if !outcomes.is_empty() {
+            let added = match &alert {
+                Alert::TorrentAdded { name, .. } => Some(name.as_str()),
+                _ => None,
+            };
+            self.fake_outcomes(outcomes, added);
+        }
+        if self.checks.save(&mut self.prefs) {
+            self.save_prefs();
+        }
         // Run Program (D67): every alert, it starts the programs itself; a magnet's "added"
-        // program waits for its Add dialog's OK
-        let (list, awaiting) = (&self.list, &self.awaiting);
+        // program waits for its Add dialog's OK, a torrent's for the fake download check to let
+        // it go (never, while it is held)
+        let (list, awaiting, checks) = (&self.list, &self.awaiting, &self.checks);
         let run_lines = match &mut self.run {
-            Some(r) => {
-                r.on_alert_held(&alert, |id| Some(list.extra(id).label.to_owned()), |id| awaiting.holds(id))
-            }
+            Some(r) => r.on_alert_held(
+                &alert,
+                |id| Some(list.extra(id).label.to_owned()),
+                |id| awaiting.holds(id) || checks.keeps_upload_mode(id),
+            ),
             None => Vec::new(),
         };
         for line in run_lines {
@@ -230,6 +256,29 @@ impl Core {
                     None => self.log(other.message()),
                 }
             }
+        }
+    }
+
+    /// The fake download check's decisions (D93): the list's marks and the Logger's lines
+    /// (`added`: the name a torrent-added alert gave).
+    fn fake_outcomes(&mut self, outcomes: Vec<Outcome>, added: Option<&str>) {
+        for o in outcomes {
+            let (id, mark, verdict) = match o {
+                Outcome::Held(id, v) => (id, Some(Level::Hold), Some(v)),
+                Outcome::Warned(id, v) => (id, Some(Level::Warn), Some(v)),
+                Outcome::Clean(id) => (id, None, None),
+                Outcome::Reasons(id) => (id, self.checks.level(id), None),
+            };
+            self.list.set_fake_mark(id, mark);
+            // a mark read back after a restart has no reasons yet, and says nothing
+            if let (Some(level), Some(v)) = (mark, verdict.filter(|v| !v.is_clean())) {
+                let name = self.list.get(id).map_or(added.unwrap_or_default(), |st| st.name.as_str());
+                let line = crate::fake_hold::log_line(level, name, &v);
+                self.log(line);
+            }
+            self.ev.rows = true;
+            self.ev.sidebar = true;
+            self.ev.detail |= self.detail.id == Some(id);
         }
     }
 }

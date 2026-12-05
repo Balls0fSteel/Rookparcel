@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use rookparcel_core::fetch::{FetchOptions, http_get};
 use rookparcel_core::metainfo::{TorrentInfo, parse_magnet_uri};
-use rookparcel_core::{AddTorrentParams, RemoveFlags, TorrentId, TorrentSource};
+use rookparcel_core::{AddTorrentParams, DownloadPriority, RemoveFlags, TorrentId, TorrentSource};
 
 use super::{Core, Wakeup};
 use crate::add::{AddChoice, AwaitingMetadata, Setup, remember_dir};
@@ -150,11 +150,12 @@ impl Core {
     /// The Add New Torrent dialog's answer (`None`: Cancel). For a `.torrent` OK adds it with
     /// the choices; for a magnet see [`Core::finish_magnet`], whose next dialog is returned.
     pub fn finish_add(&mut self, r: AddRequest, choice: Option<AddChoice>) -> Option<AddRequest> {
-        let bytes = match r.source {
-            Source::Magnet { .. } => return self.finish_magnet(r, choice),
-            Source::File(bytes) => bytes,
-        };
+        if r.is_magnet() {
+            return self.finish_magnet(r, choice);
+        }
         let choice = choice?;
+        self.record_choice(&r, None, &choice.file_priorities);
+        let Source::File(bytes) = r.source else { return None };
         let key = r.key;
         remember_dir(&mut self.prefs, &choice.save_path);
         if !choice.label.is_empty() {
@@ -191,10 +192,14 @@ impl Core {
     /// stopped); Cancel removes it with its part file (nothing else was written). Returns the
     /// next magnet's dialog, if another is ready.
     pub fn finish_magnet(&mut self, r: AddRequest, choice: Option<AddChoice>) -> Option<AddRequest> {
-        let Source::Magnet { id, save_path } = r.source else {
+        let Source::Magnet { id, ref save_path } = r.source else {
             self.finish_add(r, choice);
             return self.next_magnet_dialog();
         };
+        let save_path = save_path.clone();
+        if let Some(c) = &choice {
+            self.record_choice(&r, Some(id), &c.file_priorities);
+        }
         let key = r.key;
         self.awaiting_dialog = false;
         self.awaiting.finish(&mut self.prefs, &key);
@@ -259,10 +264,31 @@ impl Core {
     pub(super) fn add_without_dialog(&mut self, mut p: AddTorrentParams) {
         let gui = self.gui_options();
         self.excluded.add(&mut p, &gui, |h| self.list.has(h));
-        if self.excluded.save(&mut self.prefs) {
+        // then the fake download check (D93): a fake `.torrent` is added held, a magnet waits
+        // in upload mode for its file list; not in a remote window
+        if self.remote.is_none() {
+            self.checks.on_add(&mut p, &gui, |h| self.list.has(h));
+        }
+        if self.excluded.save(&mut self.prefs) | self.checks.save(&mut self.prefs) {
             self.save_prefs();
         }
         self.add_to_session(p);
+    }
+
+    /// What the fake download check finds in the files the Add New Torrent dialog's OK chose
+    /// only marks the torrent (D93; `id` once the engine has it, a magnet's).
+    fn record_choice(&mut self, r: &AddRequest, id: Option<TorrentId>, priorities: &[DownloadPriority]) {
+        if !r.setup.fake_check || self.remote.is_some() {
+            return;
+        }
+        let v = crate::fake_hold::verdict_of(&r.ti, priorities);
+        let marked = !v.is_clean();
+        self.checks.record(&r.key, id, v, priorities.to_vec());
+        if let Some(id) = id {
+            self.list.set_fake_mark(id, marked.then_some(crate::fake_check::Level::Warn));
+            self.ev.sidebar |= marked;
+        }
+        self.checks.save(&mut self.prefs);
     }
 
     /// Hands a torrent to the engine (in upload mode during Seeding only hours); a `.torrent`'s

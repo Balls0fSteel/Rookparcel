@@ -114,11 +114,22 @@ impl Core {
     /// Runs `a` on the torrents `ids` (Start All / Stop All: on [`Core::ids`]).
     pub fn torrent_action(&mut self, a: TorrentAction, ids: &[TorrentId]) {
         // moving several up or to the top keeps their order: the first one goes last
-        let ids: Vec<TorrentId> = if matches!(a, TorrentAction::QueueUp | TorrentAction::QueueTop) {
+        let mut ids: Vec<TorrentId> = if matches!(a, TorrentAction::QueueUp | TorrentAction::QueueTop) {
             ids.iter().rev().copied().collect()
         } else {
             ids.to_vec()
         };
+        // Start on a torrent the fake download check holds opens its reasons instead (one), or
+        // leaves it held (several, D93)
+        if matches!(a, TorrentAction::Start | TorrentAction::ForceStart) {
+            if let [one] = ids[..] {
+                if self.checks.is_held(one) {
+                    self.ev.review = Some(one);
+                    return;
+                }
+            }
+            ids.retain(|&id| !self.checks.is_held(id));
+        }
         for id in ids {
             let t = self.handle.torrent(id);
             match a {
@@ -153,6 +164,45 @@ impl Core {
             }
         }
         self.handle.post_torrent_updates();
+    }
+
+    // ---- the fake download check (D93) ----------------------------------------------------
+
+    /// Why Suspicious? for one held or marked torrent (the menu item shows while this is
+    /// `Some`; a held torrent's Start asks for it through [`Events::review`]).
+    pub fn review(&self, id: TorrentId) -> Option<crate::fake_hold::Review> {
+        self.checks.review(id, self.list.get(id).map_or("", |st| st.name.as_str()))
+    }
+
+    /// Why Suspicious?'s answer (Download Anyway after its question,
+    /// [`crate::fake_hold::Review::confirm_anyway`]). Remove keeps the files: nothing of a held
+    /// torrent was downloaded, and a marked one's are the user's to judge.
+    pub fn choose(&mut self, id: TorrentId, choice: crate::fake_hold::Choice) {
+        use crate::fake_hold::Choice;
+        match choice {
+            Choice::Remove => self.remove(&[id], false),
+            Choice::Close => return,
+            _ => {
+                let seed_only = self.scheduler.mode() == crate::scheduler::Mode::SeedOnly;
+                if self.checks.choose(id, choice, &self.handle, seed_only) && choice != Choice::Clear {
+                    self.set_paused(id, false);
+                }
+            }
+        }
+        let level = self.checks.level(id);
+        self.list.set_fake_mark(id, level);
+        if self.checks.save(&mut self.prefs) {
+            self.save_prefs();
+        }
+        self.ev.rows = true;
+        self.ev.sidebar = true;
+        self.ev.detail |= self.detail.id == Some(id);
+        self.handle.post_torrent_updates();
+    }
+
+    /// The General tab's "Suspicious:" line for a held or marked torrent: its reasons, short.
+    pub fn suspicious(&self, id: TorrentId) -> Option<String> {
+        self.checks.verdict(id).map(|v| v.summary())
     }
 
     /// µTorrent's Pause mark (a stopped torrent shown as Paused), kept in the preferences.
