@@ -252,7 +252,7 @@ impl Sidebar {
         // symbol of the set says warning: Skip's stands in, as in the Win32 tree
         if suspicious {
             let text = format!("{} (0)", tr!(CatSuspicious));
-            add(Some(Pick::Torrents(Filter::Suspicious)), &text, UiIcon::Skip, true, false);
+            add(Some(Pick::Torrents(Filter::Suspicious)), &text, UiIcon::Suspicious, true, false);
         }
         add(None, tr!(CatLabels), UiIcon::Labels, false, true);
         let no_label = Some(Pick::Torrents(Filter::Label(String::new())));

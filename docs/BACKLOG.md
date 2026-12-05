@@ -11,13 +11,11 @@ belong in [PORTING.md](PORTING.md); document deliberate setting-default changes.
 Closed entries up to 2026-12-04 were moved to
 [archive/BACKLOG-closed-2026-12-04_213959_1796416799.md](archive/BACKLOG-closed-2026-12-04_213959_1796416799.md).
 
-## Fake download check (D93; trial build 2026-12-05_181736_1796491056)
+## Fake download check (D93; trial accepted 2026-12-05)
 
-On the `fake-download-check` branch (1.2.143) in Win32, GTK, the Mac, nox and both Web UIs, with
-the 34 other tables translated. Open:
+On the `fake-download-check` branch (1.2.144) in Win32, GTK, the Mac, nox and both Web UIs, with
+the 34 other tables translated; the owner accepted the trial and the rules were reworked. Open:
 
-- **The owner's trial:** false alarms on real torrents (sizes, years, courses, games), the wording
-  of the reasons and the review window, whether "Held: suspicious" is clear enough.
 - **Native review of the machine translations** (Sonnet, 2026-12-05): the 34 D93 strings in the
   34 other tables; check the Status column's "Held: suspicious" fits a narrow column in the long
   languages (da, fi, de).
@@ -25,20 +23,26 @@ the 34 other tables translated. Open:
   nox does), and the protocol forwards engine alerts only, so the server's holds show there as
   plain stopped torrents and its Start does not open the review (the server stops it again). Needs
   a mark field or a settings mirror in the remote protocol.
-- **The Windows-hosted Web UI's own adds are not checked.** The host's `Checks` cannot adopt a
-  torrent the page added (the add and its first alert race with the host's view of the key).
-  Its Start and the host's marks and choices work (`torrent.<key>.fake = choose:…`).
-- **The check's zero-length files.** The engine's check creates the torrent's files empty even in
-  upload mode (`disk/mod.rs`, libtorrent does the same), so a held torrent removed with "Remove
-  torrent" leaves empty files and folders behind. No data is written (the swarm test checks).
-- **A warning icon** for the Suspicious category (Skip's symbol stands in in every interface).
-- **GTK at run time:** built by an agent and type-checked from Windows; the hold, the review
-  (a `GtkAlertDialog`, which has no title bar text) and the Add window's banner were not run on a
-  Linux desktop.
+- **A held torrent's empty files.** The engine's check creates the torrent's own 0-byte files
+  (files whose length is 0 in the torrent) even in upload mode, as libtorrent does; no other file
+  is created and no data is written (the swarm test checks).
 - **The Mac at run time:** clippy and tests on the real Mac over SSH; the review sheet and its
   Download Anyway question, the sidebar row, the Add window's banner (it wraps at the width the
   window opens with) and the General row not seen on screen. Why Suspicious? in the menu bar is
   greyed, not hidden, when it does not apply (hiding needs `ui/target.rs` and a look).
+- **Review leftovers (2026-12-05):** the engine keeps no upload mode in resume data, so a
+  restored magnet still waiting for its check runs without it until its first status (about a
+  second; it has no metadata to write with unless that came in the gap); keeping the flag in
+  resume data would close it. A hosted Web UI offers Skip Flagged Files from the files' priorities
+  now, the host from those at the check; when they disagree the host refuses and the page gets
+  no word. A mark read back whose torrent is gone (removed while the program was closed) is kept
+  in the preferences for good. Download Anyway starts a torrent that was added stopped (by
+  design: the button says download).
+- **Seen on GTK (Xubuntu VM, 2026-12-05; everything worked):** at the default width the Status
+  column cuts "Downloading · Suspicious" to "Downloading…" (Win32 is wider by default); a tooltip
+  with the reason, or a wider default, would help. The Add window's banner gives only the main
+  reason (all GUIs); its "the files the reasons name" covers the strong signs only. Return on
+  Download Anyway's second question confirms it in every GUI, as the other confirmations do.
 
 ## Release review 1.2.140 (2026-12-05)
 

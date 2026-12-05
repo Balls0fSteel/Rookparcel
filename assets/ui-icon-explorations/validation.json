@@ -1,6 +1,6 @@
 {
   "revision": 3,
-  "icons": 140,
+  "icons": 141,
   "families": 1,
   "themes": [
     "light",
@@ -15,8 +15,8 @@
     48,
     64
   ],
-  "svgCount": 2520,
-  "pngCount": 2520,
+  "svgCount": 2538,
+  "pngCount": 2538,
   "separateLargeDrawings": 20,
   "checks": [
     "Every PNG decoded at its expected native dimensions",

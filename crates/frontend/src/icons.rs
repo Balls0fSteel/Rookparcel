@@ -154,6 +154,8 @@ small_icons! {
     Completed => "completed",
     Active => "active",
     Inactive => "inactive",
+    /// The Suspicious entry (D93, the fake download check): the bold set's warning sign.
+    Suspicious => "suspicious",
     Labels => "labels",
     Feeds => "rss",
     // the detail tabs (General is also the Preferences page)

@@ -217,6 +217,14 @@
       "largeDrawing": false
     },
     {
+      "id": "suspicious",
+      "label": "Suspicious",
+      "group": "Navigation",
+      "color": "amber",
+      "revised": true,
+      "largeDrawing": false
+    },
+    {
       "id": "completed",
       "label": "Completed",
       "group": "Navigation",
@@ -1170,6 +1178,10 @@
     [
       "reannounce",
       "tracker-updating"
+    ],
+    [
+      "warning",
+      "suspicious"
     ]
   ],
   "runtime": [

@@ -83,7 +83,11 @@ module.exports = (H) => {
   // A lidded crate rather than a narrow zipper/thermometer.
   add('file-archive',s('M3 6h10v8H3ZM2 3h12v3H2Z')+r(6,8,4,2),'amber');
   add('help',o(8,8,6)+s('M6 6a2 2 0 1 1 3 1l-1 1v1')+r(7,11,2,2),'blue');
-  add('warning',`<path d="M8 1l7 13H1ZM7 5v4h2V5ZM7 11v2h2v-2Z" fill="currentColor" fill-rule="evenodd"/>`,'amber');
+  const warning=`<path d="M8 1l7 13H1ZM7 5v4h2V5ZM7 11v2h2v-2Z" fill="currentColor" fill-rule="evenodd"/>`;
+  add('warning',warning,'amber');
+  // The Suspicious category (D93, the fake download check): the warning sign itself, an
+  // intentional reuse pair, so a held or marked torrent's category reads as a caution.
+  add('suspicious',warning,'amber');
   add('close',s('M3 3l10 10M13 3 3 13'));
   add('menu',r(2,3,12,2)+r(2,7,12,2)+r(2,11,12,2));
   add('back',p('M7 2l-6 6 6 6v-4h8V6H7Z'));

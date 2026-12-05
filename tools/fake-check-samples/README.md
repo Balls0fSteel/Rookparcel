@@ -11,14 +11,14 @@ their data and nothing downloads. The same seed gives the same files each run.
 
 Add them with **Show a window that displays the files inside the torrent** off (Preferences >
 UI Settings > When Adding Torrents) to see the holds and marks in the list, or with it on to
-see the Add window's warning. A held torrent downloads nothing; a marked one starts and finds
-no peers, which creates its files empty in the save folder.
+see the Add window's warning. A held torrent downloads nothing; a marked one starts, finds
+nothing to download and writes no file.
 
 | Sample | Expected |
 | --- | --- |
-| 01 a film that is a program (`.mp4.exe`) | held |
+| 01 a film that is a program (`.mp4.exe`) | held (a disguised program; no video) |
 | 02 a hidden zero-width character before `.exe` | held |
-| 03 a film locked in an archive with a password file | held |
+| 03 a film locked in an archive with a password file | held (a locked archive; a link elsewhere) |
 | 04 a codec in a film | held, Skip flagged files offered |
 | 05 a program in an album | held, Skip offered |
 | 06 a script in a book | held, Skip offered |
