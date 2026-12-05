@@ -59,12 +59,8 @@ impl Core {
         // Program, which waits for it to let a torrent go
         let seed_only = self.scheduler.mode() == Mode::SeedOnly;
         let (prefs, save_path) = (&self.prefs, &self.save_path);
-        let outcomes = self.checks.on_alert(
-            &alert,
-            &self.handle,
-            || crate::exclude::patterns(&GuiOptions::load(prefs, save_path)),
-            seed_only,
-        );
+        let outcomes =
+            self.checks.on_alert(&alert, &self.handle, || GuiOptions::load(prefs, save_path), seed_only);
         if !outcomes.is_empty() {
             let added = match &alert {
                 Alert::TorrentAdded { name, .. } => Some(name.as_str()),

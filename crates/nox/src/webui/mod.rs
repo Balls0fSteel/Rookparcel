@@ -1896,12 +1896,7 @@ impl WebUi {
         }
         let seed_only = st.scheduler.mode() == Mode::SeedOnly;
         let gui = &st.prefs;
-        let outcomes = st.checks.on_alert(
-            a,
-            &self.shared.handle,
-            || rookparcel_frontend::exclude::patterns(&gui.gui()),
-            seed_only,
-        );
+        let outcomes = st.checks.on_alert(a, &self.shared.handle, || gui.gui(), seed_only);
         for o in outcomes {
             let (id, line) = match &o {
                 Outcome::Held(id, v) | Outcome::Warned(id, v) => {

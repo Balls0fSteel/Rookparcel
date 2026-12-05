@@ -3757,12 +3757,8 @@ unsafe fn on_alerts(hwnd: HWND) {
             // and the fake download check's (D93), which counts only the files D74 leaves in
             let seed_only = a.scheduler.mode() == Mode::SeedOnly;
             let (prefs, save_path) = (&a.prefs, &a.save_path);
-            let outcomes = a.checks.on_alert(
-                &alert,
-                &a.handle,
-                || exclude::patterns(&GuiOptions::load(prefs, save_path)),
-                seed_only,
-            );
+            let outcomes =
+                a.checks.on_alert(&alert, &a.handle, || GuiOptions::load(prefs, save_path), seed_only);
             if !outcomes.is_empty() {
                 let added = match &alert {
                     Alert::TorrentAdded { name, .. } => Some(name.as_str()),
@@ -6831,6 +6827,19 @@ fn on_web_changes() {
         // Why Suspicious? answered in the browser (D93): carried out here, the mark written
         // back (saved below with the rest)
         for (k, v) in &changes {
+            // a torrent the browser added, checked there and held or waiting in upload mode:
+            // followed here from now on as one of ours
+            if let (Some(key), Some(value)) =
+                (k.strip_prefix("torrent.").and_then(|r| r.strip_suffix(".fake")), v.as_deref())
+            {
+                let id = a.keys.get(key).copied();
+                if a.checks.adopt(key, value, id) {
+                    if let Some(id) = id {
+                        a.list.set_fake_mark(id, a.checks.level(id));
+                    }
+                    continue;
+                }
+            }
             let Some((key, choice)) = fake_hold::web_choice(k, v.as_deref()) else { continue };
             let seed_only = a.scheduler.mode() == Mode::SeedOnly;
             if let Some((id, changed)) = a.checks.choose_from_web(key, choice, &a.handle, seed_only) {
