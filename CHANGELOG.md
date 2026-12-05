@@ -4,6 +4,12 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-05_232113_1796509273: 1.2.146, the release: the files of a suspicious torrent (D93)
+
+- **Release text:** docs/releases/1.2.146.md, the Flatpak metainfo, the version lines of the
+  README and the wiki; docs/SECURITY-REVIEW.md "Release 1.2.146" (the review's findings,
+  fixed in the entry below).
+
 ## 2026-12-05_230629_1796508389: 1.2.146 review: a crafted torrent's names in the file list and the tooltips (D93)
 
 - **Security review** of the file list and the Files tab marks (an independent reviewer, then
