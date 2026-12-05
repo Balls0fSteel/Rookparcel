@@ -26,10 +26,16 @@ Open:
 - **A held torrent's empty files.** The engine's check creates the torrent's own 0-byte files
   (files whose length is 0 in the torrent) even in upload mode, as libtorrent does; no other file
   is created and no data is written (the swarm test checks).
-- **The Mac at run time:** clippy and tests on the real Mac over SSH; the review sheet and its
-  Download Anyway question, the sidebar row, the Add window's banner (it wraps at the width the
-  window opens with) and the General row not seen on screen. Why Suspicious? in the menu bar is
-  greyed, not hidden, when it does not apply (hiding needs `ui/target.rs` and a look).
+- **The Mac at run time:** seen on the Intel macOS 15.8 VM with the released 1.2.145 app and the
+  18 samples (2026-12-05): 7 held, 14 in Suspicious with its warning icon, the General tab's
+  Suspicious line, Why Suspicious? from the Torrent menu, the held review (Keep on Hold, Remove
+  Torrent, Download Anyway) and Download Anyway's question; Return did nothing in either, Escape
+  cancelled and the torrent stayed held; a marked one's review offers Not Fake, Remove, Close.
+  Open: NSAlert puts the first choice, Download Anyway, at the right end, where a Mac's default
+  button usually sits (none is default; putting Keep on Hold there would read safer); the Add
+  window's banner (it wraps at the width the window opens with) not seen on screen. Why
+  Suspicious? in the menu bar is greyed, not hidden, when it does not apply (hiding needs
+  `ui/target.rs` and a look).
 - **Review leftovers (2026-12-05):** the engine keeps no upload mode in resume data, so a
   restored magnet still waiting for its check runs without it until its first status (about a
   second; it has no metadata to write with unless that came in the gap); keeping the flag in
