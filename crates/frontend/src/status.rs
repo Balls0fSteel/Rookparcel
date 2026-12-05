@@ -101,7 +101,9 @@ impl ListenProblem {
 pub fn row_status_text(st: &TorrentStatus, x: crate::columns::RowExtra<'_>) -> String {
     use crate::fake_check::Level;
     match x.fake {
-        Some(Level::Hold) if st.error.is_empty() && !st.moving_storage => tr!(StatusHeldSuspicious).to_owned(),
+        Some(Level::Hold) if st.error.is_empty() && !st.moving_storage => {
+            tr!(StatusHeldSuspicious).to_owned()
+        }
         Some(Level::Warn) => tr!(StatusSuspicious, status = status_text(st, x.user_paused)),
         _ => status_text(st, x.user_paused),
     }

@@ -29,9 +29,9 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 };
 
 use windows_sys::Win32::UI::Controls::{
-    EM_LIMITTEXT, EM_SETSEL, TASKDIALOG_BUTTON, TASKDIALOGCONFIG, TDCBF_CANCEL_BUTTON,
-    TD_INFORMATION_ICON, TD_WARNING_ICON, TDF_ALLOW_DIALOG_CANCELLATION, TDF_POSITION_RELATIVE_TO_WINDOW,
-    TDF_RTL_LAYOUT, TDF_SIZE_TO_CONTENT, TaskDialogIndirect,
+    EM_LIMITTEXT, EM_SETSEL, TASKDIALOG_BUTTON, TASKDIALOGCONFIG, TD_INFORMATION_ICON, TD_WARNING_ICON,
+    TDCBF_CANCEL_BUTTON, TDF_ALLOW_DIALOG_CANCELLATION, TDF_POSITION_RELATIVE_TO_WINDOW, TDF_RTL_LAYOUT,
+    TDF_SIZE_TO_CONTENT, TaskDialogIndirect,
 };
 
 use crate::util::{from_wide, from_wide_ptr, loword, rtl, wide, window_text};
@@ -206,7 +206,14 @@ pub fn choose(owner: HWND, text: &str, buttons: &[&str]) -> Option<usize> {
 /// A warning with a heading, buttons of its own (the first the default) and a footnote; the
 /// last button is the one that leaves things as they are: Escape and the close box choose it
 /// too (the fake download check's review, D93). The index of the button chosen.
-pub fn warn_choose(owner: HWND, title: &str, heading: &str, text: &str, footer: &str, buttons: &[&str]) -> usize {
+pub fn warn_choose(
+    owner: HWND,
+    title: &str,
+    heading: &str,
+    text: &str,
+    footer: &str,
+    buttons: &[&str],
+) -> usize {
     let last = buttons.len().saturating_sub(1);
     if cfg!(test) {
         told(&format!("{heading}\n{text}"));

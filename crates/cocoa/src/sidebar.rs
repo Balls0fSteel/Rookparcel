@@ -386,6 +386,8 @@ fn select_filter() {
         Filter::Tag(t) if t.is_empty() => Some(NO_TAG),
         Filter::Label(l) => Some(STATE.with(|s| s.borrow_mut().label_id(&l))),
         Filter::Tag(t) => Some(STATE.with(|s| s.borrow_mut().tag_id(&t))),
+        // the fake download check's category (D93) has no row here yet
+        Filter::Suspicious => None,
     };
     let Some(u) = ui() else { return };
     if let Some(id) = id.filter(|id| !u.sidebar.selected().contains(id)) {

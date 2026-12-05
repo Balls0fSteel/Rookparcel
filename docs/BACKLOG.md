@@ -11,6 +11,25 @@ belong in [PORTING.md](PORTING.md); document deliberate setting-default changes.
 Closed entries up to 2026-12-04 were moved to
 [archive/BACKLOG-closed-2026-12-04_213959_1796416799.md](archive/BACKLOG-closed-2026-12-04_213959_1796416799.md).
 
+## Fake download check (D93; trial build 2026-12-05_181736_1796491056)
+
+Built on the `fake-download-check` branch for the owner's trial (Windows). Open:
+
+- **The owner's trial:** false alarms on real torrents (sizes, years, courses, games), the wording
+  of the reasons and the review window, whether "Held: suspicious" is clear enough.
+- **Translations:** the 35 D93 strings are English in the 33 other tables.
+- **GTK, macOS, Web UI:** none shows the marks yet (no Suspicious category, review or Add window
+  warning); their adds without a dialog are not held either (nox's API adds and the GTK and Mac
+  watched folders). The shared pieces are ready: `fake_hold::Checks`, `TorrentList::set_fake_mark`,
+  `row_status_text`, `fake_hold::add_warning`.
+- **Remote mode:** a window connected to a server does not check; the server would need its own
+  `Checks` and the protocol a mark field.
+- **Hosted Web UI:** its Start goes past a hold (only the Win32 Start and Start All keep it).
+- **An engine test** that a held magnet creates no file in its save folder (upload mode makes
+  none since 1.2.141; the tracker's tests use the mock session).
+- **A warning icon** for the Suspicious category (Skip's symbol stands in).
+- **Run Program's "added" program** runs for a torrent the check is holding.
+
 ## Release review 1.2.140 (2026-12-05)
 
 - Left from SECURITY-REVIEW.md "Release 1.2.140" (D92): a failed reservation's rollback
