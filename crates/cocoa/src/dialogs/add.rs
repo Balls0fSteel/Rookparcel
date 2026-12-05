@@ -15,6 +15,10 @@
 //! Return in it moves to the tree (rather than OK), and Edit > Find (⌘F) back to the field.
 //! Typing a name's first letters in the tree selects the next row starting with them
 //! (AppKit's type-select, through `Hooks::type_select`).
+//!
+//! When the fake download check (D93) finds the torrent suspicious, a warning over the contents
+//! says why; the files a hold names start unchecked when the rest is worth having, and OK reads
+//! "Download anyway" while one of them is to be downloaded.
 
 use std::cell::{Cell, RefCell};
 use std::path::Path;
@@ -32,7 +36,7 @@ use objc2_foundation::{NSFileManager, NSFileSystemFreeSize, NSNumber, NSSize};
 use rookparcel_frontend::add::{self as fadd, AddChoice, Check, FileTree};
 use rookparcel_frontend::app::{AddRequest, AddStep};
 use rookparcel_frontend::detail::{PRIORITIES, priority_text};
-use rookparcel_frontend::{fmt, lang, tr};
+use rookparcel_frontend::{fake_hold, fmt, lang, tr};
 
 use super::{NOTHING, Observer, cmd};
 use crate::app::{apply, peek, with_core};
@@ -173,6 +177,10 @@ struct Dialog {
     label: Retained<NSComboBox>,
     again: Retained<NSButton>,
     size: Retained<NSTextField>,
+    /// What the fake download check found (D93); OK says "Download anyway" while a file it
+    /// flags is to be downloaded.
+    warning: Option<fake_hold::AddWarning>,
+    ok: Retained<NSButton>,
     in_session: bool,
     observer: RefCell<Option<Observer>>,
     /// A click's check box toggle, so the double click that follows does not undo it.
@@ -290,8 +298,20 @@ fn show(req: AddRequest, mtm: MainThreadMarker) {
         ],
         mtm,
     );
-    // the files Preferences' "Do not download files named" matches start unchecked (D74)
-    let tree = Rc::new(RefCell::new(FileTree::for_add(&ti, &setup)));
+    // the files Preferences' "Do not download files named" matches start unchecked (D74), and
+    // those the fake download check flags when the rest is worth having (D93)
+    let warning = if setup.fake_check { fake_hold::add_warning(&ti, &setup.exclude) } else { None };
+    let mut files = FileTree::for_add(&ti, &setup);
+    if let Some(w) = warning.as_ref().filter(|w| !w.unchecked.is_empty()) {
+        let mut mask = vec![false; files.num_files()];
+        for &i in &w.unchecked {
+            if let Some(m) = mask.get_mut(i) {
+                *m = true;
+            }
+        }
+        files.uncheck(&mask);
+    }
+    let tree = Rc::new(RefCell::new(files));
     let (scroll, outline, source) = files_outline(&tree, id, mtm);
     layout::activate(&[scroll.heightAnchor().constraintGreaterThanOrEqualToConstant(160.0)]);
     // the filter field and its count, between the torrent's facts and the tree
@@ -311,7 +331,17 @@ fn show(req: AddRequest, mtm: MainThreadMarker) {
         ],
         mtm,
     );
-    let contents = super::column(&[&info, &filter_bar, &scroll, &select], mtm);
+    let (w, h) = setup.window.map_or(SIZE, |(w, h)| (f64::from(w), f64::from(h)));
+    // the warning wraps within the contents' width the window opens with (the left column, a
+    // wider one's room, the gaps and the symbol taken off: too narrow only leaves room at the end)
+    let banner = warning.as_ref().map(|found| warning_banner(found, (w - 420.0).max(240.0), mtm));
+    let mut parts: Vec<&NSView> = Vec::new();
+    if let Some(b) = &banner {
+        parts.push(b);
+    }
+    let rest: [&NSView; 4] = [&info, &filter_bar, &scroll, &select];
+    parts.extend(rest);
+    let contents = super::column(&parts, mtm);
     // the buttons keep their size at the leading edge
     select.setAlignment(NSLayoutAttribute::CenterY);
     let right = super::section(tr!(AddContents), &contents, mtm);
@@ -334,7 +364,6 @@ fn show(req: AddRequest, mtm: MainThreadMarker) {
         objc2_app_kit::NSLayoutConstraintOrientation::Vertical,
     );
 
-    let (w, h) = setup.window.map_or(SIZE, |(w, h)| (f64::from(w), f64::from(h)));
     let window = super::window(&ui::text(tr!(AddTitle)), &root, Some(NSSize::new(w, h)), true, mtm);
     window.setInitialFirstResponder(Some(&ok));
 
@@ -357,6 +386,8 @@ fn show(req: AddRequest, mtm: MainThreadMarker) {
         label,
         again,
         size,
+        warning,
+        ok: ok.clone(),
         in_session: setup.in_session,
         observer: RefCell::new(None),
         toggled_by_click: Cell::new(false),
@@ -700,7 +731,54 @@ impl Dialog {
             text.push_str(&tr!(AddDiskSpace, free = fmt::size(free)));
         }
         self.size.setStringValue(&ns(&text));
+        // OK downloads a file the fake download check flagged: it says so (D93)
+        if let Some(w) = &self.warning {
+            let anyway = w.downloads_flagged(&self.tree.borrow().file_priorities());
+            let title = ui::text(if anyway { tr!(FcDownloadAnyway) } else { tr!(BtnOk) });
+            if self.ok.title().to_string() != title {
+                self.ok.setTitle(&ns(&title));
+            }
+        }
     }
+}
+
+/// The fake download check's warning over the contents (D93, GTK `warning_banner`): a warning
+/// symbol, the line that says the torrent looks suspicious (bold) and the reasons in short, both
+/// wrapping at `width`.
+fn warning_banner(w: &fake_hold::AddWarning, width: f64, mtm: MainThreadMarker) -> Retained<NSView> {
+    let intro = ui::wrapping_label(&ui::text(w.intro()), mtm);
+    intro.setFont(Some(&NSFont::boldSystemFontOfSize(NSFont::systemFontSize())));
+    let reasons = ui::wrapping_label(&w.verdict.summary(), mtm);
+    reasons.setSelectable(true);
+    for l in [&intro, &reasons] {
+        l.setPreferredMaxLayoutWidth(width);
+        // a long line wraps rather than widening the window
+        l.setContentCompressionResistancePriority_forOrientation(
+            250.0,
+            NSLayoutConstraintOrientation::Horizontal,
+        );
+    }
+    let texts = super::column(&[&intro, &reasons], mtm);
+    texts.setSpacing(2.0);
+    layout::stretch(&texts);
+    let mut views: Vec<&NSView> = Vec::new();
+    let symbol = NSImage::imageWithSystemSymbolName_accessibilityDescription(
+        &ns("exclamationmark.triangle.fill"),
+        Some(&ns(&ui::text(tr!(FcTitle)))),
+    );
+    let icon = symbol.map(|i| {
+        let v = ui::image_view(&i, mtm);
+        v.setContentTintColor(Some(&NSColor::systemYellowColor()));
+        v
+    });
+    if let Some(v) = &icon {
+        views.push(v);
+    }
+    views.push(&texts);
+    let row = layout::hstack(&views, mtm);
+    row.setAlignment(NSLayoutAttribute::Top);
+    row.setSpacing(8.0);
+    Retained::into_super(row)
 }
 
 /// Free bytes on the volume of `dir` (or of its nearest existing parent).

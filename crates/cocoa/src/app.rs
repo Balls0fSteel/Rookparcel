@@ -494,6 +494,10 @@ pub fn apply(ev: Option<Events>) {
     if ev.magnet_ready || !ev.adds.is_empty() {
         crate::dialogs::add::from_events(ev.magnet_ready, ev.adds);
     }
+    // D93: Start on a torrent the fake download check holds opens Why Suspicious? instead
+    if let Some(id) = ev.review {
+        crate::torrent_menu::review(id);
+    }
     crate::mac::power::on_events(ev.auto_shutdown, ev.power, ev.power_after_exit);
     crate::mac::update::on_events(ev.update, ev.update_notice);
     if ev.quit {
@@ -627,7 +631,7 @@ pub fn run(cmd: Command) {
         StartAll | StopAll | OpenFolder | ForceStart | Start | Pause | Stop | QueueUp | QueueDown
         | QueueTop | QueueBottom | Remove | RemoveAndDelete | Recheck | UpdateTracker | SetLocation
         | InitialSeeding | Sequential | FirstLast | CopyMagnet | ExportTorrent | DownLimit(_)
-        | UpLimit(_) | NewLabel | RemoveLabel | Label(_) | Tag(_) | NewTag | ClearTags => {
+        | UpLimit(_) | NewLabel | RemoveLabel | Label(_) | Tag(_) | NewTag | ClearTags | WhySuspicious => {
             crate::torrent_menu::run(cmd)
         }
         // D76: the sidebar's Tags rows' context menu

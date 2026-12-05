@@ -177,7 +177,7 @@ pub fn tree() -> Vec<Item> {
         sub(tr!(MenuFile), file, Role::Plain),
         sub(tr!(MacMenuEdit), edit, Role::Plain),
         sub(tr!(MacMenuView), view, Role::Plain),
-        sub(tr!(MacMenuTorrent), torrent(&[], &[], true), Role::Plain),
+        sub(tr!(MacMenuTorrent), torrent(&[], &[], true, true), Role::Plain),
         sub(tr!(MenuOptions), options, Role::Plain),
         sub(tr!(MacMenuWindow), window, Role::Window),
         sub(tr!(MenuHelp), help, Role::Help),
@@ -213,14 +213,20 @@ pub fn locked_tree() -> Vec<Item> {
 }
 
 /// The Torrent menu, and the list's context menu (`shortcuts` off: a context menu shows none).
-/// `labels` are the label submenu's names, `tags` the tags submenu's.
-pub fn torrent(labels: &[String], tags: &[String], shortcuts: bool) -> Vec<Item> {
+/// `labels` are the label submenu's names, `tags` the tags submenu's. `why`: Why Suspicious?
+/// (D93) at the top, in its own group (the menu bar's always, greyed but for one held or marked
+/// torrent; the context menu's only for one).
+pub fn torrent(labels: &[String], tags: &[String], shortcuts: bool, why: bool) -> Vec<Item> {
     use Command::*;
     let k = |key: Option<Key>| if shortcuts { key } else { None };
     let limits = |make: fn(u16) -> Command| -> Vec<Item> {
         LIMITS.iter().enumerate().map(|(i, &kib)| c(make(i as u16), &limit_text(kib), None)).collect()
     };
-    vec![
+    let mut items = Vec::new();
+    if why {
+        items.extend([c(WhySuspicious, tr!(MenuWhySuspicious), None), Item::Sep]);
+    }
+    items.extend([
         c(OpenFolder, tr!(MenuOpenFolder), None),
         Item::Sep,
         c(ForceStart, tr!(MenuForceStart), None),
@@ -264,7 +270,8 @@ pub fn torrent(labels: &[String], tags: &[String], shortcuts: bool) -> Vec<Item>
         sub(tr!(MenuTags), tag_items(tags), Role::Tags),
         Item::Sep,
         c(Properties, tr!(MenuProperties), k(cmd("i"))),
-    ]
+    ]);
+    items
 }
 
 thread_local! {
@@ -667,7 +674,7 @@ mod tests {
         }
         // the context menu shows no shortcuts
         let mut ctx = Vec::new();
-        commands(&torrent(&["a".into()], &["t".into()], false), &mut ctx);
+        commands(&torrent(&["a".into()], &["t".into()], false, true), &mut ctx);
         assert!(ctx.iter().all(|(_, k)| k.is_none()));
         assert!(ctx.contains(&(Command::Label(0), None)));
         assert!(ctx.contains(&(Command::Tag(0), None)));
@@ -851,8 +858,8 @@ mod tests {
 
     #[test]
     fn wave_1_items_sit_in_the_torrent_menu() {
-        for shortcuts in [true, false] {
-            let t = torrent(&[], &[], shortcuts);
+        for (shortcuts, why) in [(true, true), (false, false), (false, true)] {
+            let t = torrent(&[], &[], shortcuts, why);
             // Copy Magnet Link and Export .torrent: a group of their own just before Advanced
             let at = t
                 .iter()
@@ -877,11 +884,28 @@ mod tests {
         }
     }
 
+    /// D93: Why Suspicious? heads the Torrent menu in a group of its own (the menu bar's always,
+    /// the context menu's only when asked), once in the menu bar.
+    #[test]
+    fn why_suspicious_heads_the_torrent_menu() {
+        let t = torrent(&[], &[], false, true);
+        assert!(matches!(&t[0], Item::Cmd { cmd: Command::WhySuspicious, key: None, .. }));
+        assert!(matches!(&t[1], Item::Sep));
+        assert!(matches!(&t[2], Item::Cmd { cmd: Command::OpenFolder, .. }));
+        let Item::Cmd { title, .. } = &t[0] else { unreachable!() };
+        assert_eq!(title, &text(tr!(MenuWhySuspicious)));
+        let without = torrent(&[], &[], false, false);
+        assert!(matches!(&without[0], Item::Cmd { cmd: Command::OpenFolder, .. }));
+        assert!(!cmds(&without).contains(&Command::WhySuspicious));
+        let all = cmds(&tree());
+        assert_eq!(all.iter().filter(|x| **x == Command::WhySuspicious).count(), 1);
+    }
+
     /// D76: Tags ▸ right after Label ▸, in the menu bar and the context menu, and its items.
     #[test]
     fn the_tags_submenu_follows_label() {
         for shortcuts in [true, false] {
-            let t = torrent(&["l".into()], &["Movies".into(), "R&B".into()], shortcuts);
+            let t = torrent(&["l".into()], &["Movies".into(), "R&B".into()], shortcuts, shortcuts);
             let at = t.iter().position(|i| matches!(i, Item::Sub { role: Role::Labels, .. })).expect("Label");
             let Item::Sub { title, items, role } = &t[at + 1] else { panic!("Tags follows Label") };
             assert_eq!((title.as_str(), *role), (text(tr!(MenuTags)).as_str(), Role::Tags));
@@ -912,7 +936,7 @@ mod tests {
     /// tag learned while it is open (sorting before the one picked) shifts nothing.
     #[test]
     fn the_items_name_what_the_menu_was_built_from() {
-        let built = torrent(&["films".into(), "tv".into()], &["Movies".into(), "TV".into()], false);
+        let built = torrent(&["films".into(), "tv".into()], &["Movies".into(), "TV".into()], false, false);
         let tags = built.iter().find_map(|i| match i {
             Item::Sub { role: Role::Tags, items, .. } => Some(items),
             _ => None,

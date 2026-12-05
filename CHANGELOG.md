@@ -4,6 +4,33 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-05_194823_1796496503: 1.2.143 (branch `fake-download-check`), the fake download check everywhere (D93)
+
+- **Every interface now has it** (it was Windows only in 1.2.142): GTK and the Mac hold and mark,
+  with the Suspicious category, Why Suspicious?, the Add window's warning and the General tab's
+  line. Standalone nox keeps its own tracker (`webui.json`) and holds its adds without a dialog
+  (API, RSS, watched folder, search); its Web UI shows the marks, the Suspicious category, Why
+  Suspicious? (`GET`/`POST suspicious`), the Add dialog's warning and "Download anyway" on OK.
+  A Web UI hosted by the Windows app shows the host's marks from the settings mirror and sends
+  choices back as `torrent.<hash>.fake = choose:...`, which the host carries out.
+- **Holds stay holds:** a Start from the Web UI, the shim or a remote window is undone on its
+  resume alert; Run Program's "added" program waits while the check holds a torrent. A window
+  connected to a server does not check (the server does); it shows no marks yet (BACKLOG).
+- **Translations:** the 34 strings in the 34 other tables (machine-made; five "Held:
+  suspicious" that collided with Paused or Queued fixed by hand). Native review open.
+- **Mac specifics:** Why Suspicious? in the menu bar is greyed rather than hidden when it does
+  not apply; the review is an NSAlert sheet (no title; Return picks nothing, Escape keeps it on
+  hold).
+- **Found:** the engine's check creates the files empty even in upload mode (libtorrent does
+  the same); a held torrent writes no data, but removing it leaves empty files (BACKLOG).
+- Tests: `a_held_magnet_writes_no_data_until_it_is_let_go` (engine swarm),
+  `the_fake_download_check_holds_adds_without_the_dialog` (nox), the hosted relay
+  (`the_hosts_fake_check_marks_show_and_choices_go_back_to_it`), the host's
+  `choose_from_web`, the Mac's menu and command tests; frontend 532, Win32 216, nox, Mac 35
+  (on the Mac over SSH), workspace and GTK cross clippy `-D warnings`, the Mac's clippy. The Web
+  UI checked live against a mock nox (hold, Why Suspicious?, Start reopening it, General line,
+  Add dialog banner). Not run on a desktop: GTK and the Mac GUI.
+
 ## 2026-12-05_181736_1796491056: 1.2.142 (branch `fake-download-check`), the fake download check (D93)
 
 - **What:** the owner asked for OrbTorrent's "Fake Download Check" idea without its extension
