@@ -126,6 +126,9 @@ pub struct GuiOptions {
     /// empty by default.
     pub exclude_names: bool,
     pub exclude_list: String,
+    /// Preferences > UI Settings > When Adding Torrents: the fake download check
+    /// (`files.fake_check`; D93, [`crate::fake_check`]). On by default.
+    pub fake_check: bool,
 }
 
 impl GuiOptions {
@@ -183,6 +186,7 @@ impl GuiOptions {
             run_finished: prefs.get("run.finished").unwrap_or_default().trim().to_owned(),
             exclude_names: prefs.get_bool("files.exclude", false),
             exclude_list: crate::exclude::to_stored(prefs.get("files.exclude_names").unwrap_or_default()),
+            fake_check: prefs.get_bool("files.fake_check", true),
         }
     }
 
@@ -245,6 +249,7 @@ impl GuiOptions {
         prefs.set_bool("ipfilter.from_url", self.ip_filter_from_url);
         prefs.set_bool("peers.resolve_country", self.resolve_country);
         prefs.set_bool("files.exclude", self.exclude_names);
+        prefs.set_bool("files.fake_check", self.fake_check);
         for (key, value) in [
             ("trackers.list", crate::tracker_list::to_stored(&self.trackers_list)),
             ("trackers.url", self.trackers_url.trim().to_owned()),
@@ -449,6 +454,7 @@ mod tests {
             resolve_country: true,
             exclude_names: true,
             exclude_list: "*.lnk; Thumbs.db; *sample*".into(),
+            fake_check: false,
         };
         assert_eq!(changed.gui.run_commands(), (r#""C:\Program Files\Tools\added.exe" "%N" %I"#, ""));
         changed.store(&mut prefs);

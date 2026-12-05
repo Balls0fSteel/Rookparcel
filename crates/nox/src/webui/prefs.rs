@@ -358,6 +358,14 @@ pub(crate) static FIELDS: &[Field] = &[
         |w| Value::Str(w.prefs.exclude_list.clone()),
         |w, v| w.prefs.exclude_list = exclude::to_stored(&string(v))
     ),
+    // D93: the fake download check
+    field!(
+        pref_pages::FAKE_CHECK,
+        Some(S::PrefFakeCheck),
+        Kind::Bool,
+        |w| Value::Bool(w.prefs.fake_check),
+        |w, v| w.prefs.fake_check = boolean(&v)
+    ),
     // Connection
     field!(
         "listen_port",

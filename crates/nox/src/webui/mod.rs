@@ -275,6 +275,9 @@ pub(crate) struct Prefs {
     /// (`commands::add`). Hosted, the host's, which a browser changes as its other options.
     pub exclude_names: bool,
     pub exclude_list: String,
+    /// UI Settings > When Adding Torrents: the fake download check (D93,
+    /// `GuiOptions::fake_check`). Hosted, the host's.
+    pub fake_check: bool,
     /// A new listen port at every start.
     pub random_port: bool,
     /// Per-torrent defaults: peer exchange, connected peers and upload slots per new torrent
@@ -360,6 +363,7 @@ impl Prefs {
             show_add_dialog: true,
             exclude_names: false,
             exclude_list: String::new(),
+            fake_check: true,
             random_port: false,
             pex: true,
             max_peers_per_torrent: 0,
@@ -443,6 +447,7 @@ impl Prefs {
             run_finished: self.run_finished.clone(),
             exclude_names: self.exclude_names,
             exclude_list: self.exclude_list.clone(),
+            fake_check: self.fake_check,
             ip_filter_from_url: self.ip_filter_from_url,
             ip_filter_url: self.ip_filter_url.clone(),
             resolve_country: self.resolve_country,
@@ -515,6 +520,7 @@ impl Prefs {
         self.resolve_country = g.resolve_country;
         self.exclude_names = g.exclude_names;
         self.exclude_list = g.exclude_list.clone();
+        self.fake_check = g.fake_check;
         self.schedule = g.schedule.clone();
         self.check_updates = g.check_updates;
         self.update_beta = g.update_beta;
