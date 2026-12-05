@@ -1242,7 +1242,7 @@ mod tests {
             }
             let ti = TorrentInfo::from_bytes(&torrent("Pack", files, comment)).expect("test torrent");
             let mut st = Box::new(State::new(&ti, setup));
-            let template = template(None, false);
+            let template = template(None, st.warning.is_some());
             let dlg = unsafe {
                 CreateDialogIndirectParamW(
                     GetModuleHandleW(null()),
@@ -1718,6 +1718,30 @@ mod tests {
         assert!(!c.skip_hash_check);
         assert_eq!(c.save_path, save);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// D93: a film with a program beside it: the warning over the contents, the program
+    /// unticked, OK saying "Download anyway" once it is ticked again; without the check, none.
+    #[test]
+    fn the_fake_download_check_warns_and_unticks() {
+        let files = [("Film.2022.1080p.BluRay.mkv", 4_000_000_000), ("Codec Installer.exe", 3_000_000)];
+        let f = Fixture::new(&files, Setup { fake_check: true, ..setup() });
+        unsafe {
+            assert!(!item(f.dlg, ID_WARN).is_null() && !item(f.dlg, ID_WARN_REASONS).is_null());
+        }
+        assert_eq!(f.text(ID_WARN), tr!(AddSuspicious));
+        assert!(f.text(ID_WARN_REASONS).contains("Codec Installer.exe"), "{}", f.text(ID_WARN_REASONS));
+        let prios = |f: &Fixture| f.st.tree.file_priorities().iter().map(|p| p.0).collect::<Vec<_>>();
+        assert_eq!(prios(&f), [4, 0], "the program starts unticked");
+        assert_eq!(f.text(IDOK as u16), tr!(BtnOk));
+        f.click(ID_ALL);
+        assert_eq!(f.text(IDOK as u16), tr!(FcDownloadAnyway));
+        f.click(ID_NONE);
+        assert_eq!(f.text(IDOK as u16), tr!(BtnOk));
+        // the check off: no warning, every file ticked
+        let g = Fixture::new(&files, setup());
+        unsafe { assert!(item(g.dlg, ID_WARN).is_null()) };
+        assert_eq!(prios(&g), [4, 4]);
     }
 
     /// D74: the files Preferences leave out start unchecked (their folder half), the size counts

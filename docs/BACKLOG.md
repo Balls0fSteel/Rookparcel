@@ -22,8 +22,12 @@ Built on the `fake-download-check` branch for the owner's trial (Windows). Open:
   warning); their adds without a dialog are not held either (nox's API adds and the GTK and Mac
   watched folders). The shared pieces are ready: `fake_hold::Checks`, `TorrentList::set_fake_mark`,
   `row_status_text`, `fake_hold::add_warning`.
-- **Remote mode:** a window connected to a server does not check; the server would need its own
-  `Checks` and the protocol a mark field.
+- **Remote mode:** a window connected to a server does not check (gated in the Win32 adds); the
+  server would need its own `Checks` and the protocol a mark field.
+- **Merge gate: the Preferences box is live where nothing reads it.** The shared `pref_pages`
+  checkbox and the Web UI page show "Check new torrents for signs of a fake download", on, in
+  GTK, the Mac and standalone nox, which do not check. Hide it there (`Features`) or build those
+  sides before merging.
 - **Hosted Web UI:** its Start goes past a hold (only the Win32 Start and Start All keep it).
 - **An engine test** that a held magnet creates no file in its save folder (upload mode makes
   none since 1.2.141; the tracker's tests use the mock session).

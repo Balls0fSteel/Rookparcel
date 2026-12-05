@@ -3623,8 +3623,10 @@ fn add_without_dialog(a: &mut App, mut p: AddTorrentParams) {
     let gui = GuiOptions::load(&a.prefs, &a.save_path);
     a.excluded.add(&mut p, &gui, |h| a.list.has(h));
     // then the fake download check (D93): a fake `.torrent` is added held, a magnet waits in
-    // upload mode for its file list
-    a.checks.on_add(&mut p, &gui, |h| a.list.has(h));
+    // upload mode for its file list; not in a window connected to a server (BACKLOG)
+    if !crate::remote_ui::is_remote() {
+        a.checks.on_add(&mut p, &gui, |h| a.list.has(h));
+    }
     if a.excluded.save(&mut a.prefs) | a.checks.save(&mut a.prefs) {
         save_prefs_now(a);
     }
@@ -6384,7 +6386,7 @@ unsafe fn magnet_dialogs(hwnd: HWND) {
                     let seed_only = a.scheduler.mode() == Mode::SeedOnly;
                     c.apply_to_torrent(&a.handle.torrent(id), &ti, &w.save_path, seed_only);
                     // what the fake download check finds in the files chosen only marks it (D93)
-                    if fake_check {
+                    if fake_check && !crate::remote_ui::is_remote() {
                         let v = fake_hold::verdict_of(&ti, &c.file_priorities);
                         let marked = !v.is_clean();
                         a.checks.record(&key, Some(id), v, c.file_priorities.clone());
@@ -6441,7 +6443,7 @@ fn add_torrent_file(hwnd: HWND, bytes: Vec<u8>) {
         add::remember_dir(&mut a.prefs, &choice.save_path);
         // what the fake download check finds in the files chosen only marks it (D93), once the
         // engine has it
-        if setup_check {
+        if setup_check && !crate::remote_ui::is_remote() {
             let v = fake_hold::verdict_of(&ti, &choice.file_priorities);
             a.checks.record(&key, None, v, choice.file_priorities.clone());
             a.checks.save(&mut a.prefs);
