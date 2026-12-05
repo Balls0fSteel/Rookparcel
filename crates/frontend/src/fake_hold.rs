@@ -641,23 +641,26 @@ impl Checks {
     /// Why Suspicious? for `id` (`name`: the torrent's name as the list shows it), or `None`
     /// when it is neither held nor marked.
     pub fn review(&self, id: TorrentId, name: &str) -> Option<Review> {
-        let held = self.level(id)? == Level::Hold;
-        let name = fake_check::shown_name(name);
-        let reasons =
-            self.verdict(id).map(|v| v.sorted().iter().map(|f| f.text()).collect()).unwrap_or_default();
-        let mut choices = Vec::new();
-        if held {
-            if self.skip(id).is_some() {
-                choices.push((Choice::Skip, tr!(FcSkipFlagged)));
-            }
-            choices.push((Choice::Anyway, tr!(FcDownloadAnyway)));
-        } else {
-            choices.push((Choice::Clear, tr!(FcClearWarning)));
-        }
-        choices.push((Choice::Remove, tr!(FcRemove)));
-        choices.push((Choice::Close, if held { tr!(FcKeepHeld) } else { tr!(BtnClose) }));
-        let heading = if held { tr!(FcHeldIntro, name = &name) } else { tr!(FcWarnIntro, name = &name) };
-        Some(Review { held, name, heading, reasons, choices })
+        let level = self.level(id)?;
+        let empty = Verdict::default();
+        Some(review_of(level, name, self.verdict(id).unwrap_or(&empty), self.skip(id).is_some()))
+    }
+
+    /// A hosted Web UI's Why Suspicious? answer, which it wrote into the host's preferences
+    /// ([`web_choice`]): carried out as [`Checks::choose`] on the held or marked torrent with
+    /// this key (`InfoHashes::key_hex`). Returns it, and whether its mark changed. The key is
+    /// written back as it should be (or removed) at the next [`Checks::save`], whatever came of it.
+    pub fn choose_from_web(
+        &mut self,
+        key: &str,
+        choice: Choice,
+        handle: &SessionHandle,
+        keep_upload_mode: bool,
+    ) -> Option<(TorrentId, bool)> {
+        self.dirty = true;
+        self.saved.insert(key.to_owned());
+        let id = self.ids.iter().find(|(_, e)| e.key == key).map(|(id, _)| *id)?;
+        Some((id, self.choose(id, choice, handle, keep_upload_mode)))
     }
 
     /// Carries out a Why Suspicious? choice on `id`, but Remove (the owner removes the torrent,
@@ -680,6 +683,89 @@ impl Checks {
             Choice::Clear => self.dismiss(id),
             Choice::Remove | Choice::Close => false,
         }
+    }
+}
+
+/// Why Suspicious? for a torrent with this mark and these reasons (`skip`: Skip Flagged Files
+/// is offered, [`skip_priorities`]).
+pub fn review_of(level: Level, name: &str, verdict: &Verdict, skip: bool) -> Review {
+    let held = level == Level::Hold;
+    let name = fake_check::shown_name(name);
+    let reasons = verdict.sorted().iter().map(|f| f.text()).collect();
+    let mut choices = Vec::new();
+    if held {
+        if skip {
+            choices.push((Choice::Skip, tr!(FcSkipFlagged)));
+        }
+        choices.push((Choice::Anyway, tr!(FcDownloadAnyway)));
+    } else {
+        choices.push((Choice::Clear, tr!(FcClearWarning)));
+    }
+    choices.push((Choice::Remove, tr!(FcRemove)));
+    choices.push((Choice::Close, if held { tr!(FcKeepHeld) } else { tr!(BtnClose) }));
+    let heading = if held { tr!(FcHeldIntro, name = &name) } else { tr!(FcWarnIntro, name = &name) };
+    Review { held, name, heading, reasons, choices }
+}
+
+/// The reasons of a torrent in the session from its file list, and whether Skip Flagged Files
+/// would be offered (a hosted Web UI's Why Suspicious?, whose host keeps only the mark's codes).
+pub fn verdict_of_files(name: &str, files: &[FileEntry], private: bool) -> (Verdict, bool) {
+    let base: Vec<DownloadPriority> = files.iter().map(|f| f.priority).collect();
+    let (v, skip) = verdict_of_entries(name, files, private, &[], &base);
+    (v, skip.is_some())
+}
+
+/// The mark kept in the preferences (`torrent.<key>.fake`), as a hosted Web UI reads the
+/// host's: `hold:…`, `warn:…`; `None` for none, a magnet still waiting, or a choice on its way.
+pub fn stored_level(value: Option<&str>) -> Option<Level> {
+    match value?.split_once(':')?.0 {
+        "hold" => Some(Level::Hold),
+        "warn" => Some(Level::Warn),
+        _ => None,
+    }
+}
+
+/// The value a hosted Web UI writes into the host's `torrent.<key>.fake` for a Why Suspicious?
+/// choice (Skip, Anyway, Clear); the host reads it back with [`web_choice`].
+pub fn web_choice_value(choice: Choice) -> Option<&'static str> {
+    match choice {
+        Choice::Skip => Some("choose:skip"),
+        Choice::Anyway => Some("choose:anyway"),
+        Choice::Clear => Some("choose:clear"),
+        Choice::Remove | Choice::Close => None,
+    }
+}
+
+/// A preferences change that is a hosted Web UI's Why Suspicious? choice: the torrent's key
+/// (`InfoHashes::key_hex`) and the choice. The host carries it out with
+/// [`Checks::choose_from_web`].
+pub fn web_choice<'a>(key: &'a str, value: Option<&str>) -> Option<(&'a str, Choice)> {
+    let hex = key.strip_prefix("torrent.")?.strip_suffix(SUFFIX)?;
+    let choice = match value?.strip_prefix("choose:")? {
+        "skip" => Choice::Skip,
+        "anyway" => Choice::Anyway,
+        "clear" => Choice::Clear,
+        _ => return None,
+    };
+    Some((hex, choice))
+}
+
+impl Choice {
+    /// The choice's name in the Web UI's requests.
+    pub fn id(self) -> &'static str {
+        match self {
+            Choice::Skip => "skip",
+            Choice::Anyway => "anyway",
+            Choice::Clear => "clear",
+            Choice::Remove => "remove",
+            Choice::Close => "close",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Choice> {
+        [Choice::Skip, Choice::Anyway, Choice::Clear, Choice::Remove, Choice::Close]
+            .into_iter()
+            .find(|c| c.id() == id)
     }
 }
 
@@ -1017,6 +1103,58 @@ mod tests {
         assert!(checks.choose(id, Choice::Anyway, &handle, false));
         checks.on_alert(&Alert::TorrentResumed { id }, &handle, || None, false);
         assert!(paused(false), "let go");
+    }
+
+    /// A hosted Web UI's Why Suspicious? choice comes in the host's preferences: carried out,
+    /// and the key written back as the mark stands (or removed) at the next save.
+    #[test]
+    fn a_hosted_web_uis_choice_is_carried_out_and_the_key_written_back() {
+        let session = Session::start_mock(Default::default(), Default::default());
+        let handle = session.handle();
+        let mut prefs = Prefs::default();
+        let bytes = torrent("Film 2024 1080p WEB-DL", &[(&["Film.mp4.exe"], 2_000_000)]);
+        let mut checks = Checks::new();
+        let mut p = AddTorrentParams::new(TorrentSource::TorrentFile(bytes), "/dl");
+        let h = hashes_of(&p).unwrap();
+        checks.on_add(&mut p, &gui(true), |_| false);
+        let id = TorrentId::from_raw(3);
+        checks.on_alert(
+            &Alert::TorrentAdded { id, info_hashes: h, name: "Film".into() },
+            &handle,
+            || None,
+            false,
+        );
+        checks.save(&mut prefs);
+        let key = format!("torrent.{}.fake", h.key_hex());
+        assert_eq!(stored_level(prefs.get(&key)), Some(Level::Hold));
+
+        // the page's Download Anyway, as the host's preferences get it
+        let value = web_choice_value(Choice::Anyway).unwrap();
+        prefs.set(&key, value);
+        assert_eq!(stored_level(prefs.get(&key)), None, "a choice on its way is no mark");
+        let (hex, choice) = web_choice(&key, Some(value)).expect("a choice");
+        assert_eq!(checks.choose_from_web(hex, choice, &handle, false), Some((id, true)));
+        assert!(checks.save(&mut prefs));
+        assert_eq!(stored_level(prefs.get(&key)), Some(Level::Warn));
+        // a choice that does not apply: the mark is written back as it stands
+        prefs.set(&key, "choose:skip");
+        assert_eq!(checks.choose_from_web(hex, Choice::Skip, &handle, false), Some((id, false)));
+        assert!(checks.save(&mut prefs));
+        assert_eq!(stored_level(prefs.get(&key)), Some(Level::Warn));
+        // Clear: the key goes
+        prefs.set(&key, "choose:clear");
+        assert_eq!(checks.choose_from_web(hex, Choice::Clear, &handle, false), Some((id, true)));
+        assert!(checks.save(&mut prefs));
+        assert_eq!(prefs.get(&key), None);
+        // a torrent with no mark: the key goes too
+        prefs.set("torrent.ab.fake", "choose:anyway");
+        assert_eq!(checks.choose_from_web("ab", Choice::Anyway, &handle, false), None);
+        assert!(checks.save(&mut prefs));
+        assert_eq!(prefs.get("torrent.ab.fake"), None);
+        // not a choice
+        assert_eq!(web_choice(&key, Some("hold:1")), None);
+        assert_eq!(web_choice("torrent.ab.label", Some("choose:anyway")), None);
+        assert_eq!(Choice::from_id("remove"), Some(Choice::Remove));
     }
 
     #[test]

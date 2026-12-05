@@ -14,10 +14,11 @@ use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use rookparcel_core::{DownloadPriority, PeerFlags, TorrentId};
-use rookparcel_frontend::columns::{Align, Column};
+use rookparcel_frontend::columns::{Align, Column, RowExtra};
 use rookparcel_frontend::detail::{self, ColumnDef};
+use rookparcel_frontend::fake_check::Level;
 use rookparcel_frontend::model::{Filter, TorrentList};
-use rookparcel_frontend::status::{Category, status_class, status_text};
+use rookparcel_frontend::status::{Category, row_status_text, status_class};
 use rookparcel_frontend::{fmt, lang, tr};
 
 use super::json::{self, Json};
@@ -231,6 +232,10 @@ impl Client {
         let categories: Vec<Json> = Category::ALL
             .iter()
             .map(|&c| Json::obj().with("id", category_id(c)).with("title", c.label()))
+            // the fake download check's held and marked torrents (D93), shown while it counts any
+            .chain(std::iter::once(
+                Json::obj().with("id", "suspicious").with("title", tr!(CatSuspicious)).with("auto", true),
+            ))
             .collect();
         let labels: Vec<Json> = st.categories.keys().map(|l| Json::Str(l.clone())).collect();
         let defs = |cols: &[ColumnDef]| {
@@ -467,10 +472,10 @@ impl Client {
             }
             _ => {
                 let e = &st.torrents[&d.id];
-                let user_paused = self.list.extra(d.id).user_paused;
+                let x = self.list.extra(d.id);
                 let mut msg = base();
                 let built = match d.tab {
-                    Tab::General => general(e, st, user_paused, &mut msg),
+                    Tab::General => general(e, st, x, &mut msg),
                     Tab::Trackers => trackers(e, st, &mut msg),
                     Tab::Peers => peers(e, st, &mut msg),
                     Tab::Pieces => pieces(e, st, &mut msg),
@@ -522,6 +527,8 @@ impl Client {
                     self.list.set_label(*id, st.torrent_categories.get(&e.hash).map_or("", String::as_str));
                     self.list.set_user_paused(*id, st.user_paused.contains(&e.hash));
                     self.list.set_tags(*id, st.tags_of(&e.hash));
+                    // the fake download check's mark (D93); a change bumps the version
+                    self.list.set_fake_mark(*id, st.fake_mark(e));
                 }
             }
             self.synced = st.next_version;
@@ -557,6 +564,15 @@ impl Client {
             .with("c", Json::Arr(cells))
             .with("done", (e.status.progress_ppm.min(1_000_000) / 1000) as i64)
             .with("state", status_class(&e.status, x.user_paused))
+            // held or marked by the fake download check (D93): the menu's Why Suspicious?
+            .with(
+                "fake",
+                match x.fake {
+                    Some(Level::Hold) => Json::from("hold"),
+                    Some(Level::Warn) => Json::from("warn"),
+                    None => Json::Null,
+                },
+            )
     }
 
     /// The whole window, answering a `view`.
@@ -702,6 +718,8 @@ impl Client {
         for (i, c) in Category::ALL.iter().enumerate() {
             out.set(category_id(*c), n[i]);
         }
+        // the Suspicious row (D93), shown while it counts any
+        out.set("suspicious", self.list.suspicious());
         out
     }
 }
@@ -709,7 +727,7 @@ impl Client {
 /// The General tab: the 2.2.1 Transfer and General groups as label-value pairs, formatted as
 /// the Win32 tab formats them (`win32::details::general`), with the Downloaded and
 /// Availability bars first.
-fn general(e: &Entry, st: &State, user_paused: bool, msg: &mut Json) -> bool {
+fn general(e: &Entry, st: &State, x: RowExtra<'_>, msg: &mut Json) -> bool {
     let s = &e.status;
     let meta = st.meta.get(&e.hash);
     let limit = |v: u32| if v == 0 { "\u{221e}".to_owned() } else { fmt::speed_always(v) };
@@ -764,7 +782,7 @@ fn general(e: &Entry, st: &State, user_paused: bool, msg: &mut Json) -> bool {
         pair(tr!(GenDownLimit), limit(s.download_limit)),
         pair(tr!(GenUpLimit), limit(s.upload_limit)),
         pair(tr!(GenShareRatio), fmt::ratio(s.ratio())),
-        pair(tr!(GenStatus), status_text(s, user_paused)),
+        pair(tr!(GenStatus), row_status_text(s, x)),
     ];
     let general = vec![
         pair(tr!(GenSaveAs), s.save_path.clone()),
@@ -783,6 +801,11 @@ fn general(e: &Entry, st: &State, user_paused: bool, msg: &mut Json) -> bool {
             pair(label, value)
         },
     ];
+    // the fake download check's reasons, short (D93)
+    let mut general = general;
+    if let Some(why) = st.fake_review(e).map(|r| r.reasons.join("; ")).filter(|w| !w.is_empty()) {
+        general.push(pair(tr!(GenSuspicious), why));
+    }
     msg.set("bars", Json::Arr(bars));
     msg.set(
         "groups",
@@ -1028,7 +1051,11 @@ fn parse_view(msg: &Json) -> Result<View, &'static str> {
         (None, Some(l)) => Filter::Label(l.to_owned()),
         (None, None) => {
             let id = filter.and_then(|f| f.get("category")).and_then(Json::as_str).unwrap_or("all");
-            Filter::Category(category_from_id(id).ok_or("unknown category")?)
+            match id {
+                // the fake download check's held and marked torrents (D93)
+                "suspicious" => Filter::Suspicious,
+                id => Filter::Category(category_from_id(id).ok_or("unknown category")?),
+            }
         }
     };
     let search =
@@ -1105,6 +1132,9 @@ mod tests {
         assert_eq!(view.sort, Some((Column::DownSpeed, true)));
         assert_eq!(view.columns, [Column::Name, Column::Size]);
         assert_eq!((view.first, view.count), (10, MAX_WINDOW));
+        // the fake download check's held and marked torrents (D93)
+        let v = json::parse(r#"{"t":"view","filter":{"category":"suspicious"}}"#).unwrap();
+        assert_eq!(parse_view(&v).unwrap().filter, Filter::Suspicious);
         let v = json::parse(r#"{"t":"view","filter":{"label":"tv"}}"#).unwrap();
         let view = parse_view(&v).unwrap();
         assert_eq!(view.filter, Filter::Label("tv".into()));

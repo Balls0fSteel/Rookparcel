@@ -124,6 +124,11 @@
           <b data-t="AddSize">Size:</b><span id="add-t-size"></span>
           <b data-t="AddDate">Date:</b><span id="add-t-date"></span>
         </div>
+        <!-- the fake download check's warning (D93): it only informs -->
+        <div id="add-fake" class="add-fake" role="note" hidden>
+          <b id="add-fake-intro"></b>
+          <ul id="add-fake-reasons"></ul>
+        </div>
         <div class="add-filter">
           <input id="add-filter" type="search" placeholder="Filter files" data-t-ph="FilesFilterCue" autocomplete="off" aria-label="Filter files" data-t-aria="FilesFilterCue">
           <span id="add-filter-count" hidden></span>
@@ -356,6 +361,14 @@
   </dialog>
 </dialog>
 <!-- Donate (the GUIs' Help > Donate): the ways to give are on the website's page, whose address the server's hello carries (donate_url) -->
+<!-- Why Suspicious? (D93): the reasons a torrent was held or marked, and the choices GET pa/suspicious gives -->
+<dialog id="suspicious" aria-labelledby="suspicious-title">
+  <h2 id="suspicious-title" data-t="FcTitle">Suspicious Download</h2>
+  <p id="suspicious-heading" class="find-pre"></p>
+  <ul id="suspicious-reasons"></ul>
+  <p id="suspicious-note" class="find-pre"></p>
+  <div class="rss-ok" id="suspicious-btns"></div>
+</dialog>
 <dialog id="donate" aria-labelledby="donate-title">
   <h2 id="donate-title" data-t="MenuDonate">Donate</h2>
   <p id="donate-text" class="find-pre"></p>
