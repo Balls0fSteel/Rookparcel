@@ -1846,6 +1846,9 @@ strings! {
     FcRemove = "Remove torrent";
     /// A button: close the window and leave the torrent held.
     FcKeepHeld = "Keep on hold";
+    /// A button, for a torrent that only has a warning: take the warning off (the user knows the
+    /// torrent is fine).
+    FcClearWarning = "Not fake: clear the warning";
     /// The question after "Download anyway". {name} is the torrent's name.
     FcConfirmAnyway = "Download “{name}” anyway, with the files the warning is about? Only open them if you trust where they came from.";
     /// The torrent list's right-click menu: opens the window above. Shown for suspicious torrents.

@@ -1149,3 +1149,4 @@ LogFakeHeld=Held “{name}”: {reason}
 LogFakeWarned=“{name}” may be fake: {reason}
 AddSuspicious=This torrent looks suspicious. The files below with a warning start unchecked.
 AddSuspiciousAll=This torrent looks suspicious.
+FcClearWarning=Not fake: clear the warning

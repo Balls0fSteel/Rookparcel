@@ -152,6 +152,8 @@ const ID_GEOIP_LINK: u16 = id(1, 15);
 const GEOIP_URL: &str = "https://db-ip.com";
 /// The Icons drop-down (`ui.icon_pack`, D91), beside Theme.
 const ID_ICON_PACK: u16 = id(1, 16);
+/// "Check new torrents for signs of a fake download" (`files.fake_check`, D93), on by default.
+const ID_FAKE_CHECK: u16 = id(1, 17);
 // Directories
 const ID_DL_DIR: u16 = id(2, 1);
 const ID_DL_BROWSE: u16 = id(2, 2);
@@ -346,6 +348,7 @@ const FIELD_KEYS: &[(u16, &str)] = &[
     (ID_ACTIVATE, "ui.activate_on_add"),
     (ID_SHOW_ADD, "ui.show_add_dialog"),
     (ID_EXCLUDE, pref_pages::EXCLUDE_NAMES),
+    (ID_FAKE_CHECK, pref_pages::FAKE_CHECK),
     (ID_EXCLUDE_LIST, pref_pages::EXCLUDE_LIST),
     (ID_DL_DIR, "dir.download"),
     (ID_MOVE, "dir.move_completed"),
@@ -563,6 +566,7 @@ static FIELDS: &[Field] = &[
     Field::Check { id: ID_ACTIVATE, get: |o| o.gui.activate_on_add, set: |o, v| o.gui.activate_on_add = v },
     Field::Check { id: ID_SHOW_ADD, get: |o| o.gui.show_add_dialog, set: |o, v| o.gui.show_add_dialog = v },
     Field::Check { id: ID_EXCLUDE, get: |o| o.gui.exclude_names, set: |o, v| o.gui.exclude_names = v },
+    Field::Check { id: ID_FAKE_CHECK, get: |o| o.gui.fake_check, set: |o, v| o.gui.fake_check = v },
     // stored tidy (`; ` between the patterns), as the other interfaces store it
     Field::Text {
         id: ID_EXCLUDE_LIST,
@@ -1483,15 +1487,18 @@ fn build_at(points: Option<u16>) -> (Vec<u16>, Vec<(u16, u16)>) {
     b.ctl(BUTTON, ID_RESOLVE_COUNTRY, CHECK, [8, 98, 290, 10], tr!(PrefPeerCountries));
     let (link_class, link_text) = geoip_link();
     b.ctl(link_class, ID_GEOIP_LINK, TAB, [20, 111, 278, 9], &link_text);
-    b.group([0, 130, W, 46], tr!(PrefTray));
-    b.ctl(BUTTON, ID_CLOSE_TRAY, CHECK, [8, 144, 290, 10], tr!(PrefCloseToTray));
-    b.ctl(BUTTON, ID_MIN_TRAY, CHECK, [8, 158, 290, 10], tr!(PrefMinimizeToTray));
-    b.group([0, 182, W, 89], tr!(PrefWhenAdding));
-    b.ctl(BUTTON, ID_ADD_STOPPED, CHECK, [8, 196, 290, 10], tr!(PrefDontStart));
-    b.ctl(BUTTON, ID_ACTIVATE, CHECK, [8, 210, 290, 10], tr!(PrefActivateWindow));
-    b.ctl(BUTTON, ID_SHOW_ADD, CHECK, [8, 224, 290, 10], tr!(PrefShowAddDialog));
+    // the rows from here on 13 apart rather than 14, so the fake download check's box (D93)
+    // fits above the help frame
+    b.group([0, 126, W, 44], tr!(PrefTray));
+    b.ctl(BUTTON, ID_CLOSE_TRAY, CHECK, [8, 139, 290, 10], tr!(PrefCloseToTray));
+    b.ctl(BUTTON, ID_MIN_TRAY, CHECK, [8, 152, 290, 10], tr!(PrefMinimizeToTray));
+    b.group([0, 174, W, 98], tr!(PrefWhenAdding));
+    b.ctl(BUTTON, ID_ADD_STOPPED, CHECK, [8, 187, 290, 10], tr!(PrefDontStart));
+    b.ctl(BUTTON, ID_ACTIVATE, CHECK, [8, 200, 290, 10], tr!(PrefActivateWindow));
+    b.ctl(BUTTON, ID_SHOW_ADD, CHECK, [8, 213, 290, 10], tr!(PrefShowAddDialog));
+    b.ctl(BUTTON, ID_FAKE_CHECK, CHECK, [8, 226, 290, 10], tr!(PrefFakeCheck));
     // the patterns under their box (D74), greyed while it is off (`update_exclude_controls`)
-    b.ctl(BUTTON, ID_EXCLUDE, CHECK, [8, 238, 290, 10], tr!(PrefExcludeNames));
+    b.ctl(BUTTON, ID_EXCLUDE, CHECK, [8, 239, 290, 10], tr!(PrefExcludeNames));
     b.ctl(EDIT, ID_EXCLUDE_LIST, LINE, [20, 252, 282, 13], "");
 
     b.page(2);
@@ -4728,6 +4735,35 @@ mod tests {
         assert!(enabled(&g, ID_EXCLUDE_LIST));
         g.click(ID_APPLY);
         assert_eq!(g.last_applied(), o);
+    }
+
+    /// UI Settings > When Adding Torrents (D93): the fake download check's box, on by default,
+    /// inside its group and above the help frame.
+    #[test]
+    fn fake_check_on_ui_settings() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowRect;
+        let mut f = Fixture::new(defaults());
+        f.page(1);
+        unsafe {
+            assert!(shown(item(f.dlg, ID_FAKE_CHECK)));
+            assert!(checked(f.dlg, ID_FAKE_CHECK), "on by default");
+        }
+        assert_eq!(f.text(ID_FAKE_CHECK), tr!(PrefFakeCheck));
+        let rect = |id| unsafe {
+            let mut r: RECT = std::mem::zeroed();
+            GetWindowRect(item(f.dlg, id), &mut r);
+            r
+        };
+        assert!(rect(ID_SHOW_ADD).bottom <= rect(ID_FAKE_CHECK).top);
+        assert!(rect(ID_FAKE_CHECK).bottom <= rect(ID_EXCLUDE).top);
+        assert!(rect(ID_EXCLUDE_LIST).bottom < rect(ID_HELP_FRAME).top, "above the help frame");
+        f.check(ID_FAKE_CHECK, false);
+        f.click(ID_APPLY);
+        let o = f.last_applied();
+        assert!(!o.gui.fake_check);
+        let mut prefs = Prefs::default();
+        o.store(&mut prefs);
+        assert!(!Options::load(&prefs, "unused").gui.fake_check);
     }
 
     /// BitTorrent > IP Filter (D75): the file's controls grey while the list comes from an

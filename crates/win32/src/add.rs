@@ -20,7 +20,7 @@ use rookparcel_frontend::add::{self, AddChoice, Check, FileTree, Setup};
 use rookparcel_frontend::detail::{PRIORITIES, priority_text};
 use rookparcel_frontend::icons::{PRIORITY_ICONS, UiIcon};
 use rookparcel_frontend::prefs::Prefs;
-use rookparcel_frontend::{fmt, lang, tr};
+use rookparcel_frontend::{fake_hold, fmt, lang, tr};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, POINT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{
     CreateCompatibleBitmap, CreateCompatibleDC, DFC_BUTTON, DFCS_BUTTON3STATE, DFCS_BUTTONCHECK,
@@ -106,6 +106,9 @@ const ID_FILTER_COUNT: u16 = 119;
 /// "Download in sequential order", "Download first and last pieces first" (D73).
 const ID_SEQUENTIAL: u16 = 120;
 const ID_FIRST_LAST: u16 = 121;
+/// The fake download check's warning over the contents (D93), and its reasons.
+const ID_WARN: u16 = 122;
+const ID_WARN_REASONS: u16 = 123;
 
 /// How a control follows the window's size: moved or grown with the width or the height.
 const MOVE_X: u8 = 1;
@@ -114,8 +117,10 @@ const MOVE_Y: u8 = 4;
 const GROW_Y: u8 = 8;
 /// A drop-down: its height is the open one (`GetWindowRect` gives the closed one).
 const DROP: u8 = 16;
-const ANCHORS: [(u16, u8); 19] = [
+const ANCHORS: [(u16, u8); 21] = [
     (ID_BOX_SAVE, GROW_X),
+    (ID_WARN, GROW_X),
+    (ID_WARN_REASONS, GROW_X),
     (ID_SAVE, GROW_X | DROP),
     (ID_BROWSE, MOVE_X),
     (ID_NAME, GROW_X),
@@ -174,16 +179,30 @@ struct State {
     cut: Cell<Option<(i32, i32)>>,
     /// "Don't show this again" was checked when OK was pressed.
     again: bool,
+    /// What the fake download check found (D93), shown over the contents.
+    warning: Option<fake_hold::AddWarning>,
 }
 
 impl State {
     fn new(ti: &TorrentInfo, setup: Setup) -> State {
+        // the fake download check (D93): its flagged files start unchecked as well
+        let warning = if setup.fake_check { fake_hold::add_warning(ti, &setup.exclude) } else { None };
+        let mut tree = FileTree::for_add(ti, &setup);
+        if let Some(w) = warning.as_ref().filter(|w| !w.unchecked.is_empty()) {
+            let mut mask = vec![false; tree.num_files()];
+            for &i in &w.unchecked {
+                if let Some(m) = mask.get_mut(i) {
+                    *m = true;
+                }
+            }
+            tree.uncheck(&mask);
+        }
         State {
             name: ti.name().to_owned(),
             comment: ti.comment().to_owned(),
             date: ti.creation_date(),
             // the files Preferences leave out start unchecked (D74)
-            tree: FileTree::for_add(ti, &setup),
+            tree,
             setup,
             choice: None,
             icons: ShellIcons::default(),
@@ -197,6 +216,7 @@ impl State {
             window: (0, 0),
             cut: Cell::new(None),
             again: false,
+            warning,
         }
     }
 }
@@ -224,7 +244,8 @@ pub fn remember(prefs: &mut Prefs, shown: &Shown) {
 pub fn show(owner: HWND, ti: &TorrentInfo, setup: Setup) -> Shown {
     let mut st = State::new(ti, setup);
     // a smaller font where the dialog would run past the screen (150 % on a 1080-line one)
-    let template = template(crate::dialogs::fit_points(owner, W, H));
+    let warn = st.warning.is_some();
+    let template = template(crate::dialogs::fit_points(owner, W, H + if warn { WARN_H } else { 0 }), warn);
     unsafe {
         DialogBoxIndirectParamW(
             GetModuleHandleW(null()),
@@ -241,8 +262,12 @@ pub fn show(owner: HWND, ti: &TorrentInfo, setup: Setup) -> Shown {
 const W: i16 = 420;
 const H: i16 = 331;
 
-/// The template, its font at `points` instead of the system's size (`dialogs::fit_points`).
-fn template(points: Option<u16>) -> Vec<u16> {
+/// The rows the fake download check's warning takes over the contents (D93).
+const WARN_H: i16 = 22;
+
+/// The template, its font at `points` instead of the system's size (`dialogs::fit_points`);
+/// with the fake download check's `warning` over the contents (D93).
+fn template(points: Option<u16>, warning: bool) -> Vec<u16> {
     const C: u32 = WS_CHILD | WS_VISIBLE;
     const TAB: u32 = C | WS_TABSTOP;
     const LINE: u32 = TAB | WS_BORDER | ES_AUTOHSCROLL as u32;
@@ -255,7 +280,8 @@ fn template(points: Option<u16>) -> Vec<u16> {
     let list = TAB | WS_BORDER | LVS_REPORT | LVS_OWNERDATA | LVS_SHOWSELALWAYS | LVS_SHAREIMAGELISTS;
     // 2.2.1's layout: one column, the contents' list the whole width. Everything is 7 units
     // in from the box around it; the two boxes and OK / Cancel keep 7 to the dialog's edge.
-    let mut t = Template::with_points(W, H, points);
+    let dy = if warning { WARN_H } else { 0 };
+    let mut t = Template::with_points(W, H + dy, points);
     t.item(BUTTON, ID_BOX_SAVE, GROUP, [7, 4, 406, 92], tr!(AddSaveIn));
     t.item(COMBOBOX, ID_SAVE, COMBO, [14, 16, 370, 150], "");
     t.item(BUTTON, ID_BROWSE, PUSH, [388, 15, 18, 14], "...");
@@ -270,34 +296,41 @@ fn template(points: Option<u16>) -> Vec<u16> {
     // the download order (D73), off on every add
     t.item(BUTTON, ID_SEQUENTIAL, CHECK, [14, 81, 100, 10], tr!(AddSequential));
     t.item(BUTTON, ID_FIRST_LAST, CHECK, [122, 81, 200, 10], tr!(AddFirstLast));
-    t.item(BUTTON, ID_BOX_CONTENTS, GROUP, [7, 102, 406, 203], tr!(AddContents));
-    t.item(STATIC, 0xffff, C, [14, 114, 36, 9], tr!(AddTorrentName));
-    t.item(STATIC, ID_T_NAME, VALUE, [54, 114, 352, 9], "");
-    t.item(STATIC, 0xffff, C, [14, 125, 36, 9], tr!(AddComment));
-    t.item(STATIC, ID_T_COMMENT, VALUE, [54, 125, 352, 9], "");
-    t.item(STATIC, 0xffff, C, [14, 136, 36, 9], tr!(AddSize));
+    if warning {
+        // the texts are set by `init`
+        t.item(STATIC, ID_WARN, C | SS_NOPREFIX, [7, 102, 406, 9], "");
+        t.item(STATIC, ID_WARN_REASONS, C | SS_NOPREFIX | SS_ENDELLIPSIS, [7, 112, 406, 9], "");
+    }
+    t.item(BUTTON, ID_BOX_CONTENTS, GROUP, [7, 102 + dy, 406, 203], tr!(AddContents));
+    t.item(STATIC, 0xffff, C, [14, 114 + dy, 36, 9], tr!(AddTorrentName));
+    t.item(STATIC, ID_T_NAME, VALUE, [54, 114 + dy, 352, 9], "");
+    t.item(STATIC, 0xffff, C, [14, 125 + dy, 36, 9], tr!(AddComment));
+    t.item(STATIC, ID_T_COMMENT, VALUE, [54, 125 + dy, 352, 9], "");
+    t.item(STATIC, 0xffff, C, [14, 136 + dy, 36, 9], tr!(AddSize));
     // Select All / None beside the size and the date, as in 2.2.1: both lines stop before
     // them (the buttons reach a unit into the size's row)
-    t.item(STATIC, ID_T_SIZE, VALUE, [54, 136, 244, 9], "");
-    t.item(STATIC, 0xffff, C, [14, 147, 36, 9], tr!(AddDate));
-    t.item(STATIC, ID_T_DATE, VALUE, [54, 147, 244, 9], "");
-    t.item(BUTTON, ID_ALL, PUSH, [302, 144, 50, 14], tr!(MenuSelectAll));
-    t.item(BUTTON, ID_NONE, PUSH, [356, 144, 50, 14], tr!(MenuSelectNone));
+    t.item(STATIC, ID_T_SIZE, VALUE, [54, 136 + dy, 244, 9], "");
+    t.item(STATIC, 0xffff, C, [14, 147 + dy, 36, 9], tr!(AddDate));
+    t.item(STATIC, ID_T_DATE, VALUE, [54, 147 + dy, 244, 9], "");
+    t.item(BUTTON, ID_ALL, PUSH, [302, 144 + dy, 50, 14], tr!(MenuSelectAll));
+    t.item(BUTTON, ID_NONE, PUSH, [356, 144 + dy, 50, 14], tr!(MenuSelectNone));
     // the file filter over the list (its hint set by `init`); the × and the count show while
     // it filters (`filter_changed`)
-    t.item(EDIT, ID_FILTER, LINE, [14, 162, 274, 13], "");
-    t.item(BUTTON, ID_FILTER_CLEAR, WS_CHILD | BS_PUSHBUTTON as u32, [290, 162, 14, 13], "\u{00d7}");
+    t.item(EDIT, ID_FILTER, LINE, [14, 162 + dy, 274, 13], "");
+    t.item(BUTTON, ID_FILTER_CLEAR, WS_CHILD | BS_PUSHBUTTON as u32, [290, 162 + dy, 14, 13], "\u{00d7}");
     t.item(
         STATIC,
         ID_FILTER_COUNT,
         WS_CHILD | SS_RIGHT | SS_CENTERIMAGE | SS_NOPREFIX,
-        [308, 162, 98, 13],
+        [308, 162 + dy, 98, 13],
         "",
     );
-    t.item(Class::Name("SysListView32"), ID_FILES, list, [14, 179, 392, 119], "");
-    t.item(BUTTON, ID_AGAIN, CHECK, [7, 312, 220, 10], tr!(AddDontShowAgain));
-    t.item(BUTTON, IDOK as u16, TAB | BS_DEFPUSHBUTTON as u32, [309, 310, 50, 14], tr!(BtnOk));
-    t.item(BUTTON, IDCANCEL as u16, PUSH, [363, 310, 50, 14], tr!(BtnCancel));
+    t.item(Class::Name("SysListView32"), ID_FILES, list, [14, 179 + dy, 392, 119], "");
+    t.item(BUTTON, ID_AGAIN, CHECK, [7, 312 + dy, 220, 10], tr!(AddDontShowAgain));
+    // wider under a warning, for "Download anyway" (`update_size`)
+    let ok_x = if warning { 279 } else { 309 };
+    t.item(BUTTON, IDOK as u16, TAB | BS_DEFPUSHBUTTON as u32, [ok_x, 310 + dy, 359 - ok_x, 14], tr!(BtnOk));
+    t.item(BUTTON, IDCANCEL as u16, PUSH, [363, 310 + dy, 50, 14], tr!(BtnCancel));
     t.finish()
 }
 
@@ -461,6 +494,10 @@ unsafe fn init(dlg: HWND, st: &mut State) {
         }
 
         set_text(item(dlg, ID_T_NAME), &st.name);
+        if let Some(w) = &st.warning {
+            set_text(item(dlg, ID_WARN), w.intro());
+            set_text(item(dlg, ID_WARN_REASONS), &w.verdict.summary());
+        }
         // on one line (a comment of several lines shows whole in its tooltip)
         set_text(item(dlg, ID_T_COMMENT), &st.comment.split_whitespace().collect::<Vec<_>>().join(" "));
         set_text(item(dlg, ID_T_DATE), &st.date.map(fmt::date_time).unwrap_or_default());
@@ -550,12 +587,12 @@ unsafe fn take_rects(dlg: HWND, st: &State) {
         let mut c: RECT = zeroed();
         GetClientRect(dlg, &mut c);
         st.base.set((c.right, c.bottom));
+        // the fake download check's warning (D93) is there only when it found something
         let rects = ANCHORS
             .iter()
-            .map(|&(id, a)| {
-                let h = item(dlg, id);
-                (h, rect_in(dlg, h), a)
-            })
+            .map(|&(id, a)| (item(dlg, id), a))
+            .filter(|(h, _)| !h.is_null())
+            .map(|(h, a)| (h, rect_in(dlg, h), a))
             .collect();
         *st.rects.borrow_mut() = rects;
     }
@@ -906,6 +943,11 @@ unsafe fn update_size(dlg: HWND, st: &State) {
             text.push_str(&tr!(AddDiskSpace, free = fmt::size(free)));
         }
         set_text(item(dlg, ID_T_SIZE), &text);
+        // OK downloads a file the fake download check flagged: it says so (D93)
+        if let Some(w) = &st.warning {
+            let anyway = w.downloads_flagged(&st.tree.file_priorities());
+            set_text(item(dlg, IDOK as u16), if anyway { tr!(FcDownloadAnyway) } else { tr!(BtnOk) });
+        }
     }
 }
 
@@ -1200,7 +1242,7 @@ mod tests {
             }
             let ti = TorrentInfo::from_bytes(&torrent("Pack", files, comment)).expect("test torrent");
             let mut st = Box::new(State::new(&ti, setup));
-            let template = template(None);
+            let template = template(None, false);
             let dlg = unsafe {
                 CreateDialogIndirectParamW(
                     GetModuleHandleW(null()),
@@ -1294,6 +1336,7 @@ mod tests {
             window: None,
             // Preferences' "Do not download files named" off (D74)
             exclude: String::new(),
+            fake_check: false,
         }
     }
 
