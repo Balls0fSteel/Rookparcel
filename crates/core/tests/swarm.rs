@@ -3938,3 +3938,48 @@ fn preallocated_files_are_deleted_with_the_data_after_a_restart() {
     let _ = std::fs::remove_dir_all(dir);
     let _ = std::fs::remove_dir_all(state);
 }
+
+/// The 1.2.139 review's finding: a move that keeps a file it finds at the new path (another
+/// client's `alpha.bin.!ut` there) must take that file out of the record of pre-allocated
+/// files, or Delete Data after a restart deletes it as the torrent's own; the files the move
+/// brought go with the data as before.
+#[test]
+fn a_file_kept_by_a_move_is_not_deleted_as_preallocated() {
+    use rookparcel_core::{MoveFlags, RemoveFlags};
+    let f = fixture(None);
+    let dir = temp_dir("prealloc-move");
+    let dest = temp_dir("prealloc-move-dest");
+    let state = temp_dir("prealloc-move-state");
+    std::fs::create_dir_all(dest.join("swarm-test")).unwrap();
+    std::fs::write(dest.join("swarm-test/alpha.bin.!ut"), b"another client's partial").unwrap();
+    {
+        let leech = start_preallocating(0, Some(state.clone()));
+        let mut w = Watch::new(leech.handle());
+        let id = add(&mut w, &f, &dir);
+        wait_state(&mut w, id, TorrentState::Downloading, 10);
+        leech.handle().torrent(id).pause();
+        wait(&mut w, 10, "paused", |a| status_of(a, id).filter(|s| s.flags.contains(TorrentFlags::PAUSED)));
+        leech.handle().torrent(id).move_storage(dest.to_string_lossy().into_owned(), MoveFlags::DontReplace);
+        wait(&mut w, 20, "moved", |a| match a {
+            Alert::StorageMoved { id: i, .. } if *i == id => Some(()),
+            Alert::StorageMovedFailed { error, .. } => panic!("move failed: {error}"),
+            _ => None,
+        });
+        leech.shutdown();
+    }
+    let leech = start_preallocating(0, Some(state.clone()));
+    let mut w = Watch::new(leech.handle());
+    let id = first_restored(&mut w).id;
+    leech.handle().remove_torrent(id, RemoveFlags::DELETE_FILES);
+    wait(&mut w, 20, "deleted", |a| match a {
+        Alert::TorrentDeleted { id: i, .. } if *i == id => Some(()),
+        Alert::TorrentDeleteFailed { error, .. } => panic!("delete failed: {error}"),
+        _ => None,
+    });
+    assert_eq!(listing(&dest), ["alpha.bin.!ut"], "only theirs is left");
+    assert_eq!(std::fs::read(dest.join("swarm-test/alpha.bin.!ut")).unwrap(), b"another client's partial");
+    leech.shutdown();
+    for d in [dir, dest, state] {
+        let _ = std::fs::remove_dir_all(d);
+    }
+}

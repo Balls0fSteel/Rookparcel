@@ -11,6 +11,20 @@ belong in [PORTING.md](PORTING.md); document deliberate setting-default changes.
 Closed entries up to 2026-12-04 were moved to
 [archive/BACKLOG-closed-2026-12-04_213959_1796416799.md](archive/BACKLOG-closed-2026-12-04_213959_1796416799.md).
 
+## Release review 1.2.140 (2026-12-05)
+
+- Left from SECURITY-REVIEW.md "Release 1.2.140" (D92): a failed reservation's rollback
+  (`file_pool.rs` Unsupported and error paths, `make_all_allocated`'s Failed) can remove a file
+  a second torrent with the same paths already opened (cross-seeding into one folder, a full
+  disk at once); remove only files the pool never handed out, or accept. `create_dir_all` runs
+  before the file-system answer, so a refused file system (NTFS, exFAT, SMB) keeps the empty
+  folders of a torrent removed before it downloads; check the save path with `statfs` first.
+  Files reserved by a first write or an export are not added to `rp-allocated` (a crash before
+  the next save leaves a full-size `.!ut` that Delete Data keeps). The deny-list cannot see
+  through overlayfs, ecryptfs or FUSE (mergerfs), and OpenZFS on Linux may answer `fallocate`
+  without reserving (unchecked). A Linux or Mac remote window to a Windows engine shows the box
+  enabled (the engine ignores it), as Win32's does.
+
 ## Release review 1.2.137 (2026-12-05)
 
 - Info items left (SECURITY-REVIEW.md "Release 1.2.137"): `rename_file` runs `create_dir_all`

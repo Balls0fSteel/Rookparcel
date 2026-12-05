@@ -982,6 +982,18 @@ impl Torrent {
         }
     }
 
+    /// D92: takes `files` out of [`Torrent::allocated`] (files at the save path that the
+    /// torrent did not make).
+    pub fn forget_allocated(&mut self, files: &[u32]) {
+        if let Some(list) = self.allocated.as_mut() {
+            // (`files` ascends, as the move lists them)
+            list.retain(|f| files.binary_search(f).is_err());
+            if list.is_empty() {
+                self.allocated = None;
+            }
+        }
+    }
+
     /// D92: the files this torrent pre-allocated ([`Torrent::allocated`]).
     pub fn allocated(&self) -> &[u32] {
         self.allocated.as_deref().map_or(&[], |v| v.as_slice())
