@@ -182,6 +182,11 @@ pub(crate) struct Torrent {
     /// Partial pieces while there is no picker: (piece, finished blocks), from resume data or
     /// saved when the torrent stopped. Restored into the picker once resume data is verified.
     pub unfinished: Vec<(u32, Bitfield)>,
+    /// D92: the files this torrent made at their full length ("Pre-allocate all files"), sorted:
+    /// its own for Delete Data though no data is in them yet (`rp-allocated` in its record);
+    /// boxed, and `None` for the torrents that never pre-allocated (D21's 100,000).
+    #[allow(clippy::box_collection)] // 8 bytes in every torrent instead of a `Vec`'s 24
+    pub allocated: Option<Box<Vec<u32>>>,
     /// True once `have` was verified this session (by a check or by resume verification).
     pub checked: bool,
     pub checking: bool,
@@ -313,6 +318,7 @@ impl Torrent {
             have: None,
             have_all: false,
             unfinished: Vec::new(),
+            allocated: None,
             checked: false,
             checking: false,
             checked_pieces: 0,
@@ -965,6 +971,22 @@ impl Torrent {
         }
     }
 
+    /// D92: adds the files the disk made at their full length to [`Torrent::allocated`].
+    pub fn note_allocated(&mut self, files: &[u32]) {
+        for &f in files {
+            let list = self.allocated.get_or_insert_with(Box::default);
+            if let Err(i) = list.binary_search(&f) {
+                list.insert(i, f);
+                self.resume_dirty = true;
+            }
+        }
+    }
+
+    /// D92: the files this torrent pre-allocated ([`Torrent::allocated`]).
+    pub fn allocated(&self) -> &[u32] {
+        self.allocated.as_deref().map_or(&[], |v| v.as_slice())
+    }
+
     pub fn resume_data(&self) -> ResumeData {
         let mut trackers: Vec<Vec<String>> = Vec::new();
         for t in &self.trackers {
@@ -1014,6 +1036,7 @@ impl Torrent {
             auto_managed: self.flags.contains(TorrentFlags::AUTO_MANAGED),
             sequential_download: self.flags.contains(TorrentFlags::SEQUENTIAL_DOWNLOAD),
             first_last_pieces: self.flags.contains(TorrentFlags::FIRST_LAST_PIECES),
+            allocated: self.allocated().to_vec(),
             super_seeding: self.flags.contains(TorrentFlags::SUPER_SEEDING),
             disable_dht: self.flags.contains(TorrentFlags::DISABLE_DHT),
             disable_lsd: self.flags.contains(TorrentFlags::DISABLE_LSD),
@@ -1664,10 +1687,11 @@ mod tests {
     #[test]
     fn a_stopped_torrent_stays_compact() {
         let size = std::mem::size_of::<Torrent>();
-        // 696: 664 plus the boxed `.torrent` text (`created`), which a stopped torrent keeps, the
+        // 704: 664 plus the boxed `.torrent` text (`created`), which a stopped torrent keeps, the
         // boxed seed-mode state (SEC-20), the boxed `wanted_pieces`, which only a stopped one
-        // uses, and the boxed progress of an unfinished check (D83), which a stopped one keeps
-        assert!(size <= 696, "Torrent grew to {size} bytes: box what a stopped torrent does not use");
+        // uses, the boxed progress of an unfinished check (D83), which a stopped one keeps, and
+        // the boxed list of pre-allocated files (D92), `None` unless the torrent made any
+        assert!(size <= 704, "Torrent grew to {size} bytes: box what a stopped torrent does not use");
         let mut t = Torrent::new(
             TorrentId::default(),
             InfoHashes::v1(crate::types::Sha1Hash([1; 20])),

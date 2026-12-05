@@ -4,6 +4,26 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-05_093407_1796459647: 1.2.138, the pre-allocation review
+
+- **Fixed before release:** two threads could both create a file and one shorten the other's
+  data (now `create_new`; a file found is opened as it is); Delete Data kept pre-allocated
+  `.!ut` files after a restart (the files made are recorded with the torrent, `rp-allocated`);
+  a check that failed on a later file left the earlier ones behind (each one it made is deleted);
+  with `.!ut` names on, a finished file moved away came back as a full-size file of zeros under
+  its real name (now left to its first write); a priority change reserved before its priorities
+  were stored; a write path's error deleted a file another thread may already use.
+- **Dropped FreeBSD:** its `posix_fallocate` writes zeros on UFS (`vop_stdallocate`) and ZFS
+  refuses it, so the box is grey there like on Windows; Linux only on x86_64 and aarch64 (other
+  ABIs number errno differently); macOS retries without CONTIG on any error.
+- **Documented costs:** full rechecks, full copies on a move to another drive, a Don't Download
+  set later keeps the file's size, and the resume length test no longer catches a power cut
+  (as in libtorrent's allocate mode); a cifs share on Linux is not measured.
+- **Tests:** new core tests for the rollback, the record and Delete Data, the `.!ut` skip and
+  the priority path; Windows fmt, clippy (also for Linux, macOS and FreeBSD targets) and the
+  core, frontend, nox and Win32 suites; core, nox and frontend on the Xubuntu VM (ext4 and an
+  8 MiB tmpfs). Wiki in all five languages.
+
 ## 2026-12-05_090050_1796457650: 1.2.138, Pre-allocate all files (issue #13, D92)
 
 - **Researched first:** on Windows the only way to reserve space is to write zeros (a non-sparse
@@ -161,26 +181,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
 - **Peer ID:** `-RP1016-` from 1.2.132, as the PEX and DHT fixes change what we send.
 - Tests: upstream's new DHT, storage, tracker, PEX, web-seed (`redirect_chain`,
   `redirect_chain_limit`) and rename tests ported; core suite passes.
-
-## 2026-12-04_174906_1796402946: 1.2.129, one `&mut` dialog state at a time
-
-- **Audit** (after the 1.2.127 review's Add Torrent finding): ten dialogs held a `&mut State`
-  from `DWLP_USER` while a call re-entered their procedure and derived another (a message box's
-  or menu's loop, `SetWindowPos`, `SetFocus`, a control's notification). Some nested calls
-  changed state the outer code then read (Closing's list under its question, Search and RSS
-  refreshing under boxes); Search Results' `DestroyWindow` freed its state under a live
-  reference. The main window was already guarded (`with_app`).
-- **Fix:** `dialogs::with_state` lends a window's state once at a time; a nested call gets
-  `None`, and the window is redrawn once the state is free. Every dialog (Add, Preferences,
-  Properties, Create, Closing, Setup Guide, Updater, Search Results and Sources, the helper's
-  picker, RSS and its feed editor, the schedule grid) goes through it. Work that relied on a
-  nested notification is now called directly (Add's and Preferences' filters, the tracker
-  status after a reopen, RSS's picked folder); messages turned away under a box are kept and
-  done afterwards (Preferences' DPI, screen and adapter messages; Search's fetched results,
-  sources and starts; RSS changes); boxes open with the state free where that keeps the window
-  live (Closing's question, Create's and Properties' errors). Search Results is closed after
-  its state is returned, and freed later if it is destroyed while lent.
-- **Left:** Search Results' list is blank where it repaints under an Add dialog opened from a
-  result, until Add closes (BACKLOG).
-- Win32 212 tests (5 new), clippy `-D warnings`; capture of 34 views, old against new: the same
-  but for timing and folder names.

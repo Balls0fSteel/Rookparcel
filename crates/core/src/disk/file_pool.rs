@@ -114,7 +114,8 @@ impl FilePool {
 /// directories, once `before_create` lets it (the save path's file system check,
 /// `Storage::may_create`). An existing file is opened without it. A file made here with
 /// `allocate` is pre-allocated to that length (D92); where the file system cannot, it stays
-/// empty and sparse as without, and an error (a full disk) deletes it again.
+/// empty and sparse as without. An error (a full disk) is the open's, and the file stays: once
+/// made, another I/O thread may open it and write a block into it before the reservation ends.
 pub(crate) fn open_or_create(
     path: &Path,
     writable: bool,
@@ -130,21 +131,34 @@ pub(crate) fn open_or_create(
         Ok(f) => f,
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
             before_create()?;
-            opts.create(true);
-            let file = match opts.open(path) {
-                Ok(f) => f,
+            // D92: a file to reserve is made only if it is still not there, so one another job
+            // made meanwhile (another torrent's of the same path) is never reserved here
+            let mut create = opts.clone();
+            if allocate.is_some() {
+                create.create_new(true);
+            } else {
+                create.create(true);
+            }
+            let made = match create.open(path) {
                 Err(e) if e.kind() == io::ErrorKind::NotFound => {
                     if let Some(parent) = path.parent() {
                         std::fs::create_dir_all(parent)?;
                     }
-                    opts.open(path)?
+                    create.open(path)
                 }
-                Err(e) => return Err(e),
+                made => made,
             };
-            if let Some(len) = allocate {
-                reserve_or_remove(&file, path, len)?;
+            match made {
+                Ok(file) => {
+                    if let Some(len) = allocate {
+                        preallocate(&file, len)?;
+                    }
+                    file
+                }
+                // there after all: opened as found, not reserved
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => opts.open(path)?,
+                Err(e) => return Err(e),
             }
-            file
         }
         Err(e) => return Err(e),
     };

@@ -655,7 +655,7 @@ impl Engine {
             settings.cache_expiry,
         );
         disk.set_write_cache(settings.use_write_cache, settings.write_cache_size);
-        disk.set_preallocate(settings.preallocate_files);
+        disk.set_preallocate(settings.preallocate_files, settings.append_incomplete_ext);
         set_smart_disk(&disk, &settings);
         let (res_tx, resolve_rx) = mpsc::channel();
         let network = listen::NetworkState::new(wake.clone());
@@ -1899,7 +1899,7 @@ impl Engine {
         self.disk.set_file_pool_size(s.file_pool_size as usize);
         self.disk.set_read_cache(s.use_read_cache, s.cache_size, s.read_cache_line_size, s.cache_expiry);
         self.disk.set_write_cache(s.use_write_cache, s.write_cache_size);
-        self.disk.set_preallocate(s.preallocate_files);
+        self.disk.set_preallocate(s.preallocate_files, s.append_incomplete_ext);
         set_smart_disk(&self.disk, &s);
         self.trackers.set_options(&s.user_agent, s.tracker_completion_timeout, s.ssrf_mitigation);
         if let Some(t) = self.dht.tracker.as_mut() {
@@ -2387,6 +2387,8 @@ impl Engine {
         let note_data = |storage: &Storage, from: Option<Arc<Storage>>| {
             let have = t.have_bits();
             storage.note_data(&|p| have.is_some_and(|h| h.get(p as usize)), &t.unfinished, from);
+            // D92: and the files it pre-allocated, data in them or not
+            storage.note_allocated(t.allocated());
         };
         if let Some((storage, temporary)) = &moving {
             match delete {
@@ -3667,16 +3669,23 @@ impl Engine {
                 let current =
                     self.torrent_ref(id).and_then(|t| t.storage.as_ref()).is_some_and(|s| s.id == storage);
                 if current {
+                    if let (Ok(r), Some(t)) = (&result, self.torrent(id)) {
+                        t.note_allocated(&r.allocated);
+                    }
                     self.on_checked(id, result);
                 }
             }
-            Completion::FilePriority { storage, error: Some((file, error)) } => {
-                // libtorrent `on_file_priority`: a failed move out of the part file stops the
-                // torrent with the error.
+            Completion::FilePriority { storage, error, allocated } => {
                 let Some(&id) = self.storages.get(&storage) else { return };
-                if let Some(t) =
+                let Some(t) =
                     self.torrent(id).filter(|t| t.storage.as_ref().is_some_and(|s| s.id == storage))
-                {
+                else {
+                    return;
+                };
+                t.note_allocated(&allocated);
+                // libtorrent `on_file_priority`: a failed move out of the part file stops the
+                // torrent with the error (D92: a full disk for a file set to download, too).
+                if let Some((file, error)) = error {
                     t.error = Some(format!("{file}: {error}"));
                     t.status_dirty = true;
                     self.alert(Alert::FileError { id, file, error: error.clone() });
@@ -3684,7 +3693,6 @@ impl Engine {
                     self.update_running(id);
                 }
             }
-            Completion::FilePriority { error: None, .. } => {}
             Completion::Moved { storage, status, save_path, error } => {
                 self.on_storage_moved(storage, status, save_path, error, true)
             }
@@ -4823,6 +4831,7 @@ fn apply_resume(t: &mut Torrent, r: &ResumeData) {
     }
     // D83: whether it fits the torrent is told when the check starts
     t.check_point = r.check_point.clone().map(Box::new);
+    t.allocated = (!r.allocated.is_empty()).then(|| Box::new(r.allocated.clone()));
     t.prev_uploaded = r.total_uploaded;
     t.prev_downloaded = r.total_downloaded;
     t.active_secs = r.active_time as f64;

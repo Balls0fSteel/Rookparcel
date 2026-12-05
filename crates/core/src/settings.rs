@@ -402,8 +402,9 @@ pub struct Settings {
     /// µTorrent's "Pre-allocate all files" (D92; libtorrent's `storage_mode_allocate`, as a
     /// session setting): files are made at their full length with the space reserved by the file
     /// system's own call, never by writing zeros: a torrent's wanted files not on disk when it
-    /// starts, and every file made later. Files already on disk are left alone. Linux, FreeBSD
-    /// and macOS only: Windows offers no such call to a normal user, so nothing changes there.
+    /// starts, and every file made later. Files already on disk are left alone. Linux and macOS
+    /// only: Windows offers no such call to a normal user, and FreeBSD's writes zeros on UFS, so
+    /// nothing changes there.
     pub preallocate_files: bool,
     /// Web seeds (libtorrent's `urlseed_*` and web seed settings): BEP 17 requests in flight
     /// per connection (we also cap BEP 19 request runs by it).

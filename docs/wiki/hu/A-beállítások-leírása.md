@@ -33,7 +33,7 @@ Az alábbi szövegek a beépített súgó rövid változatai. Az oldalakon a seb
 | **Frissítések automatikus keresése** (Adatvédelem) | Az indítás után nagyjából tíz másodperccel, majd 12 óránként megkérdezi a projekt webhelyét, megjelent-e újabb kiadás. Kérdezés nélkül semmi sem töltődik le és semmi sem települ. A **Súgó > Frissítések keresése** így is, úgy is működik. |
 | **Frissítés bétaverziókra** (Adatvédelem) | A frissítések keresésekor a kiadás előtti (béta) verziókat is felajánlja. |
 | **.!ut hozzáfűzése a befejezetlen fájlokhoz** (Letöltéskor) | A még letöltés alatt álló fájl a neve után `.!ut` kiterjesztéssel tárolódik (`film.mkv.!ut`), és abban a pillanatban kapja vissza a rendes nevét, amikor teljesen letöltődött, és átment az ellenőrzésen. A be- vagy kikapcsolás azonnal átnevezi a futó torrentek fájljait, a leállított torrentekét pedig az indulásukkor. Alapból ki van kapcsolva. |
-| **Hely előzetes lefoglalása minden fájlnak** (Letöltéskor) | Minden fájlt a teljes méretében hoz létre, lefoglalt lemezhellyel, még mielőtt letöltődne, így a letöltés, amely nem fér el, az elején leáll, és a fájlok kevés töredékben maradnak a merevlemezen. Csak Linuxon, FreeBSD-n és macOS-en; Windowson szürke. Alapból ki van kapcsolva. |
+| **Hely előzetes lefoglalása minden fájlnak** (Letöltéskor) | Minden fájlt a teljes méretében hoz létre, lefoglalt lemezhellyel, még mielőtt letöltődne, így a letöltés, amely nem fér el, az elején leáll, és a fájlok kevés töredékben maradnak a merevlemezen. Csak Linuxon és macOS-en; Windowson és FreeBSD-n szürke. Alapból ki van kapcsolva. |
 
 Windowson az integrációs négyzetek a **Windows-integráció** alatt vannak; a GTK-s változatban a csoport neve **Asztali integráció**.
 

@@ -32,6 +32,9 @@ pub(crate) struct Config {
     measure: AtomicBool,
     /// "Pre-allocate all files" (D92).
     preallocate: AtomicBool,
+    /// "Append .!ut to incomplete files" (D77), for D92: no file is pre-allocated under a plain
+    /// name while incomplete files carry `.!ut`.
+    incomplete_names: AtomicBool,
 }
 
 impl Default for Config {
@@ -45,6 +48,7 @@ impl Default for Config {
             generation: AtomicU64::new(0),
             measure: AtomicBool::new(false),
             preallocate: AtomicBool::new(false),
+            incomplete_names: AtomicBool::new(false),
         }
     }
 }
@@ -74,12 +78,17 @@ impl Config {
         self.measure.load(Ordering::Relaxed)
     }
 
-    pub fn set_preallocate(&self, on: bool) {
+    pub fn set_preallocate(&self, on: bool, incomplete_names: bool) {
         self.preallocate.store(on, Ordering::Relaxed);
+        self.incomplete_names.store(incomplete_names, Ordering::Relaxed);
     }
 
     pub fn preallocate(&self) -> bool {
         self.preallocate.load(Ordering::Relaxed)
+    }
+
+    pub fn incomplete_names(&self) -> bool {
+        self.incomplete_names.load(Ordering::Relaxed)
     }
 
     pub fn generation(&self) -> u64 {

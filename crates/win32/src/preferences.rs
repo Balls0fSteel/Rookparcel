@@ -4671,7 +4671,7 @@ mod tests {
         // greyed, its help (which says why) still shows on hover: the pane and the rectangle tip
         let help = unsafe { help_of(f.dlg, &f.st, ID_PREALLOCATE) }.map(lang::help);
         assert_eq!(help, Some(rookparcel_frontend::help!(PrefPreallocate)));
-        assert!(help.unwrap().contains("Windows: not available"));
+        assert!(help.unwrap().contains("Windows and FreeBSD: not available"));
         f.web.borrow_mut().status = WebStatus::Unavailable;
         f.st.webui = f.web.borrow().clone();
         unsafe { write_controls(f.dlg, &mut f.st) };

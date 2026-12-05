@@ -2,7 +2,8 @@
 // shows the calls: `posix_fallocate` on Linux and BSD, `F_PREALLOCATE` then `ftruncate` on macOS.
 // Changes: Linux calls `fallocate(2)` itself, never glibc's `posix_fallocate`, which writes the file
 // full of zeros where the file system lacks the call; a refusal leaves the file as it was instead
-// of failing the torrent; Windows has no such call for a normal user, so nothing is allocated there.
+// of failing the torrent; nothing is allocated on Windows (no such call for a normal user) nor on
+// FreeBSD, whose `posix_fallocate` writes zeros on UFS (`vop_stdallocate`) and refuses on ZFS.
 
 //! "Pre-allocate all files" (D92): a new file's whole length reserved at once, without writing.
 
@@ -19,9 +20,8 @@ pub enum Allocation {
 }
 
 /// Reserves `len` bytes for `file` from its start and makes it that long, without writing data:
-/// reads of the reserved part give zeros. Unix only (Linux `fallocate`, FreeBSD
-/// `posix_fallocate`, macOS `F_PREALLOCATE` and `ftruncate`); elsewhere always
-/// [`Allocation::Unsupported`]. An error is the file system's refusal for want of room (`ENOSPC`,
+/// reads of the reserved part give zeros. Linux (`fallocate`) and macOS (`F_PREALLOCATE` and
+/// `ftruncate`) only; elsewhere always [`Allocation::Unsupported`]. An error is the file system's refusal for want of room (`ENOSPC`,
 /// `EFBIG`, `EDQUOT`) or any other failure but "not supported". `len` 0 does nothing.
 pub fn preallocate(file: &File, len: u64) -> io::Result<Allocation> {
     if len == 0 {
@@ -43,7 +43,8 @@ fn unsupported(e: &io::Error) -> bool {
     e.kind() == io::ErrorKind::Unsupported || e.raw_os_error().is_some_and(|c| os::UNSUPPORTED.contains(&c))
 }
 
-#[cfg(all(target_os = "linux", target_pointer_width = "64"))]
+/// The Linux targets we build: 64-bit, with the generic error numbers below (not MIPS or SPARC).
+#[cfg(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")))]
 mod os {
     use std::fs::File;
     use std::io;
@@ -67,33 +68,6 @@ mod os {
             // a large allocation can be interrupted by a signal: what is done stays done
             if e.kind() != io::ErrorKind::Interrupted {
                 return Err(e);
-            }
-        }
-    }
-}
-
-#[cfg(target_os = "freebsd")]
-mod os {
-    use std::fs::File;
-    use std::io;
-    use std::os::fd::AsRawFd;
-    use std::os::raw::c_int;
-
-    /// EOPNOTSUPP (FreeBSD 14 and later, ZFS among them), EINVAL (what earlier releases said
-    /// for the same), ENODEV, ESPIPE, ENOSYS.
-    pub const UNSUPPORTED: &[i32] = &[45, 22, 19, 29, 78];
-
-    pub fn reserve(file: &File, len: i64) -> io::Result<()> {
-        unsafe extern "C" {
-            // a system call on FreeBSD: no fallback that writes zeros
-            fn posix_fallocate(fd: c_int, offset: i64, len: i64) -> c_int;
-        }
-        loop {
-            // SAFETY: a valid open descriptor. Returns the error number itself (errno untouched).
-            match unsafe { posix_fallocate(file.as_raw_fd(), 0, len) } {
-                0 => return Ok(()),
-                4 => continue, // EINTR
-                e => return Err(io::Error::from_raw_os_error(e)),
             }
         }
     }
@@ -137,17 +111,16 @@ mod os {
                 Ok(())
             }
         };
-        // in one piece where the disk has room for that, else in as few as it can
-        call(F_ALLOCATECONTIG | F_ALLOCATEALL)
-            .or_else(|e| if super::unsupported(&e) { Err(e) } else { call(F_ALLOCATEALL) })?;
+        // in one piece where the disk has room for that, else in as few as it can (any refusal of
+        // the first: some volumes refuse contiguous space with EINVAL)
+        call(F_ALLOCATECONTIG | F_ALLOCATEALL).or_else(|_| call(F_ALLOCATEALL))?;
         // the reservation is past the end until the file is made that long
         file.set_len(len as u64)
     }
 }
 
 #[cfg(not(any(
-    all(target_os = "linux", target_pointer_width = "64"),
-    target_os = "freebsd",
+    all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")),
     target_os = "macos"
 )))]
 mod os {
@@ -157,7 +130,8 @@ mod os {
     pub const UNSUPPORTED: &[i32] = &[];
 
     /// Windows: NTFS keeps a reservation past a file's end only while the file is open, and a
-    /// file made that long is filled with zeros before any write past what was written (D92).
+    /// file made that long is filled with zeros before any write past what was written. FreeBSD:
+    /// `posix_fallocate` writes zeros on UFS and is refused on ZFS (D92).
     pub fn reserve(_file: &File, _len: i64) -> io::Result<()> {
         Err(io::Error::from(io::ErrorKind::Unsupported))
     }
@@ -165,8 +139,7 @@ mod os {
 
 /// Whether this platform can pre-allocate at all (the box is greyed where it cannot).
 pub const SUPPORTED: bool = cfg!(any(
-    all(target_os = "linux", target_pointer_width = "64"),
-    target_os = "freebsd",
+    all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")),
     target_os = "macos"
 ));
 
