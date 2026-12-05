@@ -2528,8 +2528,8 @@ fn check_files(
                 res.allocated = made;
                 let save = storage.save_path();
                 res.names.push(format!(
-                    "Pre-allocate all files: the file system of {save} cannot reserve space; files are \
-                     made as they download"
+                    "Pre-allocate all files: the file system of {save} cannot reserve space without \
+                     writing to the files; files are made as they download"
                 ));
             }
             Err(AllocRefused::Failed(e)) => return Err(e),

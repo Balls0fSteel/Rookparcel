@@ -13,6 +13,11 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
   with `.!ut` names on, a finished file moved away came back as a full-size file of zeros under
   its real name (now left to its first write); a priority change reserved before its priorities
   were stored; a write path's error deleted a file another thread may already use.
+- **File systems that write zeros anyway** (the owner's question): measured on the Xubuntu VM
+  and the real Mac, NTFS on Linux takes `fallocate` and then fills 3 GiB before a write near the
+  end (8.6 s against 2.1 s without), FAT writes the whole length in the call, and macOS FAT and
+  exFAT write zeros too. Linux now refuses NTFS, FAT, exFAT and SMB by `fstatfs` type, macOS
+  reserves only on APFS and HFS+; they take the Logger path. DISKIO.md has the table.
 - **Dropped FreeBSD:** its `posix_fallocate` writes zeros on UFS (`vop_stdallocate`) and ZFS
   refuses it, so the box is grey there like on Windows; Linux only on x86_64 and aarch64 (other
   ABIs number errno differently); macOS retries without CONTIG on any error.
@@ -21,8 +26,10 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
   (as in libtorrent's allocate mode); a cifs share on Linux is not measured.
 - **Tests:** new core tests for the rollback, the record and Delete Data, the `.!ut` skip and
   the priority path; Windows fmt, clippy (also for Linux, macOS and FreeBSD targets) and the
-  core, frontend, nox and Win32 suites; core, nox and frontend on the Xubuntu VM (ext4 and an
-  8 MiB tmpfs). Wiki in all five languages.
+  core, frontend, nox and Win32 suites; core and nox on the Xubuntu VM, the allocate and
+  prealloc tests there on ext4, an 8 MiB tmpfs, ntfs3, FAT and exFAT, and on the real Mac on
+  APFS, HFS+, FAT32 and exFAT images (core and swarm pass there with `ulimit -n 8192`; the SSH
+  default of 256 fails swarm tests before this work too). Wiki in all five languages.
 
 ## 2026-12-05_090050_1796457650: 1.2.138, Pre-allocate all files (issue #13, D92)
 
