@@ -1,0 +1,716 @@
+//! Holding torrents that look fake (D93): where [`crate::fake_check`] runs and what follows.
+//!
+//! A GUI owns one [`Checks`], calls [`Checks::on_add`] for each torrent added without the Add
+//! New Torrent window (after [`crate::exclude::Pending::add`], so the files it leaves out do not
+//! count), [`Checks::record`] for one added through the window, and hands it every alert
+//! ([`Checks::on_alert`]):
+//!
+//! - a `.torrent` is checked at once: a [`Level::Hold`] verdict adds it stopped, outside the
+//!   queue and in upload mode, so nothing is downloaded or reserved on disk;
+//! - a magnet is added in upload mode (its other flags as they were, so the queue still
+//!   decides when it runs) and checked when its file list arrives: held (stopped, upload mode
+//!   kept) or let go (upload mode off, unless the scheduler's Seeding only hours want it on);
+//! - a torrent from the Add New Torrent window is never held: the window showed the reasons and
+//!   the user chose. Its findings only mark it.
+//!
+//! The marks are kept over a restart: `torrent.<info-hash>.fake = hold:1,3`, `warn:4` or `wait`
+//! (a magnet whose file list has not come) in the preferences, as the label and pause marks
+//! are. Restored torrents are never checked anew: only the marks of torrents added since the
+//! check was on come back.
+//!
+//! The marks show in every interface through [`crate::model::TorrentList::set_fake_mark`]: the
+//! Status column ("Held: suspicious", "Downloading · Suspicious"), the Suspicious category and
+//! the General tab.
+
+use std::collections::{HashMap, HashSet};
+
+use rookparcel_core::metainfo::{TorrentInfo, parse_magnet_uri};
+use rookparcel_core::{
+    AddTorrentParams, Alert, DownloadPriority, FileEntry, InfoHashes, SessionHandle, TorrentFlags, TorrentId,
+    TorrentSource,
+};
+
+use crate::fake_check::{self, Level, Verdict};
+use crate::options::GuiOptions;
+use crate::prefs::Prefs;
+
+const SUFFIX: &str = ".fake";
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum State {
+    /// A magnet in upload mode until its file list comes ([`Checks::on_alert`]).
+    Waiting { arrived: bool },
+    Held,
+    Warned,
+}
+
+#[derive(Clone, Debug)]
+struct Entry {
+    key: String,
+    state: State,
+    /// Empty when read back from the preferences: [`Checks::on_alert`] asks for the file list
+    /// and fills it in (the rules found then, for the reasons; the mark stays as it was).
+    verdict: Verdict,
+    /// The rules as kept: `1,3`.
+    codes: String,
+    /// The torrent's file priorities when it was checked (for Skip Flagged Files).
+    priorities: Vec<DownloadPriority>,
+    /// Read back after a restart: found at its first status.
+    loaded: bool,
+    /// The file list was asked for to fill in `verdict`.
+    asked: bool,
+}
+
+impl Entry {
+    fn new(key: &str, state: State, verdict: Verdict, priorities: Vec<DownloadPriority>) -> Entry {
+        Entry { key: key.to_owned(), state, codes: verdict.codes(), verdict, priorities, loaded: false, asked: false }
+    }
+
+    fn stored(&self) -> String {
+        match self.state {
+            State::Waiting { .. } => "wait".to_owned(),
+            State::Held => format!("hold:{}", self.codes),
+            State::Warned => format!("warn:{}", self.codes),
+        }
+    }
+
+    fn level(&self) -> Option<Level> {
+        match self.state {
+            State::Waiting { .. } => None,
+            State::Held => Some(Level::Hold),
+            State::Warned => Some(Level::Warn),
+        }
+    }
+}
+
+/// What [`Checks::on_alert`] decided about a torrent, for the owner to show: the marks changed
+/// (update the list, write the Logger line).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Held(TorrentId, Verdict),
+    Warned(TorrentId, Verdict),
+    /// Checked and found clean (the magnet left upload mode).
+    Clean(TorrentId),
+    /// The reasons of a mark read back after a restart came in.
+    Reasons(TorrentId),
+}
+
+/// The fake download check's torrents: magnets waiting for their file list, and the held and
+/// marked ones. See the module's notes.
+#[derive(Debug, Default)]
+pub struct Checks {
+    /// By info-hash (`InfoHashes::key_hex`), until the engine reports the torrent added (or
+    /// shows it, restored).
+    keys: HashMap<String, Entry>,
+    ids: HashMap<TorrentId, Entry>,
+    /// The keys last written to the preferences.
+    saved: HashSet<String>,
+    dirty: bool,
+    /// The private flag of the torrents in `ids`, from their status.
+    private: HashMap<TorrentId, bool>,
+}
+
+/// The torrents of a `.torrent` add's hashes, or a magnet's.
+fn hashes_of(p: &AddTorrentParams) -> Option<InfoHashes> {
+    match &p.source {
+        TorrentSource::Magnet(uri) => parse_magnet_uri(uri).ok().map(|m| m.info_hashes),
+        TorrentSource::InfoHash(h) => Some(*h),
+        TorrentSource::TorrentFile(bytes) => TorrentInfo::from_bytes(bytes).ok().map(|ti| ti.info_hashes()),
+        _ => None,
+    }
+}
+
+/// The verdict on a `.torrent` with these priorities.
+pub fn verdict_of(ti: &TorrentInfo, priorities: &[DownloadPriority]) -> Verdict {
+    let paths = fake_check::paths_of(ti);
+    let files = fake_check::files_with_paths(ti, &paths, priorities);
+    fake_check::check(ti.name(), &files, ti.is_private(), fake_check::this_year())
+}
+
+/// The verdict on a torrent in the session from its file list: `exclude` the files D74's list
+/// is about to leave out (they do not count).
+fn verdict_of_entries(name: &str, files: &[FileEntry], private: bool, exclude: &[bool]) -> Verdict {
+    let mut v = fake_check::files_of_entries(files);
+    for (f, out) in v.iter_mut().zip(exclude) {
+        f.wanted &= !out;
+    }
+    fake_check::check(name, &v, private, fake_check::this_year())
+}
+
+/// The priorities that leave `files` out of `base` (all Normal when `base` is empty).
+pub fn without(base: &[DownloadPriority], num_files: usize, files: &[usize]) -> Vec<DownloadPriority> {
+    let mut v: Vec<DownloadPriority> =
+        if base.len() == num_files { base.to_vec() } else { vec![DownloadPriority::NORMAL; num_files] };
+    for &i in files {
+        if let Some(p) = v.get_mut(i) {
+            *p = DownloadPriority::DONT_DOWNLOAD;
+        }
+    }
+    v
+}
+
+/// Whether skipping the files a verdict holds for leaves something to download (of `wanted`
+/// files) that the check passes: Skip Flagged Files is offered then. `check_again` checks the
+/// torrent without the files it is given.
+pub fn skip_helps(verdict: &Verdict, wanted: usize, check_again: impl FnOnce(&[usize]) -> Verdict) -> bool {
+    let flagged = verdict.files_at(Level::Hold);
+    !flagged.is_empty() && flagged.len() < wanted && check_again(&flagged).level() != Some(Level::Hold)
+}
+
+/// A torrent's name from its file list: the folder every path starts with, or the one file's
+/// name.
+fn name_of(files: &[FileEntry]) -> &str {
+    let seps = ['/', '\\'];
+    match files {
+        [] => "",
+        [only] if !only.path.contains(seps) => &only.path,
+        [f, ..] => f.path.split(seps).next().unwrap_or(""),
+    }
+}
+
+impl Checks {
+    pub fn new() -> Checks {
+        Checks::default()
+    }
+
+    /// The marks kept at the last [`Checks::save`] before a restart.
+    pub fn load(prefs: &Prefs) -> Checks {
+        let mut c = Checks::new();
+        for (k, v) in prefs.entries() {
+            let Some(key) = k.strip_prefix("torrent.").and_then(|k| k.strip_suffix(SUFFIX)) else { continue };
+            c.saved.insert(key.to_owned());
+            let (state, codes) = match v.split_once(':') {
+                Some(("hold", codes)) => (State::Held, codes),
+                Some(("warn", codes)) => (State::Warned, codes),
+                _ if v == "wait" => (State::Waiting { arrived: false }, ""),
+                _ => {
+                    c.dirty = true;
+                    continue;
+                }
+            };
+            let mut e = Entry::new(key, state, Verdict::default(), Vec::new());
+            e.codes = codes.to_owned();
+            e.loaded = true;
+            c.keys.insert(key.to_owned(), e);
+        }
+        c
+    }
+
+    /// Writes the marks to `prefs` when they changed; true when it did, and the preferences
+    /// want saving.
+    pub fn save(&mut self, prefs: &mut Prefs) -> bool {
+        if !self.dirty {
+            return false;
+        }
+        self.dirty = false;
+        let mut now = HashSet::new();
+        for e in self.keys.values().chain(self.ids.values()) {
+            prefs.set(&format!("torrent.{}{SUFFIX}", e.key), &e.stored());
+            now.insert(e.key.clone());
+        }
+        for gone in self.saved.difference(&now) {
+            prefs.remove(&format!("torrent.{gone}{SUFFIX}"));
+        }
+        self.saved = now;
+        true
+    }
+
+    /// A torrent added without the Add New Torrent window, before it goes to the engine (after
+    /// D74's `exclude::Pending::add`): a `.torrent` is checked now and, held, added stopped in
+    /// upload mode; a magnet is added in upload mode to be checked when its file list comes.
+    /// Nothing while the check is off, or for a torrent already in the session
+    /// (`in_session`): the engine leaves that one as it is. Returns the verdict on a `.torrent`.
+    pub fn on_add(
+        &mut self,
+        p: &mut AddTorrentParams,
+        o: &GuiOptions,
+        in_session: impl FnOnce(&InfoHashes) -> bool,
+    ) -> Option<Verdict> {
+        if !o.fake_check {
+            return None;
+        }
+        let h = hashes_of(p).filter(|h| !in_session(h))?;
+        let key = h.key_hex();
+        match &p.source {
+            TorrentSource::TorrentFile(bytes) => {
+                let ti = TorrentInfo::from_bytes(bytes).ok()?;
+                let v = verdict_of(&ti, &p.file_priorities);
+                match v.level()? {
+                    Level::Hold => {
+                        p.flags = (p.flags | TorrentFlags::PAUSED | TorrentFlags::UPLOAD_MODE)
+                            & !TorrentFlags::AUTO_MANAGED;
+                        self.keys.insert(key.clone(), Entry::new(&key, State::Held, v.clone(), p.file_priorities.clone()));
+                    }
+                    Level::Warn => {
+                        self.keys.insert(key.clone(), Entry::new(&key, State::Warned, v.clone(), p.file_priorities.clone()));
+                    }
+                }
+                self.dirty = true;
+                Some(v)
+            }
+            TorrentSource::Magnet(_) | TorrentSource::InfoHash(_) => {
+                p.flags |= TorrentFlags::UPLOAD_MODE;
+                self.keys.insert(key.clone(), Entry::new(&key, State::Waiting { arrived: false }, Verdict::default(), Vec::new()));
+                self.dirty = true;
+                None
+            }
+            _ => None,
+        }
+    }
+
+    /// A torrent added through the Add New Torrent window, with the files the user chose: its
+    /// findings only mark it (the window showed them). `key` is its info-hash
+    /// (`InfoHashes::key_hex`); `id` its torrent when the engine has it already (a magnet that
+    /// waited for the window).
+    pub fn record(&mut self, key: &str, id: Option<TorrentId>, verdict: Verdict, priorities: Vec<DownloadPriority>) {
+        let e = Entry::new(key, State::Warned, verdict, priorities);
+        if e.verdict.is_clean() {
+            return;
+        }
+        self.dirty = true;
+        match id {
+            Some(id) => {
+                self.ids.insert(id, e);
+            }
+            None => {
+                self.keys.insert(key.to_owned(), e);
+            }
+        }
+    }
+
+    fn found(&mut self, key: &str, id: TorrentId) -> bool {
+        match self.keys.remove(key) {
+            Some(e) => {
+                self.ids.insert(id, e);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Follows the engine; returns what changed. `opts` gives D74's list (files it leaves out do
+    /// not count); `keep_upload_mode` is true during the scheduler's Seeding only hours (a
+    /// magnet found clean stays in upload mode then, as every torrent does).
+    pub fn on_alert(
+        &mut self,
+        alert: &Alert,
+        handle: &SessionHandle,
+        opts: &GuiOptions,
+        keep_upload_mode: bool,
+    ) -> Vec<Outcome> {
+        let mut out = Vec::new();
+        if self.keys.is_empty() && self.ids.is_empty() {
+            return out;
+        }
+        match alert {
+            Alert::TorrentAdded { id, info_hashes, .. } => {
+                let key = info_hashes.key_hex();
+                // a key read back from the preferences that is added again in this run: the
+                // torrent was removed while the program was closed; this add's choices stand
+                if self.keys.get(&key).is_some_and(|e| e.loaded) {
+                    self.keys.remove(&key);
+                    self.dirty = true;
+                } else if self.found(&key, *id) {
+                    if let Some(e) = self.ids.get(id) {
+                        match e.state {
+                            State::Held => out.push(Outcome::Held(*id, e.verdict.clone())),
+                            State::Warned => out.push(Outcome::Warned(*id, e.verdict.clone())),
+                            State::Waiting { .. } => {}
+                        }
+                    }
+                }
+            }
+            Alert::StateUpdate(v) => {
+                for st in v.iter() {
+                    if let Some(e) = self.ids.get(&st.id) {
+                        if let Some(p) = st.private {
+                            self.private.insert(st.id, p);
+                        }
+                        // the metadata came while the program was closed (no `MetadataReceived`)
+                        if e.loaded && !e.asked && st.has_metadata {
+                            if let Some(e) = self.ids.get_mut(&st.id) {
+                                e.asked = true;
+                                if let State::Waiting { arrived } = &mut e.state {
+                                    *arrived = true;
+                                }
+                            }
+                            handle.torrent(st.id).post_file_list();
+                        }
+                        continue;
+                    }
+                    let key = st.info_hashes.key_hex();
+                    if !self.keys.get(&key).is_some_and(|e| e.loaded) {
+                        continue;
+                    }
+                    if let Some(p) = st.private {
+                        self.private.insert(st.id, p);
+                    }
+                    self.found(&key, st.id);
+                    let Some(e) = self.ids.get_mut(&st.id) else { continue };
+                    match e.state {
+                        State::Held => out.push(Outcome::Held(st.id, e.verdict.clone())),
+                        State::Warned => out.push(Outcome::Warned(st.id, e.verdict.clone())),
+                        State::Waiting { .. } => {}
+                    }
+                    if st.has_metadata {
+                        e.asked = true;
+                        if let State::Waiting { arrived } = &mut e.state {
+                            *arrived = true;
+                        }
+                        handle.torrent(st.id).post_file_list();
+                    }
+                }
+            }
+            Alert::AddTorrentFailed { info_hashes: Some(h), .. } => {
+                // a duplicate's hashes name a torrent in the session: leave its entry
+                let key = h.key_hex();
+                if self.keys.get(&key).is_some_and(|e| !e.loaded) {
+                    self.keys.remove(&key);
+                    self.dirty = true;
+                }
+            }
+            Alert::MetadataReceived { id } => {
+                if let Some(e) = self.ids.get_mut(id) {
+                    if let State::Waiting { arrived } = &mut e.state {
+                        *arrived = true;
+                        e.asked = true;
+                        handle.torrent(*id).post_file_list();
+                    }
+                }
+            }
+            Alert::FileList { id, files } if !files.is_empty() => {
+                let Some(e) = self.ids.get_mut(id) else { return out };
+                let (name, private) = (name_of(files), self.private.get(id).copied().unwrap_or(false));
+                match e.state {
+                    State::Waiting { arrived: true } => {
+                        let exclude = crate::exclude::patterns(opts).map_or_else(Vec::new, |p| {
+                            crate::exclude::mask(files.iter().map(|f| (f.path.as_str(), f.pad_file)), &p)
+                        });
+                        let v = verdict_of_entries(name, files, private, &exclude);
+                        let t = handle.torrent(*id);
+                        e.priorities = files
+                            .iter()
+                            .zip(exclude.iter().chain(std::iter::repeat(&false)))
+                            .map(|(f, out)| if *out { DownloadPriority::DONT_DOWNLOAD } else { f.priority })
+                            .collect();
+                        e.codes = v.codes();
+                        e.verdict = v.clone();
+                        self.dirty = true;
+                        match v.level() {
+                            Some(Level::Hold) => {
+                                e.state = State::Held;
+                                t.unset_flags(TorrentFlags::AUTO_MANAGED);
+                                t.pause();
+                                out.push(Outcome::Held(*id, v));
+                            }
+                            level => {
+                                if !keep_upload_mode {
+                                    t.unset_flags(TorrentFlags::UPLOAD_MODE);
+                                }
+                                if level == Some(Level::Warn) {
+                                    e.state = State::Warned;
+                                    out.push(Outcome::Warned(*id, v));
+                                } else {
+                                    self.ids.remove(id);
+                                    self.private.remove(id);
+                                    out.push(Outcome::Clean(*id));
+                                }
+                            }
+                        }
+                    }
+                    State::Held | State::Warned if e.verdict.is_clean() && e.asked => {
+                        // a mark read back: its reasons, from the files as they are now
+                        let v = verdict_of_entries(name, files, private, &[]);
+                        e.priorities = files.iter().map(|f| f.priority).collect();
+                        e.verdict = v;
+                        out.push(Outcome::Reasons(*id));
+                    }
+                    _ => {}
+                }
+            }
+            Alert::TorrentRemoved { id, .. } => {
+                self.private.remove(id);
+                self.dirty |= self.ids.remove(id).is_some();
+            }
+            _ => {}
+        }
+        out
+    }
+
+    /// A held or marked torrent's mark.
+    pub fn level(&self, id: TorrentId) -> Option<Level> {
+        self.ids.get(&id).and_then(Entry::level)
+    }
+
+    /// Whether `id` is held.
+    pub fn is_held(&self, id: TorrentId) -> bool {
+        self.level(id) == Some(Level::Hold)
+    }
+
+    /// Whether `id` must stay in upload mode (waiting for its file list, or held): the
+    /// scheduler leaves its upload mode alone when the Seeding only hours end.
+    pub fn keeps_upload_mode(&self, id: TorrentId) -> bool {
+        self.ids.get(&id).is_some_and(|e| matches!(e.state, State::Waiting { .. } | State::Held))
+    }
+
+    /// The reasons of a held or marked torrent (empty until a restored mark's file list came).
+    pub fn verdict(&self, id: TorrentId) -> Option<&Verdict> {
+        self.ids.get(&id).filter(|e| e.level().is_some()).map(|e| &e.verdict)
+    }
+
+    /// The file priorities `id` had when it was checked.
+    pub fn priorities(&self, id: TorrentId) -> Option<&[DownloadPriority]> {
+        self.ids.get(&id).map(|e| e.priorities.as_slice())
+    }
+
+    /// Download Anyway: a held torrent leaves upload mode (unless `keep_upload_mode`) and joins
+    /// the queue; its mark becomes a warning. Skip Flagged Files is the same after setting
+    /// `skip` (the files to leave out) to Don't Download. True when `id` was held.
+    pub fn allow(&mut self, id: TorrentId, handle: &SessionHandle, keep_upload_mode: bool, skip: Option<Vec<DownloadPriority>>) -> bool {
+        let Some(e) = self.ids.get_mut(&id).filter(|e| e.state == State::Held) else { return false };
+        let t = handle.torrent(id);
+        let skipped = skip.is_some();
+        if let Some(p) = skip {
+            e.priorities = p.clone();
+            t.prioritize_files(p);
+        }
+        if !keep_upload_mode {
+            t.unset_flags(TorrentFlags::UPLOAD_MODE);
+        }
+        t.set_flags(TorrentFlags::AUTO_MANAGED);
+        t.resume();
+        if skipped {
+            // what made it suspicious is not downloaded: no mark left
+            self.ids.remove(&id);
+        } else {
+            e.state = State::Warned;
+        }
+        self.dirty = true;
+        true
+    }
+
+    /// Takes the mark off a torrent (a warning the user dismissed).
+    pub fn dismiss(&mut self, id: TorrentId) -> bool {
+        let gone = self.ids.get(&id).is_some_and(|e| e.state == State::Warned);
+        if gone {
+            self.ids.remove(&id);
+            self.dirty = true;
+        }
+        gone
+    }
+
+    /// Nothing waits or is marked.
+    pub fn is_empty(&self) -> bool {
+        self.keys.is_empty() && self.ids.is_empty()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rookparcel_core::{InfoHashes, Session, Sha1Hash};
+
+    use super::*;
+
+    const N: DownloadPriority = DownloadPriority::NORMAL;
+    const X: DownloadPriority = DownloadPriority::DONT_DOWNLOAD;
+
+    fn gui(on: bool) -> GuiOptions {
+        let mut o = GuiOptions::load(&Prefs::default(), "/dl");
+        o.fake_check = on;
+        o
+    }
+
+    /// A `.torrent` of these files (path components below its folder, size).
+    fn torrent(name: &str, files: &[(&[&str], u64)]) -> Vec<u8> {
+        let bstr = |s: &str| format!("{}:{s}", s.len());
+        let mut list = String::new();
+        for (parts, size) in files {
+            let path: String = parts.iter().map(|p| bstr(p)).collect();
+            list.push_str(&format!("d6:lengthi{size}e4:pathl{path}ee"));
+        }
+        let total: u64 = files.iter().map(|f| f.1).sum();
+        let pieces = total.div_ceil(16_384).max(1);
+        let mut b =
+            format!("d4:infod5:filesl{list}e4:name{}12:piece lengthi16384e6:pieces{}:", bstr(name), 20 * pieces)
+                .into_bytes();
+        b.extend(vec![b'a'; 20 * pieces as usize]);
+        b.extend(b"ee");
+        b
+    }
+
+    fn entry(path: &str, size: u64) -> FileEntry {
+        FileEntry { path: path.into(), size, offset: 0, first_piece: 0, last_piece: 0, pad_file: false, priority: N }
+    }
+
+    #[test]
+    fn a_fake_torrent_file_is_added_held_in_upload_mode() {
+        let bytes = torrent("Film 2024 1080p WEB-DL", &[(&["Film.mp4.exe"], 2_000_000), (&["Film.mkv"], 2_000_000_000)]);
+        let mut checks = Checks::new();
+        let mut p = AddTorrentParams::new(TorrentSource::TorrentFile(bytes.clone()), "/dl");
+        p.flags |= TorrentFlags::AUTO_MANAGED;
+        let v = checks.on_add(&mut p, &gui(true), |_| false).unwrap();
+        assert_eq!(v.level(), Some(Level::Hold));
+        assert!(p.flags.contains(TorrentFlags::PAUSED | TorrentFlags::UPLOAD_MODE));
+        assert!(!p.flags.contains(TorrentFlags::AUTO_MANAGED));
+        // off, or already in the session: left alone
+        for (o, dup) in [(gui(false), false), (gui(true), true)] {
+            let mut p = AddTorrentParams::new(TorrentSource::TorrentFile(bytes.clone()), "/dl");
+            p.flags |= TorrentFlags::AUTO_MANAGED;
+            assert_eq!(Checks::new().on_add(&mut p, &o, |_| dup), None);
+            assert!(!p.flags.contains(TorrentFlags::UPLOAD_MODE));
+        }
+        // the file D74 already left out does not count
+        let mut p = AddTorrentParams::new(TorrentSource::TorrentFile(bytes), "/dl");
+        p.file_priorities = vec![X, N];
+        assert!(Checks::new().on_add(&mut p, &gui(true), |_| false).is_none());
+        assert!(!p.flags.contains(TorrentFlags::UPLOAD_MODE));
+    }
+
+    #[test]
+    fn a_clean_or_suspicious_torrent_file_starts_as_usual() {
+        let mut checks = Checks::new();
+        let clean = torrent("Film 2024 1080p WEB-DL", &[(&["Film.mkv"], 2_000_000_000)]);
+        let mut p = AddTorrentParams::new(TorrentSource::TorrentFile(clean), "/dl");
+        assert_eq!(checks.on_add(&mut p, &gui(true), |_| false), None);
+        assert!(checks.is_empty());
+        let small = torrent("Film 2024 1080p WEB-DL", &[(&["Film.mkv"], 20_000_000)]);
+        let mut p = AddTorrentParams::new(TorrentSource::TorrentFile(small), "/dl");
+        let flags = p.flags;
+        let v = checks.on_add(&mut p, &gui(true), |_| false).unwrap();
+        assert_eq!(v.level(), Some(Level::Warn));
+        assert_eq!(p.flags, flags);
+        assert!(!checks.is_empty());
+    }
+
+    #[test]
+    fn a_magnet_waits_in_upload_mode_and_is_held_or_let_go() {
+        let session = Session::start_mock(Default::default(), Default::default());
+        let handle = session.handle();
+        for (fake, held) in [(true, true), (false, false)] {
+            let h = InfoHashes::v1(Sha1Hash([if fake { 1 } else { 2 }; 20]));
+            let uri = format!("magnet:?xt=urn:btih:{}", h.key_hex());
+            let mut p = AddTorrentParams::new(TorrentSource::Magnet(uri), "/dl");
+            p.flags |= TorrentFlags::AUTO_MANAGED | TorrentFlags::PAUSED;
+            let mut checks = Checks::new();
+            assert_eq!(checks.on_add(&mut p, &gui(true), |_| false), None);
+            assert!(p.flags.contains(TorrentFlags::UPLOAD_MODE | TorrentFlags::AUTO_MANAGED));
+            let id = TorrentId::from_raw(if fake { 1 } else { 2 });
+            let name = "Film 2024 1080p WEB-DL".to_owned();
+            let o = gui(true);
+            let added = Alert::TorrentAdded { id, info_hashes: h, name };
+            assert!(checks.on_alert(&added, &handle, &o, false).is_empty());
+            assert!(checks.keeps_upload_mode(id) && checks.level(id).is_none());
+            // a file list before the metadata (the Files tab) is no verdict
+            let files = if fake {
+                vec![entry("Film/Film.mkv", 2_000_000_000), entry("Film/Codec.exe", 1_000_000)]
+            } else {
+                vec![entry("Film/Film.mkv", 2_000_000_000)]
+            };
+            let list = Alert::FileList { id, files: files.into() };
+            assert!(checks.on_alert(&list, &handle, &o, false).is_empty());
+            checks.on_alert(&Alert::MetadataReceived { id }, &handle, &o, false);
+            let out = checks.on_alert(&list, &handle, &o, false);
+            assert_eq!(checks.is_held(id), held);
+            assert_eq!(checks.keeps_upload_mode(id), held);
+            match &out[..] {
+                [Outcome::Held(i, v)] if held => assert!(*i == id && v.files_at(Level::Hold) == [1]),
+                [Outcome::Clean(i)] if !held => assert_eq!(*i, id),
+                other => panic!("{other:?}"),
+            }
+            if held {
+                assert_eq!(checks.priorities(id), Some(&[N, N][..]));
+                // Skip Flagged Files: what made it suspicious is left out, and no mark stays
+                let skip = without(checks.priorities(id).unwrap(), 2, &[1]);
+                assert_eq!(skip, [N, X]);
+                assert!(checks.allow(id, &handle, false, Some(skip)));
+                assert!(checks.level(id).is_none() && !checks.keeps_upload_mode(id));
+            }
+        }
+    }
+
+    #[test]
+    fn download_anyway_leaves_a_warning_and_dismiss_takes_it_off() {
+        let session = Session::start_mock(Default::default(), Default::default());
+        let handle = session.handle();
+        let bytes = torrent("Film 2024 1080p WEB-DL", &[(&["Film.mp4.exe"], 2_000_000)]);
+        let mut checks = Checks::new();
+        let mut p = AddTorrentParams::new(TorrentSource::TorrentFile(bytes), "/dl");
+        let h = hashes_of(&p).unwrap();
+        checks.on_add(&mut p, &gui(true), |_| false);
+        let id = TorrentId::from_raw(5);
+        let out = checks.on_alert(
+            &Alert::TorrentAdded { id, info_hashes: h, name: "Film".into() },
+            &handle,
+            &gui(true),
+            false,
+        );
+        assert!(matches!(&out[..], [Outcome::Held(i, _)] if *i == id));
+        assert!(checks.is_held(id));
+        assert!(!checks.dismiss(id), "a hold is not dismissed");
+        assert!(checks.allow(id, &handle, false, None));
+        assert_eq!(checks.level(id), Some(Level::Warn));
+        assert!(!checks.allow(id, &handle, false, None), "only once");
+        assert!(checks.dismiss(id));
+        assert!(checks.level(id).is_none());
+    }
+
+    #[test]
+    fn marks_are_kept_over_a_restart_but_restored_torrents_are_never_checked() {
+        let session = Session::start_mock(Default::default(), Default::default());
+        let handle = session.handle();
+        let mut prefs = Prefs::default();
+        let bytes = torrent("Film 2024 1080p WEB-DL", &[(&["Film.mp4.exe"], 2_000_000)]);
+        let mut checks = Checks::new();
+        let mut p = AddTorrentParams::new(TorrentSource::TorrentFile(bytes), "/dl");
+        let h = hashes_of(&p).unwrap();
+        checks.on_add(&mut p, &gui(true), |_| false);
+        let id = TorrentId::from_raw(3);
+        let added = Alert::TorrentAdded { id, info_hashes: h, name: "Film".into() };
+        checks.on_alert(&added, &handle, &gui(true), false);
+        assert!(checks.save(&mut prefs));
+        assert_eq!(prefs.get(&format!("torrent.{}.fake", h.key_hex())), Some("hold:1,8"));
+        assert!(!checks.save(&mut prefs), "unchanged");
+
+        // the restart: the mark comes back at the torrent's first status, with its reasons asked for
+        let mut back = Checks::load(&prefs);
+        let mut st = rookparcel_core::TorrentStatus::default();
+        st.id = TorrentId::from_raw(9);
+        st.info_hashes = h;
+        st.name = "Film 2024 1080p WEB-DL".into();
+        st.has_metadata = true;
+        let out = back.on_alert(&Alert::StateUpdate(vec![st.clone()]), &handle, &gui(true), false);
+        assert!(matches!(&out[..], [Outcome::Held(i, v)] if *i == st.id && v.is_clean()));
+        assert!(back.is_held(st.id));
+        let list = Alert::FileList { id: st.id, files: vec![entry("Film.mp4.exe", 2_000_000)].into() };
+        let out = back.on_alert(&list, &handle, &gui(true), false);
+        assert_eq!(out, [Outcome::Reasons(st.id)]);
+        assert_eq!(back.verdict(st.id).unwrap().level(), Some(Level::Hold));
+        assert!(back.is_held(st.id), "still held");
+
+        // another restored torrent is left alone
+        let mut other = st.clone();
+        other.id = TorrentId::from_raw(10);
+        other.info_hashes = InfoHashes::v1(Sha1Hash([9; 20]));
+        assert!(back.on_alert(&Alert::StateUpdate(vec![other.clone()]), &handle, &gui(true), false).is_empty());
+        assert!(back.level(other.id).is_none());
+
+        // removed: the key goes at the next save
+        back.on_alert(&Alert::TorrentRemoved { id: st.id, info_hashes: h }, &handle, &gui(true), false);
+        assert!(back.save(&mut prefs));
+        assert_eq!(prefs.get(&format!("torrent.{}.fake", h.key_hex())), None);
+    }
+
+    #[test]
+    fn the_add_windows_choices_only_mark() {
+        let mut checks = Checks::new();
+        checks.record("ab", None, Verdict::default(), Vec::new());
+        assert!(checks.is_empty(), "clean: nothing to keep");
+        let bytes = torrent("Film 2024 1080p WEB-DL", &[(&["Film.mp4.exe"], 2_000_000)]);
+        let ti = TorrentInfo::from_bytes(&bytes).unwrap();
+        let v = verdict_of(&ti, &[]);
+        assert_eq!(v.level(), Some(Level::Hold));
+        let id = TorrentId::from_raw(4);
+        checks.record("ab", Some(id), v, Vec::new());
+        assert_eq!(checks.level(id), Some(Level::Warn), "the user chose it in the window");
+    }
+}

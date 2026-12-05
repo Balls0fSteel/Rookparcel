@@ -17,7 +17,8 @@ use std::collections::{HashMap, HashSet};
 use rookparcel_core::{InfoHashes, TorrentId, TorrentStatus};
 
 use crate::columns::{Column, RowExtra, natural_cmp, natural_key_into};
-use crate::status::{Category, status_text};
+use crate::fake_check::Level;
+use crate::status::{Category, row_status_text};
 
 /// What the category tree selected.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -27,6 +28,8 @@ pub enum Filter {
     Label(String),
     /// Torrents with this tag (D76); the empty tag means "no tag" (torrents without any).
     Tag(String),
+    /// Torrents the fake download check held or marked (D93).
+    Suspicious,
 }
 
 impl Default for Filter {
@@ -41,6 +44,8 @@ pub struct TorrentList {
     /// Torrents the user paused (rather than stopped).
     paused: HashSet<TorrentId>,
     labels: HashMap<TorrentId, String>,
+    /// The fake download check's marks (D93).
+    fake: HashMap<TorrentId, Level>,
     /// Each tagged torrent's tags (D76), in [`crate::tags::cmp`] order, never empty.
     tags: HashMap<TorrentId, Vec<String>>,
     /// Every known tag, in [`crate::tags::cmp`] order (at most [`crate::tags::MAX_TAGS`]).
@@ -186,7 +191,7 @@ impl TorrentList {
         let Some((col, _)) = self.sort else { return false };
         let x = self.extra(old.id);
         let o = match col {
-            Column::Status => status_text(old, x.user_paused).cmp(&status_text(new, x.user_paused)),
+            Column::Status => row_status_text(old, x).cmp(&row_status_text(new, x)),
             _ => col.cmp(old, new, x, x),
         };
         o != Ordering::Equal || old.name != new.name
@@ -214,6 +219,9 @@ impl TorrentList {
         self.paused.remove(&id);
         self.labels.remove(&id);
         self.tags.remove(&id);
+        if self.fake.remove(&id).is_some() && self.filter == Filter::Suspicious {
+            self.refilter = true;
+        }
         self.dirty = true;
         self.generation += 1;
     }
@@ -237,6 +245,31 @@ impl TorrentList {
         }
         self.dirty = true;
         self.generation += 1;
+    }
+
+    /// Sets or (with `None`) clears a torrent's fake download check mark (D93).
+    pub fn set_fake_mark(&mut self, id: TorrentId, mark: Option<Level>) {
+        let old = match mark {
+            Some(l) => self.fake.insert(id, l),
+            None => self.fake.remove(&id),
+        };
+        if old == mark {
+            return;
+        }
+        if self.sort.is_some_and(|(c, _)| c == Column::Status) && self.rows.contains_key(&id) {
+            self.moved.insert(id);
+        }
+        if self.filter == Filter::Suspicious {
+            self.refilter = true;
+        }
+        self.dirty = true;
+        self.generation += 1;
+    }
+
+    /// How many torrents the fake download check held or marked: the Suspicious category is
+    /// shown while there are any.
+    pub fn suspicious(&self) -> usize {
+        self.fake.keys().filter(|id| self.rows.contains_key(id)).count()
     }
 
     /// Sets or (with an empty string) clears a torrent's label.
@@ -415,6 +448,7 @@ impl TorrentList {
     pub fn extra(&self, id: TorrentId) -> RowExtra<'_> {
         RowExtra {
             user_paused: self.paused.contains(&id),
+            fake: self.fake.get(&id).copied(),
             label: self.labels.get(&id).map_or("", String::as_str),
             tags: self.tags_of(id),
         }
@@ -475,7 +509,7 @@ impl TorrentList {
         let st = self.rows.get(&id)?;
         let extra = self.extra(id);
         let status = match self.sort {
-            Some((Column::Status, _)) => status_text(st, extra.user_paused),
+            Some((Column::Status, _)) => row_status_text(st, extra),
             _ => String::new(),
         };
         Some(SortRow { st, extra, status })
@@ -554,6 +588,7 @@ impl TorrentList {
         if reorder || self.refilter {
             self.refilter = false;
             let (rows, labels, tags, search) = (&self.rows, &self.labels, &self.tags, self.search.as_str());
+            let fake = &self.fake;
             let label = |id: &TorrentId| labels.get(id).map_or("", String::as_str);
             // the search looks at names only, never at labels or tags
             let found = |id: &TorrentId| name_matches(&rows[id].name, search);
@@ -574,6 +609,9 @@ impl TorrentList {
                     .copied()
                     .filter(|id| tags.get(id).is_some_and(|v| v.iter().any(|x| x == t)) && found(id))
                     .collect(),
+                Filter::Suspicious => {
+                    self.order.iter().copied().filter(|id| fake.contains_key(id) && found(id)).collect()
+                }
             };
             if view != self.view {
                 self.previous_view = std::mem::replace(&mut self.view, view);
@@ -708,6 +746,35 @@ mod tests {
         assert_eq!(Column::Status.text(l.get(id).unwrap(), l.extra(id)), "Paused");
     }
 
+    /// D93: the fake download check's marks in the Status column and the Suspicious filter.
+    #[test]
+    fn suspicious_torrents_are_marked_and_filtered() {
+        use crate::fake_check::Level;
+        let mut l = TorrentList::new();
+        l.update([st(1, "a", 0, false), st(2, "b", 0, false), st(3, "c", 0, false)]);
+        let (a, b) = (TorrentId::from_raw(1), TorrentId::from_raw(2));
+        let mut held = l.get(a).unwrap().clone();
+        held.flags = rookparcel_core::TorrentFlags::PAUSED | rookparcel_core::TorrentFlags::UPLOAD_MODE;
+        l.update([held]);
+        l.set_fake_mark(a, Some(Level::Hold));
+        l.set_fake_mark(b, Some(Level::Warn));
+        assert_eq!(Column::Status.text(l.get(a).unwrap(), l.extra(a)), "Held: suspicious");
+        let plain = Column::Status.text(l.get(b).unwrap(), l.extra(b));
+        assert!(plain.ends_with(" · Suspicious"), "{plain}");
+        assert_eq!(l.suspicious(), 2);
+        l.set_filter(Filter::Suspicious);
+        l.refresh();
+        assert_eq!(l.view(), [a, b]);
+        assert_eq!(rebuilt(&l), [a, b]);
+        l.set_fake_mark(b, None);
+        l.refresh();
+        assert_eq!(l.view(), [a]);
+        l.remove(a);
+        l.refresh();
+        assert!(l.view().is_empty());
+        assert_eq!(l.suspicious(), 0);
+    }
+
     /// The view as it was built before it was kept incrementally: every row filtered, then
     /// sorted from scratch.
     fn rebuilt(l: &TorrentList) -> Vec<TorrentId> {
@@ -718,6 +785,7 @@ mod tests {
                 Filter::Label(x) => l.extra(id).label == x,
                 Filter::Tag(t) if t.is_empty() => l.tags_of(id).is_empty(),
                 Filter::Tag(t) => l.tags_of(id).contains(t),
+                Filter::Suspicious => l.extra(id).fake.is_some(),
             })
             .filter(|&id| l.get(id).unwrap().name.to_lowercase().contains(l.search()))
             .collect();
