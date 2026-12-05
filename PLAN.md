@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Last updated: 2026-12-05_093407_1796459647
+Last updated: 2026-12-05_110538_1796465138
 
 Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D92](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
@@ -19,7 +19,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Current status
 
-- **1.2.138:** issue #13, **Pre-allocate all files** on Linux and macOS, grey on Windows and FreeBSD (D92, DISKIO.md "Pre-allocation"). Open: answer issue #13; read-back on a real Unix hard disk; the box on a real Mac.
+- **1.2.138-1.2.139 (unpublished):** issue #13, **Pre-allocate all files** on Linux and macOS, grey on Windows and FreeBSD (D92, DISKIO.md "Pre-allocation"). Tested on Btrfs, XFS, NTFS, FAT, exFAT, SMB, a hard disk, GTK and the Mac VM. Open: answer issue #13.
 - **1.2.137 (published 2026-12-05; carries 1.2.135-1.2.136):** the Disk Cache page's write cache box, Web UI dates in the browser's zone, the unmounted save path guard, settings copies without secrets, Run Program's "added" after a magnet's OK, the Trackers page's refusals. Its review: three Lows fixed, two Lows and the Info items in BACKLOG "Release review 1.2.137".
 - **1.2.134 (2026-12-04):** issue #12, the write hold (D3; DISKIO.md), libtorrent 2.0.16 and 2.1.3 (PORTING.md), client ID -RP1016-. **1.2.127 (2026-12-04):** DPI and discoverability. **1.2.102 (2026-12-03):** issue #9, icon packs (D91), toolbar icons (D90); its one Low left (BACKLOG "Icon skins").
 - **1.2.96 (2026-12-02; carries 1.2.82-1.2.95):** D82-D89 (peer countries, checks that continue, piece bars, uTP on fast lines, seeding by demand, the connection question, the country list mirror). **1.2.79-1.2.81:** the Gaming page (D80), AppImages on Ubuntu 22.04 (D81). **1.2.70-1.2.77:** review fixes, the storage hold (D79).

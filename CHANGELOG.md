@@ -4,6 +4,25 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-05_110538_1796465138: 1.2.139, pre-allocation tested on the rest
+
+- **Asked for by the owner** ("set it all up and test"): Btrfs and XFS reserve without writing
+  (VM, `btrfs-progs` and `xfsprogs` installed there). SMB against a Windows server (a temporary
+  user, share and firewall rule on the Windows VM, all removed): the server's file gets valid
+  data length 0 and a write at the end fills 3 GiB, so the skip is right.
+- **Hard disk read-back** (the owner's USB mirror, uncached reads of the VM's file layouts):
+  XFS 81-85 MB/s fragmented against 157-163 reserved, ext4 145-148 against 157-162 (165 in
+  order). The wiki gives the times; DISKIO.md the method.
+- **New swarm tests:** a full download with the box on fills its reserved `.!ut` files and ends
+  plain and whole; pre-allocated files go with Delete Data after a restart (fails without the
+  record). They pass on Windows, ext4, XFS, NTFS (the skip), and the real Mac on APFS, exFAT and
+  HFS+; core passes on the VM and the Mac.
+- **Seen live:** GTK on the VM (the box, its tooltip, the ini, files reserved on add and on Don't
+  Download to Normal, Delete Data after a restart, the NTFS Logger line); the Mac app on the Mac
+  VM through the Preferences tour's new D92 steps (enabled, tooltip and help line, ini).
+- **Test notes:** Ubuntu 26.04's Rust `dd` refuses `iflag=direct`; VMware serves a guest's disk
+  reads from the host cache, so read the disk image unbuffered on the host instead.
+
 ## 2026-12-05_093407_1796459647: 1.2.138, the pre-allocation review
 
 - **Fixed before release:** two threads could both create a file and one shorten the other's
@@ -166,25 +185,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
 - `lt-swarm download-disk` (the real engine into a chosen folder; `--write-cache off|on|both`)
   for the engine A/B, `--rate` for slow lines.
 - Tests: core (3 new hold tests), workspace clippy `-D warnings` and tests; settings fixture 1.2.131.
-
-## 2026-12-04_184719_1796406439: 1.2.130, fixes from libtorrent 2.0.16 and 2.1.3
-
-- **Survey** (issue #12): every ChangeLog line of 2.0.16 and 2.1.3 against the port; what
-  applies is in, the rest in BACKLOG. The engine stays a 2.0.11 port; 2.1's disk cache is the
-  next entry's subject.
-- **DHT:** lookups don't count the short timeout as a failure and never query our own ID;
-  a routing-table split keeps its replacements and `depth()` no longer sticks at -1;
-  `get_peers` and `sample_infohashes` sample without bias; one IPv6 /56 holds at most 16
-  announces per info-hash.
-- **Trackers and web seeds:** dot segments after `/announce` fail the SSRF check; redirect
-  URLs over 4096 bytes are refused; announce intervals are capped at a week; a web-seed
-  redirect chain stops after 5, and seeds left with no files by redirects no longer use up
-  web-seed connections.
-- **PEX:** an incoming peer's listen port goes through the port filter and the privileged-port
-  rule before we pass it on.
-- **v2 and renames:** hash replies for files that share a root are matched; a torrent whose
-  files share a root but not a size is refused (`TorrentInconsistentFileRoots`); a rename back
-  to a sanitized duplicate name survives a restart.
-- **Peer ID:** `-RP1016-` from 1.2.132, as the PEX and DHT fixes change what we send.
-- Tests: upstream's new DHT, storage, tracker, PEX, web-seed (`redirect_chain`,
-  `redirect_chain_limit`) and rename tests ported; core suite passes.
