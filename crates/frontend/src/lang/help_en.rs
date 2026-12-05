@@ -94,6 +94,8 @@ helps! {
     PrefShowAddDialog = "Opens the Add New Torrent window for each torrent you add, to choose the folder and the files first; for a magnet link, once its file list has arrived. Off, torrents are added at once with the defaults.";
     /// frontend: crates/frontend/src/exclude.rs (mask: the file's own name, pad files, all-matching torrents; apply_to_new, Pending for magnets), patterns.rs (SkipPatterns: * ?, separators, no case), add.rs (FileTree::for_add)
     PrefExcludeNames = "Files whose names match one of these patterns are not downloaded: they start unchecked in torrents you add from now on. Separate the patterns with semicolons; * stands for any characters and ? for one, and case does not matter, as in *.lnk; Thumbs.db; *sample*. Only a file's own name counts, not its folders. You can still tick such a file in the Add New Torrent window, or later on the Files tab. A torrent whose every file matches is left alone.";
+    /// frontend: crates/frontend/src/fake_check.rs (check: the rules, Level::Hold / Warn), marks.rs (Pending: magnets in upload mode until their file list)
+    PrefFakeCheck = "Before a torrent you add downloads anything, its file names and sizes are checked for signs of a fake: a program posing as a video (Film.mp4.exe), a program in a film, album or book, or a film locked in an archive with a password file. Such a torrent is held until you decide. Weaker signs, such as a 1080p film of 200 MB, only mark it as suspicious. Nothing is sent anywhere, and the files themselves are left to your antivirus.";
 
     // ---- Preferences > Directories
     /// frontend: crates/frontend/src/options.rs (GuiOptions::download_dir)

@@ -1785,4 +1785,79 @@ strings! {
     LogGeoipError = "Peer countries: the database could not be downloaded: {error}";
     /// Error: what was downloaded is not a list of address ranges and countries.
     GeoipErrNotList = "the file is not an IP to country list";
+
+    // ---- The fake download check (D93)
+
+    /// Preferences > UI Settings > When Adding Torrents: check box, on by default. Only names and
+    /// sizes are looked at; nothing is sent anywhere.
+    PrefFakeCheck = "Check new torrents for signs of a fake download";
+    /// The Status column of a torrent held by the check: it downloads nothing until the user
+    /// decides.
+    StatusHeldSuspicious = "Held: suspicious";
+    /// The Status column of a torrent the check only warns about: {status} is its usual status
+    /// ("Downloading", "Seeding"...).
+    StatusSuspicious = "{status} · Suspicious";
+    /// The category list: torrents the check held or warns about. Shown only when there are any.
+    CatSuspicious = "Suspicious";
+    /// In a reason below: {file} is a file's name, {count} how many other files the same reason
+    /// is about.
+    FcFileAndMore = "{file} and {count} more";
+    /// A reason: a program whose name ends like a video, a picture or a document (Film.mp4.exe),
+    /// or hides its real end with invisible characters. {file} is its name.
+    FcDisguisedProgram = "“{file}” is a program made to look like another kind of file.";
+    /// A reason: a program in a torrent of films or episodes. {file} is its name.
+    FcProgramInVideo = "“{file}” is a program. A film or an episode never needs one.";
+    /// A reason: a program in a music album. {file} is its name.
+    FcProgramInMusic = "“{file}” is a program. An album never needs one.";
+    /// A reason: a program in an e-book. {file} is its name.
+    FcProgramInBook = "“{file}” is a program. A book never needs one.";
+    /// A reason: the video is inside an archive next to a file about a password.
+    FcLockedArchive = "The video is locked in an archive with a password file. The password is usually sold or hidden somewhere else.";
+    /// A reason: {quality} is like 1080p or 4K, {size} like 120 MB.
+    FcTooSmall = "Too small for {quality} video: {size}.";
+    /// A reason: a film's whole video is {size}, like 40 MB.
+    FcTooSmallFilm = "Too small for a film: {size}.";
+    /// A reason: the name gives a film's year, and that year has not come yet.
+    FcFutureYear = "The name says {year}, a year that has not come yet.";
+    /// A reason: .wmv and .asf are old Windows video formats; a "codec" is software that plays a
+    /// format. Fake films use them to ask the viewer to install a "codec" that is malware.
+    FcOnlyWmv = "The only video is .wmv or .asf, which fakes use to make you install a “codec”.";
+    /// A reason: a web link file in the torrent says to download or watch the film on a website.
+    FcLinkElsewhere = "“{file}” is a link telling you to download or watch somewhere else.";
+    /// A reason: the torrent's name looks like a film's, but it has no video file.
+    FcNoVideo = "The name says it is a video, but there is no video file.";
+    /// A reason: the torrent's name looks like a film's, but the video is inside an archive.
+    FcVideoInArchive = "The name says it is a video, but the video is inside an archive.";
+    /// A reason: a program in a course. Only a warning, as courses often include software.
+    FcProgramInCourse = "“{file}” is a program. Courses often include the software they teach, so take a look first.";
+    /// The title of the window that shows why a torrent looks fake.
+    FcTitle = "Suspicious Download";
+    /// Above the reasons, for a torrent held before downloading. {name} is the torrent's name.
+    FcHeldIntro = "Rookparcel held “{name}” before it downloaded anything:";
+    /// Above the reasons, for a torrent that downloads but looks suspicious.
+    FcWarnIntro = "“{name}” may be fake:";
+    /// Below the reasons.
+    FcNote = "Rookparcel only looks at the names and sizes of the files. Your antivirus checks the files themselves.";
+    /// A button: set the files the reasons name to Don't Download and start the rest.
+    FcSkipFlagged = "Skip flagged files";
+    /// A button: start the torrent with all its files, as chosen.
+    FcDownloadAnyway = "Download anyway";
+    /// A button: remove the torrent from the list (its files stay).
+    FcRemove = "Remove torrent";
+    /// A button: close the window and leave the torrent held.
+    FcKeepHeld = "Keep on hold";
+    /// The question after "Download anyway". {name} is the torrent's name.
+    FcConfirmAnyway = "Download “{name}” anyway, with the files the warning is about? Only open them if you trust where they came from.";
+    /// The torrent list's right-click menu: opens the window above. Shown for suspicious torrents.
+    MenuWhySuspicious = "Why Suspicious?";
+    /// The General tab: a line under Status with the first reason.
+    GenSuspicious = "Suspicious:";
+    /// Logger: a torrent was held. {reason} is one of the reasons above.
+    LogFakeHeld = "Held “{name}”: {reason}";
+    /// Logger: a torrent looks suspicious but downloads.
+    LogFakeWarned = "“{name}” may be fake: {reason}";
+    /// The Add New Torrent window: above the reasons, when the torrent looks fake.
+    AddSuspicious = "This torrent looks suspicious. The files below with a warning start unchecked.";
+    /// The Add New Torrent window: the same, when no other file would be left to download.
+    AddSuspiciousAll = "This torrent looks suspicious.";
 }
