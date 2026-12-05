@@ -155,7 +155,13 @@ impl Bound {
 struct Extras {
     icon: Option<(usize, CellIcon)>,
     tree: Option<CellTree>,
+    mark: Option<CellMark>,
 }
+
+/// A row's mark in the first column ([`Table::with_tree`]): the tooltip of a row whose name gets
+/// [`rookparcel_frontend::fake_hold::FILE_MARK`] before it (a file the fake download check's
+/// reasons name, D93); `None` for the others.
+pub type CellMark = Rc<dyn Fn(usize) -> Option<String>>;
 
 pub struct Table {
     pub view: gtk::ColumnView,
@@ -190,13 +196,14 @@ impl Table {
         menu: Option<ContextMenu>,
         icon: Option<(usize, CellIcon)>,
     ) -> Table {
-        Table::build(columns, text, drawn, menu, Extras { icon, tree: None }, None)
+        Table::build(columns, text, drawn, menu, Extras { icon, tree: None, mark: None }, None)
     }
 
     /// As [`new`](Table::new), with the first column drawn as a folder tree while `tree` gives
     /// its rows: the name indented by its depth after an expander arrow (folders only, which
     /// `expand` gets the clicks of) and the theme's folder or file icon. The text is the name.
-    /// `drawn` is a column drawn by `paint` instead of text (the Files tab's piece bars, D84).
+    /// `drawn` is a column drawn by `paint` instead of text (the Files tab's piece bars, D84);
+    /// `mark` marks rows in the first column ([`CellMark`]).
     pub fn with_tree(
         columns: &[ColumnDef],
         text: CellText,
@@ -204,8 +211,10 @@ impl Table {
         menu: Option<ContextMenu>,
         tree: CellTree,
         expand: Expand,
+        mark: CellMark,
     ) -> Table {
-        Table::build(columns, text, drawn, menu, Extras { icon: None, tree: Some(tree) }, Some(expand))
+        let extras = Extras { icon: None, tree: Some(tree), mark: Some(mark) };
+        Table::build(columns, text, drawn, menu, extras, Some(expand))
     }
 
     fn build(
@@ -624,7 +633,22 @@ fn draw(widget: &gtk::Widget, text: &CellText, extras: &Extras, row: usize, colu
             let name = text(row, column);
             draw_tree(named, tree, &name, row);
             if let Some(l) = named.last_child().and_downcast::<gtk::Label>() {
-                set_text(&l, &name);
+                let tip = extras.mark.as_ref().and_then(|m| m(row));
+                match &tip {
+                    Some(why) => {
+                        set_text(&l, &format!("{}{name}", rookparcel_frontend::fake_hold::FILE_MARK));
+                        let tip = format!("{name}\n{why}");
+                        if l.tooltip_text().as_deref() != Some(tip.as_str()) {
+                            l.set_tooltip_text(Some(&tip));
+                        }
+                    }
+                    None => {
+                        set_text(&l, &name);
+                        if l.tooltip_text().is_some() {
+                            l.set_tooltip_text(None);
+                        }
+                    }
+                }
             }
             return;
         }

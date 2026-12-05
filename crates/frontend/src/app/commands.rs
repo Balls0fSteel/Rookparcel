@@ -175,6 +175,12 @@ impl Core {
         self.checks.review(id, self.list.get(id).map_or("", |st| st.name.as_str()))
     }
 
+    /// The Files tab's mark of the shown torrent's file `file` (its index in the torrent): the
+    /// fake download check's reasons naming it (D93, [`crate::fake_hold::file_mark`]).
+    pub fn file_mark(&self, file: usize) -> Option<(crate::fake_check::Level, String)> {
+        self.checks.file_mark(self.detail.id?, file)
+    }
+
     /// Why Suspicious?'s answer (Download Anyway after its question,
     /// [`crate::fake_hold::Review::confirm_anyway`]). Remove keeps the files: nothing of a held
     /// torrent was downloaded, and a marked one's are the user's to judge.

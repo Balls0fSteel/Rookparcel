@@ -131,6 +131,8 @@ A held torrent shows **Held: suspicious** in the Status column and stays held af
 
 **Marked.** Weaker signs only mark the torrent, which downloads as usual and shows, for example, **Downloading · Suspicious**: a video too small for the quality its name claims (a 1080p film of 200 MB), a year that has not come yet, only `.wmv` or `.asf` video (fakes use them to make you install a "codec"), a link file telling you to download or watch somewhere else, a film's name with no video file (a scene release packed in numbered archives with its `.sfv` checksums is fine), or a program in a course. Samples and trailers do not count as the film. **Why Suspicious?** shows the reasons; **Not fake: clear the warning** takes the mark off.
 
+To see for yourself, open **Show the files** in the same window: it lists the torrent's files, those the reasons name first with ⚠ (up to 20; the Files tab has them all). The [Files tab](Torrent-details-and-files#files) marks those files with ⚠ as well; on Windows, Linux and in the Web UI, pointing at one shows its reasons.
+
 While any torrent is held or marked, the category list has a **Suspicious** entry under **Torrents**. The General tab shows the reasons under the status, and the Logger has a line for each torrent held or marked. The Windows, Linux and Mac windows and the Web UI all show the same marks and offer the same choices.
 
 **In the Add New Torrent window** nothing is held: a warning over the contents gives the main reason, the files a strong sign names start unticked when that leaves something to download, and **OK** says **Download anyway** while one of them is ticked. What you choose there only marks the torrent, and **Why Suspicious?** lists every reason afterwards.

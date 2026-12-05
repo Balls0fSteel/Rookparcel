@@ -2512,10 +2512,19 @@
           if (j === 0 && treeMode && td) {
             // the name under its folder's toggle, indented by depth; the path as the tip
             setTextIf(td.firstChild, r.dir ? (treeShown || r.expanded ? "▾" : "▸") : "");
-            setTextIf(td.lastChild, text);
+            // a file the fake download check's reasons name (D93): ⚠ and the reasons
+            const fake = !r.dir && r.row.fake;
+            setTextIf(td.lastChild, fake ? "⚠ " + text : text);
             const pad = 6 + r.depth * 16 + "px";
             if (td.style.paddingInlineStart !== pad) td.style.paddingInlineStart = pad;
-            const tip = r.dir ? r.key : r.row.c[0] || "";
+            const tip = r.dir ? r.key : (r.row.c[0] || "") + (fake ? "\n" + fake : "");
+            if (td.title !== tip) td.title = tip;
+            return;
+          }
+          if (j === 0 && files && td) {
+            const shown = r.fake ? "⚠ " + text : text;
+            if (td.textContent !== shown) td.textContent = shown;
+            const tip = r.fake ? text + "\n" + r.fake : text;
             if (td.title !== tip) td.title = tip;
             return;
           }
@@ -6011,6 +6020,18 @@
       li.textContent = reason;
       list.appendChild(li);
     }
+    // the files, those the reasons name first (marked ⚠), closed until asked for
+    const files = $("suspicious-files");
+    const fileList = $("suspicious-file-list");
+    fileList.textContent = "";
+    for (const line of (r.files || []).concat(r.files_more ? [r.files_more] : [])) {
+      const li = document.createElement("li");
+      li.textContent = line;
+      fileList.appendChild(li);
+    }
+    setText("suspicious-files-label", r.files_label || "");
+    files.open = false;
+    files.hidden = !(r.files && r.files.length);
     const btns = $("suspicious-btns");
     btns.textContent = "";
     for (const [id, label] of r.choices) {

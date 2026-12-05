@@ -941,6 +941,8 @@ fn files(e: &Entry, st: &State, bars: bool, msg: &mut Json) -> bool {
         Some(Reply::Progress(d)) => d,
         _ => &[],
     };
+    // the files the fake download check's reasons name (D93): `fake`, the reasons
+    let verdict = st.fake_verdict(e);
     let rows: Vec<Json> = list
         .iter()
         .enumerate()
@@ -962,7 +964,11 @@ fn files(e: &Entry, st: &State, bars: bool, msg: &mut Json) -> bool {
                 f.first_piece.into(),
                 priority_rank(f.priority).into(),
             ];
-            row(cells, keys).with("i", i).with("p", ppm / 1000).with("prio", f.priority.0 as i64)
+            let row = row(cells, keys).with("i", i).with("p", ppm / 1000).with("prio", f.priority.0 as i64);
+            match verdict.as_ref().and_then(|v| rookparcel_frontend::fake_hold::file_mark(v, i)) {
+                Some((_, reasons)) => row.with("fake", reasons),
+                None => row,
+            }
         })
         .collect();
     msg.set("rows", Json::Arr(rows));

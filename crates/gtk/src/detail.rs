@@ -47,6 +47,10 @@ pub type Visit<'a> = dyn FnMut(&Detail, Option<(&TorrentStatus, bool)>) + 'a;
 /// held or marked it (D93): the General tab shows them, unless the application state is busy.
 pub type Suspicion = fn() -> Option<(String, String)>;
 
+/// The reasons naming the file in a Files tab row, while the fake download check held or
+/// marked the selected torrent (D93): the row's name gets ⚠ and they are its tooltip.
+pub type FileMark = fn(usize) -> Option<String>;
+
 fn with<R>(peek: Peek, f: impl FnOnce(&Detail, Option<(&TorrentStatus, bool)>) -> R) -> Option<R> {
     let mut f = Some(f);
     let mut out = None;
@@ -111,10 +115,13 @@ pub type ExpandFolder = Rc<dyn Fn(usize, Option<bool>) -> bool>;
 impl Details {
     /// `on_switch` gets the tab the user picks; `peers_menu` and `files_menu` open the Peers
     /// and the Files tab's menus; `expand` opens and closes the Files tab's folders (their
-    /// arrows, Right and Left); `suspicion` gives the General tab's fake download check line.
+    /// arrows, Right and Left); `suspicion` gives the General tab's fake download check line,
+    /// `file_mark` the Files tab's marks.
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         peek: Peek,
         suspicion: Suspicion,
+        file_mark: FileMark,
         tab: Tab,
         on_switch: impl Fn(Tab) + 'static,
         peers_menu: ContextMenu,
@@ -194,6 +201,7 @@ impl Details {
             Some(files_menu),
             tree_row,
             arrow,
+            Rc::new(file_mark),
         );
         files.set_column_visible(FILE_PIECE_BAR_COLUMN, false);
         files.view.add_controller(folder_keys(peek, &files, expand));

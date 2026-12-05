@@ -1510,7 +1510,13 @@ pub fn suspicious(shared: &Shared, hash: &str) -> Result<Json, CmdError> {
         .with("note", tr!(FcNote))
         .with("choices", Json::Arr(choices))
         .with("confirm", r.confirm_anyway())
-        .with("held", r.held))
+        .with("held", r.held)
+        .with("files_label", r.files_label())
+        .with("files", Json::Arr(r.files.iter().map(|f| Json::Str(f.line())).collect()))
+        .with(
+            "files_more",
+            if r.more > 0 { Json::Str(tr!(FcMoreFiles, count = r.more)) } else { Json::Null },
+        ))
 }
 
 /// `POST /pa/suspicious`: Why Suspicious?'s answer (D93). Skip Flagged Files and Download Anyway

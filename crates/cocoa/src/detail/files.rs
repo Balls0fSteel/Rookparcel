@@ -256,17 +256,30 @@ fn sort_clicked(col: usize) {
     }
 }
 
+/// A Name cell with ⚠ before a file the fake download check's reasons name (D93; `mark`
+/// looks it up, only for the Name column).
+fn marked<M>(cell: CellValue, col: usize, mark: impl FnOnce() -> Option<M>) -> CellValue {
+    match cell {
+        CellValue::Text(name) if col == 0 && mark().is_some() => {
+            CellValue::Text(format!("{}{name}", rookparcel_frontend::fake_hold::FILE_MARK))
+        }
+        other => other,
+    }
+}
+
 /// The plain list: `Detail`'s rows and cells.
 fn flat_list(mtm: MainThreadMarker) -> Flat {
     let moves = Rc::new(Moves::new());
     let mut hooks = tables::hooks(Tab::Files);
     let text = std::mem::replace(&mut hooks.cell, Box::new(|_, _, _| CellValue::Empty));
     hooks.cell = Box::new(move |row, col, dark| {
+        let file = |d: &Detail| d.file_index(row as usize).map(|f| f as usize);
         if col == FILE_PIECE_BAR_COLUMN {
-            let file = |d: &Detail| d.file_index(row as usize).map(|f| f as usize);
             peek(|c| bar_cell(c.detail(), file(c.detail()))).unwrap_or(CellValue::Empty)
         } else {
-            text(row, col, dark)
+            marked(text(row, col, dark), col, || {
+                peek(|c| file(c.detail()).and_then(|f| c.file_mark(f))).flatten()
+            })
         }
     });
     hooks.sort_click = Some(Box::new(sort_clicked));
@@ -342,7 +355,8 @@ impl Tree {
                     if col == FILE_PIECE_BAR_COLUMN {
                         bar_cell(d, d.file_tree().and_then(|t| t.node(n)?.file))
                     } else {
-                        CellValue::Text(d.file_node_cell(n, col))
+                        let file = d.file_tree().and_then(|t| t.node(n)?.file);
+                        marked(CellValue::Text(d.file_node_cell(n, col)), col, || c.file_mark(file?))
                     }
                 })
                 .unwrap_or(CellValue::Empty)

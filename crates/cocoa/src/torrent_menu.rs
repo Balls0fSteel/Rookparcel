@@ -8,8 +8,9 @@
 use std::path::{Path, PathBuf};
 
 use objc2::MainThreadMarker;
-use objc2_app_kit::{NSPasteboard, NSPasteboardTypeString, NSWorkspace};
-use objc2_foundation::{NSArray, NSString, NSURL};
+use objc2::rc::Retained;
+use objc2_app_kit::{NSFont, NSPasteboard, NSPasteboardTypeString, NSTextView, NSView, NSWorkspace};
+use objc2_foundation::{NSArray, NSPoint, NSRect, NSSize, NSString, NSURL};
 use rookparcel_core::TorrentId;
 use rookparcel_frontend::actions::LIMITS;
 use rookparcel_frontend::app::TorrentAction;
@@ -135,6 +136,9 @@ pub fn review(id: TorrentId) {
     let info = format!("{}\n\n{}", r.reasons_text(), tr!(FcNote));
     let labels: Vec<&str> = r.choices.iter().map(|(_, l)| *l).collect();
     let alert = mui::make_alert(Style::Warning, &r.heading, info.trim_start(), &labels, mtm);
+    if !r.files.is_empty() {
+        alert.setAccessoryView(Some(&files_box(&r, mtm)));
+    }
     let buttons = alert.buttons();
     // the first button's Return goes; the last answers Escape
     if let Some(first) = buttons.iter().next() {
@@ -161,6 +165,33 @@ pub fn review(id: TorrentId) {
         },
         mtm,
     );
+}
+
+/// Why Suspicious?'s files under its reasons: their count, then a small scrolling list, those
+/// the reasons name first (marked ⚠). An alert lays out its accessory view by its frame: a
+/// plain view as large as the stack inside needs.
+fn files_box(r: &rookparcel_frontend::fake_hold::Review, mtm: MainThreadMarker) -> Retained<NSView> {
+    use crate::ui::layout;
+    let label = mui::label(&r.files_label(), mtm);
+    let scroll = NSTextView::scrollableTextView(mtm);
+    mui::auto(&scroll);
+    scroll.setHasHorizontalScroller(false);
+    if let Some(view) = scroll.documentView().and_then(|v| v.downcast::<NSTextView>().ok()) {
+        view.setEditable(false);
+        view.setString(&NSString::from_str(&r.files_text()));
+        view.setFont(Some(&NSFont::systemFontOfSize(NSFont::smallSystemFontSize())));
+        view.setTextContainerInset(NSSize::new(4.0, 4.0));
+    }
+    let stack = crate::dialogs::column(&[&label, &scroll], mtm);
+    stack.setSpacing(4.0);
+    layout::min_width(&stack, 420.0);
+    layout::activate(&[scroll.heightAnchor().constraintEqualToConstant(130.0)]);
+    let host = NSView::new(mtm);
+    host.addSubview(&stack);
+    layout::pin(&stack, &host, 0.0);
+    let size = host.fittingSize();
+    host.setFrame(NSRect::new(NSPoint::new(0.0, 0.0), size));
+    host
 }
 
 /// Download Anyway's question: Download Anyway or Cancel (Escape). Return chooses neither: it

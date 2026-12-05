@@ -19,6 +19,10 @@ Open:
 - **Native review of the machine translations** (Sonnet, 2026-12-05): the 34 D93 strings in the
   34 other tables; check the Status column's "Held: suspicious" fits a narrow column in the long
   languages (da, fi, de).
+- **The file list in the review and the Files tab marks (1.2.146)** not seen running on GTK
+  (the review is now its own window with an expander: check its size, Escape and focus) and
+  the Mac (the alert's accessory text box; the Files tab has no tooltip with the reasons, as
+  the Mac's table has no per-cell tooltips here). Windows and the Web UI were seen.
 - **Remote windows show no marks.** A window connected to a server does not check (the server's
   nox does), and the protocol forwards engine alerts only, so the server's holds show there as
   plain stopped torrents and its Start does not open the review (the server stops it again). Needs
