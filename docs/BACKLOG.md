@@ -35,8 +35,10 @@ the 34 other tables translated. Open:
 - **GTK at run time:** built by an agent and type-checked from Windows; the hold, the review
   (a `GtkAlertDialog`, which has no title bar text) and the Add window's banner were not run on a
   Linux desktop.
-- **The Mac at run time:** built and tested on the real Mac over SSH; the review sheet, the
-  sidebar row and the Add window's banner not seen on screen.
+- **The Mac at run time:** clippy and tests on the real Mac over SSH; the review sheet and its
+  Download Anyway question, the sidebar row, the Add window's banner (it wraps at the width the
+  window opens with) and the General row not seen on screen. Why Suspicious? in the menu bar is
+  greyed, not hidden, when it does not apply (hiding needs `ui/target.rs` and a look).
 
 ## Release review 1.2.140 (2026-12-05)
 

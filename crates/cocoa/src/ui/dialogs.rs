@@ -77,7 +77,16 @@ pub fn sheet(
     done: impl FnOnce(usize) + 'static,
     mtm: MainThreadMarker,
 ) {
-    let a = make_alert(style, message, info, buttons, mtm);
+    sheet_of(make_alert(style, message, info, buttons, mtm), window, done, mtm);
+}
+
+/// [`sheet`] of an alert made with [`make_alert`] and changed since (its buttons' keys).
+pub fn sheet_of(
+    a: Retained<NSAlert>,
+    window: Option<&NSWindow>,
+    done: impl FnOnce(usize) + 'static,
+    _mtm: MainThreadMarker,
+) {
     let Some(window) = window else {
         done(button_of(a.runModal()));
         return;

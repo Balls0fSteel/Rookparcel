@@ -75,6 +75,9 @@ pub enum Command {
     NewTag,
     /// Tags ▸ > Remove All Tags.
     ClearTags,
+    /// Why Suspicious? (D93): the fake download check's reasons for one held or marked torrent
+    /// and what to do with it.
+    WhySuspicious,
     Properties,
     // ---- Options
     Rss,
@@ -183,7 +186,7 @@ pub const FILES: [Command; 8] = [
 ];
 
 /// Every command: those without a value, then those with one (at index 0).
-pub const ALL: [Command; 78] = [
+pub const ALL: [Command; 79] = [
     Command::About,
     Command::CheckUpdates,
     Command::Preferences,
@@ -253,6 +256,7 @@ pub const ALL: [Command; 78] = [
     Command::DeleteTag,
     Command::ResolveCountries,
     Command::GeoipLink,
+    Command::WhySuspicious,
     Command::Profile(0),
     Command::DownLimit(0),
     Command::UpLimit(0),
@@ -375,6 +379,8 @@ impl Command {
             GeoipLink => (94, 0),
             // the Files tab's piece bars (D84: kind 95, after the peer countries')
             FilesPieceBars => (95, 0),
+            // the fake download check (D93: kind 96, after the piece bars')
+            WhySuspicious => (96, 0),
         }
     }
 
@@ -480,6 +486,8 @@ impl Command {
             // peer countries
             93 => plain(ResolveCountries),
             94 => plain(GeoipLink),
+            // the fake download check
+            96 => plain(WhySuspicious),
             _ => None,
         }
     }
@@ -528,6 +536,7 @@ impl Command {
                 | Tag(_)
                 | NewTag
                 | ClearTags
+                | WhySuspicious
                 | Properties
         )
     }
@@ -619,8 +628,8 @@ mod tests {
             assert!(!c.works_locked(), "{c:?}");
         }
         // the rest of the free range stays unknown (88-92 are wave 3's, 93-94 peer countries',
-        // 95 the Files tab's piece bars)
-        for kind in 96..=99 {
+        // 95 the Files tab's piece bars, 96 Why Suspicious?)
+        for kind in 97..=99 {
             assert_eq!(Command::from_tag(kind << SHIFT), None, "{kind}");
         }
     }
@@ -659,6 +668,17 @@ mod tests {
             assert!(!c.needs_selection(), "{c:?} acts on the Peers tab, not on the torrents");
             assert!(!c.works_locked(), "{c:?}");
         }
+    }
+
+    /// D93: Why Suspicious? acts on the selected torrent, not while locked.
+    #[test]
+    fn why_suspicious_has_its_own_kind() {
+        let c = Command::WhySuspicious;
+        assert_eq!(c.tag() >> SHIFT, 96);
+        assert_eq!(Command::from_tag(c.tag()), Some(c));
+        assert_eq!(Command::from_tag(c.tag() + 1), None, "a plain command takes no value");
+        assert!(ALL.contains(&c));
+        assert!(c.needs_selection() && !c.works_locked());
     }
 
     #[test]

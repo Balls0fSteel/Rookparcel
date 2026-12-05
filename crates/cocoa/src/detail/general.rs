@@ -1,6 +1,8 @@
 //! The General tab, as µTorrent 2.2.1's: the Downloaded and Availability bars (drawn,
 //! `canvas::Kind::PieceBar`), then the Transfer and General sections in a grid of bold labels
 //! and their values (`detail::general`, and the address trackers see, `network::general_row`).
+//! Under Status, "Suspicious:" and the fake download check's reasons while it held or marked
+//! the torrent (D93), whose Status then reads as the list's.
 //! A hint stands in for them while no torrent is selected.
 
 use std::any::Any;
@@ -13,6 +15,7 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSRange, NSString};
 use rookparcel_frontend::app::drawn;
+use rookparcel_frontend::status::row_status_text;
 use rookparcel_frontend::{detail, tr};
 
 use crate::app::peek;
@@ -51,6 +54,11 @@ pub struct General {
     /// (label, value) in `detail::General`'s order: transfer, status, general, hash, then the
     /// address trackers see.
     pairs: Vec<(Retained<NSTextField>, Retained<NSTextField>)>,
+    /// "Suspicious:" and the reasons (D93), in their own grid row under Status, hidden until
+    /// the check has some.
+    suspicious: (Retained<NSTextField>, Retained<NSTextField>),
+    grid: Retained<NSGridView>,
+    suspicious_row: isize,
 }
 
 fn small(bold: bool) -> Retained<NSFont> {
@@ -140,6 +148,10 @@ impl General {
         };
         // the status line
         wide(&mut rows, &mut pairs);
+        // then the fake download check's (D93): not one of `pairs`, which follow `detail::General`
+        let suspicious = (label(true, mtm), label(false, mtm));
+        rows.push(vec![view(&suspicious.0), view(&suspicious.1), None, None, None, None]);
+        let suspicious_row = rows.len() - 1;
         rows.push(vec![Some(section(&titles[1], mtm)), None, None, None, None, None]);
         let heading = rows.len() - 1;
         for _ in 0..3 {
@@ -151,6 +163,7 @@ impl General {
         // the hash, then "Your address as trackers see it" (D54)
         wide(&mut rows, &mut pairs);
         wide(&mut rows, &mut pairs);
+        merges.push((suspicious_row, 1, 5));
         merges.push((heading, 0, 6));
         for r in general_rows {
             merges.push((r, 1, 3));
@@ -167,6 +180,7 @@ impl General {
         for i in 0..grid.numberOfColumns() {
             grid.columnAtIndex(i).setXPlacement(NSGridCellPlacement::Fill);
         }
+        grid.rowAtIndex(suspicious_row as isize).setHidden(true);
         let first = &pairs[0].1;
         layout::activate(&[
             pairs[1].1.widthAnchor().constraintEqualToAnchor(&first.widthAnchor()),
@@ -200,7 +214,17 @@ impl General {
             hint.trailingAnchor().constraintLessThanOrEqualToAnchor_constant(&view.trailingAnchor(), -12.0),
         ]);
         scroll.setHidden(true);
-        General { view, hint, scroll, bars, titles, pairs }
+        General {
+            view,
+            hint,
+            scroll,
+            bars,
+            titles,
+            pairs,
+            suspicious,
+            grid,
+            suspicious_row: suspicious_row as isize,
+        }
     }
 
     /// Shows the selected torrent (or the hint).
@@ -208,7 +232,12 @@ impl General {
         let data = peek(|c| {
             let (st, paused) = c.detail_torrent()?;
             let d = c.detail();
-            let g = detail::general(st, paused);
+            let mut g = detail::general(st, paused);
+            // held or marked by the fake download check: the Status column's text, and why
+            let why = d.id.filter(|&id| c.list().extra(id).fake.is_some()).and_then(|id| {
+                g.status.1 = row_status_text(st, c.list().extra(id));
+                c.suspicious(id).filter(|w| !w.is_empty())
+            });
             let downloaded: Vec<f32> = match &d.have {
                 Some(h) => (0..h.len()).map(|p| if h.get(p) { 1.0 } else { 0.0 }).collect(),
                 // before the first piece reply: the progress alone
@@ -224,10 +253,10 @@ impl General {
                 .enumerate()
                 .map(|(p, &n)| if have.is_some_and(|h| h.get(p)) { 1.0 } else { (n as f32 / 3.0).min(1.0) })
                 .collect();
-            Some((g, [downloaded, available]))
+            Some((g, [downloaded, available], why))
         })
         .flatten();
-        let Some((g, pieces)) = data else {
+        let Some((g, pieces, why)) = data else {
             self.scroll.setHidden(true);
             self.hint.setHidden(false);
             return;
@@ -258,6 +287,16 @@ impl General {
             set(l, &ui::text(label));
             set(v, &value);
             ui::tooltip(v, &value);
+        }
+        let row = self.grid.rowAtIndex(self.suspicious_row);
+        if row.isHidden() != why.is_none() {
+            row.setHidden(why.is_none());
+        }
+        if let Some(why) = why {
+            let (l, v) = &self.suspicious;
+            set(l, &ui::text(tr!(GenSuspicious)));
+            set(v, &why);
+            ui::tooltip(v, &why);
         }
     }
 }

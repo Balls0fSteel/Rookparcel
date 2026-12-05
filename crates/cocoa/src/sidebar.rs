@@ -1,6 +1,7 @@
 //! The sidebar, µTorrent 2.2.1's category tree as a source list (GTK `sidebar.rs`): Torrents
-//! with Downloading, Completed, Active and Inactive under it, the Labels heading with No Label
-//! and every label in use, the Tags heading (D76) with No Tag and every known tag, then Feeds
+//! with Downloading, Completed, Active and Inactive under it (and Suspicious while the fake
+//! download check held or marked a torrent, D93), the Labels heading with No Label and every
+//! label in use, the Tags heading (D76) with No Tag and every known tag, then Feeds
 //! (every feed's items) with each feed (slice H's `rss::sidebar_rows`). Each row shows its count;
 //! a pick shows those torrents (`Core::show_torrents`) or a feed's items (`rss::show_feed`).
 //! The context menu ([`menu_items`]) is the feeds' on the Feeds rows, New Tag (and Delete Tag on
@@ -32,6 +33,8 @@ use crate::{images, mainq};
 /// Torrents (every torrent); the other categories follow it: `TORRENTS + i` is
 /// `Category::ALL[i]`.
 const TORRENTS: u64 = 1;
+/// Suspicious (D93): under the categories while any torrent is held or marked, or it is picked.
+const SUSPICIOUS: u64 = 6;
 /// The Labels heading.
 const LABELS: u64 = 10;
 const NO_LABEL: u64 = 11;
@@ -70,6 +73,8 @@ struct State {
     /// How many torrents have no tag.
     untagged: usize,
     feeds: Vec<(FeedId, String)>,
+    /// The Suspicious row is there; how many torrents it counts.
+    suspicious: Option<usize>,
     /// The tag whose row the context menu was opened on (Delete Tag's).
     menu_tag: Option<String>,
 }
@@ -118,6 +123,7 @@ fn name_in(known: &[String], id: u64, base: u64) -> Option<&str> {
 fn pick_of(id: u64) -> Option<Pick> {
     match id {
         TORRENTS..=5 => Some(Pick::Torrents(Filter::Category(Category::ALL[(id - TORRENTS) as usize]))),
+        SUSPICIOUS => Some(Pick::Torrents(Filter::Suspicious)),
         NO_LABEL => Some(Pick::Torrents(Filter::Label(String::new()))),
         NO_TAG => Some(Pick::Torrents(Filter::Tag(String::new()))),
         FEEDS => Some(Pick::Feed(None)),
@@ -136,7 +142,13 @@ fn pick_of(id: u64) -> Option<Pick> {
 fn children(parent: Option<u64>) -> Vec<u64> {
     match parent {
         None => vec![TORRENTS, LABELS, TAGS, FEEDS],
-        Some(TORRENTS) => (TORRENTS + 1..TORRENTS + Category::ALL.len() as u64).collect(),
+        Some(TORRENTS) => {
+            let mut ids: Vec<u64> = (TORRENTS + 1..TORRENTS + Category::ALL.len() as u64).collect();
+            if STATE.with(|s| s.borrow().suspicious.is_some()) {
+                ids.push(SUSPICIOUS);
+            }
+            ids
+        }
         Some(LABELS) => STATE.with(|s| {
             let mut s = s.borrow_mut();
             let names: Vec<String> = s.labels.iter().map(|(l, _)| l.clone()).collect();
@@ -170,6 +182,11 @@ fn cell(id: u64, dark: bool) -> CellValue {
             let c = Category::ALL[(id - TORRENTS) as usize];
             let n = peek(|core| core.list().count(c)).unwrap_or(0);
             CellValue::IconText(icon(category_icon(c)), counted(&crate::ui::text(c.label()), n))
+        }
+        // no symbol of the set says warning: Skip's stands in, as in the GTK and Win32 trees
+        SUSPICIOUS => {
+            let n = STATE.with(|s| s.borrow().suspicious).unwrap_or(0);
+            CellValue::IconText(icon(UiIcon::Skip), counted(&crate::ui::text(tr!(CatSuspicious)), n))
         }
         LABELS => CellValue::Text(crate::ui::text(tr!(CatLabels))),
         NO_LABEL => {
@@ -386,8 +403,7 @@ fn select_filter() {
         Filter::Tag(t) if t.is_empty() => Some(NO_TAG),
         Filter::Label(l) => Some(STATE.with(|s| s.borrow_mut().label_id(&l))),
         Filter::Tag(t) => Some(STATE.with(|s| s.borrow_mut().tag_id(&t))),
-        // the fake download check's category (D93) has no row here yet
-        Filter::Suspicious => None,
+        Filter::Suspicious => Some(SUSPICIOUS),
     };
     let Some(u) = ui() else { return };
     if let Some(id) = id.filter(|id| !u.sidebar.selected().contains(id)) {
@@ -402,14 +418,22 @@ pub fn select_feed(feed: Option<FeedId>) {
     }
 }
 
-/// Reads the labels, the tags, their counts and the feeds; true when the rows change.
+/// Reads the labels, the tags, their counts, the feeds and the Suspicious count; true when the
+/// rows change.
 fn refresh_state() -> bool {
     let (labels, unlabeled) = peek(|c| (c.list().labels(), c.list().unlabeled())).unwrap_or_default();
+    // the Suspicious row stays while it is picked, with no torrent left in it
+    let suspicious = peek(|c| {
+        let n = c.list().suspicious();
+        (n > 0 || *c.list().filter() == Filter::Suspicious).then_some(n)
+    })
+    .flatten();
     let (tags, untagged) = peek(|c| (c.list().tag_counts(), c.list().untagged())).unwrap_or_default();
     let feeds = crate::rss::sidebar_rows();
     STATE.with(|s| {
         let mut s = s.borrow_mut();
         let rows_changed = s.feeds != feeds
+            || s.suspicious.is_some() != suspicious.is_some()
             || s.labels.len() != labels.len()
             || s.labels.iter().zip(&labels).any(|((a, _), (b, _))| a != b)
             || s.tags.len() != tags.len()
@@ -419,6 +443,7 @@ fn refresh_state() -> bool {
         s.tags = tags;
         s.untagged = untagged;
         s.feeds = feeds;
+        s.suspicious = suspicious;
         rows_changed
     })
 }
@@ -445,10 +470,16 @@ pub fn select(ids: &[u64]) {
         return;
     };
     match pick_of(id) {
-        Some(Pick::Torrents(f)) => apply(with_core(|c| {
-            c.show_torrents(f);
-            c.events()
-        })),
+        Some(Pick::Torrents(f)) => {
+            apply(with_core(|c| {
+                c.show_torrents(f);
+                c.events()
+            }));
+            // an empty Suspicious row left goes, once this selection change is over (D93)
+            if STATE.with(|s| s.borrow().suspicious == Some(0)) {
+                mainq::on_main(update);
+            }
+        }
         Some(Pick::Feed(f)) => crate::rss::show_feed(f),
         None => {}
     }

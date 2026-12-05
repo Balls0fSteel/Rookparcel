@@ -105,9 +105,14 @@ pub fn build(
     hooks.selection = Some(Box::new(selection));
     hooks.activate = Some(Box::new(activate));
     hooks.key = Some(Box::new(key));
-    hooks.menu = Some(Box::new(|_ids| {
+    hooks.menu = Some(Box::new(|ids| {
         let mtm = MainThreadMarker::new()?;
-        Some(menu::build("", &menu::torrent(&crate::app::labels(), &crate::app::tags(), false), mtm))
+        // Why Suspicious? on one torrent the fake download check held or marked (D93; not on a
+        // feed's items, whose ids are no torrents')
+        let ids: Vec<TorrentId> = ids.iter().map(|&id| TorrentId::from_raw(id)).collect();
+        let torrents = peek(|c| c.feed_view().is_none()).unwrap_or(false);
+        let why = torrents && crate::torrent_menu::suspicious_one(&ids).is_some();
+        Some(menu::build("", &menu::torrent(&crate::app::labels(), &crate::app::tags(), false, why), mtm))
     }));
     let sort = sort.and_then(|(col, desc)| cols.iter().position(|&c| c == col).map(|i| (i, !desc)));
     let (scroll, view, source) = table::table(TableKind("torrents"), specs, hooks, sort, mtm);

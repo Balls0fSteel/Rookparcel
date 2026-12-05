@@ -107,8 +107,89 @@ pub fn run(cmd: Command) {
             c.clear_tags(&ids);
             c.events()
         })),
+        WhySuspicious => {
+            if let Some(id) = suspicious_one(&ids) {
+                review(id);
+            }
+        }
         _ => {}
     }
+}
+
+/// The one torrent of `ids` when the fake download check held or marked it: Why Suspicious?
+/// (D93) is offered for it.
+pub fn suspicious_one(ids: &[TorrentId]) -> Option<TorrentId> {
+    let &[id] = ids else { return None };
+    peek(|c| c.list().extra(id).fake.is_some()).unwrap_or(false).then_some(id)
+}
+
+/// Why Suspicious? (D93, GTK `review_suspicious`): the check's reasons for `id` as a sheet, the
+/// heading bold, the reasons and the note under it, a button per choice; the last (Keep on
+/// Hold, Close) is the cancel answer (Escape). None is the default: Return picks nothing that
+/// would let a suspicious torrent go. Download Anyway asks again first; the answer goes to
+/// `Core::choose`.
+pub fn review(id: TorrentId) {
+    use rookparcel_frontend::fake_hold::Choice;
+    let Some(mtm) = MainThreadMarker::new() else { return };
+    let Some(r) = peek(|c| c.review(id)).flatten() else { return };
+    let info = format!("{}\n\n{}", r.reasons_text(), tr!(FcNote));
+    let labels: Vec<&str> = r.choices.iter().map(|(_, l)| *l).collect();
+    let alert = mui::make_alert(Style::Warning, &r.heading, info.trim_start(), &labels, mtm);
+    let buttons = alert.buttons();
+    // the first button's Return goes; the last answers Escape
+    if let Some(first) = buttons.iter().next() {
+        first.setKeyEquivalent(&mui::ns(""));
+    }
+    if let Some(last) = buttons.iter().last() {
+        last.setKeyEquivalent(&mui::ns("\u{1b}"));
+    }
+    // (on the window while it is shown: Start All from the Dock can ask too)
+    let window = ui().map(|u| u.window.clone()).filter(|w| w.isVisible());
+    let choices = r.choices.clone();
+    mui::sheet_of(
+        alert,
+        window.as_deref(),
+        move |b| match choices.get(b).map(|&(c, _)| c) {
+            // (a sheet ended from outside, Quit's, answers no button)
+            None | Some(Choice::Close) => {}
+            // asked again, once this sheet has gone
+            Some(Choice::Anyway) => {
+                let question = r.confirm_anyway();
+                crate::mainq::on_main(move || confirm_anyway(id, &question));
+            }
+            Some(choice) => choose(id, choice),
+        },
+        mtm,
+    );
+}
+
+/// Download Anyway's question: Download Anyway (the default) or Cancel (Escape).
+fn confirm_anyway(id: TorrentId, question: &str) {
+    let Some(mtm) = MainThreadMarker::new() else { return };
+    let alert = mui::make_alert(Style::Warning, question, "", &[tr!(FcDownloadAnyway), tr!(BtnCancel)], mtm);
+    if let Some(cancel) = alert.buttons().iter().nth(1) {
+        cancel.setKeyEquivalent(&mui::ns("\u{1b}"));
+    }
+    let window = ui().map(|u| u.window.clone()).filter(|w| w.isVisible());
+    mui::sheet_of(
+        alert,
+        window.as_deref(),
+        move |b| {
+            if b == 0 {
+                choose(id, rookparcel_frontend::fake_hold::Choice::Anyway);
+            }
+        },
+        mtm,
+    );
+}
+
+/// Carries out Why Suspicious?'s `choice` (`Core::choose`: the list, the sidebar and the General
+/// tab follow its events).
+fn choose(id: TorrentId, choice: rookparcel_frontend::fake_hold::Choice) {
+    apply(with_core(|c| {
+        c.choose(id, choice);
+        c.events()
+    }));
 }
 
 /// Whether a command needing a selection is enabled now, and its check mark (Label ▸, Tags ▸,
@@ -124,6 +205,8 @@ pub fn state(cmd: Command) -> (bool, Option<bool>) {
             return tag_state(&ids, i).map_or((false, None), |s| (true, Some(s == TagState::On)));
         }
         ClearTags => return peek(|c| c.can_clear_tags(&ids)).map_or((false, None), |on| (on, None)),
+        // D93: one torrent the fake download check held or marked
+        WhySuspicious => return (suspicious_one(&ids).is_some(), None),
         _ => {}
     }
     let Some(m) = peek(|c| c.menu_state(&ids)).flatten() else { return (false, None) };
