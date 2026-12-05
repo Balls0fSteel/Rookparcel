@@ -6153,6 +6153,12 @@ unsafe fn show_in_explorer(target: &Path, save_path: &Path) {
     }
 }
 
+/// The Files tab's row `row`: a file the fake download check's reasons name (D93), with them.
+fn file_mark_at(a: &App, row: usize) -> Option<(Level, String)> {
+    let file = a.detail.file_index(row)?;
+    a.checks.file_mark(a.detail.id?, file as usize)
+}
+
 /// Why Suspicious? (D93): the reasons the fake download check gave for `id` and what to do. A
 /// held torrent can skip the flagged files (when that leaves something it passes), download
 /// anyway (asked again) or be removed; a marked one can lose its warning or be removed.
@@ -6164,7 +6170,11 @@ unsafe fn review_suspicious(hwnd: HWND, id: TorrentId) {
         return;
     };
     let labels: Vec<&str> = r.choices.iter().map(|(_, l)| *l).collect();
-    let i = dialogs::warn_choose(hwnd, tr!(FcTitle), &r.heading, &r.reasons_text(), tr!(FcNote), &labels);
+    // the files, those the reasons name first, under Show the Files
+    let (files_label, files) = (r.files_label(), r.files_text());
+    let more = (!r.files.is_empty()).then_some((files_label.as_str(), files.as_str()));
+    let i =
+        dialogs::warn_choose(hwnd, tr!(FcTitle), &r.heading, &r.reasons_text(), tr!(FcNote), &labels, more);
     let choice = r.choices[i].0;
     if choice == Choice::Anyway && !dialogs::confirm_risk(hwnd, &r.confirm_anyway()) {
         return;
@@ -9710,10 +9720,32 @@ unsafe fn on_notify(hwnd: HWND, nm: *const NMHDR) -> LRESULT {
                     });
                 }
                 if di.item.mask & LVIF_TEXT != 0 {
-                    let text =
-                        with_app(|a| a.detail.cell(page, di.item.iItem as usize, di.item.iSubItem as usize))
-                            .unwrap_or_default();
+                    let (row, col) = (di.item.iItem.max(0) as usize, di.item.iSubItem.max(0) as usize);
+                    let text = with_app(|a| {
+                        let text = a.detail.cell(page, row, col);
+                        // a file the fake download check's reasons name (D93)
+                        if page == Page::Files && col == 0 && file_mark_at(a, row).is_some() {
+                            format!("{}{text}", fake_hold::FILE_MARK)
+                        } else {
+                            text
+                        }
+                    })
+                    .unwrap_or_default();
                     copy_to(di.item.pszText, di.item.cchTextMax, &text);
+                }
+                0
+            }
+            // a flagged file's tip: its name and the reasons naming it (D93)
+            (i, LVN_GETINFOTIPW) if i == IDC_PAGE + Page::Files.index() => {
+                let tip = &mut *(nm as *mut NMLVGETINFOTIPW);
+                let row = tip.iItem.max(0) as usize;
+                let text = with_app(|a| {
+                    let (_, reasons) = file_mark_at(a, row)?;
+                    Some(format!("{}\n{reasons}", a.detail.cell(Page::Files, row, 0)))
+                })
+                .flatten();
+                if let (Some(text), 0) = (text, tip.iSubItem) {
+                    copy_to(tip.pszText, tip.cchTextMax, &text);
                 }
                 0
             }

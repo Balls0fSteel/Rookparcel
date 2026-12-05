@@ -284,6 +284,16 @@ fn suspicion() -> Option<(String, String)> {
     })
 }
 
+/// The reasons naming the file in Files tab row `row` (D93, `detail::FileMark`).
+fn file_mark(row: usize) -> Option<String> {
+    APP.with(|a| {
+        let a = a.try_borrow().ok()?;
+        let a = a.as_ref()?;
+        let file = a.detail.file_index(row)?;
+        a.checks.file_mark(a.detail.id?, file as usize).map(|(_, why)| why)
+    })
+}
+
 /// `[16:47:12]`, the Logger's time stamp.
 fn now_hms() -> String {
     glib::DateTime::now_local()
@@ -1403,6 +1413,7 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
     let details = Details::new(
         peek,
         suspicion,
+        file_mark,
         prefs.get("ui.tab").and_then(Tab::from_key).unwrap_or(Tab::General),
         |_| {
             request_detail();
@@ -3770,19 +3781,9 @@ fn review_suspicious(id: TorrentId) {
     .flatten() else {
         return;
     };
-    let labels: Vec<String> = r.choices.iter().map(|(_, l)| lang::plain(l)).collect();
-    // the last choice (Keep on hold, Close) is the window's cancel answer
-    let last = labels.len().saturating_sub(1) as i32;
-    let d = gtk::AlertDialog::builder()
-        .message(r.heading.as_str())
-        .detail(format!("{}\n\n{}", r.reasons_text(), tr!(FcNote)).trim_start())
-        .buttons(labels)
-        .cancel_button(last)
-        .default_button(last)
-        .modal(true)
-        .build();
-    d.choose(Some(&window.clone()), None::<&gio::Cancellable>, move |picked| {
-        let Some(&(choice, _)) = picked.ok().and_then(|i| r.choices.get(usize::try_from(i).ok()?)) else {
+    let shown = r.clone();
+    review_window(&window.clone(), &shown, move |picked| {
+        let Some(&(choice, _)) = r.choices.get(picked) else {
             return;
         };
         match choice {
@@ -3805,6 +3806,97 @@ fn review_suspicious(id: TorrentId) {
             _ => suspicious_chosen(id, choice),
         }
     });
+}
+
+/// Why Suspicious?'s window over `parent` (D93): the heading in bold, the reasons, Show the
+/// Files (closed: the files, those the reasons name first), the note and a button per choice.
+/// `chosen` gets the button's index; the last choice (Keep on Hold, Close) also answers
+/// Escape and the close box. No button is the default: Enter lets nothing go.
+fn review_window(parent: &gtk::ApplicationWindow, r: &fake_hold::Review, chosen: impl Fn(usize) + 'static) {
+    let window = gtk::Window::builder()
+        .title(tr!(FcTitle))
+        .modal(true)
+        .transient_for(parent)
+        .default_width(480)
+        .build();
+    let body = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    body.set_margin_top(12);
+    body.set_margin_bottom(12);
+    body.set_margin_start(12);
+    body.set_margin_end(12);
+    let text = |s: &str| {
+        let l = gtk::Label::new(Some(s));
+        l.set_xalign(0.0);
+        l.set_wrap(true);
+        l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        l.set_max_width_chars(60);
+        l.set_selectable(true);
+        l
+    };
+    let heading = text(&r.heading);
+    let attrs = gtk::pango::AttrList::new();
+    attrs.insert(gtk::pango::AttrInt::new_weight(gtk::pango::Weight::Bold));
+    heading.set_attributes(Some(&attrs));
+    body.append(&heading);
+    body.append(&text(&r.reasons_text()));
+    if !r.files.is_empty() {
+        let files = text(&r.files_text());
+        files.set_margin_start(12);
+        let scroll = gtk::ScrolledWindow::builder()
+            .hscrollbar_policy(gtk::PolicyType::Never)
+            .propagate_natural_height(true)
+            .max_content_height(260)
+            .child(&files)
+            .build();
+        let expander = gtk::Expander::new(Some(&r.files_label()));
+        expander.set_child(Some(&scroll));
+        body.append(&expander);
+    }
+    let note = text(tr!(FcNote));
+    note.add_css_class("dim-label");
+    body.append(&note);
+    let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    buttons.set_halign(gtk::Align::End);
+    buttons.set_margin_top(6);
+    let chosen = Rc::new(chosen);
+    // set once a button decided: the close that follows is no Escape
+    let finished = Rc::new(Cell::new(false));
+    let last = r.choices.len().saturating_sub(1);
+    for (i, (_, label)) in r.choices.iter().enumerate() {
+        let b = gtk::Button::with_label(&lang::plain(label));
+        let (w, c, f) = (window.downgrade(), chosen.clone(), finished.clone());
+        b.connect_clicked(move |_| {
+            f.set(true);
+            if let Some(w) = w.upgrade() {
+                w.close();
+            }
+            c(i);
+        });
+        buttons.append(&b);
+    }
+    body.append(&buttons);
+    window.set_child(Some(&body));
+    let keys = gtk::EventControllerKey::new();
+    let w = window.downgrade();
+    keys.connect_key_pressed(move |_, key, _, _| {
+        if key != gtk::gdk::Key::Escape {
+            return glib::Propagation::Proceed;
+        }
+        if let Some(w) = w.upgrade() {
+            w.close();
+        }
+        glib::Propagation::Stop
+    });
+    window.add_controller(keys);
+    window.connect_close_request(move |_| {
+        if !finished.replace(true) {
+            chosen(last);
+        }
+        glib::Propagation::Proceed
+    });
+    // the keyboard starts on the last button, which lets nothing go
+    GtkWindowExt::set_focus(&window, buttons.last_child().as_ref());
+    window.present();
 }
 
 /// Carries out Why Suspicious?'s `choice` on `id` (D93), but Close.

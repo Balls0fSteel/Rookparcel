@@ -211,7 +211,8 @@ pub fn choose(owner: HWND, text: &str, buttons: &[&str]) -> Option<usize> {
 
 /// A warning with a heading, buttons of its own and a footnote; the last button is the one that
 /// leaves things as they are: it is the default, and Escape and the close box choose it too
-/// (the fake download check's review, D93). The index of the button chosen.
+/// (the fake download check's review, D93). `more`: a label and the text it shows under the
+/// content, closed at first (the review's Show the Files). The index of the button chosen.
 pub fn warn_choose(
     owner: HWND,
     title: &str,
@@ -219,13 +220,16 @@ pub fn warn_choose(
     text: &str,
     footer: &str,
     buttons: &[&str],
+    more: Option<(&str, &str)>,
 ) -> usize {
     let last = buttons.len().saturating_sub(1);
     if cfg!(test) {
-        told(&format!("{heading}\n{text}"));
+        let shown = more.map(|(l, m)| format!("\n{l}\n{m}")).unwrap_or_default();
+        told(&format!("{heading}\n{text}{shown}"));
         return last;
     }
     let (ti, h, t, f) = (wide(title), wide(heading), wide(text), wide(footer));
+    let (label, extra) = more.map(|(l, m)| (wide(l), wide(m))).unzip();
     let texts: Vec<Vec<u16>> = buttons.iter().map(|b| wide(b)).collect();
     let buttons: Vec<TASKDIALOG_BUTTON> = texts
         .iter()
@@ -250,6 +254,11 @@ pub fn warn_choose(
         cfg.cButtons = buttons.len() as u32;
         cfg.pButtons = buttons.as_ptr();
         cfg.nDefaultButton = 100 + last as i32;
+        if let (Some(label), Some(extra)) = (&label, &extra) {
+            cfg.pszExpandedInformation = extra.as_ptr();
+            cfg.pszCollapsedControlText = label.as_ptr();
+            cfg.pszExpandedControlText = label.as_ptr();
+        }
         let mut pressed = 0i32;
         if TaskDialogIndirect(&cfg, &mut pressed, null_mut(), null_mut()) < 0 {
             return last;

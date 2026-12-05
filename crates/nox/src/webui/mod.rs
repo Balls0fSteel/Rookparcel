@@ -2601,7 +2601,15 @@ impl State {
             return self.checks.review(e.status.id, &e.status.name);
         }
         let (v, skip) = self.hosted_verdict(e)?;
-        Some(fake_hold::review_of(level, &e.status.name, &v, skip))
+        let Some(Reply::Files(files)) = self.cached(e.status.id, ReplyKind::Files) else { return None };
+        Some(fake_hold::review_of(level, &e.status.name, &v, skip, Some(&files[..])))
+    }
+
+    /// The reasons of a held or marked torrent (D93), for the Files tab's marks; hosted, from
+    /// its file list.
+    pub(crate) fn fake_verdict(&self, e: &Entry) -> Option<rookparcel_frontend::fake_check::Verdict> {
+        self.fake_mark(e)?;
+        if self.hosted { Some(self.hosted_verdict(e)?.0) } else { self.checks.verdict(e.status.id).cloned() }
     }
 
     /// The General tab's "Suspicious:" line (D93): the reasons, short.

@@ -279,9 +279,19 @@ fn is_direction(c: char) -> bool {
 /// A file's name as shown in a warning: its hidden characters made visible (`[U+202E]`), and
 /// at most 80 characters.
 pub fn shown_name(name: &str) -> String {
+    shown(name, 80)
+}
+
+/// A file's path as Why Suspicious?'s file list shows it: as [`shown_name`], at most 160
+/// characters.
+pub fn shown_path(path: &str) -> String {
+    shown(path, 160)
+}
+
+fn shown(name: &str, max: usize) -> String {
     let mut out = String::new();
     for (n, c) in name.chars().enumerate() {
-        if n >= 80 {
+        if n >= max {
             out.push('…');
             break;
         }

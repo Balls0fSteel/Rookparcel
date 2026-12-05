@@ -1836,8 +1836,14 @@ strings! {
     FcHeldIntro = "Rookparcel held “{name}” before it downloaded anything:";
     /// Above the reasons, for a torrent that downloads but looks suspicious.
     FcWarnIntro = "“{name}” may be fake:";
+    /// Opens (and closes) the torrent's file list inside the window; {count} is how many files
+    /// it has. The files the reasons name come first, marked ⚠.
+    FcShowFiles = "Show the files ({count})";
+    /// The last line of that file list when it is cut short: {count} is how many files it leaves
+    /// out. The Files tab is the tab of the same name under the torrent list.
+    FcMoreFiles = "…and {count} more. The Files tab lists them all.";
     /// Below the reasons.
-    FcNote = "Rookparcel only looks at the names and sizes of the files. Your antivirus checks the files themselves.";
+    FcNote ="Rookparcel only looks at the names and sizes of the files. Your antivirus checks the files themselves.";
     /// A button: set the files the reasons name to Don't Download and start the rest.
     FcSkipFlagged = "Skip flagged files";
     /// A button: start the torrent with all its files, as chosen.

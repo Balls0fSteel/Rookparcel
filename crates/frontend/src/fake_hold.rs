@@ -23,6 +23,7 @@
 //! the General tab.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use rookparcel_core::metainfo::{TorrentInfo, parse_magnet_uri};
 use rookparcel_core::{
@@ -73,6 +74,11 @@ struct Entry {
     retried: bool,
     /// The file list was asked for again once that status came.
     reasked: bool,
+    /// The torrent's files as the engine last listed them: Why Suspicious?'s file list
+    /// ([`Review::files`]). Asked for once a held or marked torrent is in the session.
+    files: Option<Arc<[FileEntry]>>,
+    /// The file list was asked for, for `files`.
+    listed: bool,
 }
 
 impl Entry {
@@ -89,6 +95,8 @@ impl Entry {
             asked: false,
             retried: false,
             reasked: false,
+            files: None,
+            listed: false,
         }
     }
 
@@ -552,6 +560,7 @@ impl Checks {
                         if !st.has_metadata {
                             continue;
                         }
+                        let mut posted = true;
                         if e.loaded && !e.asked {
                             // the metadata came while the program was closed (no `MetadataReceived`)
                             e.asked = true;
@@ -563,6 +572,15 @@ impl Checks {
                             // the status a magnet's check waited for, to know whether it is private
                             e.reasked = true;
                             handle.torrent(st.id).post_file_list();
+                        } else {
+                            posted = false;
+                        }
+                        if e.files.is_none() && !e.listed && e.level().is_some() {
+                            // Why Suspicious?'s file list, asked for once
+                            e.listed = true;
+                            if !posted {
+                                handle.torrent(st.id).post_file_list();
+                            }
                         }
                         continue;
                     }
@@ -620,6 +638,8 @@ impl Checks {
             }
             Alert::FileList { id, files } if !files.is_empty() => {
                 let Some(e) = self.ids.get_mut(id) else { return out };
+                // kept for Why Suspicious? (the engine's list, shared: no copy)
+                e.files = Some(files.clone());
                 let known = self.private.get(id).copied();
                 let (name, private) = (name_of(files), known.unwrap_or(false));
                 match e.state {
@@ -804,7 +824,13 @@ impl Checks {
     pub fn review(&self, id: TorrentId, name: &str) -> Option<Review> {
         let level = self.level(id)?;
         let empty = Verdict::default();
-        Some(review_of(level, name, self.verdict(id).unwrap_or(&empty), self.skip(id).is_some()))
+        let files = self.ids.get(&id).and_then(|e| e.files.as_deref());
+        Some(review_of(level, name, self.verdict(id).unwrap_or(&empty), self.skip(id).is_some(), files))
+    }
+
+    /// The Files tab's mark of a held or marked torrent's file ([`file_mark`]).
+    pub fn file_mark(&self, id: TorrentId, file: usize) -> Option<(Level, String)> {
+        file_mark(self.verdict(id)?, file)
     }
 
     /// A hosted Web UI's Why Suspicious? answer, which it wrote into the host's preferences
@@ -847,9 +873,70 @@ impl Checks {
     }
 }
 
+/// The files a verdict's reasons name, by file index: the strongest reason's level.
+fn flagged(verdict: &Verdict) -> HashMap<usize, Level> {
+    let mut out: HashMap<usize, Level> = HashMap::new();
+    for f in &verdict.findings {
+        for &i in &f.files {
+            let l = out.entry(i).or_insert(f.level());
+            *l = (*l).max(f.level());
+        }
+    }
+    out
+}
+
+/// The Files tab's mark of file `file` (its index in the torrent) of a torrent with these
+/// reasons: the strongest reason naming it, and the reasons naming it, strongest first, one per
+/// line (the tooltip). `None` for a file no reason names. The Files tabs show "⚠ " before its
+/// name ([`FILE_MARK`]).
+pub fn file_mark(verdict: &Verdict, file: usize) -> Option<(Level, String)> {
+    let naming: Vec<&fake_check::Finding> =
+        verdict.sorted().into_iter().filter(|f| f.files.binary_search(&file).is_ok()).collect();
+    let level = naming.first()?.level();
+    Some((level, naming.iter().map(|f| f.text()).collect::<Vec<_>>().join("\n")))
+}
+
+/// What the Files tabs put before a flagged file's name ([`file_mark`]).
+pub const FILE_MARK: &str = "⚠ ";
+
+/// Why Suspicious?'s file list ([`Review::files`]) and how many files it leaves out: the files
+/// the reasons name (the held ones first), then the rest, in torrent order; no padding files.
+pub fn review_files(files: &[FileEntry], verdict: &Verdict) -> (Vec<ReviewFile>, usize) {
+    let marks = flagged(verdict);
+    let mut order: Vec<usize> = (0..files.len()).filter(|&i| !files[i].pad_file).collect();
+    let total = order.len();
+    // The torrent's own folder heads every path: the window already names the torrent.
+    let root = files
+        .get(*order.first().unwrap_or(&0))
+        .and_then(|f| f.path.split_once('/'))
+        .map(|(r, _)| format!("{r}/"))
+        .filter(|r| order.iter().all(|&i| files[i].path.starts_with(r.as_str())));
+    // stable: torrent order within each group
+    order.sort_by_key(|i| std::cmp::Reverse(marks.get(i).copied()));
+    let list = order
+        .into_iter()
+        .take(REVIEW_FILES)
+        .map(|i| ReviewFile {
+            path: fake_check::shown_path(
+                root.as_deref().and_then(|r| files[i].path.strip_prefix(r)).unwrap_or(&files[i].path),
+            ),
+            size: files[i].size,
+            level: marks.get(&i).copied(),
+        })
+        .collect::<Vec<_>>();
+    let more = total - list.len();
+    (list, more)
+}
+
 /// Why Suspicious? for a torrent with this mark and these reasons (`skip`: Skip Flagged Files
-/// is offered, [`skip_priorities`]).
-pub fn review_of(level: Level, name: &str, verdict: &Verdict, skip: bool) -> Review {
+/// is offered, [`skip_priorities`]; `files`: the engine's file list, when known).
+pub fn review_of(
+    level: Level,
+    name: &str,
+    verdict: &Verdict,
+    skip: bool,
+    files: Option<&[FileEntry]>,
+) -> Review {
     let held = level == Level::Hold;
     let name = fake_check::shown_name(name);
     let reasons = verdict.sorted().iter().map(|f| f.text()).collect();
@@ -865,7 +952,8 @@ pub fn review_of(level: Level, name: &str, verdict: &Verdict, skip: bool) -> Rev
     choices.push((Choice::Remove, tr!(FcRemove)));
     choices.push((Choice::Close, if held { tr!(FcKeepHeld) } else { tr!(BtnClose) }));
     let heading = if held { tr!(FcHeldIntro, name = &name) } else { tr!(FcWarnIntro, name = &name) };
-    Review { held, name, heading, reasons, choices }
+    let (files, more) = files.map(|f| review_files(f, verdict)).unwrap_or_default();
+    Review { held, name, heading, reasons, choices, files, more }
 }
 
 /// The reasons of a torrent in the session from its file list, and whether Skip Flagged Files
@@ -955,9 +1043,52 @@ pub struct Review {
     pub heading: String,
     pub reasons: Vec<String>,
     pub choices: Vec<(Choice, &'static str)>,
+    /// The torrent's files for the review's Show Files: those the reasons name first, then the
+    /// rest in torrent order, at most [`REVIEW_FILES`]; empty until the engine listed them.
+    pub files: Vec<ReviewFile>,
+    /// The files past [`REVIEW_FILES`] (the Files tab shows them all).
+    pub more: usize,
+}
+
+/// How many files Why Suspicious? lists ([`Review::files`]): a dialog does not scroll
+/// everywhere, and the files the reasons name come first.
+pub const REVIEW_FILES: usize = 20;
+
+/// One file of [`Review::files`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReviewFile {
+    /// The path below the save folder, hidden characters made visible
+    /// ([`fake_check::shown_path`]).
+    pub path: String,
+    pub size: u64,
+    /// The strongest reason naming it; `None` for a file no reason names.
+    pub level: Option<Level>,
+}
+
+impl ReviewFile {
+    /// The file's line: `⚠ Film/Film.mp4.exe (2.9 MB)`; files no reason names have no sign.
+    pub fn line(&self) -> String {
+        let sign = if self.level.is_some() { FILE_MARK } else { "" };
+        format!("{sign}{} ({})", self.path, crate::fmt::size(self.size))
+    }
 }
 
 impl Review {
+    /// Show Files' label, with the number of files.
+    pub fn files_label(&self) -> String {
+        tr!(FcShowFiles, count = self.files.len() + self.more)
+    }
+
+    /// The file list as lines ([`ReviewFile::line`]), "and N more" last; empty when the files
+    /// are not known.
+    pub fn files_text(&self) -> String {
+        let mut lines: Vec<String> = self.files.iter().map(ReviewFile::line).collect();
+        if self.more > 0 {
+            lines.push(tr!(FcMoreFiles, count = self.more));
+        }
+        lines.join("\n")
+    }
+
     /// The question Download Anyway asks first.
     pub fn confirm_anyway(&self) -> String {
         tr!(FcConfirmAnyway, name = &self.name)
@@ -1704,6 +1835,79 @@ mod tests {
                 other => panic!("{private}: {other:?}"),
             }
         }
+    }
+
+    /// Why Suspicious? lists the files, those the reasons name first, at most `REVIEW_FILES`
+    /// and no padding files; the Files tab's mark gives the reasons naming a file.
+    #[test]
+    fn the_review_lists_the_files_the_reasons_name_first() {
+        let session = Session::start_mock(Default::default(), Default::default());
+        let handle = session.handle();
+        let h = InfoHashes::v1(Sha1Hash([21; 20]));
+        let mut p = AddTorrentParams::new(
+            TorrentSource::Magnet(format!("magnet:?xt=urn:btih:{}", h.key_hex())),
+            "/dl",
+        );
+        let mut checks = Checks::new();
+        checks.on_add(&mut p, &gui(true), |_| false);
+        let id = TorrentId::from_raw(21);
+        let added = Alert::TorrentAdded { id, info_hashes: h, name: "x".into() };
+        checks.on_alert(&added, &handle, || gui(true), false);
+        checks.on_alert(&Alert::MetadataReceived { id }, &handle, || gui(true), false);
+        checks.on_alert(&status(id, h, Some(false)), &handle, || gui(true), false);
+        let dir = "New.Film.2025.1080p.WEB-DL";
+        let mut files: Vec<FileEntry> =
+            (0..30).map(|i| entry(&format!("{dir}/notes {i:02}.txt"), 1_000)).collect();
+        let mut pad = entry(&format!("{dir}/.pad/0"), 100);
+        pad.pad_file = true;
+        files.insert(0, pad);
+        files.push(entry(&format!("{dir}/New.Film.2025.1080p.mp4.exe"), 3_000_000));
+        let list = Alert::FileList { id, files: files.into() };
+        assert!(matches!(checks.on_alert(&list, &handle, || gui(true), false)[..], [Outcome::Held(..)]));
+        let r = checks.review(id, dir).unwrap();
+        assert_eq!(r.files.len(), REVIEW_FILES);
+        assert_eq!(r.more, 30 + 1 - REVIEW_FILES, "every file but the padding one");
+        assert_eq!(r.files[0].path, "New.Film.2025.1080p.mp4.exe", "without the torrent's folder");
+        assert_eq!(r.files[0].level, Some(Level::Hold));
+        assert_eq!(r.files[1].path, "notes 00.txt", "then the rest in torrent order");
+        assert!(r.files[1].level.is_none());
+        assert!(r.files_text().starts_with(&format!("{FILE_MARK}New.Film")), "{}", r.files_text());
+        assert!(r.files_text().lines().nth(1).is_some_and(|l| !l.starts_with(FILE_MARK)));
+        assert_eq!(r.files_text().lines().count(), REVIEW_FILES + 1, "and N more");
+        assert!(r.files_label().contains("31"), "{}", r.files_label());
+        let (level, why) = checks.file_mark(id, 31).unwrap();
+        assert_eq!(level, Level::Hold);
+        assert!(why.contains("mp4.exe"), "{why}");
+        assert!(checks.file_mark(id, 1).is_none(), "a file no reason names");
+        assert!(checks.file_mark(TorrentId::from_raw(99), 31).is_none());
+    }
+
+    /// A held `.torrent` add gets its file list for Why Suspicious? once it is in the session;
+    /// before that the review has the reasons but no files.
+    #[test]
+    fn a_held_torrents_file_list_comes_for_the_review() {
+        let session = Session::start_mock(Default::default(), Default::default());
+        let handle = session.handle();
+        let mut checks = Checks::new();
+        let bytes = torrent("Film 2024 1080p WEB-DL", &[(&["Film.mp4.exe"], 2_000_000)]);
+        let mut p = AddTorrentParams::new(TorrentSource::TorrentFile(bytes), "/dl");
+        let h = hashes_of(&p).unwrap();
+        checks.on_add(&mut p, &gui(true), |_| false);
+        let id = TorrentId::from_raw(22);
+        checks.on_alert(
+            &Alert::TorrentAdded { id, info_hashes: h, name: "x".into() },
+            &handle,
+            || gui(true),
+            false,
+        );
+        let r = checks.review(id, "Film").unwrap();
+        assert!(r.files.is_empty() && r.files_text().is_empty() && !r.reasons.is_empty());
+        let files = vec![entry("Film 2024 1080p WEB-DL/Film.mp4.exe", 2_000_000)];
+        checks.on_alert(&Alert::FileList { id, files: files.into() }, &handle, || gui(true), false);
+        let r = checks.review(id, "Film").unwrap();
+        assert_eq!(r.files.len(), 1);
+        assert_eq!(r.files[0].level, Some(Level::Hold));
+        assert_eq!(r.more, 0);
     }
 
     /// A magnet that waited while the check was turned off is let go unchecked when its file
