@@ -95,7 +95,7 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
-    <release version="1.2.140" date="2026-12-05" type="stable">
+    <release version="1.2.141" date="2026-12-05" type="stable">
       <description>
         <p>Pre-allocate all files: a download's files can be made at their full size with their disk space reserved before it starts, on file systems that can do so without writing zeros.</p>
       </description>

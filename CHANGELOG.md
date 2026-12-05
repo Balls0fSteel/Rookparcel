@@ -4,6 +4,18 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-05_120256_1796468576: 1.2.141, no pre-allocation in upload mode
+
+- **Found while checking the review's fixes:** a magnet waiting for its Add Torrent dialog is in
+  upload mode, but its check still pre-allocated its files where it was added; choosing another
+  folder in the dialog (a reset save path) left them behind at full size. A storage in upload
+  mode reserves nothing now (set at its start and on every change of the flag); the first
+  write reserves the file. Wiki (five languages) and release notes say so.
+- **Tests:** an engine test drives the stale check and priority answers and the upload mode
+  flag; a disk test checks a storage in upload mode makes nothing; Windows fmt, clippy and
+  core; core and nox on the Xubuntu VM. Release text now `docs/releases/1.2.141.md` (1.2.138
+  to 1.2.140 not published).
+
 ## 2026-12-05_114945_1796467785: 1.2.140, the release review's findings
 
 - **Release review** (one reviewer, SECURITY-REVIEW.md "Release 1.2.140"): no critical, high or
