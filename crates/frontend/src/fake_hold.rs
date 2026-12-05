@@ -174,8 +174,9 @@ pub fn without(base: &[DownloadPriority], num_files: usize, files: &[usize]) -> 
 }
 
 /// The priorities Skip Flagged Files sets (`base` with the files a held verdict names left
-/// out), when that leaves files to download that the check does not hold: the button is offered
-/// then. `None` when it would leave nothing, or the rest would be held too.
+/// out), when what is left is most of the torrent (by size) and the check does not hold it: the
+/// button is offered then. `None` when it would leave little or nothing, or the rest would be
+/// held too.
 pub fn skip_priorities(
     name: &str,
     files: &[fake_check::File<'_>],
@@ -190,7 +191,12 @@ pub fn skip_priorities(
             f.wanted = false;
         }
     }
-    let left = rest.iter().any(|f| f.wanted && !f.pad);
+    // what is left must be most of the torrent: a readme beside a disguised program is not worth
+    // downloading on its own
+    let size =
+        |fs: &[fake_check::File<'_>]| fs.iter().filter(|f| f.wanted && !f.pad).map(|f| f.size).sum::<u64>();
+    let left = size(&rest);
+    let left = left > 0 && left > size(files) - left;
     let passes =
         || fake_check::check(name, &rest, private, fake_check::this_year()).level() != Some(Level::Hold);
     (!flagged.is_empty() && left && passes()).then(|| without(base, files.len(), &flagged))
@@ -755,6 +761,31 @@ mod tests {
                 assert!(checks.level(id).is_none() && !checks.keeps_upload_mode(id));
             }
         }
+    }
+
+    /// The Add New Torrent window's warning: the program beside a film starts unticked; a
+    /// disguised program with only a readme beside it does not (skipping it leaves nothing worth
+    /// having), nor does anything in a clean torrent.
+    #[test]
+    fn the_add_window_unticks_flagged_files_only_when_most_is_left() {
+        let film = torrent(
+            "Film 2022 1080p BluRay",
+            &[(&["Film.2022.1080p.BluRay.mkv"], 4_000_000_000), (&["Codec Installer.exe"], 3_000_000)],
+        );
+        let w = add_warning(&TorrentInfo::from_bytes(&film).unwrap(), "").expect("a warning");
+        assert_eq!((w.unchecked.as_slice(), w.held.as_slice()), (&[1][..], &[1][..]));
+        assert_eq!(w.intro(), tr!(AddSuspicious));
+        assert!(w.downloads_flagged(&[DownloadPriority::NORMAL; 2]));
+        assert!(!w.downloads_flagged(&[DownloadPriority::NORMAL, DownloadPriority::DONT_DOWNLOAD]));
+        let fake = torrent(
+            "Film 2024 1080p WEB-DL",
+            &[(&["Film.2024.1080p.WEB-DL.mp4.exe"], 2_000_000), (&["Readme.txt"], 1_000)],
+        );
+        let w = add_warning(&TorrentInfo::from_bytes(&fake).unwrap(), "").expect("a warning");
+        assert!(w.unchecked.is_empty() && w.held == [0]);
+        assert_eq!(w.intro(), tr!(AddSuspiciousAll));
+        let clean = torrent("Film 2020 1080p BluRay", &[(&["Film.2020.1080p.BluRay.mkv"], 8_000_000_000)]);
+        assert_eq!(add_warning(&TorrentInfo::from_bytes(&clean).unwrap(), ""), None);
     }
 
     #[test]

@@ -1860,7 +1860,7 @@ strings! {
     /// Logger: a torrent looks suspicious but downloads.
     LogFakeWarned = "“{name}” may be fake: {reason}";
     /// The Add New Torrent window: above the reasons, when the torrent looks fake.
-    AddSuspicious = "This torrent looks suspicious. The files below with a warning start unchecked.";
+    AddSuspicious = "This torrent looks suspicious. The files the reasons name start unchecked.";
     /// The Add New Torrent window: the same, when no other file would be left to download.
     AddSuspiciousAll = "This torrent looks suspicious.";
 }

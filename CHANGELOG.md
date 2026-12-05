@@ -17,10 +17,17 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
   and Start All leave held torrents held, the Add dialog's warning with flagged files unticked and
   "Download anyway" on OK, the General tab's reason, Logger lines, the Preferences box. GTK, the
   Mac and the Web UI only compile with it (BACKLOG "Fake download check").
-- **Strings:** 35 English strings; the other 33 tables carry the English text until the wording
-  is settled after the trial.
-- Tests: 23 frontend (rules, holds, restarts, Skip flagged files), the Win32 Preferences box;
-  workspace clippy `-D warnings` and tests.
+- **Strings:** English only; the other tables carry the English text until the wording is
+  settled after the trial.
+- **Fixed after rendering the trial build:** Skip flagged files (and the Add window's unticking)
+  is offered only when what is left is most of the torrent by size, so a disguised program with
+  only a readme beside it is not "skipped" into a readme download; the Add banner no longer
+  names a warning symbol the file list does not have. The checks stay off on a remote session
+  (the far nox's adds are not ours to hold).
+- Tests: 24 frontend (rules, holds, restarts, Skip flagged files, the Add window's unticking),
+  the Win32 Preferences box and the Add window's warning; Windows clippy `-D warnings`, fmt,
+  Win32 and workspace tests; GTK type-checked for Linux from Windows; the Mac crate not built.
+  Hidden-desktop screenshots of the list, General tab, Why Suspicious? and both Add warnings.
 
 ## 2026-12-05_120256_1796468576: 1.2.141, no pre-allocation in upload mode
 
