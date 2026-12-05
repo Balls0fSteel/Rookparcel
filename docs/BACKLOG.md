@@ -1670,3 +1670,8 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   re-run): in all ten tries it could not bind UDP on the session's TCP port ("the test takes UDP
   on the session's port", `listen.rs` 1009), presumably reserved blocks again. If it recurs,
   draw the session's port from a UDP bind first.
+- macOS CI flake (2026-12-05, CI run 47513258041, `fba600cf`, 1.2.141; passed on a re-run):
+  `web_seed::a_web_seed_download_with_ut_names` asserted "the files carried .!ut while
+  downloading", which the server checks only when a request arrives: when every request came
+  before the first write, it saw no `.!ut` file. Not related to D92 (the box is off there). If
+  it recurs, watch the folder from the test thread while the download runs instead.

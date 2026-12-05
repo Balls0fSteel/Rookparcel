@@ -37,7 +37,7 @@ On Windows the integration boxes are under **Windows Integration**; in the GTK v
 
 *Append .!ut to incomplete files is new in 1.2.63.* Files left as `.!ut` by µTorrent or as `.!qB` by qBittorrent are picked up whether the box is ticked or not. A file another program holds open keeps its name until it can be renamed. A file whose name with `.!ut` is another file of the same torrent keeps its plain name, and Remove And > Delete Data deletes a `.!ut` or `.!qB` file only when it holds this torrent's data.
 
-*Pre-allocate all files is new in 1.2.138.* Files already on disk and files set to Don't Download are left as they are; where the file system cannot reserve space without writing to the files (NTFS, FAT and exFAT drives, SMB shares), the Logger says so and files are made as they download. Details and the reason Windows has no such option: [Disk and storage](Disk-and-storage#pre-allocating-files).
+*Pre-allocate all files is new in 1.2.141.* Files already on disk and files set to Don't Download are left as they are; where the file system cannot reserve space without writing to the files (NTFS, FAT and exFAT drives, SMB shares), the Logger says so and files are made as they download. Details and the reason Windows has no such option: [Disk and storage](Disk-and-storage#pre-allocating-files).
 
 More: [Tray, notifications and startup](Tray-notifications-and-startup), [Adding torrents](Adding-torrents), [Updating Rookparcel](Updating-Rookparcel), [Profiles](Profiles), [Disk and storage](Disk-and-storage#incomplete-files-and-ut).
 

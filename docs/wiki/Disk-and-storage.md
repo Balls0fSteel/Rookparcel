@@ -53,7 +53,7 @@ If you quit while files are moving, the closing window waits for the moves, with
 
 ### Pre-allocating files
 
-*New in 1.2.138, not in a published release yet.* With **Options > Preferences > General > Pre-allocate all files** ticked (under **When Downloading**, off by default), Rookparcel makes each file at its full size, with its disk space reserved, before any of it downloads: a torrent's wanted files when it starts, and a file you set from **Don't Download** to another priority at once.
+*New in 1.2.141.* With **Options > Preferences > General > Pre-allocate all files** ticked (under **When Downloading**, off by default), Rookparcel makes each file at its full size, with its disk space reserved, before any of it downloads: a torrent's wanted files when it starts, and a file you set from **Don't Download** to another priority at once.
 
 - **What it gains:** a download that does not fit stops as it starts, with an error naming the file and "No space left on device", instead of near its end, and the file system can keep each file in few pieces. A hard disk reads such a file back faster; an SSD gains nothing from that. On a test disk a 4 GB file downloaded piece by piece in random order was in 56 to 123 pieces without it and in 3 with it. Read back from a USB hard disk, 2 GB files written that way took 26 s in about 2,000 pieces against 13 s with the box on XFS, and 14.7 s against 13.5 s on ext4, which keeps them in fewer pieces by itself.
 - **What it costs:** nothing is written to reserve the space, so starting a torrent takes no longer. The free space shown by the system drops by the torrent's full size at once.
