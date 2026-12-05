@@ -719,6 +719,7 @@ IpFilterStatusNoUrl=Voer het adres in van de blokkeerlijst die moet worden gedow
 IpFilterErrNotList=het bestand is geen blokkeerlijst in ipfilter.dat-, P2P- of CIDR-indeling
 PrefWhenDownloading=Bij het downloaden
 PrefAppendIncomplete=.!&ut toevoegen aan onvolledige bestanden
+PrefPreallocate=Ruimte voor alle bestanden &vooraf reserveren
 PrefUtpNote=uTP maakt vanzelf plaats wanneer ander verkeer de lijn nodig heeft, en past bij thuis- en mobiele verbindingen. Uitgevinkt gebruikt Rookparcel alleen TCP: sneller op lijnen van 1 Gbit/s of meer, maar torrents maken niet langer vanzelf plaats voor ander verkeer (een snelheidslimiet of "Ping laag houden" doet dat), en peers die alleen uTP accepteren, kunnen geen verbinding maken.
 RssTitle=RSS-downloader
 RssAddFeed=RSS-feed toevoegen

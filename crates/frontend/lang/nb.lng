@@ -719,6 +719,7 @@ IpFilterStatusNoUrl=Skriv inn adressen til blokkeringslisten som skal lastes ned
 IpFilterErrNotList=filen er ikke en blokkeringsliste i formatet ipfilter.dat, P2P eller CIDR
 PrefWhenDownloading=Under nedlasting
 PrefAppendIncomplete=Legg til .!&ut på ufullstendige filer
+PrefPreallocate=&Forhåndstildel plass til alle filer
 PrefUtpNote=uTP viker av seg selv når annen trafikk trenger linjen, og passer for hjemme- og mobiltilkoblinger. Uten avkrysning bruker Rookparcel bare TCP: raskere på linjer på 1 Gbit/s eller mer, men torrenter viker ikke lenger av seg selv for annen trafikk (det gjør en hastighetsgrense eller «Hold pingen lav»), og likemenn som bare godtar uTP, kan ikke koble til.
 RssTitle=RSS-nedlaster
 RssAddFeed=Legg til RSS-strøm

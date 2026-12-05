@@ -719,6 +719,7 @@ IpFilterStatusNoUrl=Geben Sie die Adresse der Sperrliste ein, die heruntergelade
 IpFilterErrNotList=die Datei ist keine Sperrliste im Format ipfilter.dat, P2P oder CIDR
 PrefWhenDownloading=Beim Herunterladen
 PrefAppendIncomplete=An unvollständige Dateien .!&ut anhängen
+PrefPreallocate=Speicherplatz für alle Dateien &vorab belegen
 PrefUtpNote=uTP weicht von selbst zurück, wenn anderer Verkehr die Leitung braucht, und eignet sich für Heim- und Mobilfunkanschlüsse. Ohne Häkchen nutzt Rookparcel nur TCP: schneller auf Leitungen ab 1 Gbit/s, aber Torrents weichen anderem Verkehr nicht mehr von selbst aus (das übernimmt ein Geschwindigkeitslimit oder „Ping niedrig halten“), und Peers, die nur uTP annehmen, können sich nicht verbinden.
 RssTitle=RSS-Downloader
 RssAddFeed=RSS-Feed hinzufügen

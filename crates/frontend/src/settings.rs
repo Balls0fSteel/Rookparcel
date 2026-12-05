@@ -408,6 +408,7 @@ pub static TABLE: &[Entry] = &[
     entry!(disk_slow_downloads: bool),
     entry!(disk_slow_uploads: bool),
     entry!(append_incomplete_ext: bool),
+    entry!(preallocate_files: bool),
     entry!(urlseed_pipeline_size: i32),
     entry!(urlseed_timeout: u32),
     entry!(urlseed_wait_retry: u32),

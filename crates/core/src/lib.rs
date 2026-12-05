@@ -48,6 +48,8 @@ mod mock;
 pub use alert::{
     Alert, AlertCategory, AlertPriority, AlertQueue, BlockReason, FileOperation, Protocol, ProxyOperation,
 };
+/// "Pre-allocate all files" (D92): the native calls, for the engine and `lt-swarm write-disk`.
+pub use disk::allocate::{Allocation, SUPPORTED as PREALLOCATE_SUPPORTED, preallocate};
 /// Peer classes (libtorrent `peer_class_t`, `peer_class_info`, `peer_class_type_filter`).
 pub use engine::peer_class::{PeerClassId, PeerClassInfo, PeerClassTypeFilter, SocketType};
 pub use error::Error;

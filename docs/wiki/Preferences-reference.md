@@ -31,10 +31,13 @@ The texts below are short versions of that built-in help. Rates on the pages are
 | **Check for updates automatically** (Privacy) | About ten seconds after start and then every 12 hours, asks the project website whether a newer release is out. Nothing is downloaded or installed without asking. **Help > Check for Updates** works either way. |
 | **Update to beta versions** (Privacy) | Also offers pre-release (beta) versions when checking for updates. |
 | **Append .!ut to incomplete files** (When Downloading) | A file still downloading is stored with `.!ut` after its name (`film.mkv.!ut`) and gets its normal name as soon as all of it has downloaded and passed its check. Turning it on or off renames the files of running torrents at once, those of stopped torrents when they start. Off by default. |
+| **Pre-allocate all files** (When Downloading) | Makes each file at its full size with its disk space reserved before it downloads, so a download that does not fit stops at its start and files stay in few pieces on a hard disk. Linux, FreeBSD and macOS only; grey on Windows. Off by default. |
 
 On Windows the integration boxes are under **Windows Integration**; in the GTK version the group is called **Desktop Integration**.
 
 *Append .!ut to incomplete files is new in 1.2.63.* Files left as `.!ut` by µTorrent or as `.!qB` by qBittorrent are picked up whether the box is ticked or not. A file another program holds open keeps its name until it can be renamed. A file whose name with `.!ut` is another file of the same torrent keeps its plain name, and Remove And > Delete Data deletes a `.!ut` or `.!qB` file only when it holds this torrent's data.
+
+*Pre-allocate all files is new in 1.2.138.* Files already on disk and files set to Don't Download are left as they are; where the file system cannot reserve space, the Logger says so and files are made as they download. Details and the reason Windows has no such option: [Disk and storage](Disk-and-storage#pre-allocating-files).
 
 More: [Tray, notifications and startup](Tray-notifications-and-startup), [Adding torrents](Adding-torrents), [Updating Rookparcel](Updating-Rookparcel), [Profiles](Profiles), [Disk and storage](Disk-and-storage#incomplete-files-and-ut).
 

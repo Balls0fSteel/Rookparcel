@@ -719,6 +719,7 @@ IpFilterStatusNoUrl=Introduïu l'adreça de la llista de bloqueig que cal baixar
 IpFilterErrNotList=el fitxer no és una llista de bloqueig en format ipfilter.dat, P2P o CIDR
 PrefWhenDownloading=En baixar
 PrefAppendIncomplete=Afegeix .!&ut als fitxers incomplets
+PrefPreallocate=&Preassigna l'espai de tots els fitxers
 PrefUtpNote=uTP cedeix el pas per si sol quan un altre trànsit necessita la línia, i és adequat per a connexions domèstiques i mòbils. Desmarcat, Rookparcel només fa servir TCP: més ràpid en línies d'1 Gbit/s o més, però els torrents ja no cedeixen el pas per si sols a l'altre trànsit (se n'encarrega un límit de velocitat o «Mantén el ping baix»), i els parells que només accepten uTP no es poden connectar.
 RssTitle=Baixador RSS
 RssAddFeed=Afegeix un canal RSS

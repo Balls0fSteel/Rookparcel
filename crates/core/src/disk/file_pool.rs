@@ -12,6 +12,8 @@ use std::io;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use super::allocate::{Allocation, preallocate};
+
 /// (storage id, file index).
 type Key = (u64, u32);
 
@@ -45,11 +47,12 @@ impl FilePool {
     /// Returns an open handle for `path`. With `writable`, the file and its parent directories
     /// are created if missing.
     pub fn open(&self, storage: u64, file: u32, path: &Path, writable: bool) -> io::Result<Arc<File>> {
-        self.open_or_create(storage, file, path, writable, &|| Ok(()))
+        self.open_or_create(storage, file, path, writable, &|| Ok(()), None)
     }
 
     /// [`FilePool::open`], running `before_create` before a file that is not there is made (an
-    /// error from it is the open's, and nothing is created).
+    /// error from it is the open's, and nothing is created). A file made here is pre-allocated
+    /// to `allocate` bytes when that is given (D92, [`open_or_create`]).
     pub fn open_or_create(
         &self,
         storage: u64,
@@ -57,6 +60,7 @@ impl FilePool {
         path: &Path,
         writable: bool,
         before_create: &dyn Fn() -> io::Result<()>,
+        allocate: Option<u64>,
     ) -> io::Result<Arc<File>> {
         let key = (storage, file);
         {
@@ -71,7 +75,7 @@ impl FilePool {
             }
         }
         // Open without holding the lock: opening can be slow (network drives, antivirus).
-        let file = Arc::new(open_or_create(path, writable, before_create)?);
+        let file = Arc::new(open_or_create(path, writable, before_create, allocate)?);
         let mut inner = self.lock();
         inner.clock += 1;
         let now = inner.clock;
@@ -108,11 +112,14 @@ impl FilePool {
 
 /// Opens `path`; with `writable`, a file that is not there is made, with its parent
 /// directories, once `before_create` lets it (the save path's file system check,
-/// `Storage::may_create`). An existing file is opened without it.
+/// `Storage::may_create`). An existing file is opened without it. A file made here with
+/// `allocate` is pre-allocated to that length (D92); where the file system cannot, it stays
+/// empty and sparse as without, and an error (a full disk) deletes it again.
 pub(crate) fn open_or_create(
     path: &Path,
     writable: bool,
     before_create: &dyn Fn() -> io::Result<()>,
+    allocate: Option<u64>,
 ) -> io::Result<File> {
     if !writable {
         return File::open(path);
@@ -124,7 +131,7 @@ pub(crate) fn open_or_create(
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
             before_create()?;
             opts.create(true);
-            match opts.open(path) {
+            let file = match opts.open(path) {
                 Ok(f) => f,
                 Err(e) if e.kind() == io::ErrorKind::NotFound => {
                     if let Some(parent) = path.parent() {
@@ -133,7 +140,11 @@ pub(crate) fn open_or_create(
                     opts.open(path)?
                 }
                 Err(e) => return Err(e),
+            };
+            if let Some(len) = allocate {
+                reserve_or_remove(&file, path, len)?;
             }
+            file
         }
         Err(e) => return Err(e),
     };
@@ -141,6 +152,50 @@ pub(crate) fn open_or_create(
         set_sparse(&file);
     }
     Ok(file)
+}
+
+/// D92: makes `path` at its full length `len` with its space reserved, unless something is there
+/// already (`Ok(None)`); `before_create` runs first, as for [`open_or_create`]. Where the file
+/// system cannot reserve space the file is not left behind (`Ok(Some(Unsupported))`), so the
+/// torrent's files are made as they download, as without the setting.
+pub(crate) fn create_allocated(
+    path: &Path,
+    len: u64,
+    before_create: &dyn Fn() -> io::Result<()>,
+) -> io::Result<Option<Allocation>> {
+    before_create()?;
+    let mut opts = OpenOptions::new();
+    opts.read(true).write(true).create_new(true);
+    let file = match opts.open(path) {
+        Ok(f) => f,
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => return Ok(None),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            match opts.open(path) {
+                Ok(f) => f,
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => return Ok(None),
+                Err(e) => return Err(e),
+            }
+        }
+        Err(e) => return Err(e),
+    };
+    let r = reserve_or_remove(&file, path, len)?;
+    if r == Allocation::Unsupported {
+        drop(file);
+        let _ = std::fs::remove_file(path);
+    }
+    Ok(Some(r))
+}
+
+/// Pre-allocates `file`, just made at `path`; on an error (a full disk, a quota) the file is
+/// deleted, so no empty or part-reserved file is taken for the torrent's.
+fn reserve_or_remove(file: &File, path: &Path, len: u64) -> io::Result<Allocation> {
+    preallocate(file, len).inspect_err(|_| {
+        let _ = file.set_len(0);
+        let _ = std::fs::remove_file(path);
+    })
 }
 
 /// Marks a new file sparse, so writing near its end does not make NTFS zero-fill everything

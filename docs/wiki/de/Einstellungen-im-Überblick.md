@@ -33,10 +33,13 @@ Die Texte unten sind Kurzfassungen dieser eingebauten Hilfe. Raten auf den Seite
 | **Automatisch nach Updates suchen** (Privatsphäre) | Fragt etwa zehn Sekunden nach dem Start und dann alle 12 Stunden die Website des Projekts, ob ein neueres Release erschienen ist. Ohne Nachfrage wird nichts heruntergeladen oder installiert. **Hilfe > Nach Updates suchen** funktioniert in beiden Fällen. |
 | **Auf Beta-Versionen aktualisieren** (Privatsphäre) | Bietet bei der Update-Prüfung auch Vorabversionen (Beta) an. |
 | **An unvollständige Dateien .!ut anhängen** (Beim Herunterladen) | Eine Datei, die noch heruntergeladen wird, wird mit `.!ut` hinter ihrem Namen gespeichert (`film.mkv.!ut`) und erhält ihren normalen Namen, sobald sie vollständig heruntergeladen ist und ihre Prüfung bestanden hat. Das Ein- oder Ausschalten benennt die Dateien laufender Torrents sofort um, die gestoppter Torrents, wenn sie starten. Standardmäßig aus. |
+| **Speicherplatz für alle Dateien vorab belegen** (Beim Herunterladen) | Legt jede Datei in ihrer vollen Größe und mit reserviertem Speicherplatz an, bevor sie heruntergeladen wird, sodass ein Download, der nicht passt, am Anfang stoppt und die Dateien auf einer Festplatte in wenigen Fragmenten bleiben. Nur Linux, FreeBSD und macOS; unter Windows grau. Standardmäßig aus. |
 
 Unter Windows stehen die Felder für die Integration unter **Windows-Integration**; in der GTK-Version heißt die Gruppe **Desktop-Integration**.
 
 *An unvollständige Dateien .!ut anhängen ist neu in 1.2.63.* Dateien, die µTorrent als `.!ut` oder qBittorrent als `.!qB` hinterlassen hat, werden übernommen, ob das Feld angekreuzt ist oder nicht. Eine Datei, die ein anderes Programm offen hält, behält ihren Namen, bis sie umbenannt werden kann. Eine Datei, deren Name mit `.!ut` eine andere Datei desselben Torrents ist, behält ihren einfachen Namen, und Entfernen und > Daten löschen löscht eine `.!ut`- oder `.!qB`-Datei nur, wenn sie die Daten dieses Torrents enthält.
+
+*Speicherplatz für alle Dateien vorab belegen ist neu in 1.2.138.* Dateien, die schon auf der Platte liegen, und Dateien, die auf Nicht herunterladen stehen, bleiben unverändert; wo das Dateisystem keinen Platz reservieren kann, sagt das Protokoll es, und die Dateien werden beim Herunterladen angelegt. Einzelheiten und der Grund, warum Windows diese Option nicht hat: [Datenträger und Speicher](Datenträger-und-Speicher#dateien-vorab-belegen).
 
 Mehr: [Infobereich, Benachrichtigungen und Autostart](Infobereich-Benachrichtigungen-und-Autostart), [Torrents hinzufügen](Torrents-hinzufügen), [Rookparcel aktualisieren](Rookparcel-aktualisieren), [Profile](Profile), [Datenträger und Speicher](Datenträger-und-Speicher#unvollständige-dateien-und-ut).
 

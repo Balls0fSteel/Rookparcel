@@ -33,10 +33,13 @@ Az alábbi szövegek a beépített súgó rövid változatai. Az oldalakon a seb
 | **Frissítések automatikus keresése** (Adatvédelem) | Az indítás után nagyjából tíz másodperccel, majd 12 óránként megkérdezi a projekt webhelyét, megjelent-e újabb kiadás. Kérdezés nélkül semmi sem töltődik le és semmi sem települ. A **Súgó > Frissítések keresése** így is, úgy is működik. |
 | **Frissítés bétaverziókra** (Adatvédelem) | A frissítések keresésekor a kiadás előtti (béta) verziókat is felajánlja. |
 | **.!ut hozzáfűzése a befejezetlen fájlokhoz** (Letöltéskor) | A még letöltés alatt álló fájl a neve után `.!ut` kiterjesztéssel tárolódik (`film.mkv.!ut`), és abban a pillanatban kapja vissza a rendes nevét, amikor teljesen letöltődött, és átment az ellenőrzésen. A be- vagy kikapcsolás azonnal átnevezi a futó torrentek fájljait, a leállított torrentekét pedig az indulásukkor. Alapból ki van kapcsolva. |
+| **Hely előzetes lefoglalása minden fájlnak** (Letöltéskor) | Minden fájlt a teljes méretében hoz létre, lefoglalt lemezhellyel, még mielőtt letöltődne, így a letöltés, amely nem fér el, az elején leáll, és a fájlok kevés töredékben maradnak a merevlemezen. Csak Linuxon, FreeBSD-n és macOS-en; Windowson szürke. Alapból ki van kapcsolva. |
 
 Windowson az integrációs négyzetek a **Windows-integráció** alatt vannak; a GTK-s változatban a csoport neve **Asztali integráció**.
 
 *A .!ut hozzáfűzése a befejezetlen fájlokhoz az 1.2.63-ban jelent meg.* A µTorrent által `.!ut`, illetve a qBittorrent által `.!qB` kiterjesztéssel hagyott fájlokat a program felveszi, akár be van jelölve a négyzet, akár nem. Az a fájl, amelyet egy másik program nyitva tart, megtartja a nevét, amíg át nem nevezhető. Az a fájl, amelynek `.!ut` kiterjesztéssel kiegészített neve ugyanannak a torrentnek egy másik fájlja, megtartja a sima nevét, és az Eltávolítás és > Adatok törlése csak akkor töröl `.!ut` vagy `.!qB` fájlt, ha az ennek a torrentnek az adatait tartalmazza.
+
+*A Hely előzetes lefoglalása minden fájlnak az 1.2.138-ban jelent meg.* A lemezen már meglévő fájlok és a Ne töltse le értékű fájlok érintetlenek maradnak; ahol a fájlrendszer nem tud helyet lefoglalni, a Napló ezt kiírja, és a fájlok letöltés közben jönnek létre. A részletek és az, hogy a Windowsnak miért nincs ilyen beállítása: [Lemez és tárolás](Lemez-és-tárolás#fájlok-előzetes-lefoglalása).
 
 További információ: [Tálca, értesítések és indítás](Tálca-értesítések-és-indítás), [Torrentek hozzáadása](Torrentek-hozzáadása), [A Rookparcel frissítése](A-Rookparcel-frissítése), [Profilok](Profilok), [Lemez és tárolás](Lemez-és-tárolás#befejezetlen-fájlok-és-a-ut).
 

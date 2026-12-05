@@ -1125,6 +1125,9 @@ strings! {
     /// Check box (µTorrent 2.2.1's text): a file still downloading is named like "film.mkv.!ut"
     /// until it is complete. Keep ".!ut" as it is; & marks the mnemonic.
     PrefAppendIncomplete = "Append .!&ut to incomplete files";
+    /// Check box (µTorrent 2.2.1's text), under the one above: each file is made at its full
+    /// size, with its disk space reserved, before it downloads. & marks the mnemonic.
+    PrefPreallocate = "Pr&e-allocate all files";
     /// Preferences > BitTorrent, under "Enable uTP": what turning it off changes. Keep ping low
     /// is the name of a check box on the Gaming page (PrefKeepPingLow); 1 Gbit/s is a line speed.
     PrefUtpNote = "uTP gives way by itself when other traffic needs the line, and suits home and mobile connections. Unticked, Rookparcel uses TCP only: faster on lines of 1 Gbit/s or more, but torrents no longer give way to other traffic by themselves (a speed limit or Keep ping low does that), and peers that accept only uTP cannot connect.";

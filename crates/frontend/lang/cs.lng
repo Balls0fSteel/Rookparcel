@@ -719,6 +719,7 @@ IpFilterStatusNoUrl=Zadejte adresu seznamu blokování, který se má stáhnout.
 IpFilterErrNotList=soubor není seznam blokování ve formátu ipfilter.dat, P2P ani CIDR
 PrefWhenDownloading=Při stahování
 PrefAppendIncomplete=Přidávat .!&ut k nedokončeným souborům
+PrefPreallocate=&Předem vyhradit místo pro všechny soubory
 PrefUtpNote=uTP sám ustoupí, když linku potřebuje jiný provoz, a hodí se pro domácí a mobilní připojení. Bez zaškrtnutí používá Rookparcel jen TCP: rychlejší na linkách od 1 Gbit/s výše, ale torrenty už samy neustupují jinému provozu (to zajistí omezení rychlosti nebo „Udržovat nízký ping“) a peery, které přijímají jen uTP, se nemohou připojit.
 RssTitle=Stahování RSS
 RssAddFeed=Přidat kanál RSS

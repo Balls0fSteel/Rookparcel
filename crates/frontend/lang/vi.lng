@@ -719,6 +719,7 @@ IpFilterStatusNoUrl=Nhập địa chỉ của danh sách chặn cần tải về
 IpFilterErrNotList=tệp không phải danh sách chặn ở định dạng ipfilter.dat, P2P hoặc CIDR
 PrefWhenDownloading=Khi tải xuống
 PrefAppendIncomplete=Thêm .!&ut vào tệp chưa hoàn tất
+PrefPreallocate=&Cấp phát trước dung lượng cho mọi tệp
 PrefUtpNote=uTP tự nhường đường khi lưu lượng khác cần dùng đường truyền, và phù hợp với kết nối gia đình và di động. Khi bỏ chọn, Rookparcel chỉ dùng TCP: nhanh hơn trên đường truyền từ 1 Gbit/s trở lên, nhưng torrent không còn tự nhường đường cho lưu lượng khác (giới hạn tốc độ hoặc "Giữ ping thấp" sẽ làm việc đó), và các máy ngang hàng chỉ chấp nhận uTP sẽ không kết nối được.
 RssTitle=Trình tải RSS
 RssAddFeed=Thêm nguồn tin RSS

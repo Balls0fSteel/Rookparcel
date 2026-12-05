@@ -719,6 +719,7 @@ IpFilterStatusNoUrl=请输入要下载的屏蔽列表的地址。
 IpFilterErrNotList=该文件不是 ipfilter.dat、P2P 或 CIDR 格式的屏蔽列表
 PrefWhenDownloading=下载时
 PrefAppendIncomplete=为未完成的文件添加 .!ut 扩展名(&U)
+PrefPreallocate=为所有文件预先分配磁盘空间(&E)
 PrefUtpNote=当其他流量需要线路时，uTP 会自行让路，适合家庭和移动网络连接。取消勾选后，Rookparcel 只使用 TCP：在 1 Gbit/s 及以上的线路上更快，但种子不再自行给其他流量让路（这由速度限制或“保持低延迟”来完成），且只接受 uTP 的对等端无法连接。
 RssTitle=RSS 下载器
 RssAddFeed=添加 RSS 订阅源

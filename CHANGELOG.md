@@ -4,6 +4,29 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-05_090050_1796457650: 1.2.138, Pre-allocate all files (issue #13, D92)
+
+- **Researched first:** on Windows the only way to reserve space is to write zeros (a non-sparse
+  file's valid data length; one write at the end of a new 4 GiB file took 28 s on the USB disk
+  mirror), and `SetFileValidData` needs a privilege and exposes old data. The owner chose Unix
+  only: no zero-fill, no new status.
+- **Built:** `disk/allocate.rs` (Linux `fallocate`, FreeBSD `posix_fallocate`, macOS
+  `F_PREALLOCATE` + `ftruncate`; hand-written externs, no new dependency). The check makes the
+  wanted files not on disk once it passes, a file set from priority 0 is made at once, a first
+  write or export makes its file at full length; files on disk are untouched. No call on the
+  file system: the file is removed and the Logger says so once; ENOSPC fails the check. Setting
+  `preallocate_files` (remote protocol 24), the box on General > When Downloading in all GUIs
+  and the Web UI (grey on Windows, fixed on a Windows nox; the shim's `preallocate_all`), help
+  text with the per-platform reasons, 34 translations, the wiki in five languages.
+- **Measured** (Xubuntu VM, ext4; DISKIO.md "Pre-allocation"): 4 GiB in 3 extents against 56-123,
+  1 GiB at 5 MB/s in 2 against 108-123; reserving 4 GiB took 0.002 s.
+- **Tests:** new core, Win32, nox and Web UI tests; Windows fmt, clippy and the core, frontend,
+  nox and Win32 suites; core and nox on Linux, plus by hand on the VM: 64 MiB on an 8 MiB tmpfs
+  gives StorageFull and leaves no file, exFAT gives Unsupported and leaves no file, and the
+  check test with its folder on exFAT takes the Logger path. Mac VM (APFS): the allocate tests
+  (blocks kept after close), 64 MiB on a 16 MiB volume gives StorageFull, FAT reserves. Not run:
+  a real Mac, FreeBSD (CI), read-back on a real Unix hard disk, the GTK and Mac boxes live.
+
 ## 2026-12-05_001237_1796425957: 1.2.137, the release review's findings
 
 - **Release review** (SECURITY-REVIEW.md "Release 1.2.137"): five Low. Fixed: nox's Run
@@ -156,25 +179,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
   result, until Add closes (BACKLOG).
 - Win32 212 tests (5 new), clippy `-D warnings`; capture of 34 views, old against new: the same
   but for timing and folder names.
-
-## 2026-12-04_170906_1796400546: 1.2.128, the 1.2.127 review's open items
-
-- **Add Torrent's re-entrant state (soundness):** `SetWindowPos` and `layout` send
-  `WM_GETMINMAXINFO` and `WM_SIZE` back into the dialog procedure, which derived a second
-  `&mut State` while the resize code held one. The sizing fields (`base`, `rects`, `min`,
-  `min_at_open`, `rescaling`, `cut`) are now `Cell`/`RefCell`; the resize path and those two
-  messages use `&State`, and `layout` works on a copy of the rects. Behaviour unchanged.
-- **Workflow tokens:** `fuzz.yml`, `ci.yml`, `freebsd.yml` and `macos-gate8.yml` run with
-  `permissions: contents: read` (none of them writes back; the Docker job only loads its image).
-- Win32 207 tests (both rescale tests among them), clippy `-D warnings`.
-
-## 2026-12-04_162232_1796397752: 1.2.127 released; the release review's two Low findings fixed
-
-- **Release 1.2.127** (1.2.103-1.2.126 unpublished): notes in
-  [docs/releases/1.2.127.md](docs/releases/1.2.127.md).
-- **Security review** ([SECURITY-REVIEW.md](docs/SECURITY-REVIEW.md#release-12127-since-v12102)):
-  nothing critical, high or medium. Fixed: the v2 path budget now charges what the file storage
-  really holds per directory (`2 * len + 64`, about half the earlier ceiling); the cursor depth
-  for tooltips no longer slices past a smaller mask, which would have aborted the GUI. Open in
-  the backlog: Add Torrent's re-entrant `&mut State` (soundness) and `fuzz.yml` permissions.
-- Core metainfo 179 tests, Win32 207 tests, clippy `-D warnings`.

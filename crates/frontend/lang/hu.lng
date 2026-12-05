@@ -719,6 +719,7 @@ IpFilterStatusNoUrl=Adja meg a letöltendő tiltólista címét.
 IpFilterErrNotList=a fájl nem ipfilter.dat, P2P vagy CIDR formátumú tiltólista
 PrefWhenDownloading=Letöltéskor
 PrefAppendIncomplete=.!&ut hozzáfűzése a befejezetlen fájlokhoz
+PrefPreallocate=Hely előzetes &lefoglalása minden fájlnak
 PrefUtpNote=Az uTP magától utat enged, ha más forgalomnak kell a vonal, és otthoni és mobilkapcsolatokhoz illik. Ha nincs bejelölve, a Rookparcel csak TCP-t használ: ez 1 Gbit/s-os vagy gyorsabb vonalakon gyorsabb, de a torrentek többé nem engednek maguktól utat más forgalomnak (ezt egy sebességkorlát vagy az „Alacsony ping megtartása” végzi), és a csak uTP-t elfogadó partnerek nem tudnak kapcsolódni.
 RssTitle=RSS letöltő
 RssAddFeed=RSS-csatorna hozzáadása

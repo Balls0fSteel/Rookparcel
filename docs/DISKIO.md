@@ -147,7 +147,7 @@ Writing patterns, `write-disk`, 4 GiB, 1 MiB pieces, 32 in flight, full speed (t
 | Unbuffered (`FILE_FLAG_NO_BUFFERING`) | 53-55 s | 4,070-4,093 | 62 MB/s |
 | Blocks into a file allocated in full first (`set_len`, not sparse) | 75 s | 1 | 149 MB/s |
 
-The allocated file's time includes NTFS filling the file with zeros up to each write's offset (its valid data length), so it is not the cost of writing alone; Rookparcel does not allocate (sparse files, BACKLOG "Disk and storage").
+The allocated file's time includes NTFS filling the file with zeros up to each write's offset (its valid data length), so it is not the cost of writing alone; Rookparcel does not allocate on Windows (sparse files; "Pre-allocation" below).
 
 A slow line, `write-disk --rate 5`, 1 GiB at 5 MB/s, 4 MiB pieces, 8 in flight (three rounds each): blocks made 1,474-1,506 fragments and read back at 62-63 MB/s; whole pieces 384-410 fragments and 117-120 MB/s. With another program reading the same disk (`--load 1`), blocks and whole pieces were within each other's range (1,004-2,587 fragments, 112-138 MB/s).
 
@@ -169,6 +169,21 @@ lt-swarm write-disk --dir E:\bench --mb 1024 --piece-kib 4096 --rate 5 --infligh
 lt-swarm download-disk --dir E:\bench --mb 1024 --piece-kib 4096 --seeds 4 --rate 5 --write-cache both --rounds 2
 lt-swarm download-disk --dir E:\bench --mb 4096 --seeds 4 --write-cache both --rounds 2
 ```
+
+## Pre-allocation (D92)
+
+Issue #13 asked for a pre-allocate option. Since 1.2.138 **Pre-allocate all files** (`preallocate_files`, General > When Downloading, off) reserves each wanted file at its full length before it downloads, through `disk/allocate.rs`: Linux `fallocate(fd, 0, 0, len)` (never glibc's `posix_fallocate`, which writes a byte per block where the file system has no call), FreeBSD `posix_fallocate`, macOS `F_PREALLOCATE` (contiguous first, then any) and `ftruncate`. The storage check makes the files it did not find (wanted, not priority 0, not pad files) once it has passed; a file set from priority 0 is made at once; a file first opened by a write or an export is made at its full length. A file already on disk is never touched. Where the file system has no call (`EOPNOTSUPP` and its kin) the file is deleted again, the Logger says so once per check, and files are made as they download; any other error (`ENOSPC`, a quota) deletes the file and fails the check, so the torrent stops with the error at its start.
+
+Windows has no such call for a normal program: a non-sparse file's valid data length makes NTFS write zeros up to each write's offset, and `SetFileValidData` (needs `SeManageVolumePrivilege`, and shows the disk's old data) is ruled out. One write at the end of a new non-sparse 4 GiB file took 28 s on the owner's USB hard-disk mirror and 0.6 s on the NVMe SSD; zero-filling up front would write every download twice and make each start wait. So the box is grey there (enabled in a window onto a remote host), and the Web UI shows it fixed on a Windows host.
+
+Measurements, 2026-12-05, the Xubuntu VM (ext4 on a VMware virtual disk on the owner's SSD; read-back figures in a VM say nothing and are left out), `lt-swarm write-disk` with `piece-alloc` reserving the file through `preallocate` first:
+
+| Run | Blocks | Whole pieces | Whole pieces, pre-allocated |
+|---|---|---|---|
+| 4 GiB, 1 MiB pieces, 32 in flight, full speed, two rounds: extents | 57-123 | 56-64 | 3 |
+| 1 GiB at 5 MB/s, 4 MiB pieces, 8 in flight, one round: extents | 108 | 123 | 2 |
+
+Reserving 4 GiB took 0.001-0.002 s. Not measured: read-back on a real Linux or macOS hard disk (where fewer extents should read faster), Btrfs, XFS and ZFS, APFS on a real Mac.
 
 ## An unmounted save path
 

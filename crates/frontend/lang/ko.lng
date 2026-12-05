@@ -719,6 +719,7 @@ IpFilterStatusNoUrl=다운로드할 차단 목록의 주소를 입력하세요.
 IpFilterErrNotList=파일이 ipfilter.dat, P2P 또는 CIDR 형식의 차단 목록이 아닙니다
 PrefWhenDownloading=다운로드할 때
 PrefAppendIncomplete=완료되지 않은 파일에 .!ut 붙이기(&U)
+PrefPreallocate=모든 파일의 공간 미리 할당(&E)
 PrefUtpNote=uTP는 다른 트래픽이 회선을 필요로 할 때 스스로 양보하며, 가정 및 모바일 연결에 알맞습니다. 선택을 해제하면 Rookparcel은 TCP만 사용합니다. 1 Gbit/s 이상의 회선에서는 더 빠르지만, 토렌트가 더 이상 다른 트래픽에 스스로 양보하지 않으며(속도 제한이나 '핑을 낮게 유지'가 그 역할을 합니다), uTP만 받는 피어는 연결할 수 없습니다.
 RssTitle=RSS 다운로더
 RssAddFeed=RSS 피드 추가

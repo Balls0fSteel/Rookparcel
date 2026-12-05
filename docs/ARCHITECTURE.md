@@ -127,7 +127,7 @@ To be validated by `tools/swarm` on a reference machine and tracked per release.
 | Concern | Windows | Linux / BSD / macOS |
 |---|---|---|
 | Event loop | mio (IOCP / AFD) | mio (epoll / kqueue) |
-| File I/O | `ReadFile`/`WriteFile` with offsets; sparse files (`FSCTL_SET_SPARSE`); optional preallocation | `pread`/`pwrite`; `fallocate`/`posix_fallocate`; sparse by default |
+| File I/O | `ReadFile`/`WriteFile` with offsets; sparse files (`FSCTL_SET_SPARSE`); no preallocation (D92) | `pread`/`pwrite`; sparse by default; optional preallocation with `fallocate`, `posix_fallocate`, `F_PREALLOCATE` (D92) |
 | Interfaces & routes (`enum_net.cpp`) | `GetAdaptersAddresses`, `GetIpForwardTable2` | `getifaddrs`; `/proc/net` (Linux), routing sysctl (BSD, macOS) |
 | Network change notification (`ip_notifier.cpp`) | `NotifyIpInterfaceChange` | netlink / `PF_ROUTE` socket |
 | TLS (HTTPS trackers and web seeds; the Web UI's HTTPS server) | SChannel (OS), server keys in CNG | system OpenSSL / LibreSSL; Secure Transport (Security.framework) on macOS, keys in memory (all in `core::net::tls`, PLAN.md D9) |

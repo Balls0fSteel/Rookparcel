@@ -687,8 +687,8 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
   detection on a real Mac and on FreeBSD hardware; FreeBSD's `da*` on umass is not detected as
   removable. Not built: whole-piece read cache lines for hard disks, two checks at once on one
   NVMe drive, a per-drive "slowed for the disk" tooltip.
-- Block-buffer pooling and preallocation are deferred; sparse files reduce the
-  immediate need. The timer wheel is conditional on profiles showing tick cost.
+- Block-buffer pooling is deferred. Preallocation is built for Linux, FreeBSD and macOS since
+  1.2.138 (D92; Windows keeps sparse files); open: read-back on a real Unix hard disk. The timer wheel is conditional on profiles showing tick cost.
   A full session-counter table remains open. D3's write-back cache is the write hold since
   1.2.131 (DISKIO.md "The write hold"). The Disk Cache page has its box since 1.2.136 (the size
   stays in the Advanced table). Open there: CPU and finish times on

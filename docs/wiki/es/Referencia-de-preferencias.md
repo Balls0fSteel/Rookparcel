@@ -33,10 +33,13 @@ Los textos de abajo son versiones breves de esa ayuda integrada. Las velocidades
 | **Buscar actualizaciones automáticamente** (Privacidad) | Unos diez segundos después del inicio y luego cada 12 horas, pregunta al sitio web del proyecto si hay una versión más reciente. No se descarga ni se instala nada sin preguntar. **Ayuda > Buscar actualizaciones** funciona en ambos casos. |
 | **Actualizar a versiones beta** (Privacidad) | Ofrece también versiones preliminares (beta) al buscar actualizaciones. |
 | **Añadir .!ut a los archivos incompletos** (Al descargar) | Un archivo que aún se está descargando se guarda con `.!ut` tras su nombre (`film.mkv.!ut`) y recibe su nombre normal en cuanto se ha descargado entero y ha pasado su comprobación. Activar o desactivar esto cambia al instante el nombre de los archivos de los torrents en marcha, y el de los torrents detenidos cuando se inician. Desactivado de forma predeterminada. |
+| **Preasignar espacio para todos los archivos** (Al descargar) | Crea cada archivo con su tamaño completo, con su espacio en disco reservado, antes de que se descargue, de modo que una descarga que no cabe se detiene al empezar y los archivos quedan en pocos fragmentos en un disco duro. Solo Linux, FreeBSD y macOS; en gris en Windows. Desactivado de forma predeterminada. |
 
 En Windows las casillas de integración están en **Integración con Windows**; en la versión GTK el grupo se llama **Integración con el escritorio**.
 
 *Añadir .!ut a los archivos incompletos es novedad de la 1.2.63.* Los archivos que µTorrent deja como `.!ut` o qBittorrent como `.!qB` se reconocen tanto si la casilla está marcada como si no. Un archivo que otro programa tiene abierto conserva su nombre hasta que se pueda cambiar. Un archivo cuyo nombre con `.!ut` es otro archivo del mismo torrent conserva su nombre simple, y Quitar y > Borrar datos solo borra un archivo `.!ut` o `.!qB` cuando contiene datos de este torrent.
+
+*Preasignar espacio para todos los archivos es novedad de la 1.2.138.* Los archivos que ya están en el disco y los archivos puestos en No descargar se dejan como están; donde el sistema de archivos no puede reservar espacio, el Registro lo dice y los archivos se crean a medida que se descargan. Detalles y el motivo por el que Windows no tiene esta opción: [Disco y almacenamiento](Disco-y-almacenamiento#preasignar-los-archivos).
 
 Más información: [Bandeja, notificaciones e inicio](Bandeja-notificaciones-e-inicio), [Añadir torrents](Añadir-torrents), [Actualizar Rookparcel](Actualizar-Rookparcel), [Perfiles](Perfiles), [Disco y almacenamiento](Disco-y-almacenamiento#archivos-incompletos-y-ut).
 

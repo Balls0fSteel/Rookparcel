@@ -719,6 +719,7 @@ IpFilterStatusNoUrl=ダウンロードするブロックリストのアドレス
 IpFilterErrNotList=ファイルが ipfilter.dat、P2P、CIDR 形式のブロックリストではありません
 PrefWhenDownloading=ダウンロードするとき
 PrefAppendIncomplete=未完成のファイルに .!ut を付ける(&U)
+PrefPreallocate=すべてのファイルの領域を事前に確保する(&E)
 PrefUtpNote=uTP は、ほかの通信が回線を必要とするときに自動で道を譲るため、家庭やモバイルの接続に向いています。オフにすると、Rookparcel は TCP だけを使います。1 Gbit/s 以上の回線ではより高速ですが、トレントがほかの通信に自動で道を譲らなくなり (速度制限か「Ping を低く保つ」がその役目を担います)、uTP しか受け付けないピアは接続できなくなります。
 RssTitle=RSS ダウンローダー
 RssAddFeed=RSS フィードを追加

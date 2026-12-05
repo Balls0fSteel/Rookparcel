@@ -51,6 +51,18 @@ If you quit while files are moving, the closing window waits for the moves, with
 
 **Remove And > Delete Data** deletes a `.!ut` or `.!qB` file only when it holds data of this torrent: Rookparcel wrote to it, or pieces in it passed their check. A partial file of that name that the torrent never touched (another program's, or one picked up but not checked yet) is kept, and the Logger names it.
 
+### Pre-allocating files
+
+*New in 1.2.138, not in a published release yet.* With **Options > Preferences > General > Pre-allocate all files** ticked (under **When Downloading**, off by default), Rookparcel makes each file at its full size, with its disk space reserved, before any of it downloads: a torrent's wanted files when it starts, and a file you set from **Don't Download** to another priority at once.
+
+- **What it gains:** a download that does not fit stops with **disk full** as it starts instead of near its end, and the file system can keep each file in few pieces. A hard disk reads such a file back faster; an SSD gains nothing from that. On a test disk a 4 GB file downloaded piece by piece in random order was in 56 to 123 pieces without it and in 3 with it.
+- **What it costs:** nothing is written to reserve the space, so starting a torrent takes no longer. The free space shown by the system drops by the torrent's full size at once.
+- **Left as they are:** files already on disk (partly downloaded, or brought from another program) and files set to **Don't Download**. Empty files and padding files take no space.
+- **Linux, FreeBSD and macOS:** the file system's own call reserves the space (`fallocate` on Linux, `posix_fallocate` on FreeBSD, `F_PREALLOCATE` on macOS). Some file systems have no such call, for example many network shares: there the **Logger** says once per check that the file system of the save folder cannot reserve space, and files are made as they download, as with the box off. On copy-on-write file systems (Btrfs, ZFS, APFS) how much the reservation keeps a file in few pieces depends on the file system.
+- **Windows: not available**, and the box is grey. Windows gives a normal program no call that reserves space without writing it: Rookparcel could only write every file full of zeros first, which writes everything twice and makes each torrent wait before it downloads (measured: about half a minute per 4 GB on a USB hard disk). Rookparcel instead marks its files sparse, so writing near a file's end never makes NTFS fill the part before it with zeros.
+- **A window onto Rookparcel on another computer** (see [Remote control](Remote-control)) shows the box ticked or not as set there, and on Windows it can turn it on for a Linux, FreeBSD or macOS host.
+- **Force Re-Check** of a torrent whose files are pre-allocated reads each file in full, since the files are all there at their full size, so it takes as long as checking a finished download.
+
 ## When a drive or share is missing
 
 *New in 1.2.76.* If a torrent that had downloaded data finds none of its files when it starts, or its save folder is gone (a USB disk unplugged, a network share or mount not there, a drive letter not ready yet), Rookparcel does not download the data again. The torrent stops with an error that starts with the missing path and says **files missing (the drive, share or folder is not available)**, and it keeps the pieces it had. Every 30 seconds Rookparcel looks again, and once the folder is back the torrent starts by itself and carries on without checking the files again. The same happens when the drive disappears while a torrent is downloading. Closing Rookparcel meanwhile changes nothing: the next start finds the torrent missing again, or back. **Start** on a held torrent tries at once, and it is held again if the files are still missing. A held torrent has an error, so [Auto Shutdown](Auto-shutdown) does not wait for it.
@@ -140,11 +152,11 @@ Under **Disk Queue and Files**:
 | **Disk I/O threads (used from the next start):** | The threads that read and write torrent data. | 10 |
 | **Hashing threads (not used):** | Kept for compatibility; this version does not use it. Checks run one per drive, set on the Gaming page. | |
 
-Rookparcel has no setting to pre-allocate files. A file is created when the first data for it arrives, and on Windows it is marked sparse, so writing near its end does not make NTFS fill the part before it with zeros.
+Unless **Pre-allocate all files** is ticked ([above](#pre-allocating-files)), a file is created when the first data for it arrives, and on Windows it is marked sparse, so writing near its end does not make NTFS fill the part before it with zeros.
 
 ## In the GTK window and the Web UI
 
-- **GTK window** (Linux, BSD), **macOS** and the **Web UI**: **Append .!ut to incomplete files** is on the General page under **When Downloading** too.
+- **GTK window** (Linux, BSD), **macOS** and the **Web UI**: **Append .!ut to incomplete files** and **Pre-allocate all files** are on the General page under **When Downloading** too. In the Web UI the box is grey when Rookparcel runs on Windows.
 - **macOS app**: the same pages and settings; Preferences apply at once, with no **OK** ([Preferences reference](Preferences-reference#differences-on-macos)).
 - **GTK window** (Linux, BSD): the same Directories, Disk Cache and Gaming pages. Drive types are detected on Linux, macOS and FreeBSD too, each with the system's own methods.
 - **Web UI**: the same pages under **Preferences**, with **Disk Cache** under **Advanced** and the disk settings on **Gaming**. Folders there are folders on the computer running Rookparcel, not on the browser's.
