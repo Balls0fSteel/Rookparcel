@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Last updated: 2026-12-05_181736_1796491056
+Last updated: 2026-12-05_203239_1796499159
 
 Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D93](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
@@ -19,7 +19,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Current status
 
-- **Fake download check (D93), on the `fake-download-check` branch at 1.2.143:** holds torrents with strong signs of a fake before they download, marks weak ones; credit to Sanjevi Rau (OrbTorrent). In Win32, GTK, the Mac, nox and both Web UIs, translated. Not merged or released: waits on the owner's trial of the wording and false alarms; open items in BACKLOG "Fake download check".
+- **Fake download check (D93), on the `fake-download-check` branch at 1.2.144:** holds torrents with strong signs of a fake before they download, marks weak ones; credit to Sanjevi Rau (OrbTorrent). In Win32, GTK, the Mac, nox and both Web UIs, translated. The owner accepted the trial; rules reworked, restart and hosted-Web-UI gaps closed. Ready to merge and release on the owner's word; open items in BACKLOG "Fake download check".
 - **1.2.141 (published 2026-12-05; carries 1.2.138-1.2.140):** issue #13, **Pre-allocate all files** on Linux and macOS, grey on Windows and FreeBSD (D92, DISKIO.md). Tested on Btrfs, XFS, NTFS, FAT, exFAT, SMB, a hard disk, GTK and the Mac VM. Review: three Lows fixed, the rest in BACKLOG "Release review 1.2.140". Open: answer issue #13.
 - **1.2.137 (2026-12-05):** the write cache box, Web UI dates in the browser's zone, the unmounted save path guard, settings copies without secrets; review leftovers in BACKLOG "Release review 1.2.137".
 - **1.2.134 (2026-12-04):** issue #12, the write hold (D3; DISKIO.md), libtorrent 2.0.16 and 2.1.3 (PORTING.md), client ID -RP1016-. **1.2.127 (2026-12-04):** DPI and discoverability. **1.2.102 (2026-12-03):** issue #9, icon packs (D91), toolbar icons (D90); its one Low left (BACKLOG "Icon skins").

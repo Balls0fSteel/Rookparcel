@@ -61,12 +61,16 @@ struct Entry {
     /// A held torrent's priorities for Skip Flagged Files, when skipping helps
     /// ([`skip_priorities`]).
     skip: Option<Vec<DownloadPriority>>,
-    /// Read back after a restart: found at its first status.
+    /// Read back after a restart (or taken over from a hosted Web UI's add): found at its
+    /// first status.
     loaded: bool,
-    /// Taken over from a hosted Web UI's add ([`Checks::adopt`]): its add is not a re-add.
-    adopted: bool,
+    /// Its flags were checked against its state at its first status in `ids` ([`enforce`]).
+    seen: bool,
     /// The file list was asked for to fill in `verdict`.
     asked: bool,
+    /// A magnet's file list came before its status said whether it is private: the status was
+    /// asked for, and the file list is asked for again when it comes.
+    retried: bool,
 }
 
 impl Entry {
@@ -79,8 +83,9 @@ impl Entry {
             priorities,
             skip: None,
             loaded: false,
-            adopted: false,
+            seen: false,
             asked: false,
+            retried: false,
         }
     }
 
@@ -267,6 +272,28 @@ pub fn add_warning(ti: &TorrentInfo, exclude: &str) -> Option<AddWarning> {
     Some(AddWarning { verdict, unchecked, held })
 }
 
+/// A held torrent or a magnet still waiting for its check, at its first status in the tracker:
+/// the engine keeps no upload mode over a restart, and a duplicate add or a hosted Web UI's
+/// mark may name a torrent added without the flags, so it gets upload mode (and a held one is
+/// stopped, outside the queue) if it lacks them.
+fn enforce(e: &mut Entry, st: &rookparcel_core::TorrentStatus, handle: &SessionHandle) {
+    if e.seen {
+        return;
+    }
+    e.seen = true;
+    if matches!(e.state, State::Held | State::Waiting { .. }) && !st.flags.contains(TorrentFlags::UPLOAD_MODE)
+    {
+        handle.torrent(st.id).set_flags(TorrentFlags::UPLOAD_MODE);
+    }
+    if e.state == State::Held
+        && (st.flags.contains(TorrentFlags::AUTO_MANAGED) || !st.flags.contains(TorrentFlags::PAUSED))
+    {
+        let t = handle.torrent(st.id);
+        t.unset_flags(TorrentFlags::AUTO_MANAGED);
+        t.pause();
+    }
+}
+
 /// A torrent's name from its file list: the folder every path starts with, or the one file's
 /// name.
 fn name_of(files: &[FileEntry]) -> &str {
@@ -311,11 +338,10 @@ impl Checks {
     /// seen it already (else it is found by its key, whichever of the add and the mark comes
     /// first). False when the key is known already or `value` is no mark.
     pub fn adopt(&mut self, key: &str, value: &str, id: Option<TorrentId>) -> bool {
-        if self.keys.contains_key(key) || self.ids.values().any(|e| e.key == key) {
+        if self.knows(key) {
             return false;
         }
-        let Some(mut e) = Entry::parse(key, value) else { return false };
-        e.adopted = true;
+        let Some(e) = Entry::parse(key, value) else { return false };
         self.saved.insert(key.to_owned());
         self.dirty = true;
         match id {
@@ -327,6 +353,12 @@ impl Checks {
             }
         }
         true
+    }
+
+    /// Whether a torrent with this key has a mark already: one read back (its torrent may be
+    /// in the session before its first status says so) or one in the session.
+    fn knows(&self, key: &str) -> bool {
+        self.keys.get(key).is_some_and(|e| e.loaded) || self.ids.values().any(|e| e.key == key)
     }
 
     /// Writes the marks to `prefs` when they changed; true when it did, and the preferences
@@ -364,6 +396,10 @@ impl Checks {
         }
         let h = hashes_of(p).filter(|h| !in_session(h))?;
         let key = h.key_hex();
+        if self.knows(&key) {
+            // in the session already: the engine keeps it as it is, and its mark
+            return None;
+        }
         match &p.source {
             TorrentSource::TorrentFile(bytes) => {
                 let ti = TorrentInfo::from_bytes(bytes).ok()?;
@@ -413,7 +449,7 @@ impl Checks {
         priorities: Vec<DownloadPriority>,
     ) {
         let e = Entry::new(key, State::Warned, verdict, priorities);
-        if e.verdict.is_clean() {
+        if e.verdict.is_clean() || (id.is_none() && self.knows(key)) {
             return;
         }
         self.dirty = true;
@@ -455,11 +491,11 @@ impl Checks {
         match alert {
             Alert::TorrentAdded { id, info_hashes, .. } => {
                 let key = info_hashes.key_hex();
-                // a key read back from the preferences that is added again in this run: the
-                // torrent was removed while the program was closed; this add's choices stand
-                if self.keys.get(&key).is_some_and(|e| e.loaded && !e.adopted) {
-                    self.keys.remove(&key);
-                    self.dirty = true;
+                // a duplicate add names the torrent in the session: its own mark stands
+                if self.ids.contains_key(id) {
+                    if self.keys.remove(&key).is_some() {
+                        self.dirty = true;
+                    }
                 } else if self.found(&key, *id) {
                     if let Some(e) = self.ids.get(id) {
                         match e.state {
@@ -471,21 +507,36 @@ impl Checks {
                 }
             }
             Alert::StateUpdate(v) => {
+                // a mark read back not yet found: only then is a status's key worked out (at
+                // 100,000 torrents, a string each, every second)
+                let unmatched = self.keys.values().any(|e| e.loaded);
                 for st in v.iter() {
-                    if let Some(e) = self.ids.get(&st.id) {
+                    if let Some(e) = self.ids.get_mut(&st.id) {
                         if let Some(p) = st.private {
                             self.private.insert(st.id, p);
                         }
-                        // the metadata came while the program was closed (no `MetadataReceived`)
-                        if e.loaded && !e.asked && st.has_metadata {
-                            if let Some(e) = self.ids.get_mut(&st.id) {
-                                e.asked = true;
-                                if let State::Waiting { arrived } = &mut e.state {
-                                    *arrived = true;
-                                }
+                        enforce(e, st, handle);
+                        if !st.has_metadata {
+                            continue;
+                        }
+                        if e.loaded && !e.asked {
+                            // the metadata came while the program was closed (no `MetadataReceived`)
+                            e.asked = true;
+                            if let State::Waiting { arrived } = &mut e.state {
+                                *arrived = true;
                             }
                             handle.torrent(st.id).post_file_list();
+                        } else if e.retried
+                            && st.private.is_some()
+                            && e.state == (State::Waiting { arrived: true })
+                        {
+                            // the status a magnet's check waited for, to know whether it is private
+                            e.retried = false;
+                            handle.torrent(st.id).post_file_list();
                         }
+                        continue;
+                    }
+                    if !unmatched {
                         continue;
                     }
                     let key = st.info_hashes.key_hex();
@@ -497,21 +548,7 @@ impl Checks {
                     }
                     self.found(&key, st.id);
                     let Some(e) = self.ids.get_mut(&st.id) else { continue };
-                    // the engine keeps no upload mode over a restart: a held torrent and a magnet
-                    // still waiting for its check get it back (and a held one stays stopped)
-                    if matches!(e.state, State::Held | State::Waiting { .. })
-                        && !st.flags.contains(TorrentFlags::UPLOAD_MODE)
-                    {
-                        handle.torrent(st.id).set_flags(TorrentFlags::UPLOAD_MODE);
-                    }
-                    if e.state == State::Held
-                        && (st.flags.contains(TorrentFlags::AUTO_MANAGED)
-                            || !st.flags.contains(TorrentFlags::PAUSED))
-                    {
-                        let t = handle.torrent(st.id);
-                        t.unset_flags(TorrentFlags::AUTO_MANAGED);
-                        t.pause();
-                    }
+                    enforce(e, st, handle);
                     match e.state {
                         State::Held => out.push(Outcome::Held(st.id, e.verdict.clone())),
                         State::Warned => out.push(Outcome::Warned(st.id, e.verdict.clone())),
@@ -545,9 +582,17 @@ impl Checks {
             }
             Alert::FileList { id, files } if !files.is_empty() => {
                 let Some(e) = self.ids.get_mut(id) else { return out };
-                let (name, private) = (name_of(files), self.private.get(id).copied().unwrap_or(false));
+                let known = self.private.get(id).copied();
+                let (name, private) = (name_of(files), known.unwrap_or(false));
                 match e.state {
+                    State::Waiting { arrived: true } if known.is_none() && !e.retried => {
+                        // a magnet's metadata says whether it is private, but its status has not
+                        // said so yet: the check waits for it (a private torrent's rules differ)
+                        e.retried = true;
+                        handle.post_torrent_updates();
+                    }
                     State::Waiting { arrived: true } => {
+                        e.retried = true;
                         let o = options();
                         let t = handle.torrent(*id);
                         if !o.fake_check {
@@ -668,8 +713,16 @@ impl Checks {
         let t = handle.torrent(id);
         let skipped = skip.is_some();
         if let Some(p) = skip {
-            e.priorities = p.clone();
-            t.prioritize_files(p);
+            // only the files it leaves out: a priority changed on the Files tab while the
+            // torrent was held stands
+            for (i, prio) in p.iter().enumerate() {
+                if *prio == DownloadPriority::DONT_DOWNLOAD
+                    && e.priorities.get(i).is_none_or(|q| *q != DownloadPriority::DONT_DOWNLOAD)
+                {
+                    t.set_file_priority(i as u32, DownloadPriority::DONT_DOWNLOAD);
+                }
+            }
+            e.priorities = p;
         }
         if !keep_upload_mode {
             t.unset_flags(TorrentFlags::UPLOAD_MODE);
@@ -679,6 +732,7 @@ impl Checks {
         if skipped {
             // what made it suspicious is not downloaded: no mark left
             self.ids.remove(&id);
+            self.private.remove(&id);
         } else {
             e.state = State::Warned;
         }
@@ -691,6 +745,7 @@ impl Checks {
         let gone = self.ids.get(&id).is_some_and(|e| e.state == State::Warned);
         if gone {
             self.ids.remove(&id);
+            self.private.remove(&id);
             self.dirty = true;
         }
         gone
@@ -921,6 +976,19 @@ mod tests {
         b
     }
 
+    /// A status update of one torrent with its metadata, as the engine posts it after the
+    /// metadata came (`private` known then).
+    fn status(id: TorrentId, h: InfoHashes, private: Option<bool>) -> Alert {
+        Alert::StateUpdate(vec![rookparcel_core::TorrentStatus {
+            id,
+            info_hashes: h,
+            has_metadata: true,
+            private,
+            flags: TorrentFlags::UPLOAD_MODE,
+            ..Default::default()
+        }])
+    }
+
     fn entry(path: &str, size: u64) -> FileEntry {
         FileEntry {
             path: path.into(),
@@ -1002,6 +1070,7 @@ mod tests {
             let list = Alert::FileList { id, files: files.into() };
             assert!(checks.on_alert(&list, &handle, || gui(true), false).is_empty());
             checks.on_alert(&Alert::MetadataReceived { id }, &handle, || gui(true), false);
+            checks.on_alert(&status(id, h, Some(false)), &handle, || gui(true), false);
             let out = checks.on_alert(&list, &handle, || gui(true), false);
             assert_eq!(checks.is_held(id), held);
             assert_eq!(checks.keeps_upload_mode(id), held);
@@ -1408,6 +1477,89 @@ mod tests {
         assert!(!Checks::new().adopt(&h.key_hex(), "choose:anyway", None));
     }
 
+    /// A torrent added again (the Add window's or not), while it is held or before its first
+    /// status after a restart, keeps its mark: the engine names the torrent in the session.
+    #[test]
+    fn a_duplicate_add_keeps_the_hold() {
+        let session = Session::start_mock(Default::default(), Default::default());
+        let handle = session.handle();
+        let bytes = torrent("Film 2024 1080p WEB-DL", &[(&["Film.mp4.exe"], 2_000_000)]);
+        let mut p = AddTorrentParams::new(TorrentSource::TorrentFile(bytes.clone()), "/dl");
+        let h = hashes_of(&p).unwrap();
+        let mut checks = Checks::new();
+        checks.on_add(&mut p, &gui(true), |_| false);
+        let id = TorrentId::from_raw(7);
+        let added = Alert::TorrentAdded { id, info_hashes: h, name: "Film".into() };
+        checks.on_alert(&added, &handle, || gui(true), false);
+        assert!(checks.is_held(id));
+        // the Add window's choice on the same torrent, then the engine's answer: still held
+        let v = verdict_of(&TorrentInfo::from_bytes(&bytes).unwrap(), &[]);
+        checks.record(&h.key_hex(), None, v, Vec::new());
+        checks.on_alert(&added, &handle, || gui(true), false);
+        assert!(checks.is_held(id), "the Add window's choice did not replace the hold");
+        // added again without the window: left alone, the hold stands
+        let mut again = AddTorrentParams::new(TorrentSource::TorrentFile(bytes.clone()), "/dl");
+        assert_eq!(checks.on_add(&mut again, &gui(true), |_| false), None);
+        checks.on_alert(&added, &handle, || gui(true), false);
+        assert!(checks.is_held(id));
+
+        // after a restart, before the first status: the mark read back stands, and the add
+        // that turns out to be a duplicate finds it
+        let mut prefs = Prefs::default();
+        checks.save(&mut prefs);
+        for o in [gui(true), gui(false)] {
+            let mut back = Checks::load(&prefs);
+            let mut again = AddTorrentParams::new(TorrentSource::TorrentFile(bytes.clone()), "/dl");
+            let flags = again.flags;
+            assert_eq!(back.on_add(&mut again, &o, |_| false), None);
+            assert_eq!(again.flags, flags);
+            let restored = TorrentId::from_raw(8);
+            let dup = Alert::TorrentAdded { id: restored, info_hashes: h, name: "Film".into() };
+            let out = back.on_alert(&dup, &handle, || o.clone(), false);
+            assert!(matches!(&out[..], [Outcome::Held(i, _)] if *i == restored));
+            assert!(back.is_held(restored));
+        }
+    }
+
+    /// A magnet's file list that comes before its status said whether it is private waits for
+    /// that status: a private tracker's scene release in archives is no "no video".
+    #[test]
+    fn a_magnets_check_waits_to_know_whether_it_is_private() {
+        let session = Session::start_mock(Default::default(), Default::default());
+        let handle = session.handle();
+        for private in [true, false] {
+            let h = InfoHashes::v1(Sha1Hash([if private { 11 } else { 12 }; 20]));
+            let mut p = AddTorrentParams::new(
+                TorrentSource::Magnet(format!("magnet:?xt=urn:btih:{}", h.key_hex())),
+                "/dl",
+            );
+            let mut checks = Checks::new();
+            checks.on_add(&mut p, &gui(true), |_| false);
+            let id = TorrentId::from_raw(if private { 11 } else { 12 });
+            checks.on_alert(
+                &Alert::TorrentAdded { id, info_hashes: h, name: "x".into() },
+                &handle,
+                || gui(true),
+                false,
+            );
+            checks.on_alert(&Alert::MetadataReceived { id }, &handle, || gui(true), false);
+            let files = vec![
+                entry("Passengers.2016.1080p.BluRay.x264-GRP/p.rar", 1_000_000_000),
+                entry("Passengers.2016.1080p.BluRay.x264-GRP/p.nfo", 5_000),
+            ];
+            let list = Alert::FileList { id, files: files.into() };
+            assert!(checks.on_alert(&list, &handle, || gui(true), false).is_empty(), "waits");
+            assert!(checks.keeps_upload_mode(id));
+            checks.on_alert(&status(id, h, Some(private)), &handle, || gui(true), false);
+            let out = checks.on_alert(&list, &handle, || gui(true), false);
+            match &out[..] {
+                [Outcome::Clean(i)] if private => assert_eq!(*i, id),
+                [Outcome::Warned(i, _)] if !private => assert_eq!(*i, id),
+                other => panic!("{private}: {other:?}"),
+            }
+        }
+    }
+
     /// A magnet that waited while the check was turned off is let go unchecked when its file
     /// list comes.
     #[test]
@@ -1429,6 +1581,7 @@ mod tests {
             false,
         );
         checks.on_alert(&Alert::MetadataReceived { id }, &handle, || gui(true), false);
+        checks.on_alert(&status(id, h, Some(false)), &handle, || gui(true), false);
         let files = vec![entry("Film/Film.mkv", 2_000_000_000), entry("Film/Codec.exe", 1_000_000)];
         let out =
             checks.on_alert(&Alert::FileList { id, files: files.into() }, &handle, || gui(false), false);

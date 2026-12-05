@@ -112,28 +112,30 @@ A magnet link added without the window whose file list arrives only after Rookpa
 
 ## Torrents that look fake
 
-*New in 1.2.143.* Some torrents are not what their name says: a "film" that is really a program, or a video locked in an archive whose password you are told to buy somewhere. Before a torrent you add downloads anything, Rookparcel looks at its file names and sizes for such signs. It only reads the names and sizes; nothing is sent anywhere, and the files themselves are left to your antivirus.
+*New in 1.2.144.* Some torrents are not what their name says: a "film" that is really a program, or a video locked in an archive whose password you are told to buy somewhere. Before a torrent you add downloads anything, Rookparcel looks at its file names and sizes for such signs. It only reads the names and sizes; nothing is sent anywhere, and the files themselves are left to your antivirus.
 
 **Held.** Strong signs stop the torrent before it downloads anything or reserves space on the disk:
 
 - a program made to look like another kind of file, such as `Film.mp4.exe`, or one whose name hides its real ending with invisible characters;
-- a program in a film, an episode, an album or a book;
-- a video locked in an archive next to a file about a password.
+- a program in a film, an episode, an album or a book, or a torrent named like a film or an episode (`1080p`, `BluRay`, `x264`, `S01E02`) that holds only a program;
+- a video locked in an archive next to a file about a password (also in many other languages).
 
-A held torrent shows **Held: suspicious** in the Status column. **Start** and **Start All** leave it held. Right-click it and choose **Why Suspicious?** (or select it and click **Start**) to see the reasons and decide:
+Scripts in a programming book's code folders (`code`, `src`, `examples`, `chapter 3`) do not count as programs, and a disc image (`.iso`) counts as a disc release's video.
+
+A held torrent shows **Held: suspicious** in the Status column and stays held after a restart. **Start** and **Start All** leave it held. Right-click it and choose **Why Suspicious?** (or select it and click **Start**) to see the reasons and decide:
 
 - **Skip flagged files** sets the files the reasons name to Don't Download and starts the rest. It is offered only when something worth downloading is left.
 - **Download anyway** starts it with every file, after asking once more. It keeps a warning mark.
 - **Remove torrent** removes it from the list. Nothing of a held torrent was downloaded.
 - **Keep on hold** closes the window and leaves it held.
 
-**Marked.** Weaker signs only mark the torrent, which downloads as usual and shows, for example, **Downloading · Suspicious**: a video too small for the quality its name claims (a 1080p film of 200 MB), a year that has not come yet, only `.wmv` or `.asf` video (fakes use them to make you install a "codec"), a link file telling you to download or watch somewhere else, a film's name with no video file, or a program in a course. **Why Suspicious?** shows the reasons; **Not fake: clear the warning** takes the mark off.
+**Marked.** Weaker signs only mark the torrent, which downloads as usual and shows, for example, **Downloading · Suspicious**: a video too small for the quality its name claims (a 1080p film of 200 MB), a year that has not come yet, only `.wmv` or `.asf` video (fakes use them to make you install a "codec"), a link file telling you to download or watch somewhere else, a film's name with no video file (a scene release packed in numbered archives with its `.sfv` checksums is fine), or a program in a course. Samples and trailers do not count as the film. **Why Suspicious?** shows the reasons; **Not fake: clear the warning** takes the mark off.
 
 While any torrent is held or marked, the category list has a **Suspicious** entry under **Torrents**. The General tab shows the reasons under the status, and the Logger has a line for each torrent held or marked. The Windows, Linux and Mac windows and the Web UI all show the same marks and offer the same choices.
 
-**In the Add New Torrent window** nothing is held: a warning over the contents gives the reasons, the flagged files start unticked when that leaves something to download, and **OK** says **Download anyway** while one of them is ticked. What you choose there only marks the torrent.
+**In the Add New Torrent window** nothing is held: a warning over the contents gives the main reason, the files a strong sign names start unticked when that leaves something to download, and **OK** says **Download anyway** while one of them is ticked. What you choose there only marks the torrent, and **Why Suspicious?** lists every reason afterwards.
 
-The check applies to torrents you add from now on, also those added without the window (the watched folder, RSS, links, Sonarr and Radarr, and the Web UI of [rookparcel-nox](Running-rookparcel-nox)). Torrents added through the Web UI of the Windows app are not checked yet, and a window [connected to a server](Remote-control) does not check: the server's own check (rookparcel-nox) does. A magnet link added without the window is checked once its file list arrives, and nothing is downloaded until then. Torrents already in the list, torrents brought back at start and imported torrents are not checked. Files left out by [name](#files-left-out-by-name) do not count. To turn the check off, untick **Check new torrents for signs of a fake download** in **Options > Preferences > UI Settings**.
+The check applies to torrents you add from now on, also those added without the window (the watched folder, RSS, links, Sonarr and Radarr, and the Web UI). A window [connected to a server](Remote-control) does not check: the server's own check (rookparcel-nox) does. A magnet link added without the window is checked once its file list arrives, and nothing is downloaded until then. Torrents already in the list, torrents brought back at start and imported torrents are not checked. Files left out by [name](#files-left-out-by-name) do not count. To turn the check off, untick **Check new torrents for signs of a fake download** in **Options > Preferences > UI Settings**.
 
 No check of names can catch every fake, and now and then a real torrent looks suspicious: a held torrent is a question for you, not a verdict.
 

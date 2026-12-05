@@ -130,6 +130,11 @@
     "group": "Navigation"
   },
   {
+    "id": "suspicious",
+    "label": "Suspicious",
+    "group": "Navigation"
+  },
+  {
     "id": "completed",
     "label": "Completed",
     "group": "Navigation"

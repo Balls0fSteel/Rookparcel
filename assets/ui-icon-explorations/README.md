@@ -1,6 +1,6 @@
 # PaTorrent bold UI artwork — revision 8
 
-Open [review.html](review.html) to inspect the **139-symbol bold set** at native 16/20/24/32/48/64 px. The gallery supports light/dark artwork, monochrome proofs, UI-area/search filters and shortlist export. The larger inspection image uses the separately fitted 48 px SVG. SVG downloads match the selected size.
+Open [review.html](review.html) to inspect the **141-symbol bold set** at native 16/20/24/32/48/64 px. The gallery supports light/dark artwork, monochrome proofs, UI-area/search filters and shortlist export. The larger inspection image uses the separately fitted 48 px SVG. SVG downloads match the selected size.
 
 ## Design
 
@@ -71,7 +71,7 @@ The 18 symbols failed by the [revision 3 review](review-2026-10-26/revision3/REP
 
 | Path | Contents |
 |---|---|
-| `inventory.json` | Stable 139 IDs, labels and groups |
+| `inventory.json` | Stable 141 IDs, labels and groups |
 | `bold/{actions,states,misc}.cjs` | Editable small/large vector drawings |
 | `bold/common.cjs`, `bold/index.cjs` | Shared primitives, About mark and explicit reuse allowlist |
 | `bold/render.cjs` | Native-size SVG fitting and light/dark palette |
@@ -87,7 +87,7 @@ The 18 symbols failed by the [revision 3 review](review-2026-10-26/revision3/REP
 | `qa/revision3/runtime.png`, `gtk-logical.png` | The 24 shared runtime states and GTK 32-source-at-16-logical proof |
 | `geometry-audit.json`, `validation.json`, `QA.md` | Measured checks, visual review and remaining platform gates |
 
-**Active output: 2,502 SVGs + 2,502 PNGs** (139 × six sizes × three colour modes). Older outline/tile files, revision 2 proof pages and `refine.cjs`/`compare.cjs` remain for historical comparison and are not advertised by the active manifest. The dated [revision 2 report](review-2026-10-26/REPORT.md) explains the defects that prompted this redraw.
+**Active output: 2,538 SVGs + 2,538 PNGs** (141 × six sizes × three colour modes; `validation.json` holds the current count). Older outline/tile files, revision 2 proof pages and `refine.cjs`/`compare.cjs` remain for historical comparison and are not advertised by the active manifest. The dated [revision 2 report](review-2026-10-26/REPORT.md) explains the defects that prompted this redraw.
 
 ## Reproduce
 
@@ -109,7 +109,7 @@ The ZIP is written to `dist/artwork/patorrent-bold-revision3.zip` from the repos
 
 ## Intentional reuse
 
-Only these pairs may have identical monochrome masks: upload/seeding, download/downloading, pause/paused-incomplete, stop/stopped-incomplete, recheck/checking-files, filter/RSS-filters, and reannounce/tracker-updating (both tower + refresh). Completed/tracker-working left the list in revision 4: tracker-working now has the tower base. Queue controls, limits, sort, network/statistics, tracker-error/Close, RSS-items/queueing/properties, and Folder/Open Folder have distinct drawings.
+Only these pairs may have identical monochrome masks: upload/seeding, download/downloading, pause/paused-incomplete, stop/stopped-incomplete, recheck/checking-files, filter/RSS-filters, reannounce/tracker-updating (both tower + refresh), and warning/suspicious (the Suspicious category of D93's fake download check shows the amber warning sign). Completed/tracker-working left the list in revision 4: tracker-working now has the tower base. Queue controls, limits, sort, network/statistics, tracker-error/Close, RSS-items/queueing/properties, and Folder/Open Folder have distinct drawings.
 
 ## Integration handoff
 

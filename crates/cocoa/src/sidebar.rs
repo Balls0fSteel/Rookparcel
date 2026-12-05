@@ -186,7 +186,7 @@ fn cell(id: u64, dark: bool) -> CellValue {
         // no symbol of the set says warning: Skip's stands in, as in the GTK and Win32 trees
         SUSPICIOUS => {
             let n = STATE.with(|s| s.borrow().suspicious).unwrap_or(0);
-            CellValue::IconText(icon(UiIcon::Skip), counted(&crate::ui::text(tr!(CatSuspicious)), n))
+            CellValue::IconText(icon(UiIcon::Suspicious), counted(&crate::ui::text(tr!(CatSuspicious)), n))
         }
         LABELS => CellValue::Text(crate::ui::text(tr!(CatLabels))),
         NO_LABEL => {

@@ -2523,8 +2523,7 @@ unsafe fn rebuild_group_rows(tree: HWND, rows: Vec<Filter>) {
             let (parent, name, icon) = match &f {
                 Filter::Tag(t) => (parents.1, t.as_str(), UiIcon::Labels),
                 Filter::Label(l) => (parents.0, l.as_str(), UiIcon::Labels),
-                // no symbol of the set says warning: Skip's stands in
-                Filter::Suspicious => (parents.2, tr!(CatSuspicious), UiIcon::Skip),
+                Filter::Suspicious => (parents.2, tr!(CatSuspicious), UiIcon::Suspicious),
                 Filter::Category(_) => continue,
             };
             let h = insert_tree(tree, parent, name, TREE_FIXED + new_items.len(), icon);
@@ -6079,8 +6078,9 @@ unsafe fn torrent_action(id: u16) {
                     set_paused(a, tid, false);
                 }
                 cmd::RECHECK => {
+                    // a held torrent is not started (D93): its check runs once the review lets it go
                     let stopped = a.list.get(tid).is_some_and(|s| s.flags.contains(TorrentFlags::PAUSED));
-                    actions::recheck(&t, stopped);
+                    actions::recheck(&t, stopped && !a.checks.is_held(tid));
                     if stopped {
                         set_paused(a, tid, false);
                     }

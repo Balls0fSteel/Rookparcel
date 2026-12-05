@@ -154,8 +154,9 @@ impl Core {
                 TorrentAction::QueueTop => t.queue_position(QueueMove::Top),
                 TorrentAction::QueueBottom => t.queue_position(QueueMove::Bottom),
                 TorrentAction::Recheck => {
+                    // a held torrent is not started (D93): its check runs once the review lets it go
                     let stopped = self.list.get(id).is_some_and(|s| s.flags.contains(TorrentFlags::PAUSED));
-                    actions::recheck(&t, stopped);
+                    actions::recheck(&t, stopped && !self.checks.is_held(id));
                     if stopped {
                         self.set_paused(id, false);
                     }

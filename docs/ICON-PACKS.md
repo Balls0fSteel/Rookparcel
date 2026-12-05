@@ -14,7 +14,7 @@ nothing is read from disk.
 |---|---|---|---|---|---|
 | Toolbar (`Icon`, D90, `assets/toolbar-icons`) | 11 × 16/20/24/32/48 px, light and dark | image lists from DIBs; the disabled look is computed; mirrored back in RTL | the 32 px image at 16 logical px | SF Symbols; the PNGs only as a fallback | text buttons |
 | States (`StateIcon`, D27): torrent list, Trackers tab, status bar | 24 × 16/20/24/32, light and dark | Windows' icon loader into image lists | GDK textures (32 px) | `NSImage` (16 + 32) | row colours |
-| Navigation (`UiIcon`, D27): categories, detail tabs, Preferences pages, Win32 menus | 69 × 16/20/24/32, light and dark | image lists; menu bitmaps | category list, tabs, Preferences | the sidebar only; Preferences and menus are SF Symbols (D61) | none |
+| Navigation (`UiIcon`, D27): categories, detail tabs, Preferences pages, Win32 menus | 70 × 16/20/24/32, light and dark | image lists; menu bitmaps | category list, tabs, Preferences | the sidebar only; Preferences and menus are SF Symbols (D61) | none |
 | Flags (D82) | 250 countries × 3 strip sizes | image list per DPI | textures | bitmaps | CSS sprites |
 | App and tray icon | 8 sizes | the exe's icon resource | an icon theme folder it writes | the bundle's icon | favicon |
 
@@ -40,7 +40,7 @@ icons/<pack-id>/
   toolbar-dark/24/start.png     optional dark variants
   states/16/seeding.png         the 24 state icons, any of 16 20 24 32
   states-dark/16/seeding.png
-  ui/16/all-torrents.png        the 69 navigation icons
+  ui/16/all-torrents.png        the 70 navigation icons
   ui-dark/16/all-torrents.png
 ```
 

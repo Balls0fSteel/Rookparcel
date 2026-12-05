@@ -234,7 +234,13 @@ pub fn recheck_now(shared: &Shared, ids: &[TorrentId]) {
         let st = shared.lock();
         ids.iter()
             .copied()
-            .filter(|id| st.torrents.get(id).is_some_and(|e| e.status.flags.contains(TorrentFlags::PAUSED)))
+            // a held torrent is not started (D93): its check runs once the review lets it go
+            .filter(|id| {
+                st.torrents.get(id).is_some_and(|e| {
+                    e.status.flags.contains(TorrentFlags::PAUSED)
+                        && st.fake_mark(e) != Some(rookparcel_frontend::fake_check::Level::Hold)
+                })
+            })
             .collect()
     };
     set_paused_mark(shared, &stopped, false);
