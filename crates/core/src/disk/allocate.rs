@@ -2,8 +2,10 @@
 // shows the calls: `posix_fallocate` on Linux and BSD, `F_PREALLOCATE` then `ftruncate` on macOS.
 // Changes: Linux calls `fallocate(2)` itself, never glibc's `posix_fallocate`, which writes the file
 // full of zeros where the file system lacks the call; a refusal leaves the file as it was instead
-// of failing the torrent; nothing is allocated on Windows (no such call for a normal user) nor on
-// FreeBSD, whose `posix_fallocate` writes zeros on UFS (`vop_stdallocate`) and refuses on ZFS.
+// of failing the torrent, and so does a file system that would write zeros anyway (NTFS, FAT,
+// exFAT and SMB shares on Linux; anything but APFS and HFS+ on macOS); nothing is allocated on
+// Windows (no such call for a normal user) nor on FreeBSD, whose `posix_fallocate` writes zeros on
+// UFS (`vop_stdallocate`) and refuses on ZFS.
 
 //! "Pre-allocate all files" (D92): a new file's whole length reserved at once, without writing.
 
@@ -54,10 +56,41 @@ mod os {
     /// EOPNOTSUPP, ENOSYS, EINVAL (no such mode here), ENODEV (not a regular file), ESPIPE.
     pub const UNSUPPORTED: &[i32] = &[95, 38, 22, 19, 29];
 
+    /// `statfs.f_type` of the file systems that take the call but write zeros all the same, so
+    /// they are treated as having none (D92, measured on 7.0 with 3 GiB): FAT writes the whole
+    /// length at once (2.3 s); NTFS (`ntfs3` and the old driver) fills everything before a write
+    /// near the end, 8.6 s against 2.1 s for a file grown by writing; exFAT keeps a valid data
+    /// length like NTFS (it refused the call on 7.0); SMB shares (`cifs`, `smb2`) leave it to the
+    /// server, which on Windows is NTFS. `ntfs-3g` refuses the call itself.
+    const ZERO_FILLING: &[u32] = &[0x4d44, 0x7366_746e, 0x5346_544e, 0x2011_bab0, 0xff53_4d42, 0xfe53_4d42];
+
+    /// Whether `file` is on one of [`ZERO_FILLING`] (not if the file system cannot be asked).
+    fn zero_filling(file: &File) -> bool {
+        unsafe extern "C" {
+            fn fstatfs(fd: c_int, buf: *mut StatFs) -> c_int;
+        }
+        /// `struct statfs` (120 bytes on x86_64 and aarch64), `f_type` first; the rest is room.
+        #[repr(C)]
+        #[allow(dead_code)] // filled by the C call
+        struct StatFs {
+            f_type: i64,
+            rest: [u64; 31],
+        }
+        let mut s = StatFs { f_type: 0, rest: [0; 31] };
+        // SAFETY: a valid descriptor and a buffer larger than the `struct statfs` it fills.
+        if unsafe { fstatfs(file.as_raw_fd(), &mut s) } != 0 {
+            return false;
+        }
+        ZERO_FILLING.contains(&(s.f_type as u64 as u32))
+    }
+
     pub fn reserve(file: &File, len: i64) -> io::Result<()> {
         unsafe extern "C" {
             // glibc and musl: a plain wrapper of the system call (`off_t` is 64 bits here)
             fn fallocate(fd: c_int, mode: c_int, offset: i64, len: i64) -> c_int;
+        }
+        if zero_filling(file) {
+            return Err(io::Error::from(io::ErrorKind::Unsupported));
         }
         loop {
             // SAFETY: a valid open descriptor; mode 0 allocates and extends the file.
@@ -98,9 +131,54 @@ mod os {
     /// The offset counts from the file's physical end (all of it is new for a new file).
     const F_PEOFPOSMODE: c_int = 3;
 
+    /// `<sys/mount.h>` `struct statfs` (the 64-bit inode layout).
+    #[repr(C)]
+    #[allow(dead_code)] // filled by the C call; only the type name is read
+    struct StatFs {
+        f_bsize: u32,
+        f_iosize: i32,
+        f_blocks: u64,
+        f_bfree: u64,
+        f_bavail: u64,
+        f_files: u64,
+        f_ffree: u64,
+        f_fsid: [i32; 2],
+        f_owner: u32,
+        f_type: u32,
+        f_flags: u32,
+        f_fssubtype: u32,
+        f_fstypename: [u8; 16],
+        f_mntonname: [u8; 1024],
+        f_mntfromname: [u8; 1024],
+        f_flags_ext: u32,
+        f_reserved: [u32; 7],
+    }
+
+    /// Whether `file` is on APFS or HFS+, the file systems that reserve without writing (D92,
+    /// measured with 3 GiB): FAT writes the whole length when the file is made that long (1.4 s),
+    /// exFAT fills everything before a write near the end (0.85 s), and a share leaves it to its
+    /// server. False if the file system cannot be asked.
+    fn reserves_without_writing(file: &File) -> bool {
+        unsafe extern "C" {
+            #[cfg_attr(target_arch = "x86_64", link_name = "fstatfs$INODE64")]
+            fn fstatfs(fd: c_int, buf: *mut StatFs) -> c_int;
+        }
+        // SAFETY: all-zero bytes are a valid `StatFs` (integers and byte arrays only).
+        let mut s: StatFs = unsafe { std::mem::zeroed() };
+        // SAFETY: a valid descriptor and a `struct statfs` to fill.
+        if unsafe { fstatfs(file.as_raw_fd(), &mut s) } != 0 {
+            return false;
+        }
+        let name = s.f_fstypename.split(|&b| b == 0).next().unwrap_or_default();
+        name == b"apfs" || name == b"hfs"
+    }
+
     pub fn reserve(file: &File, len: i64) -> io::Result<()> {
         unsafe extern "C" {
             fn fcntl(fd: c_int, cmd: c_int, ...) -> c_int;
+        }
+        if !reserves_without_writing(file) {
+            return Err(io::Error::from(io::ErrorKind::Unsupported));
         }
         let call = |flags: u32| {
             let mut store = FStore { flags, posmode: F_PEOFPOSMODE, offset: 0, length: len, bytesalloc: 0 };
