@@ -48,6 +48,22 @@
     <!-- Newest first. site/build.py makes news.atom and the home page's latest-news line from
          these articles: keep the id, data-date, news-title and news-lede (docs/WEBSITE.md). -->
 
+    <article class="news-entry" id="v1.2.145" data-date="2026-12-05" aria-labelledby="v1.2.145-h">
+      <h2 id="v1.2.145-h"><a href="#v1.2.145"><time datetime="2026-12-05">Sat 5 Dec 2026</time> — <span class="news-title">Rookparcel 1.2.145</span></a></h2>
+      <p class="news-lede">A fake download check: torrents whose file names show strong signs of a fake are held before they download anything.</p>
+      <ul class="changes">
+        <li><span class="tag tag-new">New</span><span class="vh">:</span> <span>Options &gt; Preferences &gt; UI Settings &gt; "Check new torrents for signs of a fake download", on by default in every GUI and the Web UI. It reads only the file names and sizes; nothing is sent anywhere.</span></li>
+        <li><span class="tag tag-new">New</span><span class="vh">:</span> <span>Held: a program posing as a video (<code>Film.mp4.exe</code>), a program in a film, album or book, a film-named torrent with only a program, a video locked in an archive beside a password file. It shows "Held: suspicious" and stays held over Start, Start All and restarts.</span></li>
+        <li><span class="tag tag-new">New</span><span class="vh">:</span> <span>Why Suspicious? gives the reasons and the choices: Skip flagged files, Download anyway, Remove torrent or Keep on hold.</span></li>
+        <li><span class="tag tag-new">New</span><span class="vh">:</span> <span>Weaker signs only mark a torrent ("Downloading · Suspicious"): too small for the quality claimed, a year still to come, only WMV video, a link to watch elsewhere.</span></li>
+        <li><span class="tag tag-new">New</span><span class="vh">:</span> <span>A Suspicious category with a warning icon, a line on the General tab, and a warning in the Add New Torrent window, whose flagged files start unticked.</span></li>
+        <li><span class="tag tag-area">Web UI</span><span class="vh">:</span> <span>Torrents added from Sonarr, Radarr, RSS, the watched folder or a link are checked too; a magnet once its file list arrives.</span></li>
+        <li><span class="tag tag-area">Languages</span><span class="vh">:</span> <span>The new texts are machine-translated into the 34 other languages; corrections are welcome.</span></li>
+      </ul>
+      <p class="news-note">The idea comes from Sanjevi Rau's "Fake Download Check" extension for OrbTorrent; Rookparcel's check is its own. The versions 1.2.142 to 1.2.144 were not published.</p>
+      <p class="news-links"><a href="https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.2.145">Download 1.2.145 on GitHub</a> · <a href="https://github.com/Balls0fSteel/Rookparcel/blob/main/docs/releases/1.2.145.md">Full release notes</a></p>
+    </article>
+
     <article class="news-entry" id="v1.2.141" data-date="2026-12-05" aria-labelledby="v1.2.141-h">
       <h2 id="v1.2.141-h"><a href="#v1.2.141"><time datetime="2026-12-05">Sat 5 Dec 2026</time> — <span class="news-title">Rookparcel 1.2.141</span></a></h2>
       <p class="news-lede">µTorrent's Pre-allocate all files comes to Linux and macOS, done without writing zeros.</p>
