@@ -637,7 +637,7 @@ fn draw(widget: &gtk::Widget, text: &CellText, extras: &Extras, row: usize, colu
                 match &tip {
                     Some(why) => {
                         set_text(&l, &format!("{}{name}", rookparcel_frontend::fake_hold::FILE_MARK));
-                        let tip = format!("{name}\n{why}");
+                        let tip = rookparcel_frontend::fake_hold::file_tip(&name, why);
                         if l.tooltip_text().as_deref() != Some(tip.as_str()) {
                             l.set_tooltip_text(Some(&tip));
                         }

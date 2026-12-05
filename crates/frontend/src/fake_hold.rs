@@ -896,6 +896,13 @@ pub fn file_mark(verdict: &Verdict, file: usize) -> Option<(Level, String)> {
     Some((level, naming.iter().map(|f| f.text()).collect::<Vec<_>>().join("\n")))
 }
 
+/// A flagged file's tooltip in the Files tabs: its path as the review shows it (what does not
+/// show, or would start a line, written out: [`fake_check::shown_path`]), then the reasons
+/// ([`file_mark`]).
+pub fn file_tip(path: &str, reasons: &str) -> String {
+    format!("{}\n{reasons}", fake_check::shown_path(path))
+}
+
 /// What the Files tabs put before a flagged file's name ([`file_mark`]).
 pub const FILE_MARK: &str = "⚠ ";
 
