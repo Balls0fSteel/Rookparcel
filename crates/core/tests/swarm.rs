@@ -3839,3 +3839,102 @@ fn thousands_of_tiny_files_end_under_their_plain_names() {
     let _ = std::fs::remove_dir_all(dir);
     let _ = std::fs::remove_dir_all(seed_dir);
 }
+
+/// Whether files in `dir` can be pre-allocated here (this platform and its file system, D92).
+fn can_preallocate(dir: &Path) -> bool {
+    let p = dir.join("probe");
+    let f = std::fs::File::create(&p).unwrap();
+    let r = rookparcel_core::preallocate(&f, 4096).ok() == Some(rookparcel_core::Allocation::Reserved);
+    drop(f);
+    std::fs::remove_file(p).unwrap();
+    rookparcel_core::PREALLOCATE_SUPPORTED && r
+}
+
+/// A leech with Pre-allocate all files on, `.!ut` names on and a download limit (0: none).
+fn start_preallocating(rate: u32, state_dir: Option<PathBuf>) -> Session {
+    let settings = Settings { preallocate_files: true, ..names_settings(true, rate) };
+    Session::start(SessionParams { settings, state_dir, ..Default::default() }).expect("session starts")
+}
+
+/// D92 end to end: the check makes the wanted files at full length (`.!ut` names, space
+/// reserved) before any data comes, the download fills them, and they end plain and whole.
+#[test]
+fn a_preallocated_download_fills_its_reserved_files() {
+    let f = fixture(None);
+    let (seed, seed_dir, port, _) = seeder(&f);
+    let dir = temp_dir("prealloc-download");
+    let can = can_preallocate(&dir);
+    let leech = start_preallocating(0, None);
+    let mut w = Watch::new(leech.handle());
+    let id = add(&mut w, &f, &dir);
+    wait_state(&mut w, id, TorrentState::Downloading, 10);
+    if can {
+        let l = listing(&dir);
+        assert_eq!(
+            l,
+            ["alpha.bin.!ut", "empty", "sub/beta.bin.!ut", "sub/gamma.txt.!ut"],
+            "made by the check"
+        );
+        for (name, data) in f.files.iter().filter(|(_, d)| !d.is_empty()) {
+            let p = dir.join("swarm-test").join(format!("{name}.!ut"));
+            let m = std::fs::metadata(&p).unwrap();
+            assert_eq!(m.len(), data.len() as u64, "{name} at full length");
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::MetadataExt;
+                assert!(
+                    m.blocks() * 512 >= data.len() as u64,
+                    "{name}: space reserved, {} blocks",
+                    m.blocks()
+                );
+            }
+        }
+    } else {
+        // (an empty file is made by any check)
+        assert_eq!(listing(&dir), ["empty"], "nothing else made where it cannot reserve");
+    }
+    leech.handle().torrent(id).connect_peer(SocketAddr::from(([127, 0, 0, 1], port)));
+    finished_with_files(&mut w, id, 60);
+    assert_eq!(listing(&dir), plain_names());
+    let st = wait_state(&mut w, id, TorrentState::Seeding, 10);
+    assert_eq!(st.total_failed_bytes, 0);
+    leech.shutdown();
+    seed.shutdown();
+    assert_files(&f, &dir);
+    let _ = std::fs::remove_dir_all(dir);
+    let _ = std::fs::remove_dir_all(seed_dir);
+}
+
+/// The 1.2.138 review's finding: pre-allocated `.!ut` files hold no data yet, so after a restart
+/// only the torrent's record (`rp-allocated`) says they are its own; Delete Data takes them.
+#[test]
+fn preallocated_files_are_deleted_with_the_data_after_a_restart() {
+    use rookparcel_core::RemoveFlags;
+    let f = fixture(None);
+    let dir = temp_dir("prealloc-delete");
+    let state = temp_dir("prealloc-delete-state");
+    let can = can_preallocate(&dir);
+    {
+        let leech = start_preallocating(0, Some(state.clone()));
+        let mut w = Watch::new(leech.handle());
+        let id = add(&mut w, &f, &dir);
+        wait_state(&mut w, id, TorrentState::Downloading, 10);
+        assert_eq!(listing(&dir).len(), if can { 4 } else { 1 }, "{:?}", listing(&dir));
+        leech.handle().torrent(id).pause();
+        wait(&mut w, 10, "paused", |a| status_of(a, id).filter(|s| s.flags.contains(TorrentFlags::PAUSED)));
+        leech.shutdown();
+    }
+    let leech = start_preallocating(0, Some(state.clone()));
+    let mut w = Watch::new(leech.handle());
+    let id = first_restored(&mut w).id;
+    leech.handle().remove_torrent(id, RemoveFlags::DELETE_FILES);
+    wait(&mut w, 20, "deleted", |a| match a {
+        Alert::TorrentDeleted { id: i, .. } if *i == id => Some(()),
+        Alert::TorrentDeleteFailed { error, .. } => panic!("delete failed: {error}"),
+        _ => None,
+    });
+    assert!(!dir.join("swarm-test").exists(), "left: {:?}", listing(&dir));
+    leech.shutdown();
+    let _ = std::fs::remove_dir_all(dir);
+    let _ = std::fs::remove_dir_all(state);
+}

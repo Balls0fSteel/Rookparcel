@@ -4,7 +4,8 @@
 //! their own actions (`performClick:`, a text field's action), the way a click or Return would: a check box, a bad port, a good one, a bad one again, the
 //! Advanced filter, a drag on the Scheduler's grid, closing the window with the bad port,
 //! opening it again at the port, UI Settings' excluded file names (D74) and BitTorrent's IP
-//! filter from an address (D75), then the Gaming page's two boxes (D80). After each step it keeps the snapshot of the moment as
+//! filter from an address (D75), then the Gaming page's two boxes (D80) and General's
+//! Pre-allocate all files with its help (D92). After each step it keeps the snapshot of the moment as
 //! `<step>-window-<n>.png` and `<step>.txt`, and logs the `rookparcel.ini` lines the step is
 //! about. Accessibility cannot reach the windows while the VM's screen is locked; this can.
 
@@ -223,6 +224,25 @@ fn step() -> bool {
         21 => {
             keep("gaming-ticked");
             ini(&["check_gently", "auto_rate_limit"]);
+            page("general");
+        }
+        // D92: Pre-allocate all files on the General page, enabled on macOS, its help as the
+        // tooltip and (focused) in the help line
+        22 => {
+            if let Some(Ctl::Check(b)) = st.fields.get("preallocate_files").map(|f| &f.ctl) {
+                b.scrollRectToVisible(b.bounds());
+                st.window.makeFirstResponder(Some(b));
+                super::update_help();
+                let tip = b.toolTip().map(|t| t.to_string()).unwrap_or_default();
+                eprintln!("prefs tour: preallocate_files enabled={} tooltip={tip}", b.isEnabled());
+            }
+            keep("prealloc-general");
+            ini(&["preallocate", "append_incomplete"]);
+            click("preallocate_files");
+        }
+        23 => {
+            keep("prealloc-ticked");
+            ini(&["preallocate"]);
             eprintln!("prefs tour: done");
             return false;
         }
