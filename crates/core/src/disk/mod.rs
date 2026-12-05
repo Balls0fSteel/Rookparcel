@@ -4169,6 +4169,24 @@ pub(crate) mod tests {
         let _ = std::fs::remove_dir_all(&r.dir);
     }
 
+    /// D92 with D77: a pre-allocated file that is not complete is made under its `.!ut` name,
+    /// so no full-size file of zeros appears under the real name for a player or Sonarr to take.
+    #[test]
+    fn a_preallocated_file_carries_ut() {
+        let files = [("a", 100_000)];
+        let r = rig_with("disk-prealloc-ut", &files, 16 * 1024, vec![4]);
+        let can = allocate::SUPPORTED && can_preallocate(&r.dir);
+        r.storage.init_names(&[true]);
+        r.disk.set_preallocate(true);
+        r.disk.async_check(&r.storage, CheckMode::Full);
+        checked(&r.rx);
+        let len = |n: &str| std::fs::metadata(r.dir.join("test").join(n)).ok().map(|m| m.len());
+        assert_eq!(len("a"), None, "nothing under the real name");
+        assert_eq!(len("a.!ut"), can.then_some(100_000));
+        drop(r.disk);
+        let _ = std::fs::remove_dir_all(&r.dir);
+    }
+
     #[test]
     fn a_drive_checks_one_torrent_at_a_time_and_a_cap_paces_it() {
         // 1 MB in each of two folders on one drive, at most 1 MB/s a check: two seconds, as the
