@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Last updated: 2026-12-05_224542_1796507142
+Last updated: 2026-12-05_232113_1796509273
 
 Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D93](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
@@ -19,8 +19,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Current status
 
-- **1.2.146 (not released): why a torrent was marked** (D93): Why Suspicious? lists the files, those the reasons name first with ⚠, and the Files tab marks them (tooltips with the reasons but on the Mac); security review fixes (names cannot fake lines,
-  marks or hide their type). Seen on all four. Next: release.
+- **1.2.146 (2026-12-05): why a torrent was marked** (D93): Why Suspicious? lists the files, those the reasons name first with ⚠, and the Files tab marks them (tooltips with the reasons but on the Mac); a release review's fixes against names that fake lines or marks or hide their type.
 - **1.2.145 (2026-12-05; carries 1.2.142-1.2.144): the fake download check (D93)**: holds torrents with strong signs of a fake before they download, marks weak ones; credit to Sanjevi Rau (OrbTorrent). In Win32, GTK, the Mac, nox and both Web UIs, machine-translated. Open items in BACKLOG "Fake download check" (native review of the translations, remote marks, the Mac windows on a screen).
 - **1.2.141 (2026-12-05; carries 1.2.138-1.2.140):** issue #13, **Pre-allocate all files** on Linux and macOS, grey on Windows and FreeBSD (D92, DISKIO.md). Tested on Btrfs, XFS, NTFS, FAT, exFAT, SMB, a hard disk, GTK and the Mac VM. Review: three Lows fixed, the rest in BACKLOG "Release review 1.2.140". Open: answer issue #13.
 - **1.2.137 (2026-12-05):** the write cache box, Web UI dates in the browser's zone, the unmounted save path guard, settings copies without secrets; review leftovers in BACKLOG "Release review 1.2.137".
@@ -30,8 +29,8 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - **Native macOS GUI (D52, D61, [MACOS_GUI.md](docs/MACOS_GUI.md)):** since 1.2.19; arm64 and Retina by hand are open (BACKLOG "macOS").
 - **Renamed PaTorrent to Rookparcel** (D59, 1.2.5). Open: upgrading a real PaTorrent 1.2 install on each platform.
 - **Artwork:** the app icon is the Postal Rook (D60; [small marks](docs/art/postal-rook-small-2026-11-05/README.md), the stamp from 48 px in `assets/rookparcel-icons`); toolbar candidate C since 1.2.99 (D90, [candidates](docs/art/toolbar-candidates-2026-12-02/README.md)).
-- **Releases:** 1.0.1 to 1.2.81, 1.2.96, 1.2.102, 1.2.127, 1.2.134, 1.2.137, 1.2.141 and 1.2.145 published ([notes](docs/releases/)). RELEASING.md step 5 by hand is open for 1.2.63-1.2.69. Open in BACKLOG: those features' sections, "Security review 1.2.63", "Files tab sort and the unfocused selection" (the owner's retest), "Trackers and Peers tab sort", a macOS swarm-test flake ("Validation").
-- **Version texts:** the README, `docs/wiki` (pushed to the GitHub wiki) and the site's news are at 1.2.145. At each release: update the version lines in `docs/wiki/Home.md`, `Installing-Rookparcel.md` and their fr/es/de/hu copies (`grep -rl 1.2.145 docs/wiki`). The small nox add race was fixed in 1.2.118.
+- **Releases:** 1.0.1 to 1.2.81, 1.2.96, 1.2.102, 1.2.127, 1.2.134, 1.2.137, 1.2.141, 1.2.145 and 1.2.146 published ([notes](docs/releases/)). RELEASING.md step 5 by hand is open for 1.2.63-1.2.69. Open in BACKLOG: those features' sections, "Security review 1.2.63", "Files tab sort and the unfocused selection" (the owner's retest), "Trackers and Peers tab sort", a macOS swarm-test flake ("Validation").
+- **Version texts:** the README, `docs/wiki` (pushed to the GitHub wiki) and the site's news are at 1.2.146. At each release: update the version lines in `docs/wiki/Home.md`, `Installing-Rookparcel.md` and their fr/es/de/hu copies (`grep -rl 1.2.146 docs/wiki`). The small nox add race was fixed in 1.2.118.
 - **UI lock (D69, released in 1.2.54; D71's off switch in 1.2.63):** a 4-6 digit PIN hides all three GUIs' windows in the tray; Ctrl or Option at start, or `--reset-lock`, removes a forgotten one; wiki page `Locking-Rookparcel`. Open: BACKLOG "UI lock".
 - **Benchmarks:** [BENCHMARKS.md](docs/BENCHMARKS.md) (on the website), on a Hetzner CCX23: 10,000 torrents use 67.5 MB after restart (qBittorrent 612 MB), idle 0.03 %, adding 10,000 takes 1.59 s (qBittorrent 2.16 s); Win32 lists 100,000 in 1.37-1.49 s. BACKLOG "Disk and storage": the SHA-1 suspect without SHA-NI, an unreproduced 10,000-listing delay.
 - CI, FreeBSD and Fuzz green for 1.2.96 and the GeoIP mirror's run.

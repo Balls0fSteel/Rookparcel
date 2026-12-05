@@ -711,6 +711,39 @@ and v1.2.46 have no section here (the 2026-11-05 bug hunt and the 1.2.44 bug rev
 - **The search helper's surrogates:** a high surrogate followed by an escape that is not a low
   one drops the second escape (older than v1.2.46; one character lost).
 
+## Release 1.2.146 (since v1.2.145)
+
+Date: 2026-12-05_232113_1796509273. Scope: `git diff v1.2.145..HEAD -- crates`: Why Suspicious?'s file list and the
+Files tab marks (`fake_hold::review_files`, `file_mark`, `file_tip`, `fake_check::shown`), shown
+in a Win32 TaskDialog's expanded part, a GTK window, an NSAlert accessory view and the Web UI,
+plus the marks and tooltips in each Files tab. One read-only reviewer given the areas, each
+finding checked against the code here; then a 31-file torrent of crafted names on all four.
+Nothing critical, high or medium; no injection.
+
+- **Low, fixed in 1.2.146:** a long name lost its end, so `Film.mp4` + 200 spaces + `.exe`, or a
+  program under deep folders, showed as a film in the review and the list (the check still
+  held it). Runs of spaces are one now, and a long name loses its middle, never its end.
+- **Low, fixed in 1.2.146:** U+2028/U+2029 (not control characters to `char::is_control`, kept by
+  the engine's path filter) started a line of their own in Pango and AppKit: a flagged file could
+  show an unmarked second line, or a forged "…and N more". Every format character
+  (`util::string::is_format`) is written out now, as the hidden ones were.
+- **Low, fixed in 1.2.146:** a name starting with ⚠ looked flagged in the review. ⚠ is written
+  out there and in the tooltips; the Files tab's name cell still shows the real name (BACKLOG).
+- **Low, fixed in 1.2.146:** the review on Windows (no scroll bar) grew to 832 px with 20 long
+  paths, its buttons below a laptop screen; paths are cut at 72 characters (547 px).
+- **Info, fixed in 1.2.146:** the Web UI sent the joined reasons with every flagged row of each
+  Files refresh (100,000 flagged files: megabytes); each text goes once now (`fake_why`).
+- **Info, open (BACKLOG):** a flagged file set to Don't Download loses its ⚠ in the hosted Web UI
+  while skipped and on the desktop after a restart (the reasons are worked out from the files
+  as they are).
+- **Judged fine:** plain text everywhere (`textContent`/`title`, GTK `set_text` and
+  `set_tooltip_text`, `NSTextView setString`, no TaskDialog hyperlinks); `copy_to` keeps to
+  `cchTextMax` and ends with NUL; marks go by the torrent's file index in every view (pad files,
+  tree rows); `binary_search` over sorted finding files; the stripped top folder is only one that
+  heads every path; the file list is the engine's shared list, kept only while a torrent is held
+  or marked; 10,000 flagged files take 0.6 ms for the review and 2.6 ms for every row's mark
+  (`ten_thousand_flagged_files_stay_quick`).
+
 ## Release 1.2.145 (since v1.2.141)
 
 Date: 2026-12-05_212341_1796502221. Scope: `git diff v1.2.141..HEAD -- crates` (1.2.142-1.2.144):

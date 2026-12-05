@@ -95,6 +95,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.2.146" date="2026-12-05" type="stable">
+      <description>
+        <p>Why Suspicious? lists the torrent's files, those its reasons name first, and the Files tab marks them; file names can no longer hide what a file is.</p>
+      </description>
+    </release>
     <release version="1.2.145" date="2026-12-05" type="stable">
       <description>
         <p>A fake download check: a new torrent whose file names and sizes show strong signs of a fake (a program posing as a film, a video locked in an archive with a password file) is held until you decide; weaker signs only mark it.</p>
