@@ -340,7 +340,7 @@ pub fn redact_url_credentials(url: &str) -> String {
 /// Whether `c` is a Unicode format character (general category Cf: direction marks,
 /// embeddings, overrides and isolates, zero-width characters, the byte order mark, invisible
 /// operators, tags) or a line or paragraph separator. Rookparcel's own, without a Unicode table.
-fn is_format(c: char) -> bool {
+pub fn is_format(c: char) -> bool {
     matches!(
         c as u32,
         0xad | 0x600..=0x605

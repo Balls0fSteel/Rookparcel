@@ -2159,6 +2159,11 @@
     const cols = hasBarCol && !filesBars ? allCols.filter((_, i) => i !== barAt) : allCols;
     const barCol = hasBarCol && filesBars ? barAt : -1;
     let have = null; // our pieces for the bars, from the last message that carried them
+    // Files: the fake download check's reasons (D93), each text once; a flagged row's `fake`
+    // is its index here
+    let fakeWhy = [];
+    const fakeTip = (row, path) =>
+      (row.fake_name || path) + "\n" + (fakeWhy[row.fake] || "");
     const keyOf = tab === "files" ? (r) => String(r.i) : (r) => r.c[0];
     // Files: the columns in the order they were dragged into (`pa.filesOrder`: indexes of all
     // the columns, as frontend::detail::FILES_ORDER_KEY keeps them); cells and sorting go by
@@ -2513,18 +2518,19 @@
             // the name under its folder's toggle, indented by depth; the path as the tip
             setTextIf(td.firstChild, r.dir ? (treeShown || r.expanded ? "▾" : "▸") : "");
             // a file the fake download check's reasons name (D93): ⚠ and the reasons
-            const fake = !r.dir && r.row.fake;
+            const fake = !r.dir && r.row.fake !== undefined;
             setTextIf(td.lastChild, fake ? "⚠ " + text : text);
             const pad = 6 + r.depth * 16 + "px";
             if (td.style.paddingInlineStart !== pad) td.style.paddingInlineStart = pad;
-            const tip = r.dir ? r.key : (r.row.c[0] || "") + (fake ? "\n" + fake : "");
+            const tip = r.dir ? r.key : fake ? fakeTip(r.row, r.row.c[0] || "") : r.row.c[0] || "";
             if (td.title !== tip) td.title = tip;
             return;
           }
           if (j === 0 && files && td) {
-            const shown = r.fake ? "⚠ " + text : text;
+            const fake = r.fake !== undefined;
+            const shown = fake ? "⚠ " + text : text;
             if (td.textContent !== shown) td.textContent = shown;
-            const tip = r.fake ? text + "\n" + r.fake : text;
+            const tip = fake ? fakeTip(r, text) : text;
             if (td.title !== tip) td.title = tip;
             return;
           }
@@ -2757,6 +2763,7 @@
       el: root,
       update(m) {
         rows = m.rows || [];
+        fakeWhy = m.fake_why || [];
         if (peers) showCountries(!!m.countries);
         if (barCol >= 0 && Array.isArray(m.rle)) have = haveRuns(m.n, m.rle);
         render();

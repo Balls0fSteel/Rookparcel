@@ -282,26 +282,36 @@ pub fn shown_name(name: &str) -> String {
     shown(name, 80)
 }
 
-/// A file's path as Why Suspicious?'s file list shows it: as [`shown_name`], at most 160
-/// characters.
+/// A file's path as Why Suspicious?'s file list shows it: as [`shown_name`], at most 72
+/// characters, so that a line of the list stays one line (the Windows review cannot scroll: 20
+/// wrapped lines put its buttons under a laptop screen's edge).
 pub fn shown_path(path: &str) -> String {
-    shown(path, 160)
+    shown(path, 72)
 }
 
+/// `name` made safe to show: what does not show, or would start a line, is written out
+/// (`[U+2028]`), as is the Files tabs' own mark (a name may not fake it, [`crate::fake_hold::FILE_MARK`]);
+/// runs of spaces are one (they can push the type out of sight); and a name longer than `max`
+/// characters loses its middle, never its end, where its type is.
 fn shown(name: &str, max: usize) -> String {
-    let mut out = String::new();
-    for (n, c) in name.chars().enumerate() {
-        if n >= max {
-            out.push('…');
-            break;
-        }
-        if is_hidden(c) || c.is_control() {
-            out.push_str(&format!("[U+{:04X}]", c as u32));
+    let mut chars: Vec<char> = Vec::new();
+    for c in name.chars() {
+        if is_hidden(c) || c.is_control() || rookparcel_core::util::string::is_format(c) || c == '\u{26A0}' {
+            chars.extend(format!("[U+{:04X}]", c as u32).chars());
+        } else if c.is_whitespace() {
+            if chars.last() != Some(&' ') {
+                chars.push(' ');
+            }
         } else {
-            out.push(c);
+            chars.push(c);
         }
     }
-    out
+    if chars.len() <= max {
+        return chars.into_iter().collect();
+    }
+    let tail = max / 2;
+    let head = max - tail;
+    chars[..head].iter().chain(['…'].iter()).chain(chars[chars.len() - tail..].iter()).collect()
 }
 
 /// The last part of a path.
@@ -1285,6 +1295,19 @@ mod tests {
         assert_eq!(shown_name("a\nb"), "a[U+000A]b");
         let long = "x".repeat(100);
         assert_eq!(shown_name(&long).chars().count(), 81);
+        // a line or paragraph separator would start a line of its own, unmarked
+        assert_eq!(shown_path("notes.txt\u{2028}Film.mp4.exe"), "notes.txt[U+2028]Film.mp4.exe");
+        assert_eq!(shown_path("a\u{2029}b\u{85}c\u{E0041}d"), "a[U+2029]b[U+0085]c[U+E0041]d");
+        // a name may not fake the Files tabs' mark
+        assert_eq!(shown_path("\u{26A0} cover.jpg"), "[U+26A0] cover.jpg");
+        // spaces may not push the type out of sight, and a long name keeps its end
+        let padded = format!("Film.2025.1080p.mp4{}.exe", " ".repeat(200));
+        assert_eq!(shown_name(&padded), "Film.2025.1080p.mp4 .exe");
+        let deep = format!("{}/x.exe", "folder/".repeat(40));
+        let s = shown_path(&deep);
+        assert!(s.ends_with("/x.exe") && s.contains('…') && s.chars().count() == 73, "{s}");
+        let long_name = format!("Film {}.mp4.exe", "x".repeat(200));
+        assert!(shown_name(&long_name).ends_with("xx.mp4.exe"), "{}", shown_name(&long_name));
     }
 
     #[test]

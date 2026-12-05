@@ -9741,7 +9741,7 @@ unsafe fn on_notify(hwnd: HWND, nm: *const NMHDR) -> LRESULT {
                 let row = tip.iItem.max(0) as usize;
                 let text = with_app(|a| {
                     let (_, reasons) = file_mark_at(a, row)?;
-                    Some(format!("{}\n{reasons}", a.detail.cell(Page::Files, row, 0)))
+                    Some(fake_hold::file_tip(&a.detail.cell(Page::Files, row, 0), &reasons))
                 })
                 .flatten();
                 if let (Some(text), 0) = (text, tip.iSubItem) {

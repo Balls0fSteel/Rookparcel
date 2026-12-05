@@ -4,6 +4,32 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-05_230629_1796508389: 1.2.146 review: a crafted torrent's names in the file list and the tooltips (D93)
+
+- **Security review** of the file list and the Files tab marks (an independent reviewer, then
+  checked here): no injection (plain text in all four GUIs and the Web UI; no TaskDialog links).
+  Fixed, as display spoofing by a .torrent's names: a long name lost its end, so `film.mp4` and
+  200 spaces then `.exe` read as a film (runs of spaces are one now, and a long name loses its
+  middle, never its end, also in the reasons); U+2028/U+2029 (and the rest of the format
+  characters) started a line of their own, so a flagged file could show an unmarked line or a
+  forged "…and N more" (written out now, `[U+2028]`); a name could start with ⚠ and fake the
+  mark (written out in the review and the tooltips; the Files tab's name cell still shows the
+  real name). The tooltips show the name as the review does (`fake_hold::file_tip`). The list's
+  paths are cut at 72 characters, not 160: on Windows (no scroll bar) 20 long paths made the
+  review 832 px tall, its buttons under a laptop screen's edge; now 547 px. The Web UI
+  sends each reason text once per refresh (`fake_why`), not per row: 100,000 flagged files no
+  longer add their reasons 100,000 times.
+- **GTK:** the expanded list was cut to two lines (an open window grows only to its contents'
+  minimum, and a wrapped label in a scrolled window measures short): one line per file, cut in
+  the middle when long (tooltip whole), at most 260 px, then it scrolls. Seen on the Xubuntu VM
+  with a 31-file stress torrent (long names, a direction override, a newline, a ⚠ name): the
+  list, the marks, the tooltip, Return (Keep on Hold) and Escape left it held. Also seen with it:
+  Windows (hidden desktop), the Mac VM (`tools/mac-vm/fake-files.applescript`: both reviews'
+  file boxes, Escape left them held, the Files tab's marks) and the Web UI (one reason text
+  for both flagged files, the cut name in the tooltip; the engine had already made the
+  newline in a name `_`). Gate: fmt, the fixture, frontend 552, nox, Win32 216, clippy for
+  the workspace, GTK and the Mac.
+
 ## 2026-12-05_224542_1796507142: 1.2.146, why a torrent was marked: its files in the review and the Files tab (D93)
 
 - **Show the files (N)** in Why Suspicious?: the torrent's files, those the reasons name first

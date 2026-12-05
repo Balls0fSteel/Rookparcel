@@ -3840,16 +3840,38 @@ fn review_window(parent: &gtk::ApplicationWindow, r: &fake_hold::Review, chosen:
     body.append(&heading);
     body.append(&text(&r.reasons_text()));
     if !r.files.is_empty() {
-        let files = text(&r.files_text());
+        // one line per file, cut in the middle when long (the name's end, its type, stays in
+        // sight; the tooltip has it whole): a wrapped label in a scrolled window is measured
+        // too short and cut off
+        let files = gtk::Box::new(gtk::Orientation::Vertical, 2);
         files.set_margin_start(12);
+        let mut height = 0;
+        for f in &r.files {
+            let line = f.line();
+            let l = gtk::Label::new(Some(&line));
+            l.set_xalign(0.0);
+            l.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+            l.set_tooltip_text(Some(&line));
+            height += l.measure(gtk::Orientation::Vertical, -1).1 + 2;
+            files.append(&l);
+        }
+        // an open window grows only to its contents' minimum: the list asks for its lines'
+        // height (up to 260 px, then it scrolls) as its minimum
         let scroll = gtk::ScrolledWindow::builder()
             .hscrollbar_policy(gtk::PolicyType::Never)
-            .propagate_natural_height(true)
+            .min_content_height(height.min(260))
             .max_content_height(260)
             .child(&files)
             .build();
+        let inside = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        inside.append(&scroll);
+        if r.more > 0 {
+            let more = text(&tr!(FcMoreFiles, count = r.more));
+            more.set_margin_start(12);
+            inside.append(&more);
+        }
         let expander = gtk::Expander::new(Some(&r.files_label()));
-        expander.set_child(Some(&scroll));
+        expander.set_child(Some(&inside));
         body.append(&expander);
     }
     let note = text(tr!(FcNote));

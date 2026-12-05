@@ -941,8 +941,12 @@ fn files(e: &Entry, st: &State, bars: bool, msg: &mut Json) -> bool {
         Some(Reply::Progress(d)) => d,
         _ => &[],
     };
-    // the files the fake download check's reasons name (D93): `fake`, the reasons
+    // the files the fake download check's reasons name (D93): `fake`, the index of their
+    // reasons in `fake_why` (each text once: a crafted torrent may flag every one of 100,000
+    // files), and `fake_name`, the path as the review shows it when that differs (written-out
+    // characters, a long one cut in the middle)
     let verdict = st.fake_verdict(e);
+    let mut why: Vec<String> = Vec::new();
     let rows: Vec<Json> = list
         .iter()
         .enumerate()
@@ -966,12 +970,23 @@ fn files(e: &Entry, st: &State, bars: bool, msg: &mut Json) -> bool {
             ];
             let row = row(cells, keys).with("i", i).with("p", ppm / 1000).with("prio", f.priority.0 as i64);
             match verdict.as_ref().and_then(|v| rookparcel_frontend::fake_hold::file_mark(v, i)) {
-                Some((_, reasons)) => row.with("fake", reasons),
+                Some((_, reasons)) => {
+                    let at = why.iter().position(|w| *w == reasons).unwrap_or_else(|| {
+                        why.push(reasons);
+                        why.len() - 1
+                    });
+                    let row = row.with("fake", at);
+                    let shown = rookparcel_frontend::fake_check::shown_path(&f.path);
+                    if shown != f.path { row.with("fake_name", shown) } else { row }
+                }
                 None => row,
             }
         })
         .collect();
     msg.set("rows", Json::Arr(rows));
+    if !why.is_empty() {
+        msg.set("fake_why", Json::Arr(why.into_iter().map(Json::from).collect()));
+    }
     let have = if bars { st.cached(e.status.id, ReplyKind::Have) } else { None };
     if let Some(Reply::Have(have)) = have {
         msg.set("n", have.len());
