@@ -2677,6 +2677,10 @@ impl Engine {
         // known peer be connected again at once.
         if old.contains(TorrentFlags::UPLOAD_MODE) != new.contains(TorrentFlags::UPLOAD_MODE) {
             let upload_mode = new.contains(TorrentFlags::UPLOAD_MODE);
+            // D92: no pre-allocation while it writes nothing
+            if let Some(s) = self.torrent_ref(id).and_then(|t| t.storage.as_ref()) {
+                s.upload_mode.store(upload_mode, std::sync::atomic::Ordering::Relaxed);
+            }
             if !upload_mode {
                 // libtorrent's `disconnect` takes a peer out of its torrent at once
                 // (`remove_peer`), so connections a pause just closed already have the close
@@ -2759,9 +2763,11 @@ impl Engine {
         let save_path = t.save_path.to_string();
         let peer_slots = t.peers.clone();
         let file_priority = t.file_priority.clone();
+        let upload_mode = t.flags.contains(TorrentFlags::UPLOAD_MODE);
         // D77: the names the resume data's pieces call for; the check finds what is on disk
         let names = names_for(names_on, &ti, t.stored_have());
         let storage = self.disk.new_storage(save_path, ti.clone(), file_priority);
+        storage.upload_mode.store(upload_mode, std::sync::atomic::Ordering::Relaxed);
         storage.init_names(&names);
         self.storages.insert(storage.id, id);
         let mut picker = PiecePicker::new(

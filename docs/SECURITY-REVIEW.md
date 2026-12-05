@@ -711,7 +711,7 @@ and v1.2.46 have no section here (the 2026-11-05 bug hunt and the 1.2.44 bug rev
 - **The search helper's surrogates:** a high surrogate followed by an escape that is not a low
   one drops the second escape (older than v1.2.46; one character lost).
 
-## Release 1.2.140 (since v1.2.137)
+## Release 1.2.141 (since v1.2.137)
 
 Date: 2026-12-05_114945_1796467785. Scope: `git diff v1.2.137..main -- crates` (1.2.138-1.2.139): D92, Pre-allocate
 all files (`disk/allocate.rs`, `file_pool.rs`'s create paths, the check's and the priority
@@ -727,7 +727,13 @@ Nothing critical, high or medium.
   fails without the fix on ext4).
 - **Low, fixed in 1.2.140:** files a check or a priority change made were not recorded when a
   pause or stop overtook it (the answer came for a storage no longer current), so a full-size
-  `.!ut` stayed behind after Delete Data. They are recorded whenever the torrent is there.
+  `.!ut` stayed behind after Delete Data. They are recorded whenever the torrent is there
+  (engine test `preallocated_files_are_recorded_behind_a_stop_and_held_in_upload_mode`). Still
+  open: an answer that comes during shutdown is not read (BACKLOG).
+- **Low, fixed in 1.2.141** (found here while checking the fixes): a magnet waiting for its
+  Add Torrent dialog is in upload mode, yet its check pre-allocated its files in the folder it
+  was added with; a folder changed in the dialog (`ResetSavePath`) left them there, full size.
+  A storage in upload mode now reserves nothing (`Storage::upload_mode`); the first write does.
 - **Low, open (BACKLOG):** a failed reservation removes the files that call made; a second
   torrent with the same paths running at once (cross-seeding into one folder) may already have
   opened one of them.
@@ -746,7 +752,7 @@ Nothing critical, high or medium.
   each other cleanly; strict booleans in the Web UI, refused where unsupported.
 - **Not checked by the reviewer:** Linux and macOS at run time (Windows takes only the
   "cannot" branch); the Win32 dialog and the Mac tour. The fixes were run here on Windows and
-  on the Xubuntu VM (ext4): core and nox suites, the three pre-allocation swarm tests.
+  on the Xubuntu VM (ext4): core and nox suites, the pre-allocation swarm and disk tests.
 
 ## Release 1.2.137 (since v1.2.134)
 

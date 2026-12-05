@@ -75,6 +75,10 @@ pub(crate) struct Storage {
     mapped: RwLock<Option<Arc<FileStorage>>>,
     /// Set by the network thread to abandon queued and running work (checks, hashing).
     pub abort: AtomicBool,
+    /// D92: set by the network thread while the torrent is in upload mode, which writes
+    /// nothing: no file is pre-allocated (a magnet waiting for its Add dialog would otherwise
+    /// get full-size files in a folder the dialog may change). A first write reserves its file.
+    pub upload_mode: AtomicBool,
     files: Mutex<FileState>,
     part_files: Arc<PartFiles>,
     /// The drive the save path is on, with the overrides' generation it was found under;
@@ -337,6 +341,7 @@ impl Storage {
             info,
             mapped,
             abort: AtomicBool::new(false),
+            upload_mode: AtomicBool::new(false),
             files,
             part_files,
             drive,
@@ -799,7 +804,8 @@ impl Storage {
     /// files" is on and the platform can (`None` otherwise, and for an empty file).
     fn allocate_len(&self, ctx: &Ctx, file: usize) -> Option<u64> {
         let len = self.info.files().file_size(file);
-        (allocate::SUPPORTED && ctx.config.preallocate() && len > 0).then_some(len)
+        let held = self.upload_mode.load(Ordering::Relaxed);
+        (allocate::SUPPORTED && ctx.config.preallocate() && len > 0 && !held).then_some(len)
     }
 
     /// D92: makes `file` at its full length with its space reserved, if it is wanted and not on
@@ -4208,6 +4214,22 @@ pub(crate) mod tests {
         drop(f);
         std::fs::remove_file(&p).unwrap();
         r
+    }
+
+    /// D92: a storage in upload mode (a magnet waiting for its Add dialog, which may change the
+    /// folder) pre-allocates nothing; the file is made by its first write instead.
+    #[test]
+    fn upload_mode_preallocates_nothing() {
+        let r = rig_with("disk-prealloc-upload", &[("a", 100_000)], 16 * 1024, vec![4]);
+        r.storage.upload_mode.store(true, Ordering::Relaxed);
+        r.disk.set_preallocate(true, false);
+        r.disk.async_check(&r.storage, CheckMode::Full);
+        let res = checked(&r.rx);
+        assert!(res.allocated.is_empty());
+        assert!(!r.dir.join("test/a").exists());
+        assert!(res.names.iter().all(|l| !l.contains("cannot reserve space")), "{:?}", res.names);
+        drop(r.disk);
+        let _ = std::fs::remove_dir_all(&r.dir);
     }
 
     /// D92: with "Pre-allocate all files" on, a check that finds nothing on disk still hashes

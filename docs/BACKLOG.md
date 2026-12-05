@@ -23,7 +23,10 @@ Closed entries up to 2026-12-04 were moved to
   the next save leaves a full-size `.!ut` that Delete Data keeps). The deny-list cannot see
   through overlayfs, ecryptfs or FUSE (mergerfs), and OpenZFS on Linux may answer `fallocate`
   without reserving (unchecked). A Linux or Mac remote window to a Windows engine shows the box
-  enabled (the engine ignores it), as Win32's does.
+  enabled (the engine ignores it), as Win32's does. A check's answer that comes while the
+  session shuts down is not read (the exit loop reads only moves and renames), so files it
+  made in that moment are not recorded. A torrent in upload mode (also the scheduler's
+  Seeding only hours) reserves its files at their first write, not at its start.
 
 ## Release review 1.2.137 (2026-12-05)
 

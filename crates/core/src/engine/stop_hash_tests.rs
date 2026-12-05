@@ -197,3 +197,68 @@ fn a_failed_piece_with_restored_blocks_blames_no_peer() {
     assert_eq!(hashfails_after_a_failed_piece(true), 0);
     assert_eq!(hashfails_after_a_failed_piece(false), 1);
 }
+
+/// D92, the 1.2.140 release review: the files a check or a priority change made are the
+/// torrent's (its record, `rp-allocated`) even when a stop overtook the job, or Delete Data
+/// keeps them after a restart; and a torrent in upload mode (a magnet waiting for its Add
+/// dialog) tells its storage to pre-allocate nothing.
+#[test]
+fn preallocated_files_are_recorded_behind_a_stop_and_held_in_upload_mode() {
+    let (torrent, _) = make_torrent(&[("a.bin", PIECE as usize), ("b.bin", PIECE as usize)], PIECE);
+    let dir = temp_dir("prealloc-behind-stop");
+    let settings = Settings {
+        listen_interfaces: "127.0.0.1:0".into(),
+        enable_dht: false,
+        enable_lsd: false,
+        enable_upnp: false,
+        enable_natpmp: false,
+        ..Settings::default()
+    };
+    let (done_tx, done_rx) = mpsc::channel();
+    let save_path = dir.to_string_lossy().into_owned();
+    let session = Session::spawn(settings, Box::new(|| {}), move |rx, shared, settings| {
+        let poll = Poll::new().unwrap();
+        let waker = Arc::new(Waker::new(poll.registry(), WAKER_TOKEN).unwrap());
+        let mut e = Engine::new(poll, waker, rx, shared, settings);
+        let mut p = crate::params::AddTorrentParams::new(
+            crate::params::TorrentSource::TorrentFile(torrent),
+            save_path,
+        );
+        p.flags = crate::params::TorrentFlags::UPLOAD_MODE;
+        e.add_torrent(p);
+        let id = e
+            .out
+            .iter()
+            .find_map(|a| match a {
+                Alert::TorrentAdded { id, .. } => Some(*id),
+                _ => None,
+            })
+            .expect("added");
+        let storage = e.torrent(id).and_then(|t| t.storage.clone()).unwrap();
+        let held = |s: &Storage| s.upload_mode.load(std::sync::atomic::Ordering::Relaxed);
+        assert!(held(&storage), "added in upload mode");
+        e.set_flags(id, TorrentFlags::empty(), TorrentFlags::UPLOAD_MODE);
+        assert!(!held(&storage), "out of it");
+        e.set_flags(id, TorrentFlags::UPLOAD_MODE, TorrentFlags::UPLOAD_MODE);
+        assert!(held(&storage), "in it again");
+
+        // the stop takes the storage before the check's answer comes
+        e.stop_torrent(id, false);
+        assert!(e.torrent(id).unwrap().storage.is_none());
+        let mut result = check_ok(Bitfield::new(2, false));
+        if let Ok(r) = result.as_mut() {
+            r.allocated = vec![0];
+        }
+        e.on_disk(Completion::Checked { storage: storage.id, result });
+        assert_eq!(e.torrent(id).unwrap().allocated(), [0], "recorded behind the stop");
+        assert!(!e.torrent(id).unwrap().checked, "the stale answer is not the check's");
+        e.on_disk(Completion::FilePriority { storage: storage.id, error: None, allocated: vec![1] });
+        assert_eq!(e.torrent(id).unwrap().allocated(), [0, 1]);
+        assert_eq!(e.torrent(id).unwrap().resume_data().allocated, [0, 1]);
+        done_tx.send(()).unwrap();
+    });
+    let finished = done_rx.recv_timeout(Duration::from_secs(30));
+    drop(session);
+    let _ = std::fs::remove_dir_all(dir);
+    finished.expect("the engine thread ran (a panic there is printed above)");
+}
