@@ -1161,6 +1161,8 @@ fn pages(settings_dir: &Path, hosted: bool, run_open: bool) -> Vec<Json> {
                     vec![
                         f("ui.add_stopped"),
                         f("ui.show_add_dialog"),
+                        // D93 (the Windows GUI's own check, when it hosts this page)
+                        f(pref_pages::FAKE_CHECK),
                         // D74: the patterns under their box
                         f(pref_pages::EXCLUDE_NAMES),
                         enabled_by(f(pref_pages::EXCLUDE_LIST), pref_pages::EXCLUDE_NAMES),
