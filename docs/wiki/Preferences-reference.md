@@ -31,7 +31,7 @@ The texts below are short versions of that built-in help. Rates on the pages are
 | **Check for updates automatically** (Privacy) | About ten seconds after start and then every 12 hours, asks the project website whether a newer release is out. Nothing is downloaded or installed without asking. **Help > Check for Updates** works either way. |
 | **Update to beta versions** (Privacy) | Also offers pre-release (beta) versions when checking for updates. |
 | **Append .!ut to incomplete files** (When Downloading) | A file still downloading is stored with `.!ut` after its name (`film.mkv.!ut`) and gets its normal name as soon as all of it has downloaded and passed its check. Turning it on or off renames the files of running torrents at once, those of stopped torrents when they start. Off by default. |
-| **Pre-allocate all files** (When Downloading) | Makes each file at its full size with its disk space reserved before it downloads, so a download that does not fit stops at its start and files stay in few pieces on a hard disk. Linux, FreeBSD and macOS only; grey on Windows. Off by default. |
+| **Pre-allocate all files** (When Downloading) | Makes each file at its full size with its disk space reserved before it downloads, so a download that does not fit stops at its start and files stay in few pieces on a hard disk. Linux and macOS only; grey on Windows and FreeBSD. Off by default. |
 
 On Windows the integration boxes are under **Windows Integration**; in the GTK version the group is called **Desktop Integration**.
 

@@ -13,7 +13,14 @@ use crate::session::Session;
 const PIECE: u32 = 32 * 1024;
 
 fn check_ok(have: Bitfield) -> Result<CheckResult, (String, Error)> {
-    Ok(CheckResult { have, resume_failed: false, inconsistent: None, missing: Vec::new(), names: Vec::new() })
+    Ok(CheckResult {
+        have,
+        resume_failed: false,
+        inconsistent: None,
+        missing: Vec::new(),
+        names: Vec::new(),
+        allocated: Vec::new(),
+    })
 }
 
 fn hash_behind_the_stop(verdict: HashVerdict) {

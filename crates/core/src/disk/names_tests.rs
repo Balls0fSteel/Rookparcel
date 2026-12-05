@@ -667,6 +667,23 @@ fn deleting_keeps_suffixed_files_not_known_to_be_ours() {
     assert_eq!(r.listing(), ["a.!ut"]);
 }
 
+/// D92: a file the torrent pre-allocated holds no data of it yet, but it is the torrent's (its
+/// record's `rp-allocated`): a storage made for the delete after a restart takes it, `.!ut`
+/// name and all, while a same-named file the record does not name is kept as above.
+#[test]
+fn preallocated_files_in_the_record_are_deleted_with_the_data() {
+    let r = rig("names-delete-allocated", FILES, Vec::new());
+    std::fs::create_dir_all(r.dir.join("test")).unwrap();
+    std::fs::write(r.path("a.!ut"), vec![0u8; 100]).unwrap();
+    std::fs::write(r.path("b.!ut"), vec![0u8; 100]).unwrap();
+    r.storage.init_names(&[true; 3]);
+    r.storage.note_data(&|_| false, &[], None);
+    r.storage.note_allocated(&[0]);
+    let log = r.delete();
+    assert_eq!(r.listing(), ["b.!ut"], "{log:?}");
+    assert!(log.iter().any(|l| l.contains("a.!ut") && l.starts_with("deleted")), "{log:?}");
+}
+
 /// The other side of the above: our own partial files go with the data, whether the storage
 /// that wrote them deletes them, one made for the delete knows pieces or blocks of them, or
 /// that one was handed the storage that wrote them (a running torrent's, released first).

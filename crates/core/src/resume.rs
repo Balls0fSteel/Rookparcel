@@ -52,6 +52,9 @@ pub(crate) struct ResumeData {
     /// The first and last pieces of each wanted file come first (`TorrentFlags::
     /// FIRST_LAST_PIECES`, `rp-first-last`; written only when set).
     pub first_last_pieces: bool,
+    /// D92: the files the torrent made at their full length ("Pre-allocate all files"), its
+    /// own for Delete Data though they hold no data yet (`rp-allocated`; written only when set).
+    pub allocated: Vec<u32>,
     pub file_priority: Vec<u8>,
     /// The pieces a downloaded file touches (`lt-wanted-pieces`, packed as `pieces`); `None`
     /// when every piece is wanted. Lets a stopped torrent count only its selected files without
@@ -190,6 +193,9 @@ impl ResumeData {
         }
         if let Some(p) = self.private {
             *e.key("lt-private") = int(p as i64);
+        }
+        if !self.allocated.is_empty() {
+            *e.key("rp-allocated") = Entry::List(self.allocated.iter().map(|&f| int(f as i64)).collect());
         }
         if let Some(cp) = &self.check_point {
             *e.key("rp-check-done") = Entry::Bytes(cp.done.as_bytes().to_vec());
@@ -343,6 +349,16 @@ impl ResumeData {
                 let blocks = Bitfield::from_bytes(mask, mask.len() * 8).expect("length matches");
                 r.unfinished.push((piece as u32, blocks));
             }
+        }
+        if let Some(l) = root.dict_find_list("rp-allocated") {
+            r.allocated = l
+                .list_iter()
+                .filter_map(|n| n.try_int_value())
+                .filter(|&f| (0..=u32::MAX as i64).contains(&f))
+                .map(|f| f as u32)
+                .collect();
+            r.allocated.sort_unstable();
+            r.allocated.dedup();
         }
         if let Some(l) = root.dict_find_list("file_priority") {
             r.file_priority =
@@ -618,6 +634,7 @@ mod tests {
             disable_dht: true,
             disable_pex: true,
             first_last_pieces: true,
+            allocated: vec![0, 2],
             file_priority: vec![4, 0, 7],
             mapped_files: [(1, "x/renamed.bin".to_owned()), (3, "/abs/y".to_owned())].into(),
             trackers: vec![vec!["http://a/announce".into()], vec!["udp://b:1".into(), "udp://c:2".into()]],

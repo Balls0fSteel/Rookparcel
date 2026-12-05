@@ -663,14 +663,15 @@ pub fn pages(features: Features) -> Vec<Page> {
             |o| o.settings.append_incomplete_ext,
             |o, v| o.settings.append_incomplete_ext = v,
         )),
-        // D92: µTorrent 2.2.1's box beside it; GTK and the Mac run on systems that can (the
-        // Windows program and the Web UI grey it for an engine on Windows themselves)
+        // D92: µTorrent 2.2.1's box beside it, greyed where this system cannot pre-allocate
+        // (GTK on FreeBSD; the Windows program and the Web UI decide for their engine themselves)
         F(checkbox(
             "preallocate_files",
             S::PrefPreallocate,
             |o| o.settings.preallocate_files,
             |o, v| o.settings.preallocate_files = v,
-        )),
+        )
+        .fixed(!rookparcel_core::PREALLOCATE_SUPPORTED)),
     ]);
     vec![
         Page { key: "general", title: S::PageGeneral, parent: None, items: general },
@@ -1700,7 +1701,9 @@ mod tests {
         assert!(fields(&without).all(|f| !f.key.starts_with("update.")));
         assert_eq!(page_of(&pages, "update.beta").map(|p| p.key), Some("general"));
         assert_eq!(page_of(&pages, "assoc.minimized").map(|p| p.key), Some("general"));
-        assert!(fields(&pages).all(|f| !f.fixed));
+        // D92: pre-allocation is greyed only where this system cannot (Windows, FreeBSD)
+        let cannot = |f: &Field| f.key == "preallocate_files" && !rookparcel_core::PREALLOCATE_SUPPORTED;
+        assert!(fields(&pages).all(|f| f.fixed == cannot(f)));
         // in a Flatpak the same boxes under the note, the associations greyed, autostart live
         let packaged = super::pages(Features {
             tray: true,
@@ -1714,7 +1717,7 @@ mod tests {
         let desktop = |f: &&Field| f.key.starts_with("assoc.") || f.key == "ui.check_assoc";
         assert_eq!(fields(&packaged).filter(desktop).count(), 5);
         let associations = ["assoc.torrent", "assoc.magnet", "ui.check_assoc"];
-        assert!(fields(&packaged).all(|f| f.fixed == associations.contains(&f.key)));
+        assert!(fields(&packaged).all(|f| f.fixed == (associations.contains(&f.key) || cannot(f))));
         let general = &packaged.iter().find(|p| p.key == "general").unwrap().items;
         assert!(
             general.iter().any(|i| matches!(i, Item::Note(t) if t() == lang::text(S::PrefDesktopPackaged)))
