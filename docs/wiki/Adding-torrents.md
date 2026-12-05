@@ -110,6 +110,35 @@ Only a file's own name is compared, not the folders it is in. The list applies t
 
 A magnet link added without the window whose file list arrives only after Rookparcel has been restarted downloads every file, and so does a torrent handed to `rookparcel-nox` on its command line (`add`, or `run` with a file or link). To get a skipped file later, give it a priority on the [Files tab](Torrent-details-and-files#files).
 
+## Torrents that look fake
+
+*New in 1.2.142, Windows version.* Some torrents are not what their name says: a "film" that is really a program, or a video locked in an archive whose password you are told to buy somewhere. Before a torrent you add downloads anything, Rookparcel looks at its file names and sizes for such signs. It only reads the names and sizes; nothing is sent anywhere, and the files themselves are left to your antivirus.
+
+**Held.** Strong signs stop the torrent before it downloads anything or reserves space on the disk:
+
+- a program made to look like another kind of file, such as `Film.mp4.exe`, or one whose name hides its real ending with invisible characters;
+- a program in a film, an episode, an album or a book;
+- a video locked in an archive next to a file about a password.
+
+A held torrent shows **Held: suspicious** in the Status column. **Start** and **Start All** leave it held. Right-click it and choose **Why Suspicious?** (or select it and click **Start**) to see the reasons and decide:
+
+- **Skip flagged files** sets the files the reasons name to Don't Download and starts the rest. It is offered only when something worth downloading is left.
+- **Download anyway** starts it with every file, after asking once more. It keeps a warning mark.
+- **Remove torrent** removes it from the list. Nothing of a held torrent was downloaded.
+- **Keep on hold** closes the window and leaves it held.
+
+**Marked.** Weaker signs only mark the torrent, which downloads as usual and shows, for example, **Downloading · Suspicious**: a video too small for the quality its name claims (a 1080p film of 200 MB), a year that has not come yet, only `.wmv` or `.asf` video (fakes use them to make you install a "codec"), a link file telling you to download or watch somewhere else, a film's name with no video file, or a program in a course. **Why Suspicious?** shows the reasons; **Not fake: clear the warning** takes the mark off.
+
+While any torrent is held or marked, the category list has a **Suspicious** entry under **Torrents**. The General tab shows the reasons under the status, and the Logger has a line for each torrent held or marked.
+
+**In the Add New Torrent window** nothing is held: a warning over the contents gives the reasons, the flagged files start unticked when that leaves something to download, and **OK** says **Download anyway** while one of them is ticked. What you choose there only marks the torrent.
+
+The check applies to torrents you add from now on, also those added without the window (the watched folder, RSS, links, the Web UI, Sonarr and Radarr). A magnet link added without the window is checked once its file list arrives, and nothing is downloaded until then. Torrents already in the list, torrents brought back at start and imported torrents are not checked. Files left out by [name](#files-left-out-by-name) do not count. To turn the check off, untick **Check new torrents for signs of a fake download** in **Options > Preferences > UI Settings**.
+
+No check of names can catch every fake, and now and then a real torrent looks suspicious: a held torrent is a question for you, not a verdict.
+
+The idea for this check comes from Sanjevi Rau's ([github.com/sanjevirau](https://github.com/sanjevirau)) "Fake Download Check" extension for OrbTorrent. Thank you! Rookparcel's check is its own implementation, not a port of that code.
+
 ## A torrent that is already in the list
 
 If you add a torrent that is already in the list, Rookparcel says "... is already in the torrent list." and adds nothing.

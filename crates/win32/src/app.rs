@@ -26,6 +26,8 @@ use rookparcel_core::{
 use rookparcel_frontend::auto_shutdown::{self, AutoShutdown, Mode as AutoMode, Step};
 use rookparcel_frontend::columns::Column;
 use rookparcel_frontend::detail::{self, PRIORITIES};
+use rookparcel_frontend::fake_check::{self, Level};
+use rookparcel_frontend::fake_hold;
 use rookparcel_frontend::geoip::{Country, GeoIp};
 use rookparcel_frontend::icon_pack;
 use rookparcel_frontend::icons::{
@@ -52,8 +54,6 @@ use rookparcel_frontend::torrent_folders::{self, TorrentFiles, TorrentFolders, W
 use rookparcel_frontend::tracker_list::{self, TrackerList};
 use rookparcel_frontend::ui_lock::{self, Form};
 use rookparcel_frontend::update::{self, Checker, Kind, Manifest, Version};
-use rookparcel_frontend::fake_check::{self, Level};
-use rookparcel_frontend::fake_hold;
 use rookparcel_frontend::{actions, add, create, exclude, export, fmt, profile, settings, tr};
 use rookparcel_nox::webui::{Rss, WebUi};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM};
@@ -6042,7 +6042,8 @@ unsafe fn torrent_action(id: u16) {
     // Start on a torrent the fake download check holds opens its reasons instead (one), or
     // leaves it held (several, D93)
     if matches!(id, cmd::START | cmd::FORCE_START) {
-        let Some((hwnd, held)) = with_app(|a| (a.hwnd, ids.iter().copied().filter(|&t| a.checks.is_held(t)).collect::<Vec<_>>()))
+        let Some((hwnd, held)) =
+            with_app(|a| (a.hwnd, ids.iter().copied().filter(|&t| a.checks.is_held(t)).collect::<Vec<_>>()))
         else {
             return;
         };
@@ -6172,8 +6173,11 @@ unsafe fn review_suspicious(hwnd: HWND, id: TorrentId) {
     let Some((name, held, reasons, skip)) = with_app(|a| {
         let level = a.checks.level(id)?;
         let name = a.list.get(id).map(|st| fake_check::shown_name(&st.name)).unwrap_or_default();
-        let reasons: Vec<String> =
-            a.checks.verdict(id).map(|v| v.sorted().iter().map(|f| format!("• {}", f.text())).collect()).unwrap_or_default();
+        let reasons: Vec<String> = a
+            .checks
+            .verdict(id)
+            .map(|v| v.sorted().iter().map(|f| format!("• {}", f.text())).collect())
+            .unwrap_or_default();
         Some((name, level == Level::Hold, reasons.join("\n"), a.checks.skip(id).map(<[_]>::to_vec)))
     })
     .flatten() else {

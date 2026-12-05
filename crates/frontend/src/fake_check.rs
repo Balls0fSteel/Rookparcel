@@ -188,8 +188,12 @@ impl Verdict {
 
     /// The files the findings of `level` name, in torrent order.
     pub fn files_at(&self, level: Level) -> Vec<usize> {
-        let set: BTreeSet<usize> =
-            self.findings.iter().filter(|f| f.level() == level).flat_map(|f| f.files.iter().copied()).collect();
+        let set: BTreeSet<usize> = self
+            .findings
+            .iter()
+            .filter(|f| f.level() == level)
+            .flat_map(|f| f.files.iter().copied())
+            .collect();
         set.into_iter().collect()
     }
 
@@ -219,7 +223,11 @@ pub fn paths_of(ti: &TorrentInfo) -> Vec<String> {
 
 /// A `.torrent`'s files with these priorities (an empty list: all wanted), for [`check`]; the
 /// paths live in `paths` ([`paths_of`]).
-pub fn files_with_paths<'a>(ti: &TorrentInfo, paths: &'a [String], priorities: &[DownloadPriority]) -> Vec<File<'a>> {
+pub fn files_with_paths<'a>(
+    ti: &TorrentInfo,
+    paths: &'a [String],
+    priorities: &[DownloadPriority],
+) -> Vec<File<'a>> {
     let fs = ti.files();
     paths
         .iter()
@@ -310,14 +318,15 @@ fn ext_of(name: &str) -> &str {
 }
 
 const VIDEO: &[&str] = &[
-    "mkv", "mp4", "m4v", "avi", "mov", "wmv", "asf", "mpg", "mpeg", "m2ts", "mts", "ts", "webm", "flv", "vob",
-    "ogv", "rmvb", "rm", "divx", "3gp",
+    "mkv", "mp4", "m4v", "avi", "mov", "wmv", "asf", "mpg", "mpeg", "m2ts", "mts", "ts", "webm", "flv",
+    "vob", "ogv", "rmvb", "rm", "divx", "3gp",
 ];
 const MUSIC: &[&str] = &[
-    "mp3", "flac", "m4a", "m4b", "aac", "ogg", "oga", "opus", "wav", "ape", "wv", "alac", "aiff", "aif", "wma",
-    "dsf", "dff", "mka",
+    "mp3", "flac", "m4a", "m4b", "aac", "ogg", "oga", "opus", "wav", "ape", "wv", "alac", "aiff", "aif",
+    "wma", "dsf", "dff", "mka",
 ];
-const BOOK: &[&str] = &["epub", "mobi", "azw", "azw3", "kfx", "pdf", "djvu", "fb2", "cbz", "cbr", "cb7", "lit"];
+const BOOK: &[&str] =
+    &["epub", "mobi", "azw", "azw3", "kfx", "pdf", "djvu", "fb2", "cbz", "cbr", "cb7", "lit"];
 const PICTURE: &[&str] = &["jpg", "jpeg", "png", "gif", "bmp", "webp", "heic", "tif", "tiff"];
 const DOCUMENT: &[&str] =
     &["txt", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "rtf", "odt", "srt", "sub", "ass", "nfo"];
@@ -325,9 +334,44 @@ const ARCHIVE: &[&str] = &["rar", "zip", "7z", "tar", "gz", "bz2", "xz", "zst", 
 /// Windows programs, scripts and shortcuts, Mac installers, AppleScript and screen savers,
 /// Linux scripts and AppImages. (A Mac app is a folder: [`app_bundle`].)
 const PROGRAM: &[&str] = &[
-    "exe", "com", "scr", "pif", "bat", "cmd", "vbs", "vbe", "js", "jse", "wsf", "wsh", "ps1", "psm1", "msi", "msix",
-    "msp", "appx", "appxbundle", "lnk", "hta", "cpl", "jar", "reg", "pkg", "mpkg", "dmg", "command", "tool", "scpt",
-    "scptd", "applescript", "saver", "workflow", "terminal", "sh", "run", "appimage",
+    "exe",
+    "com",
+    "scr",
+    "pif",
+    "bat",
+    "cmd",
+    "vbs",
+    "vbe",
+    "js",
+    "jse",
+    "wsf",
+    "wsh",
+    "ps1",
+    "psm1",
+    "msi",
+    "msix",
+    "msp",
+    "appx",
+    "appxbundle",
+    "lnk",
+    "hta",
+    "cpl",
+    "jar",
+    "reg",
+    "pkg",
+    "mpkg",
+    "dmg",
+    "command",
+    "tool",
+    "scpt",
+    "scptd",
+    "applescript",
+    "saver",
+    "workflow",
+    "terminal",
+    "sh",
+    "run",
+    "appimage",
 ];
 /// Files that only point somewhere else.
 const LINK: &[&str] = &["url", "webloc", "html", "htm", "website"];
@@ -415,14 +459,20 @@ fn has_version(name: &str) -> bool {
         let starts = i == 0 || !b[i - 1].is_ascii_alphanumeric();
         if starts && b[i] == b'v' && b.get(i + 1).is_some_and(u8::is_ascii_digit) {
             // `v2` but not `v2a`... a following letter makes it a word (`v8engine`)
-            let end = b[i + 1..].iter().position(|c| !(c.is_ascii_digit() || *c == b'.')).map_or(b.len(), |p| i + 1 + p);
+            let end = b[i + 1..]
+                .iter()
+                .position(|c| !(c.is_ascii_digit() || *c == b'.'))
+                .map_or(b.len(), |p| i + 1 + p);
             if end == b.len() || !b[end].is_ascii_alphabetic() {
                 return true;
             }
         }
         if starts && b[i].is_ascii_digit() {
             let run: &[u8] = {
-                let end = b[i..].iter().position(|c| !(c.is_ascii_digit() || *c == b'.')).map_or(b.len(), |p| i + p);
+                let end = b[i..]
+                    .iter()
+                    .position(|c| !(c.is_ascii_digit() || *c == b'.'))
+                    .map_or(b.len(), |p| i + p);
                 &b[i..end]
             };
             let parts: Vec<&[u8]> = run.split(|c| *c == b'.').collect();
@@ -436,17 +486,51 @@ fn has_version(name: &str) -> bool {
 
 const FILM_WORDS: &[&str] = &[
     "bluray", "bdrip", "brrip", "webrip", "webdl", "web", "dl", "hdtv", "dvdrip", "dvdscr", "hdcam", "cam",
-    "telesync", "hdts", "x264", "x265", "h264", "h265", "hevc", "avc", "xvid", "divx", "remux", "hdr", "hdr10",
-    "10bit", "hdrip", "dvd", "uhd", "imax",
+    "telesync", "hdts", "x264", "x265", "h264", "h265", "hevc", "avc", "xvid", "divx", "remux", "hdr",
+    "hdr10", "10bit", "hdrip", "dvd", "uhd", "imax",
 ];
 const SOFTWARE_WORDS: &[&str] = &[
-    "x64", "x86", "win64", "win32", "macos", "osx", "portable", "setup", "installer", "multilingual", "keygen",
-    "64bit", "32bit", "fitgirl", "dodi", "elamigos", "gog", "linux", "windows", "android", "apk", "plugin",
-    "plugins", "vst", "vst3",
+    "x64",
+    "x86",
+    "win64",
+    "win32",
+    "macos",
+    "osx",
+    "portable",
+    "setup",
+    "installer",
+    "multilingual",
+    "keygen",
+    "64bit",
+    "32bit",
+    "fitgirl",
+    "dodi",
+    "elamigos",
+    "gog",
+    "linux",
+    "windows",
+    "android",
+    "apk",
+    "plugin",
+    "plugins",
+    "vst",
+    "vst3",
 ];
 const COURSE_WORDS: &[&str] = &[
-    "course", "courses", "tutorial", "tutorials", "masterclass", "udemy", "coursera", "skillshare", "lynda",
-    "pluralsight", "bootcamp", "lessons", "training", "linkedin",
+    "course",
+    "courses",
+    "tutorial",
+    "tutorials",
+    "masterclass",
+    "udemy",
+    "coursera",
+    "skillshare",
+    "lynda",
+    "pluralsight",
+    "bootcamp",
+    "lessons",
+    "training",
+    "linkedin",
 ];
 
 fn name_clues(name: &str) -> NameClues {
@@ -474,7 +558,10 @@ fn name_clues(name: &str) -> NameClues {
         if COURSE_WORDS.contains(t) {
             c.course = true;
         }
-        if t.len() == 4 && t.bytes().all(|b| b.is_ascii_digit()) && (t.starts_with("19") || t.starts_with("20")) {
+        if t.len() == 4
+            && t.bytes().all(|b| b.is_ascii_digit())
+            && (t.starts_with("19") || t.starts_with("20"))
+        {
             c.year = t.parse().ok();
         }
         if *t == "full" && toks.get(i + 1) == Some(&"movie") {
@@ -552,11 +639,15 @@ pub fn check(name: &str, files: &[File<'_>], private: bool, year: i32) -> Verdic
         add(Rule::DisguisedProgram, &disguised, 0, 0);
     }
 
-    let programs: Vec<&Seen> =
-        seen.iter().filter(|s| s.is_program() && !disguised.iter().any(|d| d.index == s.index) && !excused(s)).collect();
+    let programs: Vec<&Seen> = seen
+        .iter()
+        .filter(|s| s.is_program() && !disguised.iter().any(|d| d.index == s.index) && !excused(s))
+        .collect();
     // 2. programs in a film, an album or a book; 9. in a course they only warn
     match kind {
-        Kind::Video | Kind::Music | Kind::Book if !programs.is_empty() => add(Rule::ProgramInMedia, &programs, 0, 0),
+        Kind::Video | Kind::Music | Kind::Book if !programs.is_empty() => {
+            add(Rule::ProgramInMedia, &programs, 0, 0)
+        }
         Kind::Course if !programs.is_empty() => add(Rule::ProgramInCourse, &programs, 0, 0),
         _ => {}
     }
@@ -597,18 +688,24 @@ pub fn check(name: &str, files: &[File<'_>], private: bool, year: i32) -> Verdic
             }
         }
         // 5. a year still to come (a number far ahead is a title: "2049")
-        if let Some(y) = clues.year.filter(|&y| (y as i64) > i64::from(year) && (y as i64) <= i64::from(year) + 5) {
+        if let Some(y) =
+            clues.year.filter(|&y| (y as i64) > i64::from(year) && (y as i64) <= i64::from(year) + 5)
+        {
             add(Rule::FutureYear, &[], y, 0);
         }
     }
 
-    if kind == Kind::Video && !videos.is_empty() && videos.iter().all(|s| matches!(s.ext.as_str(), "wmv" | "asf")) {
+    if kind == Kind::Video
+        && !videos.is_empty()
+        && videos.iter().all(|s| matches!(s.ext.as_str(), "wmv" | "asf"))
+    {
         // 6. the "codec required" classic
         add(Rule::OnlyWmv, &[], 0, 0);
     }
 
     // 7. links that send you elsewhere
-    let links: Vec<&Seen> = seen.iter().filter(|s| is_in(LINK, &s.ext) && says_elsewhere(&s.clean_name)).collect();
+    let links: Vec<&Seen> =
+        seen.iter().filter(|s| is_in(LINK, &s.ext) && says_elsewhere(&s.clean_name)).collect();
     if !links.is_empty() {
         add(Rule::LinkElsewhere, &links, 0, 0);
     }
@@ -636,7 +733,9 @@ fn kind_of(clues: &NameClues, seen: &[Seen]) -> Kind {
     }
     let total: u64 = seen.iter().map(|s| s.size).sum();
     let size_of = |set: &[&str]| seen.iter().filter(|s| is_in(set, &s.ext)).map(|s| s.size).sum::<u64>();
-    for (set, kind) in [(VIDEO, Kind::Video), (MUSIC, Kind::Music), (BOOK, Kind::Book), (PICTURE, Kind::Pictures)] {
+    for (set, kind) in
+        [(VIDEO, Kind::Video), (MUSIC, Kind::Music), (BOOK, Kind::Book), (PICTURE, Kind::Pictures)]
+    {
         if total > 0 && size_of(set) * 2 > total {
             return kind;
         }
@@ -670,7 +769,12 @@ fn disguised(s: &Seen, raw_path: &str) -> bool {
         return true;
     }
     inner.is_some_and(|e| {
-        is_in(VIDEO, e) || is_in(MUSIC, e) || is_in(BOOK, e) || is_in(PICTURE, e) || is_in(DOCUMENT, e) || is_archive(e)
+        is_in(VIDEO, e)
+            || is_in(MUSIC, e)
+            || is_in(BOOK, e)
+            || is_in(PICTURE, e)
+            || is_in(DOCUMENT, e)
+            || is_archive(e)
     })
 }
 
@@ -683,11 +787,15 @@ fn excused(s: &Seen) -> bool {
 
 /// A file about a password (not a scene release's `.nfo`, whatever the film is called).
 fn about_password(s: &Seen) -> bool {
-    if matches!(s.ext.as_str(), "nfo" | "sfv" | "md5" | "sha1") || is_archive(&s.ext) || is_in(VIDEO, &s.ext) {
+    if matches!(s.ext.as_str(), "nfo" | "sfv" | "md5" | "sha1") || is_archive(&s.ext) || is_in(VIDEO, &s.ext)
+    {
         return false;
     }
     tokens(&s.clean_name).iter().any(|t| {
-        matches!(*t, "password" | "passwords" | "passwd" | "passwort" | "pwd" | "pass" | "unlock" | "unlocker")
+        matches!(
+            *t,
+            "password" | "passwords" | "passwd" | "passwort" | "pwd" | "pass" | "unlock" | "unlocker"
+        )
     })
 }
 
@@ -736,7 +844,10 @@ mod tests {
             assert_eq!(v.files_at(Level::Hold), [0]);
         }
         // a Mac app posing as a picture
-        let v = run("Sunset", &[f("Sunset.jpg.app/Contents/MacOS/Sunset", MB), f("Sunset.jpg.app/Contents/Info.plist", 1)]);
+        let v = run(
+            "Sunset",
+            &[f("Sunset.jpg.app/Contents/MacOS/Sunset", MB), f("Sunset.jpg.app/Contents/Info.plist", 1)],
+        );
         assert_eq!(rules(&v), [Rule::DisguisedProgram]);
         // even in software, where programs are expected
         let v = run("Tool v2.1 x64", &[f("tool.exe", MB), f("readme.txt.exe", MB)]);
@@ -756,7 +867,10 @@ mod tests {
 
     #[test]
     fn programs_in_films_music_and_books_are_held() {
-        let film = [f("Movie.2020.1080p.BluRay.x264/Movie.mkv", 2_000 * MB), f("Movie.2020.1080p.BluRay.x264/Codec.exe", MB)];
+        let film = [
+            f("Movie.2020.1080p.BluRay.x264/Movie.mkv", 2_000 * MB),
+            f("Movie.2020.1080p.BluRay.x264/Codec.exe", MB),
+        ];
         let v = run("Movie.2020.1080p.BluRay.x264", &film);
         assert_eq!(rules(&v), [Rule::ProgramInMedia]);
         assert_eq!(v.files_at(Level::Hold), [1]);
@@ -783,7 +897,10 @@ mod tests {
         );
         assert!(v.is_clean(), "{v:?}");
         // a big file of that name is a program
-        let v = run("Movie.2018.1080p.BluRay.x264", &[f("Movie.mp4", 2_000 * MB), f("RARBG_DO_NOT_MIRROR.exe", 2 * MB)]);
+        let v = run(
+            "Movie.2018.1080p.BluRay.x264",
+            &[f("Movie.mp4", 2_000 * MB), f("RARBG_DO_NOT_MIRROR.exe", 2 * MB)],
+        );
         assert_eq!(rules(&v), [Rule::ProgramInMedia]);
         // a whole Blu-ray disc
         let v = run(
@@ -795,7 +912,13 @@ mod tests {
 
     #[test]
     fn software_games_and_courses_may_carry_programs() {
-        for name in ["Editor 4.2.1 x64", "Paint Tool v12 for Mac", "Some Game-FitGirl", "Utility Portable", "App (macOS)"] {
+        for name in [
+            "Editor 4.2.1 x64",
+            "Paint Tool v12 for Mac",
+            "Some Game-FitGirl",
+            "Utility Portable",
+            "App (macOS)",
+        ] {
             let v = run(name, &[f("setup.exe", 50 * MB), f("app.dmg", 50 * MB), f("readme.txt", 1)]);
             assert!(v.is_clean(), "{name}: {v:?}");
         }
@@ -822,7 +945,15 @@ mod tests {
             &[f("passengers.rar", 1_000 * MB), f("passengers.r00", 1_000 * MB), f("passengers.nfo", 5_000)],
         );
         assert_eq!(rules(&v), [Rule::NoVideo], "video in an archive only warns");
-        assert!(check("Passengers.2016.1080p.BluRay.x264-GRP", &[f("p.rar", 1_000 * MB), f("p.nfo", 5)], true, YEAR).is_clean());
+        assert!(
+            check(
+                "Passengers.2016.1080p.BluRay.x264-GRP",
+                &[f("p.rar", 1_000 * MB), f("p.nfo", 5)],
+                true,
+                YEAR
+            )
+            .is_clean()
+        );
     }
 
     #[test]
@@ -864,16 +995,22 @@ mod tests {
     fn only_wmv_video() {
         let v = run("Film 2024 1080p WEB-DL", &[f("Film.wmv", 1_500 * MB)]);
         assert_eq!(rules(&v), [Rule::OnlyWmv]);
-        assert!(run("Film 2024 1080p WEB-DL", &[f("Film.wmv", 1_500 * MB), f("Film.mkv", 1_500 * MB)]).is_clean());
+        assert!(
+            run("Film 2024 1080p WEB-DL", &[f("Film.wmv", 1_500 * MB), f("Film.mkv", 1_500 * MB)]).is_clean()
+        );
     }
 
     #[test]
     fn links_that_send_you_elsewhere() {
-        let v = run("Film 2024 1080p WEB-DL", &[f("Film.mkv", 1_500 * MB), f("Watch Full Movie HD.url", 100)]);
+        let v =
+            run("Film 2024 1080p WEB-DL", &[f("Film.mkv", 1_500 * MB), f("Watch Full Movie HD.url", 100)]);
         assert_eq!(rules(&v), [Rule::LinkElsewhere]);
         assert_eq!(v.files_at(Level::Warn), [1]);
         // a group's own link is fine
-        assert!(run("Film 2024 1080p WEB-DL", &[f("Film.mkv", 1_500 * MB), f("Downloaded from Site.url", 100)]).is_clean());
+        assert!(
+            run("Film 2024 1080p WEB-DL", &[f("Film.mkv", 1_500 * MB), f("Downloaded from Site.url", 100)])
+                .is_clean()
+        );
     }
 
     #[test]
@@ -900,13 +1037,19 @@ mod tests {
     #[test]
     fn ordinary_torrents_are_clean() {
         let cases: &[(&str, &[(&str, u64)])] = &[
-            ("Movie.2020.1080p.BluRay.x264-GRP", &[("Movie.mkv", 8_000 * MB), ("Movie.nfo", 3_000), ("Sample/sample.mkv", 50 * MB)]),
+            (
+                "Movie.2020.1080p.BluRay.x264-GRP",
+                &[("Movie.mkv", 8_000 * MB), ("Movie.nfo", 3_000), ("Sample/sample.mkv", 50 * MB)],
+            ),
             ("Show.S02.1080p.WEB-DL", &[("Show.S02E01.mkv", 1_200 * MB), ("Show.S02E02.mkv", 1_100 * MB)]),
             ("ubuntu-24.04.1-desktop-amd64.iso", &[("ubuntu-24.04.1-desktop-amd64.iso", 6_000 * MB)]),
             ("Artist - Album (2020) [MP3 320]", &[("01.mp3", 9 * MB), ("cover.jpg", MB), ("Album.m3u", 1)]),
             ("Linux Distro", &[("install.sh", 4_000), ("distro.tar.gz", 900 * MB)]),
             ("Author - Book [EPUB]", &[("Book.epub", 2 * MB), ("Book.pdf", 9 * MB)]),
-            ("Film DVD 2004 PAL", &[("VIDEO_TS/VTS_01_1.VOB", 1_000 * MB), ("VIDEO_TS/VIDEO_TS.IFO", 10_000)]),
+            (
+                "Film DVD 2004 PAL",
+                &[("VIDEO_TS/VTS_01_1.VOB", 1_000 * MB), ("VIDEO_TS/VIDEO_TS.IFO", 10_000)],
+            ),
             ("Documents", &[("report.pdf", MB), ("notes.txt", 10)]),
         ];
         for (name, files) in cases {

@@ -40,7 +40,9 @@ const SUFFIX: &str = ".fake";
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum State {
     /// A magnet in upload mode until its file list comes ([`Checks::on_alert`]).
-    Waiting { arrived: bool },
+    Waiting {
+        arrived: bool,
+    },
     Held,
     Warned,
 }
@@ -189,7 +191,8 @@ pub fn skip_priorities(
         }
     }
     let left = rest.iter().any(|f| f.wanted && !f.pad);
-    let passes = || fake_check::check(name, &rest, private, fake_check::this_year()).level() != Some(Level::Hold);
+    let passes =
+        || fake_check::check(name, &rest, private, fake_check::this_year()).level() != Some(Level::Hold);
     (!flagged.is_empty() && left && passes()).then(|| without(base, files.len(), &flagged))
 }
 
@@ -225,7 +228,9 @@ pub fn add_warning(ti: &TorrentInfo, exclude: &str) -> Option<AddWarning> {
     let out = if patterns.is_empty() { Vec::new() } else { crate::exclude::excluded_by(ti, &patterns) };
     let n = ti.files().num_files();
     let base: Vec<DownloadPriority> = (0..n)
-        .map(|i| if out.get(i) == Some(&true) { DownloadPriority::DONT_DOWNLOAD } else { DownloadPriority::NORMAL })
+        .map(|i| {
+            if out.get(i) == Some(&true) { DownloadPriority::DONT_DOWNLOAD } else { DownloadPriority::NORMAL }
+        })
         .collect();
     let paths = fake_check::paths_of(ti);
     let files = fake_check::files_with_paths(ti, &paths, &base);
@@ -287,7 +292,7 @@ impl Checks {
         self.dirty = false;
         let mut now = HashSet::new();
         for e in self.keys.values().chain(self.ids.values()) {
-            prefs.set(&format!("torrent.{}{SUFFIX}", e.key), &e.stored());
+            prefs.set(&format!("torrent.{}{SUFFIX}", e.key), e.stored());
             now.insert(e.key.clone());
         }
         for gone in self.saved.difference(&now) {
@@ -328,7 +333,10 @@ impl Checks {
                         self.keys.insert(key.clone(), e);
                     }
                     Level::Warn => {
-                        self.keys.insert(key.clone(), Entry::new(&key, State::Warned, v.clone(), p.file_priorities.clone()));
+                        self.keys.insert(
+                            key.clone(),
+                            Entry::new(&key, State::Warned, v.clone(), p.file_priorities.clone()),
+                        );
                     }
                 }
                 self.dirty = true;
@@ -336,7 +344,10 @@ impl Checks {
             }
             TorrentSource::Magnet(_) | TorrentSource::InfoHash(_) => {
                 p.flags |= TorrentFlags::UPLOAD_MODE;
-                self.keys.insert(key.clone(), Entry::new(&key, State::Waiting { arrived: false }, Verdict::default(), Vec::new()));
+                self.keys.insert(
+                    key.clone(),
+                    Entry::new(&key, State::Waiting { arrived: false }, Verdict::default(), Vec::new()),
+                );
                 self.dirty = true;
                 None
             }
@@ -348,7 +359,13 @@ impl Checks {
     /// findings only mark it (the window showed them). `key` is its info-hash
     /// (`InfoHashes::key_hex`); `id` its torrent when the engine has it already (a magnet that
     /// waited for the window).
-    pub fn record(&mut self, key: &str, id: Option<TorrentId>, verdict: Verdict, priorities: Vec<DownloadPriority>) {
+    pub fn record(
+        &mut self,
+        key: &str,
+        id: Option<TorrentId>,
+        verdict: Verdict,
+        priorities: Vec<DownloadPriority>,
+    ) {
         let e = Entry::new(key, State::Warned, verdict, priorities);
         if e.verdict.is_clean() {
             return;
@@ -559,7 +576,13 @@ impl Checks {
     /// Download Anyway: a held torrent leaves upload mode (unless `keep_upload_mode`) and joins
     /// the queue; its mark becomes a warning. Skip Flagged Files is the same after setting
     /// `skip` (the files to leave out) to Don't Download. True when `id` was held.
-    pub fn allow(&mut self, id: TorrentId, handle: &SessionHandle, keep_upload_mode: bool, skip: Option<Vec<DownloadPriority>>) -> bool {
+    pub fn allow(
+        &mut self,
+        id: TorrentId,
+        handle: &SessionHandle,
+        keep_upload_mode: bool,
+        skip: Option<Vec<DownloadPriority>>,
+    ) -> bool {
         let Some(e) = self.ids.get_mut(&id).filter(|e| e.state == State::Held) else { return false };
         let t = handle.torrent(id);
         let skipped = skip.is_some();
@@ -623,21 +646,35 @@ mod tests {
         }
         let total: u64 = files.iter().map(|f| f.1).sum();
         let pieces = total.div_ceil(16_384).max(1);
-        let mut b =
-            format!("d4:infod5:filesl{list}e4:name{}12:piece lengthi16384e6:pieces{}:", bstr(name), 20 * pieces)
-                .into_bytes();
+        let mut b = format!(
+            "d4:infod5:filesl{list}e4:name{}12:piece lengthi16384e6:pieces{}:",
+            bstr(name),
+            20 * pieces
+        )
+        .into_bytes();
         b.extend(vec![b'a'; 20 * pieces as usize]);
         b.extend(b"ee");
         b
     }
 
     fn entry(path: &str, size: u64) -> FileEntry {
-        FileEntry { path: path.into(), size, offset: 0, first_piece: 0, last_piece: 0, pad_file: false, priority: N }
+        FileEntry {
+            path: path.into(),
+            size,
+            offset: 0,
+            first_piece: 0,
+            last_piece: 0,
+            pad_file: false,
+            priority: N,
+        }
     }
 
     #[test]
     fn a_fake_torrent_file_is_added_held_in_upload_mode() {
-        let bytes = torrent("Film 2024 1080p WEB-DL", &[(&["Film.mp4.exe"], 2_000_000), (&["Film.mkv"], 2_000_000_000)]);
+        let bytes = torrent(
+            "Film 2024 1080p WEB-DL",
+            &[(&["Film.mp4.exe"], 2_000_000), (&["Film.mkv"], 2_000_000_000)],
+        );
         let mut checks = Checks::new();
         let mut p = AddTorrentParams::new(TorrentSource::TorrentFile(bytes.clone()), "/dl");
         p.flags |= TorrentFlags::AUTO_MANAGED;
@@ -766,11 +803,13 @@ mod tests {
 
         // the restart: the mark comes back at the torrent's first status, with its reasons asked for
         let mut back = Checks::load(&prefs);
-        let mut st = rookparcel_core::TorrentStatus::default();
-        st.id = TorrentId::from_raw(9);
-        st.info_hashes = h;
-        st.name = "Film 2024 1080p WEB-DL".into();
-        st.has_metadata = true;
+        let st = rookparcel_core::TorrentStatus {
+            id: TorrentId::from_raw(9),
+            info_hashes: h,
+            name: "Film 2024 1080p WEB-DL".into(),
+            has_metadata: true,
+            ..Default::default()
+        };
         let out = back.on_alert(&Alert::StateUpdate(vec![st.clone()]), &handle, || None, false);
         assert!(matches!(&out[..], [Outcome::Held(i, v)] if *i == st.id && v.is_clean()));
         assert!(back.is_held(st.id));

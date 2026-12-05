@@ -4,6 +4,24 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-05_181736_1796491056: 1.2.142 (branch `fake-download-check`), the fake download check (D93)
+
+- **What:** the owner asked for OrbTorrent's "Fake Download Check" idea without its extension
+  system or VirusTotal (D93; credit to Sanjevi Rau in the README and the wiki). Our own rules
+  (`frontend::fake_check`, nine, by file names, sizes and the torrent's name) and the tracker that
+  holds (`frontend::fake_hold`): strong signs hold a torrent before it downloads or reserves
+  anything (magnets wait in upload mode for their file list; a fake `.torrent` is added stopped
+  in upload mode), weak signs mark it. The Add New Torrent window only informs and marks.
+- **Windows only for the trial:** the Status column, the Suspicious category, Why Suspicious?
+  (Skip flagged files, Download anyway, Remove torrent, Keep on hold / clear the warning), Start
+  and Start All leave held torrents held, the Add dialog's warning with flagged files unticked and
+  "Download anyway" on OK, the General tab's reason, Logger lines, the Preferences box. GTK, the
+  Mac and the Web UI only compile with it (BACKLOG "Fake download check").
+- **Strings:** 35 English strings; the other 33 tables carry the English text until the wording
+  is settled after the trial.
+- Tests: 23 frontend (rules, holds, restarts, Skip flagged files), the Win32 Preferences box;
+  workspace clippy `-D warnings` and tests.
+
 ## 2026-12-05_120256_1796468576: 1.2.141, no pre-allocation in upload mode
 
 - **Found while checking the review's fixes:** a magnet waiting for its Add Torrent dialog is in
@@ -175,19 +193,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
   `a_failed_write_out_reports_the_error_and_holds_nothing` (disk: a held piece whose folder is a
   file reports the error at completion and at a stop, and nothing stays counted); workspace
   clippy `-D warnings` and tests, `rookparcel-mac` clippy for x86_64-apple-darwin.
-
-## 2026-12-04_192307_1796408587: 1.2.132, the write hold measured in the engine; write errors; peer ID `-RP1016-`
-
-- **Engine A/B** (`lt-swarm download-disk --write-cache both`, the USB mirror, PC in use so CPU
-  is noise): 1 GiB at 5 MB/s, hold on 390-392 fragments and 114-116 MB/s read back, off 594-635
-  and 105-106 (1.2.130: 614, 97); 4 GiB at full speed, the time to disk unchanged (37.4 s on,
-  36.1 off, 37.5 for 1.2.130), layout the same. The default stays on; tables in DISKIO.md "The
-  write hold".
-- **Write errors** (review of the hold): the disk drops a piece's hash state on a write error,
-  but the picker freed only the failed block, so the piece's finished blocks (with the hold, maybe
-  never written) could never complete it until a recheck. `PiecePicker::write_failed` now frees
-  the whole piece (PORTING divergence). A crash loses what was held: resume data counts it as
-  finished, the blocks fail their hash after the restart and are downloaded again.
-- **Peer ID `-RP1016-`**: 1.2.130's PEX and DHT fixes change what we send (README, site FAQ and
-  wiki FAQ updated).
-- Tests: picker `a_write_error_frees_the_whole_piece`; workspace clippy `-D warnings` and tests.
