@@ -1285,7 +1285,9 @@ mod tests {
         let t = std::time::Instant::now();
         let v = run("Pack 2020 1080p", &files);
         assert!(v.is_clean());
-        assert!(t.elapsed() < std::time::Duration::from_secs(2), "{:?}", t.elapsed());
+        // about 1 s in a debug build on a desktop, 2.3 s on a busy Mac's efficiency cores; work
+        // that grows with the square of the files would take minutes here
+        assert!(t.elapsed() < std::time::Duration::from_secs(5), "{:?}", t.elapsed());
     }
 
     #[test]

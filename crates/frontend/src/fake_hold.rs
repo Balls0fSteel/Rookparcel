@@ -294,7 +294,7 @@ fn enforce(e: &mut Entry, st: &rookparcel_core::TorrentStatus, handle: &SessionH
     if !e.loaded {
         return match e.state {
             State::Held => upload_mode,
-            State::Waiting { .. } => upload_mode && !(st.has_metadata && !e.asked),
+            State::Waiting { .. } => upload_mode && (e.asked || !st.has_metadata),
             State::Warned => true,
         };
     }
