@@ -288,14 +288,14 @@ impl Checks {
         }
     }
 
-    /// Follows the engine; returns what changed. `opts` gives D74's list (files it leaves out do
-    /// not count); `keep_upload_mode` is true during the scheduler's Seeding only hours (a
+    /// Follows the engine; returns what changed. `exclude` gives D74's patterns in force (the
+    /// files they leave out do not count); `keep_upload_mode` is true during the scheduler's Seeding only hours (a
     /// magnet found clean stays in upload mode then, as every torrent does).
     pub fn on_alert(
         &mut self,
         alert: &Alert,
         handle: &SessionHandle,
-        opts: &GuiOptions,
+        exclude: impl FnOnce() -> Option<crate::patterns::SkipPatterns>,
         keep_upload_mode: bool,
     ) -> Vec<Outcome> {
         let mut out = Vec::new();
@@ -383,7 +383,7 @@ impl Checks {
                 let (name, private) = (name_of(files), self.private.get(id).copied().unwrap_or(false));
                 match e.state {
                     State::Waiting { arrived: true } => {
-                        let exclude = crate::exclude::patterns(opts).map_or_else(Vec::new, |p| {
+                        let exclude = exclude().map_or_else(Vec::new, |p| {
                             crate::exclude::mask(files.iter().map(|f| (f.path.as_str(), f.pad_file)), &p)
                         });
                         let v = verdict_of_entries(name, files, private, &exclude);
@@ -598,7 +598,7 @@ mod tests {
             let name = "Film 2024 1080p WEB-DL".to_owned();
             let o = gui(true);
             let added = Alert::TorrentAdded { id, info_hashes: h, name };
-            assert!(checks.on_alert(&added, &handle, &o, false).is_empty());
+            assert!(checks.on_alert(&added, &handle, || None, false).is_empty());
             assert!(checks.keeps_upload_mode(id) && checks.level(id).is_none());
             // a file list before the metadata (the Files tab) is no verdict
             let files = if fake {
@@ -607,9 +607,9 @@ mod tests {
                 vec![entry("Film/Film.mkv", 2_000_000_000)]
             };
             let list = Alert::FileList { id, files: files.into() };
-            assert!(checks.on_alert(&list, &handle, &o, false).is_empty());
-            checks.on_alert(&Alert::MetadataReceived { id }, &handle, &o, false);
-            let out = checks.on_alert(&list, &handle, &o, false);
+            assert!(checks.on_alert(&list, &handle, || None, false).is_empty());
+            checks.on_alert(&Alert::MetadataReceived { id }, &handle, || None, false);
+            let out = checks.on_alert(&list, &handle, || None, false);
             assert_eq!(checks.is_held(id), held);
             assert_eq!(checks.keeps_upload_mode(id), held);
             match &out[..] {
@@ -641,7 +641,7 @@ mod tests {
         let out = checks.on_alert(
             &Alert::TorrentAdded { id, info_hashes: h, name: "Film".into() },
             &handle,
-            &gui(true),
+            || None,
             false,
         );
         assert!(matches!(&out[..], [Outcome::Held(i, _)] if *i == id));
@@ -666,7 +666,7 @@ mod tests {
         checks.on_add(&mut p, &gui(true), |_| false);
         let id = TorrentId::from_raw(3);
         let added = Alert::TorrentAdded { id, info_hashes: h, name: "Film".into() };
-        checks.on_alert(&added, &handle, &gui(true), false);
+        checks.on_alert(&added, &handle, || None, false);
         assert!(checks.save(&mut prefs));
         assert_eq!(prefs.get(&format!("torrent.{}.fake", h.key_hex())), Some("hold:1,8"));
         assert!(!checks.save(&mut prefs), "unchanged");
@@ -678,11 +678,11 @@ mod tests {
         st.info_hashes = h;
         st.name = "Film 2024 1080p WEB-DL".into();
         st.has_metadata = true;
-        let out = back.on_alert(&Alert::StateUpdate(vec![st.clone()]), &handle, &gui(true), false);
+        let out = back.on_alert(&Alert::StateUpdate(vec![st.clone()]), &handle, || None, false);
         assert!(matches!(&out[..], [Outcome::Held(i, v)] if *i == st.id && v.is_clean()));
         assert!(back.is_held(st.id));
         let list = Alert::FileList { id: st.id, files: vec![entry("Film.mp4.exe", 2_000_000)].into() };
-        let out = back.on_alert(&list, &handle, &gui(true), false);
+        let out = back.on_alert(&list, &handle, || None, false);
         assert_eq!(out, [Outcome::Reasons(st.id)]);
         assert_eq!(back.verdict(st.id).unwrap().level(), Some(Level::Hold));
         assert!(back.is_held(st.id), "still held");
@@ -691,11 +691,11 @@ mod tests {
         let mut other = st.clone();
         other.id = TorrentId::from_raw(10);
         other.info_hashes = InfoHashes::v1(Sha1Hash([9; 20]));
-        assert!(back.on_alert(&Alert::StateUpdate(vec![other.clone()]), &handle, &gui(true), false).is_empty());
+        assert!(back.on_alert(&Alert::StateUpdate(vec![other.clone()]), &handle, || None, false).is_empty());
         assert!(back.level(other.id).is_none());
 
         // removed: the key goes at the next save
-        back.on_alert(&Alert::TorrentRemoved { id: st.id, info_hashes: h }, &handle, &gui(true), false);
+        back.on_alert(&Alert::TorrentRemoved { id: st.id, info_hashes: h }, &handle, || None, false);
         assert!(back.save(&mut prefs));
         assert_eq!(prefs.get(&format!("torrent.{}.fake", h.key_hex())), None);
     }
