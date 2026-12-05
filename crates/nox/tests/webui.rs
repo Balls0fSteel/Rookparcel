@@ -1885,8 +1885,10 @@ fn websocket_handshake_and_frames() {
     assert_eq!(s(cols[7].get("align")), "right");
     assert!(!s(hello.get("version")).is_empty());
     let Some(Json::Arr(cats)) = hello.get("categories") else { panic!() };
-    assert_eq!(cats.len(), 5);
+    // the five, then Suspicious (D93), which the page shows while it counts any torrent
+    assert_eq!(cats.len(), 6);
     assert_eq!(s(cats[0].get("id")), "all");
+    assert_eq!((s(cats[5].get("id")), cats[5].get("auto")), ("suspicious", Some(&Json::Bool(true))));
     assert_eq!(hello.get("labels"), Some(&Json::Arr(vec![])));
 
     // a masked text frame round trip: a subscription answered with rows

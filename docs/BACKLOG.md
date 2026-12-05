@@ -13,26 +13,30 @@ Closed entries up to 2026-12-04 were moved to
 
 ## Fake download check (D93; trial build 2026-12-05_181736_1796491056)
 
-Built on the `fake-download-check` branch for the owner's trial (Windows). Open:
+On the `fake-download-check` branch (1.2.143) in Win32, GTK, the Mac, nox and both Web UIs, with
+the 34 other tables translated. Open:
 
 - **The owner's trial:** false alarms on real torrents (sizes, years, courses, games), the wording
   of the reasons and the review window, whether "Held: suspicious" is clear enough.
-- **Translations:** the 35 D93 strings are English in the 33 other tables.
-- **GTK, macOS, Web UI:** none shows the marks yet (no Suspicious category, review or Add window
-  warning); their adds without a dialog are not held either (nox's API adds and the GTK and Mac
-  watched folders). The shared pieces are ready: `fake_hold::Checks`, `TorrentList::set_fake_mark`,
-  `row_status_text`, `fake_hold::add_warning`.
-- **Remote mode:** a window connected to a server does not check (gated in the Win32 adds); the
-  server would need its own `Checks` and the protocol a mark field.
-- **Merge gate: the Preferences box is live where nothing reads it.** The shared `pref_pages`
-  checkbox and the Web UI page show "Check new torrents for signs of a fake download", on, in
-  GTK, the Mac and standalone nox, which do not check. Hide it there (`Features`) or build those
-  sides before merging.
-- **Hosted Web UI:** its Start goes past a hold (only the Win32 Start and Start All keep it).
-- **An engine test** that a held magnet creates no file in its save folder (upload mode makes
-  none since 1.2.141; the tracker's tests use the mock session).
-- **A warning icon** for the Suspicious category (Skip's symbol stands in).
-- **Run Program's "added" program** runs for a torrent the check is holding.
+- **Native review of the machine translations** (Sonnet, 2026-12-05): the 34 D93 strings in the
+  34 other tables; check the Status column's "Held: suspicious" fits a narrow column in the long
+  languages (da, fi, de).
+- **Remote windows show no marks.** A window connected to a server does not check (the server's
+  nox does), and the protocol forwards engine alerts only, so the server's holds show there as
+  plain stopped torrents and its Start does not open the review (the server stops it again). Needs
+  a mark field or a settings mirror in the remote protocol.
+- **The Windows-hosted Web UI's own adds are not checked.** The host's `Checks` cannot adopt a
+  torrent the page added (the add and its first alert race with the host's view of the key).
+  Its Start and the host's marks and choices work (`torrent.<key>.fake = choose:…`).
+- **The check's zero-length files.** The engine's check creates the torrent's files empty even in
+  upload mode (`disk/mod.rs`, libtorrent does the same), so a held torrent removed with "Remove
+  torrent" leaves empty files and folders behind. No data is written (the swarm test checks).
+- **A warning icon** for the Suspicious category (Skip's symbol stands in in every interface).
+- **GTK at run time:** built by an agent and type-checked from Windows; the hold, the review
+  (a `GtkAlertDialog`, which has no title bar text) and the Add window's banner were not run on a
+  Linux desktop.
+- **The Mac at run time:** built and tested on the real Mac over SSH; the review sheet, the
+  sidebar row and the Add window's banner not seen on screen.
 
 ## Release review 1.2.140 (2026-12-05)
 

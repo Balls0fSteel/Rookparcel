@@ -803,7 +803,7 @@ fn general(e: &Entry, st: &State, x: RowExtra<'_>, msg: &mut Json) -> bool {
     ];
     // the fake download check's reasons, short (D93)
     let mut general = general;
-    if let Some(why) = st.fake_review(e).map(|r| r.reasons.join("; ")).filter(|w| !w.is_empty()) {
+    if let Some(why) = st.fake_summary(e) {
         general.push(pair(tr!(GenSuspicious), why));
     }
     msg.set("bars", Json::Arr(bars));

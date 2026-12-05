@@ -2605,10 +2605,27 @@ impl State {
         if !self.hosted {
             return self.checks.review(e.status.id, &e.status.name);
         }
+        let (v, skip) = self.hosted_verdict(e)?;
+        Some(fake_hold::review_of(level, &e.status.name, &v, skip))
+    }
+
+    /// The General tab's "Suspicious:" line (D93): the reasons, short.
+    pub(crate) fn fake_summary(&self, e: &Entry) -> Option<String> {
+        self.fake_mark(e)?;
+        let summary = if self.hosted {
+            self.hosted_verdict(e)?.0.summary()
+        } else {
+            self.checks.verdict(e.status.id)?.summary()
+        };
+        Some(summary).filter(|s| !s.is_empty())
+    }
+
+    /// Hosted, the reasons of a torrent from its file list (`None` until the engine sent it),
+    /// and whether Skip Flagged Files is offered.
+    fn hosted_verdict(&self, e: &Entry) -> Option<(rookparcel_frontend::fake_check::Verdict, bool)> {
         let Some(Reply::Files(files)) = self.cached(e.status.id, ReplyKind::Files) else { return None };
         let private = self.meta.get(&e.hash).is_some_and(|m| m.private);
-        let (v, skip) = fake_hold::verdict_of_files(&e.status.name, files, private);
-        Some(fake_hold::review_of(level, &e.status.name, &v, skip))
+        Some(rookparcel_frontend::fake_hold::verdict_of_files(&e.status.name, files, private))
     }
 
     /// Bumps a torrent's version after a change the engine does not report (its category).
