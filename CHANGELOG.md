@@ -4,6 +4,21 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-05_114945_1796467785: 1.2.140, the release review's findings
+
+- **Release review** (one reviewer, SECURITY-REVIEW.md "Release 1.2.140"): no critical, high or
+  medium finding. Fixed: a move that kept a file found at the new path, or a reset save path,
+  left that file in the record of pre-allocated files, so Delete Data after a restart deleted
+  another client's `.!ut` (the move now names the files it did not bring); files made by a
+  check that a pause overtook were not recorded; `rp-allocated` indices beyond the torrent's
+  files are dropped; the GTK remote window leaves the box to the engine. The rest is in BACKLOG
+  "Release review 1.2.140".
+- **Tests:** a new swarm test for the move (fails without the fix on the VM's ext4), the move
+  tests check the reported files; Windows fmt, workspace clippy, clippy of GTK and core for
+  Linux; core on Windows; core and nox on the Xubuntu VM.
+- **Release texts:** `docs/releases/1.2.140.md` (1.2.138 and 1.2.139 were not published), the
+  Flatpak metainfo.
+
 ## 2026-12-05_110538_1796465138: 1.2.139, pre-allocation tested on the rest
 
 - **Asked for by the owner** ("set it all up and test"): Btrfs and XFS reserve without writing
@@ -164,24 +179,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
 - **Peer ID `-RP1016-`**: 1.2.130's PEX and DHT fixes change what we send (README, site FAQ and
   wiki FAQ updated).
 - Tests: picker `a_write_error_frees_the_whole_piece`; workspace clippy `-D warnings` and tests.
-
-## 2026-12-04_185854_1796407134: 1.2.131, the write hold (issue #12's write cache)
-
-- **Measured first** (`lt-swarm write-disk`, new: one 4 GiB file written as a download would,
-  16 KiB blocks of pieces in flight at once, then read back cold; the owner's USB hard disks, a
-  Storage Spaces mirror). At full speed, blocks and whole pieces through the OS cache came out
-  the same (37 s to disk, about 2,100-2,600 fragments, 114-119 MB/s back). At 5 MB/s with 4 MiB
-  pieces, blocks scattered the file into about 1,500 fragments that read back at 62 MB/s, whole
-  pieces into about 400 at 117-120 MB/s. libtorrent 2.1's Windows default (write-through and a
-  flush per piece) left one fragment per piece and 62 MB/s; unbuffered writes no better; a file
-  allocated in full first was one fragment at 149 MB/s but took twice as long to write.
-- **The write hold** (`disk/write_hold.rs`, D3's write-back cache): a piece's blocks wait in
-  memory, hashed as they come in order, and the complete piece is written before its verdict,
-  one call per run of adjacent blocks, through the OS cache. Budget 64 MiB for all disk
-  threads (`write_cache_size`, -1 automatic, 0 off), written down to 7/8 largest piece first;
-  blocks idle two minutes are written; reads, checks, moves, renames, stops and shutdown write a
-  storage's held blocks first. `use_write_cache` (default on) and `write_cache_size` are in the
-  Advanced table (remote protocol 23); a Disk Cache page box is in BACKLOG.
-- `lt-swarm download-disk` (the real engine into a chosen folder; `--write-cache off|on|both`)
-  for the engine A/B, `--rate` for slow lines.
-- Tests: core (3 new hold tests), workspace clippy `-D warnings` and tests; settings fixture 1.2.131.

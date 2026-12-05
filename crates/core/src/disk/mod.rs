@@ -1156,6 +1156,9 @@ pub(crate) enum Completion {
         status: MoveStatus,
         save_path: String,
         error: Option<MoveError>,
+        /// D92: the files whose copy at `save_path` the move did not bring (one found there
+        /// and kept, or every file for a reset save path): not files the torrent made.
+        foreign: Vec<u32>,
     },
     /// Answer to [`DiskIo::async_rename_file`]: file `file` is stored as `name` unless there
     /// is an error (the path it is about, and the error).
@@ -2022,8 +2025,16 @@ impl Worker {
                         ctx.send(Completion::FilePriority { storage: storage.id, error, allocated });
                     }
                     BarrierAction::Move { path, flags } => {
-                        let (status, save_path, error) = move_storage(&storage, ctx, path, *flags);
-                        ctx.send(Completion::Moved { storage: storage.id, status, save_path, error });
+                        let mut foreign = Vec::new();
+                        let (status, save_path, error) =
+                            move_storage(&storage, ctx, path, *flags, &mut foreign);
+                        ctx.send(Completion::Moved {
+                            storage: storage.id,
+                            status,
+                            save_path,
+                            error,
+                            foreign,
+                        });
                     }
                     BarrierAction::Rename { file, name } => {
                         let error = rename_file(&storage, ctx, *file as usize, name).err();
@@ -3545,6 +3556,7 @@ fn move_storage(
     ctx: &Ctx,
     dest: &str,
     flags: MoveFlags,
+    foreign: &mut Vec<u32>,
 ) -> (MoveStatus, String, Option<MoveError>) {
     // Open files cannot be renamed on Windows (libtorrent `mmap_storage` releases them too).
     ctx.pool.release(storage.id);
@@ -3615,6 +3627,9 @@ fn move_storage(
         storage.probed.store(false, Ordering::Relaxed);
         storage.probe_names(false);
     };
+    if matches!(flags, MoveFlags::ResetSavePath | MoveFlags::ResetSavePathUnchecked) {
+        foreign.extend(0..fs.num_files() as u32);
+    }
     match flags {
         MoveFlags::ResetSavePath => {
             set_save_path(&new_save_path);
@@ -3648,6 +3663,7 @@ fn move_storage(
         // (D77: the file there under any of its names is kept, and used under it after the
         // check; see the probe below)
         if flags == MoveFlags::DontReplace && there(i, &new_save_path).is_some() {
+            foreign.push(i as u32);
             status = MoveStatus::NeedFullCheck;
             moves.set_done(id, done);
             continue;
@@ -5048,9 +5064,17 @@ pub(crate) mod tests {
     }
 
     fn moved(rx: &mpsc::Receiver<Completion>) -> (MoveStatus, String, Option<MoveError>) {
+        let (status, save_path, error, _) = moved_foreign(rx);
+        (status, save_path, error)
+    }
+
+    /// [`moved`] with the files the move did not bring (D92).
+    fn moved_foreign(rx: &mpsc::Receiver<Completion>) -> (MoveStatus, String, Option<MoveError>, Vec<u32>) {
         loop {
             match next(rx) {
-                Completion::Moved { status, save_path, error, .. } => break (status, save_path, error),
+                Completion::Moved { status, save_path, error, foreign, .. } => {
+                    break (status, save_path, error, foreign);
+                }
                 Completion::Write { error: None, .. }
                 | Completion::Hashed { verdict: HashVerdict::Passed, .. } => {}
                 c => panic!("unexpected {c:?}"),
@@ -5247,7 +5271,8 @@ pub(crate) mod tests {
         // moved to a folder of the root file system: the move notes it, so the root is not
         // taken for the file system above an unmounted one
         let new = temp_dir("unmounted-moved");
-        let (status, path, error) = move_storage(&r.storage, &ctx, &s(&new), MoveFlags::AlwaysReplaceFiles);
+        let (status, path, error) =
+            move_storage(&r.storage, &ctx, &s(&new), MoveFlags::AlwaysReplaceFiles, &mut Vec::new());
         assert_eq!((status, path), (MoveStatus::NoError, s(&new)), "{error:?}");
         write(4).unwrap();
         assert!(new.join("test/c").exists());
@@ -5379,8 +5404,10 @@ pub(crate) mod tests {
             let mut r = move_rig("move-reset", Vec::new());
             let new = r.dir.join("save2");
             r.disk.async_move_storage(&r.storage, s(&new), flags);
-            let (status, path, error) = moved(&r.rx);
+            let (status, path, error, foreign) = moved_foreign(&r.rx);
             assert_eq!((status, path), (want, s(&new)), "{error:?}");
+            // D92: no file there is one the torrent made
+            assert_eq!(foreign, [0, 1, 2, 3, 4]);
             assert!(new.is_dir());
             assert!(!new.join("test").exists());
             assert!(r.dir.join("save/test/test1.tmp").exists());
@@ -5409,8 +5436,9 @@ pub(crate) mod tests {
 
         // DontReplace keeps their file and asks for a recheck; ours is left behind.
         r.disk.async_move_storage(&r.storage, s(&new), MoveFlags::DontReplace);
-        let (status, path, error) = moved(&r.rx);
+        let (status, path, error, foreign) = moved_foreign(&r.rx);
         assert_eq!((status, path), (MoveStatus::NeedFullCheck, s(&new)), "{error:?}");
+        assert_eq!(foreign, [1], "D92: their test2.tmp is not one the torrent made");
         assert_eq!(std::fs::read(new.join("test/folder1/test2.tmp")).unwrap(), b"theirs");
         assert_eq!(std::fs::read(new.join("test/test1.tmp")).unwrap(), r.contents[0]);
         assert!(old.join("test/folder1/test2.tmp").exists());
@@ -5422,7 +5450,8 @@ pub(crate) mod tests {
         r.disk.async_move_storage(&r.storage, s(&old), MoveFlags::DontReplace);
         moved(&r.rx);
         r.disk.async_move_storage(&r.storage, s(&new), MoveFlags::AlwaysReplaceFiles);
-        assert_eq!(moved(&r.rx).0, MoveStatus::NoError);
+        let (status, _, _, foreign) = moved_foreign(&r.rx);
+        assert_eq!((status, foreign), (MoveStatus::NoError, Vec::new()));
         assert_eq!(std::fs::read(new.join("test/folder1/test2.tmp")).unwrap(), r.contents[1]);
         drop(r.disk);
         let _ = std::fs::remove_dir_all(&r.dir);

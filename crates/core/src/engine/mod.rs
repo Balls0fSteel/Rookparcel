@@ -832,8 +832,8 @@ impl Engine {
                 cancelled = true;
             }
             match self.disk_rx.recv_timeout(Duration::from_millis(100)) {
-                Ok(Completion::Moved { storage, status, save_path, error }) => {
-                    self.on_storage_moved(storage, status, save_path, error, false)
+                Ok(Completion::Moved { storage, status, save_path, error, foreign }) => {
+                    self.on_storage_moved(storage, status, save_path, error, &foreign, false)
                 }
                 Ok(Completion::Renamed { storage, file, name, error }) => {
                     self.on_file_renamed(storage, file, name, error, false)
@@ -2486,6 +2486,7 @@ impl Engine {
         status: MoveStatus,
         save_path: String,
         error: Option<MoveError>,
+        foreign: &[u32],
         resume: bool,
     ) {
         let Some(&id) = self.storages.get(&storage) else { return };
@@ -2497,6 +2498,10 @@ impl Engine {
             MoveStatus::NoError | MoveStatus::NeedFullCheck => {
                 let old = std::mem::replace(&mut t.save_path, save_path.as_str().into()).to_string();
                 t.resume_dirty = true;
+                // D92: a file found at the new path and kept (or every file, for a reset save
+                // path) is not one this torrent pre-allocated: Delete Data must not take it
+                // for its own; a check that follows records the files it makes there
+                t.forget_allocated(foreign);
                 self.alert(Alert::StorageMoved { id, old, new: save_path });
             }
             MoveStatus::FileExist | MoveStatus::FatalDiskError => {
@@ -3666,23 +3671,28 @@ impl Engine {
             Completion::PathsProbed { present } => self.on_paths_probed(present),
             Completion::Checked { storage, result } => {
                 let Some(&id) = self.storages.get(&storage) else { return };
+                // D92: the files it made are recorded even when a stop or pause overtook the
+                // check, so Delete Data still takes them
+                if let (Ok(r), Some(t)) = (&result, self.torrent(id)) {
+                    t.note_allocated(&r.allocated);
+                }
                 let current =
                     self.torrent_ref(id).and_then(|t| t.storage.as_ref()).is_some_and(|s| s.id == storage);
                 if current {
-                    if let (Ok(r), Some(t)) = (&result, self.torrent(id)) {
-                        t.note_allocated(&r.allocated);
-                    }
                     self.on_checked(id, result);
                 }
             }
             Completion::FilePriority { storage, error, allocated } => {
                 let Some(&id) = self.storages.get(&storage) else { return };
+                // D92: recorded as for a check, a stop in between or not
+                if let Some(t) = self.torrent(id) {
+                    t.note_allocated(&allocated);
+                }
                 let Some(t) =
                     self.torrent(id).filter(|t| t.storage.as_ref().is_some_and(|s| s.id == storage))
                 else {
                     return;
                 };
-                t.note_allocated(&allocated);
                 // libtorrent `on_file_priority`: a failed move out of the part file stops the
                 // torrent with the error (D92: a full disk for a file set to download, too).
                 if let Some((file, error)) = error {
@@ -3693,8 +3703,8 @@ impl Engine {
                     self.update_running(id);
                 }
             }
-            Completion::Moved { storage, status, save_path, error } => {
-                self.on_storage_moved(storage, status, save_path, error, true)
+            Completion::Moved { storage, status, save_path, error, foreign } => {
+                self.on_storage_moved(storage, status, save_path, error, &foreign, true)
             }
             Completion::Renamed { storage, file, name, error } => {
                 self.on_file_renamed(storage, file, name, error, true)
@@ -4831,7 +4841,11 @@ fn apply_resume(t: &mut Torrent, r: &ResumeData) {
     }
     // D83: whether it fits the torrent is told when the check starts
     t.check_point = r.check_point.clone().map(Box::new);
-    t.allocated = (!r.allocated.is_empty()).then(|| Box::new(r.allocated.clone()));
+    // D92: only indices of the torrent's own files (a hand-edited record keeps no others)
+    let files = t.ti.as_ref().map(|ti| ti.files().num_files());
+    let allocated: Vec<u32> =
+        r.allocated.iter().copied().filter(|&f| files.is_none_or(|n| (f as usize) < n)).collect();
+    t.allocated = (!allocated.is_empty()).then(|| Box::new(allocated));
     t.prev_uploaded = r.total_uploaded;
     t.prev_downloaded = r.total_downloaded;
     t.active_secs = r.active_time as f64;

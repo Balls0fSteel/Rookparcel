@@ -711,6 +711,43 @@ and v1.2.46 have no section here (the 2026-11-05 bug hunt and the 1.2.44 bug rev
 - **The search helper's surrogates:** a high surrogate followed by an escape that is not a low
   one drops the second escape (older than v1.2.46; one character lost).
 
+## Release 1.2.140 (since v1.2.137)
+
+Date: 2026-12-05_114945_1796467785. Scope: `git diff v1.2.137..main -- crates` (1.2.138-1.2.139): D92, Pre-allocate
+all files (`disk/allocate.rs`, `file_pool.rs`'s create paths, the check's and the priority
+barrier's `make_all_allocated`, the `rp-allocated` record and Delete Data, the box on every
+page, remote protocol 24). One read-only reviewer; each finding checked against the code here.
+Nothing critical, high or medium.
+
+- **Low, fixed in 1.2.140:** the record of pre-allocated files outlived a move that kept a file
+  it found at the new path (`DontReplace`) or a reset save path, so Delete Data after a restart
+  deleted that file (another client's `x.!ut` or `x.!qB`) as the torrent's own, which D77 had
+  kept. The move now reports the files it did not bring (`Completion::Moved::foreign`) and the
+  torrent forgets them (swarm test `a_file_kept_by_a_move_is_not_deleted_as_preallocated`, which
+  fails without the fix on ext4).
+- **Low, fixed in 1.2.140:** files a check or a priority change made were not recorded when a
+  pause or stop overtook it (the answer came for a storage no longer current), so a full-size
+  `.!ut` stayed behind after Delete Data. They are recorded whenever the torrent is there.
+- **Low, open (BACKLOG):** a failed reservation removes the files that call made; a second
+  torrent with the same paths running at once (cross-seeding into one folder) may already have
+  opened one of them.
+- **Info, fixed in 1.2.140:** `rp-allocated` indices beyond the torrent's files are dropped
+  when it is restored; the GTK remote window leaves the box to the engine's system, as Win32's
+  does (a FreeBSD window to a Linux engine could not set it).
+- **Info, open (BACKLOG):** folders made before a refused file system's answer stay; files
+  reserved by a first write are not recorded; stacked file systems (overlayfs, mergerfs) and
+  ZFS on Linux are not told apart; a Linux or Mac remote window to a Windows engine can tick a
+  box that does nothing there.
+- **Judged fine:** the `statfs` and `fstore_t` layouts and constants against libc 0.2.191 for
+  glibc, musl and Apple, `fstatfs$INODE64` on Intel Macs only, the variadic `fcntl`; errno and
+  EINTR; `create_new` never truncates or follows a link; rollback touches only files made in
+  the same call; same-torrent races (checks and the barrier run alone); hostile `rp-allocated`
+  (range-checked, suffixed names of the torrent's own paths only); protocol 23 and 24 refuse
+  each other cleanly; strict booleans in the Web UI, refused where unsupported.
+- **Not checked by the reviewer:** Linux and macOS at run time (Windows takes only the
+  "cannot" branch); the Win32 dialog and the Mac tour. The fixes were run here on Windows and
+  on the Xubuntu VM (ext4): core and nox suites, the three pre-allocation swarm tests.
+
 ## Release 1.2.137 (since v1.2.134)
 
 Date: 2026-12-05_001237_1796425957. Scope: `git diff v1.2.134..main -- crates` (1.2.135-1.2.136): Web UI dates in the

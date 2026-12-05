@@ -250,6 +250,19 @@ pub fn show(parent: &gtk::ApplicationWindow, options: Options, hooks: Hooks, pag
         // a Flatpak: the package's own entry declares the types, autostart still works
         fix_fields(&mut pages, &["assoc.torrent", "assoc.magnet", "ui.check_assoc"]);
     }
+    if crate::remote::is_remote() {
+        // D92: the engine's system decides, as in the Win32 remote window (FreeBSD greys the box
+        // for its own engine only)
+        for page in &mut pages {
+            for item in &mut page.items {
+                if let Item::Field(f) = item {
+                    if f.key == "preallocate_files" {
+                        f.fixed = false;
+                    }
+                }
+            }
+        }
+    }
     let stack = gtk::Stack::new();
     stack.set_hexpand(true);
     stack.set_vexpand(true);
