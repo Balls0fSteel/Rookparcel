@@ -163,10 +163,14 @@ pub fn review(id: TorrentId) {
     );
 }
 
-/// Download Anyway's question: Download Anyway (the default) or Cancel (Escape).
+/// Download Anyway's question: Download Anyway or Cancel (Escape). Return chooses neither: it
+/// would release a held torrent with two key presses.
 fn confirm_anyway(id: TorrentId, question: &str) {
     let Some(mtm) = MainThreadMarker::new() else { return };
     let alert = mui::make_alert(Style::Warning, question, "", &[tr!(FcDownloadAnyway), tr!(BtnCancel)], mtm);
+    if let Some(anyway) = alert.buttons().iter().next() {
+        anyway.setKeyEquivalent(&mui::ns(""));
+    }
     if let Some(cancel) = alert.buttons().iter().nth(1) {
         cancel.setKeyEquivalent(&mui::ns("\u{1b}"));
     }

@@ -6166,7 +6166,7 @@ unsafe fn review_suspicious(hwnd: HWND, id: TorrentId) {
     let labels: Vec<&str> = r.choices.iter().map(|(_, l)| *l).collect();
     let i = dialogs::warn_choose(hwnd, tr!(FcTitle), &r.heading, &r.reasons_text(), tr!(FcNote), &labels);
     let choice = r.choices[i].0;
-    if choice == Choice::Anyway && !dialogs::confirm(hwnd, &r.confirm_anyway()) {
+    if choice == Choice::Anyway && !dialogs::confirm_risk(hwnd, &r.confirm_anyway()) {
         return;
     }
     with_app(|a| {
@@ -6829,9 +6829,12 @@ fn on_web_changes() {
         for (k, v) in &changes {
             // a torrent the browser added, checked there and held or waiting in upload mode:
             // followed here from now on as one of ours
-            if let (Some(key), Some(value)) =
-                (k.strip_prefix("torrent.").and_then(|r| r.strip_suffix(".fake")), v.as_deref())
-            {
+            let fake_key = k.strip_prefix("torrent.").and_then(|r| r.strip_suffix(".fake"));
+            if fake_key.is_some() {
+                // whatever the browser wrote, the marks are written back as they stand here
+                a.checks.rewrite();
+            }
+            if let (Some(key), Some(value)) = (fake_key, v.as_deref()) {
                 let id = a.keys.get(key).copied();
                 if a.checks.adopt(key, value, id) {
                     if let Some(id) = id {

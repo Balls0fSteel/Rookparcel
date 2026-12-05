@@ -11,10 +11,10 @@ belong in [PORTING.md](PORTING.md); document deliberate setting-default changes.
 Closed entries up to 2026-12-04 were moved to
 [archive/BACKLOG-closed-2026-12-04_213959_1796416799.md](archive/BACKLOG-closed-2026-12-04_213959_1796416799.md).
 
-## Fake download check (D93; trial accepted 2026-12-05)
+## Fake download check (D93; released in 1.2.145)
 
-On the `fake-download-check` branch (1.2.144) in Win32, GTK, the Mac, nox and both Web UIs, with
-the 34 other tables translated; the owner accepted the trial and the rules were reworked. Open:
+In Win32, GTK, the Mac, nox and both Web UIs, with the 34 other tables machine-translated.
+Open:
 
 - **Native review of the machine translations** (Sonnet, 2026-12-05): the 34 D93 strings in the
   34 other tables; check the Status column's "Held: suspicious" fits a narrow column in the long
@@ -41,8 +41,16 @@ the 34 other tables translated; the owner accepted the trial and the rules were 
 - **Seen on GTK (Xubuntu VM, 2026-12-05; everything worked):** at the default width the Status
   column cuts "Downloading · Suspicious" to "Downloading…" (Win32 is wider by default); a tooltip
   with the reason, or a wider default, would help. The Add window's banner gives only the main
-  reason (all GUIs); its "the files the reasons name" covers the strong signs only. Return on
-  Download Anyway's second question confirms it in every GUI, as the other confirmations do.
+  reason (all GUIs); its "the files the reasons name" covers the strong signs only. (Return on
+  Download Anyway's question no longer confirms it since 1.2.145.)
+- **Release review leftovers (1.2.145):** read-back marks whose torrent is gone are never
+  dropped, and a stale one makes a later add of that torrent skip the check (expire marks still
+  unmatched after the first full status, once that is known to name every restored torrent);
+  the hosted Web UI's General tab runs the check on every refresh of a selected torrent (cache
+  it per torrent); in-session, a v2-only magnet's mark is under its v2 hash while the hosted
+  page looks under the v1 one, so the page shows no mark until a restart (the host still holds
+  it); the review's shortened name can hide a trailing `.exe`; the Mac review has no default
+  button.
 
 ## Release review 1.2.140 (2026-12-05)
 

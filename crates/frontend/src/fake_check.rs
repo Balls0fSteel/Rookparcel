@@ -738,30 +738,39 @@ pub fn check(name: &str, files: &[File<'_>], private: bool, year: i32) -> Verdic
     if !disguised.is_empty() {
         add(Rule::DisguisedProgram, &disguised, 0, 0);
     }
-
-    let programs: Vec<&Seen> = seen
-        .iter()
-        .filter(|s| {
-            s.is_program()
-                && !disguised.iter().any(|d| d.index == s.index)
-                && !excused(s)
-                // a programming book's code
-                && (kind != Kind::Book || !s.in_code_folder())
-        })
-        .collect();
-    // 2. programs in a film, an album or a book, or in a torrent named as a film or an episode
-    // with no video in it; 9. in a course they only warn
-    match kind {
-        _ if programs.is_empty() => {}
-        Kind::Video | Kind::Music | Kind::Book => add(Rule::ProgramInMedia, &programs, 0, 0),
-        Kind::Other if clues.claims_video() => add(Rule::ProgramInMedia, &programs, 0, 0),
-        Kind::Course => add(Rule::ProgramInCourse, &programs, 0, 0),
-        _ => {}
+    // by index: a torrent may have 100,000 files, every one of them disguised
+    let mut is_disguised = vec![false; files.len()];
+    for d in &disguised {
+        is_disguised[d.index] = true;
     }
 
     let videos: Vec<&Seen> = seen.iter().filter(|s| s.is_video(&clues)).collect();
     // the film itself, not its sample or trailer
     let main_videos: Vec<&Seen> = videos.iter().copied().filter(|s| !s.is_extra()).collect();
+
+    let programs: Vec<&Seen> = seen
+        .iter()
+        .filter(|s| {
+            s.is_program()
+                && !is_disguised[s.index]
+                && !excused(s)
+                // a programming book's code (not in a torrent named as a film)
+                && (kind != Kind::Book || clues.claims_video() || !s.in_code_folder())
+        })
+        .collect();
+    // 2. programs in a film, an album or a book, or in a torrent named as a film or an episode
+    // with no video in it (course words beside the claim do not excuse that); 9. in a course
+    // with its videos they only warn
+    match kind {
+        _ if programs.is_empty() => {}
+        Kind::Video | Kind::Music | Kind::Book => add(Rule::ProgramInMedia, &programs, 0, 0),
+        Kind::Course if clues.claims_video() && main_videos.is_empty() => {
+            add(Rule::ProgramInMedia, &programs, 0, 0)
+        }
+        Kind::Other if clues.claims_video() => add(Rule::ProgramInMedia, &programs, 0, 0),
+        Kind::Course => add(Rule::ProgramInCourse, &programs, 0, 0),
+        _ => {}
+    }
     let archives: Vec<&Seen> = seen.iter().filter(|s| is_archive(&s.ext)).collect();
     let total: u64 = seen.iter().map(|s| s.size).sum();
     let archive_size: u64 = archives.iter().map(|s| s.size).sum();
@@ -901,7 +910,11 @@ fn disguised(s: &Seen, raw_path: &str) -> bool {
 /// Blu-ray disc's Java menus.
 fn excused(s: &Seen) -> bool {
     (s.clean_name == "rarbg_do_not_mirror.exe" && s.size < 1024)
-        || (s.ext == "jar" && s.clean_path.split(['/', '\\']).any(|p| p == "bdmv"))
+        || (s.ext == "jar" && {
+            // where a Blu-ray keeps them: `BDMV/JAR/...`
+            let parts: Vec<&str> = s.clean_path.split(['/', '\\']).collect();
+            parts.windows(2).any(|w| w[0] == "bdmv" && w[1] == "jar")
+        })
 }
 
 /// A file about a password (not a scene release's `.nfo`, whatever the film is called).
@@ -1278,6 +1291,20 @@ mod tests {
         assert!(!name_clues("Movie 2019 1080p x64").software, "a claimed quality wins");
     }
 
+    /// Course words beside a claim of a film do not excuse a torrent of programs; a Blu-ray's
+    /// Java menus are excused only where a disc keeps them.
+    #[test]
+    fn course_words_and_disc_folders_do_not_excuse_a_film_name() {
+        let v = run("New Film 2025 1080p Lessons", &[f("New Film 2025 1080p.exe", 3 * MB)]);
+        assert_eq!(v.level(), Some(Level::Hold), "{v:?}");
+        let v = run("Udemy - Python Bootcamp 1080p", &[f("01 Intro.mp4", 500 * MB), f("setup.exe", 50 * MB)]);
+        assert_eq!(rules(&v), [Rule::ProgramInCourse]);
+        let film =
+            |jar: &'static str| run("Film 2020 1080p BluRay", &[f("Film.m2ts", 8_000 * MB), f(jar, MB)]);
+        assert!(film("BDMV/JAR/00000/menu.jar").is_clean());
+        assert_eq!(film("Extras/bdmv/menu.jar").level(), Some(Level::Hold));
+    }
+
     #[test]
     fn a_huge_file_list_is_quick() {
         let names: Vec<String> = (0..100_000).map(|i| format!("Folder/file {i}.mkv")).collect();
@@ -1285,9 +1312,17 @@ mod tests {
         let t = std::time::Instant::now();
         let v = run("Pack 2020 1080p", &files);
         assert!(v.is_clean());
-        // about 1 s in a debug build on a desktop, 2.3 s on a busy Mac's efficiency cores; work
-        // that grows with the square of the files would take minutes here
-        assert!(t.elapsed() < std::time::Duration::from_secs(5), "{:?}", t.elapsed());
+        // every one a program, half of them disguised (6 s in a release build when each was
+        // looked for among the disguised ones)
+        let names: Vec<String> = (0..100_000)
+            .map(|i| if i % 2 == 0 { format!("Film/a{i}.mp4.exe") } else { format!("Film/a{i}.exe") })
+            .collect();
+        let files: Vec<File<'_>> = names.iter().map(|n| f(n, MB)).collect();
+        let v = run("Film 2020 1080p", &files);
+        assert_eq!(v.level(), Some(Level::Hold));
+        // both lists take a few seconds in a debug build (over 5 s on a busy Mac's efficiency
+        // cores); work that grows with the square of the files would take minutes here
+        assert!(t.elapsed() < std::time::Duration::from_secs(20), "{:?}", t.elapsed());
     }
 
     #[test]
