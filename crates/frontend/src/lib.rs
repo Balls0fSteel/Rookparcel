@@ -57,6 +57,7 @@ pub mod detail;
 pub mod exclude;
 pub mod export;
 pub mod fake_check;
+pub mod fake_hold;
 pub mod fmt;
 pub mod geoip;
 pub mod guard;

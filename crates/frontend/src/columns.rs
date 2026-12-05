@@ -5,7 +5,7 @@ use std::cmp::Ordering;
 
 use rookparcel_core::TorrentStatus;
 
-use crate::status::status_text;
+use crate::status::row_status_text;
 use crate::{fmt, tr};
 
 /// Per-row data the engine does not know about.
@@ -16,6 +16,8 @@ pub struct RowExtra<'a> {
     pub label: &'a str,
     /// The torrent's tags (D76), in [`crate::tags::cmp`] order.
     pub tags: &'a [String],
+    /// The fake download check's mark (D93).
+    pub fake: Option<crate::fake_check::Level>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -225,7 +227,7 @@ impl Column {
             Column::Size | Column::Remaining if !st.has_metadata => String::new(),
             Column::Size => fmt::size(st.total_wanted),
             Column::Done => fmt::percent(st.progress_ppm),
-            Column::Status => status_text(st, x.user_paused),
+            Column::Status => row_status_text(st, x),
             Column::Seeds => swarm(st.num_seeds, st.num_complete),
             Column::Peers => swarm(st.num_peers.saturating_sub(st.num_seeds), st.num_incomplete),
             // a stopped or queued torrent transfers nothing: no stale rate from before it
@@ -273,7 +275,7 @@ impl Column {
             }
             Column::Size => a.total_wanted.cmp(&b.total_wanted),
             Column::Done => a.progress_ppm.cmp(&b.progress_ppm),
-            Column::Status => status_text(a, xa.user_paused).cmp(&status_text(b, xb.user_paused)),
+            Column::Status => row_status_text(a, xa).cmp(&row_status_text(b, xb)),
             Column::Seeds => (a.num_seeds, a.num_complete).cmp(&(b.num_seeds, b.num_complete)),
             Column::Peers => (a.num_peers - a.num_seeds.min(a.num_peers), a.num_incomplete)
                 .cmp(&(b.num_peers - b.num_seeds.min(b.num_peers), b.num_incomplete)),

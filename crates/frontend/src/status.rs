@@ -95,6 +95,18 @@ impl ListenProblem {
     }
 }
 
+/// The Status column's text for a row, with the fake download check's mark (D93): a held
+/// torrent's status is "Held: suspicious" (unless it has an error or is moving), a marked one's
+/// gets "· Suspicious".
+pub fn row_status_text(st: &TorrentStatus, x: crate::columns::RowExtra<'_>) -> String {
+    use crate::fake_check::Level;
+    match x.fake {
+        Some(Level::Hold) if st.error.is_empty() && !st.moving_storage => tr!(StatusHeldSuspicious).to_owned(),
+        Some(Level::Warn) => tr!(StatusSuspicious, status = status_text(st, x.user_paused)),
+        _ => status_text(st, x.user_paused),
+    }
+}
+
 /// The text shown in the Status column.
 pub fn status_text(st: &TorrentStatus, user_paused: bool) -> String {
     if !st.error.is_empty() {
