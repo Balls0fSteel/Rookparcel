@@ -1277,7 +1277,9 @@ pub fn add(shared: &Shared, source: Source, o: &AddOptions) -> Result<String, Cm
     // the fake download check (D93), after D74 (whose files do not count): an add without the
     // dialog (the shim, the page with its dialog off, a URL, RSS, the auto-load folder, a search
     // result) is checked now, a magnet once its files are known; a held `.torrent` is added
-    // stopped in upload mode. Hosted, the host's adds are its own; the Web UI's are not checked.
+    // stopped in upload mode. Hosted, the check runs here the same way and its mark goes into
+    // the host's preferences (`torrent.<key>.fake`), where the host takes it over
+    // (`Checks::adopt`): the torrent waits or is held in upload mode whichever comes first.
     if let (Some(v), Some(key)) = (fake_verdict, &key) {
         st.checks.record(key, None, v, params.file_priorities.clone());
     } else if !o.dialog && !st.hosted {
@@ -1286,6 +1288,16 @@ pub fn add(shared: &Shared, source: Source, o: &AddOptions) -> Result<String, Cm
         st.checks.on_add(&mut params, &defaults, |h| {
             torrents.values().any(|e| exclude::same_torrent(&e.status.info_hashes, h))
         });
+    } else if !o.dialog && st.hosted {
+        let st = &mut *st;
+        let torrents = &st.torrents;
+        let mut here = fake_hold::Checks::new();
+        here.on_add(&mut params, &defaults, |h| {
+            torrents.values().any(|e| exclude::same_torrent(&e.status.info_hashes, h))
+        });
+        if let Some((key, value)) = key.as_ref().and_then(|k| here.stored(k).map(|v| (k, v))) {
+            st.options.set(&format!("torrent.{key}.fake"), value);
+        }
     }
     if !st.hosted {
         let st = &mut *st;

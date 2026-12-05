@@ -27,7 +27,7 @@ use rookparcel_frontend::detail::{
     Detail, FILES_PIECE_BARS_KEY, FILES_SORT_KEY, FILES_TREE_KEY, FileMarks, FileSort, PRIORITIES, Tab,
     file_sort_from_pref, file_sort_pref, on_disk_path, sort_from_pref_of, sort_key,
 };
-use rookparcel_frontend::exclude::{self, Pending};
+use rookparcel_frontend::exclude::Pending;
 use rookparcel_frontend::export::{self, ExportTarget, Exports};
 use rookparcel_frontend::fake_check::Level;
 use rookparcel_frontend::fake_hold;
@@ -2590,12 +2590,8 @@ fn on_alerts() {
             // only the files D74 leaves in
             let seed_only = a.scheduler.mode() == Mode::SeedOnly;
             let (prefs, save_path) = (&a.prefs, &a.save_path);
-            let outcomes = a.checks.on_alert(
-                &alert,
-                &a.handle,
-                || exclude::patterns(&GuiOptions::load(prefs, save_path)),
-                seed_only,
-            );
+            let outcomes =
+                a.checks.on_alert(&alert, &a.handle, || GuiOptions::load(prefs, save_path), seed_only);
             if !outcomes.is_empty() {
                 let added = match &alert {
                     Alert::TorrentAdded { name, .. } => Some(name.as_str()),

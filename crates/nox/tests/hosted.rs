@@ -548,6 +548,29 @@ fn the_hosts_fake_check_marks_show_and_choices_go_back_to_it() {
     assert_eq!(t.get(&sid, &format!("/pa/suspicious?hash={a}")).status, 404);
 }
 
+/// D93: an add through the hosted Web UI without its dialog (an *arr's) is checked there: a
+/// magnet waits in upload mode, and its mark goes to the host, which takes it over
+/// (`Checks::adopt`). With the check off, nothing is written.
+#[test]
+fn the_hosted_web_uis_adds_are_checked_and_handed_to_the_host() {
+    for on in [true, false] {
+        let mut options = Prefs::default();
+        options.set_bool("files.fake_check", on);
+        let t = Harness::start(if on { "fake-adds" } else { "fake-adds-off" }, options, Some(PASS));
+        let sid = t.login();
+        let hash = if on {
+            "1123456789abcdef0123456789abcdef01234567"
+        } else {
+            "2123456789abcdef0123456789abcdef01234567"
+        };
+        let form = format!("urls=magnet%3A%3Fxt%3Durn%3Abtih%3A{hash}%26dn%3Darr&category=tv-sonarr");
+        let r = t.post(&sid, "/api/v2/torrents/add", &form);
+        assert_eq!((r.status, r.text().as_str()), (200, "Ok."));
+        let fake = t.host.value_of(&format!("torrent.{hash}.fake"));
+        assert_eq!(fake, on.then(|| Some("wait".to_owned())), "{on}");
+    }
+}
+
 #[test]
 fn the_hosts_changes_show_in_the_lists_and_a_new_hash_ends_the_sessions() {
     let t = Harness::start("labels-in", Prefs::default(), Some(PASS));

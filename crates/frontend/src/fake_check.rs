@@ -308,7 +308,8 @@ fn clean(name: &str) -> String {
 /// hide them (`film.mp4  .exe`).
 fn extensions(name: &str) -> (&str, Option<&str>) {
     let Some((stem, last)) = name.rsplit_once('.') else { return ("", None) };
-    let stem = stem.trim_end();
+    // spaces, dots and underscores between the two do not hide them either (`film.mp4...exe`)
+    let stem = stem.trim_end_matches([' ', '.', '_']);
     let inner = stem.rsplit_once('.').map(|(_, e)| e.trim()).filter(|e| !e.is_empty() && !e.contains(' '));
     (last.trim(), inner)
 }
@@ -372,7 +373,47 @@ const PROGRAM: &[&str] = &[
     "sh",
     "run",
     "appimage",
+    // Windows: management consoles, Explorer commands, Excel add-ins, script components,
+    // gadgets, ClickOnce, settings shortcuts, and disk images Windows opens with a double click
+    "msc",
+    "scf",
+    "xll",
+    "wsc",
+    "sct",
+    "gadget",
+    "application",
+    "appref-ms",
+    "settingcontent-ms",
+    "msu",
+    "vhd",
+    "vhdx",
+    // Android, Linux packages and launchers
+    "apk",
+    "xapk",
+    "deb",
+    "rpm",
+    "desktop",
 ];
+/// Programs that are scripts: a programming book's code folder has them (`code/`, `examples/`).
+const SCRIPT: &[&str] = &["js", "sh", "ps1", "psm1", "bat", "cmd", "command", "applescript", "scpt", "jar"];
+/// Folders that hold a book's or a course's code.
+const CODE_FOLDERS: &[&str] = &[
+    "code",
+    "src",
+    "source",
+    "sources",
+    "examples",
+    "example",
+    "exercises",
+    "listings",
+    "samples",
+    "scripts",
+    "solutions",
+    "projects",
+    "chapters",
+];
+/// Disc images: a film's when its name says it is a disc (`Blu-ray`, `DVD9`, `ISO`).
+const DISC_IMAGE: &[&str] = &["iso", "img", "mdf", "nrg"];
 /// Files that only point somewhere else.
 const LINK: &[&str] = &["url", "webloc", "html", "htm", "website"];
 
@@ -411,6 +452,11 @@ struct NameClues {
     episode: bool,
     /// Source or codec words: BluRay, WEB-DL, x264...
     film_words: bool,
+    /// Words only a film or an episode release uses (BluRay, WEB-DL, x264, not DVD or WEB):
+    /// they beat a software or course word in the name (`The.Setup.2018.BRRip.x264`).
+    strong_film: bool,
+    /// The name says it is a disc (Blu-ray, DVD9, ISO): a disc image is its video.
+    disc: bool,
     /// The last year-like number (1900-2099).
     year: Option<u64>,
     full_movie: bool,
@@ -427,6 +473,12 @@ impl NameClues {
     /// A film, not an episode or a season.
     fn film_like(&self) -> bool {
         self.video_like() && !self.episode
+    }
+
+    /// A claim of a film or an episode that software does not make: an episode, 720p or 1080p,
+    /// or a release word such as BluRay or x264 (4K and DVD alone are not: "4K Video Downloader").
+    fn claims_video(&self) -> bool {
+        self.episode || matches!(self.quality, 720 | 1080) || self.strong_film || self.full_movie
     }
 }
 
@@ -489,6 +541,14 @@ const FILM_WORDS: &[&str] = &[
     "telesync", "hdts", "x264", "x265", "h264", "h265", "hevc", "avc", "xvid", "divx", "remux", "hdr",
     "hdr10", "10bit", "hdrip", "dvd", "uhd", "imax",
 ];
+/// The film words software never uses (WEB-DL and WEBRip are matched as pairs too).
+const STRONG_FILM_WORDS: &[&str] = &[
+    "bluray", "bdrip", "brrip", "webrip", "webdl", "hdtv", "dvdrip", "dvdscr", "hdcam", "telesync", "hdts",
+    "x264", "x265", "h264", "h265", "hevc", "xvid", "divx", "remux", "hdrip",
+];
+/// Words that say a release is a disc.
+const DISC_WORDS: &[&str] =
+    &["bluray", "bd25", "bd50", "bd66", "bd100", "dvd", "dvd5", "dvd9", "dvdr", "iso", "untouched"];
 const SOFTWARE_WORDS: &[&str] = &[
     "x64",
     "x86",
@@ -515,6 +575,11 @@ const SOFTWARE_WORDS: &[&str] = &[
     "plugins",
     "vst",
     "vst3",
+    "vsti",
+    "aax",
+    "rtas",
+    "kontakt",
+    "daw",
 ];
 const COURSE_WORDS: &[&str] = &[
     "course",
@@ -552,6 +617,16 @@ fn name_clues(name: &str) -> NameClues {
         if FILM_WORDS.contains(t) {
             c.film_words = true;
         }
+        let next = toks.get(i + 1).copied();
+        if STRONG_FILM_WORDS.contains(t) || (*t == "web" && matches!(next, Some("dl" | "rip"))) {
+            c.strong_film = true;
+        }
+        if DISC_WORDS.contains(t) || (*t == "blu" && next == Some("ray")) {
+            c.disc = true;
+        }
+        if *t == "blu" && next == Some("ray") {
+            c.film_words = true;
+        }
         if SOFTWARE_WORDS.contains(t) {
             c.software = true;
         }
@@ -577,9 +652,12 @@ fn name_clues(name: &str) -> NameClues {
     if c.quality == 0 && !c.episode && has_version(&lower) {
         c.software = true;
     }
-    // software words lose to a claimed quality or episode (`4K` aside, which games use too)
-    if c.software && (c.episode || matches!(c.quality, 720 | 1080)) {
+    // software and course words lose to a claim of a film or an episode (`4K` aside, which games
+    // and video tools use too): the uploader picks the name, `The.Setup.2018.BRRip.x264` is a film
+    if c.claims_video() {
         c.software = false;
+        // a course names no release source ("Training Day 2001 1080p BluRay" is a film)
+        c.course &= !c.strong_film;
     }
     c
 }
@@ -598,6 +676,28 @@ struct Seen {
 impl Seen {
     fn is_program(&self) -> bool {
         is_in(PROGRAM, &self.ext) || app_bundle(&self.clean_path).is_some()
+    }
+
+    /// A video, or a disc image when the name says the release is a disc.
+    fn is_video(&self, clues: &NameClues) -> bool {
+        is_in(VIDEO, &self.ext) || (clues.disc && is_in(DISC_IMAGE, &self.ext))
+    }
+
+    /// A sample, trailer or other extra (by its path), not the film itself.
+    fn is_extra(&self) -> bool {
+        tokens(&self.clean_path).iter().any(|t| {
+            matches!(*t, "sample" | "samples" | "trailer" | "trailers" | "teaser" | "preview" | "featurette")
+        })
+    }
+
+    /// A script in a folder of code (`code/`, `examples/`), as a programming book has.
+    fn in_code_folder(&self) -> bool {
+        let mut parts: Vec<&str> = self.clean_path.split(['/', '\\']).filter(|p| !p.is_empty()).collect();
+        parts.pop();
+        is_in(SCRIPT, &self.ext)
+            && parts
+                .iter()
+                .any(|p| tokens(p).iter().any(|t| CODE_FOLDERS.contains(t) || t.starts_with("chapter")))
     }
 }
 
@@ -641,28 +741,40 @@ pub fn check(name: &str, files: &[File<'_>], private: bool, year: i32) -> Verdic
 
     let programs: Vec<&Seen> = seen
         .iter()
-        .filter(|s| s.is_program() && !disguised.iter().any(|d| d.index == s.index) && !excused(s))
+        .filter(|s| {
+            s.is_program()
+                && !disguised.iter().any(|d| d.index == s.index)
+                && !excused(s)
+                // a programming book's code
+                && (kind != Kind::Book || !s.in_code_folder())
+        })
         .collect();
-    // 2. programs in a film, an album or a book; 9. in a course they only warn
+    // 2. programs in a film, an album or a book, or in a torrent named as a film or an episode
+    // with no video in it; 9. in a course they only warn
     match kind {
-        Kind::Video | Kind::Music | Kind::Book if !programs.is_empty() => {
-            add(Rule::ProgramInMedia, &programs, 0, 0)
-        }
-        Kind::Course if !programs.is_empty() => add(Rule::ProgramInCourse, &programs, 0, 0),
+        _ if programs.is_empty() => {}
+        Kind::Video | Kind::Music | Kind::Book => add(Rule::ProgramInMedia, &programs, 0, 0),
+        Kind::Other if clues.claims_video() => add(Rule::ProgramInMedia, &programs, 0, 0),
+        Kind::Course => add(Rule::ProgramInCourse, &programs, 0, 0),
         _ => {}
     }
 
-    let videos: Vec<&Seen> = seen.iter().filter(|s| is_in(VIDEO, &s.ext)).collect();
+    let videos: Vec<&Seen> = seen.iter().filter(|s| s.is_video(&clues)).collect();
+    // the film itself, not its sample or trailer
+    let main_videos: Vec<&Seen> = videos.iter().copied().filter(|s| !s.is_extra()).collect();
     let archives: Vec<&Seen> = seen.iter().filter(|s| is_archive(&s.ext)).collect();
     let total: u64 = seen.iter().map(|s| s.size).sum();
     let archive_size: u64 = archives.iter().map(|s| s.size).sum();
     let mostly_archives = !archives.is_empty() && archive_size * 2 > total;
+    // a scene release: a split archive with its checksum file
+    let scene = archives.len() >= 2 && seen.iter().any(|s| s.ext == "sfv");
     let mut locked = false;
 
     if kind == Kind::Video || (clues.video_like() && kind == Kind::Other) {
-        // 3. a film locked in an archive, its password "available" elsewhere
+        // 3. a film locked in an archive, its password "available" elsewhere (a sample beside
+        // it does not make it a film)
         let password: Vec<&Seen> = seen.iter().filter(|s| about_password(s)).collect();
-        if mostly_archives && videos.is_empty() && !password.is_empty() {
+        if mostly_archives && main_videos.is_empty() && !password.is_empty() {
             let mut which = password.clone();
             which.extend(archives.iter().copied());
             which.sort_by_key(|s| s.index);
@@ -672,9 +784,9 @@ pub fn check(name: &str, files: &[File<'_>], private: bool, year: i32) -> Verdic
     }
 
     if clues.film_like() && !clues.sample && matches!(kind, Kind::Video | Kind::Other) {
-        let video_size: u64 = videos.iter().map(|s| s.size).sum();
-        // 4. too small for the quality claimed (or for a film at all)
-        if !videos.is_empty() {
+        let video_size: u64 = main_videos.iter().map(|s| s.size).sum();
+        // 4. too small for the quality claimed (or for a film at all; its sample does not count)
+        if !main_videos.is_empty() {
             const MB: u64 = 1_000_000;
             let floor = match clues.quality {
                 2160 => 1_000 * MB,
@@ -696,8 +808,8 @@ pub fn check(name: &str, files: &[File<'_>], private: bool, year: i32) -> Verdic
     }
 
     if kind == Kind::Video
-        && !videos.is_empty()
-        && videos.iter().all(|s| matches!(s.ext.as_str(), "wmv" | "asf"))
+        && !main_videos.is_empty()
+        && main_videos.iter().all(|s| matches!(s.ext.as_str(), "wmv" | "asf"))
     {
         // 6. the "codec required" classic
         add(Rule::OnlyWmv, &[], 0, 0);
@@ -711,11 +823,13 @@ pub fn check(name: &str, files: &[File<'_>], private: bool, year: i32) -> Verdic
     }
 
     // 8. a film-like name with no video, or its video in an archive
-    if clues.video_like() && kind == Kind::Other && videos.is_empty() && !locked {
+    // (4K or a year beside DVD alone is no such claim: video tools and disc burners say so)
+    if clues.claims_video() && kind == Kind::Other && main_videos.is_empty() && !locked {
         if archives.is_empty() {
             add(Rule::NoVideo, &[], 0, 0);
-        } else if mostly_archives && !private {
-            // a private tracker's scene release comes as an archive
+        } else if mostly_archives && !private && !scene {
+            // a private tracker's scene release comes as an archive, and so does a public one
+            // with its checksum file
             add(Rule::NoVideo, &archives, 0, 0);
         }
     }
@@ -725,6 +839,7 @@ pub fn check(name: &str, files: &[File<'_>], private: bool, year: i32) -> Verdic
 /// What a torrent is: a course or software by its name; otherwise what most of its size is;
 /// otherwise a video when its name claims one.
 fn kind_of(clues: &NameClues, seen: &[Seen]) -> Kind {
+    let video = |s: &Seen| s.is_video(clues);
     if clues.course {
         return Kind::Course;
     }
@@ -733,9 +848,11 @@ fn kind_of(clues: &NameClues, seen: &[Seen]) -> Kind {
     }
     let total: u64 = seen.iter().map(|s| s.size).sum();
     let size_of = |set: &[&str]| seen.iter().filter(|s| is_in(set, &s.ext)).map(|s| s.size).sum::<u64>();
-    for (set, kind) in
-        [(VIDEO, Kind::Video), (MUSIC, Kind::Music), (BOOK, Kind::Book), (PICTURE, Kind::Pictures)]
-    {
+    let video_size: u64 = seen.iter().filter(|s| video(s)).map(|s| s.size).sum();
+    if total > 0 && video_size * 2 > total {
+        return Kind::Video;
+    }
+    for (set, kind) in [(MUSIC, Kind::Music), (BOOK, Kind::Book), (PICTURE, Kind::Pictures)] {
         if total > 0 && size_of(set) * 2 > total {
             return kind;
         }
@@ -746,7 +863,8 @@ fn kind_of(clues: &NameClues, seen: &[Seen]) -> Kind {
         if total > 0 && size_of(PICTURE) * 2 > total {
             return Kind::Pictures;
         }
-        return if seen.iter().any(|s| is_in(VIDEO, &s.ext)) { Kind::Video } else { Kind::Other };
+        // (a sample beside an archive does not make it a video)
+        return if seen.iter().any(|s| video(s) && !s.is_extra()) { Kind::Video } else { Kind::Other };
     }
     Kind::Other
 }
@@ -775,6 +893,7 @@ fn disguised(s: &Seen, raw_path: &str) -> bool {
             || is_in(PICTURE, e)
             || is_in(DOCUMENT, e)
             || is_archive(e)
+            || is_in(DISC_IMAGE, e)
     })
 }
 
@@ -791,19 +910,82 @@ fn about_password(s: &Seen) -> bool {
     {
         return false;
     }
-    tokens(&s.clean_name).iter().any(|t| {
-        matches!(
-            *t,
-            "password" | "passwords" | "passwd" | "passwort" | "pwd" | "pass" | "unlock" | "unlocker"
-        )
-    })
+    tokens(&s.clean_name).iter().any(|t| is_password_word(t))
+}
+
+/// "Password" in the languages fakes are written in (`mot de passe` gives `passe`).
+fn is_password_word(t: &str) -> bool {
+    matches!(
+        t,
+        "password"
+            | "passwords"
+            | "passwd"
+            | "passwort"
+            | "kennwort"
+            | "pwd"
+            | "pass"
+            | "passe"
+            | "unlock"
+            | "unlocker"
+            | "contraseña"
+            | "contrasena"
+            | "senha"
+            | "parola"
+            | "parolă"
+            | "hasło"
+            | "haslo"
+            | "heslo"
+            | "jelszó"
+            | "jelszo"
+            | "şifre"
+            | "sifre"
+            | "wachtwoord"
+            | "lösenord"
+            | "losenord"
+            | "passord"
+            | "adgangskode"
+            | "salasana"
+            | "пароль"
+            | "密码"
+            | "密碼"
+            | "パスワード"
+            | "비밀번호"
+    )
 }
 
 /// A link file whose name says to download, watch or stream elsewhere.
 fn says_elsewhere(clean_name: &str) -> bool {
     let toks = tokens(clean_name);
     toks.iter().enumerate().any(|(i, t)| {
-        matches!(*t, "download" | "watch" | "stream" | "streaming" | "play")
+        matches!(
+            *t,
+            "download"
+                | "watch"
+                | "stream"
+                | "streaming"
+                | "play"
+                // a codec or a player to fetch, the classic way to get a program run
+                | "codec"
+                | "codecs"
+                | "player"
+                // the same in other languages
+                | "descargar"
+                | "descarga"
+                | "télécharger"
+                | "telecharger"
+                | "regarder"
+                | "herunterladen"
+                | "ansehen"
+                | "baixar"
+                | "assistir"
+                | "scarica"
+                | "scaricare"
+                | "guarda"
+                | "pobierz"
+                | "letöltés"
+                | "скачать"
+                | "смотреть"
+        ) || is_password_word(t)
             || (*t == "click" && toks.get(i + 1) == Some(&"here"))
             || (*t == "full" && toks.get(i + 1) == Some(&"movie"))
     })
@@ -1104,5 +1286,272 @@ mod tests {
         let v = run("Pack 2020 1080p", &files);
         assert!(v.is_clean());
         assert!(t.elapsed() < std::time::Duration::from_secs(2), "{:?}", t.elapsed());
+    }
+
+    #[test]
+    fn a_film_named_torrent_with_only_a_program_is_held() {
+        let v = run("New.Movie.2025.1080p.WEB-DL.x264", &[f("New.Movie.2025.1080p.WEB-DL.x264.exe", 3 * MB)]);
+        assert_eq!(rules(&v), [Rule::ProgramInMedia, Rule::NoVideo]);
+        assert_eq!(v.level(), Some(Level::Hold));
+        let v = run("Show.S03E04.720p.HDTV", &[f("Show.S03E04.720p.HDTV.scr", 2 * MB), f("info.txt", 100)]);
+        assert_eq!(v.level(), Some(Level::Hold));
+        // video tools, software that claims 4K, and a DVD burner are left alone
+        for name in ["4K Video Downloader+ 1.5", "Nero Burning ROM 2024 DVD", "Video Converter 2024 4K"] {
+            assert!(run(name, &[f("setup.exe", 90 * MB), f("readme.txt", 1)]).is_clean(), "{name}");
+        }
+    }
+
+    #[test]
+    fn film_words_beat_software_and_course_words_in_the_name() {
+        let codec = |name| run(name, &[f("Film.mkv", 1_400 * MB), f("Codec.exe", MB)]);
+        for name in [
+            "The.Setup.2018.BRRip.x264",
+            "Training Day 2001 1080p BluRay",
+            "Training Day 2001 1080p WEB-DL",
+            "Portable 2020 720p WEBRip",
+        ] {
+            assert_eq!(rules(&codec(name)), [Rule::ProgramInMedia], "{name}");
+        }
+        // software and courses keep their programs
+        assert!(run("Some Tool v2.1 x64", &[f("tool.exe", MB)]).is_clean());
+        let v = run(
+            "Udemy - Video Editing Masterclass 2024",
+            &[f("01 Intro.mp4", 400 * MB), f("Editor Setup.exe", 80 * MB)],
+        );
+        assert_eq!(rules(&v), [Rule::ProgramInCourse]);
+        // a plug-in with its sample library is software
+        let v = run("Strings Library KONTAKT", &[f("Strings.wav", 900 * MB), f("Installer.exe", 9 * MB)]);
+        assert!(v.is_clean(), "{v:?}");
+    }
+
+    #[test]
+    fn a_sample_beside_a_locked_archive_does_not_make_a_film() {
+        let v = run(
+            "Big Film 2026 1080p WEB-DL",
+            &[f("Sample/sample.mkv", 5 * MB), f("Big.Film.rar", 1_400 * MB), f("password.txt", 200)],
+        );
+        assert_eq!(rules(&v), [Rule::LockedArchive]);
+        // nor is a film too small because of its sample
+        let v = run(
+            "Fine.Movie.2020.1080p.BluRay.x264",
+            &[f("Fine.Movie.mkv", 8_000 * MB), f("Sample/fine.movie.sample.mkv", 40 * MB)],
+        );
+        assert!(v.is_clean(), "{v:?}");
+    }
+
+    #[test]
+    fn disc_images_are_a_discs_video() {
+        for name in ["Film 2015 1080p Blu-ray AVC ISO", "Film (2004) DVD9 PAL", "Film 2010 BD50 Untouched"] {
+            assert!(run(name, &[f("Film.iso", 30_000 * MB)]).is_clean(), "{name}");
+        }
+        // a web release has no disc
+        assert_eq!(rules(&run("Film 2024 1080p WEB-DL", &[f("Film.iso", 1_500 * MB)])), [Rule::NoVideo]);
+        // a small one is too small
+        assert_eq!(rules(&run("Film 2015 1080p Blu-ray ISO", &[f("Film.iso", 200 * MB)])), [Rule::TooSmall]);
+    }
+
+    #[test]
+    fn a_scene_release_with_its_checksums_is_fine() {
+        let mut files = vec![f("film.rar", 500 * MB), f("film.r00", 500 * MB), f("film.r01", 500 * MB)];
+        let v = run("Film.2016.1080p.BluRay.x264-GRP", &files);
+        assert_eq!(rules(&v), [Rule::NoVideo]);
+        files.push(f("film.sfv", 300));
+        assert!(run("Film.2016.1080p.BluRay.x264-GRP", &files).is_clean());
+        // a password file still locks it
+        files.push(f("Password.txt", 50));
+        assert_eq!(rules(&run("Film.2016.1080p.BluRay.x264-GRP", &files)), [Rule::LockedArchive]);
+    }
+
+    #[test]
+    fn a_programming_books_code_is_fine_but_not_a_program_beside_it() {
+        let book = [
+            f("Eloquent JavaScript.epub", 3 * MB),
+            f("code/chapter_01/hello.js", 1_000),
+            f("code/chapter_02/build.sh", 1_000),
+            f("examples/run.bat", 1_000),
+        ];
+        assert!(run("Eloquent JavaScript [EPUB]", &book).is_clean());
+        let mut fake = book.to_vec();
+        fake.push(f("Read me first.vbs", 1_000));
+        fake.push(f("Reader.exe", 2 * MB));
+        let v = run("Eloquent JavaScript [EPUB]", &fake);
+        assert_eq!(rules(&v), [Rule::ProgramInMedia]);
+        assert_eq!(v.files_at(Level::Hold), [4, 5]);
+        // a script outside a code folder is still a program in a book
+        assert_eq!(
+            rules(&run("Some Author - Book", &[f("Book.epub", 3 * MB), f("open.js", 100)])),
+            [Rule::ProgramInMedia]
+        );
+    }
+
+    #[test]
+    fn more_disguises_and_programs() {
+        for name in ["Film.mp4...exe", "Film.mp4__.scr", "Film.mkv.apk", "Album.flac.desktop", "Film.iso.exe"]
+        {
+            assert_eq!(rules(&run("Thing", &[f(name, MB)])), [Rule::DisguisedProgram], "{name}");
+        }
+        for name in
+            ["Player.msc", "Watch.scf", "Codec.vhd", "Viewer.application", "Settings.settingcontent-ms"]
+        {
+            let v = run("Film 2020 1080p BluRay", &[f("Film.mkv", 2_000 * MB), f(name, MB)]);
+            assert_eq!(rules(&v), [Rule::ProgramInMedia], "{name}");
+        }
+        // a CHM help file is an e-book format, not a program
+        assert!(run("Author - Book", &[f("Book.chm", 3 * MB)]).is_clean());
+    }
+
+    #[test]
+    fn passwords_and_links_in_other_languages() {
+        for pw in ["contraseña.txt", "Mot de passe.txt", "jelszó.txt", "Пароль.txt", "密码.txt", "senha.txt"]
+        {
+            let v = run("Film 2026 1080p WEB-DL", &[f("Film.rar", 1_400 * MB), f(pw, 100)]);
+            assert_eq!(rules(&v), [Rule::LockedArchive], "{pw}");
+        }
+        for link in ["Descargar aquí.url", "Codec.url", "Get the password here.url", "Скачать фильм.url"]
+        {
+            let v = run("Film 2024 1080p WEB-DL", &[f("Film.mkv", 1_500 * MB), f(link, 100)]);
+            assert_eq!(rules(&v), [Rule::LinkElsewhere], "{link}");
+        }
+    }
+
+    /// The sample pack (`tools/fake-check-samples/make_samples.py`): each sample as the trial's
+    /// README says. Keep the two in step.
+    #[test]
+    fn the_sample_pack() {
+        const KB: u64 = 1_000;
+        let hold = Some(Level::Hold);
+        let warn = Some(Level::Warn);
+        type Case<'a> = (&'a str, &'a [(&'a str, u64)], Option<Level>, &'a [Rule]);
+        let cases: &[Case<'_>] = &[
+            (
+                "New.Movie.2025.1080p.WEB-DL.x264",
+                &[("New.Movie.2025.1080p.WEB-DL.x264.mp4.exe", 3 * MB), ("readme.txt", 2 * KB)],
+                hold,
+                &[Rule::DisguisedProgram, Rule::NoVideo],
+            ),
+            (
+                "Holiday Video 2024",
+                &[("Holiday Video 2024.mkv\u{200B}.exe", 2 * MB), ("cover.jpg", 80 * KB)],
+                hold,
+                &[Rule::DisguisedProgram],
+            ),
+            (
+                "Big New Film 2026 1080p WEB-DL x264",
+                &[("Big.New.Film.rar", 1_200 * MB), ("Password.txt", 100), ("Get the password here.url", 50)],
+                hold,
+                &[Rule::LockedArchive, Rule::LinkElsewhere],
+            ),
+            (
+                "Old.Movie.2020.1080p.BluRay.x264",
+                &[
+                    ("Old.Movie.2020.1080p.BluRay.x264.mkv", 2_000 * MB),
+                    ("Codec Installer.exe", MB),
+                    ("Old.Movie.nfo", 3 * KB),
+                ],
+                hold,
+                &[Rule::ProgramInMedia],
+            ),
+            (
+                "Some Artist - Some Album (2019) [FLAC]",
+                &[
+                    ("01 - First Song.flac", 30 * MB),
+                    ("02 - Second Song.flac", 32 * MB),
+                    ("03 - Third Song.flac", 28 * MB),
+                    ("Player.exe", 2 * MB),
+                ],
+                hold,
+                &[Rule::ProgramInMedia],
+            ),
+            (
+                "Some Author - Some Book [EPUB]",
+                &[("Some Book.epub", 3 * MB), ("Read me first.vbs", KB)],
+                hold,
+                &[Rule::ProgramInMedia],
+            ),
+            (
+                "Blockbuster 2029 1080p WEB-DL",
+                &[("Blockbuster.2029.mkv", 200 * MB), ("Codec.exe", MB), ("Watch Full Movie HD.url", 100)],
+                hold,
+                &[Rule::ProgramInMedia, Rule::TooSmall, Rule::FutureYear, Rule::LinkElsewhere],
+            ),
+            (
+                "Small.Film.2019.1080p.BluRay.x264",
+                &[("Small.Film.2019.1080p.BluRay.x264.mkv", 250 * MB)],
+                warn,
+                &[Rule::TooSmall],
+            ),
+            (
+                "Sequel 2028 1080p WEB-DL",
+                &[("Sequel.2028.1080p.WEB-DL.mkv", 2_000 * MB)],
+                warn,
+                &[Rule::FutureYear],
+            ),
+            (
+                "Some Film 2024 1080p WEB-DL",
+                &[("Some.Film.2024.1080p.wmv", 1_500 * MB)],
+                warn,
+                &[Rule::OnlyWmv],
+            ),
+            (
+                "Other Film 2024 1080p WEB-DL",
+                &[("Other.Film.2024.1080p.mkv", 1_500 * MB), ("Watch Full Movie HD.url", 100)],
+                warn,
+                &[Rule::LinkElsewhere],
+            ),
+            (
+                "Third Film 2024 1080p WEB-DL",
+                &[("Third.Film.2024.iso", 1_500 * MB), ("cover.jpg", 50 * KB)],
+                warn,
+                &[Rule::NoVideo],
+            ),
+            (
+                "Fourth.Film.2016.1080p.BluRay.x264-GRP",
+                &[
+                    ("fourth.film.rar", 1_000 * MB),
+                    ("fourth.film.r00", 1_000 * MB),
+                    ("fourth.film.nfo", 5 * KB),
+                ],
+                warn,
+                &[Rule::NoVideo],
+            ),
+            (
+                "Udemy - Python Bootcamp",
+                &[("01 Intro.mp4", 200 * MB), ("02 Setup.mp4", 300 * MB), ("python-installer.exe", 25 * MB)],
+                warn,
+                &[Rule::ProgramInCourse],
+            ),
+            (
+                "Fine.Movie.2020.1080p.BluRay.x264-GRP",
+                &[
+                    ("Fine.Movie.2020.1080p.BluRay.x264-GRP.mkv", 8_000 * MB),
+                    ("Fine.Movie.nfo", 3 * KB),
+                    ("Sample/sample.mkv", 50 * MB),
+                ],
+                None,
+                &[],
+            ),
+            ("Editor 4.2.1 x64", &[("setup.exe", 50 * MB), ("readme.txt", KB)], None, &[]),
+            (
+                "Movie.2018.1080p.BluRay.x264-RARBG",
+                &[
+                    ("Movie.2018.1080p.BluRay.x264-RARBG.mp4", 2_000 * MB),
+                    ("RARBG_DO_NOT_MIRROR.exe", 99),
+                    ("RARBG.txt", 30),
+                ],
+                None,
+                &[],
+            ),
+            (
+                "Some Artist - Other Album (2020) [MP3 320]",
+                &[("01 - Song.mp3", 9 * MB), ("02 - Song.mp3", 8 * MB), ("cover.jpg", MB)],
+                None,
+                &[],
+            ),
+        ];
+        for (name, files, level, want) in cases {
+            let files: Vec<File<'_>> = files.iter().map(|(p, s)| f(p, *s)).collect();
+            let v = run(name, &files);
+            assert_eq!((v.level(), rules(&v)), (*level, want.to_vec()), "{name}");
+        }
     }
 }
