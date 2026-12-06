@@ -4,6 +4,21 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-06_082537_1796541937: CI: the web seed `.!ut` test no longer races on macOS
+
+- **Problem:** `a_web_seed_download_with_ut_names` failed CI's macOS job on the 1.2.145 news
+  commit and on 1a19fd11 ("the files carried .!ut while downloading"). The test server looked
+  for `.!ut` files only as each request came in, and the leech pipelines its requests, so on a
+  fast machine all of them could arrive before it had written anything. 1 of 15 runs failed on
+  the real Mac.
+- **Fix (test only):** from the second request on, until it has seen a `.!ut` file, the server
+  waits up to 1 s for one to appear (every file shares a piece with the next, so none can
+  finish while a later request is unanswered). Real Mac: 0 of 15 runs of the test and 0 of
+  15 of the whole file failed; Windows 5 of 5 passed. The earlier CI failures were
+  already fixed (the Add dialog's rescale test on a small screen in b9379bd8, a fmt slip). The
+  "cancelled" Pages run at each release is GitHub replacing a waiting run with the site news
+  push's run, which deploys the same state.
+
 ## 2026-12-05_232113_1796509273: 1.2.146, the release: the files of a suspicious torrent (D93)
 
 - **Release text:** docs/releases/1.2.146.md, the Flatpak metainfo, the version lines of the
