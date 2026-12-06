@@ -47,6 +47,10 @@ const IP_CHANGE_DELAY: Duration = Duration::from_secs(1);
 /// Where there is no notifier, the interfaces are read this often.
 const RESCAN_INTERVAL: Duration = Duration::from_secs(30);
 
+/// The dynamic port range (IANA, Windows' default): its first port and its size. Random listen
+/// ports come from it when the system's ephemeral draws keep being refused.
+const DYNAMIC_PORTS: (u16, u16) = (49152, 16384);
+
 /// libtorrent `listen_socket_t`: a bound listen address, with the endpoint it was opened for.
 pub(super) struct ListenSocket {
     /// The endpoint (configured port, device, flags) that `partition_listen_sockets` matches.
@@ -453,7 +457,8 @@ impl Engine {
     /// UDP socket on the same port. The first socket picks the port: when the configured one
     /// is busy for either protocol the next ones are tried (`max_retry_port_bind`), and an
     /// ephemeral port is drawn again (by UDP once UDP refused one TCP drew; libtorrent keeps
-    /// the TCP socket without UDP). Later sockets listen on that port. Whether it bound.
+    /// the TCP socket without UDP), and once TCP refused a port, random ports of the dynamic
+    /// range are tried for both. Later sockets listen on that port. Whether it bound.
     fn open_listen_socket(
         &mut self,
         ep: ListenEndpoint,
@@ -471,10 +476,18 @@ impl Engine {
         } else if configured != 0 {
             retries + 1
         } else {
-            retries.min(3) + 1
+            // (room for the random draws below)
+            retries.min(3) * 2 + 1
         };
         let v4 = ep.addr.is_ipv4();
         let mut last_err: Option<(Protocol, io::Error)> = None;
+        // the last port a bind was refused on, for the alert when no port is configured
+        let mut refused = 0;
+        // TCP refused a port (one UDP drew, or its own draw): Windows reserves blocks of ports
+        // per protocol (Hyper-V, WinNAT; CI runners have them for both) and draws ephemeral
+        // ports nearly in sequence for each, so the next draws of either protocol can land in
+        // the other's block every time. Random ports of the dynamic range leave the blocks.
+        let mut random = false;
         let mut bound: Option<ListenSocket> = None;
         // an ephemeral TCP port refused for UDP: let UDP pick the port from then on. Windows
         // reserves blocks of UDP ports (Hyper-V, WinNAT) and hands out TCP ports nearly in
@@ -486,6 +499,8 @@ impl Engine {
                 self.listen_port
             } else if configured != 0 {
                 configured.wrapping_add(i as u16)
+            } else if random {
+                DYNAMIC_PORTS.0 + crate::util::random::random_below(DYNAMIC_PORTS.1 as u64) as u16
             } else {
                 0
             };
@@ -509,6 +524,11 @@ impl Engine {
                 Some(Ok(l)) => Some(l),
                 Some(Err(e)) => {
                     last_err = Some((Protocol::Tcp, e));
+                    refused = port;
+                    if first && configured == 0 {
+                        random = true;
+                        udp_first = false;
+                    }
                     continue;
                 }
                 None => None,
@@ -519,9 +539,11 @@ impl Engine {
                     Ok(u) => udp = Some(u),
                     Err(e) => {
                         last_err = Some((Protocol::Udp, e));
-                        // free for TCP but taken for UDP: the next port, for both
+                        refused = port;
+                        // free for TCP but taken for UDP: the next port, for both (a random
+                        // one again once random ports are drawn)
                         if first && i + 1 < tries {
-                            udp_first = want_tcp && configured == 0;
+                            udp_first = want_tcp && configured == 0 && !random;
                             continue;
                         }
                     }
@@ -581,7 +603,10 @@ impl Engine {
                 Some((p, e)) => (p, e.into()),
                 None => (Protocol::Tcp, Error::Unsupported("listen")),
             };
-            self.out.push(Alert::ListenFailed { address: addr_str, protocol, error });
+            // with no port configured, the port that was refused last (if one was drawn)
+            let address =
+                if configured == 0 { SocketAddr::new(ep.addr, refused).to_string() } else { addr_str };
+            self.out.push(Alert::ListenFailed { address, protocol, error });
             return false;
         };
         // the kept port is free for TCP but refused for UDP: with no port configured, draw a new
@@ -947,28 +972,56 @@ mod session_tests {
     /// The CI runner's failure (run 39227655787): the ephemeral TCP ports fell in a block of
     /// UDP ports Windows reserves, and every retry drew the next TCP port in the same block.
     /// Windows hands out ephemeral ports in sequence, so holding the UDP ports after the
-    /// current one recreates it; elsewhere the test passes without reaching the retry.
+    /// current one recreates it; elsewhere the test passes without reaching the retry. (On an
+    /// address of its own: the held ports would refuse other tests' sessions on 127.0.0.1.)
     #[test]
     #[cfg(windows)]
     fn udp_picks_the_port_when_tcp_keeps_drawing_ports_taken_for_udp() {
         for _ in 0..5 {
-            let next = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+            let ip = "127.0.0.3";
+            let next = std::net::TcpListener::bind((ip, 0)).unwrap().local_addr().unwrap().port();
             let _held: Vec<_> = (next.saturating_add(1)..next.saturating_add(60))
-                .filter_map(|p| std::net::UdpSocket::bind(("127.0.0.1", p)).ok())
+                .filter_map(|p| std::net::UdpSocket::bind((ip, p)).ok())
                 .collect();
-            let s = start("127.0.0.1:0");
-            let h = s.handle();
-            // the TCP alert comes first
-            let tcp = wait(&h, 5, "the TCP listener", listening(Protocol::Tcp));
-            let udp = wait(&h, 5, "the UDP socket", |a| match a {
-                Alert::ListenSucceeded { address, protocol: Protocol::Udp } => Some(*address),
-                Alert::ListenFailed { protocol: Protocol::Udp, error, .. } => {
-                    panic!("no UDP socket: {error}")
-                }
-                _ => None,
-            });
-            assert_eq!(tcp.port(), udp.port());
-            PENDING.with_borrow_mut(|p| p.clear());
+            tcp_and_udp_on_one_port(&format!("{ip}:0"));
+        }
+    }
+
+    /// Starts a session on `listen`: TCP and UDP bind, on the same port.
+    #[cfg(windows)]
+    fn tcp_and_udp_on_one_port(listen: &str) {
+        let s = start(listen);
+        let h = s.handle();
+        // the TCP alert comes first
+        let tcp = wait(&h, 5, "the TCP listener", listening(Protocol::Tcp));
+        let udp = wait(&h, 5, "the UDP socket", |a| match a {
+            Alert::ListenSucceeded { address, protocol: Protocol::Udp } => Some(*address),
+            Alert::ListenFailed { protocol: Protocol::Udp, error, .. } => panic!("no UDP socket: {error}"),
+            _ => None,
+        });
+        assert_eq!(tcp.port(), udp.port());
+        PENDING.with_borrow_mut(|p| p.clear());
+    }
+
+    /// The CI runners' failure (runs 45064225290, 45576510819, 47622830038): "failed to listen
+    /// on 127.0.0.1:0 (Tcp)", os error 10013. The runners reserve blocks of ports for TCP and
+    /// for UDP: UDP refused the port TCP drew, then TCP refused every port UDP drew next, and
+    /// the session gave up. Holding the ports after both protocols' next draws recreates it;
+    /// random ports of the dynamic range get out of both blocks.
+    #[test]
+    #[cfg(windows)]
+    fn random_ports_when_both_protocols_keep_drawing_ports_the_other_refuses() {
+        for _ in 0..5 {
+            let ip = "127.0.0.4";
+            let tcp_next = std::net::TcpListener::bind((ip, 0)).unwrap().local_addr().unwrap().port();
+            let udp_next = std::net::UdpSocket::bind((ip, 0)).unwrap().local_addr().unwrap().port();
+            let _udp_held: Vec<_> = (tcp_next.saturating_add(1)..tcp_next.saturating_add(60))
+                .filter_map(|p| std::net::UdpSocket::bind((ip, p)).ok())
+                .collect();
+            let _tcp_held: Vec<_> = (udp_next.saturating_add(1)..udp_next.saturating_add(60))
+                .filter_map(|p| std::net::TcpListener::bind((ip, p)).ok())
+                .collect();
+            tcp_and_udp_on_one_port(&format!("{ip}:0"));
         }
     }
 

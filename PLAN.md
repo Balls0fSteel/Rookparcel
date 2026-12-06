@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Last updated: 2026-12-05_232113_1796509273
+Last updated: 2026-12-06_085025_1796543425
 
 Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D93](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
@@ -19,6 +19,9 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Current status
 
+- **1.2.147 (unreleased):** a session with no listen port draws random ports when Windows'
+  reserved blocks refuse both protocols' draws (a CI flake since November); the web seed
+  test's macOS race fixed.
 - **1.2.146 (2026-12-05): why a torrent was marked** (D93): Why Suspicious? lists the files, those the reasons name first with ⚠, and the Files tab marks them (tooltips with the reasons but on the Mac); a release review's fixes against names that fake lines or marks or hide their type.
 - **1.2.145 (2026-12-05; carries 1.2.142-1.2.144): the fake download check (D93)**: holds torrents with strong signs of a fake before they download, marks weak ones; credit to Sanjevi Rau (OrbTorrent). In Win32, GTK, the Mac, nox and both Web UIs, machine-translated. Open items in BACKLOG "Fake download check" (native review of the translations, remote marks, the Mac windows on a screen).
 - **1.2.141 (2026-12-05; carries 1.2.138-1.2.140):** issue #13, **Pre-allocate all files** on Linux and macOS, grey on Windows and FreeBSD (D92, DISKIO.md). Tested on Btrfs, XFS, NTFS, FAT, exFAT, SMB, a hard disk, GTK and the Mac VM. Review: three Lows fixed, the rest in BACKLOG "Release review 1.2.140". Open: answer issue #13.
