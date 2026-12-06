@@ -48,6 +48,15 @@
     <!-- Newest first. site/build.py makes news.atom and the home page's latest-news line from
          these articles: keep the id, data-date, news-title and news-lede (docs/WEBSITE.md). -->
 
+    <article class="news-entry" id="v1.2.147" data-date="2026-12-06" aria-labelledby="v1.2.147-h">
+      <h2 id="v1.2.147-h"><a href="#v1.2.147"><time datetime="2026-12-06">Sun 6 Dec 2026</time> — <span class="news-title">Rookparcel 1.2.147</span></a></h2>
+      <p class="news-lede">A small fix: with no listening port set, Rookparcel always finds one.</p>
+      <ul class="changes">
+        <li><span class="tag tag-fix">Fix</span><span class="vh">:</span> <span>With the port set to 0, Rookparcel could listen on nothing when Windows had set aside blocks of ports (Hyper-V, WSL, Docker); it now tries random ports.</span></li>
+      </ul>
+      <p class="news-links"><a href="https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.2.147">Download 1.2.147 on GitHub</a> · <a href="https://github.com/Balls0fSteel/Rookparcel/blob/main/docs/releases/1.2.147.md">Full release notes</a></p>
+    </article>
+
     <article class="news-entry" id="v1.2.146" data-date="2026-12-05" aria-labelledby="v1.2.146-h">
       <h2 id="v1.2.146-h"><a href="#v1.2.146"><time datetime="2026-12-05">Sat 5 Dec 2026</time> — <span class="news-title">Rookparcel 1.2.146</span></a></h2>
       <p class="news-lede">See for yourself why a torrent looks fake: Why Suspicious? lists its files, and the Files tab marks the ones its reasons name.</p>
