@@ -4,6 +4,11 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-06_103137_1796549497: 1.2.147, the release: a listen port with none set
+
+- **Release text:** docs/releases/1.2.147.md, the Flatpak metainfo, the version lines of the
+  README and the wiki; docs/SECURITY-REVIEW.md "Release 1.2.147".
+
 ## 2026-12-06_085025_1796543425: 1.2.147: a session with no listen port no longer gives up when both protocols' draws are refused
 
 - **Problem:** CI's Windows test job failed on c20e44cf (5 listen tests) and before on 25 Nov

@@ -95,6 +95,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.2.147" date="2026-12-06" type="stable">
+      <description>
+        <p>With no listening port set, Rookparcel always finds one, even when the system has set aside blocks of ports.</p>
+      </description>
+    </release>
     <release version="1.2.146" date="2026-12-05" type="stable">
       <description>
         <p>Why Suspicious? lists the torrent's files, those its reasons name first, and the Files tab marks them; file names can no longer hide what a file is.</p>
