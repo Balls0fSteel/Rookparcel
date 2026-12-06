@@ -452,12 +452,25 @@ fn a_web_seed_download_with_ut_names() {
     let saw_ut = Arc::new(AtomicBool::new(false));
     let (b2, root2, saw2) = (base.clone(), root.clone(), saw_ut.clone());
     let srv = server(Mode::Plain, move |r| {
-        // what the leech has written so far, at each request
-        if ["alpha.bin", "sub/beta file.bin", "sub/gamma.txt"]
-            .iter()
-            .any(|n| root2.join(format!("{n}.!ut")).exists())
-        {
-            saw2.store(true, Ordering::SeqCst);
+        // what the leech has written so far, at each request. The requests are pipelined, so
+        // one can arrive before the leech has written the reply before it: from the second
+        // request on, until a `.!ut` file has been seen, give the leech a moment to write it
+        // (every file shares a piece with the next one, so none can finish and lose its `.!ut`
+        // while a later request is still unanswered).
+        let wait = if r.seq > 0 && !saw2.load(Ordering::SeqCst) { 1000 } else { 0 };
+        let until = Instant::now() + Duration::from_millis(wait);
+        loop {
+            if ["alpha.bin", "sub/beta file.bin", "sub/gamma.txt"]
+                .iter()
+                .any(|n| root2.join(format!("{n}.!ut")).exists())
+            {
+                saw2.store(true, Ordering::SeqCst);
+                break;
+            }
+            if Instant::now() >= until {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
         }
         match b2.lock().unwrap().get(&r.path) {
             Some(d) => Reply::File(Vec::clone(d)),
