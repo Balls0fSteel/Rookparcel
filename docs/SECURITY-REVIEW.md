@@ -711,6 +711,18 @@ and v1.2.46 have no section here (the 2026-11-05 bug hunt and the 1.2.44 bug rev
 - **The search helper's surrogates:** a high surrogate followed by an escape that is not a low
   one drops the second escape (older than v1.2.46; one character lost).
 
+## Release 1.2.147 (since v1.2.146)
+
+Date: 2026-12-06_103137_1796549497. Scope: `git diff v1.2.146..HEAD -- crates`: `open_listen_socket`'s tries when no
+port is configured, the failure alert's address, and tests. Read here line by line.
+
+- **Judged fine:** the random ports come from the dynamic range (49152-65535) and only when no
+  port is configured and TCP refused one; a configured port is tried as before. The tries are
+  capped (`max_retry_port_bind`, at most 3, doubled plus one: 7) and each is one bind of each
+  protocol, so a refusing system costs at most 14 binds per endpoint. Nothing from outside
+  picks the port. The failure alert names the port refused last for an unconfigured port; a
+  configured one is named as before, which the status bar's "port in use" text reads.
+
 ## Release 1.2.146 (since v1.2.145)
 
 Date: 2026-12-05_232113_1796509273. Scope: `git diff v1.2.145..HEAD -- crates`: Why Suspicious?'s file list and the
