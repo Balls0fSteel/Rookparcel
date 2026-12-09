@@ -484,6 +484,7 @@ wire_struct!(PeerInfo {
     progress_ppm,
     down_speed,
     up_speed,
+    remote_dl_rate,
     total_download,
     total_upload,
     download_queue_length,

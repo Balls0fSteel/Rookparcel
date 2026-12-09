@@ -637,8 +637,8 @@ pub fn run(cmd: Command) {
         // D76: the sidebar's Tags rows' context menu
         SidebarNewTag | DeleteTag => crate::sidebar::run(cmd),
         // D82: the Peers tab's menu and attribution link
-        // issue #18: the Peers tab's Port column
-        ResolveCountries | GeoipLink | PeersPortColumn => crate::detail::run_peers(cmd),
+        // issue #18: the Peers tab's Port column; issue #17: its Peer dl. column
+        ResolveCountries | GeoipLink | PeersPortColumn | PeersDlColumn => crate::detail::run_peers(cmd),
         FileFilter | FileOpen | FileOpenFolder | FileByOrder | FilePriority(_) | FileRelocate | FilesTree
         | FilesPieceBars => crate::detail::run(cmd),
         Dialog(v) => crate::dialogs::run(v),
@@ -697,6 +697,8 @@ pub fn state(cmd: Command) -> (bool, Option<bool>) {
         Command::ResolveCountries => Some(peek(|c| c.resolve_countries()).unwrap_or(false)),
         // issue #18: checked while the Peers tab shows its Port column
         Command::PeersPortColumn => Some(peek(|c| c.detail().peer_port_column()).unwrap_or(true)),
+        // issue #17: checked while the Peers tab shows its Peer dl. column
+        Command::PeersDlColumn => Some(peek(|c| c.detail().peer_dl_column()).unwrap_or(true)),
         _ => None,
     };
     let enabled = match cmd {

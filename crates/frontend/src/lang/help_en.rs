@@ -754,6 +754,8 @@ helps! {
     PeersResolveCountries = "Shows each peer's country as a flag before its address. While this is on, a free country database (about 5 MB) is downloaded, and again once a month; addresses are looked up on this computer.";
     /// win32 app.rs cmd::PEERS_PORT_COLUMN -> pref ui.peers_port (issue #18); also View ▾ over the tab
     PeersPortColumn = "Shows each peer's port in a column of its own. Off, the port follows the address in the IP column.";
+    /// win32 app.rs cmd::PEERS_DL_COLUMN -> pref ui.peers_dl (issue #17, D96); also View ▾ over the tab
+    PeersDlColumn = "Shows how fast each peer is downloading, from anyone, estimated from the pieces it tells us it got over the last minute. Empty for seeds and while there is too little to go on.";
 
     // ---- Menu: tray
     /// win32 app.rs cmd::TRAY_TOGGLE -> toggle_window (SW_HIDE)

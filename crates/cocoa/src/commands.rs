@@ -174,6 +174,9 @@ pub enum Command {
     /// The Peers tab's context menu and View pull-down: Show Port Column (issue #18; a check
     /// mark), each peer's port in a column of its own or after its address.
     PeersPortColumn,
+    /// The Peers tab's context menu and View pull-down: Show Peer Download Speed (issue #17; a
+    /// check mark), each peer's own download rate in a column of its own.
+    PeersDlColumn,
 }
 
 /// The Files tab's commands (slice D), apart from [`ALL`], whose menus they are not in.
@@ -189,7 +192,7 @@ pub const FILES: [Command; 8] = [
 ];
 
 /// Every command: those without a value, then those with one (at index 0).
-pub const ALL: [Command; 80] = [
+pub const ALL: [Command; 81] = [
     Command::About,
     Command::CheckUpdates,
     Command::Preferences,
@@ -260,6 +263,7 @@ pub const ALL: [Command; 80] = [
     Command::ResolveCountries,
     Command::GeoipLink,
     Command::PeersPortColumn,
+    Command::PeersDlColumn,
     Command::WhySuspicious,
     Command::Profile(0),
     Command::DownLimit(0),
@@ -387,6 +391,8 @@ impl Command {
             WhySuspicious => (96, 0),
             // the Peers tab's Port column (issue #18: kind 97, after the fake download check's)
             PeersPortColumn => (97, 0),
+            // its Peer dl. column (issue #17: kind 98, after the Port column's)
+            PeersDlColumn => (98, 0),
         }
     }
 
@@ -496,6 +502,8 @@ impl Command {
             96 => plain(WhySuspicious),
             // the Peers tab's Port column
             97 => plain(PeersPortColumn),
+            // the Peers tab's Peer dl. column
+            98 => plain(PeersDlColumn),
             _ => None,
         }
     }
@@ -636,8 +644,9 @@ mod tests {
             assert!(!c.works_locked(), "{c:?}");
         }
         // the rest of the free range stays unknown (88-92 are wave 3's, 93-94 peer countries',
-        // 95 the Files tab's piece bars, 96 Why Suspicious?, 97 the Peers tab's Port column)
-        for kind in 98..=99 {
+        // 95 the Files tab's piece bars, 96 Why Suspicious?, 97-98 the Peers tab's Port and
+        // Peer dl. columns)
+        for kind in 99..=99 {
             assert_eq!(Command::from_tag(kind << SHIFT), None, "{kind}");
         }
     }
@@ -668,7 +677,8 @@ mod tests {
     #[test]
     fn the_peer_countries_kinds_are_their_own() {
         use Command::*;
-        for (c, kind) in [(ResolveCountries, 93), (GeoipLink, 94), (PeersPortColumn, 97)] {
+        for (c, kind) in [(ResolveCountries, 93), (GeoipLink, 94), (PeersPortColumn, 97), (PeersDlColumn, 98)]
+        {
             assert_eq!(c.tag() >> SHIFT, kind, "{c:?}");
             assert_eq!(Command::from_tag(c.tag()), Some(c));
             assert_eq!(Command::from_tag(c.tag() + 1), None, "a plain command takes no value");

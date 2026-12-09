@@ -24,7 +24,7 @@ use crate::proto::ut_pex::PeerPex;
 use crate::status::PeerSource;
 use crate::types::{Sha1Hash, TorrentId};
 use crate::util::bitfield::Bitfield;
-use crate::util::stat::Stat;
+use crate::util::stat::{HaveRate, Stat};
 use crate::utp::{self, SockId, UtpIo, UtpManager};
 
 /// What carries the connection (libtorrent `socket_type`: `tcp::socket` or `utp_stream`).
@@ -141,6 +141,8 @@ pub(crate) struct PeerConn {
     pub became_uninterested: Instant,
 
     pub stat: Stat,
+    /// The pieces the peer announced with HAVE, for its own download rate (issue #17, D96).
+    pub have_rate: HaveRate,
     pub connected_at: Instant,
     pub last_receive: Instant,
     pub last_sent: Instant,
@@ -232,6 +234,7 @@ impl PeerConn {
             superseed: None,
             became_uninterested: now,
             stat: Stat::default(),
+            have_rate: HaveRate::default(),
             connected_at: now,
             last_receive: now,
             last_sent: now,

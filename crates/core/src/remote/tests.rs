@@ -209,6 +209,7 @@ fn every_alert() -> Vec<Alert> {
                 progress_ppm: 500_000,
                 down_speed: 1,
                 up_speed: 2,
+                remote_dl_rate: 13,
                 total_download: 3,
                 total_upload: 4,
                 download_queue_length: 5,

@@ -4780,6 +4780,7 @@ impl Engine {
         let Some(t) = self.torrent_ref(id) else { return };
         let num_pieces = t.num_pieces.max(1);
         let endgame = t.picker.as_ref().is_some_and(|p| p.in_endgame());
+        let now = Instant::now();
         let mut peers = Vec::new();
         for &slot in &t.peers {
             let Some(p) = self.peers.get(slot) else { continue };
@@ -4810,6 +4811,7 @@ impl Engine {
                 progress_ppm: (have as u64 * 1_000_000 / num_pieces as u64) as u32,
                 down_speed: p.stat.download_payload.rate(),
                 up_speed: p.stat.upload_payload.rate(),
+                remote_dl_rate: if p.is_seed() { 0 } else { p.have_rate.rate(now) },
                 total_download: p.stat.download_payload.total,
                 total_upload: p.stat.upload_payload.total,
                 download_queue_length: p.requests.len() as u32,

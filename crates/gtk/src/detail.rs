@@ -18,8 +18,9 @@ use gtk::prelude::*;
 use gtk::{gio, glib};
 use rookparcel_core::TorrentStatus;
 use rookparcel_frontend::detail::{
-    self, BlockKind, Detail, FILE_COLUMNS_WITH_BARS, FILE_PIECE_BAR_COLUMN, FileSort, PEER_PORT_COLUMN,
-    PIECE_BLOCKS_COLUMN, PIECE_COLUMNS, PRIORITIES, PieceShade, SPEED_SAMPLES, Tab, peer_columns_shown,
+    self, BlockKind, Detail, FILE_COLUMNS_WITH_BARS, FILE_PIECE_BAR_COLUMN, FileSort, PEER_DL_COLUMN,
+    PEER_PORT_COLUMN, PIECE_BLOCKS_COLUMN, PIECE_COLUMNS, PRIORITIES, PieceShade, SPEED_SAMPLES, Tab,
+    peer_columns_shown,
 };
 use rookparcel_frontend::fmt;
 use rookparcel_frontend::geoip::{self, Country};
@@ -154,9 +155,10 @@ impl Details {
         });
         let peers =
             Table::with_icon(Tab::Peers.columns(), text(Tab::Peers), None, Some(peers_menu), Some((0, flag)));
-        // the Port column (issue #18), the last by index, after the IP column; shown or hidden
-        // by Show Port Column ([`Details::peers_port_changed`])
-        peers.set_column_order(peer_columns_shown(true));
+        // the Port column (issue #18) and Peer dl. (issue #17), the last by index, the one
+        // after the IP column, the other last; shown or hidden by their check items
+        // ([`Details::peers_port_changed`], [`Details::peers_dl_changed`])
+        peers.set_column_order(&peer_columns_shown(true, true));
         let peers_credit = gtk::LinkButton::with_label(DBIP_URL, tr!(GeoipAttribution));
         peers_credit.set_halign(gtk::Align::End);
         peers_credit.set_margin_end(4);
@@ -403,6 +405,11 @@ impl Details {
     pub fn peers_port_changed(&self, on: bool) {
         self.peers.set_column_visible(PEER_PORT_COLUMN, on);
         self.peers.redraw();
+    }
+
+    /// The Peers tab's Peer dl. column (issue #17) turned on or off: it shows or hides.
+    pub fn peers_dl_changed(&self, on: bool) {
+        self.peers.set_column_visible(PEER_DL_COLUMN, on);
     }
 
     /// The Files tab's piece bars (D84) turned on or off: their column shows or hides.
@@ -1039,14 +1046,15 @@ pub fn files_view_menu() -> gio::Menu {
 }
 
 /// The Peers tab's menu: Resolve Countries (`win.resolve-countries`, a check item; D82), in
-/// µTorrent's Resolve IPs spot, and Show Port Column (`win.peers-port`, a check item; issue
-/// #18). Check items: the actions' states are the options. Also the menu under the tab's
-/// View ▾.
+/// µTorrent's Resolve IPs spot, Show Port Column (`win.peers-port`, a check item; issue #18)
+/// and Show Peer Download Speed (`win.peers-dl`; issue #17). Check items: the actions' states
+/// are the options. Also the menu under the tab's View ▾.
 pub fn peers_menu() -> gio::Menu {
     let menu = gio::Menu::new();
     let countries = gio::Menu::new();
     countries.append(Some(&gtk_mnemonic(tr!(PeersResolveCountries))), Some("win.resolve-countries"));
     countries.append(Some(&gtk_mnemonic(tr!(PeersPortColumn))), Some("win.peers-port"));
+    countries.append(Some(&gtk_mnemonic(tr!(PeersDlColumn))), Some("win.peers-dl"));
     menu.append_section(None, &countries);
     menu
 }
@@ -1182,7 +1190,7 @@ mod tests {
             assert_eq!(click_on(&mut d, Tab::Peers, &mut hp, col), Some((col, true)));
             assert_eq!(click_on(&mut d, Tab::Peers, &mut hp, col), None);
         }
-        for col in 3..9 {
+        for col in (3..9).chain([PEER_DL_COLUMN]) {
             assert_eq!(click_on(&mut d, Tab::Peers, &mut hp, col), Some((col, true)));
             assert_eq!(click_on(&mut d, Tab::Peers, &mut hp, col), Some((col, false)));
             assert_eq!(click_on(&mut d, Tab::Peers, &mut hp, col), None);
@@ -1256,12 +1264,13 @@ mod tests {
     fn the_peers_menu_toggles_resolve_countries() {
         let menu = peers_menu();
         let section = menu.item_link(0, gio::MENU_LINK_SECTION).and_downcast::<gio::MenuModel>().unwrap();
-        assert_eq!(section.n_items(), 2);
+        assert_eq!(section.n_items(), 3);
         let action = |i| {
             section.item_attribute_value(i, gio::MENU_ATTRIBUTE_ACTION, None).and_then(|v| v.get::<String>())
         };
         assert_eq!(action(0).as_deref(), Some("win.resolve-countries"));
         assert_eq!(action(1).as_deref(), Some("win.peers-port"));
+        assert_eq!(action(2).as_deref(), Some("win.peers-dl"));
     }
 
     /// The actions of a menu's items, in order.

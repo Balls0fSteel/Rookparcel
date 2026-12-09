@@ -518,6 +518,25 @@ impl Core {
         changed
     }
 
+    /// The Peers tab's Show Peer Download Speed (issue #17, D96), kept in
+    /// [`crate::detail::PEERS_DL_KEY`]; true when it changed (the view shows or hides the
+    /// column). Turned off while the tab was sorted by it, the engine's order comes back and the
+    /// kept sort goes too.
+    pub fn set_peer_dl_column(&mut self, on: bool) -> bool {
+        use crate::detail::{PEERS_DL_KEY, PEERS_SORT_KEY, Tab, file_sort_pref};
+        let changed = self.detail.set_peer_dl_column(on);
+        if changed {
+            self.prefs.set_bool(PEERS_DL_KEY, on);
+            match file_sort_pref(self.detail.sort_of(Tab::Peers)) {
+                Some(v) => self.prefs.set(PEERS_SORT_KEY, v),
+                None => self.prefs.remove(PEERS_SORT_KEY),
+            }
+            self.save_prefs();
+            self.ev.detail = true;
+        }
+        changed
+    }
+
     /// The Files tab's sort (D78; `None`: the torrent's order); true when it changed (the rows
     /// moved). The GUI keeps it as [`crate::detail::FILES_SORT_KEY`].
     pub fn set_file_sort(&mut self, sort: Option<crate::detail::FileSort>) -> bool {

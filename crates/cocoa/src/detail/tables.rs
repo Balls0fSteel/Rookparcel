@@ -23,7 +23,7 @@ use objc2_app_kit::{
 };
 use rookparcel_core::TorrentId;
 use rookparcel_frontend::detail::{
-    ColumnDef, FileSort, PEER_PORT_COLUMN, Tab, file_sort_pref, peer_columns_shown, sort_key,
+    ColumnDef, FileSort, PEER_DL_COLUMN, PEER_PORT_COLUMN, Tab, file_sort_pref, peer_columns_shown, sort_key,
 };
 use rookparcel_frontend::icons::tracker_icon;
 use rookparcel_frontend::{lang, tr};
@@ -125,14 +125,17 @@ impl Table {
     /// The Peers tab: while peer countries are on (D82), each address has its country's flag
     /// before it (room left empty for an address of no country, or until the list is there);
     /// off, the addresses start at the edge as before. Its context menu has Resolve Countries
-    /// and Show Port Column. The Port column (issue #18) is the last spec, shown after the IP
-    /// column while it is on, hidden while it is off ([`Table::show_port_column`]).
+    /// and Show Port Column. The Port column (issue #18) and Peer dl. (issue #17) are the last
+    /// specs, the one shown after the IP column, the other last, while they are on, hidden while
+    /// they are off ([`Table::show_port_column`], [`Table::show_dl_column`]).
     pub fn peers(mtm: MainThreadMarker) -> Table {
         let mut specs = specs(Tab::Peers.columns());
         specs[0].kind = CellKind::OptionalIcon;
         // Show Port Column turns it on and off, not the header's menu: off, the IP column
         // shows the ports
         specs[PEER_PORT_COLUMN].hideable = false;
+        // and Show Peer Download Speed this one, so the menus and the column agree
+        specs[PEER_DL_COLUMN].hideable = false;
         let mut hooks = hooks(Tab::Peers);
         hooks.cell = Box::new(|row, col, _dark| {
             peek(|c| {
@@ -149,9 +152,17 @@ impl Table {
         hooks.menu =
             Some(Box::new(|_rows| Some(menu::build("", &menu::peer_items(), MainThreadMarker::new()?))));
         let t = Table::sortable(Tab::Peers, specs, hooks, mtm);
-        t.source.set_column_order(peer_columns_shown(true));
+        t.source.set_column_order(&peer_columns_shown(true, true));
         t.show_port_column(peek(|c| c.detail().peer_port_column()).unwrap_or(true));
+        t.show_dl_column(peek(|c| c.detail().peer_dl_column()).unwrap_or(true));
         t
+    }
+
+    /// Shows or hides the Peers tab's Peer dl. column (issue #17); the header's indicator shows
+    /// the sort that is left.
+    pub fn show_dl_column(&self, on: bool) {
+        self.source.set_column_visible(PEER_DL_COLUMN, on);
+        self.show_sort(peek(|c| c.detail().sort_of(self.tab)).flatten());
     }
 
     /// Shows or hides the Peers tab's Port column (issue #18) and redraws the IP column, which
@@ -359,6 +370,17 @@ pub fn run_peers(cmd: Command) {
             }
             if let Some(t) = super::tabs() {
                 t.peers.show_port_column(on);
+            }
+            apply(with_core(|c| c.events()));
+        }
+        // issue #17: the same for the Peer dl. column
+        Command::PeersDlColumn => {
+            let on = !peek(|c| c.detail().peer_dl_column()).unwrap_or(true);
+            if with_core(|c| c.set_peer_dl_column(on)) != Some(true) {
+                return;
+            }
+            if let Some(t) = super::tabs() {
+                t.peers.show_dl_column(on);
             }
             apply(with_core(|c| c.events()));
         }

@@ -36,6 +36,10 @@ const ALLOWED_FAST_SET_SIZE: usize = 5;
 /// libtorrent `max_piece_count` default: `have` messages beyond this are ignored while the
 /// piece count is unknown.
 const MAX_PIECE_COUNT: u32 = 0x20_0000;
+/// HAVEs in a connection's first seconds are not counted toward the peer's download rate (D96): a
+/// lazy bitfield (old Azureus and µTorrent, against ISPs that watch bitfields) leaves pieces out
+/// and sends them as HAVEs at once.
+const HAVE_RATE_GRACE: std::time::Duration = std::time::Duration::from_secs(5);
 
 enum Owned {
     KeepAlive,
@@ -369,6 +373,12 @@ impl Engine {
                 if !p.peer_seed && !p.peer_has.get(i as usize) {
                     p.peer_has.set(i as usize, true);
                     p.got_bitfield = true;
+                    // the peer's own download rate (D96); not the HAVEs a lazy bitfield sends
+                    // for the pieces it left out, right after the connection is made
+                    let now = Instant::now();
+                    if now.saturating_duration_since(p.connected_at) >= HAVE_RATE_GRACE {
+                        p.have_rate.add(now, t.piece_size(i).min(u32::MAX as u64) as u32);
+                    }
                     let mut interesting = false;
                     if let Some(pk) = t.picker.as_mut() {
                         pk.inc_refcount(i);

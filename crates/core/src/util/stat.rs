@@ -6,7 +6,8 @@
 
 //! Transfer counters and rate averages.
 
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::collections::VecDeque;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// libtorrent `sliding_average<int, N>`: an exponential moving average that warms up over its
 /// first `inverted_gain` samples, so early values are not dragged toward zero.
@@ -150,6 +151,54 @@ impl Stat {
     }
 }
 
+/// A peer's own download rate, estimated from the pieces it announces with HAVE (issue #17,
+/// D96; µTorrent's "Peer dl."). libtorrent 1.x kept a `remote_dl_rate` from the same messages;
+/// 2.0 reports 0, so this is our own: the newest [`HaveRate::MAX`] announcements of the last
+/// [`HaveRate::WINDOW`], and the bytes of all but the first of them over the time from the
+/// first to now. Pieces arrive whole, so a rate over one second would jump between 0 and a
+/// piece per second; over the window it settles, and it falls off once the HAVEs stop.
+#[derive(Clone, Debug, Default)]
+pub struct HaveRate {
+    /// When each counted piece was announced and its size, oldest first.
+    haves: VecDeque<(Instant, u32)>,
+}
+
+impl HaveRate {
+    /// The time the estimate looks back over.
+    pub const WINDOW: Duration = Duration::from_secs(60);
+    /// The most announcements kept: a fast peer of small pieces fills them in well under the
+    /// window, and the estimate is then over those.
+    pub const MAX: usize = 32;
+    /// The shortest time the bytes are divided by, so a batch of HAVEs sent at once does not
+    /// read as a burst of speed.
+    pub const MIN_SPAN: Duration = Duration::from_secs(5);
+
+    /// A piece of `size` bytes the peer announced at `now`.
+    pub fn add(&mut self, now: Instant, size: u32) {
+        self.forget_before(now);
+        if self.haves.len() == Self::MAX {
+            self.haves.pop_front();
+        }
+        self.haves.push_back((now, size));
+    }
+
+    fn forget_before(&mut self, now: Instant) {
+        while self.haves.front().is_some_and(|&(t, _)| now.saturating_duration_since(t) > Self::WINDOW) {
+            self.haves.pop_front();
+        }
+    }
+
+    /// Bytes per second at `now`; 0 with fewer than two announcements in the window.
+    pub fn rate(&self, now: Instant) -> u32 {
+        let mut recent =
+            self.haves.iter().filter(|&&(t, _)| now.saturating_duration_since(t) <= Self::WINDOW);
+        let Some(&(first, _)) = recent.next() else { return 0 };
+        let bytes: u64 = recent.map(|&(_, s)| s as u64).sum();
+        let span = now.saturating_duration_since(first).max(Self::MIN_SPAN);
+        (bytes as f64 / span.as_secs_f64()).min(u32::MAX as f64) as u32
+    }
+}
+
 /// Seconds since the Unix epoch.
 pub fn now_unix() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
@@ -168,6 +217,41 @@ mod tests {
         48, 57, 30, 51, 72, 65, 78, 56, 74, 68, 49, 66, 63, 57, 61, 62, 64, 62, 61, 52, 67, 64, 59, 61, 69,
         60, 54, 69,
     ];
+
+    #[test]
+    fn a_peers_rate_comes_from_its_haves() {
+        const PIECE: u32 = 1 << 20;
+        let t0 = Instant::now();
+        let at = |s: u64| t0 + Duration::from_secs(s);
+        let mut r = HaveRate::default();
+        assert_eq!(r.rate(t0), 0, "nothing announced");
+        r.add(at(0), PIECE);
+        assert_eq!(r.rate(at(1)), 0, "one piece says nothing of a rate");
+        // a piece every 4 s: 256 KiB/s
+        for i in 1..=10 {
+            r.add(at(4 * i), PIECE);
+        }
+        assert_eq!(r.rate(at(40)), 10 * PIECE / 40);
+        // once the announcements stop the estimate falls off, and goes after the window
+        assert!(r.rate(at(80)) < r.rate(at(40)));
+        assert_eq!(r.rate(at(40) + HaveRate::WINDOW + Duration::from_secs(1)), 0);
+
+        // a batch of HAVEs sent at once is not a burst of speed
+        let mut b = HaveRate::default();
+        for _ in 0..10 {
+            b.add(at(0), PIECE);
+        }
+        assert_eq!(b.rate(at(0)), 9 * PIECE / 5);
+
+        // only the newest MAX are kept, and the old ones go as new ones come
+        let mut m = HaveRate::default();
+        for i in 0..100 {
+            m.add(at(i), PIECE);
+        }
+        assert_eq!(m.haves.len(), HaveRate::MAX);
+        m.add(at(500), PIECE);
+        assert_eq!(m.haves.len(), 1);
+    }
 
     #[test]
     fn sliding_average_reaction_and_convergence() {

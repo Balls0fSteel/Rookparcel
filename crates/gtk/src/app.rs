@@ -24,8 +24,9 @@ use rookparcel_core::{
 use rookparcel_frontend::auto_shutdown::{self, AutoShutdown, Mode as AutoMode, Step};
 use rookparcel_frontend::columns::Column;
 use rookparcel_frontend::detail::{
-    Detail, FILES_PIECE_BARS_KEY, FILES_SORT_KEY, FILES_TREE_KEY, FileMarks, FileSort, PEERS_PORT_KEY,
-    PRIORITIES, Tab, file_sort_from_pref, file_sort_pref, on_disk_path, sort_from_pref_of, sort_key,
+    Detail, FILES_PIECE_BARS_KEY, FILES_SORT_KEY, FILES_TREE_KEY, FileMarks, FileSort, PEERS_DL_KEY,
+    PEERS_PORT_KEY, PRIORITIES, Tab, file_sort_from_pref, file_sort_pref, on_disk_path, sort_from_pref_of,
+    sort_key,
 };
 use rookparcel_frontend::exclude::Pending;
 use rookparcel_frontend::export::{self, ExportTarget, Exports};
@@ -805,19 +806,20 @@ fn set_files_piece_bars(on: bool) {
     }
 }
 
-/// Shows or hides the Peers tab's Port column (issue #18, `win.peers-port`); the choice is kept
-/// as [`PEERS_PORT_KEY`]. Turned off while the tab was sorted by port, the engine's order comes
-/// back and the kept sort goes.
-fn set_peers_port(on: bool) {
+/// Shows or hides the Peers tab's Port column (issue #18, `win.peers-port`, kept as
+/// [`PEERS_PORT_KEY`]) or Peer dl. column (issue #17, `win.peers-dl`, [`PEERS_DL_KEY`]). Turned
+/// off while the tab was sorted by it, the engine's order comes back and the kept sort goes.
+fn set_peers_column(dl: bool, on: bool) {
     let Some(ui) = ui() else { return };
     let selected = ui.details.selected_list_rows(Tab::Peers);
     let changed = with_app(|a| {
         let keys = a.detail.row_keys(Tab::Peers, &selected);
         let before = a.detail.sort_of(Tab::Peers);
-        if !a.detail.set_peer_port_column(on) {
+        let changed = if dl { a.detail.set_peer_dl_column(on) } else { a.detail.set_peer_port_column(on) };
+        if !changed {
             return None;
         }
-        a.prefs.set_bool(PEERS_PORT_KEY, on);
+        a.prefs.set_bool(if dl { PEERS_DL_KEY } else { PEERS_PORT_KEY }, on);
         let sort = a.detail.sort_of(Tab::Peers);
         if sort == before {
             return Some(None);
@@ -833,7 +835,11 @@ fn set_peers_port(on: bool) {
     })
     .flatten();
     let Some(moved) = changed else { return };
-    show_peers_port(on);
+    if dl {
+        show_peers_dl(on);
+    } else {
+        show_peers_port(on);
+    }
     if let Some((sort, rows)) = moved {
         // outside `with_app`: the headers signal their sort again (and change nothing)
         ui.details.show_list_sort(Tab::Peers, sort);
@@ -848,6 +854,16 @@ fn show_peers_port(on: bool) {
     }
     if let Some(ui) = ui() {
         ui.details.peers_port_changed(on);
+    }
+}
+
+/// The Peers menu's Show Peer Download Speed check mark and the column follow the option.
+fn show_peers_dl(on: bool) {
+    if let Some(a) = with_app(|a| a.window.lookup_action("peers-dl")).flatten() {
+        a.change_state(&on.to_variant());
+    }
+    if let Some(ui) = ui() {
+        ui.details.peers_dl_changed(on);
     }
 }
 
@@ -1762,6 +1778,9 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
     // as a sort by port is none while it is off
     let peers_port = prefs.get_bool(PEERS_PORT_KEY, true);
     detail.set_peer_port_column(peers_port);
+    // and its Peer dl. column (issue #17)
+    let peers_dl = prefs.get_bool(PEERS_DL_KEY, true);
+    detail.set_peer_dl_column(peers_dl);
     // the Files tab's sort as last left (D78); its headers show it once the state is there
     detail.set_file_sort(prefs.get(FILES_SORT_KEY).and_then(file_sort_from_pref));
     let files_sort = detail.file_sort();
@@ -1874,6 +1893,8 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
     show_resolve_countries(opts.gui.resolve_country);
     // the Peers menu's Show Port Column check mark and the column (issue #18)
     show_peers_port(peers_port);
+    // and Show Peer Download Speed (issue #17)
+    show_peers_dl(peers_dl);
     // the Files tab's sort (D78): the headers show the stored one (the model has it, so the
     // signal this gives is no click)
     if let Some(ui) = self::ui() {
@@ -3369,9 +3390,16 @@ fn add_actions(window: &gtk::ApplicationWindow, list: &List) {
     let peers_port = stateful_action("peers-port", None, &true.to_variant());
     peers_port.connect_activate(|a, _| {
         let on = a.state().and_then(|s| s.get::<bool>()).unwrap_or(true);
-        set_peers_port(!on);
+        set_peers_column(false, !on);
     });
     window.add_action(&peers_port);
+    // and Show Peer Download Speed (issue #17); its state follows `show_peers_dl`
+    let peers_dl = stateful_action("peers-dl", None, &true.to_variant());
+    peers_dl.connect_activate(|a, _| {
+        let on = a.state().and_then(|s| s.get::<bool>()).unwrap_or(true);
+        set_peers_column(true, !on);
+    });
+    window.add_action(&peers_dl);
     let relocate = action("file-relocate", None);
     relocate.connect_activate(|_, _| {
         if let Some(row) = ui().and_then(|ui| ui.details.selected_files().first().copied()) {

@@ -101,6 +101,10 @@ pub const FILES_PIECE_BARS_KEY: &str = "ui.files_piece_bars";
 /// the IP column, as before). Read with `Prefs::get_bool(PEERS_PORT_KEY, true)`.
 pub const PEERS_PORT_KEY: &str = "ui.peers_port";
 
+/// The preference that keeps the Peers tab's Peer dl. column on (issue #17, D96; `1`, the
+/// default; `0`: not there). Read with `Prefs::get_bool(PEERS_DL_KEY, true)`.
+pub const PEERS_DL_KEY: &str = "ui.peers_dl";
+
 /// The preference that keeps the order the Files tab's columns were dragged into: their indexes
 /// in [`FILE_COLUMNS_WITH_BARS`], left to right ("0,6,1,2"; [`column_order_pref`]). None is
 /// that table's order. The sort and the piece bars name columns by index, not by place.
@@ -199,7 +203,7 @@ fn sort_from_pref(value: &str, columns: usize) -> Option<FileSort> {
 fn list_sort_starts_descending(tab: Tab, col: usize) -> bool {
     match tab {
         Tab::Trackers => matches!(col, 3..=5),
-        Tab::Peers => matches!(col, 3..=8),
+        Tab::Peers => matches!(col, 3..=8 | PEER_DL_COLUMN),
         _ => false,
     }
 }
@@ -273,6 +277,8 @@ pub struct Detail {
     /// The Peers tab's Port column is off: each peer's port follows its address in the IP
     /// column instead ([`PEERS_PORT_KEY`]; issue #18).
     port_joined: bool,
+    /// The Peers tab's Peer dl. column is off ([`PEERS_DL_KEY`]; issue #17).
+    dl_hidden: bool,
     /// Ticks since the piece bars last asked for the pieces ([`Detail::piece_have_due`]).
     have_ticks: u64,
     /// The Files tab's sort; `None` is the torrent's order.
@@ -411,9 +417,12 @@ impl Detail {
     /// changed, so the rows moved. A column the tab does not have is no sort.
     pub fn set_sort_of(&mut self, tab: Tab, sort: Option<FileSort>) -> bool {
         let sort = sort.filter(|&(col, _)| col < tab.columns().len());
-        // the Port column sorts only while it is shown
-        let sort =
-            sort.filter(|&(col, _)| !(tab == Tab::Peers && col == PEER_PORT_COLUMN && self.port_joined));
+        // the Port and Peer dl. columns sort only while they are shown
+        let sort = sort.filter(|&(col, _)| {
+            !(tab == Tab::Peers
+                && ((col == PEER_PORT_COLUMN && self.port_joined)
+                    || (col == PEER_DL_COLUMN && self.dl_hidden)))
+        });
         match tab {
             Tab::Files => self.set_file_sort(sort),
             Tab::Trackers if self.tracker_sort != sort => {
@@ -654,6 +663,26 @@ impl Detail {
         }
         self.port_joined = !on;
         if !on && self.peer_sort.is_some_and(|(c, _)| c == PEER_PORT_COLUMN) {
+            self.peer_sort = None;
+            self.sort_peers();
+        }
+        true
+    }
+
+    /// Whether the Peers tab shows its Peer dl. column ([`PEERS_DL_KEY`]; issue #17).
+    pub fn peer_dl_column(&self) -> bool {
+        !self.dl_hidden
+    }
+
+    /// Shows or hides the Peers tab's Peer dl. column; true when it changed (the view adds or
+    /// removes the column). A sort by it goes back to the engine's order when it goes (the
+    /// caller keeps [`Detail::sort_of`] under [`PEERS_SORT_KEY`] again).
+    pub fn set_peer_dl_column(&mut self, on: bool) -> bool {
+        if self.dl_hidden != on {
+            return false;
+        }
+        self.dl_hidden = !on;
+        if !on && self.peer_sort.is_some_and(|(c, _)| c == PEER_DL_COLUMN) {
             self.peer_sort = None;
             self.sort_peers();
         }
@@ -1189,12 +1218,13 @@ pub fn tracker_status(t: &AnnounceEntry) -> String {
 }
 
 /// The Peers tab's columns by index, the index the sort and `Detail::cell` use. The Port column
-/// (issue #18, [`PEER_PORT_COLUMN`]) is the last by index, so the sorts kept before it came
-/// (`ui.peers_sort`) still name the same columns, and shown after the IP column
+/// (issue #18, [`PEER_PORT_COLUMN`]) and the Peer dl. column (issue #17, [`PEER_DL_COLUMN`])
+/// come last by index, so the sorts kept before them (`ui.peers_sort`) still name the same
+/// columns; the Port column is shown after the IP column, Peer dl. last, as in µTorrent
 /// ([`peer_columns_shown`]). The IP column keeps the width that fits a country flag, the
 /// longest IPv4 address with its port and " [uTP]", for the Port column off; on, it has room
 /// for most IPv6 addresses.
-pub const PEER_COLUMNS: [ColumnDef; 10] = [
+pub const PEER_COLUMNS: [ColumnDef; 11] = [
     (S::ColIp, 190, false),
     (S::ColClient, 130, false),
     (S::ColFlags, 60, false),
@@ -1205,25 +1235,36 @@ pub const PEER_COLUMNS: [ColumnDef; 10] = [
     (S::ColDownloaded, 75, true),
     (S::ColUploaded, 75, true),
     (S::ColPort, 55, true),
+    (S::ColPeerDl, 75, true),
 ];
 
 /// The Peers tab's Port column in [`PEER_COLUMNS`] (issue #18).
 pub const PEER_PORT_COLUMN: usize = 9;
 
-/// The Peers tab's columns while the Port column is on (all of [`PEER_COLUMNS`]) or off (all
-/// but the last, the Port column), by index: a view that adds and removes columns (Win32)
-/// builds these, then puts them in [`peer_columns_shown`]'s order.
-pub fn peer_columns(port: bool) -> &'static [ColumnDef] {
-    if port { &PEER_COLUMNS } else { &PEER_COLUMNS[..PEER_PORT_COLUMN] }
+/// The Peers tab's Peer dl. column in [`PEER_COLUMNS`] (issue #17, D96): each peer's own
+/// download rate, estimated by the engine from the pieces it announces.
+pub const PEER_DL_COLUMN: usize = 10;
+
+/// The Peers tab's columns while the Port and Peer dl. columns are on or off, by index in
+/// [`PEER_COLUMNS`], in index order: a view that adds and removes columns (Win32) builds these,
+/// its column `i` showing `peer_columns(..)[i]`, then puts them in [`peer_columns_shown`]'s
+/// order.
+pub fn peer_columns(port: bool, dl: bool) -> Vec<usize> {
+    let mut cols: Vec<usize> = (0..PEER_PORT_COLUMN).collect();
+    cols.extend(port.then_some(PEER_PORT_COLUMN));
+    cols.extend(dl.then_some(PEER_DL_COLUMN));
+    cols
 }
 
 /// The Peers tab's columns as shown, left to right, by their index in [`PEER_COLUMNS`]: the
 /// Port column after the IP column while it is on, not there while it is off (the port is then
-/// in the IP column, [`Detail::cell`]).
-pub fn peer_columns_shown(port: bool) -> &'static [usize] {
-    const WITH_PORT: [usize; 10] = [0, PEER_PORT_COLUMN, 1, 2, 3, 4, 5, 6, 7, 8];
-    const WITHOUT: [usize; 9] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
-    if port { &WITH_PORT } else { &WITHOUT }
+/// in the IP column, [`Detail::cell`]); the Peer dl. column last while it is on.
+pub fn peer_columns_shown(port: bool, dl: bool) -> Vec<usize> {
+    let mut cols = vec![0];
+    cols.extend(port.then_some(PEER_PORT_COLUMN));
+    cols.extend(1..PEER_PORT_COLUMN);
+    cols.extend(dl.then_some(PEER_DL_COLUMN));
+    cols
 }
 
 /// Orders `items` (with `pos`, each one's place in the engine's list) by `cmp`, ties by `pos`:
@@ -1308,6 +1349,7 @@ fn peer_cmp(col: usize, a: &PeerInfo, b: &PeerInfo) -> std::cmp::Ordering {
         8 => a.total_upload.cmp(&b.total_upload),
         // web seeds (no port shown) after the peers
         PEER_PORT_COLUMN => (a.url.is_some(), a.ip.port()).cmp(&(b.url.is_some(), b.ip.port())),
+        PEER_DL_COLUMN => a.remote_dl_rate.cmp(&b.remote_dl_rate),
         _ => std::cmp::Ordering::Equal,
     }
 }
@@ -1369,6 +1411,8 @@ pub fn peer_cell(p: &PeerInfo, col: usize) -> String {
         6 => format!("{} | {}", p.download_queue_length, p.upload_queue_length),
         7 => fmt::size(p.total_download),
         8 => fmt::size(p.total_upload),
+        // empty while unknown, for a seed and for a web seed
+        PEER_DL_COLUMN => fmt::speed(p.remote_dl_rate),
         _ => String::new(),
     }
 }
@@ -1612,6 +1656,7 @@ mod tests {
             progress_ppm: 500_000,
             down_speed: 0,
             up_speed: 0,
+            remote_dl_rate: 0,
             total_download: 0,
             total_upload: 0,
             download_queue_length: 3,
@@ -1679,16 +1724,15 @@ mod tests {
     #[test]
     fn the_port_column_shows_after_the_ip_column_or_joins_it() {
         assert_eq!(PEER_COLUMNS[PEER_PORT_COLUMN].0, S::ColPort);
-        assert_eq!(Tab::Peers.columns().len(), 10);
+        assert_eq!(Tab::Peers.columns().len(), 11);
         // the columns before it keep their indexes (the sorts kept as `ui.peers_sort`)
         let before = [S::ColIp, S::ColClient, S::ColFlags, S::ColPercent, S::ColDownSpeed];
         assert!(before.iter().enumerate().all(|(i, &t)| PEER_COLUMNS[i].0 == t));
         assert_eq!(PEER_COLUMNS[8].0, S::ColUploaded);
-        assert_eq!(peer_columns_shown(true), [0, 9, 1, 2, 3, 4, 5, 6, 7, 8]);
-        assert_eq!(peer_columns_shown(false), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
-        assert_eq!(peer_columns(true), &PEER_COLUMNS[..]);
-        assert_eq!(peer_columns(false).len(), PEER_PORT_COLUMN);
-        assert!(peer_columns(false).iter().all(|c| c.0 != S::ColPort));
+        assert_eq!(peer_columns_shown(true, false), [0, 9, 1, 2, 3, 4, 5, 6, 7, 8]);
+        assert_eq!(peer_columns_shown(false, false), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+        assert_eq!(peer_columns(true, true), (0..PEER_COLUMNS.len()).collect::<Vec<_>>());
+        assert_eq!(peer_columns(false, false).len(), PEER_PORT_COLUMN);
 
         let mut d = Detail::default();
         assert!(d.peer_port_column(), "on by default");
@@ -1724,6 +1768,44 @@ mod tests {
         assert_eq!(ips(&d), ["10.0.0.1", "10.0.0.2", "10.0.0.3"]);
         // a kept sort by port reads back while the column is on
         assert_eq!(sort_from_pref_of(Tab::Peers, "9:desc"), Some((9, true)));
+    }
+
+    #[test]
+    fn the_peer_dl_column_shows_each_peers_own_rate() {
+        assert_eq!(PEER_COLUMNS[PEER_DL_COLUMN].0, S::ColPeerDl);
+        // last, as in µTorrent, with or without the Port column
+        assert_eq!(peer_columns_shown(true, true), [0, 9, 1, 2, 3, 4, 5, 6, 7, 8, 10]);
+        assert_eq!(peer_columns_shown(false, true), [0, 1, 2, 3, 4, 5, 6, 7, 8, 10]);
+        // the columns a view builds, in index order: Peer dl. without the Port column
+        assert_eq!(peer_columns(false, true), [0, 1, 2, 3, 4, 5, 6, 7, 8, 10]);
+        assert_eq!(peer_columns(true, false), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+
+        let p = |ip: &str, rate: u32| PeerInfo {
+            ip: ip.parse().unwrap(),
+            remote_dl_rate: rate,
+            ..peer(PeerFlags::INTERESTING, PeerSource::TRACKER)
+        };
+        let mut d = Detail::default();
+        assert!(d.peer_dl_column(), "on by default");
+        d.set_peers(vec![p("10.0.0.1:1", 0), p("10.0.0.2:1", 2048), p("10.0.0.3:1", 3 << 20)]);
+        let rates = |d: &Detail| (0..3).map(|r| d.cell(Tab::Peers, r, PEER_DL_COLUMN)).collect::<Vec<_>>();
+        assert_eq!(rates(&d), ["", "2.0 kB/s", "3.0 MB/s"], "nothing while unknown");
+        // the fastest first, as the other speeds
+        assert_eq!(d.toggle_sort_of(Tab::Peers, PEER_DL_COLUMN), Some((PEER_DL_COLUMN, true)));
+        assert_eq!(rates(&d), ["3.0 MB/s", "2.0 kB/s", ""]);
+        assert!(!d.set_peer_dl_column(true), "no change");
+        // off: a sort by it goes, and it cannot be sorted by
+        assert!(d.set_peer_dl_column(false));
+        assert!(!d.peer_dl_column());
+        assert_eq!(d.sort_of(Tab::Peers), None);
+        assert!(!d.set_sort_of(Tab::Peers, Some((PEER_DL_COLUMN, true))));
+        // the Port column's switch leaves it alone
+        assert!(d.set_peer_port_column(false));
+        assert!(d.set_peer_dl_column(true));
+        assert!(d.set_sort_of(Tab::Peers, Some((PEER_DL_COLUMN, false))));
+        assert!(d.set_peer_port_column(true));
+        assert_eq!(d.sort_of(Tab::Peers), Some((PEER_DL_COLUMN, false)));
+        assert_eq!(sort_from_pref_of(Tab::Peers, "10:desc"), Some((10, true)));
     }
 
     #[test]

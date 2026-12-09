@@ -1,8 +1,8 @@
 # Rookparcel plan
 
-Last updated: 2026-12-09_115319_1796813599
+Last updated: 2026-12-09_174403_1796834643
 
-Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D95](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
+Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D96](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
 ## Vision
 
@@ -19,25 +19,22 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Current status
 
-- **1.2.149 (branch `claude/macos-liquid-glass-702414`, 2026-12-09): the Mac app in the system look (D95)**: built with the macOS 26 SDK (the release had linked 15, so no Liquid Glass), full-height glass sidebar, toolbar over the content, the system search item; the app now needs macOS 26 or later (the owner, 2026-12-09; Intel too). Open: the owner's two choices (row height, status bar), [docs/work/macos-liquid-glass.md](docs/work/macos-liquid-glass.md).
-- **1.2.148 (unreleased, 2026-12-09): issue #18, the Peers tab's Port column (D94)**, on by default, with **Show Port Column** to put the port back after the address; Win32, GTK, the Mac and the Web UI; seen at Win32 150/200 % and Mac 2x. Open: answer issue #18 (BACKLOG). Tests: `cargo nextest run` (`.config/nextest.toml`); Windows servers from the `winlab-image` snapshot (`tools/hetzner-windows`).
-- **1.2.147 (2026-12-06):** a session with no listen port draws random ports when Windows'
-  reserved blocks refuse both protocols' draws (a CI flake since November); the web seed
-  test's macOS race fixed.
-- **1.2.146 (2026-12-05): why a torrent was marked** (D93): Why Suspicious? lists the files and the Files tab marks them; a release review hardened names against faked lines and marks.
-- **1.2.145 (2026-12-05; carries 1.2.142-1.2.144): the fake download check (D93)**: holds torrents with strong signs of a fake before they download, marks weak ones; credit to Sanjevi Rau (OrbTorrent). In Win32, GTK, the Mac, nox and both Web UIs, machine-translated. Open items in BACKLOG "Fake download check" (native review of the translations, remote marks, the Mac windows on a screen).
-- **1.2.141 (2026-12-05; carries 1.2.138-1.2.140):** issue #13, **Pre-allocate all files** on Linux and macOS, grey on Windows and FreeBSD (D92, DISKIO.md). Tested on Btrfs, XFS, NTFS, FAT, exFAT, SMB, a hard disk, GTK and the Mac VM. Review: three Lows fixed, the rest in BACKLOG "Release review 1.2.140". Open: answer issue #13.
-- **Earlier:** 1.2.137 (write cache box), 1.2.134 (issue #12, the write hold), 1.2.127, 1.2.96 (D82-D89), 1.2.79-1.2.81, 1.2.70-1.2.77 (D79); details in CHANGELOG and the archive.
+- **1.2.150 (unreleased, 2026-12-09): issue #17, the Peers tab's Peer dl. column (D96)**: each peer's rate estimated from its HAVEs, on by default with **Show Peer Download Speed**; remote protocol 25. Open: BACKLOG "Peer dl. column" (answer issue #17, the Win32 and Mac windows on a screen), [work file](docs/work/done/peer-dl-column.md).
+- **1.2.149 (merged into main, unreleased, 2026-12-09): the Mac app in the system look (D95)**: the macOS 26 SDK's Liquid Glass; the app needs macOS 26 or later (Intel too). Open: the owner's two choices (row height, status bar), [docs/work/macos-liquid-glass.md](docs/work/macos-liquid-glass.md).
+- **1.2.148 (unreleased, 2026-12-09): issue #18, the Peers tab's Port column (D94)**, on by default, with **Show Port Column**. Open: answer issue #18 (BACKLOG). Tests: `cargo nextest run` (`.config/nextest.toml`); Windows servers from the `winlab-image` snapshot (`tools/hetzner-windows`).
+- **1.2.147 (2026-12-06):** random listen ports once Windows' reserved blocks refuse a draw. **1.2.146:** Why Suspicious? lists the files (D93).
+- **1.2.145: the fake download check (D93)**, credit to Sanjevi Rau (OrbTorrent); open: BACKLOG "Fake download check". **1.2.141:** issue #13, Pre-allocate all files (D92); open: answer issue #13, BACKLOG "Release review 1.2.140".
+- **Earlier:** 1.2.137, 1.2.134 (issue #12), 1.2.127, 1.2.96 (D82-D89), 1.2.70-1.2.81; see CHANGELOG and the archive.
 - **Settings guard (D70, 1.2.55-1.2.57):** hand checks in BACKLOG "Settings guard".
 - **Native macOS GUI (D52, D61, [MACOS_GUI.md](docs/MACOS_GUI.md)):** since 1.2.19; arm64 and Retina by hand are open (BACKLOG "macOS").
 - **Renamed PaTorrent to Rookparcel** (D59, 1.2.5). Open: upgrading a real PaTorrent 1.2 install on each platform.
 - **Artwork:** the app icon is the Postal Rook (D60; [small marks](docs/art/postal-rook-small-2026-11-05/README.md), the stamp from 48 px in `assets/rookparcel-icons`); toolbar candidate C since 1.2.99 (D90, [candidates](docs/art/toolbar-candidates-2026-12-02/README.md)).
 - **Releases:** 1.0.1 to 1.2.81, 1.2.96, 1.2.102, 1.2.127, 1.2.134, 1.2.137, 1.2.141, 1.2.145, 1.2.146 and 1.2.147 published ([notes](docs/releases/)). RELEASING.md step 5 by hand is open for 1.2.63-1.2.69. Open in BACKLOG: those features' sections, "Security review 1.2.63", "Files tab sort and the unfocused selection" (the owner's retest), "Trackers and Peers tab sort", a macOS swarm-test flake ("Validation").
-- **Version texts:** the README, `docs/wiki` (pushed to the GitHub wiki) and the site's news are at 1.2.147. At each release: update the version lines in `docs/wiki/Home.md`, `Installing-Rookparcel.md` and their fr/es/de/hu copies (`grep -rl 1.2.147 docs/wiki`). The small nox add race was fixed in 1.2.118. The site and `How to open Rookparcel.html` already say macOS 26 for `Rookparcel.app` (D95, on this branch): publish them with 1.2.149, not before, since 1.2.147 still runs on macOS 11.
+- **Version texts:** the README, `docs/wiki` (pushed to the GitHub wiki) and the site's news are at 1.2.147. At each release: update the version lines in `docs/wiki/Home.md`, `Installing-Rookparcel.md` and their fr/es/de/hu copies (`grep -rl 1.2.147 docs/wiki`). The small nox add race was fixed in 1.2.118. The site and `How to open Rookparcel.html` already say macOS 26 for `Rookparcel.app` (D95): publish them with the next release, not before, since 1.2.147 still runs on macOS 11.
 - **UI lock (D69, released in 1.2.54; D71's off switch in 1.2.63):** a 4-6 digit PIN hides all three GUIs' windows in the tray; Ctrl or Option at start, or `--reset-lock`, removes a forgotten one; wiki page `Locking-Rookparcel`. Open: BACKLOG "UI lock".
-- **Benchmarks:** [BENCHMARKS.md](docs/BENCHMARKS.md) (on the website), on a Hetzner CCX23: 10,000 torrents use 67.5 MB after restart (qBittorrent 612 MB), idle 0.03 %, adding 10,000 takes 1.59 s (qBittorrent 2.16 s); Win32 lists 100,000 in 1.37-1.49 s. BACKLOG "Disk and storage": the SHA-1 suspect without SHA-NI, an unreproduced 10,000-listing delay.
+- **Benchmarks:** [BENCHMARKS.md](docs/BENCHMARKS.md) (on the website; 10,000 torrents in 67.5 MB, qBittorrent 612 MB). BACKLOG "Disk and storage": the SHA-1 suspect without SHA-NI, an unreproduced 10,000-listing delay.
 - CI, FreeBSD and Fuzz green for 1.2.96 and the GeoIP mirror's run.
-- Scale baselines on this PC: [plan snapshot](docs/archive/PLAN-2026-11-13.md); the low-end gate (item 5) is open.
+- Scale baselines: [plan snapshot](docs/archive/PLAN-2026-11-13.md); the low-end gate (item 5) is open.
 
 ## Next steps
 

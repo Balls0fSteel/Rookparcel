@@ -11,6 +11,18 @@ belong in [PORTING.md](PORTING.md); document deliberate setting-default changes.
 Closed entries up to 2026-12-04 were moved to
 [archive/BACKLOG-closed-2026-12-04_213959_1796416799.md](archive/BACKLOG-closed-2026-12-04_213959_1796416799.md).
 
+## Peer dl. column (D96; issue #17; built 2026-12-09, 1.2.150)
+
+The engine's estimate of each peer's own download rate and the **Peer dl.** column with **Show
+Peer Download Speed** in Win32, GTK, the Mac and the Web UI ([work file](work/done/peer-dl-column.md)).
+Open:
+
+- **Answer issue #17** (the owner: posting is outward-facing) once 1.2.150 is released.
+- **Translations:** the two strings in the 33 tables are machine translations, unreviewed.
+- **Not seen on a screen:** the Win32 and Mac windows with the column (their tests, GTK under Xvfb and a
+  real swarm in the Web UI only). A swarm with fast leechers, to see the estimate against a
+  known rate; the Ubuntu swarm had four slow ones.
+
 ## Peers tab Port column (D94; issue #18; built 2026-12-09, 1.2.148)
 
 The Port column and **Show Port Column** in Win32, GTK, the Mac and the Web UI. Checked

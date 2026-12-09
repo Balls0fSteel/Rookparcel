@@ -257,6 +257,9 @@ impl Client {
         let detail = Json::obj()
             .with("trackers", defs(&detail::TRACKER_COLUMNS))
             .with("peers", defs(&detail::PEER_COLUMNS))
+            // the Peers tab's optional columns (issues #18, #17), which the page leaves out while off
+            .with("peers_port", detail::PEER_PORT_COLUMN)
+            .with("peers_dl", detail::PEER_DL_COLUMN)
             .with("pieces", defs(&detail::PIECE_COLUMNS))
             // with the piece bars' column (D84), which the page leaves out while they are off
             .with("files", defs(&detail::FILE_COLUMNS_WITH_BARS))
@@ -868,6 +871,8 @@ fn peers(e: &Entry, st: &State, msg: &mut Json) -> bool {
                 p.total_upload.into(),
                 // the Port column (issue #18): a web seed has none
                 if p.url.is_some() { Json::Null } else { i64::from(p.ip.port()).into() },
+                // the Peer dl. column (issue #17)
+                p.remote_dl_rate.into(),
             ];
             let mut r = row(cells, keys);
             // the address with its port (a web seed's URL): the row's key, and the IP column's
@@ -1520,6 +1525,7 @@ mod tests {
                 progress_ppm: 500_000,
                 down_speed: 1024,
                 up_speed: 0,
+                remote_dl_rate: 0,
                 total_download: 2048,
                 total_upload: 10,
                 download_queue_length: 3,
@@ -1543,6 +1549,9 @@ mod tests {
         assert_eq!(hello.get("geoip_url"), Some(&Json::from("https://db-ip.com")));
         assert_eq!(peers[0].get("title"), Some(&Json::from("IP")));
         assert_eq!(peers[3].get("right"), Some(&Json::from(true)));
+        assert_eq!(d.get("peers_port"), Some(&Json::from(9usize)));
+        assert_eq!(d.get("peers_dl"), Some(&Json::from(10usize)));
+        assert_eq!(peers[10].get("title"), Some(&Json::from("Peer dl.")));
         assert_eq!(d.get("trackers").map(|t| matches!(t, Json::Arr(v) if v.len() == 6)), Some(true));
         // the piece bars' column last (D84); the page drops it while they are off
         let Some(Json::Arr(files)) = d.get("files") else { panic!() };
@@ -1729,7 +1738,8 @@ mod tests {
                 "3 | 0",
                 "2.00 kB",
                 "10 B",
-                "6881"
+                "6881",
+                "" // Peer dl. (issue #17): not known for this peer
             ]
         );
         assert!(c.on_tick(&mut st).is_empty(), "the same peers again: nothing");

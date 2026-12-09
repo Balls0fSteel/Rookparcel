@@ -74,8 +74,11 @@ Les pairs auxquels vous êtes connecté. Une source web affiche son adresse dans
 | **Réception**, **Envoi** | vitesse depuis et vers ce pair |
 | **Req.** | requêtes en attente, de nous et vers nous |
 | **Reçu**, **Envoyé** | totaux avec ce pair |
+| **Réception pair** | la vitesse à laquelle le pair lui-même télécharge, auprès de qui que ce soit, estimée d'après les pièces qu'il nous dit avoir reçues pendant la dernière minute ; vide pour une source et tant qu'il ne nous a signalé que peu de pièces *(nouveau dans la 1.2.150)* |
 
 **Afficher la colonne Port**, dans le menu contextuel de l'onglet et sous **Affichage ▾**, masque la colonne **Port** : le port suit alors l'adresse dans la colonne **IP** (`1.2.3.4:6881`), comme avant la 1.2.148. Rookparcel se souvient du choix (l'interface Web, dans chaque navigateur). *Nouveau dans la 1.2.148.*
+
+**Afficher la vitesse de réception du pair**, juste à côté, masque et affiche la colonne **Réception pair**. Rookparcel se souvient aussi de ce choix. *Nouveau dans la 1.2.150.*
 
 Cliquez sur l'en-tête d'une colonne pour trier les pairs selon celle-ci : **%**, les vitesses, **Req.** et les totaux commencent par le plus grand nombre, **IP**, **Port**, **Client** et **Drapeaux** par la plus petite valeur (les adresses par numéro) ; un deuxième clic inverse l'ordre, un troisième revient à l'ordre d'arrivée des pairs. La liste conserve son tri pendant que des pairs arrivent et partent et que leurs chiffres changent, et les pairs sélectionnés restent sélectionnés. Rookparcel se souvient du tri. *Nouveau dans la 1.2.69.*
 
@@ -120,7 +123,7 @@ Une ligne de dossier additionne la **Taille** et le **Fait** de ses fichiers ; e
 
 Faites glisser un en-tête de colonne sur le côté pour déplacer sa colonne, dans les fenêtres et dans l'interface Web. Rookparcel retient l'ordre (l'interface Web dans chaque navigateur), y compris celui de la colonne **Pièces** quand les barres de pièces sont affichées. *Nouveau dans la 1.2.98.*
 
-**Affichage ▾**, à gauche de la bande au-dessus de l'onglet Fichiers, regroupe les options d'affichage de l'onglet : **Arborescence** et **Afficher les barres de pièces**. Au-dessus de l'onglet Pairs, il propose **Résoudre les pays** et **Afficher la colonne Port**. Les menus contextuels les gardent aussi. *Nouveau dans la 1.2.103 dans la fenêtre Windows, et dans la 1.2.105 dans la fenêtre GTK, l'app macOS et l'interface Web ; il remplace le bouton Arborescence qui se trouvait à côté de la zone de filtre.*
+**Affichage ▾**, à gauche de la bande au-dessus de l'onglet Fichiers, regroupe les options d'affichage de l'onglet : **Arborescence** et **Afficher les barres de pièces**. Au-dessus de l'onglet Pairs, il propose **Résoudre les pays**, **Afficher la colonne Port** et **Afficher la vitesse de réception du pair**. Les menus contextuels les gardent aussi. *Nouveau dans la 1.2.103 dans la fenêtre Windows, et dans la 1.2.105 dans la fenêtre GTK, l'app macOS et l'interface Web ; il remplace le bouton Arborescence qui se trouvait à côté de la zone de filtre.*
 
 ### Trier la liste des fichiers
 

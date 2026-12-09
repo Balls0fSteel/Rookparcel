@@ -78,6 +78,10 @@ ColIp=IP
 # Peers tab: the peer's port number, in a column of its own (issue #18).
 ColPort=Port
 
+# Peers tab: the peer's own download speed, estimated from the pieces it tells us it got
+# (issue #17). µTorrent's column name; keep it short.
+ColPeerDl=Peer dl.
+
 # Peers tab: the peer's BitTorrent program.
 ColClient=Client
 ColFlags=Flags
@@ -2041,6 +2045,10 @@ PeersResolveCountries=Resolve Countries
 # column of its own (on) or after its address in the IP column (off).
 PeersPortColumn=Show Port Column
 
+# The Peers tab's right-click menu and View ▾: a check item that shows or hides the column
+# of each peer's own download speed ("Peer dl.").
+PeersDlColumn=Show Peer Download Speed
+
 # The attribution the database's licence asks for, shown as a link. Keep DB-IP.
 GeoipAttribution=IP Geolocation by DB-IP
 
@@ -2514,6 +2522,7 @@ help.MenuFilesTree=Shows the files in their folders, which open and close, inste
 help.MenuFilesPieceBars=Adds a column that draws which pieces of each file are downloaded. Off, the pieces are not asked for.
 help.PeersResolveCountries=Shows each peer's country as a flag before its address. While this is on, a free country database (about 5 MB) is downloaded, and again once a month; addresses are looked up on this computer.
 help.PeersPortColumn=Shows each peer's port in a column of its own. Off, the port follows the address in the IP column.
+help.PeersDlColumn=Shows how fast each peer is downloading, from anyone, estimated from the pieces it tells us it got over the last minute. Empty for seeds and while there is too little to go on.
 help.MenuHide=Hides the Rookparcel window; the torrents keep running and the tray icon brings the window back.
 help.MenuShow=Brings the Rookparcel window back on screen and to the front.
 help.MenuStartAll=Hands every torrent in the list to the queue, which runs them as the limits on active torrents allow. A check of their files that was stopped before it finished continues where it stopped.

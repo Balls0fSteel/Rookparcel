@@ -444,6 +444,7 @@ impl Core {
         let mut detail = Detail::default();
         detail.set_piece_bars(prefs.get_bool(crate::detail::FILES_PIECE_BARS_KEY, false));
         detail.set_peer_port_column(prefs.get_bool(crate::detail::PEERS_PORT_KEY, true));
+        detail.set_peer_dl_column(prefs.get_bool(crate::detail::PEERS_DL_KEY, true));
         let mut core = Core {
             session: Some(session),
             handle: handle.clone(),
