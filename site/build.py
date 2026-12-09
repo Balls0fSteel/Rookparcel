@@ -112,6 +112,7 @@ def all_strings() -> list:
     for m in re.finditer(r'\bt\(((?:"(?:[^"\\]|\\.)*"\s*)+)', src):
         keys.append("".join(json.loads(part) for part in re.findall(r'"(?:[^"\\]|\\.)*"', m.group(1))))
     keys += [k.title for k in KINDS] + [k.what for k in KINDS] + list(PLATFORMS.values()) + list(MONTHS)
+    keys += [h.note for h in HELD]
     keys = [k for k in keys if k != "{day} {month} {year}"] + ["{day} {month} {year}"]
     return list(dict.fromkeys(k for k in keys if k))
 
@@ -343,7 +344,39 @@ def pick(releases: list):
     return stable, pre
 
 
-def update_manifest(stable: Optional[Release], pre: Optional[Release], repo: str) -> str:
+@dataclass(frozen=True)
+class Held:
+    """A line of releases kept for systems a newer minor version dropped (D98, docs/RELEASING.md
+    "Dropping a platform")."""
+    program: str  # the program as update.txt's key names it (the app's `update::Platform`)
+    floor: str  # the first system version the main line needs
+    line: str  # the kept line, MAJOR.MINOR
+    os: str  # the download pages' platform
+    note: str  # the pages' line pointing to it, translated in site/i18n; {link} is the release
+
+
+HELD = (
+    Held("macos-app", "26", "1.2", "macos", "For macOS 11 to 15: {link}."),
+)
+
+
+def held_releases(releases: list, stable: Optional[Release]) -> list:
+    """(Held, its newest release) for each kept line the main line has moved past."""
+    out = []
+    for h in HELD:
+        if stable is None or semver_key(stable.version) < semver_key(h.line + ".999999"):
+            continue
+        rel = highest([r for r in releases if not r.prerelease and r.version.startswith(h.line + ".")])
+        if rel:
+            out.append((h, rel))
+    return out
+
+
+def held_note(h: Held, rel: Release, releases_url: str) -> str:
+    return t(h.note, link=f'<a href="{esc(rel.url or releases_url)}">Rookparcel {esc(rel.version)}</a>')
+
+
+def update_manifest(stable: Optional[Release], pre: Optional[Release], repo: str, held: list = ()) -> str:
     lines = [
         f"# Rookparcel update information: the newest releases at https://github.com/{repo}/releases",
         "# Read by Rookparcel's update check; written by .github/workflows/pages.yml.",
@@ -352,6 +385,8 @@ def update_manifest(stable: Optional[Release], pre: Optional[Release], repo: str
         lines.append(f"stable={stable.version}")
     if pre:
         lines.append(f"prerelease={pre.version}")
+    for h, rel in held:
+        lines.append(f"stable-{h.program}-below-{h.floor}={rel.version}")
     return "\n".join(lines) + "\n"
 
 
@@ -556,7 +591,7 @@ def group(release: Optional[Release]) -> dict:
     return groups
 
 
-def platform_block(platform: str, release: Optional[Release], releases_url: str) -> str:
+def platform_block(platform: str, release: Optional[Release], releases_url: str, held: list = ()) -> str:
     if not release:
         return ('<p class="note">' + t("The file list could not be filled in when this page was built. "
                                        "Every file is on the {link}releases page on GitHub{end}.",
@@ -581,6 +616,9 @@ def platform_block(platform: str, release: Optional[Release], releases_url: str)
                     steps.append(f'<div class="step"><h4>{esc(t(kind.title))}</h4>{body}</div>')
         if steps:
             out.append(f'<h3>{t("Starting it")}</h3><div class="steps">' + "".join(steps) + "</div>")
+    for h, rel in held:
+        if h.os == platform:
+            out.insert(1, '<p class="note">' + held_note(h, rel, releases_url) + "</p>")
     return "".join(out)
 
 
@@ -607,7 +645,7 @@ def checksums_block(release: Optional[Release], releases_url: str) -> str:
     return "".join(out)
 
 
-def direct_links(release: Release) -> str:
+def direct_links(release: Release, held: list = (), releases_url: str = "") -> str:
     """One hidden line per system with its direct download; site.js shows the visitor's."""
     groups = group(release)
 
@@ -637,10 +675,12 @@ def direct_links(release: Release) -> str:
     if groups.get("linux"):
         out.append('<p class="direct" data-os="linux" hidden>' + t("For Linux:") + " "
                    '<a href="download.html#linux">' + t("AppImage, Flatpak or plain binaries") + "</a>.</p>")
+    for h, rel in held:
+        out.append(f'<p class="direct" data-os="{h.os}" hidden>' + held_note(h, rel, releases_url) + "</p>")
     return "".join(out)
 
 
-def hero_block(featured: Optional[Release], releases_url: str) -> str:
+def hero_block(featured: Optional[Release], releases_url: str, held: list = ()) -> str:
     if not featured:
         return ('<div class="cta"><p class="cta-buttons">'
                 f'<a class="btn btn-primary" href="{esc(releases_url)}">{t("Download from GitHub")}</a> '
@@ -657,7 +697,7 @@ def hero_block(featured: Optional[Release], releases_url: str) -> str:
             f'<a class="btn btn-primary" href="download.html">{t("Download Rookparcel {version}", version=esc(featured.version))}</a> '
             f'<a class="btn btn-ghost" href="download.html#which">{t("Which file do I need?")}</a> '
             f'<a class="btn btn-ghost" href="install.html">{t("Install guide")}</a></p>'
-            f'<p class="cta-meta">{meta}</p>{direct_links(featured)}</div>')
+            f'<p class="cta-meta">{meta}</p>{direct_links(featured, held, releases_url)}</div>')
 
 
 def release_block(featured: Optional[Release], newer_pre: Optional[Release], releases_url: str) -> str:
@@ -694,17 +734,19 @@ def blocks_for(releases: Optional[list], repo: str) -> dict:
     """What each `<!-- build:NAME -->` block becomes, from the API's JSON. None = the releases
     could not be read."""
     releases_url = f"https://github.com/{repo}/releases"
-    stable, pre = pick(parse_releases(releases)) if releases is not None else (None, None)
+    parsed = parse_releases(releases) if releases is not None else []
+    stable, pre = pick(parsed) if releases is not None else (None, None)
+    held = held_releases(parsed, stable)
     featured = stable or pre
     newer_pre = pre if stable and pre and semver_key(pre.version) > semver_key(stable.version) else None
     show_pre_notice = featured is None or featured.prerelease
     version = featured.version if featured else ""
     return {
-        "hero-download": hero_block(featured, releases_url),
+        "hero-download": hero_block(featured, releases_url, held),
         "release": release_block(featured, newer_pre, releases_url),
         "files-windows": platform_block("windows", featured, releases_url),
         "files-linux": platform_block("linux", featured, releases_url),
-        "files-macos": platform_block("macos", featured, releases_url),
+        "files-macos": platform_block("macos", featured, releases_url, held),
         "files-other": other_block(featured),
         "checksums": checksums_block(featured, releases_url),
         "latest-version": (f'<a href="download.html">{esc(version)}</a>' if version
@@ -1082,9 +1124,10 @@ def build(out: Path, releases: Optional[list], repo: str, base_path: str) -> lis
         text = stamp_icon_links(text, icon_stamp)
         page.write_text(text, encoding="utf-8", newline="\n")
 
-    stable, pre = pick(parse_releases(releases)) if releases is not None else (None, None)
+    parsed = parse_releases(releases) if releases is not None else []
+    stable, pre = pick(parsed) if releases is not None else (None, None)
     with open(out / "update.txt", "w", encoding="utf-8", newline="\n") as f:
-        f.write(update_manifest(stable, pre, repo))
+        f.write(update_manifest(stable, pre, repo, held_releases(parsed, stable)))
     with open(out / NEWS_FEED, "w", encoding="utf-8", newline="\n") as f:
         f.write(atom_feed(news, site_url_for(repo)))
     (out / ".nojekyll").write_bytes(b"")

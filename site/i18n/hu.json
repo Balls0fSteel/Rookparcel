@@ -89,5 +89,6 @@
  "November": "november",
  "December": "december",
  "{day} {month} {year}": "{year}. {month} {day}.",
- " and ": " és "
+ " and ": " és ",
+ "For macOS 11 to 15: {link}.": "macOS 11–15-höz: {link}."
 }

@@ -88,6 +88,12 @@ fn main() -> std::process::ExitCode {
         return ExitCode::SUCCESS;
     }
     let Some(mtm) = MainThreadMarker::new() else { return ExitCode::FAILURE };
+    // the update check offers a macOS this version no longer supports its own line (D98)
+    let os = objc2_foundation::NSProcessInfo::processInfo().operatingSystemVersion();
+    rookparcel_frontend::update::set_platform(rookparcel_frontend::update::Platform {
+        program: "macos-app",
+        os: [os.majorVersion, os.minorVersion, os.patchVersion].map(|n| n.max(0) as u64).to_vec(),
+    });
     // first: the folders depend on it (D42)
     let bad_profile = match profile::split_args(&args) {
         Ok((name, _)) => {

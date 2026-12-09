@@ -217,6 +217,14 @@ app's parser follows this contract; change both together.
   `1.0.0` < `1.0.1`. Pre-release identifiers made of digits compare as numbers, others in ASCII
   order, digits sort before letters, and when every identifier of the shorter list equals the
   other's, the longer list is higher (`1.0.0-rc` < `1.0.0-rc.1`).
+- `stable-<program>-below-<floor>=<version>` (D98, read from 1.2.153 and 1.3.0 on): the newest
+  release of a line kept for systems the main line dropped. `site/build.py`'s `HELD` table
+  lists them (program, floor, line `MAJOR.MINOR`); a line is written once the highest release is
+  past it, naming that line's highest release. A program that says it runs below `floor`
+  (`update::set_platform`) is offered this release instead of `stable=`, and no pre-release; of
+  several lines for it, the lowest floor's. `floor` is dot-separated numbers compared part by
+  part (`26` for macOS, a Windows build such as `10.0.22000`). Programs: `macos-app`
+  (`Rookparcel.app`, the system's version from `NSProcessInfo`).
 
 For example:
 
@@ -225,6 +233,13 @@ For example:
 # Read by Rookparcel's update check; written by .github/workflows/pages.yml.
 stable=1.0.0
 prerelease=1.0.0-rc.2
+```
+
+and after 1.3.0 dropped macOS 11 to 15 for `Rookparcel.app`:
+
+```
+stable=1.3.0
+stable-macos-app-below-26=1.2.153
 ```
 
 ## One-time setup (the owner)

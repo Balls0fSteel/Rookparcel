@@ -1775,3 +1775,9 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   downloading", which the server checks only when a request arrives: when every request came
   before the first write, it saw no `.!ut` file. Not related to D92 (the box is off there). If
   it recurs, watch the folder from the test thread while the download runs instead.
+- FreeBSD CI flake (2026-12-07, scheduled run 47856139425 on `1203f763`, 1.2.147; every push
+  run before and after passed): `listen::session_tests::a_device_listen_socket_follows_its_device`
+  asserted "the listener is closed" 200 ms after the log said the socket closed: a connect to
+  its old 127.0.0.1 port succeeded. Presumably another test's listener on 127.0.0.1 drew the
+  freed port (FreeBSD hands out random ephemeral ports). If it recurs, give the test an address
+  of its own (as the reserved-block test does) or check the session's sockets instead.
