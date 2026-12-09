@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Last updated: 2026-12-09_190901_1796839741
+Last updated: 2026-12-09_211944_1796847584
 
 Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D97](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
@@ -19,7 +19,8 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Current status
 
-- **1.2.151 (unreleased, 2026-12-09): issue #16, `[DHT]`, `[Local Peer Discovery]` and `[Peer Exchange]` atop the Trackers tab (D97)**, with state and peer counts; remote protocol 26. Open: BACKLOG "Trackers tab peer sources".
+- **1.2.152 (unreleased, 2026-12-09): issue #15, no trail of Tags buttons on a wider side panel (Win32).** Open: answer #15.
+- **1.2.151 (unreleased): issue #16, `[DHT]`, `[Local Peer Discovery]` and `[Peer Exchange]` atop the Trackers tab (D97)**, with state and peer counts; remote protocol 26. Open: BACKLOG "Trackers tab peer sources".
 - **1.2.150 (unreleased): issue #17, the Peers tab's Peer dl. column (D96)**, on by default. Open: BACKLOG "Peer dl. column" (answer issue #17, the Win32 and Mac windows on a screen), [work file](docs/work/done/peer-dl-column.md).
 - **1.2.149 (unreleased): the Mac app in the system look (D95)**: the macOS 26 SDK's Liquid Glass; the app needs macOS 26 or later (Intel too). Open: the owner's two choices (row height, status bar), [docs/work/macos-liquid-glass.md](docs/work/macos-liquid-glass.md).
 - **1.2.148 (unreleased): issue #18, the Peers tab's Port column (D94)**, on by default, with **Show Port Column**. Open: answer issue #18 (BACKLOG). Tests: `cargo nextest run` (`.config/nextest.toml`); Windows servers from the `winlab-image` snapshot (`tools/hetzner-windows`).
@@ -33,7 +34,6 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - **Version texts:** the README, `docs/wiki` (pushed to the GitHub wiki) and the site's news are at 1.2.147. At each release: update the version lines in `docs/wiki/Home.md`, `Installing-Rookparcel.md` and their fr/es/de/hu copies (`grep -rl 1.2.147 docs/wiki`). The small nox add race was fixed in 1.2.118. The site and `How to open Rookparcel.html` already say macOS 26 for `Rookparcel.app` (D95): publish them with the next release, not before, since 1.2.147 still runs on macOS 11.
 - **UI lock (D69, released in 1.2.54; D71's off switch in 1.2.63):** a 4-6 digit PIN hides all three GUIs' windows in the tray; Ctrl or Option at start, or `--reset-lock`, removes a forgotten one; wiki page `Locking-Rookparcel`. Open: BACKLOG "UI lock".
 - **Benchmarks:** [BENCHMARKS.md](docs/BENCHMARKS.md) (on the website; 10,000 torrents in 67.5 MB, qBittorrent 612 MB). BACKLOG "Disk and storage": the SHA-1 suspect without SHA-NI, an unreproduced 10,000-listing delay.
-- CI, FreeBSD and Fuzz green for 1.2.96 and the GeoIP mirror's run.
 - Scale baselines: [plan snapshot](docs/archive/PLAN-2026-11-13.md); the low-end gate (item 5) is open.
 
 ## Next steps
