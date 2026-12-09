@@ -92,6 +92,8 @@ strings! {
     /// Trackers tab: time until the next announce.
     ColUpdateIn = "Update In";
     ColIp = "IP";
+    /// Peers tab: the peer's port number, in a column of its own (issue #18).
+    ColPort = "Port";
     /// Peers tab: the peer's BitTorrent program.
     ColClient = "Client";
     ColFlags = "Flags";
@@ -1770,6 +1772,9 @@ strings! {
     PrefPeerCountries = "Show peer countries (downloads a free database from DB-IP)";
     /// The Peers tab's right-click menu: a check item that turns the same setting on and off.
     PeersResolveCountries = "Resolve Countries";
+    /// The Peers tab's right-click menu and View ▾: a check item that shows each peer's port in a
+    /// column of its own (on) or after its address in the IP column (off).
+    PeersPortColumn = "Show Port Column";
     /// The attribution the database's licence asks for, shown as a link. Keep DB-IP.
     GeoipAttribution = "IP Geolocation by DB-IP";
     /// Logger: the database was downloaded and read. {count} is a number of address ranges.

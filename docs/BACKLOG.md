@@ -1,6 +1,6 @@
 # Detailed backlog
 
-Last updated: 2026-12-04_213959_1796416799 (Europe/Budapest).
+Last updated: 2026-12-09_094909_1796806149 (Europe/Budapest).
 
 Start with [PLAN.md](../PLAN.md) for priorities and release gates. Load only the
 topic needed here. These are open checks, known limitations and conditional
@@ -10,6 +10,19 @@ Approved constraints are in [DECISIONS.md](DECISIONS.md); implementation differe
 belong in [PORTING.md](PORTING.md); document deliberate setting-default changes.
 Closed entries up to 2026-12-04 were moved to
 [archive/BACKLOG-closed-2026-12-04_213959_1796416799.md](archive/BACKLOG-closed-2026-12-04_213959_1796416799.md).
+
+## Peers tab Port column (D94; issue #18; built 2026-12-09, 1.2.146)
+
+The Port column and **Show Port Column** in Win32, GTK, the Mac and the Web UI. Open:
+
+- **Answer issue #18** (the owner: posting is outward-facing) once 1.2.146 is released.
+- **Native review** of `ColPort` and `PeersPortColumn` in the 34 other tables (machine-translated).
+- **The wiki's Peers screenshot** (`docs/wiki/images/tab-peers.png`) still shows `ip:port` in
+  the IP column; retake it with the Port column at the next screenshot pass.
+- **By hand:** Win32 at 150/200 % and in the light theme; the Peers columns dragged into
+  another order, then the item turned off and on (the Port column comes back second; the Peers
+  tab keeps no dragged order); the Mac on a real Retina screen and VoiceOver's reading.
+- GTK's IP column cuts long IPv6 addresses with the column off, as it did before (190 px).
 
 ## Fake download check (D93; released in 1.2.145)
 

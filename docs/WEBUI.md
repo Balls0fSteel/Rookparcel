@@ -201,7 +201,12 @@ linking `hello.geoip_url`), and a row with a country has `"co": [index, "DE", "G
 the page draws that flag before the address from `/flags-16x12.png` (`-24x18` from 1.25 dppx,
 `-32x24` from 1.75), served before login like the favicon. The qBittorrent API's
 `sync/torrentPeers` fills `country_code` (lower case) and `country`, and `app/preferences`
-reads and writes `resolve_peer_countries`. Files
+reads and writes `resolve_peer_countries`. Peer rows' cells are `detail::PEER_COLUMNS` by index:
+the address alone in the first, the port in the last (D94, issue #18; its key the port number,
+null for a web seed), and `a` is the address with its port, the row's key; the page shows the
+Port column after the IP column while View ▾'s **Show Port Column** is on (`pa.peersPort` in
+localStorage, on by default), and leaves it out and shows `a` in the IP column while it is off.
+Files
 rows also with `i` (the engine's file index), `p` (progress in thousandths) and `prio`. The
 page shows them as a folder tree by default (D62; Tree View under the View ▾ button at the
 left of the tab's strip, 1.2.105, and in the menu gives the plain list back, kept as

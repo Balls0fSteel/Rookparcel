@@ -4,6 +4,27 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-09_094909_1796806149: 1.2.148, the Peers tab's Port column (issue #18, D94)
+
+- **Issue #18** (Nemo-qB): each peer's port now has a column of its own after the IP column,
+  on by default, sortable by number (web seeds last). **Show Port Column** in the Peers tab's
+  menu and View ▾ turns it off and puts `address:port` back in the IP column (`ui.peers_port`;
+  the Web UI keeps `pa.peersPort` per browser). Win32, GTK, the Mac and the Web UI; the two new
+  strings machine-translated into the 34 other tables; wiki pages (en, fr, es, de, hu) and
+  WEBUI.md updated.
+- **Design:** the column is the last of `PEER_COLUMNS` by index (9) and shown second, so the
+  kept `ui.peers_sort` needs no migration; turning the column off while sorted by it returns
+  the engine's order and drops the kept sort. The Web UI's peer rows carry `a` (address with
+  port) as their key.
+- **Validation:** Mac: frontend 551, the Mac program 35, nox, clippy; the Mac window and the Web
+  UI in a browser looked at with the column on, off and toggled. Linux (Hetzner CX33): workspace
+  clippy and all 41 test suites; GTK under Xvfb with a real torrent (sort by port, off, kept
+  over a restart). Windows (Hetzner CX33, Server 2025): workspace clippy, the workspace tests,
+  Win32 217 in the logged-on desktop session (the lock and F1-tip tests need one; they fail over
+  SSH). The Win32 header-click sort test was updated to the new columns.
+- The rule for cloud test servers (shared vCPUs unless timing) went into the shared agent
+  guidelines.
+
 ## 2026-12-06_103137_1796549497: 1.2.147, the release: a listen port with none set
 
 - **Release text:** docs/releases/1.2.147.md, the Flatpak metainfo, the version lines of the

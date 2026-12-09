@@ -335,10 +335,14 @@ pub fn sidebar_tag_items() -> Vec<Item> {
     vec![c(Command::SidebarNewTag, tr!(MenuNewTag), None), c(Command::DeleteTag, tr!(MenuDeleteTag), None)]
 }
 
-/// The Peers tab's context menu (D82): Resolve Countries, checked while on (`app::state`), as
-/// µTorrent's Resolve IPs sat there.
+/// The Peers tab's context menu and View pull-down (D82): Resolve Countries, checked while on
+/// (`app::state`), as µTorrent's Resolve IPs sat there; Show Port Column (issue #18), checked
+/// while each peer's port has a column of its own.
 pub fn peer_items() -> Vec<Item> {
-    vec![c(Command::ResolveCountries, tr!(PeersResolveCountries), None)]
+    vec![
+        c(Command::ResolveCountries, tr!(PeersResolveCountries), None),
+        c(Command::PeersPortColumn, tr!(PeersPortColumn), None),
+    ]
 }
 
 /// The Files tab's display options, at the end of its context menu and under its View pull-down
@@ -738,7 +742,7 @@ mod tests {
             })
             .collect();
         assert_eq!(titles, [text(tr!(MenuFilesTree)), text(tr!(MenuFilesPieceBars))]);
-        assert_eq!(cmds(&peer_items()), [Command::ResolveCountries]);
+        assert_eq!(cmds(&peer_items()), [Command::ResolveCountries, Command::PeersPortColumn]);
     }
 
     /// View > Columns ▸, a group of its own after Show Status Bar, before Full Screen: a live
@@ -775,10 +779,13 @@ mod tests {
 
     #[test]
     fn the_peers_menu_resolves_countries() {
-        assert_eq!(cmds(&peer_items()), [Command::ResolveCountries]);
+        assert_eq!(cmds(&peer_items()), [Command::ResolveCountries, Command::PeersPortColumn]);
         let Item::Cmd { title, key, .. } = &peer_items()[0] else { panic!() };
         assert_eq!(title, &text(tr!(PeersResolveCountries)));
         assert!(key.is_none(), "a context menu shows no shortcuts");
+        let Item::Cmd { title, key, .. } = &peer_items()[1] else { panic!() };
+        assert_eq!(title, &text(tr!(PeersPortColumn)));
+        assert!(key.is_none());
     }
 
     fn cmds(items: &[Item]) -> Vec<Command> {

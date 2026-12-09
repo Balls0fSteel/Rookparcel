@@ -2586,19 +2586,30 @@ fn peers_tab_and_sync_torrent_peers_on_the_mock() {
     }
     assert_eq!(t.get(&sid, "/api/v2/sync/torrentPeers?hash=00&rid=0").status, 404);
 
-    // the Peers tab: the frontend's nine columns with the µTorrent flag letters
+    // the Peers tab: the frontend's ten columns with the µTorrent flag letters, the address
+    // and its port in columns of their own (issue #18) and together in `a`, the row's key
     let (mut ws, _) = Ws::connect(&t, &sid);
     ws.send_text(&format!(r#"{{"t":"detail","id":"{hash}","tab":"peers"}}"#));
     let m = ws.detail_until("peers");
     let rows = detail_rows(&m);
     assert!(!rows.is_empty(), "{}", m.to_json());
-    assert_eq!(rows[0].len(), 9);
+    assert_eq!(rows[0].len(), 10);
+    assert!(rows.iter().all(|r| r[9].parse::<u16>().is_ok() && !r[0].contains(':')), "{rows:?}");
     assert!(rows.iter().any(|r| r[1].contains(' ')), "a client name: {rows:?}");
     assert!(rows.iter().all(|r| r[2].chars().all(|c| "DdUuOSIEePHXL".contains(c))), "{rows:?}");
     let Some(Json::Arr(raw)) = m.get("rows") else { panic!() };
     assert!(
-        raw[0].get("k").is_some_and(|k| matches!(k, Json::Arr(v) if v.len() == 9 && v[3].as_i64().is_some()))
+        raw[0]
+            .get("k")
+            .is_some_and(|k| matches!(k, Json::Arr(v) if v.len() == 10 && v[3].as_i64().is_some()))
     );
+    for (r, cells) in raw.iter().zip(&rows) {
+        let ip = cells[0].trim_end_matches(" [uTP]");
+        assert!(s(r.get("a")).starts_with(&format!("{ip}:{}", cells[9])), "{}", r.to_json());
+        assert!(
+            r.get("k").is_some_and(|k| matches!(k, Json::Arr(v) if v[9].as_i64() == cells[9].parse().ok()))
+        );
+    }
     // peer countries (D82) are off by default: no country anywhere
     assert_eq!(m.get("countries"), Some(&Json::Bool(false)));
     assert!(raw.iter().all(|r| r.get("co").is_none()), "{}", m.to_json());

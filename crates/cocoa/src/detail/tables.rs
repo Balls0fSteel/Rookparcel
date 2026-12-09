@@ -22,7 +22,9 @@ use objc2_app_kit::{
     NSView,
 };
 use rookparcel_core::TorrentId;
-use rookparcel_frontend::detail::{ColumnDef, FileSort, Tab, file_sort_pref, sort_key};
+use rookparcel_frontend::detail::{
+    ColumnDef, FileSort, PEER_PORT_COLUMN, Tab, file_sort_pref, peer_columns_shown, sort_key,
+};
 use rookparcel_frontend::icons::tracker_icon;
 use rookparcel_frontend::{lang, tr};
 
@@ -122,10 +124,15 @@ impl Table {
 
     /// The Peers tab: while peer countries are on (D82), each address has its country's flag
     /// before it (room left empty for an address of no country, or until the list is there);
-    /// off, the addresses start at the edge as before. Its context menu has Resolve Countries.
+    /// off, the addresses start at the edge as before. Its context menu has Resolve Countries
+    /// and Show Port Column. The Port column (issue #18) is the last spec, shown after the IP
+    /// column while it is on, hidden while it is off ([`Table::show_port_column`]).
     pub fn peers(mtm: MainThreadMarker) -> Table {
         let mut specs = specs(Tab::Peers.columns());
         specs[0].kind = CellKind::OptionalIcon;
+        // Show Port Column turns it on and off, not the header's menu: off, the IP column
+        // shows the ports
+        specs[PEER_PORT_COLUMN].hideable = false;
         let mut hooks = hooks(Tab::Peers);
         hooks.cell = Box::new(|row, col, _dark| {
             peek(|c| {
@@ -141,7 +148,18 @@ impl Table {
         });
         hooks.menu =
             Some(Box::new(|_rows| Some(menu::build("", &menu::peer_items(), MainThreadMarker::new()?))));
-        Table::sortable(Tab::Peers, specs, hooks, mtm)
+        let t = Table::sortable(Tab::Peers, specs, hooks, mtm);
+        t.source.set_column_order(peer_columns_shown(true));
+        t.show_port_column(peek(|c| c.detail().peer_port_column()).unwrap_or(true));
+        t
+    }
+
+    /// Shows or hides the Peers tab's Port column (issue #18) and redraws the IP column, which
+    /// shows the ports while it is hidden; the header's indicator shows the sort that is left.
+    pub fn show_port_column(&self, on: bool) {
+        self.source.set_column_visible(PEER_PORT_COLUMN, on);
+        self.show_sort(peek(|c| c.detail().sort_of(self.tab)).flatten());
+        self.source.reload_visible();
     }
 
     /// The Logger: one column across the width, no header.
@@ -333,6 +351,17 @@ pub fn run_peers(cmd: Command) {
             crate::prefs::options_changed();
         }
         Command::GeoipLink => crate::mac::about::open_url(DB_IP_URL),
+        // issue #18: kept by the core (with the sort it leaves), the column shown or hidden
+        Command::PeersPortColumn => {
+            let on = !peek(|c| c.detail().peer_port_column()).unwrap_or(true);
+            if with_core(|c| c.set_peer_port_column(on)) != Some(true) {
+                return;
+            }
+            if let Some(t) = super::tabs() {
+                t.peers.show_port_column(on);
+            }
+            apply(with_core(|c| c.events()));
+        }
         _ => {}
     }
 }

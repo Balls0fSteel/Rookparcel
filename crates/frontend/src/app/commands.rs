@@ -499,6 +499,25 @@ impl Core {
         changed
     }
 
+    /// The Peers tab's Show Port Column (issue #18), kept in [`crate::detail::PEERS_PORT_KEY`];
+    /// true when it changed (the view shows or hides the column, `detail::peer_columns_shown`).
+    /// Turned off while the tab was sorted by port, the engine's order comes back and the kept
+    /// sort goes too.
+    pub fn set_peer_port_column(&mut self, on: bool) -> bool {
+        use crate::detail::{PEERS_PORT_KEY, PEERS_SORT_KEY, Tab, file_sort_pref};
+        let changed = self.detail.set_peer_port_column(on);
+        if changed {
+            self.prefs.set_bool(PEERS_PORT_KEY, on);
+            match file_sort_pref(self.detail.sort_of(Tab::Peers)) {
+                Some(v) => self.prefs.set(PEERS_SORT_KEY, v),
+                None => self.prefs.remove(PEERS_SORT_KEY),
+            }
+            self.save_prefs();
+            self.ev.detail = true;
+        }
+        changed
+    }
+
     /// The Files tab's sort (D78; `None`: the torrent's order); true when it changed (the rows
     /// moved). The GUI keeps it as [`crate::detail::FILES_SORT_KEY`].
     pub fn set_file_sort(&mut self, sort: Option<crate::detail::FileSort>) -> bool {

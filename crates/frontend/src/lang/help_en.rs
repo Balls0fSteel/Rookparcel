@@ -752,6 +752,8 @@ helps! {
     // ---- Menu: Peers tab
     /// win32 app.rs cmd::RESOLVE_COUNTRIES -> GuiOptions::resolve_country (D82); also View ▾ over the tab
     PeersResolveCountries = "Shows each peer's country as a flag before its address. While this is on, a free country database (about 5 MB) is downloaded, and again once a month; addresses are looked up on this computer.";
+    /// win32 app.rs cmd::PEERS_PORT_COLUMN -> pref ui.peers_port (issue #18); also View ▾ over the tab
+    PeersPortColumn = "Shows each peer's port in a column of its own. Off, the port follows the address in the IP column.";
 
     // ---- Menu: tray
     /// win32 app.rs cmd::TRAY_TOGGLE -> toggle_window (SW_HIDE)

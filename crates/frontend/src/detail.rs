@@ -96,6 +96,11 @@ pub const FILES_TREE_KEY: &str = "ui.files_tree";
 /// column is not there and nothing is asked of the engine for it).
 pub const FILES_PIECE_BARS_KEY: &str = "ui.files_piece_bars";
 
+/// The preference that keeps the Peers tab's Port column on (issue #18; `1`, the default: each
+/// peer's port in a column of its own after the IP column; `0`: the port after the address in
+/// the IP column, as before). Read with `Prefs::get_bool(PEERS_PORT_KEY, true)`.
+pub const PEERS_PORT_KEY: &str = "ui.peers_port";
+
 /// The preference that keeps the order the Files tab's columns were dragged into: their indexes
 /// in [`FILE_COLUMNS_WITH_BARS`], left to right ("0,6,1,2"; [`column_order_pref`]). None is
 /// that table's order. The sort and the piece bars name columns by index, not by place.
@@ -194,7 +199,7 @@ fn sort_from_pref(value: &str, columns: usize) -> Option<FileSort> {
 fn list_sort_starts_descending(tab: Tab, col: usize) -> bool {
     match tab {
         Tab::Trackers => matches!(col, 3..=5),
-        Tab::Peers => col >= 3,
+        Tab::Peers => matches!(col, 3..=8),
         _ => false,
     }
 }
@@ -265,6 +270,9 @@ pub struct Detail {
     tree: Option<FileTree>,
     /// The Files tab draws each file's pieces in [`FILE_PIECE_BAR_COLUMN`] (D84).
     piece_bars: bool,
+    /// The Peers tab's Port column is off: each peer's port follows its address in the IP
+    /// column instead ([`PEERS_PORT_KEY`]; issue #18).
+    port_joined: bool,
     /// Ticks since the piece bars last asked for the pieces ([`Detail::piece_have_due`]).
     have_ticks: u64,
     /// The Files tab's sort; `None` is the torrent's order.
@@ -403,6 +411,9 @@ impl Detail {
     /// changed, so the rows moved. A column the tab does not have is no sort.
     pub fn set_sort_of(&mut self, tab: Tab, sort: Option<FileSort>) -> bool {
         let sort = sort.filter(|&(col, _)| col < tab.columns().len());
+        // the Port column sorts only while it is shown
+        let sort =
+            sort.filter(|&(col, _)| !(tab == Tab::Peers && col == PEER_PORT_COLUMN && self.port_joined));
         match tab {
             Tab::Files => self.set_file_sort(sort),
             Tab::Trackers if self.tracker_sort != sort => {
@@ -628,6 +639,27 @@ impl Detail {
         self.piece_bars
     }
 
+    /// Whether the Peers tab shows its Port column ([`PEERS_PORT_KEY`]; issue #18).
+    pub fn peer_port_column(&self) -> bool {
+        !self.port_joined
+    }
+
+    /// Shows or hides the Peers tab's Port column; true when it changed (the view adds or
+    /// removes the column, see [`peer_columns_shown`]). Hidden, the IP column shows each
+    /// address with its port, and a sort by port goes back to the engine's order (the caller
+    /// keeps [`Detail::sort_of`] under [`PEERS_SORT_KEY`] again).
+    pub fn set_peer_port_column(&mut self, on: bool) -> bool {
+        if self.port_joined != on {
+            return false;
+        }
+        self.port_joined = !on;
+        if !on && self.peer_sort.is_some_and(|(c, _)| c == PEER_PORT_COLUMN) {
+            self.peer_sort = None;
+            self.sort_peers();
+        }
+        true
+    }
+
     /// Turns the Files tab's piece bars on or off; true when it changed (the view adds or
     /// removes the column).
     pub fn set_piece_bars(&mut self, on: bool) -> bool {
@@ -784,6 +816,7 @@ impl Detail {
     pub fn cell(&self, tab: Tab, row: usize, col: usize) -> String {
         match tab {
             Tab::Trackers => self.trackers.get(row).map(|t| tracker_cell(t, col)),
+            Tab::Peers if col == 0 && self.port_joined => self.peers.get(row).map(peer_address),
             Tab::Peers => self.peers.get(row).map(|p| peer_cell(p, col)),
             Tab::Pieces => self.partial.get(row).map(|p| piece_cell(p, col)),
             Tab::Files => match &self.tree {
@@ -1155,8 +1188,13 @@ pub fn tracker_status(t: &AnnounceEntry) -> String {
     }
 }
 
-/// The IP column fits a country flag, the longest IPv4 address with its port and " [uTP]".
-pub const PEER_COLUMNS: [ColumnDef; 9] = [
+/// The Peers tab's columns by index, the index the sort and `Detail::cell` use. The Port column
+/// (issue #18, [`PEER_PORT_COLUMN`]) is the last by index, so the sorts kept before it came
+/// (`ui.peers_sort`) still name the same columns, and shown after the IP column
+/// ([`peer_columns_shown`]). The IP column keeps the width that fits a country flag, the
+/// longest IPv4 address with its port and " [uTP]", for the Port column off; on, it has room
+/// for most IPv6 addresses.
+pub const PEER_COLUMNS: [ColumnDef; 10] = [
     (S::ColIp, 190, false),
     (S::ColClient, 130, false),
     (S::ColFlags, 60, false),
@@ -1166,7 +1204,27 @@ pub const PEER_COLUMNS: [ColumnDef; 9] = [
     (S::ColReqs, 50, true),
     (S::ColDownloaded, 75, true),
     (S::ColUploaded, 75, true),
+    (S::ColPort, 55, true),
 ];
+
+/// The Peers tab's Port column in [`PEER_COLUMNS`] (issue #18).
+pub const PEER_PORT_COLUMN: usize = 9;
+
+/// The Peers tab's columns while the Port column is on (all of [`PEER_COLUMNS`]) or off (all
+/// but the last, the Port column), by index: a view that adds and removes columns (Win32)
+/// builds these, then puts them in [`peer_columns_shown`]'s order.
+pub fn peer_columns(port: bool) -> &'static [ColumnDef] {
+    if port { &PEER_COLUMNS } else { &PEER_COLUMNS[..PEER_PORT_COLUMN] }
+}
+
+/// The Peers tab's columns as shown, left to right, by their index in [`PEER_COLUMNS`]: the
+/// Port column after the IP column while it is on, not there while it is off (the port is then
+/// in the IP column, [`Detail::cell`]).
+pub fn peer_columns_shown(port: bool) -> &'static [usize] {
+    const WITH_PORT: [usize; 10] = [0, PEER_PORT_COLUMN, 1, 2, 3, 4, 5, 6, 7, 8];
+    const WITHOUT: [usize; 9] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+    if port { &WITH_PORT } else { &WITHOUT }
+}
 
 /// Orders `items` (with `pos`, each one's place in the engine's list) by `cmp`, ties by `pos`:
 /// with a `cmp` that finds every pair equal, back to the engine's order.
@@ -1248,6 +1306,8 @@ fn peer_cmp(col: usize, a: &PeerInfo, b: &PeerInfo) -> std::cmp::Ordering {
             .cmp(&(b.download_queue_length, b.upload_queue_length)),
         7 => a.total_download.cmp(&b.total_download),
         8 => a.total_upload.cmp(&b.total_upload),
+        // web seeds (no port shown) after the peers
+        PEER_PORT_COLUMN => (a.url.is_some(), a.ip.port()).cmp(&(b.url.is_some(), b.ip.port())),
         _ => std::cmp::Ordering::Equal,
     }
 }
@@ -1285,15 +1345,21 @@ pub fn peer_country(p: &PeerInfo) -> Option<crate::geoip::Country> {
     crate::geoip::lookup(p.ip.ip())
 }
 
-/// A peer's cell. A web seed shows its URL in the IP column (its `client` is the server's
-/// `Server` header), as µTorrent did; a uTP peer's address ends with " [uTP]", as in µTorrent
-/// (issue #10). Only the shown text: sorting and finding the row again use the address.
+/// A peer's cell by [`PEER_COLUMNS`] index. A web seed shows its URL in the IP column (its
+/// `client` is the server's `Server` header) and no port, as µTorrent did; a uTP peer's address
+/// ends with " [uTP]", as in µTorrent (issue #10). The IP column holds the address alone, the
+/// Port column its port (issue #18); [`peer_address`] is the IP column with the port, while the
+/// Port column is off. Only the shown text: sorting and finding the row again use the address.
 pub fn peer_cell(p: &PeerInfo, col: usize) -> String {
     match col {
         0 => match &p.url {
             Some(url) => url.clone(),
-            None if p.flags.contains(PeerFlags::UTP_SOCKET) => format!("{} [uTP]", p.ip),
-            None => p.ip.to_string(),
+            None if p.flags.contains(PeerFlags::UTP_SOCKET) => format!("{} [uTP]", p.ip.ip()),
+            None => p.ip.ip().to_string(),
+        },
+        PEER_PORT_COLUMN => match &p.url {
+            Some(_) => String::new(),
+            None => p.ip.port().to_string(),
         },
         1 => p.client.clone(),
         2 => peer_flags(p),
@@ -1304,6 +1370,16 @@ pub fn peer_cell(p: &PeerInfo, col: usize) -> String {
         7 => fmt::size(p.total_download),
         8 => fmt::size(p.total_upload),
         _ => String::new(),
+    }
+}
+
+/// The IP column with the peer's port ("1.2.3.4:6881", "[2001:db8::1]:6881"), shown while the
+/// Port column is off ([`PEERS_PORT_KEY`]); a web seed's URL as in [`peer_cell`].
+pub fn peer_address(p: &PeerInfo) -> String {
+    match &p.url {
+        Some(url) => url.clone(),
+        None if p.flags.contains(PeerFlags::UTP_SOCKET) => format!("{} [uTP]", p.ip),
+        None => p.ip.to_string(),
     }
 }
 
@@ -1573,10 +1649,19 @@ mod tests {
         assert_eq!(peer_flags(&p), "dE");
         assert_eq!(peer_cell(&p, 3), "50.0");
         assert_eq!(peer_cell(&p, 6), "3 | 0");
-        assert_eq!(peer_cell(&p, 0), "10.0.0.1:6881");
+        // the address and its port in columns of their own (issue #18), or together
+        assert_eq!(peer_cell(&p, 0), "10.0.0.1");
+        assert_eq!(peer_cell(&p, PEER_PORT_COLUMN), "6881");
+        assert_eq!(peer_address(&p), "10.0.0.1:6881");
         // a uTP peer: µTorrent's " [uTP]" after the address (issue #10), and the P flag
         let u = PeerInfo { flags: p.flags | PeerFlags::UTP_SOCKET, ..p.clone() };
-        assert_eq!(peer_cell(&u, 0), "10.0.0.1:6881 [uTP]");
+        assert_eq!(peer_cell(&u, 0), "10.0.0.1 [uTP]");
+        assert_eq!(peer_address(&u), "10.0.0.1:6881 [uTP]");
+        // IPv6: the address without brackets alone, with them before a port
+        let v6 = PeerInfo { ip: "[2001:db8::1]:51413".parse().unwrap(), ..p.clone() };
+        assert_eq!(peer_cell(&v6, 0), "2001:db8::1");
+        assert_eq!(peer_cell(&v6, PEER_PORT_COLUMN), "51413");
+        assert_eq!(peer_address(&v6), "[2001:db8::1]:51413");
         assert_eq!(peer_flags(&u), "dEP");
         // a web seed: the URL in the IP column, the server header as the client
         let w = PeerInfo {
@@ -1586,7 +1671,59 @@ mod tests {
             ..p
         };
         assert_eq!(peer_cell(&w, 0), "http://mirror.example/ubuntu.iso");
+        assert_eq!(peer_cell(&w, PEER_PORT_COLUMN), "", "a web seed has no port to show");
+        assert_eq!(peer_address(&w), "http://mirror.example/ubuntu.iso");
         assert_eq!(peer_cell(&w, 1), "nginx");
+    }
+
+    #[test]
+    fn the_port_column_shows_after_the_ip_column_or_joins_it() {
+        assert_eq!(PEER_COLUMNS[PEER_PORT_COLUMN].0, S::ColPort);
+        assert_eq!(Tab::Peers.columns().len(), 10);
+        // the columns before it keep their indexes (the sorts kept as `ui.peers_sort`)
+        let before = [S::ColIp, S::ColClient, S::ColFlags, S::ColPercent, S::ColDownSpeed];
+        assert!(before.iter().enumerate().all(|(i, &t)| PEER_COLUMNS[i].0 == t));
+        assert_eq!(PEER_COLUMNS[8].0, S::ColUploaded);
+        assert_eq!(peer_columns_shown(true), [0, 9, 1, 2, 3, 4, 5, 6, 7, 8]);
+        assert_eq!(peer_columns_shown(false), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+        assert_eq!(peer_columns(true), &PEER_COLUMNS[..]);
+        assert_eq!(peer_columns(false).len(), PEER_PORT_COLUMN);
+        assert!(peer_columns(false).iter().all(|c| c.0 != S::ColPort));
+
+        let mut d = Detail::default();
+        assert!(d.peer_port_column(), "on by default");
+        let p = |ip: &str| PeerInfo {
+            ip: ip.parse().unwrap(),
+            ..peer(PeerFlags::INTERESTING, PeerSource::TRACKER)
+        };
+        d.set_peers(vec![p("10.0.0.2:51413"), p("10.0.0.1:6881"), p("10.0.0.3:80")]);
+        assert_eq!(d.cell(Tab::Peers, 0, 0), "10.0.0.2");
+        assert_eq!(d.cell(Tab::Peers, 0, PEER_PORT_COLUMN), "51413");
+        // the port sorts by number, ascending first
+        assert_eq!(d.toggle_sort_of(Tab::Peers, PEER_PORT_COLUMN), Some((PEER_PORT_COLUMN, false)));
+        let ports = |d: &Detail| (0..3).map(|r| d.cell(Tab::Peers, r, PEER_PORT_COLUMN)).collect::<Vec<_>>();
+        assert_eq!(ports(&d), ["80", "6881", "51413"]);
+        assert_eq!(d.toggle_sort_of(Tab::Peers, PEER_PORT_COLUMN), Some((PEER_PORT_COLUMN, true)));
+        assert_eq!(ports(&d), ["51413", "6881", "80"]);
+        assert!(!d.set_peer_port_column(true), "no change");
+
+        // off: the address with its port in the IP column, a sort by port back to the
+        // engine's order, and no sort by the column it does not show
+        assert!(d.set_peer_port_column(false));
+        assert!(!d.peer_port_column());
+        assert_eq!(d.sort_of(Tab::Peers), None);
+        let ips = |d: &Detail| (0..3).map(|r| d.cell(Tab::Peers, r, 0)).collect::<Vec<_>>();
+        assert_eq!(ips(&d), ["10.0.0.2:51413", "10.0.0.1:6881", "10.0.0.3:80"]);
+        assert!(!d.set_sort_of(Tab::Peers, Some((PEER_PORT_COLUMN, false))));
+        assert_eq!(d.sort_of(Tab::Peers), None);
+        // another sort stays through the switch
+        assert!(d.set_sort_of(Tab::Peers, Some((0, false))));
+        assert_eq!(ips(&d), ["10.0.0.1:6881", "10.0.0.2:51413", "10.0.0.3:80"]);
+        assert!(d.set_peer_port_column(true));
+        assert_eq!(d.sort_of(Tab::Peers), Some((0, false)));
+        assert_eq!(ips(&d), ["10.0.0.1", "10.0.0.2", "10.0.0.3"]);
+        // a kept sort by port reads back while the column is on
+        assert_eq!(sort_from_pref_of(Tab::Peers, "9:desc"), Some((9, true)));
     }
 
     #[test]
@@ -1598,6 +1735,8 @@ mod tests {
             down_speed: down,
             ..peer(PeerFlags::INTERESTING, PeerSource::TRACKER)
         };
+        // with the Port column off, the IP column shows each port too
+        d.set_peer_port_column(false);
         let ips = |d: &Detail| (0..d.rows(Tab::Peers)).map(|r| d.cell(Tab::Peers, r, 0)).collect::<Vec<_>>();
         let engine = || {
             vec![
