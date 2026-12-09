@@ -165,7 +165,7 @@ Open:
   TLS library would change the current dependency policy. Server identities use
   the exported but undocumented `SecIdentityCreate` via `dlsym`; a temporary
   keychain is the public alternative if that symbol disappears. The backend
-  requires macOS 10.14 APIs; the Mac GUI needs macOS 11 (D61).
+  requires macOS 10.14 APIs; the Mac GUI needs macOS 26 (D95).
 - Web seeds and proxy tunnels need loopback HTTPS tests with a trusted test
   certificate. SChannel certificate-chain delivery needs a real CA-chain check.
 - HTTPS Web UI: open in Firefox and Chrome, compare the printed fingerprint,
@@ -503,8 +503,8 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
 
 - **Native macOS GUI (D61, [MACOS_GUI.md](MACOS_GUI.md), 2026-11-06_094234_1793954554)** follow-ups outside its slices:
   move the GTK GUI onto `frontend::app` once the Mac GUI has proven it (about 1,500 fewer GTK
-  lines, re-tested on Xubuntu); a macOS 11-14 VM, since the owner's VM runs 15.8 and the GUI
-  claims 11; notarization, which needs an Apple developer account (the owner's question);
+  lines, re-tested on Xubuntu); a macOS 26 VM, since the owner's VM runs 15.8 and the GUI
+  needs 26 (D95); notarization, which needs an Apple developer account (the owner's question);
   status-bar speed-limit menus, absent in every GUI; a monochrome rook for the menu bar.
   The GTK notes below apply until slice K drops the GTK bundle on macOS.
   From wave 0 (2026-11-06_112123_1793960483): a 1024 px app icon source (the icns stops at

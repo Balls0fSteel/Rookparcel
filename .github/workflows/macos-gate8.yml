@@ -9,8 +9,8 @@ on:
   workflow_dispatch:
     inputs:
       runner:
-        description: "macos-15 (Apple silicon) or macos-15-intel; the app is uploaded too, for a Mac to try"
-        default: macos-15
+        description: "a macOS 26 or later runner (macos-26), as the app needs (D95); the app is uploaded too, for a Mac to try"
+        default: macos-26
 
 env:
   CARGO_TERM_COLOR: always
@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       # the native GUI (crates/cocoa, D61) for the runner's own architecture
-      - run: cargo build --release --locked -p rookparcel-mac -p rookparcel-nox
+      - run: MACOSX_DEPLOYMENT_TARGET=26.0 cargo build --release --locked -p rookparcel-mac -p rookparcel-nox
       - name: Rookparcel.app
         run: |
           family=$(tr -d '[:space:]' < assets/patina-icons/app-icon.txt)

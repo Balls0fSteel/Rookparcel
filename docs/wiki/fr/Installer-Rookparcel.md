@@ -16,7 +16,7 @@ Chaque version se trouve sur la [page des versions](https://github.com/Balls0fSt
 | Bureau Linux, Flatpak | `Rookparcel-<version>-<arch>.flatpak` | la fenêtre GTK 4 sur l'environnement d'exécution GNOME 51 de Flathub |
 | Linux, binaires simples | `rookparcel-<version>-linux-<arch>.tar.gz` | `rookparcel-gtk`, `rookparcel-nox`, l'entrée de bureau et les unités systemd ; ils utilisent le GTK 4 (4.12 ou plus récent) et l'OpenSSL 3 du système |
 | Serveur Linux, sans fenêtre | `rookparcel-nox-<version>-<arch>.AppImage` | `rookparcel-nox` avec OpenSSL inclus |
-| macOS, Apple silicon ou Intel | `Rookparcel-<version>-macos.dmg` | `Rookparcel.app`, la fenêtre macOS native, une seule application pour les deux types de Mac (macOS 11 Big Sur ou plus récent) |
+| macOS, Apple silicon ou Intel | `Rookparcel-<version>-macos.dmg` | `Rookparcel.app`, la fenêtre macOS native, une seule application pour les deux types de Mac (macOS 26 Tahoe ou plus récent) |
 | macOS, sans fenêtre | `rookparcel-nox-<version>-macos-<arch>.tar.gz` | `rookparcel-nox` pour Apple silicon (`arm64`, macOS 11 ou plus récent) et Intel (`x86_64`, macOS 10.14 ou plus récent) |
 
 La fenêtre sous Linux et les BSD est la version GTK ; sous macOS, c'est une application Mac native. Les deux fonctionnent comme la version Windows ; là où elles diffèrent, les pages du wiki l'indiquent. Pour faire tourner le démon sans fenêtre, voyez [Utiliser rookparcel-nox](Utiliser-rookparcel-nox).
@@ -149,7 +149,7 @@ Décompressez l'archive et lancez `rookparcel-gtk`. Un fichier `rookparcel.ini` 
 
 L'image disque contient ces étapes dans `How to open Rookparcel.html`, et le [guide d'installation](https://balls0fsteel.github.io/Rookparcel/install.html#macos) du site les montre avec des images.
 
-L'application fonctionne sous macOS 11 Big Sur ou plus récent, sur les Mac Apple silicon comme Intel : l'unique `Rookparcel.app` contient les deux. Les réglages et les torrents vont dans `~/Library/Application Support/Rookparcel/mac`.
+L'application fonctionne sous macOS 26 Tahoe ou plus récent, sur les Mac Apple silicon comme Intel : l'unique `Rookparcel.app` contient les deux. Les réglages et les torrents vont dans `~/Library/Application Support/Rookparcel/mac`.
 
 ### Passer de la version GTK
 

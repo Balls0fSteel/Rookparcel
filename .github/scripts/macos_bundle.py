@@ -8,7 +8,7 @@ macos-gate8.yml.
                          --icon-dir DIR --app-id ID --version V --out Rookparcel.app [--extra FILE]...
       The native AppKit GUI (crates/cocoa): Contents/MacOS/Rookparcel is the binary itself (two
       are joined with `lipo` into one universal binary), Contents/Info.plist (NSPrincipalClass
-      NSApplication, macOS 11 at least, CFBundleLocalizations for the shipped languages, the
+      NSApplication, macOS 26 at least (D95), CFBundleLocalizations for the shipped languages, the
       document and URL types), Contents/Resources/Rookparcel.icns (with the 1024 px entry when
       DIR has a 1024.png) and the --extra files; the binary may link only the system's
       libraries. The whole app is ad-hoc signed.
@@ -37,6 +37,9 @@ import subprocess
 import sys
 
 SYSTEM = ('/usr/lib/', '/System/')
+# the app's floor (D95): it is built with the macOS 26 SDK and its look needs 26; Finder refuses
+# to open it on anything older, instead of letting it crash on an AppKit class 26 brought
+MIN_MACOS = '26.0'
 MACHO_MAGIC = (b'\xcf\xfa\xed\xfe', b'\xce\xfa\xed\xfe', b'\xfe\xed\xfa\xcf', b'\xfe\xed\xfa\xce',
                b'\xca\xfe\xba\xbe')
 
@@ -328,7 +331,7 @@ def make_native(tools, a):
     log('== check')
     problems, minos = check(tools, app, macos)
     report(problems, a.out)
-    minos = max(minos or '11.0', '11.0', key=version_key)
+    minos = max(minos or MIN_MACOS, MIN_MACOS, key=version_key)
     log('minimum macOS (the highest LC_BUILD_VERSION minos inside): ' + minos)
     with open(os.path.join(contents, 'Info.plist'), 'wb') as f:
         plistlib.dump(native_plist(a.app_id, a.version, minos, languages(a.lang_dir)), f)

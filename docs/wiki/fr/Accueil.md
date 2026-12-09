@@ -10,7 +10,7 @@ Rookparcel existe sous la forme de quatre programmes :
 |---|---|---|
 | `rookparcel.exe` | Windows 10 et 11 | la fenêtre Windows (interface graphique) |
 | `rookparcel-gtk` | Linux, BSD | la fenêtre GTK 4 (interface graphique) : la même fenêtre principale et les mêmes boîtes de dialogue, avec quelques différences indiquées sur chaque page |
-| `Rookparcel.app` | macOS 11 ou plus récent, Apple silicon et Intel | la fenêtre macOS native (interface graphique) : la même fenêtre principale et les mêmes boîtes de dialogue, avec la barre des menus du Mac et les raccourcis <kbd>⌘</kbd> |
+| `Rookparcel.app` | macOS 26 ou plus récent, Apple silicon et Intel | la fenêtre macOS native (interface graphique) : la même fenêtre principale et les mêmes boîtes de dialogue, avec la barre des menus du Mac et les raccourcis <kbd>⌘</kbd> |
 | `rookparcel-nox` | tous | fonctionne sans fenêtre, piloté depuis un navigateur par son interface web |
 
 La plupart des pages décrivent la fenêtre Windows, puis indiquent ce qui diffère dans la fenêtre GTK et dans l'interface web. L'application macOS fonctionne comme la fenêtre GTK ; là où elle diffère, la page a une section macOS : [Installer Rookparcel](Installer-Rookparcel#macos), [Raccourcis clavier](Raccourcis-clavier#macos), [Zone de notification et démarrage](Zone-de-notification-et-démarrage#macos), [Référence des préférences](Référence-des-préférences#différences-sous-macos) et [Arrêt automatique](Arrêt-automatique). *L'application macOS native existe depuis la version 1.2.19 ; les versions précédentes proposent la fenêtre GTK pour Apple silicon sous macOS.*

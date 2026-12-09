@@ -8,7 +8,7 @@ Rookparcel comes as four programs:
 |---|---|---|
 | `rookparcel.exe` | Windows 10 and 11 | the Windows window (GUI) |
 | `rookparcel-gtk` | Linux, BSD | the GTK 4 window (GUI): the same main window and dialogs, with a few differences noted on each page |
-| `Rookparcel.app` | macOS 11 or newer, Apple silicon and Intel | the native macOS window (GUI): the same main window and dialogs, with the Mac's menu bar and <kbd>⌘</kbd> shortcuts |
+| `Rookparcel.app` | macOS 26 or newer, Apple silicon and Intel | the native macOS window (GUI): the same main window and dialogs, with the Mac's menu bar and <kbd>⌘</kbd> shortcuts |
 | `rookparcel-nox` | all of them | runs without a window, controlled from a browser through its Web UI |
 
 Most pages describe the Windows window and then say what differs in the GTK window and the Web UI. The macOS app works like the GTK window; where it differs, the page has a macOS section: [Installing Rookparcel](Installing-Rookparcel#macos), [Keyboard shortcuts](Keyboard-shortcuts#macos), [Tray, notifications and startup](Tray-notifications-and-startup#macos), [Preferences reference](Preferences-reference#differences-on-macos) and [Auto Shutdown](Auto-shutdown). *The native macOS app is new in 1.2.19; releases before it have the GTK window for Apple silicon on macOS.*

@@ -16,7 +16,7 @@ cd "$SRC"
 flags=(-j 1 -p rookparcel-mac)
 [ "$PROFILE" = release ] && flags+=(--release)
 start=$(date +%s)
-CARGO_TARGET_DIR="$RP/target" MACOSX_DEPLOYMENT_TARGET=11.0 nice -n 19 cargo build "${flags[@]}"
+CARGO_TARGET_DIR="$RP/target" MACOSX_DEPLOYMENT_TARGET=26.0 nice -n 19 cargo build "${flags[@]}"
 echo "build: $PROFILE in $(( $(date +%s) - start )) s"
 
 family=$(tr -d '[:space:]' < assets/patina-icons/app-icon.txt)

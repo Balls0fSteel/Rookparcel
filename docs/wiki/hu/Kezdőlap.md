@@ -12,7 +12,7 @@ A Rookparcel négy programból áll:
 |---|---|---|
 | `rookparcel.exe` | Windows 10 és 11 | a Windows-os ablak (grafikus felület) |
 | `rookparcel-gtk` | Linux, BSD | a GTK 4-es ablak (grafikus felület): ugyanaz a főablak és ugyanazok a párbeszédablakok, néhány eltéréssel, amelyeket az egyes oldalak megemlítenek |
-| `Rookparcel.app` | macOS 11 vagy újabb, Apple silicon és Intel | a natív macOS-es ablak (grafikus felület): ugyanaz a főablak és ugyanazok a párbeszédablakok, a Mac menüsorával és <kbd>⌘</kbd> billentyűparancsaival |
+| `Rookparcel.app` | macOS 26 vagy újabb, Apple silicon és Intel | a natív macOS-es ablak (grafikus felület): ugyanaz a főablak és ugyanazok a párbeszédablakok, a Mac menüsorával és <kbd>⌘</kbd> billentyűparancsaival |
 | `rookparcel-nox` | mindegyik | ablak nélkül fut, böngészőből, a webes felületén át vezérelhető |
 
 A legtöbb oldal a Windows-os ablakot írja le, majd megmondja, miben tér el a GTK-s ablak és a webes felület. A macOS-es alkalmazás a GTK-s ablakhoz hasonlóan működik; ahol eltér, az oldalon macOS-szakasz van: [A Rookparcel telepítése](A-Rookparcel-telepítése#macos), [Billentyűparancsok](Billentyűparancsok#macos), [Tálca, értesítések és indítás](Tálca-értesítések-és-indítás#macos), [A beállítások leírása](A-beállítások-leírása#különbségek-macos-en) és [Automatikus leállítás](Automatikus-leállítás). *A natív macOS-es alkalmazás az 1.2.19-es verzióban jelent meg; az előtte kiadott verziók macOS-en az Apple silicon számára készült GTK-s ablakot tartalmazzák.*

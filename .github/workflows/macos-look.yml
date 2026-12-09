@@ -3,15 +3,14 @@ name: macOS look
 # The Mac app's look on one macOS (D95, docs/work/macos-liquid-glass.md), run by hand: builds
 # Rookparcel.app with the macOS 26 SDK (as the release does) for the runner's own architecture,
 # runs it with --demo 40 in light and dark, and uploads screen pictures of the main window and
-# Preferences. macos-15 / macos-15-intel show the look before Liquid Glass (Sequoia, still
-# supported by Apple), macos-26 the Liquid Glass one.
+# Preferences. The app needs macOS 26 or later (D95), so the runner is a macOS 26 one.
 
 on:
   workflow_dispatch:
     inputs:
       runner:
-        description: "macos-15, macos-15-intel or macos-26"
-        default: macos-15
+        description: "a macOS 26 or later runner (macos-26)"
+        default: macos-26
 
 env:
   CARGO_TERM_COLOR: always
@@ -40,7 +39,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Build
         run: |
-          MACOSX_DEPLOYMENT_TARGET=11.0 cargo build --release --locked -p rookparcel-mac
+          MACOSX_DEPLOYMENT_TARGET=26.0 cargo build --release --locked -p rookparcel-mac
           family=$(tr -d '[:space:]' < assets/patina-icons/app-icon.txt)
           python3 .github/scripts/macos_bundle.py native \
             --binary target/release/rookparcel-mac \

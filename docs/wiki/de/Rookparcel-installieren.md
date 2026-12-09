@@ -16,7 +16,7 @@ Jede Version steht auf der [Releases-Seite](https://github.com/Balls0fSteel/Rook
 | Linux-Desktop, Flatpak | `Rookparcel-<version>-<arch>.flatpak` | das GTK-4-Fenster auf der GNOME-51-Runtime von Flathub |
 | Linux, einfache Programmdateien | `rookparcel-<version>-linux-<arch>.tar.gz` | `rookparcel-gtk`, `rookparcel-nox`, der Desktop-Eintrag und die systemd-Units; sie verwenden GTK 4 (4.12 oder neuer) und OpenSSL 3 des Systems |
 | Linux-Server, ohne Fenster | `rookparcel-nox-<version>-<arch>.AppImage` | `rookparcel-nox` mit mitgeliefertem OpenSSL |
-| macOS, Apple Silicon oder Intel | `Rookparcel-<version>-macos.dmg` | `Rookparcel.app`, das native macOS-Fenster, eine App für beide Mac-Arten (macOS 11 Big Sur oder neuer) |
+| macOS, Apple Silicon oder Intel | `Rookparcel-<version>-macos.dmg` | `Rookparcel.app`, das native macOS-Fenster, eine App für beide Mac-Arten (macOS 26 Tahoe oder neuer) |
 | macOS, ohne Fenster | `rookparcel-nox-<version>-macos-<arch>.tar.gz` | `rookparcel-nox` für Apple Silicon (`arm64`, macOS 11 oder neuer) und Intel (`x86_64`, macOS 10.14 oder neuer) |
 
 Das Fenster unter Linux und den BSDs ist die GTK-Version; unter macOS ist es eine native Mac-App. Beide funktionieren wie die Windows-Version; wo sie sich unterscheiden, sagen es die Wiki-Seiten. Zum Betrieb des Daemons ohne Fenster siehe [rookparcel-nox betreiben](rookparcel-nox-betreiben).
@@ -149,7 +149,7 @@ Entpacken Sie es und starten Sie `rookparcel-gtk`. Eine Datei `rookparcel.ini` n
 
 Das Disk-Image enthält diese Schritte in `How to open Rookparcel.html`, und die [Installationsanleitung](https://balls0fsteel.github.io/Rookparcel/install.html#macos) der Website zeigt sie mit Bildern.
 
-Die App läuft unter macOS 11 Big Sur oder neuer, auf Macs mit Apple Silicon und Intel gleichermaßen: Das eine `Rookparcel.app` enthält beides. Einstellungen und Torrents kommen nach `~/Library/Application Support/Rookparcel/mac`.
+Die App läuft unter macOS 26 Tahoe oder neuer, auf Macs mit Apple Silicon und Intel gleichermaßen: Das eine `Rookparcel.app` enthält beides. Einstellungen und Torrents kommen nach `~/Library/Application Support/Rookparcel/mac`.
 
 ### Von der GTK-Version umsteigen
 

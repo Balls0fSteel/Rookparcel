@@ -13,8 +13,8 @@ How a version goes out (PLAN.md D22, Road to 1.0 items 6, 7 and 14). The files a
 | `Rookparcel-<version>-x86_64.AppImage`, `-aarch64.AppImage` | the GTK GUI with GTK 4.14 and every library it needs but glibc (linuxdeploy and its GTK plugin; GTK and GLib built for it, D81) | `ubuntu:22.04` container on `ubuntu-24.04`, `ubuntu-24.04-arm` ([`packaging/appimage`](../packaging/appimage/README.md)) |
 | `rookparcel-nox-<version>-x86_64.AppImage`, `-aarch64.AppImage` | `rookparcel-nox` with OpenSSL; a terminal program, kept out of the menus | `ubuntu:22.04` container, as above |
 | `Rookparcel-<version>-x86_64.flatpak`, `-aarch64.flatpak` | the GTK GUI as a single-file Flatpak bundle on the GNOME 51 runtime (see [Flatpak](#flatpak)) | `ubuntu-24.04`, `ubuntu-24.04-arm`, in Flathub's builder container |
-| `Rookparcel-<version>-macos.dmg` | `Rookparcel.app`: the native AppKit GUI (`rookparcel-mac`, D61) as one universal binary for Apple silicon and Intel, macOS 11 or later, ad-hoc signed; the two texts | `macos-15` (x86_64 cross-built and joined with `lipo`) |
-| `rookparcel-nox-<version>-macos-arm64.tar.gz`, `-macos-x86_64.tar.gz` | `rookparcel-nox` (system libraries only: TLS is Secure Transport, D9), the two texts | `macos-15` (x86_64 cross-built) |
+| `Rookparcel-<version>-macos.dmg` | `Rookparcel.app`: the native AppKit GUI (`rookparcel-mac`, D61) as one universal binary for Apple silicon and Intel, macOS 26 or later (D95), ad-hoc signed; the two texts | `macos-26` (x86_64 cross-built and joined with `lipo`) |
+| `rookparcel-nox-<version>-macos-arm64.tar.gz`, `-macos-x86_64.tar.gz` | `rookparcel-nox` (system libraries only: TLS is Secure Transport, D9), the two texts | `macos-26` (x86_64 cross-built) |
 | `rookparcel-icons-<version>.zip`, `rookparcel-icon-pack-bold-<version>.zip` | icon packs (D91, [ICON-PACKS.md](ICON-PACKS.md)): every built-in icon in the pack layout to start a pack from, and "Bold 1.2" (the toolbar before 1.2.99); [`tools/icon-packs/make_packs.py`](../tools/icon-packs/make_packs.py), standard library only | `ubuntu-24.04`, in the release job |
 | `SHA256SUMS` | the files' SHA-256 | |
 | `ghcr.io/balls0fsteel/rookparcel-nox:<version>`, `:latest` | not a release file: the container image of `rookparcel-nox` ([`Dockerfile`](../Dockerfile), Debian bookworm-slim with OpenSSL 3) for `linux/amd64` and `linux/arm64`, pushed to GitHub's registry; `:latest` only for a version without a suffix (see [Container image](#container-image)) | `ubuntu-24.04`, `ubuntu-24.04-arm` |
@@ -93,8 +93,9 @@ elevates through UAC and starts from a clean registry):
   the two with `lipo`. The runner is Apple silicon: it starts the arm64 half; the x86_64 half
   runs there only through Rosetta (`arch -x86_64 ... --version`, a warning when it cannot). Intel
   Macs get nox tarballs too.
-- **macOS version:** 11 Big Sur or later for the app; the job writes the highest `minos` of the
-  binary's slices into `LSMinimumSystemVersion` and the run's summary. nox needs macOS 11 on
+- **macOS version:** 26 Tahoe or later for the app (D95; the last macOS for Intel Macs too),
+  built with the macOS 26 SDK; the job writes the highest `minos` of the binary's slices, at
+  least 26.0, into `LSMinimumSystemVersion` and the run's summary. nox needs macOS 11 on
   Apple silicon and 10.14 on Intel (`SecTrustEvaluateWithError`, D9).
 - **Ad-hoc signed, not notarised:** Gatekeeper refuses it the first time ("cannot be opened
   because the developer cannot be verified" / "Not Opened" / "is damaged"). On macOS 15 and
