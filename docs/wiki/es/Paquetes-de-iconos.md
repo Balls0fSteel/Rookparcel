@@ -4,7 +4,7 @@
 
 Un paquete de iconos sustituye todos o parte de los iconos de la barra de herramientas, de los estados de los torrents y de las listas de Rookparcel por sus propias imágenes. Esta página explica cómo instalar y elegir un paquete, y cómo crear uno.
 
-*Nuevo en 1.2.100, todavía no en una versión publicada.*
+*Nuevo en 1.2.100.*
 
 ## Qué cambia un paquete
 

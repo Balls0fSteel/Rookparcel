@@ -4,6 +4,13 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-09_223645_1796852205: 1.2.152, the release: Port and Peer dl. columns, the Trackers tab's peer sources, the Mac in the system look
+
+- **Release text:** docs/releases/1.2.152.md (1.2.148-1.2.152; macOS 15 and older keep 1.2.147,
+  as D95 chose), the Flatpak metainfo, the version lines of the README and the wiki;
+  docs/SECURITY-REVIEW.md "Release 1.2.152". The wiki's icon-pack pages no longer say 1.2.100
+  is unpublished (in all five languages).
+
 ## 2026-12-09_211944_1796847584: 1.2.152, no trail of Tags buttons when the side panel is widened (issue #15)
 
 - **Reported:** Nemo-qB, Windows: widening the side panel smeared copies of the Tags icon

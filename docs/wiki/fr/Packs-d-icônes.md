@@ -4,7 +4,7 @@
 
 Un pack d'icônes remplace une partie ou la totalité des icônes de la barre d'outils, des états des torrents et des listes de Rookparcel par vos propres images. Cette page explique comment installer et choisir un pack, et comment en créer un.
 
-*Nouveau dans la 1.2.100, pas encore dans une version publiée.*
+*Nouveau dans la 1.2.100.*
 
 ## Ce qu'un pack change
 

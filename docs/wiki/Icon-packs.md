@@ -2,7 +2,7 @@
 
 An icon pack replaces some or all of Rookparcel's toolbar, torrent state and list icons with your own pictures. This page says how to install and choose a pack, and how to make one.
 
-*New in 1.2.100, not in a published release yet.*
+*New in 1.2.100.*
 
 ## What a pack changes
 
