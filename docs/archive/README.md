@@ -1,6 +1,6 @@
 # Planning and changelog history
 
-Last updated: 2026-12-04_213959_1796416799
+Last updated: 2026-12-09_094909_1796806149
 
 Start with [PLAN.md](../../PLAN.md) and [CHANGELOG.md](../../CHANGELOG.md). Active decision rationale is in [DECISIONS.md](../DECISIONS.md); detailed unfinished work is in [BACKLOG.md](../BACKLOG.md).
 

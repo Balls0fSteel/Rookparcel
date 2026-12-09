@@ -147,6 +147,7 @@ The key is the control's label key (`S::PrefDht` has `help.PrefDht`).
 | `GuideConnection` | uTP and TCP connects to and accepts peers over both, as before; TCP only turns uTP off both ways, as unticking Enable uTP on Preferences > BitTorrent does. Nothing else changes. | frontend setup_guide.rs (connection: Settings enable_outgoing_utp, enable_incoming_utp), the Enable uTP box on Preferences > BitTorrent |
 | `GuideSmartDisk` | Turns on gentle checks, per-drive tuning and the slow-down of downloads and uploads while a disk answers slowly. It shows ticked only while all four are on; unticking it then turns them off. | frontend setup_guide.rs (smart_disk: check_gently, tune_for_drive, disk_slow_downloads, disk_slow_uploads), docs/DISKIO.md |
 | `PeersResolveCountries` | Shows each peer's country as a flag before its address. While this is on, a free country database (about 5 MB) is downloaded, and again once a month; addresses are looked up on this computer. | win32 app.rs cmd::RESOLVE_COUNTRIES -> GuiOptions::resolve_country (D82); also View ▾ over the tab |
+| `PeersPortColumn` | Shows each peer's port in a column of its own. Off, the port follows the address in the IP column. | win32 app.rs cmd::PEERS_PORT_COLUMN -> pref ui.peers_port (issue #18); also View ▾ over the tab |
 
 ## The Advanced table
 

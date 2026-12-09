@@ -171,6 +171,9 @@ pub enum Command {
     ResolveCountries,
     /// The Peers tab's "IP Geolocation by DB-IP" link (the data's CC BY 4.0 attribution).
     GeoipLink,
+    /// The Peers tab's context menu and View pull-down: Show Port Column (issue #18; a check
+    /// mark), each peer's port in a column of its own or after its address.
+    PeersPortColumn,
 }
 
 /// The Files tab's commands (slice D), apart from [`ALL`], whose menus they are not in.
@@ -186,7 +189,7 @@ pub const FILES: [Command; 8] = [
 ];
 
 /// Every command: those without a value, then those with one (at index 0).
-pub const ALL: [Command; 79] = [
+pub const ALL: [Command; 80] = [
     Command::About,
     Command::CheckUpdates,
     Command::Preferences,
@@ -256,6 +259,7 @@ pub const ALL: [Command; 79] = [
     Command::DeleteTag,
     Command::ResolveCountries,
     Command::GeoipLink,
+    Command::PeersPortColumn,
     Command::WhySuspicious,
     Command::Profile(0),
     Command::DownLimit(0),
@@ -381,6 +385,8 @@ impl Command {
             FilesPieceBars => (95, 0),
             // the fake download check (D93: kind 96, after the piece bars')
             WhySuspicious => (96, 0),
+            // the Peers tab's Port column (issue #18: kind 97, after the fake download check's)
+            PeersPortColumn => (97, 0),
         }
     }
 
@@ -488,6 +494,8 @@ impl Command {
             94 => plain(GeoipLink),
             // the fake download check
             96 => plain(WhySuspicious),
+            // the Peers tab's Port column
+            97 => plain(PeersPortColumn),
             _ => None,
         }
     }
@@ -628,8 +636,8 @@ mod tests {
             assert!(!c.works_locked(), "{c:?}");
         }
         // the rest of the free range stays unknown (88-92 are wave 3's, 93-94 peer countries',
-        // 95 the Files tab's piece bars, 96 Why Suspicious?)
-        for kind in 97..=99 {
+        // 95 the Files tab's piece bars, 96 Why Suspicious?, 97 the Peers tab's Port column)
+        for kind in 98..=99 {
             assert_eq!(Command::from_tag(kind << SHIFT), None, "{kind}");
         }
     }
@@ -660,7 +668,7 @@ mod tests {
     #[test]
     fn the_peer_countries_kinds_are_their_own() {
         use Command::*;
-        for (c, kind) in [(ResolveCountries, 93), (GeoipLink, 94)] {
+        for (c, kind) in [(ResolveCountries, 93), (GeoipLink, 94), (PeersPortColumn, 97)] {
             assert_eq!(c.tag() >> SHIFT, kind, "{c:?}");
             assert_eq!(Command::from_tag(c.tag()), Some(c));
             assert_eq!(Command::from_tag(c.tag() + 1), None, "a plain command takes no value");

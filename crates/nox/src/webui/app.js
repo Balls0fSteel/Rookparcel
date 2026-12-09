@@ -168,6 +168,9 @@
   // the Files tab's Show Piece Bars (D84), off by default, kept per browser: the server sends
   // our pieces with the files only while it is on (`bars` in the subscription)
   let filesBars = store.get("pa.filesPieceBars", false) === true;
+  // the Peers tab's Show Port Column (issue #18), on by default, kept per browser: off, the
+  // IP column shows each address with its port (the row's `a`)
+  let peersPort = store.get("pa.peersPort", true) !== false;
   /// Subscribes to the focused torrent's tab (`detailId` null: none).
   function sendDetail() {
     send({ t: "detail", id: detailId, tab: detailTab, bars: detailTab === "files" && filesBars });
@@ -2065,6 +2068,22 @@
     if (last) onDetail(last);
     if (detailId) sendDetail();
   }
+  /// Show Port Column (issue #18): the Peers tab is built again at once from its last rows, with
+  /// or without the Port column; a sort by port goes back to the first column's.
+  function setPeersPort(on) {
+    peersPort = on;
+    store.set("pa.peersPort", on);
+    if (!on && tabSort.peers[0] === peerPortAt()) tabSort.peers = [0, false];
+    if (detailTab !== "peers") return;
+    const last = detailView && detailView.tab === "peers" ? detailView.last : null;
+    clearDetail();
+    if (last) onDetail(last);
+  }
+  /// The Peers tab's Port column, the last of the server's (frontend::detail::PEER_PORT_COLUMN).
+  function peerPortAt() {
+    const cols = (hello && hello.detail && hello.detail.peers) || [];
+    return cols.length - 1;
+  }
   function buildTab(tab, id) {
     switch (tab) {
       case "general":
@@ -2156,7 +2175,12 @@
     // Files: the piece bars' column (D84, `files_bar`) only while Show Piece Bars is on
     const barAt = tab === "files" && hello && hello.detail ? hello.detail.files_bar : undefined;
     const hasBarCol = typeof barAt === "number" && barAt < allCols.length;
-    const cols = hasBarCol && !filesBars ? allCols.filter((_, i) => i !== barAt) : allCols;
+    // Peers: the Port column (issue #18), the last by index, shown after the IP column while
+    // Show Port Column is on; off, it is left out and the IP column shows the ports
+    const portAt = tab === "peers" && allCols.length > 1 ? allCols.length - 1 : -1;
+    const portJoined = portAt >= 0 && !peersPort;
+    let cols = hasBarCol && !filesBars ? allCols.filter((_, i) => i !== barAt) : allCols;
+    if (portJoined) cols = allCols.filter((_, i) => i !== portAt);
     const barCol = hasBarCol && filesBars ? barAt : -1;
     let have = null; // our pieces for the bars, from the last message that carried them
     // Files: the fake download check's reasons (D93), each text once; a flagged row's `fake`
@@ -2164,7 +2188,8 @@
     let fakeWhy = [];
     const fakeTip = (row, path) =>
       (row.fake_name || path) + "\n" + (fakeWhy[row.fake] || "");
-    const keyOf = tab === "files" ? (r) => String(r.i) : (r) => r.c[0];
+    // a peer by its address and port (`a`), as the IP column alone may repeat
+    const keyOf = tab === "files" ? (r) => String(r.i) : tab === "peers" ? (r) => r.a || r.c[0] : (r) => r.c[0];
     // Files: the columns in the order they were dragged into (`pa.filesOrder`: indexes of all
     // the columns, as frontend::detail::FILES_ORDER_KEY keeps them); cells and sorting go by
     // the column's index, whatever its place
@@ -2174,7 +2199,9 @@
         ? columnOrder(store.get("pa.filesOrder", null), allCols.length)
             .map((a) => colIndex.indexOf(a))
             .filter((j) => j >= 0)
-        : cols.map((_, j) => j);
+        : portAt >= 0 && !portJoined
+          ? [0, portAt, ...cols.map((_, j) => j).filter((j) => j !== 0 && j !== portAt)]
+          : cols.map((_, j) => j);
     const el = document.createElement("table");
     el.className = "dt";
     const colgroup = document.createElement("colgroup");
@@ -2514,6 +2541,7 @@
         if (treeMode) tr.classList.toggle("dir", r.dir);
         r.c.forEach((text, j) => {
           const td = tr._cells[j];
+          if (j === 0 && portJoined && r.a) text = r.a;
           if (j === 0 && treeMode && td) {
             // the name under its folder's toggle, indented by depth; the path as the tip
             setTextIf(td.firstChild, r.dir ? (treeShown || r.expanded ? "▾" : "▸") : "");
@@ -2737,6 +2765,7 @@
     };
     if (peers) {
       // Resolve Countries (µTorrent's Resolve IPs spot): Preferences > UI Settings' option
+      // and Show Port Column (issue #18), kept per browser
       viewItems = () => {
         const on = !countries;
         return [
@@ -2748,6 +2777,7 @@
                 .then(() => showCountries(on))
                 .catch(() => {}),
           },
+          { label: T("PeersPortColumn"), chk: peersPort, run: () => setPeersPort(!peersPort) },
         ];
       };
       scroller.addEventListener("contextmenu", (ev) => {

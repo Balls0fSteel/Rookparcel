@@ -24,8 +24,8 @@ use rookparcel_core::{
 use rookparcel_frontend::auto_shutdown::{self, AutoShutdown, Mode as AutoMode, Step};
 use rookparcel_frontend::columns::Column;
 use rookparcel_frontend::detail::{
-    Detail, FILES_PIECE_BARS_KEY, FILES_SORT_KEY, FILES_TREE_KEY, FileMarks, FileSort, PRIORITIES, Tab,
-    file_sort_from_pref, file_sort_pref, on_disk_path, sort_from_pref_of, sort_key,
+    Detail, FILES_PIECE_BARS_KEY, FILES_SORT_KEY, FILES_TREE_KEY, FileMarks, FileSort, PEERS_PORT_KEY,
+    PRIORITIES, Tab, file_sort_from_pref, file_sort_pref, on_disk_path, sort_from_pref_of, sort_key,
 };
 use rookparcel_frontend::exclude::Pending;
 use rookparcel_frontend::export::{self, ExportTarget, Exports};
@@ -802,6 +802,52 @@ fn set_files_piece_bars(on: bool) {
         if on {
             request_detail();
         }
+    }
+}
+
+/// Shows or hides the Peers tab's Port column (issue #18, `win.peers-port`); the choice is kept
+/// as [`PEERS_PORT_KEY`]. Turned off while the tab was sorted by port, the engine's order comes
+/// back and the kept sort goes.
+fn set_peers_port(on: bool) {
+    let Some(ui) = ui() else { return };
+    let selected = ui.details.selected_list_rows(Tab::Peers);
+    let changed = with_app(|a| {
+        let keys = a.detail.row_keys(Tab::Peers, &selected);
+        let before = a.detail.sort_of(Tab::Peers);
+        if !a.detail.set_peer_port_column(on) {
+            return None;
+        }
+        a.prefs.set_bool(PEERS_PORT_KEY, on);
+        let sort = a.detail.sort_of(Tab::Peers);
+        if sort == before {
+            return Some(None);
+        }
+        // the sort by port went: the engine's order, the selection on the same peers
+        if let Some(key) = sort_key(Tab::Peers) {
+            match file_sort_pref(sort) {
+                Some(v) => a.prefs.set(key, v),
+                None => a.prefs.remove(key),
+            }
+        }
+        Some(Some((sort, a.detail.rows_of_keys(Tab::Peers, &keys))))
+    })
+    .flatten();
+    let Some(moved) = changed else { return };
+    show_peers_port(on);
+    if let Some((sort, rows)) = moved {
+        // outside `with_app`: the headers signal their sort again (and change nothing)
+        ui.details.show_list_sort(Tab::Peers, sort);
+        ui.details.list_reordered(Tab::Peers, &rows, None);
+    }
+}
+
+/// The Peers menu's check mark and the Port column follow the option.
+fn show_peers_port(on: bool) {
+    if let Some(a) = with_app(|a| a.window.lookup_action("peers-port")).flatten() {
+        a.change_state(&on.to_variant());
+    }
+    if let Some(ui) = ui() {
+        ui.details.peers_port_changed(on);
     }
 }
 
@@ -1712,6 +1758,10 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
     // the Files tab's piece bars (D84), off unless turned on before
     let files_piece_bars = prefs.get_bool(FILES_PIECE_BARS_KEY, false);
     detail.set_piece_bars(files_piece_bars);
+    // the Peers tab's Port column (issue #18), on unless turned off before; before the sorts,
+    // as a sort by port is none while it is off
+    let peers_port = prefs.get_bool(PEERS_PORT_KEY, true);
+    detail.set_peer_port_column(peers_port);
     // the Files tab's sort as last left (D78); its headers show it once the state is there
     detail.set_file_sort(prefs.get(FILES_SORT_KEY).and_then(file_sort_from_pref));
     let files_sort = detail.file_sort();
@@ -1822,6 +1872,8 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
     show_files_piece_bars(files_piece_bars);
     // the Peers menu's check mark (D82)
     show_resolve_countries(opts.gui.resolve_country);
+    // the Peers menu's Show Port Column check mark and the column (issue #18)
+    show_peers_port(peers_port);
     // the Files tab's sort (D78): the headers show the stored one (the model has it, so the
     // signal this gives is no click)
     if let Some(ui) = self::ui() {
@@ -3312,6 +3364,14 @@ fn add_actions(window: &gtk::ApplicationWindow, list: &List) {
         set_resolve_countries(!on);
     });
     window.add_action(&countries);
+    // the Peers menu's Show Port Column check item (issue #18); its state follows
+    // `show_peers_port`
+    let peers_port = stateful_action("peers-port", None, &true.to_variant());
+    peers_port.connect_activate(|a, _| {
+        let on = a.state().and_then(|s| s.get::<bool>()).unwrap_or(true);
+        set_peers_port(!on);
+    });
+    window.add_action(&peers_port);
     let relocate = action("file-relocate", None);
     relocate.connect_activate(|_, _| {
         if let Some(row) = ui().and_then(|ui| ui.details.selected_files().first().copied()) {

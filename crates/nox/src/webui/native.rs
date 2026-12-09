@@ -866,8 +866,13 @@ fn peers(e: &Entry, st: &State, msg: &mut Json) -> bool {
                 p.download_queue_length.into(),
                 p.total_download.into(),
                 p.total_upload.into(),
+                // the Port column (issue #18): a web seed has none
+                if p.url.is_some() { Json::Null } else { i64::from(p.ip.port()).into() },
             ];
             let mut r = row(cells, keys);
+            // the address with its port (a web seed's URL): the row's key, and the IP column's
+            // text while the page's Port column is off
+            r.set("a", detail::peer_address(p));
             // its country (D82) for the flag before the address: [index in the flag strips,
             // ISO code, English name]; left out while off, for a web seed, an unknown address
             if let Some(c) = detail::peer_country(p) {
@@ -1576,6 +1581,13 @@ mod tests {
             "192.0.2.5 is Germany in the demo table"
         );
         assert_eq!(raw[0].get("c").cloned(), cells, "the cells are unchanged");
+        // the IP and Port columns apart (issue #18), the address with its port as the row's key
+        let Some(Json::Arr(texts)) = raw[0].get("c") else { panic!() };
+        assert_eq!(
+            (&texts[0], &texts[detail::PEER_PORT_COLUMN]),
+            (&Json::from("192.0.2.5"), &Json::from("6881"))
+        );
+        assert_eq!(raw[0].get("a"), Some(&Json::from("192.0.2.5:6881")));
         assert!(c.on_tick(&mut st).is_empty(), "the same peers again: nothing");
         // turned off: sent again, without countries
         drop(geoip);
@@ -1708,7 +1720,7 @@ mod tests {
         assert_eq!(
             rows[0],
             [
-                "192.0.2.5:6881",
+                "192.0.2.5",
                 "qBittorrent 5.0.2",
                 "DEH",
                 "50.0",
@@ -1716,7 +1728,8 @@ mod tests {
                 "",
                 "3 | 0",
                 "2.00 kB",
-                "10 B"
+                "10 B",
+                "6881"
             ]
         );
         assert!(c.on_tick(&mut st).is_empty(), "the same peers again: nothing");

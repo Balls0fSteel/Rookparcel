@@ -65,6 +65,7 @@ The peers you are connected to. A web seed shows its address in the **IP** colum
 | Column | Meaning |
 |---|---|
 | **IP** | the peer's address, followed by [uTP] when the connection uses uTP *(new in 1.2.97)* |
+| **Port** | the peer's port *(new in 1.2.148)* |
 | **Client** | the peer's BitTorrent program |
 | **Flags** | see below |
 | **%** | how much of the torrent the peer has |
@@ -72,7 +73,9 @@ The peers you are connected to. A web seed shows its address in the **IP** colum
 | **Reqs** | requests waiting, from us and to us |
 | **Downloaded**, **Uploaded** | totals with this peer |
 
-Click a column header to sort the peers by it: **%**, the speeds, **Reqs** and the totals start with the most, **IP**, **Client** and **Flags** from the smallest (addresses by number); a second click reverses the order, a third goes back to the order the peers came in. The list keeps its sort as peers come and go and their numbers change, and the selected peers stay selected. Rookparcel remembers the sort. *New in 1.2.69.*
+**Show Port Column** in the tab's right-click menu and under **View ▾** turns the **Port** column off: the port then follows the address in the **IP** column (`1.2.3.4:6881`), as before 1.2.148. Rookparcel remembers the choice (the Web UI in each browser). *New in 1.2.148.*
+
+Click a column header to sort the peers by it: **%**, the speeds, **Reqs** and the totals start with the most, **IP**, **Port**, **Client** and **Flags** from the smallest (addresses by number); a second click reverses the order, a third goes back to the order the peers came in. The list keeps its sort as peers come and go and their numbers change, and the selected peers stay selected. Rookparcel remembers the sort. *New in 1.2.69.*
 
 The **Flags** are µTorrent's letters:
 
@@ -115,7 +118,7 @@ A folder row adds up its files' **Size** and **Done**; it has no piece columns.
 
 Drag a column header sideways to move its column, in the windows and the Web UI. Rookparcel remembers the order (the Web UI in each browser), the **Pieces** column too while piece bars are on. *New in 1.2.98.*
 
-**View ▾** at the left of the strip over the Files tab has the tab's display options: **Tree View** and **Show Piece Bars**. Over the Peers tab it has **Resolve Countries**. The right-click menus keep them too. *New in 1.2.103 in the Windows window, in the GTK window, the macOS app and the Web UI in 1.2.105; it replaces the Tree view button that sat beside the filter box.*
+**View ▾** at the left of the strip over the Files tab has the tab's display options: **Tree View** and **Show Piece Bars**. Over the Peers tab it has **Resolve Countries** and **Show Port Column**. The right-click menus keep them too. *New in 1.2.103 in the Windows window, in the GTK window, the macOS app and the Web UI in 1.2.105; it replaces the Tree view button that sat beside the filter box.*
 
 ### Sorting the file list
 

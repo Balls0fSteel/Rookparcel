@@ -345,11 +345,7 @@ impl Table {
     /// order after each drag. The cells, the sort and the shown columns go by index, so they
     /// follow their columns.
     pub fn set_reorderable(&self, order: &[usize], changed: impl Fn(Vec<usize>) + 'static) {
-        for (pos, col) in order.iter().filter_map(|&c| self.cols.get(c)).enumerate() {
-            // an existing column moves
-            self.view.insert_column(pos as u32, col);
-        }
-        fit_last(&self.view);
+        self.set_column_order(order);
         self.view.set_reorderable(true);
         let (view, cols) = (self.view.downgrade(), self.cols.clone());
         self.view.columns().connect_items_changed(move |columns, _, _, _| {
@@ -367,6 +363,16 @@ impl Table {
                 .collect();
             changed(order);
         });
+    }
+
+    /// Puts the columns in display `order` (column indexes, left to right); the cells, the sort
+    /// and the shown columns go by index, so they follow their columns.
+    pub fn set_column_order(&self, order: &[usize]) {
+        for (pos, col) in order.iter().filter_map(|&c| self.cols.get(c)).enumerate() {
+            // an existing column moves
+            self.view.insert_column(pos as u32, col);
+        }
+        fit_last(&self.view);
     }
 
     /// Shows or hides column `column`; the last column shown takes the rest of the width. A

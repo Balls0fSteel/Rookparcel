@@ -1,8 +1,8 @@
 # Rookparcel plan
 
-Last updated: 2026-12-06_103137_1796549497
+Last updated: 2026-12-09_094909_1796806149
 
-Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D93](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
+Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D94](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
 ## Vision
 
@@ -19,16 +19,16 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Current status
 
+- **1.2.148 (unreleased, 2026-12-09): issue #18, the Peers tab's Port column (D94)**, on by default, with **Show Port Column** to put the port back after the address; Win32, GTK, the Mac and the Web UI. Open: answer issue #18, BACKLOG "Peers tab Port column".
 - **1.2.147 (2026-12-06):** a session with no listen port draws random ports when Windows'
   reserved blocks refuse both protocols' draws (a CI flake since November); the web seed
   test's macOS race fixed.
 - **1.2.146 (2026-12-05): why a torrent was marked** (D93): Why Suspicious? lists the files, those the reasons name first with ⚠, and the Files tab marks them (tooltips with the reasons but on the Mac); a release review's fixes against names that fake lines or marks or hide their type.
 - **1.2.145 (2026-12-05; carries 1.2.142-1.2.144): the fake download check (D93)**: holds torrents with strong signs of a fake before they download, marks weak ones; credit to Sanjevi Rau (OrbTorrent). In Win32, GTK, the Mac, nox and both Web UIs, machine-translated. Open items in BACKLOG "Fake download check" (native review of the translations, remote marks, the Mac windows on a screen).
 - **1.2.141 (2026-12-05; carries 1.2.138-1.2.140):** issue #13, **Pre-allocate all files** on Linux and macOS, grey on Windows and FreeBSD (D92, DISKIO.md). Tested on Btrfs, XFS, NTFS, FAT, exFAT, SMB, a hard disk, GTK and the Mac VM. Review: three Lows fixed, the rest in BACKLOG "Release review 1.2.140". Open: answer issue #13.
-- **1.2.137 (2026-12-05):** the write cache box, Web UI dates in the browser's zone, the unmounted save path guard, settings copies without secrets; review leftovers in BACKLOG "Release review 1.2.137".
-- **1.2.134 (2026-12-04):** issue #12, the write hold (D3; DISKIO.md), libtorrent 2.0.16 and 2.1.3 (PORTING.md), client ID -RP1016-. **1.2.127 (2026-12-04):** DPI and discoverability. **1.2.102 (2026-12-03):** issue #9, icon packs (D91), toolbar icons (D90); its one Low left (BACKLOG "Icon skins").
-- **1.2.96 (2026-12-02; carries 1.2.82-1.2.95):** D82-D89 (peer countries, checks that continue, piece bars, uTP on fast lines, seeding by demand, the connection question, the country list mirror). **1.2.79-1.2.81:** the Gaming page (D80), AppImages on Ubuntu 22.04 (D81). **1.2.70-1.2.77:** review fixes, the storage hold (D79).
-- **Settings guard (D70, 1.2.55-1.2.57):** loss paths closed, the engine's hold (fetches too), the fixture test, a stamp compared at each start with backups; 1.2.57 has the release review's fixes. Hand checks: BACKLOG "Settings guard".
+- **1.2.137 (2026-12-05):** the write cache box, the unmounted save path guard (BACKLOG "Release review 1.2.137"). **1.2.134 (2026-12-04):** issue #12, the write hold (D3; DISKIO.md), libtorrent 2.0.16 and 2.1.3, client ID -RP1016-. **1.2.127 (2026-12-04):** DPI and discoverability. **1.2.102 (2026-12-03):** issue #9, icon packs (D91), toolbar icons (D90); its one Low left (BACKLOG "Icon skins").
+- **1.2.96 (2026-12-02):** D82-D89 (peer countries, piece bars, uTP on fast lines, seeding by demand). **1.2.79-1.2.81:** D80, D81. **1.2.70-1.2.77:** the storage hold (D79).
+- **Settings guard (D70, 1.2.55-1.2.57):** hand checks in BACKLOG "Settings guard".
 - **Native macOS GUI (D52, D61, [MACOS_GUI.md](docs/MACOS_GUI.md)):** since 1.2.19; arm64 and Retina by hand are open (BACKLOG "macOS").
 - **Renamed PaTorrent to Rookparcel** (D59, 1.2.5). Open: upgrading a real PaTorrent 1.2 install on each platform.
 - **Artwork:** the app icon is the Postal Rook (D60; [small marks](docs/art/postal-rook-small-2026-11-05/README.md), the stamp from 48 px in `assets/rookparcel-icons`); toolbar candidate C since 1.2.99 (D90, [candidates](docs/art/toolbar-candidates-2026-12-02/README.md)).
@@ -91,7 +91,7 @@ The approved decisions D1-D40 remain active in [DECISIONS.md](docs/DECISIONS.md)
 Q1-Q15 are resolved; their answers and the original Q10 interop setup are in the [plan snapshot](docs/archive/PLAN-2026-10-23.md). Current testing constraints and setup notes are in [BACKLOG.md](docs/BACKLOG.md#validation-and-development-environment).
 
 - Compare Properties > Advanced, `rss.*`, the Add dialog's wording and all 15 Preferences pages with the owner's µTorrent 2.2.1 captures in `z_exclude_uTorrent/` (BACKLOG "Win32 layout and dialogs"; Road to 1.0 item 9).
-- D46 and D50-D92 are settled.
+- D46 and D50-D94 are settled.
 - Flathub (item 7): the owner will not submit (2026-12-02), given Flathub's Generative AI policy; a volunteer may, with [docs/FLATHUB.md](docs/FLATHUB.md). Agents keep the GitHub bundle building and never open Flathub PRs.
 
 ## V1.1

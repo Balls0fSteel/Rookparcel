@@ -67,6 +67,7 @@ Die Peers, mit denen Sie verbunden sind. Ein Webseed zeigt seine Adresse in der 
 | Spalte | Bedeutung |
 |---|---|
 | **IP** | die Adresse des Peers, gefolgt von [uTP], wenn die Verbindung uTP nutzt *(neu in 1.2.97)* |
+| **Port** | der Port des Peers *(neu in 1.2.148)* |
 | **Client** | das BitTorrent-Programm des Peers |
 | **Flags** | siehe unten |
 | **%** | wie viel vom Torrent der Peer hat |
@@ -74,7 +75,9 @@ Die Peers, mit denen Sie verbunden sind. Ein Webseed zeigt seine Adresse in der 
 | **Anfr.** | wartende Anfragen, von uns und an uns |
 | **Heruntergeladen**, **Hochgeladen** | Summen mit diesem Peer |
 
-Klicken Sie auf eine Spaltenüberschrift, um die Peers danach zu sortieren: **%**, die Geschwindigkeiten, **Anfr.** und die Summen beginnen mit dem größten Wert, **IP**, **Client** und **Flags** mit dem kleinsten (Adressen nach Zahlenwert); ein zweiter Klick kehrt die Reihenfolge um, ein dritter geht zur Reihenfolge zurück, in der die Peers eingetroffen sind. Die Liste behält ihre Sortierung, während Peers kommen und gehen und sich ihre Zahlen ändern, und die ausgewählten Peers bleiben ausgewählt. Rookparcel merkt sich die Sortierung. *Neu in 1.2.69.*
+**Spalte „Port“ anzeigen** im Kontextmenü der Registerkarte und unter **Ansicht ▾** schaltet die Spalte **Port** aus: Der Port steht dann wie vor 1.2.148 hinter der Adresse in der Spalte **IP** (`1.2.3.4:6881`). Rookparcel merkt sich die Wahl (die Web-Oberfläche in jedem Browser). *Neu in 1.2.148.*
+
+Klicken Sie auf eine Spaltenüberschrift, um die Peers danach zu sortieren: **%**, die Geschwindigkeiten, **Anfr.** und die Summen beginnen mit dem größten Wert, **IP**, **Port**, **Client** und **Flags** mit dem kleinsten (Adressen nach Zahlenwert); ein zweiter Klick kehrt die Reihenfolge um, ein dritter geht zur Reihenfolge zurück, in der die Peers eingetroffen sind. Die Liste behält ihre Sortierung, während Peers kommen und gehen und sich ihre Zahlen ändern, und die ausgewählten Peers bleiben ausgewählt. Rookparcel merkt sich die Sortierung. *Neu in 1.2.69.*
 
 Die **Flags** sind die Buchstaben von µTorrent:
 
@@ -117,7 +120,7 @@ Eine Ordnerzeile addiert **Größe** und **Fertig** ihrer Dateien; sie hat keine
 
 Ziehen Sie eine Spaltenüberschrift zur Seite, um die Spalte zu verschieben, in den Fenstern und in der Web-Oberfläche. Rookparcel merkt sich die Reihenfolge (die Web-Oberfläche in jedem Browser), auch die der Spalte **Stücke**, solange die Stückbalken angezeigt werden. *Neu in 1.2.98.*
 
-**Ansicht ▾** links in der Leiste über der Registerkarte „Dateien“ enthält deren Anzeigeoptionen: **Baumansicht** und **Stückbalken anzeigen**. Über der Registerkarte „Peers“ enthält es **Länder ermitteln**. Die Kontextmenüs behalten sie ebenfalls. *Neu in 1.2.103 im Windows-Fenster, im GTK-Fenster, in der macOS-App und in der Web-Oberfläche in 1.2.105; es ersetzt die Schaltfläche „Baumansicht“ neben dem Filterfeld.*
+**Ansicht ▾** links in der Leiste über der Registerkarte „Dateien“ enthält deren Anzeigeoptionen: **Baumansicht** und **Stückbalken anzeigen**. Über der Registerkarte „Peers“ enthält es **Länder ermitteln** und **Spalte „Port“ anzeigen**. Die Kontextmenüs behalten sie ebenfalls. *Neu in 1.2.103 im Windows-Fenster, im GTK-Fenster, in der macOS-App und in der Web-Oberfläche in 1.2.105; es ersetzt die Schaltfläche „Baumansicht“ neben dem Filterfeld.*
 
 ### Dateiliste sortieren
 
