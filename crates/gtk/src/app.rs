@@ -2803,11 +2803,11 @@ fn on_alerts() {
                     }
                     a.detail.set_peers(peers)
                 }
-                Alert::TrackerList { id, trackers } if a.detail.id == Some(id) => {
+                Alert::TrackerList { id, trackers, sources } if a.detail.id == Some(id) => {
                     if trackers_moved.is_none() {
                         trackers_moved = sorted_list_keys(a, Tab::Trackers);
                     }
-                    a.detail.set_trackers(trackers)
+                    a.detail.set_trackers(trackers, sources)
                 }
                 Alert::FileList { id, files } if a.detail.id == Some(id) => {
                     if a.detail.file_sort().is_some() && files_moved.is_none() {

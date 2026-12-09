@@ -194,7 +194,8 @@ four tables' column definitions (`detail.trackers` / `peers` / `pieces` / `files
 right).
 General: `bars` (Downloaded, Availability: label, text, fill in thousandths) and `groups`
 (Transfer, General: `[label, value]` pairs). Trackers / Peers / Files: `rows` of
-`{"c":[cells],"k":[sort keys]}` (a number per numeric column, null to sort by text). Peers
+`{"c":[cells],"k":[sort keys]}` (a number per numeric column, null to sort by text); a row
+with `"p": 1` stays first whatever the sort (the Trackers tab's DHT, LSD and PeX rows, D97). Peers
 (D82): the message has `"countries"` (whether `peers.resolve_country` is on: the right-click
 menu's **Resolve Countries** check mark and the "IP Geolocation by DB-IP" line under the tab,
 linking `hello.geoip_url`), and a row with a country has `"co": [index, "DE", "Germany"]`;

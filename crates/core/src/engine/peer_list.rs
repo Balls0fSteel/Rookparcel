@@ -171,6 +171,16 @@ impl PeerList {
         self.live().map_or(0, Peers::num_seeds)
     }
 
+    /// The peers `source` gave us (among others perhaps): those known to be seeds, and the
+    /// rest (issue #16). Saved peers came from resume data only.
+    pub fn count_from(&self, source: PeerSource) -> (u32, u32) {
+        let Some(l) = self.live() else { return (0, 0) };
+        l.peers
+            .iter()
+            .filter(|p| p.source.intersects(source))
+            .fold((0, 0), |(seeds, rest), p| if p.seed { (seeds + 1, rest) } else { (seeds, rest + 1) })
+    }
+
     /// The peer at `addr`. Saved peers are not found until the list is expanded (the torrent
     /// starting does that): nothing asks for a peer of a stopped torrent.
     pub fn get(&self, addr: &SocketAddr) -> Option<&KnownPeer> {
@@ -842,6 +852,26 @@ mod tests {
         for (other, expected) in cases {
             assert_eq!(peer_priority(ep(all, 0x4d2), ep(other, 0x12c)), hash_buffer(expected), "{other}");
         }
+    }
+
+    /// The Trackers tab's source rows count the peers each source gave us (issue #16).
+    #[test]
+    fn peers_are_counted_by_their_sources() {
+        let mut pl = PeerList::default();
+        assert_eq!(pl.count_from(PeerSource::DHT), (0, 0), "nothing known");
+        let ip = ExternalIp::default();
+        let a: SocketAddr = "10.0.0.1:1".parse().unwrap();
+        let b: SocketAddr = "10.0.0.2:1".parse().unwrap();
+        let c: SocketAddr = "10.0.0.3:1".parse().unwrap();
+        assert!(pl.add(a, PeerSource::DHT, ip, 9));
+        assert!(pl.add(b, PeerSource::DHT, ip, 9));
+        assert!(pl.add(c, PeerSource::TRACKER, ip, 9));
+        // a peer learned twice counts for both
+        assert!(pl.add(c, PeerSource::PEX, ip, 9));
+        pl.set_seed(&b, true);
+        assert_eq!(pl.count_from(PeerSource::DHT), (1, 1));
+        assert_eq!(pl.count_from(PeerSource::PEX), (0, 1));
+        assert_eq!(pl.count_from(PeerSource::LSD), (0, 0));
     }
 
     #[test]

@@ -294,7 +294,7 @@ fn http_tracker(info_hash: [u8; 20], seed: SocketAddr) -> (String, std::thread::
 fn trackers(w: &mut Watch, id: TorrentId) -> Vec<(String, u32)> {
     w.h.torrent(id).post_trackers();
     wait(w, 5, "tracker list", |a| match a {
-        Alert::TrackerList { id: i, trackers } if *i == id => {
+        Alert::TrackerList { id: i, trackers, .. } if *i == id => {
             Some(trackers.iter().map(|t| (t.url.clone(), t.tier)).collect())
         }
         _ => None,
@@ -458,6 +458,45 @@ fn private_torrent(name: &str, private: bool) -> Vec<u8> {
     }
     *t.key("info") = info;
     t.bencode()
+}
+
+/// The Trackers tab's DHT, LSD and PeX rows (issue #16): off with the DHT and LSD switched off
+/// (the tests' settings), PeX working while a public torrent runs and blank while it is
+/// stopped, and all three off for a private torrent, whatever the settings.
+#[test]
+fn the_peer_sources_say_what_they_do() {
+    use rookparcel_core::{PeerSourceKind as K, PeerSourceState as S};
+    let dir = temp_dir("srcdl");
+    let (s, mut w) = start(settings(), None);
+    let mut add_one = |name: &str, private: bool, paused: bool| {
+        let mut p = AddTorrentParams::new(
+            TorrentSource::TorrentFile(private_torrent(name, private)),
+            dir.to_string_lossy(),
+        );
+        p.flags = if paused { TorrentFlags::PAUSED } else { TorrentFlags::empty() };
+        w.h.add_torrent(p);
+        wait(&mut w, 5, "add", |a| match a {
+            Alert::TorrentAdded { id, .. } => Some(*id),
+            _ => None,
+        })
+    };
+    let public = add_one("public", false, false);
+    let stopped = add_one("stopped", false, true);
+    let private = add_one("private", true, false);
+    let mut sources = |id: TorrentId| {
+        w.h.torrent(id).post_trackers();
+        wait(&mut w, 5, "tracker list", |a| match a {
+            Alert::TrackerList { id: i, sources, .. } if *i == id => {
+                Some(sources.iter().map(|s| (s.kind, s.state, s.seeds, s.peers)).collect::<Vec<_>>())
+            }
+            _ => None,
+        })
+    };
+    let rows = |dht, lsd, pex| vec![(K::Dht, dht, 0, 0), (K::Lsd, lsd, 0, 0), (K::Pex, pex, 0, 0)];
+    assert_eq!(sources(public), rows(S::Disabled, S::Disabled, S::Working));
+    assert_eq!(sources(stopped), rows(S::Disabled, S::Disabled, S::Idle));
+    assert_eq!(sources(private), rows(S::Private, S::Private, S::Private));
+    s.shutdown();
 }
 
 /// `TorrentHandle::metadata` reads the info dictionary's private flag and `source` and the

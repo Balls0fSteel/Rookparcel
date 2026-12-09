@@ -54,6 +54,8 @@ Les trackers du torrent, une ligne chacun.
 | **Mise à jour dans** | temps avant la prochaine annonce |
 | **Sources**, **Pairs**, **Reçu** | les chiffres de l'essaim tels que le tracker les indique |
 
+Au-dessus des trackers, trois lignes de plus montrent les autres moyens du torrent de trouver des pairs, comme µTorrent : **[DHT]**, **[Découverte de pairs locaux]** et **[Échange de pairs]**. Leur **État** est **En attente d'annonce...** tant que le DHT ou la découverte locale n'a pas annoncé le torrent depuis son démarrage, puis **Fonctionne** ; **Ne fonctionne pas** quand la découverte locale n'a pas de réseau où annoncer ; **Désactivé** quand elle est coupée dans les réglages ou pour ce torrent ; **Désactivé pour les torrents privés** pour un torrent privé, qui n'utilise que ses trackers ; vide tant que le torrent est arrêté. **Sources** et **Pairs** comptent les pairs que chacun a trouvés et que Rookparcel connaît encore, les sources connues sous **Sources**. Ces lignes restent en haut quel que soit le tri. *Nouveau dans 1.2.151.*
+
 Pour contacter les trackers maintenant, utilisez **Mettre à jour le tracker** dans le menu contextuel. Pour ajouter, retirer ou réordonner des trackers, utilisez les [Propriétés](#propriétés-du-torrent).
 
 Cliquez sur l'en-tête d'une colonne pour trier les trackers selon celle-ci, comme dans la [liste des fichiers](#trier-la-liste-des-fichiers) : **Sources**, **Pairs** et **Reçu** commencent par le plus grand nombre, les autres colonnes par la plus petite valeur ; un deuxième clic inverse l'ordre, un troisième revient à l'ordre propre du torrent (ses niveaux). Un tracker qui n'a pas indiqué de nombre reste en bas dans les deux cas. Rookparcel se souvient du tri. *Nouveau dans la 1.2.69.*

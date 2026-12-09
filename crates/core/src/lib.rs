@@ -69,7 +69,8 @@ pub use session::{Session, SessionHandle, SessionParams, TorrentHandle};
 pub use settings::{EncLevel, EncPolicy, MixedModeAlgorithm, NetworkRule, ProxyType, Settings, parse_cidr};
 pub use status::{
     AnnounceEntry, BlockState, FileEntry, NetAdapter, NetworkStatus, PartialPiece, PeerFlags, PeerInfo,
-    PeerSource, SessionStats, TorrentMetadata, TorrentState, TorrentStatus, TrackerStatus,
+    PeerSource, PeerSourceEntry, PeerSourceKind, PeerSourceState, SessionStats, TorrentMetadata,
+    TorrentState, TorrentStatus, TrackerStatus,
 };
 pub use types::{InfoHashes, Sha1Hash, Sha256Hash, TorrentId};
 pub use util::bitfield::Bitfield;

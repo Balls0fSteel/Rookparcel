@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use rookparcel_core::{
     AnnounceEntry, Bitfield, BlockState, DownloadPriority, FileEntry, PartialPiece, PeerFlags, PeerInfo,
-    PeerSource, TorrentId, TorrentStatus, TrackerStatus,
+    PeerSource, PeerSourceEntry, PeerSourceKind, PeerSourceState, TorrentId, TorrentStatus, TrackerStatus,
 };
 
 use crate::add::{FileTree, Row};
@@ -251,9 +251,12 @@ pub struct Detail {
     pub id: Option<TorrentId>,
     /// The Peers tab's rows, in [`Detail::sort_of`]'s order; set with [`Detail::set_peers`].
     pub peers: Vec<PeerInfo>,
-    /// The Trackers tab's rows, in [`Detail::sort_of`]'s order; set with
-    /// [`Detail::set_trackers`].
+    /// The Trackers tab's tracker rows, in [`Detail::sort_of`]'s order, below `sources`; set
+    /// with [`Detail::set_trackers`].
     pub trackers: Vec<AnnounceEntry>,
+    /// The Trackers tab's first rows, whatever the sort: the DHT, Local Peer Discovery and Peer
+    /// Exchange, as µTorrent showed them (issue #16, D97).
+    pub sources: Vec<PeerSourceEntry>,
     /// Each of `peers` / `trackers`' place in the engine's list, to go back to it.
     peer_pos: Vec<u32>,
     tracker_pos: Vec<u32>,
@@ -305,6 +308,7 @@ impl Detail {
             self.id = id;
             self.peers.clear();
             self.trackers.clear();
+            self.sources.clear();
             self.peer_pos.clear();
             self.tracker_pos.clear();
             self.files = None;
@@ -451,11 +455,29 @@ impl Detail {
         self.sort_of(tab)
     }
 
-    /// The engine's trackers for the Trackers tab, in [`Detail::sort_of`]'s order.
-    pub fn set_trackers(&mut self, trackers: Vec<AnnounceEntry>) {
+    /// The engine's trackers for the Trackers tab, in [`Detail::sort_of`]'s order, under its
+    /// other peer sources (issue #16).
+    pub fn set_trackers(&mut self, trackers: Vec<AnnounceEntry>, sources: Vec<PeerSourceEntry>) {
         self.tracker_pos = (0..trackers.len() as u32).collect();
         self.trackers = trackers;
+        self.sources = sources;
         self.sort_trackers();
+    }
+
+    /// A Trackers tab row: a peer source's (the first rows) or a tracker's.
+    pub fn tracker_row(&self, row: usize) -> Option<TrackerRow<'_>> {
+        match row.checked_sub(self.sources.len()) {
+            None => self.sources.get(row).map(TrackerRow::Source),
+            Some(i) => self.trackers.get(i).map(TrackerRow::Tracker),
+        }
+    }
+
+    /// A Trackers tab row's icon.
+    pub fn tracker_row_icon(&self, row: usize) -> Option<crate::icons::StateIcon> {
+        Some(match self.tracker_row(row)? {
+            TrackerRow::Source(s) => crate::icons::source_icon(s.state),
+            TrackerRow::Tracker(t) => crate::icons::tracker_icon(t.status),
+        })
     }
 
     /// What Trackers or Peers tab rows show (a tracker's URL; a peer's address and port, or a
@@ -463,9 +485,7 @@ impl Detail {
     /// moved them. Empty for other tabs.
     pub fn row_keys(&self, tab: Tab, rows: &[usize]) -> Vec<String> {
         match tab {
-            Tab::Trackers => {
-                rows.iter().filter_map(|&r| self.trackers.get(r)).map(|t| t.url.clone()).collect()
-            }
+            Tab::Trackers => rows.iter().filter_map(|&r| self.tracker_row(r)).map(TrackerRow::key).collect(),
             Tab::Peers => rows.iter().filter_map(|&r| self.peers.get(r)).map(peer_key).collect(),
             _ => Vec::new(),
         }
@@ -475,7 +495,9 @@ impl Detail {
     /// shows any more (a peer gone) is left out.
     pub fn rows_of_keys(&self, tab: Tab, keys: &[String]) -> Vec<usize> {
         let shown: Vec<String> = match tab {
-            Tab::Trackers => self.trackers.iter().map(|t| t.url.clone()).collect(),
+            Tab::Trackers => {
+                (0..self.rows(tab)).filter_map(|r| self.tracker_row(r)).map(TrackerRow::key).collect()
+            }
             Tab::Peers => self.peers.iter().map(peer_key).collect(),
             _ => return Vec::new(),
         };
@@ -833,7 +855,7 @@ impl Detail {
 
     pub fn rows(&self, tab: Tab) -> usize {
         match tab {
-            Tab::Trackers => self.trackers.len(),
+            Tab::Trackers => self.sources.len() + self.trackers.len(),
             Tab::Peers => self.peers.len(),
             Tab::Pieces => self.partial.len(),
             Tab::Files => self.tree.as_ref().map_or(self.file_rows.len(), FileTree::len),
@@ -844,7 +866,7 @@ impl Detail {
 
     pub fn cell(&self, tab: Tab, row: usize, col: usize) -> String {
         match tab {
-            Tab::Trackers => self.trackers.get(row).map(|t| tracker_cell(t, col)),
+            Tab::Trackers => self.tracker_row(row).map(|r| r.cell(col)),
             Tab::Peers if col == 0 && self.port_joined => self.peers.get(row).map(peer_address),
             Tab::Peers => self.peers.get(row).map(|p| peer_cell(p, col)),
             Tab::Pieces => self.partial.get(row).map(|p| piece_cell(p, col)),
@@ -1192,6 +1214,68 @@ pub const TRACKER_COLUMNS: [ColumnDef; 6] = [
     (S::ColPeers, 60, true),
     (S::ColDownloaded, 80, true),
 ];
+
+/// A row of the Trackers tab ([`Detail::tracker_row`]).
+#[derive(Clone, Copy, Debug)]
+pub enum TrackerRow<'a> {
+    /// The DHT, Local Peer Discovery or Peer Exchange (issue #16).
+    Source(&'a PeerSourceEntry),
+    Tracker(&'a AnnounceEntry),
+}
+
+impl TrackerRow<'_> {
+    pub fn cell(self, col: usize) -> String {
+        match self {
+            TrackerRow::Source(s) => source_cell(s, col),
+            TrackerRow::Tracker(t) => tracker_cell(t, col),
+        }
+    }
+
+    /// What finds the row again after an update ([`Detail::row_keys`]): a tracker's URL, a
+    /// source's name in brackets, which no URL is.
+    pub fn key(self) -> String {
+        match self {
+            TrackerRow::Source(s) => source_name(s.kind).to_owned(),
+            TrackerRow::Tracker(t) => t.url.clone(),
+        }
+    }
+}
+
+/// A peer source's name in the Trackers tab, µTorrent's.
+pub fn source_name(kind: PeerSourceKind) -> &'static str {
+    match kind {
+        PeerSourceKind::Dht => tr!(SourceDht),
+        PeerSourceKind::Lsd => tr!(SourceLsd),
+        PeerSourceKind::Pex => tr!(SourcePex),
+    }
+}
+
+/// A peer source's Status cell: nothing while the torrent is stopped.
+pub fn source_status(state: PeerSourceState) -> &'static str {
+    match state {
+        PeerSourceState::Idle => "",
+        PeerSourceState::Waiting => tr!(SourceWaiting),
+        PeerSourceState::Working => tr!(TrackerWorking),
+        PeerSourceState::NotWorking => tr!(SourceNotWorking),
+        PeerSourceState::Disabled => tr!(SourceDisabled),
+        PeerSourceState::Private => tr!(SourcePrivate),
+    }
+}
+
+/// A peer source's row under the Trackers tab's columns ([`TRACKER_COLUMNS`]): its name, its
+/// state, and the seeds and other peers it found while it runs; no Update In or Downloaded, as
+/// µTorrent.
+pub fn source_cell(s: &PeerSourceEntry, col: usize) -> String {
+    let counts =
+        matches!(s.state, PeerSourceState::Waiting | PeerSourceState::Working | PeerSourceState::NotWorking);
+    match col {
+        0 => source_name(s.kind).to_owned(),
+        1 => source_status(s.state).to_owned(),
+        3 if counts => s.seeds.to_string(),
+        4 if counts => s.peers.to_string(),
+        _ => String::new(),
+    }
+}
 
 pub fn tracker_cell(t: &AnnounceEntry, col: usize) -> String {
     let opt = |v: Option<u32>| v.map(|v| v.to_string()).unwrap_or_default();
@@ -1875,7 +1959,7 @@ mod tests {
         };
         let urls =
             |d: &Detail| (0..d.rows(Tab::Trackers)).map(|r| d.cell(Tab::Trackers, r, 0)).collect::<Vec<_>>();
-        d.set_trackers(vec![t("udp://b", None), t("udp://a", Some(5)), t("udp://c", Some(40))]);
+        d.set_trackers(vec![t("udp://b", None), t("udp://a", Some(5)), t("udp://c", Some(40))], Vec::new());
         assert_eq!(d.toggle_sort_of(Tab::Trackers, 3), Some((3, true)));
         assert_eq!(urls(&d), ["udp://c", "udp://a", "udp://b"]);
         assert_eq!(d.toggle_sort_of(Tab::Trackers, 3), Some((3, false)));
@@ -1892,7 +1976,7 @@ mod tests {
         ts[0].status = TrackerStatus::Working;
         ts[1].status = TrackerStatus::Error;
         ts[1].message = "timed out".into();
-        d.set_trackers(ts);
+        d.set_trackers(ts, Vec::new());
         assert_eq!(d.toggle_sort_of(Tab::Trackers, 1), Some((1, false)));
         assert_eq!(urls(&d), ["udp://c", "udp://a", "udp://b"]);
         assert_eq!(d.toggle_sort_of(Tab::Trackers, 1), Some((1, true)));
@@ -1940,6 +2024,68 @@ mod tests {
         let letters: String = p.blocks.iter().map(|&b| block_kind(b).letter()).collect();
         assert_eq!(letters, "ffwr-");
         assert!(block_runs(&PartialPiece { piece: 0, size: 0, blocks: Vec::new() }).is_empty());
+    }
+
+    /// The DHT, Local Peer Discovery and Peer Exchange (issue #16, D97): the Trackers tab's first
+    /// rows whatever the sort, with µTorrent's names, their state, and their seeds and peers
+    /// while they run; their icons and keys find them again as the trackers'.
+    #[test]
+    fn the_peer_sources_lead_the_trackers_tab() {
+        use PeerSourceState as S;
+        let mut d = Detail::default();
+        d.select(Some(TorrentId::from_raw(1)));
+        let src = |kind, state, seeds, peers| PeerSourceEntry { kind, state, seeds, peers };
+        let sources = vec![
+            src(PeerSourceKind::Dht, S::Waiting, 0, 0),
+            src(PeerSourceKind::Lsd, S::NotWorking, 0, 0),
+            src(PeerSourceKind::Pex, S::Working, 3, 12),
+        ];
+        let t = |url: &str, seeds| AnnounceEntry {
+            url: url.into(),
+            scrape_complete: Some(seeds),
+            ..Default::default()
+        };
+        d.set_trackers(vec![t("udp://b", 1), t("udp://a", 9)], sources);
+        assert_eq!(d.rows(Tab::Trackers), 5);
+        let column = |d: &Detail, c| {
+            (0..d.rows(Tab::Trackers)).map(|r| d.cell(Tab::Trackers, r, c)).collect::<Vec<_>>()
+        };
+        assert_eq!(
+            column(&d, 0),
+            ["[DHT]", "[Local Peer Discovery]", "[Peer Exchange]", "udp://b", "udp://a"]
+        );
+        assert_eq!(column(&d, 1)[..3], ["Waiting for announce...", "Not working", "Working"]);
+        assert_eq!(column(&d, 2)[..3], ["", "", ""], "no Update In");
+        assert_eq!(column(&d, 3), ["0", "0", "3", "1", "9"]);
+        assert_eq!(column(&d, 4)[..3], ["0", "0", "12"]);
+        assert_eq!(column(&d, 5)[..3], ["", "", ""], "no Downloaded");
+        // a sort orders the trackers under them
+        assert_eq!(d.toggle_sort_of(Tab::Trackers, 3), Some((3, true)));
+        assert_eq!(column(&d, 0)[2..], ["[Peer Exchange]", "udp://a", "udp://b"]);
+        assert_eq!(d.toggle_sort_of(Tab::Trackers, 0), Some((0, false)));
+        assert_eq!(column(&d, 0)[..4], ["[DHT]", "[Local Peer Discovery]", "[Peer Exchange]", "udp://a"]);
+        // selections are found again by their rows' names
+        let keys = d.row_keys(Tab::Trackers, &[0, 2, 4]);
+        assert_eq!(keys, ["[DHT]", "[Peer Exchange]", "udp://b"]);
+        assert_eq!(d.rows_of_keys(Tab::Trackers, &keys), [0, 2, 4]);
+        // icons: waiting as updating, not working as an error, working
+        use crate::icons::StateIcon as I;
+        let icons: Vec<_> = (0..5).map(|r| d.tracker_row_icon(r)).collect();
+        assert_eq!(icons[..3], [Some(I::TrackerUpdating), Some(I::TrackerError), Some(I::TrackerWorking)]);
+        assert_eq!(d.tracker_row_icon(5), None);
+        // off: no counts, grey; a stopped torrent: nothing to say
+        let sources = vec![
+            src(PeerSourceKind::Dht, S::Private, 0, 0),
+            src(PeerSourceKind::Lsd, S::Disabled, 0, 0),
+            src(PeerSourceKind::Pex, S::Idle, 0, 0),
+        ];
+        d.set_trackers(Vec::new(), sources);
+        assert_eq!(column(&d, 1), ["Disabled for private torrents", "Disabled", ""]);
+        assert_eq!(column(&d, 3), ["", "", ""]);
+        assert!((0..3).all(|r| d.tracker_row_icon(r) == Some(I::TrackerNotContacted)));
+        // another torrent starts with none
+        d.select(Some(TorrentId::from_raw(2)));
+        assert_eq!(d.rows(Tab::Trackers), 0);
     }
 
     #[test]

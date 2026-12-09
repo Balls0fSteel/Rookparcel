@@ -655,7 +655,7 @@ fn tracker_lists(shared: &Shared, ids: &[TorrentId]) -> HashMap<TorrentId, Vec<A
         .query_many(ids, ReplyKind::Trackers, |h, id| h.torrent(id).post_trackers())
         .into_iter()
         .filter_map(|(id, r)| match r {
-            Reply::Trackers(list) => Some((id, list)),
+            Reply::Trackers(list, _) => Some((id, list)),
             _ => None,
         })
         .collect()

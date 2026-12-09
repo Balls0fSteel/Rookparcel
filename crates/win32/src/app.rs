@@ -31,7 +31,7 @@ use rookparcel_frontend::fake_hold;
 use rookparcel_frontend::geoip::{Country, GeoIp};
 use rookparcel_frontend::icon_pack;
 use rookparcel_frontend::icons::{
-    PRIORITY_ICONS, UiIcon, category_icon, network_icon, tab_icon, toolbar_size, tracker_icon,
+    PRIORITY_ICONS, UiIcon, category_icon, network_icon, tab_icon, toolbar_size,
 };
 use rookparcel_frontend::import;
 use rookparcel_frontend::ip_filter_list::{self, IpFilterList};
@@ -4060,9 +4060,9 @@ unsafe fn on_alerts(hwnd: HWND) {
                     a.detail.set_peers(peers);
                     lists_changed = true;
                 }
-                Alert::TrackerList { id, trackers } if a.detail.id == Some(id) => {
+                Alert::TrackerList { id, trackers, sources } if a.detail.id == Some(id) => {
                     note_list_selection(a, Page::Trackers, &mut lists_moved);
-                    a.detail.set_trackers(trackers);
+                    a.detail.set_trackers(trackers, sources);
                     lists_changed = true;
                 }
                 Alert::FileList { id, files } if a.detail.id == Some(id) => {
@@ -8493,21 +8493,45 @@ mod search_tests {
             click(Page::Peers, 4);
             let unsorted = state(Page::Peers);
 
-            // the stored tracker sort (seeds, most first); a click on the name starts anew
+            // the stored tracker sort (seeds, most first); a click on the name starts anew; the
+            // DHT, LSD and PeX rows stay on top (issue #16)
             let tracker = |url: &str, seeds: u32| AnnounceEntry {
                 url: url.into(),
                 scrape_complete: Some(seeds),
                 ..Default::default()
             };
+            let source = |kind, state| rookparcel_core::PeerSourceEntry { kind, state, seeds: 0, peers: 0 };
             with_app(|a| {
                 a.alerts.push(Alert::TrackerList {
                     id,
                     trackers: vec![tracker("udp://a", 5), tracker("udp://c", 1), tracker("udp://b", 40)],
+                    sources: vec![
+                        source(
+                            rookparcel_core::PeerSourceKind::Dht,
+                            rookparcel_core::PeerSourceState::Working,
+                        ),
+                        source(
+                            rookparcel_core::PeerSourceKind::Lsd,
+                            rookparcel_core::PeerSourceState::Disabled,
+                        ),
+                        source(
+                            rookparcel_core::PeerSourceKind::Pex,
+                            rookparcel_core::PeerSourceState::Waiting,
+                        ),
+                    ],
                 })
             });
             on_alerts(hwnd);
-            // udp://b, the most seeds
-            controls::set_state(trackers_lv, Some(0), true, true);
+            let icon = |row: usize| {
+                let mut it: LVITEMW = zeroed();
+                it.mask = LVIF_IMAGE;
+                it.iItem = row as i32;
+                send(trackers_lv, LVM_GETITEMW, 0, &mut it as *mut _ as LPARAM);
+                it.iImage
+            };
+            let icons: Vec<i32> = (0..4).map(icon).collect();
+            // udp://b, the most seeds, under the three
+            controls::set_state(trackers_lv, Some(3), true, true);
             let trackers_stored = state(Page::Trackers);
             click(Page::Trackers, 0);
             let trackers_by_name = state(Page::Trackers);
@@ -8533,14 +8557,24 @@ mod search_tests {
                 ("10.0.0.2 10.0.0.10".into(), vec![0], Some(0), "----^------".into(), s("4:asc"))
             );
             assert_eq!(unsorted, ("10.0.0.10 10.0.0.2".into(), vec![1], Some(1), "-----------".into(), None));
+            let sources = "[DHT] [Local Peer Discovery] [Peer Exchange]";
             assert_eq!(
                 trackers_stored,
-                ("udp://b udp://a udp://c".into(), vec![0], Some(0), "---v--".into(), s("3:desc"))
+                (
+                    format!("{sources} udp://b udp://a udp://c"),
+                    vec![3],
+                    Some(3),
+                    "---v--".into(),
+                    s("3:desc")
+                )
             );
             assert_eq!(
                 trackers_by_name,
-                ("udp://a udp://b udp://c".into(), vec![1], Some(1), "^-----".into(), s("0:asc"))
+                (format!("{sources} udp://a udp://b udp://c"), vec![4], Some(4), "^-----".into(), s("0:asc"))
             );
+            use rookparcel_frontend::icons::StateIcon as I;
+            let states = [I::TrackerWorking, I::TrackerNotContacted, I::TrackerUpdating];
+            assert_eq!(icons[..3], states.map(|i| i as i32), "the sources' icons");
         }
     }
 
@@ -9839,11 +9873,10 @@ unsafe fn on_notify(hwnd: HWND, nm: *const NMHDR) -> LRESULT {
                 let page = Page::ALL[i - IDC_PAGE];
                 let di = &mut *(nm as *mut NMLVDISPINFOW);
                 if page == Page::Trackers && di.item.mask & LVIF_IMAGE != 0 && di.item.iSubItem == 0 {
-                    di.item.iImage = with_app(|a| {
-                        a.detail.trackers.get(di.item.iItem as usize).map(|t| tracker_icon(t.status) as i32)
-                    })
-                    .flatten()
-                    .unwrap_or(I_IMAGENONE);
+                    di.item.iImage =
+                        with_app(|a| a.detail.tracker_row_icon(di.item.iItem as usize).map(|i| i as i32))
+                            .flatten()
+                            .unwrap_or(I_IMAGENONE);
                 }
                 // the peer's country flag before its address (D82), as µTorrent drew it; the
                 // list has the flags only while there is a table (`sync_peer_flags`)

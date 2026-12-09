@@ -19,6 +19,8 @@ use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use super::Announced;
+use super::torrent::Torrent;
 use super::{Engine, proxy};
 use crate::alert::Alert;
 use crate::bencode::bdecode;
@@ -26,7 +28,7 @@ use crate::dht::{AnnounceArgs, DhtEvent, DhtSettings, DhtState, DhtTracker, read
 use crate::net::resolver::Resolved;
 use crate::params::TorrentFlags;
 use crate::proto::proxy::Target;
-use crate::status::PeerSource;
+use crate::status::{PeerSource, PeerSourceState};
 use crate::types::TorrentId;
 
 /// Resolver cookies of DHT bootstrap lookups carry this bit (tracker cookies count up from 1).
@@ -57,6 +59,9 @@ pub(super) struct DhtSession {
     next_poll: Instant,
     /// Torrents waiting for their first announce (libtorrent `m_dht_torrents`).
     prioritized: VecDeque<TorrentId>,
+    /// Torrents announced since they started (the Trackers tab's "Waiting for announce..."
+    /// until then, issue #16); kept here, not in each of 100,000 torrents (D21).
+    announced: Announced,
     next_torrent: usize,
     next_announce: Option<Instant>,
     last_save: Instant,
@@ -78,6 +83,7 @@ impl DhtSession {
             state: None,
             next_poll: now,
             prioritized: VecDeque::new(),
+            announced: Announced::default(),
             next_torrent: 0,
             next_announce: None,
             last_save: now,
@@ -201,6 +207,7 @@ impl Engine {
         // the answers of lookups still out are ignored (`on_dht_resolved`)
         self.dht.pending_routers = 0;
         self.dht.prioritized.clear();
+        self.dht.announced = Announced::default();
         self.dht.next_torrent = 0;
         self.dht.next_announce = None;
         self.dht.waiting_for_socket = false;
@@ -424,6 +431,7 @@ impl Engine {
 
     /// A torrent just started: announce it soon (libtorrent `prioritize_dht`).
     pub(super) fn prioritize_dht(&mut self, id: TorrentId) {
+        self.dht.announced.remove(id);
         if !self.settings.enable_dht || self.dht.prioritized.contains(&id) {
             return;
         }
@@ -513,6 +521,23 @@ impl Engine {
             } else {
                 tracker.announce(ih, AnnounceArgs { port, seed, implied_port }, &self.filters.ip, now);
             }
+        }
+        let live = &self.live;
+        self.dht.announced.insert(id, live);
+    }
+
+    /// The Trackers tab's `[DHT]` row for `t` (issue #16).
+    pub(super) fn dht_source_state(&self, t: &Torrent) -> PeerSourceState {
+        if t.known_private() {
+            PeerSourceState::Private
+        } else if !self.settings.enable_dht || t.flags.contains(TorrentFlags::DISABLE_DHT) {
+            PeerSourceState::Disabled
+        } else if !t.is_active() || !self.is_running(t) {
+            PeerSourceState::Idle
+        } else if self.dht.announced.contains(t.id) {
+            PeerSourceState::Working
+        } else {
+            PeerSourceState::Waiting
         }
     }
 

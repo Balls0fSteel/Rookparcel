@@ -52,6 +52,8 @@ The torrent's trackers, one row each.
 | **Update In** | time until the next announce |
 | **Seeds**, **Peers**, **Downloaded** | the swarm's numbers as the tracker reports them |
 
+Above the trackers, three more rows show the torrent's other ways of finding peers, as µTorrent did: **[DHT]**, **[Local Peer Discovery]** and **[Peer Exchange]**. Their **Status** is **Waiting for announce...** until the DHT or local discovery has announced the torrent since it started, then **Working**; **Not working** when local discovery has no network to announce on; **Disabled** when it is switched off in the settings or for this torrent; **Disabled for private torrents** for a private torrent, which uses only its trackers; and empty while the torrent is stopped. **Seeds** and **Peers** count the peers each one found that Rookparcel still knows, the known seeds under **Seeds**. These rows stay on top whatever the sort. *New in 1.2.151.*
+
 To contact the trackers now, use **Update Tracker** in the right-click menu. To add, remove or reorder trackers, use [Properties](#torrent-properties).
 
 Click a column header to sort the trackers by it, as in the [file list](#sorting-the-file-list): **Seeds**, **Peers** and **Downloaded** start with the most, the other columns from the smallest; a second click reverses the order, a third goes back to the torrent's own order (its tiers). A tracker that has not reported a number stays at the bottom either way. Rookparcel remembers the sort. *New in 1.2.69.*

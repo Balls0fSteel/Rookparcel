@@ -131,6 +131,20 @@ strings! {
     Updating = "Updating...";
     TrackerError = "Error";
 
+    // ---- Trackers tab: the peer sources above the trackers (issue #16), µTorrent's names
+
+    SourceDht = "[DHT]";
+    SourceLsd = "[Local Peer Discovery]";
+    SourcePex = "[Peer Exchange]";
+    /// The DHT or Local Peer Discovery has not announced the torrent since it started.
+    SourceWaiting = "Waiting for announce...";
+    /// Local Peer Discovery is on but has no network to announce on.
+    SourceNotWorking = "Not working";
+    /// Switched off in the settings or for this torrent.
+    SourceDisabled = "Disabled";
+    /// Private torrents never use the DHT, Local Peer Discovery or Peer Exchange.
+    SourcePrivate = "Disabled for private torrents";
+
     // ---- File priorities
 
     PrioDontDownload = "Don't Download";

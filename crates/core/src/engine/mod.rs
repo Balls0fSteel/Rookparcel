@@ -78,7 +78,10 @@ use crate::proto::tracker::Event;
 use crate::resume::ResumeData;
 use crate::session::{Command, Shared};
 use crate::settings::Settings;
-use crate::status::{PeerFlags, PeerInfo, PeerSource, SessionStats, TorrentState, TorrentStatus};
+use crate::status::{
+    PeerFlags, PeerInfo, PeerSource, PeerSourceEntry, PeerSourceKind, SessionStats, TorrentState,
+    TorrentStatus,
+};
 use crate::store::Store;
 use crate::types::{Sha1Hash, TorrentId};
 use crate::util::bitfield::Bitfield;
@@ -630,6 +633,30 @@ pub(crate) fn run(
     e.flush_alerts();
 }
 
+/// The torrents announced on the DHT or LSD since they started (issue #16): a torrent's id
+/// goes in with its first announce and out when it starts again. Ids of torrents that stopped
+/// are dropped once the set outgrows the active ones (`live`).
+#[derive(Default)]
+pub(super) struct Announced(std::collections::HashSet<TorrentId>);
+
+impl Announced {
+    pub fn insert(&mut self, id: TorrentId, live: &[TorrentId]) {
+        if self.0.insert(id) && self.0.len() > 2 * live.len() + 64 {
+            self.0.retain(|id| {
+                live.binary_search_by_key(&id.index(), |l| l.index()).is_ok_and(|i| live[i] == *id)
+            });
+        }
+    }
+
+    pub fn remove(&mut self, id: TorrentId) {
+        self.0.remove(&id);
+    }
+
+    pub fn contains(&self, id: TorrentId) -> bool {
+        self.0.contains(&id)
+    }
+}
+
 impl Engine {
     fn new(
         poll: Poll,
@@ -991,6 +1018,23 @@ impl Engine {
 
     fn is_running(&self, t: &Torrent) -> bool {
         !t.is_paused() && !self.session_halted() && t.error.is_none()
+    }
+
+    /// The Trackers tab's DHT, LSD and PeX rows for `t` (issue #16, D97), in
+    /// [`PeerSourceKind::ALL`]'s order.
+    fn peer_sources(&self, t: &Torrent) -> Vec<PeerSourceEntry> {
+        PeerSourceKind::ALL
+            .into_iter()
+            .map(|kind| {
+                let state = match kind {
+                    PeerSourceKind::Dht => self.dht_source_state(t),
+                    PeerSourceKind::Lsd => self.lsd_source_state(t),
+                    PeerSourceKind::Pex => pex::pex_source_state(t, self.is_running(t)),
+                };
+                let (seeds, peers) = t.peer_list.count_from(kind.flag());
+                PeerSourceEntry { kind, state, seeds, peers }
+            })
+            .collect()
     }
 
     fn set_state(&mut self, id: TorrentId, state: TorrentState) {
@@ -1791,7 +1835,8 @@ impl Engine {
                 let now = Instant::now();
                 if let Some(t) = self.torrent_ref(id) {
                     let trackers = t.trackers.iter().map(|tr| tr.to_status(now)).collect();
-                    self.alert(Alert::TrackerList { id, trackers });
+                    let sources = self.peer_sources(t);
+                    self.alert(Alert::TrackerList { id, trackers, sources });
                 }
             }
             Command::PostPieceInfo(id) => {
@@ -4959,6 +5004,32 @@ mod stop_hash_tests;
 
 #[cfg(test)]
 mod storage_hold_tests;
+
+#[cfg(test)]
+mod announced_tests {
+    use super::*;
+
+    /// The DHT's and LSD's announced torrents (issue #16): in with an announce, out with a new
+    /// start, and the stopped ones dropped once the set outgrows the running ones.
+    #[test]
+    fn announced_torrents_are_kept_while_they_run() {
+        let mut a = Announced::default();
+        let live: Vec<TorrentId> = (0..4).map(|i| TorrentId::new(i, 1)).collect();
+        a.insert(live[1], &live);
+        assert!(a.contains(live[1]) && !a.contains(live[2]));
+        // the same slot's next torrent is another
+        assert!(!a.contains(TorrentId::new(1, 2)));
+        a.remove(live[1]);
+        assert!(!a.contains(live[1]));
+        // torrents that stopped (not live) go once there are many more of them
+        for i in 0..100 {
+            a.insert(TorrentId::new(100 + i, 1), &live);
+        }
+        a.insert(live[3], &live);
+        assert!(a.contains(live[3]));
+        assert!(a.0.len() < 80, "{}", a.0.len());
+    }
+}
 
 #[cfg(test)]
 mod slots_tests {

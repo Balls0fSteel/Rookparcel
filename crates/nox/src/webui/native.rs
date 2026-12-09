@@ -737,7 +737,7 @@ fn general(e: &Entry, st: &State, x: RowExtra<'_>, msg: &mut Json) -> bool {
     let pair = |label: &str, value: String| Json::Arr(vec![label.into(), value.into()]);
     let remaining = s.total_wanted.saturating_sub(s.total_wanted_done);
     let trackers = match st.cached(s.id, ReplyKind::Trackers) {
-        Some(Reply::Trackers(t)) => t.len().to_string(),
+        Some(Reply::Trackers(t, _)) => t.len().to_string(),
         _ => String::new(),
     };
     let pieces = if s.piece_length > 0 {
@@ -831,22 +831,29 @@ fn opt(v: Option<u32>) -> Json {
 }
 
 fn trackers(e: &Entry, st: &State, msg: &mut Json) -> bool {
-    let Some(Reply::Trackers(list)) = st.cached(e.status.id, ReplyKind::Trackers) else { return false };
-    let rows: Vec<Json> = list
+    let Some(Reply::Trackers(list, sources)) = st.cached(e.status.id, ReplyKind::Trackers) else {
+        return false;
+    };
+    // the DHT, LSD and PeX first, kept on top whatever the sort (`p`, issue #16)
+    let mut rows: Vec<Json> = sources
         .iter()
-        .map(|t| {
-            let cells = (0..detail::TRACKER_COLUMNS.len()).map(|c| detail::tracker_cell(t, c)).collect();
-            let keys = vec![
-                Json::Null,
-                Json::Null,
-                opt(t.next_announce),
-                opt(t.scrape_complete),
-                opt(t.scrape_incomplete),
-                opt(t.scrape_downloaded),
-            ];
-            row(cells, keys)
+        .map(|s| {
+            let cells = (0..detail::TRACKER_COLUMNS.len()).map(|c| detail::source_cell(s, c)).collect();
+            row(cells, vec![Json::Null; detail::TRACKER_COLUMNS.len()]).with("p", 1i64)
         })
         .collect();
+    rows.extend(list.iter().map(|t| {
+        let cells = (0..detail::TRACKER_COLUMNS.len()).map(|c| detail::tracker_cell(t, c)).collect();
+        let keys = vec![
+            Json::Null,
+            Json::Null,
+            opt(t.next_announce),
+            opt(t.scrape_complete),
+            opt(t.scrape_incomplete),
+            opt(t.scrape_downloaded),
+        ];
+        row(cells, keys)
+    }));
     msg.set("rows", Json::Arr(rows));
     true
 }
@@ -1122,7 +1129,10 @@ fn parse_view(msg: &Json) -> Result<View, &'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rookparcel_core::{BlockState, PartialPiece, TorrentFlags, TorrentStatus};
+    use rookparcel_core::{
+        BlockState, PartialPiece, PeerSourceEntry, PeerSourceKind, PeerSourceState, TorrentFlags,
+        TorrentStatus,
+    };
 
     /// A partial piece of `blocks` blocks, the first `done` on disk, the next one requested.
     fn partial(piece: u32, blocks: usize, done: usize) -> PartialPiece {
@@ -1489,22 +1499,44 @@ mod tests {
         st.reply(
             id,
             ReplyKind::Trackers,
-            Reply::Trackers(vec![
-                AnnounceEntry {
-                    url: "udp://t.example:1/announce".into(),
-                    status: TrackerStatus::Working,
-                    next_announce: Some(125),
-                    scrape_complete: Some(12),
-                    scrape_incomplete: Some(3),
-                    ..AnnounceEntry::default()
-                },
-                AnnounceEntry {
-                    url: "http://b.example/announce".into(),
-                    status: TrackerStatus::Error,
-                    message: "timed out".into(),
-                    ..AnnounceEntry::default()
-                },
-            ]),
+            Reply::Trackers(
+                vec![
+                    AnnounceEntry {
+                        url: "udp://t.example:1/announce".into(),
+                        status: TrackerStatus::Working,
+                        next_announce: Some(125),
+                        scrape_complete: Some(12),
+                        scrape_incomplete: Some(3),
+                        ..AnnounceEntry::default()
+                    },
+                    AnnounceEntry {
+                        url: "http://b.example/announce".into(),
+                        status: TrackerStatus::Error,
+                        message: "timed out".into(),
+                        ..AnnounceEntry::default()
+                    },
+                ],
+                vec![
+                    PeerSourceEntry {
+                        kind: PeerSourceKind::Dht,
+                        state: PeerSourceState::Working,
+                        seeds: 2,
+                        peers: 7,
+                    },
+                    PeerSourceEntry {
+                        kind: PeerSourceKind::Lsd,
+                        state: PeerSourceState::Disabled,
+                        seeds: 0,
+                        peers: 0,
+                    },
+                    PeerSourceEntry {
+                        kind: PeerSourceKind::Pex,
+                        state: PeerSourceState::Waiting,
+                        seeds: 0,
+                        peers: 1,
+                    },
+                ],
+            ),
         );
         let mut have = Bitfield::new(8, false);
         have.set(1, true);
@@ -1713,14 +1745,16 @@ mod tests {
         let mut c = Client::new();
         let r = c.on_message(&format!(r#"{{"t":"detail","id":"{hash}","tab":"trackers"}}"#), &mut st);
         let rows = rows_of(&r[0]);
-        assert_eq!(rows[0], ["udp://t.example:1/announce", "Working", "2m 5s", "12", "3", ""]);
-        assert_eq!(rows[1][1], "timed out");
-        let Some(Json::Arr(k)) = r[0].get("rows").unwrap().get("k").or_else(|| {
-            let Json::Arr(v) = r[0].get("rows").unwrap() else { panic!() };
-            v[0].get("k")
-        }) else {
-            panic!()
-        };
+        // the DHT, LSD and PeX on top, pinned there (issue #16)
+        assert_eq!(rows[0], ["[DHT]", "Working", "", "2", "7", ""]);
+        assert_eq!(rows[1], ["[Local Peer Discovery]", "Disabled", "", "", "", ""]);
+        assert_eq!(rows[2], ["[Peer Exchange]", "Waiting for announce...", "", "0", "1", ""]);
+        assert_eq!(rows[3], ["udp://t.example:1/announce", "Working", "2m 5s", "12", "3", ""]);
+        assert_eq!(rows[4][1], "timed out");
+        let Json::Arr(all) = r[0].get("rows").unwrap() else { panic!() };
+        let pinned: Vec<bool> = all.iter().map(|r| r.get("p").is_some()).collect();
+        assert_eq!(pinned, [true, true, true, false, false]);
+        let Some(Json::Arr(k)) = all[3].get("k") else { panic!() };
         assert_eq!(k, &vec![Json::Null, Json::Null, 125u32.into(), 12u32.into(), 3u32.into(), Json::Null]);
 
         let r = c.on_message(&format!(r#"{{"t":"detail","id":"{hash}","tab":"peers"}}"#), &mut st);

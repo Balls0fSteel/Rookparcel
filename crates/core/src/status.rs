@@ -431,6 +431,57 @@ impl AnnounceEntry {
     }
 }
 
+/// A way of finding peers other than the trackers, shown above them in the Trackers tab as
+/// µTorrent did (issue #16, D97).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PeerSourceKind {
+    Dht,
+    Lsd,
+    Pex,
+}
+
+impl PeerSourceKind {
+    /// The order of the Trackers tab's rows (µTorrent's).
+    pub const ALL: [PeerSourceKind; 3] = [PeerSourceKind::Dht, PeerSourceKind::Lsd, PeerSourceKind::Pex];
+
+    /// The peer list's flag for peers learned this way.
+    pub fn flag(self) -> PeerSource {
+        match self {
+            PeerSourceKind::Dht => PeerSource::DHT,
+            PeerSourceKind::Lsd => PeerSource::LSD,
+            PeerSourceKind::Pex => PeerSource::PEX,
+        }
+    }
+}
+
+/// What a [`PeerSourceKind`] does for one torrent.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum PeerSourceState {
+    /// The torrent is stopped, paused or queued: nothing to say.
+    #[default]
+    Idle,
+    /// Running, not announced since the torrent started (the DHT, LSD).
+    Waiting,
+    Working,
+    /// Switched on but unable to run (LSD without a socket or a listen port).
+    NotWorking,
+    /// Switched off in the settings or for this torrent.
+    Disabled,
+    /// Never used for a private torrent.
+    Private,
+}
+
+/// One peer source's row for a torrent (issue #16).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PeerSourceEntry {
+    pub kind: PeerSourceKind,
+    pub state: PeerSourceState,
+    /// The peers it gave us that the torrent's peer list holds now: those known to be seeds,
+    /// and the rest.
+    pub seeds: u32,
+    pub peers: u32,
+}
+
 /// One file in a torrent (libtorrent `file_storage` entry).
 #[derive(Clone, Debug)]
 pub struct FileEntry {

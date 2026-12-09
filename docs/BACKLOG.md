@@ -11,6 +11,18 @@ belong in [PORTING.md](PORTING.md); document deliberate setting-default changes.
 Closed entries up to 2026-12-04 were moved to
 [archive/BACKLOG-closed-2026-12-04_213959_1796416799.md](archive/BACKLOG-closed-2026-12-04_213959_1796416799.md).
 
+## Trackers tab peer sources (D97; issue #16; built 2026-12-09, 1.2.151)
+
+`[DHT]`, `[Local Peer Discovery]` and `[Peer Exchange]` atop the Trackers tab with their state
+and peer counts, in Win32, GTK, the Mac, the Web UI and the qBittorrent API
+([work file](work/done/trackers-peer-sources.md)). Open:
+
+- **Answer issue #16** (outward-facing: ask first) once 1.2.151 is released.
+- **Translations:** the seven strings in the 34 tables are machine translations, unreviewed.
+- **Not seen on a screen:** the Win32 and Mac tabs (their tests only).
+- **Update In** stays empty, as µTorrent's; the DHT's and LSD's round-robin could give an
+  estimate if users ask.
+
 ## Peer dl. column (D96; issue #17; built 2026-12-09, 1.2.150)
 
 The engine's estimate of each peer's own download rate and the **Peer dl.** column with **Show
@@ -18,7 +30,7 @@ Peer Download Speed** in Win32, GTK, the Mac and the Web UI ([work file](work/do
 Open:
 
 - **Answer issue #17** (the owner: posting is outward-facing) once 1.2.150 is released.
-- **Translations:** the two strings in the 33 tables are machine translations, unreviewed.
+- **Translations:** the two strings in the 34 tables are machine translations, unreviewed.
 - **Not seen on a screen:** the Win32 and Mac windows with the column (their tests, GTK under Xvfb and a
   real swarm in the Web UI only). A swarm with fast leechers, to see the estimate against a
   known rate; the Ubuntu swarm had four slow ones.

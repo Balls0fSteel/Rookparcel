@@ -499,6 +499,12 @@ impl Torrent {
     /// discovery, and public trackers that do not answer are common, so those failures show
     /// only on the Trackers tab. True for the first failure of the last tracker that had not
     /// failed, not for the retries after it: one line each time the torrent loses them all.
+    /// Private (BEP 27) as far as known: from the metadata while it is loaded, else from the
+    /// flag kept with a stopped torrent (`private`).
+    pub fn known_private(&self) -> bool {
+        self.private == Some(true) || self.ti.as_ref().is_some_and(|ti| ti.is_private())
+    }
+
     pub fn trackers_went_silent(&self, index: usize) -> bool {
         self.private == Some(true)
             && self.trackers.get(index).is_some_and(|tr| tr.fails() == 1)

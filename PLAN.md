@@ -1,8 +1,8 @@
 # Rookparcel plan
 
-Last updated: 2026-12-09_174403_1796834643
+Last updated: 2026-12-09_190901_1796839741
 
-Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D96](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
+Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D97](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
 ## Vision
 
@@ -19,11 +19,11 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Current status
 
-- **1.2.150 (unreleased, 2026-12-09): issue #17, the Peers tab's Peer dl. column (D96)**: each peer's rate estimated from its HAVEs, on by default with **Show Peer Download Speed**; remote protocol 25. Open: BACKLOG "Peer dl. column" (answer issue #17, the Win32 and Mac windows on a screen), [work file](docs/work/done/peer-dl-column.md).
-- **1.2.149 (merged into main, unreleased, 2026-12-09): the Mac app in the system look (D95)**: the macOS 26 SDK's Liquid Glass; the app needs macOS 26 or later (Intel too). Open: the owner's two choices (row height, status bar), [docs/work/macos-liquid-glass.md](docs/work/macos-liquid-glass.md).
-- **1.2.148 (unreleased, 2026-12-09): issue #18, the Peers tab's Port column (D94)**, on by default, with **Show Port Column**. Open: answer issue #18 (BACKLOG). Tests: `cargo nextest run` (`.config/nextest.toml`); Windows servers from the `winlab-image` snapshot (`tools/hetzner-windows`).
-- **1.2.147 (2026-12-06):** random listen ports once Windows' reserved blocks refuse a draw. **1.2.146:** Why Suspicious? lists the files (D93).
-- **1.2.145: the fake download check (D93)**, credit to Sanjevi Rau (OrbTorrent); open: BACKLOG "Fake download check". **1.2.141:** issue #13, Pre-allocate all files (D92); open: answer issue #13, BACKLOG "Release review 1.2.140".
+- **1.2.151 (unreleased, 2026-12-09): issue #16, `[DHT]`, `[Local Peer Discovery]` and `[Peer Exchange]` atop the Trackers tab (D97)**, with state and peer counts; remote protocol 26. Open: BACKLOG "Trackers tab peer sources".
+- **1.2.150 (unreleased): issue #17, the Peers tab's Peer dl. column (D96)**, on by default. Open: BACKLOG "Peer dl. column" (answer issue #17, the Win32 and Mac windows on a screen), [work file](docs/work/done/peer-dl-column.md).
+- **1.2.149 (unreleased): the Mac app in the system look (D95)**: the macOS 26 SDK's Liquid Glass; the app needs macOS 26 or later (Intel too). Open: the owner's two choices (row height, status bar), [docs/work/macos-liquid-glass.md](docs/work/macos-liquid-glass.md).
+- **1.2.148 (unreleased): issue #18, the Peers tab's Port column (D94)**, on by default, with **Show Port Column**. Open: answer issue #18 (BACKLOG). Tests: `cargo nextest run` (`.config/nextest.toml`); Windows servers from the `winlab-image` snapshot (`tools/hetzner-windows`).
+- **1.2.147:** random listen ports (Windows' reserved blocks). **1.2.146:** Why Suspicious? (D93). **1.2.145:** the fake download check (D93), open: BACKLOG "Fake download check". **1.2.141:** issue #13 (D92), open: answer #13, BACKLOG "Release review 1.2.140".
 - **Earlier:** 1.2.137, 1.2.134 (issue #12), 1.2.127, 1.2.96 (D82-D89), 1.2.70-1.2.81; see CHANGELOG and the archive.
 - **Settings guard (D70, 1.2.55-1.2.57):** hand checks in BACKLOG "Settings guard".
 - **Native macOS GUI (D52, D61, [MACOS_GUI.md](docs/MACOS_GUI.md)):** since 1.2.19; arm64 and Retina by hand are open (BACKLOG "macOS").

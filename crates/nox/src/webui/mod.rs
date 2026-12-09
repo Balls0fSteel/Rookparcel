@@ -53,8 +53,8 @@ use rookparcel_core::run_program::RunProgram;
 use rookparcel_core::util::private_file;
 use rookparcel_core::util::time::local_utc_offset;
 use rookparcel_core::{
-    Alert, AnnounceEntry, Bitfield, FileEntry, MoveCompleted, PartialPiece, PeerInfo, SessionHandle,
-    SessionStats, Settings, TorrentFlags, TorrentId, TorrentStatus,
+    Alert, AnnounceEntry, Bitfield, FileEntry, MoveCompleted, PartialPiece, PeerInfo, PeerSourceEntry,
+    SessionHandle, SessionStats, Settings, TorrentFlags, TorrentId, TorrentStatus,
 };
 use rookparcel_frontend::exclude::Pending;
 use rookparcel_frontend::geoip::GeoIp;
@@ -557,7 +557,8 @@ pub(crate) struct Entry {
 pub(crate) enum Reply {
     Files(Arc<[FileEntry]>),
     Progress(Vec<u64>),
-    Trackers(Vec<AnnounceEntry>),
+    /// The trackers, and the DHT's, LSD's and PeX's rows (issue #16).
+    Trackers(Vec<AnnounceEntry>, Vec<PeerSourceEntry>),
     /// Our pieces, the availability per piece, the pieces being downloaded with their blocks.
     Pieces(Bitfield, Vec<u32>, Vec<PartialPiece>),
     Peers(Vec<PeerInfo>),
@@ -1808,8 +1809,8 @@ impl WebUi {
                     st.reply(*id, ReplyKind::Progress, Reply::Progress(done.clone()));
                     replied = true;
                 }
-                Alert::TrackerList { id, trackers } => {
-                    st.reply(*id, ReplyKind::Trackers, Reply::Trackers(trackers.clone()));
+                Alert::TrackerList { id, trackers, sources } => {
+                    st.reply(*id, ReplyKind::Trackers, Reply::Trackers(trackers.clone(), sources.clone()));
                     replied = true;
                 }
                 Alert::PieceInfo { id, have, availability, downloading } => {

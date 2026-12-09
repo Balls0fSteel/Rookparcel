@@ -22,7 +22,7 @@ use super::torrent::Torrent;
 use crate::params::TorrentFlags;
 use crate::proto::peer_wire;
 use crate::proto::ut_pex::{self, Send, flags};
-use crate::status::PeerSource;
+use crate::status::{PeerSource, PeerSourceState};
 use crate::types::TorrentId;
 
 /// ut_pex is never used for private torrents.
@@ -33,6 +33,19 @@ pub(super) fn pex_allowed(t: &Torrent) -> bool {
 /// Allowed, and not switched off for this torrent (`disable_pex`).
 fn pex_enabled(t: &Torrent) -> bool {
     pex_allowed(t) && !t.flags.contains(TorrentFlags::DISABLE_PEX)
+}
+
+/// The Trackers tab's `[Peer Exchange]` row for `t` (issue #16): no announce to wait for.
+pub(super) fn pex_source_state(t: &Torrent, running: bool) -> PeerSourceState {
+    if t.known_private() {
+        PeerSourceState::Private
+    } else if t.flags.contains(TorrentFlags::DISABLE_PEX) {
+        PeerSourceState::Disabled
+    } else if !t.is_active() || !running {
+        PeerSourceState::Idle
+    } else {
+        PeerSourceState::Working
+    }
 }
 
 /// libtorrent 2.1.3 `torrent::update_peer_port` (a7043584f): the listen port in an incoming
