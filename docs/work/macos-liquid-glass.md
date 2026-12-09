@@ -41,6 +41,7 @@ Macs. The macOS 15 pictures are no longer wanted. nox keeps its own floor (11 on
 - [x] Floor raised to macOS 26: workflows, `macos_bundle.py`, `tools/mac-vm/build.sh`, README, wiki, RELEASING, MACOS_GUI
 - [x] The macOS 15.7.7 crash traced (below)
 - [x] macOS 27: the app's own snapshots on the local Mac (`open -g`)
+- [x] The 26.0-floor build (81d6990f) on the Mini's VMs, 26.6.2 and 27.2: real pictures, light and dark
 - [-] macOS 15 pictures: dropped with the floor of 26
 
 ## Findings
@@ -159,6 +160,14 @@ updates for 27 and 26 ([Apple security releases](https://support.apple.com/en-us
   same window shows them right, so this is the snapshot's limit, not the app. The forced dark
   appearance (`-AppleInterfaceStyle Dark`) did not take there. No screen picture on 27: the
   owner's screen is not used.
+- **The Mini's VMs (the parent session, 2026-12-09), build 81d6990f (minos 26.0, SDK 27.2):
+  run** on macOS 26.6.2 (`tahoe-base`) and 27.2 (`golden-gate-base`), `--demo 40`, main window
+  and Preferences in light and dark; both look right. On 26 the sidebar floats as an inset
+  glass pane; on 27 it runs the full height against the window's edge and the toolbar's buttons
+  sit in grouped glass capsules: the system's own difference, not ours. Pictures:
+  `vm26-{main,prefs}-{light,dark}.jpg` and `vm27-...` in `docs/work/macos-liquid-glass/`
+  (screen captures, so the glass shows). Mac checks now go to these VMs
+  (`~/dev/apple/tools/mac/mini_vm.sh`, `MINI_VM=golden-gate-base` for 27) instead of NoMac.
 - **Intel on 26:** built and linted (`x86_64-apple-darwin` clippy); not run, no Intel 26 Mac here.
 
 ## The macOS 15.7.7 crash (before the floor was raised)
