@@ -79,8 +79,7 @@
       <div class="pick-row" data-for="macos" hidden>
         <span class="pick-label" id="pick-mac-l">Ihr macOS</span>
         <div class="pick-btns" role="group" aria-labelledby="pick-mac-l">
-          <button type="button" class="pick" data-pick-path="macos-15" aria-pressed="false">15 Sequoia oder neuer</button>
-          <button type="button" class="pick" data-pick-path="macos-older" aria-pressed="false">11 bis 14</button>
+          <button type="button" class="pick" data-pick-path="macos-26" aria-pressed="false">26 Tahoe oder neuer</button>
           <button type="button" class="pick" data-pick-path="macos-terminal" aria-pressed="false">Mit dem Terminal</button>
         </div>
       </div>
@@ -94,8 +93,7 @@
         <li><a href="#linux-appimage">Linux: AppImage</a></li>
         <li><a href="#linux-flatpak">Linux: Flatpak</a></li>
         <li><a href="#linux-tar">Linux: einfache Binärdateien</a></li>
-        <li><a href="#macos-15">macOS 15 Sequoia oder neuer</a></li>
-        <li><a href="#macos-older">macOS 11 bis 14</a></li>
+        <li><a href="#macos-26">macOS 26 Tahoe oder neuer</a></li>
         <li><a href="#macos-terminal">macOS mit dem Terminal</a></li>
         <li><a href="#after">Nach dem ersten Start</a></li>
       </ol>
@@ -260,10 +258,10 @@ tar -xzf rookparcel-*-linux-*.tar.gz</code></pre>
 
     <section class="guide-sys platform" id="macos" data-sys="macos" aria-labelledby="macos-h">
       <h2 id="macos-h">macOS</h2>
-      <p class="req">macOS 11 Big Sur oder neuer, Apple Silicon und Intel. <strong>Apple-Menü &gt; Über diesen Mac</strong> zeigt Ihre macOS-Version. Das Disk-Image enthält diese Schritte ebenfalls, in <code>How to open Rookparcel.html</code>.</p>
+      <p class="req">macOS 26 Tahoe oder neuer, Apple Silicon und Intel. <strong>Apple-Menü &gt; Über diesen Mac</strong> zeigt Ihre macOS-Version. Das Disk-Image enthält diese Schritte ebenfalls, in <code>How to open Rookparcel.html</code>.</p>
 
-      <section class="guide-path" id="macos-15" aria-labelledby="macos-15-h">
-        <h3 id="macos-15-h">macOS 15 Sequoia oder neuer</h3>
+      <section class="guide-path" id="macos-26" aria-labelledby="macos-26-h">
+        <h3 id="macos-26-h">macOS 26 Tahoe oder neuer</h3>
         <ol class="guide-steps">
           <li>
             <h4><span class="num">1</span> Die App nach „Programme“ kopieren</h4>
@@ -307,31 +305,6 @@ tar -xzf rookparcel-*-linux-*.tar.gz</code></pre>
         </ol>
       </section>
 
-      <section class="guide-path" id="macos-older" aria-labelledby="macos-older-h">
-        <h3 id="macos-older-h">macOS 11 bis 14</h3>
-        <ol class="guide-steps">
-          <li>
-            <h4><span class="num">1</span> Die App nach „Programme“ kopieren</h4>
-            <p>Öffnen Sie <code>Rookparcel-…-macos.dmg</code> von der <a href="download.html#macos">Download-Seite</a> und ziehen Sie <code>Rookparcel.app</code> auf den Ordner <strong>Programme</strong> in seinem Fenster.</p>
-          </li>
-          <li>
-            <h4><span class="num">2</span> Control-Klick, dann „Öffnen“</h4>
-            <p>Ein Doppelklick zeigt nur eine Warnung ohne Weiterkommen. Halten Sie stattdessen in „Programme“ die Taste <kbd>Control</kbd> gedrückt und klicken Sie auf <strong>Rookparcel</strong> (oder klicken Sie mit der rechten Maustaste) und wählen Sie im Menü <strong>Öffnen</strong>.</p>
-          </li>
-          <li>
-            <h4><span class="num">3</span> Öffnen</h4>
-            <p>Diesmal hat die Warnung eine Schaltfläche <strong>Öffnen</strong>. Klicken Sie darauf. Rookparcel startet und öffnet sich von nun an mit einem Doppelklick.</p>
-            <div class="mock mock-mac" role="img" aria-label="Zeichnung der macOS-Warnung, dass der Entwickler von Rookparcel nicht überprüft werden kann, mit den Schaltflächen „In den Papierkorb legen“, „Öffnen“, markiert, und „Abbrechen“.">
-              <div class="mock-title">macOS kann den Entwickler von „Rookparcel“ nicht überprüfen. Möchten Sie das Programm wirklich öffnen?</div>
-              <div class="mock-btns"><span class="mock-btn">In den Papierkorb legen</span><span class="mock-btn press">Öffnen</span><span class="mock-btn">Abbrechen</span></div>
-            </div>
-          </li>
-          <li>
-            <h4><span class="num">4</span> Wenn es keine Schaltfläche „Öffnen“ gibt</h4>
-            <p>Öffnen Sie die <strong>Systemeinstellungen</strong> <strong>&gt; Datenschutz &amp; Sicherheit</strong> (unter macOS 11 und 12: <strong>Sicherheit</strong>) und klicken Sie auf <strong>Trotzdem öffnen</strong>, oder nutzen Sie <a href="#macos-terminal">das Terminal</a>.</p>
-          </li>
-        </ol>
-      </section>
 
       <section class="guide-path" id="macos-terminal" aria-labelledby="macos-terminal-h">
         <h3 id="macos-terminal-h">Mit dem Terminal, oder wenn macOS „ist beschädigt“ meldet</h3>

@@ -250,7 +250,7 @@ class Pages(unittest.TestCase):
         self.assertIn("Rookparcel-1.4.0-macos.dmg", hero)
         self.assertNotIn("Intel Macs", hero)
         self.assertIn("Rookparcel-1.4.0-macos.dmg", files)
-        self.assertIn("macOS 11 Big Sur or newer", files)
+        self.assertIn("macOS 26 Tahoe or newer", files)  # D95
         self.assertNotIn("GTK", files)
         self.assertNotIn("macOS 15", files)
         self.assertIn('href="#gatekeeper"', files)
@@ -404,7 +404,7 @@ class InstallGuide(unittest.TestCase):
             name = re.search(r'data-sys="([a-z]+)"', system).group(1)
             for path in re.findall(r'<section class="guide-path" id="([a-z0-9-]+)"', system):
                 paths[path] = name
-        self.assertEqual(len(paths), 8)
+        self.assertEqual(len(paths), 7)  # macOS: 26 and the Terminal (D95 dropped 11-14)
         picked = {}
         for row in re.split(r'<div class="pick-row" data-for="', self.PAGE)[1:]:
             name = row.split('"', 1)[0]

@@ -255,7 +255,7 @@ KINDS = [
     # The native AppKit GUI (D52, D61): one universal disk image for every Mac.
     Kind("dmg", "macos", r"Rookparcel-VER-macos\.dmg",
          "Disk image", "<code>Rookparcel.app</code>, the native macOS GUI, for Apple silicon "
-         "and Intel Macs (macOS 11 Big Sur or newer)."),
+         "and Intel Macs (macOS 26 Tahoe or newer)."),
     # Older releases: the GTK 4 GUI bundled for Apple silicon only.
     Kind("gtk-dmg", "macos", r"(?:Rookparcel|PaTorrent)-VER-(?P<arch>arm64|x86_64)\.dmg",
          "Disk image", "<code>Rookparcel.app</code>: the GTK 4 GUI with its libraries bundled "

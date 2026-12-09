@@ -95,15 +95,14 @@
 
     <section class="platform" id="macos" aria-labelledby="macos-h">
       <h2 id="macos-h">macOS <span class="yours" data-os="macos" hidden>Su sistema</span></h2>
-      <p class="req">La interfaz: Apple silicon e Intel, macOS 11 Big Sur o posterior. El demonio: Apple silicon (macOS 11 o posterior) e Intel (macOS 10.14 o posterior).</p>
+      <p class="req">La interfaz: Apple silicon e Intel, macOS 26 Tahoe o posterior. El demonio: Apple silicon (macOS 11 o posterior) e Intel (macOS 10.14 o posterior).</p>
       <!-- build:files-macos -->
       <p class="note">La lista de archivos se completa al construir el sitio. Todos los archivos están en la <a href="https://github.com/Balls0fSteel/Rookparcel/releases">página de versiones de GitHub</a>.</p>
       <!-- /build:files-macos -->
       <h3 id="gatekeeper">Gatekeeper</h3>
       <p><code>Rookparcel.app</code> tiene una firma ad hoc y no está notarizada, así que Gatekeeper la rechaza la primera vez («No se ha abierto», o «no se puede abrir porque no se puede verificar el desarrollador»). Permítala una vez; la <a href="install.html#macos">guía de instalación</a> muestra cada paso, y la imagen de disco los incluye en <code>How to open Rookparcel.html</code>.</p>
       <ul>
-        <li><strong>macOS 15 Sequoia y posteriores:</strong> intente abrir la app y haga clic en <strong>Hecho</strong>. Después abra <strong>Ajustes del Sistema &gt; Privacidad y seguridad</strong>, haga clic en <strong>Abrir igualmente</strong> en Seguridad y confirme.</li>
-        <li><strong>macOS 11 a 14:</strong> haga Control-clic (o clic derecho) en la app, elija <strong>Abrir</strong> y luego <strong>Abrir</strong> otra vez.</li>
+        <li><strong>macOS 26 Tahoe y posteriores:</strong> intente abrir la app y haga clic en <strong>Hecho</strong>. Después abra <strong>Ajustes del Sistema &gt; Privacidad y seguridad</strong>, haga clic en <strong>Abrir igualmente</strong> en Seguridad y confirme.</li>
       </ul>
       <p>O, también cuando macOS dice que la app «está dañada», quite la marca de cuarentena después de copiarla a Aplicaciones:</p>
       <pre class="cmd"><code>xattr -dr com.apple.quarantine /Applications/Rookparcel.app</code></pre>
