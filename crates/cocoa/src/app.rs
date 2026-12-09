@@ -567,7 +567,7 @@ pub fn run(cmd: Command) {
                 return;
             }
             if let Some(u) = ui() {
-                u.window.makeFirstResponder(Some(&u.search));
+                u.focus_search();
             }
         }
         Search => {

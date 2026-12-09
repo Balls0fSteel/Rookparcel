@@ -88,6 +88,7 @@ objc2-app-kit = { workspace = true, features = [
     "NSScroller",
     "NSSearchField",
     "NSSearchFieldCell",
+    "NSSearchToolbarItem",
     "NSSecureTextField",
     "NSSegmentedCell",
     "NSSegmentedControl",

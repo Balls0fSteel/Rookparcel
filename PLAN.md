@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-09_115319_1796813599
 
-Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D94](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
+Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D95](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
 ## Vision
 
@@ -19,6 +19,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Current status
 
+- **1.2.149 (branch `claude/macos-liquid-glass-702414`, 2026-12-09): the Mac app in the system look (D95)**: built with the macOS 26 SDK (the release had linked 15, so no Liquid Glass), full-height glass sidebar, toolbar over the content, the system search item; macOS 11-15 keep their own look. Open: the owner's two choices (row height, status bar), [docs/work/macos-liquid-glass.md](docs/work/macos-liquid-glass.md).
 - **1.2.148 (unreleased, 2026-12-09): issue #18, the Peers tab's Port column (D94)**, on by default, with **Show Port Column** to put the port back after the address; Win32, GTK, the Mac and the Web UI; seen at Win32 150/200 % and Mac 2x. Open: answer issue #18 (BACKLOG). Tests: `cargo nextest run` (`.config/nextest.toml`); Windows servers from the `winlab-image` snapshot (`tools/hetzner-windows`).
 - **1.2.147 (2026-12-06):** a session with no listen port draws random ports when Windows'
   reserved blocks refuse both protocols' draws (a CI flake since November); the web seed

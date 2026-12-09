@@ -1130,6 +1130,9 @@ pub fn outline(
     if source_list {
         ov.setStyle(NSTableViewStyle::SourceList);
         ov.setFloatsGroupRows(false);
+        // the system's sidebar row height (it follows System Settings' sidebar icon size and
+        // is taller on macOS 26), not the lists' 18 points (D95)
+        ov.setRowSizeStyle(objc2_app_kit::NSTableViewRowSizeStyle::Default);
     }
     // SAFETY: the source is the outline's data source and delegate; the caller keeps it.
     unsafe {
