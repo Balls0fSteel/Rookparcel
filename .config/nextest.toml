@@ -1,0 +1,12 @@
+# cargo nextest (runs each test in its own process, every test binary in one pool of threads).
+# Locks inside a test binary do not reach across processes: tests that share something outside
+# the process go in a group that runs them one at a time.
+
+[test-groups]
+# The fake UPnP router answers on the network (SSDP multicast); two at once answer each other's
+# searches. In the code they hold `IGD_LOCK`, which only works within one process.
+fake-igd = { max-threads = 1 }
+
+[[profile.default.overrides]]
+filter = 'package(rookparcel-core) & test(/^engine::upnp::tests::/)'
+test-group = 'fake-igd'

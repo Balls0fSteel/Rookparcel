@@ -11,17 +11,25 @@ belong in [PORTING.md](PORTING.md); document deliberate setting-default changes.
 Closed entries up to 2026-12-04 were moved to
 [archive/BACKLOG-closed-2026-12-04_213959_1796416799.md](archive/BACKLOG-closed-2026-12-04_213959_1796416799.md).
 
-## Peers tab Port column (D94; issue #18; built 2026-12-09, 1.2.146)
+## Peers tab Port column (D94; issue #18; built 2026-12-09, 1.2.148)
 
-The Port column and **Show Port Column** in Win32, GTK, the Mac and the Web UI. Open:
+The Port column and **Show Port Column** in Win32, GTK, the Mac and the Web UI. Checked
+2026-12-09: the two strings in the 34 tables by Gemini and Codex (hr and sr fixed); Win32 light at
+100, 150 and 200 % with the column on and off (Hetzner Windows Server 2025, `capture.ps1`; 150
+and 200 % through `LogPixels` and a restart, the 1024x768 screen caps the live override at
+125 %); the Mac at 2x on a NoMac Mac (macOS 26.6, a HiDPI virtual display made the main one):
+column, off from the right-click menu, on from View ▾, sort by port, kept in the ini, and the
+Accessibility tree (what VoiceOver reads: IP, Port, Client... and the cells). The wiki picture
+`images/tab-peers.png` was retaken at 100 %. Open:
 
-- **Answer issue #18** (the owner: posting is outward-facing) once 1.2.146 is released.
-- **Native review** of `ColPort` and `PeersPortColumn` in the 34 other tables (machine-translated).
-- **The wiki's Peers screenshot** (`docs/wiki/images/tab-peers.png`) still shows `ip:port` in
-  the IP column; retake it with the Port column at the next screenshot pass.
-- **By hand:** Win32 at 150/200 % and in the light theme; the Peers columns dragged into
-  another order, then the item turned off and on (the Port column comes back second; the Peers
-  tab keeps no dragged order); the Mac on a real Retina screen and VoiceOver's reading.
+- **Answer issue #18** (the owner: posting is outward-facing) once 1.2.148 is released.
+- **Hebrew "port":** both reviewers prefer פורט to the table's פתחה; the table uses פתחה in ten
+  places (Preferences, Connect to Remote), so ColPort keeps it. A native speaker could settle
+  the term for the whole table.
+- **Not seen:** a dragged Peers column order with the item turned off and on (the Port column
+  comes back second); Win32 dark at 150/200 %; a real Retina Mac (the NoMac VM draws no GPU
+  effects: its snapshots show the sidebar white and the tab strip black, as `tools/mac-vm`
+  notes).
 - GTK's IP column cuts long IPv6 addresses with the column off, as it did before (190 px).
 
 ## Fake download check (D93; released in 1.2.145)
