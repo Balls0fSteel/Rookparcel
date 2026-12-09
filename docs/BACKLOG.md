@@ -1781,3 +1781,9 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   its old 127.0.0.1 port succeeded. Presumably another test's listener on 127.0.0.1 drew the
   freed port (FreeBSD hands out random ephemeral ports). If it recurs, give the test an address
   of its own (as the reserved-block test does) or check the session's sockets instead.
+- Windows CI flake (2026-12-09, CI run 48413668366 on `9ff5184a`, 1.3.0; passed on a re-run of
+  the job): `swarm::a_download_stopped_midway_resumes_with_its_names_and_pieces` asserted "the
+  others carry .!ut" and found every file under its plain name: the whole 1.3 MB download
+  finished between the first `FileCompleted` and the pause taking effect (the first file to
+  complete can be the last piece's). If it recurs, pause on the first `FileCompleted` of a file
+  that is not the last piece's, or lower the leech's rate.

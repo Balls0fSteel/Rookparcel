@@ -4,6 +4,16 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-09_232952_1796855392: 1.3.0 and 1.2.153 published
+
+- **1.3.0** (tag on `9ff5184a`): CI green after one re-run of the Windows test job (a swarm-test
+  flake, BACKLOG "Validation"); the draft's 15 files against `SHA256SUMS`, the Mac app
+  (minimum 26.0, SDK 26.5) and nox at 1.3.0; published as GitHub's latest.
+- **1.2.153** (`release/1.2`, `c6a98efd`): the dmg alone (minimum 11.0, SDK 15.5, arm64 and
+  x86_64, the held-line reader in it); published without the "latest" mark. Its notes are
+  copied to main (`docs/releases/1.2.153.md`).
+- Site news for 1.3.0; the wiki pushed (version texts, the 1.2 line on the install page).
+
 ## 2026-12-09_224755_1796852875: 1.3.0 instead of 1.2.152; kept lines for dropped platforms (D98)
 
 - **The owner:** "come up with a way for dropping unsupported platforms ... we could still give
