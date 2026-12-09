@@ -4,6 +4,16 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-09_225130_1796853090: 1.2.153, the 1.2 line for macOS 11-15 (D98)
+
+- **Branch `release/1.2`**, cut at `v1.2.147` for `Rookparcel.app` on macOS 11 to 15, which
+  1.3.0 dropped (D95, D98 on main). Security and serious fixes only.
+- **Update check:** `update.txt`'s `stable-<program>-below-<floor>=` lines, ported from main
+  (`update::Manifest::parse_for`, `set_platform`; the Mac app reports `macos-app` and its
+  macOS version): on macOS below 26 it offers the 1.2 line's newest release.
+- **Release workflow:** this branch's builds the Mac dmg alone (macOS 15 SDK, target 11.0, as
+  1.2.147 was); published without the "latest" mark.
+
 ## 2026-12-06_103137_1796549497: 1.2.147, the release: a listen port with none set
 
 - **Release text:** docs/releases/1.2.147.md, the Flatpak metainfo, the version lines of the
