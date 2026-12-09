@@ -71,7 +71,7 @@ $virtioIso = $isos | Where-Object name -Match '^virtio-win-0\.1\.(\d+)\.iso$' |
 New-Item -ItemType Directory -Force $WorkDir | Out-Null
 $key = Join-Path $WorkDir 'id_winlab'
 ssh-keygen -q -t ed25519 -N '' -C $Name -f $key
-$ssh = @('-i', $key, '-o', 'StrictHostKeyChecking=no', '-o', "UserKnownHostsFile=$WorkDir\known_hosts",
+$ssh = @('-i', $key, '-o', 'StrictHostKeyChecking=no', '-o', "UserKnownHostsFile=$(Join-Path $WorkDir known_hosts)",
          '-o', 'ConnectTimeout=15', '-o', 'ServerAliveInterval=30', '-o', 'BatchMode=yes')
 
 # Payload: CRLF for Windows, the password and the edition filled in
@@ -167,7 +167,7 @@ try {
     }
     $win = "Administrator@$ip"
     # Windows has its own host key; keep it apart from the rescue system's.
-    $ssh = $ssh -replace '^UserKnownHostsFile=.*', "UserKnownHostsFile=$WorkDir\known_hosts_windows"
+    $ssh = $ssh -replace '^UserKnownHostsFile=.*', "UserKnownHostsFile=$(Join-Path $WorkDir known_hosts_windows)"
     $done = $false
     for ($i = 0; $i -lt 20 -and -not $done; $i++) {
         $done = (ssh @ssh $win 'Test-Path C:\Windows\Setup\Scripts\post-done.txt' 2>$null) -match 'True'
@@ -204,7 +204,7 @@ $price = (Invoke-Hcloud GET "/server_types?name=$Type").server_types[0].prices |
 @"
 
 server  $($server.id) ($Name, $Type, $loc), $ip
-ssh     ssh -i $key -o UserKnownHostsFile=$WorkDir\known_hosts_windows $win
-rdp     mstsc /v:$ip   (Administrator, password in $WorkDir\administrator-password.txt)
+ssh     ssh -i $key -o UserKnownHostsFile=$(Join-Path $WorkDir known_hosts_windows) $win
+rdp     mstsc /v:$ip   (Administrator, password in $(Join-Path $WorkDir administrator-password.txt))
 took    $([math]::Round($hours * 60)) min, about EUR $([math]::Round($hours * [double]$price.price_hourly.gross, 3)) so far
 "@

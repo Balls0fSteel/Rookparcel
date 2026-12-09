@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Last updated: 2026-12-09_094909_1796806149
+Last updated: 2026-12-09_115319_1796813599
 
 Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D94](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
@@ -19,15 +19,14 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Current status
 
-- **1.2.148 (unreleased, 2026-12-09): issue #18, the Peers tab's Port column (D94)**, on by default, with **Show Port Column** to put the port back after the address; Win32, GTK, the Mac and the Web UI. Open: answer issue #18, BACKLOG "Peers tab Port column".
+- **1.2.148 (unreleased, 2026-12-09): issue #18, the Peers tab's Port column (D94)**, on by default, with **Show Port Column** to put the port back after the address; Win32, GTK, the Mac and the Web UI; seen at Win32 150/200 % and Mac 2x. Open: answer issue #18 (BACKLOG). Tests: `cargo nextest run` (`.config/nextest.toml`); Windows servers from the `winlab-image` snapshot (`tools/hetzner-windows`).
 - **1.2.147 (2026-12-06):** a session with no listen port draws random ports when Windows'
   reserved blocks refuse both protocols' draws (a CI flake since November); the web seed
   test's macOS race fixed.
-- **1.2.146 (2026-12-05): why a torrent was marked** (D93): Why Suspicious? lists the files, those the reasons name first with ⚠, and the Files tab marks them (tooltips with the reasons but on the Mac); a release review's fixes against names that fake lines or marks or hide their type.
+- **1.2.146 (2026-12-05): why a torrent was marked** (D93): Why Suspicious? lists the files and the Files tab marks them; a release review hardened names against faked lines and marks.
 - **1.2.145 (2026-12-05; carries 1.2.142-1.2.144): the fake download check (D93)**: holds torrents with strong signs of a fake before they download, marks weak ones; credit to Sanjevi Rau (OrbTorrent). In Win32, GTK, the Mac, nox and both Web UIs, machine-translated. Open items in BACKLOG "Fake download check" (native review of the translations, remote marks, the Mac windows on a screen).
 - **1.2.141 (2026-12-05; carries 1.2.138-1.2.140):** issue #13, **Pre-allocate all files** on Linux and macOS, grey on Windows and FreeBSD (D92, DISKIO.md). Tested on Btrfs, XFS, NTFS, FAT, exFAT, SMB, a hard disk, GTK and the Mac VM. Review: three Lows fixed, the rest in BACKLOG "Release review 1.2.140". Open: answer issue #13.
-- **1.2.137 (2026-12-05):** the write cache box, the unmounted save path guard (BACKLOG "Release review 1.2.137"). **1.2.134 (2026-12-04):** issue #12, the write hold (D3; DISKIO.md), libtorrent 2.0.16 and 2.1.3, client ID -RP1016-. **1.2.127 (2026-12-04):** DPI and discoverability. **1.2.102 (2026-12-03):** issue #9, icon packs (D91), toolbar icons (D90); its one Low left (BACKLOG "Icon skins").
-- **1.2.96 (2026-12-02):** D82-D89 (peer countries, piece bars, uTP on fast lines, seeding by demand). **1.2.79-1.2.81:** D80, D81. **1.2.70-1.2.77:** the storage hold (D79).
+- **Earlier:** 1.2.137 (write cache box), 1.2.134 (issue #12, the write hold), 1.2.127, 1.2.96 (D82-D89), 1.2.79-1.2.81, 1.2.70-1.2.77 (D79); details in CHANGELOG and the archive.
 - **Settings guard (D70, 1.2.55-1.2.57):** hand checks in BACKLOG "Settings guard".
 - **Native macOS GUI (D52, D61, [MACOS_GUI.md](docs/MACOS_GUI.md)):** since 1.2.19; arm64 and Retina by hand are open (BACKLOG "macOS").
 - **Renamed PaTorrent to Rookparcel** (D59, 1.2.5). Open: upgrading a real PaTorrent 1.2 install on each platform.

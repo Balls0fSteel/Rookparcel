@@ -1,6 +1,6 @@
 # Fresh Windows on Hetzner Cloud
 
-`new-windows-vm.ps1` makes a new Hetzner Cloud server and installs Windows Server 2025 on it from scratch, with no clicks in the console. When it returns, the server answers on SSH (key login as Administrator, PowerShell shell) and RDP (Administrator with a random password), and it deletes itself after `-DeadlineHours` (default 4). A snapshot would only start in its own location, but a fresh install works in any location and is never older than the ISO.
+`new-windows-vm.ps1` makes a new Hetzner Cloud server and installs Windows Server 2025 on it from scratch, with no clicks in the console. When it returns, the server answers on SSH (key login as Administrator, PowerShell shell) and RDP (Administrator with a random password), and it deletes itself after `-DeadlineHours` (default 4). A fresh install works in any location and is never older than the ISO; a snapshot of one (below) is ready in minutes.
 
 ```powershell
 .\tools\hetzner-windows\new-windows-vm.ps1 -TokenFile C:\dev\Hetzner_API_Key.md
@@ -8,6 +8,37 @@
 ```
 
 The SSH key, the known_hosts file, the Administrator password and console screenshots of the install go to `-WorkDir` (default `%TEMP%\hetzner-windows-<name>`). Neither API token is printed.
+
+## The snapshot: a ready server in minutes
+
+A fresh install takes 20-30 minutes and the build tools another 10. `make-windows-image.ps1` turns
+one install into a snapshot with Visual Studio 2022 Build Tools (C++), Rust stable (minimal,
+clippy, rustfmt) and Git; `new-from-snapshot.ps1` starts a server of any type from it. Its default
+types are the 16- and 8-core shared ones: builds and tests spread over the cores, and a run that
+ends sooner costs about the same.
+
+```powershell
+# once (or to refresh the tools): build on cx23, the smallest disk, so any type can start it
+.\tools\hetzner-windows\new-windows-vm.ps1 -TokenFile ~/dev/Hetzner_API_Key.md -Type cx23 -WorkDir <dir>
+.\tools\hetzner-windows\make-windows-image.ps1 -TokenFile ~/dev/Hetzner_API_Key.md -Id <server id> -WorkDir <dir> -ReplaceOld
+# each time
+.\tools\hetzner-windows\new-from-snapshot.ps1 -TokenFile ~/dev/Hetzner_API_Key.md   # cx53, else cx43, cpx51, cpx41
+```
+
+- A snapshot starts only on a type whose disk is at least the snapshot's, so it is built on
+  `cx23` (40 GB); `new-from-snapshot.ps1` grows C: to the bigger disk.
+- The snapshot starts in every location (built in nbg1, tried in hel1: SSH in 1 minute, ready
+  in 2). `-Type` and `-Locations` take lists (`-Type cx43,cx53`); a type with no capacity
+  answers "error during placement" and the next is tried.
+- Before the snapshot, `make-windows-image.ps1` removes the self-delete task and its token
+  (`C:\winlab`), the installers and the temp folders: the snapshot holds no API token. Each
+  server made from it gets its own deadline (`-DeadlineHours`, default 4).
+- Every server from the snapshot has the same SSH key and Administrator password, kept in
+  `~/.ssh/winlab-image` (`.pub`, `.password`). Auto-logon is kept, so GUI tests have a desktop
+  session.
+- Storage costs about EUR 0.011 per GB and month (the snapshot's size is printed when it is made): the first one, 2026-12-09, stored 14.3 GB, about EUR 0.16 a month. Building it took 12 minutes on a fresh install and about EUR 0.01.
+- Rust in the snapshot ages: `-Update` runs `rustup update stable`; rebuild the snapshot now and
+  then with `-ReplaceOld`.
 
 ## How it works
 
