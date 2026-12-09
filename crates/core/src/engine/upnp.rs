@@ -24,6 +24,7 @@ use super::portmap::{Action, PortmapEvent};
 use crate::alert::Protocol;
 use crate::net::enum_net::match_addr_mask;
 use crate::net::sys;
+use crate::net::udp_recv::{RecvErr, RecvErrors};
 use crate::proto::http;
 use crate::proto::upnp;
 
@@ -130,6 +131,8 @@ pub(super) struct Upnp {
     retry_count: u32,
     multicast: Option<UdpSocket>,
     unicast: Option<UdpSocket>,
+    /// The sockets (unicast, multicast) whose read stopped at the error cap (issue #19).
+    recv_retry: [bool; 2],
     /// libtorrent `m_broadcast_timer`, `m_refresh_timer` and `m_map_timer`.
     broadcast_at: Option<Instant>,
     refresh_at: Option<Instant>,
@@ -161,6 +164,7 @@ impl Upnp {
             retry_count: 0,
             multicast: None,
             unicast: None,
+            recv_retry: [false; 2],
             broadcast_at: None,
             refresh_at: None,
             map_at: None,
@@ -449,8 +453,18 @@ impl Upnp {
         self.start_request(di, Request::Xml, XML_TIMEOUT, registry, now);
     }
 
+    /// Reads the sockets again whose last read stopped at the error cap.
+    pub fn retry_reads(&mut self, registry: &Registry, now: Instant) {
+        for multicast in [false, true] {
+            if std::mem::take(&mut self.recv_retry[multicast as usize]) {
+                self.on_readable(multicast, registry, now);
+            }
+        }
+    }
+
     /// Reads SSDP replies from one of the sockets.
     pub fn on_readable(&mut self, multicast: bool, registry: &Registry, now: Instant) {
+        let mut errors = RecvErrors::new();
         loop {
             let sock = if multicast { self.multicast.as_ref() } else { self.unicast.as_ref() };
             let Some(s) = sock else { return };
@@ -462,10 +476,14 @@ impl Upnp {
                     let packet = self.buf[..n].to_vec();
                     self.on_reply(&packet, from, registry, now);
                 }
-                Err(e) if e.kind() == io::ErrorKind::WouldBlock => return,
-                Err(e) if matches!(e.kind(), io::ErrorKind::Interrupted | io::ErrorKind::ConnectionReset) => {
-                }
-                Err(_) => return,
+                Err(e) => match errors.on_error(&e) {
+                    RecvErr::Skip => {}
+                    RecvErr::Drained => return,
+                    RecvErr::Retry => {
+                        self.recv_retry[multicast as usize] = true;
+                        return;
+                    }
+                },
             }
         }
     }

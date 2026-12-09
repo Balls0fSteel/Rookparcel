@@ -35,6 +35,7 @@ use crate::net::bind::{Binding, connect_tcp, outgoing_from};
 use crate::net::ip_filter::IpFilter;
 use crate::net::resolver::{Resolved, Resolver};
 use crate::net::tls::{self, TlsStream};
+use crate::net::udp_recv::{RecvErr, RecvErrors};
 use crate::proto::http::{self, ParseError, Url};
 use crate::proto::proxy::Target;
 use crate::proto::tracker::{
@@ -526,6 +527,8 @@ pub(crate) struct TrackerManager {
     /// start with `/announce`.
     ssrf_mitigation: bool,
     udp_buf: Vec<u8>,
+    /// The UDP sockets (v4, v6) whose read stopped at the error cap (issue #19).
+    udp_retry: [bool; 2],
     /// "Use only this network" (D54): the addresses requests leave from (`None`: any).
     bind: Option<Binding>,
     /// The UDP sockets' buffer sizes, for sockets opened again.
@@ -560,6 +563,7 @@ impl TrackerManager {
             completion_timeout: Duration::from_secs(30),
             ssrf_mitigation: true,
             udp_buf: vec![0; 64 * 1024],
+            udp_retry: [false; 2],
             bind: None,
             buffers: (0, 0),
         }
@@ -1174,20 +1178,37 @@ impl TrackerManager {
 
     pub fn on_udp_readable(&mut self, v6: bool, now: Instant) {
         let mut buf = std::mem::take(&mut self.udp_buf);
+        let mut errors = RecvErrors::new();
         loop {
             let sock = if v6 { self.udp6.as_ref() } else { self.udp4.as_ref() };
             let Some(sock) = sock else { break };
             let (n, from) = match sock.recv_from(&mut buf) {
                 Ok(r) => r,
-                Err(e) if e.kind() == io::ErrorKind::WouldBlock => break,
-                // Windows reports ICMP port-unreachable as a receive error; ignore it.
-                Err(_) => continue,
+                // Windows reports ICMP errors as receive errors: read past them, but not
+                // forever
+                Err(e) => match errors.on_error(&e) {
+                    RecvErr::Skip => continue,
+                    RecvErr::Drained => break,
+                    RecvErr::Retry => {
+                        self.udp_retry[v6 as usize] = true;
+                        break;
+                    }
+                },
             };
             if !self.udp_proxied {
                 self.on_udp_packet(Some(from), &buf[..n], now);
             }
         }
         self.udp_buf = buf;
+    }
+
+    /// Reads the UDP sockets again whose last read stopped at the error cap.
+    pub fn retry_reads(&mut self, now: Instant) {
+        for v6 in [false, true] {
+            if std::mem::take(&mut self.udp_retry[v6 as usize]) {
+                self.on_udp_readable(v6, now);
+            }
+        }
     }
 
     /// A datagram the proxy relayed from `from` (`None`: from a host name). Whether it was a

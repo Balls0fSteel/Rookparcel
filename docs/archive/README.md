@@ -1,6 +1,6 @@
 # Planning and changelog history
 
-Last updated: 2026-12-09_171330_1796832810
+Last updated: 2026-12-10_000427_1796857467
 
 Start with [PLAN.md](../../PLAN.md) and [CHANGELOG.md](../../CHANGELOG.md). Active decision rationale is in [DECISIONS.md](../DECISIONS.md); detailed unfinished work is in [BACKLOG.md](../BACKLOG.md).
 
@@ -141,3 +141,4 @@ Keep archives as plain Markdown so Git diffs, repository browsing and targeted s
 | [Changelog, 1.2.144](CHANGELOG-2026-12-05-v1.2.144-2026-12-09_142358_1796822638.md) | `2026-12-05_203239_1796499159` | 1 entry moved verbatim from the root changelog on 2026-12-09_142358_1796822638: the fake download check ready on its branch (1.2.144). |
 | [Changelog, 1.2.145-1.2.146](CHANGELOG-2026-12-05-v1.2.145-v1.2.146-2026-12-09_171330_1796832810.md) | `2026-12-05_212341_1796502221` through `2026-12-05_224542_1796507142` | 2 entries moved verbatim from the root changelog on 2026-12-09_171330_1796832810: the release of the fake download check (1.2.145) and why a torrent was marked (1.2.146). |
 | [Changelog, 1.2.146-1.2.147](CHANGELOG-2026-12-05-v1.2.146-v1.2.147-2026-12-09_211944_1796847584.md) | `2026-12-05_230629_1796508389` through `2026-12-06_103137_1796549497` | 4 entries moved verbatim from the root changelog on 2026-12-09_211944_1796847584: the review of a crafted torrent's names (1.2.146), its release, the web seed `.!ut` CI race, and a listen port with none set (1.2.147) with its release. |
+| [Changelog, 1.2.148-1.2.149](CHANGELOG-2026-12-09-v1.2.148-v1.2.149-2026-12-10_000427_1796857467.md) | `2026-12-09_094909_1796806149` through `2026-12-09_120244_1796814164` | 3 entries moved verbatim from the root changelog on 2026-12-10_000427_1796857467: the Peers tab's Port column (1.2.148) and its check with nextest and the Windows snapshot, and the Mac app in the system look on its branch (1.2.149). |
