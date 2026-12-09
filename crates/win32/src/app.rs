@@ -1256,6 +1256,8 @@ thread_local! {
     /// The category list's row buttons' tooltip, and the button it is on now, moved by
     /// [`tree_proc`].
     static TREE_TIP: std::cell::Cell<(HWND, Option<TreeTipAt>)> = const { std::cell::Cell::new((null_mut(), None)) };
+    /// The category list's client width at its last `WM_SIZE` ([`tree_proc`]).
+    static TREE_WIDTH: std::cell::Cell<i32> = const { std::cell::Cell::new(0) };
 }
 
 /// The button the category list's tooltip is on: its row, which, and where (a row moved under a
@@ -9369,6 +9371,15 @@ unsafe fn tree_button_rect(tree: HWND, item: HTREEITEM) -> Option<RECT> {
     }
 }
 
+/// What the category list paints again when its client width goes from `old` to `new`: the
+/// column of its row buttons at both widths, `row` (a row's height) wide on each side. The
+/// list keeps its pixels and paints only the strip it uncovers, so the buttons drawn at the old
+/// right edge stayed: a trail of + icons along the Tags row when the panel was widened (issue
+/// #15), and no button when it was narrowed.
+fn tree_button_column(old: i32, new: i32, row: i32, height: i32) -> RECT {
+    RECT { left: (old.min(new) - 2 * row).max(0), top: 0, right: old.max(new), bottom: height }
+}
+
 /// Repaints `item`'s whole row (its button comes and goes with the selection).
 unsafe fn redraw_tree_row(tree: HWND, item: HTREEITEM) {
     unsafe {
@@ -9434,8 +9445,21 @@ unsafe extern "system" fn tree_proc(
                 }
             }
             // the buttons move with the rows: the next move places the tooltip again
-            WM_MOUSEWHEEL | WM_VSCROLL | WM_HSCROLL | WM_SIZE => {
+            WM_MOUSEWHEEL | WM_VSCROLL | WM_HSCROLL => {
                 place_tree_tip(hwnd, POINT { x: -1, y: -1 });
+            }
+            // and with the right edge ([`tree_button_column`])
+            WM_SIZE => {
+                place_tree_tip(hwnd, POINT { x: -1, y: -1 });
+                let (width, height) = ((lparam & 0xffff) as i32, ((lparam >> 16) & 0xffff) as i32);
+                let old = TREE_WIDTH.with(|w| w.replace(width));
+                let r = DefSubclassProc(hwnd, msg, wparam, lparam);
+                if old != width {
+                    let row = send(hwnd, TVM_GETITEMHEIGHT, 0, 0) as i32;
+                    let strip = tree_button_column(old, width, row.max(1), height);
+                    InvalidateRect(hwnd, &strip, 1);
+                }
+                return r;
             }
             WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {
                 let (x, y) = point_from_lparam(lparam);
@@ -11172,6 +11196,112 @@ mod tests {
     /// Columns (the header's column menu, filled as it opens; its items show and hide columns),
     /// the Tags group's New Tag button and the selected tag's Delete Tag button, whose click is
     /// posted to the window and neither selects nor drags.
+    /// Issue #15: the Tags row's + and a selected tag's delete button sit at the category list's
+    /// right edge, painted by us; when the list gets wider or narrower, their column is painted
+    /// again at the old edge and the new, so no copy of a button stays behind.
+    #[test]
+    fn the_tree_buttons_leave_no_trail_when_the_panel_is_resized() {
+        use windows_sys::Win32::Graphics::Gdi::{
+            CreateRectRgn, DeleteObject, GetUpdateRgn, PtInRegion, ValidateRect,
+        };
+        let covers = |rgn, r: RECT| unsafe {
+            PtInRegion(rgn, r.left, r.top) != 0 && PtInRegion(rgn, r.right - 1, r.bottom - 1) != 0
+        };
+        let column = tree_button_column(300, 420, 20, 500);
+        assert_eq!((column.left, column.right, column.bottom), (260, 420, 500), "both edges, a button wide");
+        assert_eq!(tree_button_column(420, 300, 20, 500).left, 260, "narrower: the same column");
+        assert_eq!(tree_button_column(10, 200, 20, 500).left, 0, "not left of the list");
+        unsafe {
+            let icc = INITCOMMONCONTROLSEX {
+                dwSize: size_of::<INITCOMMONCONTROLSEX>() as u32,
+                dwICC: ICC_WIN95_CLASSES
+                    | ICC_BAR_CLASSES
+                    | ICC_TAB_CLASSES
+                    | ICC_LISTVIEW_CLASSES
+                    | ICC_TREEVIEW_CLASSES,
+            };
+            InitCommonControlsEx(&icc);
+            let instance = GetModuleHandleW(null());
+            let mut wc: WNDCLASSEXW = zeroed();
+            wc.cbSize = size_of::<WNDCLASSEXW>() as u32;
+            wc.lpfnWndProc = Some(wndproc);
+            wc.hInstance = instance;
+            wc.lpszClassName = w!("RookparcelTreeTrailTestWnd");
+            RegisterClassExW(&wc);
+            wc.lpfnWndProc = Some(panel_proc);
+            wc.lpszClassName = PANEL_CLASS;
+            RegisterClassExW(&wc);
+            let hwnd = CreateWindowExW(
+                WS_EX_NOACTIVATE,
+                w!("RookparcelTreeTrailTestWnd"),
+                w!("Rookparcel tree trail test"),
+                WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+                0,
+                0,
+                900,
+                600,
+                null_mut(),
+                null_mut(),
+                instance,
+                null(),
+            );
+            assert!(!hwnd.is_null());
+            let window = TestWindow(hwnd);
+            let session = Session::start_mock(
+                Settings::default(),
+                MockConfig { initial_torrents: 2, active_fraction: 0.0, ..MockConfig::default() },
+            );
+            let mut prefs = Prefs::default();
+            prefs.set_bool("ui.show_add_dialog", false);
+            init(hwnd, session, prefs);
+            // an update region is kept only for a window on screen
+            ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+            layout(hwnd);
+            change_tags(|a| {
+                tags::create(&mut a.list, &mut a.prefs, "tv").unwrap();
+            });
+            let tree = with_app(|a| a.tree).unwrap();
+            ShowWindow(tree, SW_SHOWNA);
+            let root = with_app(|a| a.tree_items[TREE_TAGS].0).unwrap();
+            let tv = with_app(|a| {
+                a.tree_items.iter().find(|(_, f)| *f == Filter::Tag("tv".into())).map(|(h, _)| *h)
+            })
+            .flatten()
+            .unwrap();
+            send(tree, TVM_SELECTITEM, TVGN_CARET as usize, tv);
+            // the buttons' places before and after the width changes by `dw`, and which of them
+            // the next paint covers
+            let resize = |dw: i32| {
+                let mut wr: RECT = zeroed();
+                GetWindowRect(tree, &mut wr);
+                ValidateRect(tree, null());
+                let before = [tree_button_rect(tree, root).unwrap(), tree_button_rect(tree, tv).unwrap()];
+                SetWindowPos(
+                    tree,
+                    null_mut(),
+                    0,
+                    0,
+                    wr.right - wr.left + dw,
+                    wr.bottom - wr.top,
+                    SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
+                );
+                let after = [tree_button_rect(tree, root).unwrap(), tree_button_rect(tree, tv).unwrap()];
+                let rgn = CreateRectRgn(0, 0, 0, 0);
+                GetUpdateRgn(tree, rgn, 0);
+                let covered = (before.map(|r| covers(rgn, r)), after.map(|r| covers(rgn, r)));
+                DeleteObject(rgn);
+                (before, after, covered)
+            };
+            let wider = resize(120);
+            let narrower = resize(-120);
+            drop(window);
+
+            assert_eq!(wider.1[0].left - wider.0[0].left, 120, "the + moved with the edge");
+            assert_eq!(wider.2, ([true, true], [true, true]), "wider: the old buttons and the new painted");
+            assert_eq!(narrower.2.1, [true, true], "narrower: the buttons at the new edge painted");
+        }
+    }
+
     #[test]
     fn columns_and_tags_need_no_right_click() {
         unsafe {
