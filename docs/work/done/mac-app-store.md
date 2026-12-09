@@ -1,4 +1,6 @@
-# A Mac App Store version (proposal, not started)
+# A Mac App Store version (dropped)
+
+**Dropped 2026-12-09_233354_1796855634** (the owner: "yeah scratch the idea then, due to Apple guidelines"): App Review's 5.2.3 makes a BitTorrent client unlikely to pass, and the sandbox work is large. Kept for the findings; reopen only if Apple's stance changes.
 
 ## Goal (the owner, 2026-12-09)
 

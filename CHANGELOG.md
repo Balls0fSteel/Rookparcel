@@ -4,6 +4,16 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-09_233354_1796855634: no Mac App Store version
+
+- **Looked at:** the apple repository's Mac App Store lane (three SwiftUI apps on TestFlight)
+  covers signing and upload; the store build would need the App Sandbox (security-scoped
+  bookmarks for every folder outside Downloads), no update check, no search helper, no Donate
+  link, no Run Program. App Review 5.2.3 ("should not facilitate illegal file sharing") is the
+  bar: no stand-alone BitTorrent client was found on the Mac App Store.
+- **The owner:** "scratch the idea then, due to Apple guidelines". Findings in
+  docs/work/done/mac-app-store.md.
+
 ## 2026-12-09_232952_1796855392: 1.3.0 and 1.2.153 published
 
 - **1.3.0** (tag on `9ff5184a`): CI green after one re-run of the Windows test job (a swarm-test
