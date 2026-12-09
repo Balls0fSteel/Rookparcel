@@ -1,0 +1,459 @@
+# lt-swarm built from 1.2.149 (8caa87ef, before) and 1.2.151 (70678f6b, after), 2026-12-09, Hetzner CCX23 fsn1 (4 dedicated AMD EPYC Milan vCPUs, Ubuntu 26.04, Rust 1.100.1); five alternating rounds, load100k in the first three.
+== before loopback-utp round 1
+size_mb=1024
+piece_kib=256
+seed_check_ms=703
+download_ms=4657
+throughput_mb_s=230.6
+cpu_s=11.51
+cpu_ns_per_byte=10.72
+== before loopback-tcp round 1
+size_mb=1024
+piece_kib=256
+seed_check_ms=702
+download_ms=1888
+throughput_mb_s=568.7
+cpu_s=4.97
+cpu_ns_per_byte=4.63
+== before loopback-16k round 1
+size_mb=512
+piece_kib=16
+seed_check_ms=403
+download_ms=1524
+throughput_mb_s=352.3
+cpu_s=3.92
+cpu_ns_per_byte=7.30
+== before scale round 1
+engine=mock
+torrents=10000
+first_update_torrents=10000
+first_update_ms=11.9
+steady_update_avg_torrents=714
+steady_update_max_latency_ms=1.68
+rss_before_mb=5.4
+rss_loaded_mb=19.2
+rss_steady_mb=15.3
+shutdown_ms=2.6
+== before load100k round 1
+torrents=100000
+resume_db_kb=91556
+metadata_pack_kb=2150777
+restore_ms=1823.9
+first_update_torrents=100000
+first_update_ms=1922.8
+rss_before_mb=1409.9
+rss_loaded_mb=1566.3
+heap_loaded_mb=108.1
+heap_bytes_per_torrent=1133
+heap_blocks_per_torrent=6.0
+rss_bytes_per_torrent=1641
+idle_seconds=60
+idle_cpu_pct=0.03
+status_request_cpu_us=50.0
+status_request_wall_us=41.6
+rss_idle_mb=1566.3
+== after loopback-utp round 1
+size_mb=1024
+piece_kib=256
+seed_check_ms=703
+download_ms=4581
+throughput_mb_s=234.4
+cpu_s=11.37
+cpu_ns_per_byte=10.59
+== after loopback-tcp round 1
+size_mb=1024
+piece_kib=256
+seed_check_ms=704
+download_ms=1679
+throughput_mb_s=639.5
+cpu_s=4.31
+cpu_ns_per_byte=4.01
+== after loopback-16k round 1
+size_mb=512
+piece_kib=16
+seed_check_ms=402
+download_ms=1423
+throughput_mb_s=377.2
+cpu_s=3.58
+cpu_ns_per_byte=6.67
+== after scale round 1
+engine=mock
+torrents=10000
+first_update_torrents=10000
+first_update_ms=11.8
+steady_update_avg_torrents=714
+steady_update_max_latency_ms=3.58
+rss_before_mb=5.4
+rss_loaded_mb=19.2
+rss_steady_mb=15.3
+shutdown_ms=2.5
+== after load100k round 1
+torrents=100000
+resume_db_kb=91556
+metadata_pack_kb=2150777
+restore_ms=1551.2
+first_update_torrents=100000
+first_update_ms=1641.4
+rss_before_mb=1555.2
+rss_loaded_mb=1665.1
+heap_loaded_mb=108.1
+heap_bytes_per_torrent=1133
+heap_blocks_per_torrent=6.0
+rss_bytes_per_torrent=1153
+idle_seconds=60
+idle_cpu_pct=0.05
+status_request_cpu_us=20.0
+status_request_wall_us=40.2
+rss_idle_mb=1665.1
+== after loopback-utp round 2
+size_mb=1024
+piece_kib=256
+seed_check_ms=702
+download_ms=4613
+throughput_mb_s=232.8
+cpu_s=11.50
+cpu_ns_per_byte=10.71
+== after loopback-tcp round 2
+size_mb=1024
+piece_kib=256
+seed_check_ms=702
+download_ms=1796
+throughput_mb_s=597.9
+cpu_s=4.67
+cpu_ns_per_byte=4.35
+== after loopback-16k round 2
+size_mb=512
+piece_kib=16
+seed_check_ms=404
+download_ms=1405
+throughput_mb_s=382.2
+cpu_s=3.69
+cpu_ns_per_byte=6.87
+== after scale round 2
+engine=mock
+torrents=10000
+first_update_torrents=10000
+first_update_ms=15.3
+steady_update_avg_torrents=714
+steady_update_max_latency_ms=5.25
+rss_before_mb=5.3
+rss_loaded_mb=19.2
+rss_steady_mb=15.4
+shutdown_ms=2.2
+== after load100k round 2
+torrents=100000
+resume_db_kb=91556
+metadata_pack_kb=2150777
+restore_ms=1573.7
+first_update_torrents=100000
+first_update_ms=1663.2
+rss_before_mb=1664.8
+rss_loaded_mb=1774.7
+heap_loaded_mb=108.1
+heap_bytes_per_torrent=1133
+heap_blocks_per_torrent=6.0
+rss_bytes_per_torrent=1153
+idle_seconds=60
+idle_cpu_pct=0.05
+status_request_cpu_us=50.0
+status_request_wall_us=71.0
+rss_idle_mb=1774.7
+== before loopback-utp round 2
+size_mb=1024
+piece_kib=256
+seed_check_ms=704
+download_ms=4675
+throughput_mb_s=229.7
+cpu_s=11.55
+cpu_ns_per_byte=10.76
+== before loopback-tcp round 2
+size_mb=1024
+piece_kib=256
+seed_check_ms=703
+download_ms=1773
+throughput_mb_s=605.6
+cpu_s=4.61
+cpu_ns_per_byte=4.29
+== before loopback-16k round 2
+size_mb=512
+piece_kib=16
+seed_check_ms=403
+download_ms=1431
+throughput_mb_s=375.1
+cpu_s=3.61
+cpu_ns_per_byte=6.72
+== before scale round 2
+engine=mock
+torrents=10000
+first_update_torrents=10000
+first_update_ms=10.8
+steady_update_avg_torrents=714
+steady_update_max_latency_ms=3.67
+rss_before_mb=5.4
+rss_loaded_mb=19.2
+rss_steady_mb=15.4
+shutdown_ms=2.5
+== before load100k round 2
+torrents=100000
+resume_db_kb=91556
+metadata_pack_kb=2150777
+restore_ms=1570.4
+first_update_torrents=100000
+first_update_ms=1647.5
+rss_before_mb=1779.5
+rss_loaded_mb=1889.5
+heap_loaded_mb=108.1
+heap_bytes_per_torrent=1133
+heap_blocks_per_torrent=6.0
+rss_bytes_per_torrent=1153
+idle_seconds=60
+idle_cpu_pct=0.03
+status_request_cpu_us=60.0
+status_request_wall_us=66.9
+rss_idle_mb=1889.5
+== before loopback-utp round 3
+size_mb=1024
+piece_kib=256
+seed_check_ms=703
+download_ms=4720
+throughput_mb_s=227.5
+cpu_s=11.64
+cpu_ns_per_byte=10.84
+== before loopback-tcp round 3
+size_mb=1024
+piece_kib=256
+seed_check_ms=704
+download_ms=1706
+throughput_mb_s=629.2
+cpu_s=4.45
+cpu_ns_per_byte=4.14
+== before loopback-16k round 3
+size_mb=512
+piece_kib=16
+seed_check_ms=403
+download_ms=1419
+throughput_mb_s=378.4
+cpu_s=3.52
+cpu_ns_per_byte=6.56
+== before scale round 3
+engine=mock
+torrents=10000
+first_update_torrents=10000
+first_update_ms=10.8
+steady_update_avg_torrents=714
+steady_update_max_latency_ms=3.47
+rss_before_mb=5.4
+rss_loaded_mb=19.1
+rss_steady_mb=15.3
+shutdown_ms=2.4
+== before load100k round 3
+torrents=100000
+resume_db_kb=91556
+metadata_pack_kb=2150777
+restore_ms=1549.7
+first_update_torrents=100000
+first_update_ms=1639.6
+rss_before_mb=1911.7
+rss_loaded_mb=2021.7
+heap_loaded_mb=108.1
+heap_bytes_per_torrent=1133
+heap_blocks_per_torrent=6.0
+rss_bytes_per_torrent=1153
+idle_seconds=60
+idle_cpu_pct=0.05
+status_request_cpu_us=40.0
+status_request_wall_us=62.5
+rss_idle_mb=2021.7
+== after loopback-utp round 3
+size_mb=1024
+piece_kib=256
+seed_check_ms=704
+download_ms=4641
+throughput_mb_s=231.4
+cpu_s=11.50
+cpu_ns_per_byte=10.71
+== after loopback-tcp round 3
+size_mb=1024
+piece_kib=256
+seed_check_ms=703
+download_ms=1722
+throughput_mb_s=623.7
+cpu_s=4.52
+cpu_ns_per_byte=4.21
+== after loopback-16k round 3
+size_mb=512
+piece_kib=16
+seed_check_ms=404
+download_ms=1428
+throughput_mb_s=375.8
+cpu_s=3.66
+cpu_ns_per_byte=6.82
+== after scale round 3
+engine=mock
+torrents=10000
+first_update_torrents=10000
+first_update_ms=13.0
+steady_update_avg_torrents=714
+steady_update_max_latency_ms=3.50
+rss_before_mb=5.3
+rss_loaded_mb=19.2
+rss_steady_mb=15.5
+shutdown_ms=2.7
+== after load100k round 3
+torrents=100000
+resume_db_kb=91556
+metadata_pack_kb=2150777
+restore_ms=1570.7
+first_update_torrents=100000
+first_update_ms=1659.6
+rss_before_mb=1586.7
+rss_loaded_mb=1745.3
+heap_loaded_mb=108.1
+heap_bytes_per_torrent=1133
+heap_blocks_per_torrent=6.0
+rss_bytes_per_torrent=1663
+idle_seconds=60
+idle_cpu_pct=0.05
+status_request_cpu_us=20.0
+status_request_wall_us=27.2
+rss_idle_mb=1745.3
+== after loopback-utp round 4
+size_mb=1024
+piece_kib=256
+seed_check_ms=803
+download_ms=5301
+throughput_mb_s=202.6
+cpu_s=12.97
+cpu_ns_per_byte=12.08
+== after loopback-tcp round 4
+size_mb=1024
+piece_kib=256
+seed_check_ms=804
+download_ms=2075
+throughput_mb_s=517.5
+cpu_s=5.29
+cpu_ns_per_byte=4.93
+== after loopback-16k round 4
+size_mb=512
+piece_kib=16
+seed_check_ms=403
+download_ms=1533
+throughput_mb_s=350.1
+cpu_s=4.12
+cpu_ns_per_byte=7.67
+== after scale round 4
+engine=mock
+torrents=10000
+first_update_torrents=10000
+first_update_ms=11.9
+steady_update_avg_torrents=714
+steady_update_max_latency_ms=7.46
+rss_before_mb=5.4
+rss_loaded_mb=19.2
+rss_steady_mb=15.4
+shutdown_ms=2.5
+== before loopback-utp round 4
+size_mb=1024
+piece_kib=256
+seed_check_ms=807
+download_ms=5255
+throughput_mb_s=204.3
+cpu_s=12.99
+cpu_ns_per_byte=12.10
+== before loopback-tcp round 4
+size_mb=1024
+piece_kib=256
+seed_check_ms=802
+download_ms=2160
+throughput_mb_s=497.1
+cpu_s=5.57
+cpu_ns_per_byte=5.19
+== before loopback-16k round 4
+size_mb=512
+piece_kib=16
+seed_check_ms=403
+download_ms=1694
+throughput_mb_s=317.0
+cpu_s=4.36
+cpu_ns_per_byte=8.12
+== before scale round 4
+engine=mock
+torrents=10000
+first_update_torrents=10000
+first_update_ms=19.2
+steady_update_avg_torrents=714
+steady_update_max_latency_ms=1.66
+rss_before_mb=5.3
+rss_loaded_mb=19.1
+rss_steady_mb=15.2
+shutdown_ms=2.5
+== before loopback-utp round 5
+size_mb=1024
+piece_kib=256
+seed_check_ms=804
+download_ms=6085
+throughput_mb_s=176.5
+cpu_s=14.26
+cpu_ns_per_byte=13.28
+== before loopback-tcp round 5
+size_mb=1024
+piece_kib=256
+seed_check_ms=902
+download_ms=2422
+throughput_mb_s=443.3
+cpu_s=6.17
+cpu_ns_per_byte=5.75
+== before loopback-16k round 5
+size_mb=512
+piece_kib=16
+seed_check_ms=505
+download_ms=1838
+throughput_mb_s=292.1
+cpu_s=4.98
+cpu_ns_per_byte=9.28
+== before scale round 5
+engine=mock
+torrents=10000
+first_update_torrents=10000
+first_update_ms=17.9
+steady_update_avg_torrents=714
+steady_update_max_latency_ms=3.25
+rss_before_mb=5.3
+rss_loaded_mb=19.2
+rss_steady_mb=15.2
+shutdown_ms=5.1
+== after loopback-utp round 5
+size_mb=1024
+piece_kib=256
+seed_check_ms=906
+download_ms=7584
+throughput_mb_s=141.6
+cpu_s=17.93
+cpu_ns_per_byte=16.70
+== after loopback-tcp round 5
+size_mb=1024
+piece_kib=256
+seed_check_ms=803
+download_ms=3342
+throughput_mb_s=321.3
+cpu_s=8.29
+cpu_ns_per_byte=7.72
+== after loopback-16k round 5
+size_mb=512
+piece_kib=16
+seed_check_ms=502
+download_ms=1668
+throughput_mb_s=321.8
+cpu_s=4.40
+cpu_ns_per_byte=8.20
+== after scale round 5
+engine=mock
+torrents=10000
+first_update_torrents=10000
+first_update_ms=14.2
+steady_update_avg_torrents=714
+steady_update_max_latency_ms=2.53
+rss_before_mb=5.5
+rss_loaded_mb=19.3
+rss_steady_mb=15.4
+shutdown_ms=5.6
