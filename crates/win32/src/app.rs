@@ -403,6 +403,8 @@ mod cmd {
     pub const WHY_SUSPICIOUS: u16 = 170;
     /// The Peers tab's menu: Show Port Column (issue #18), `ui.peers_port`.
     pub const PEERS_PORT_COLUMN: u16 = 171;
+    /// The Peers tab's menu: Show Peer Download Speed (issue #17, D96), `ui.peers_dl`.
+    pub const PEERS_DL_COLUMN: u16 = 172;
     /// File > Profiles' list, by `profile::menu` index (at most 256 entries).
     pub const PROFILE_BASE: u16 = 3700;
     /// The torrent menu's Label list, by `App::menu_labels` index (at most `LABEL_COUNT`).
@@ -1546,6 +1548,7 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
         // the Peers tab's Port column (issue #18), before the sorts: a sort by port is none
         // while it is off
         detail.set_peer_port_column(prefs.get_bool(detail::PEERS_PORT_KEY, true));
+        detail.set_peer_dl_column(prefs.get_bool(detail::PEERS_DL_KEY, true));
         // the Files, Trackers and Peers tabs' sorts, before their pages show rows (D78)
         for page in SORTED_PAGES {
             let sort = detail::sort_key(page)
@@ -1713,11 +1716,10 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
         apply_dpi(hwnd, dpi);
         with_app(|a| theme_controls(a));
         build_tree();
-        let (bars, port) =
-            with_app(|a| (a.detail.piece_bars(), a.detail.peer_port_column())).unwrap_or_default();
+        let (bars, peers) = with_app(|a| (a.detail.piece_bars(), peer_view(&a.detail))).unwrap_or_default();
         for page in Page::ALL {
             if page.is_list() {
-                let cols: Vec<(&str, i32, bool)> = page_columns(page, bars, port)
+                let cols: Vec<(&str, i32, bool)> = page_columns(page, bars, peers)
                     .iter()
                     .map(|&(t, w, r)| (lang::text(t), scale(w, dpi), r))
                     .collect();
@@ -1728,7 +1730,9 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
         apply_peers_order();
         // the columns are new, so the stored sorts' arrows go on them now
         for page in SORTED_PAGES {
-            if let Some(sort) = with_app(|a| a.detail.sort_of(page)) {
+            if let Some(sort) = with_app(|a| {
+                a.detail.sort_of(page).and_then(|(c, d)| Some((list_col(&a.detail, page, c)?, d)))
+            }) {
                 let lv = pages[page.index()];
                 controls::set_sort_arrow(
                     lv,
@@ -1971,13 +1975,13 @@ unsafe fn apply_dpi(hwnd: HWND, dpi: u32) {
             DestroyIcon(icon);
         }
         // Detail list columns scale too.
-        let (pages, piece_list, bars, port) =
-            with_app(|a| (a.pages, a.piece_list, a.detail.piece_bars(), a.detail.peer_port_column()))
+        let (pages, piece_list, bars, peers) =
+            with_app(|a| (a.pages, a.piece_list, a.detail.piece_bars(), peer_view(&a.detail)))
                 .unwrap_or_default();
         for page in Page::ALL {
             if page.is_list() {
                 let lv = pages[page.index()];
-                let columns = page_columns(page, bars, port);
+                let columns = page_columns(page, bars, peers);
                 let n = columns.len();
                 for (i, (_, w)) in controls::column_layout(lv, n).into_iter().enumerate() {
                     let _ = w;
@@ -2238,7 +2242,7 @@ unsafe fn detail_view_menu(hwnd: HWND) {
                 a.detail.files_tree(),
                 a.detail.piece_bars(),
                 a.geoip.as_ref().is_some_and(GeoIp::enabled),
-                a.detail.peer_port_column(),
+                peer_view(&a.detail),
             )
         }) else {
             return;
@@ -2259,7 +2263,11 @@ unsafe fn detail_view_menu(hwnd: HWND) {
         let id = popup(hwnd, menu, x, r.bottom);
         if matches!(
             id,
-            cmd::FILES_TREE | cmd::FILES_PIECE_BARS | cmd::RESOLVE_COUNTRIES | cmd::PEERS_PORT_COLUMN
+            cmd::FILES_TREE
+                | cmd::FILES_PIECE_BARS
+                | cmd::RESOLVE_COUNTRIES
+                | cmd::PEERS_PORT_COLUMN
+                | cmd::PEERS_DL_COLUMN
         ) {
             on_command(hwnd, id);
         }
@@ -2750,63 +2758,128 @@ fn request_detail() {
 }
 
 /// A detail list's columns: the Files tab's with its piece bars' column while they are on
-/// (D84), the Peers tab's with its Port column while it is on (issue #18; last by index, shown
-/// after the IP column by [`apply_peers_order`]).
-fn page_columns(page: Page, piece_bars: bool, port: bool) -> &'static [detail::ColumnDef] {
+/// (D84), the Peers tab's with its Port column (issue #18) and its Peer dl. column (issue #17)
+/// while each is on ([`peer_view`]; last by index, put in their places by [`apply_peers_order`]).
+fn page_columns(page: Page, piece_bars: bool, peers: (bool, bool)) -> Vec<detail::ColumnDef> {
     match page {
-        Page::Files => detail::file_columns(piece_bars),
-        Page::Peers => detail::peer_columns(port),
-        _ => page.columns(),
+        Page::Files => detail::file_columns(piece_bars).to_vec(),
+        Page::Peers => {
+            detail::peer_columns(peers.0, peers.1).into_iter().map(|c| detail::PEER_COLUMNS[c]).collect()
+        }
+        _ => page.columns().to_vec(),
     }
 }
 
-/// Puts the Peers tab's Port column after the IP column while it is on (issue #18).
+/// Which of the Peers tab's optional columns are on: the Port column, the Peer dl. column.
+fn peer_view(d: &Detail) -> (bool, bool) {
+    (d.peer_port_column(), d.peer_dl_column())
+}
+
+/// The detail model's column (`Detail::cell`, the sorts) that a detail list's column `sub`
+/// shows. The same number but in the Peers list, which leaves out the optional columns that
+/// are off (`detail::peer_columns`): with the Port column off, its column 9 is Peer dl.'s 10.
+/// `usize::MAX` for a column the list does not have.
+fn model_col(d: &Detail, page: Page, sub: usize) -> usize {
+    if page != Page::Peers || sub < detail::PEER_PORT_COLUMN {
+        return sub;
+    }
+    let (port, dl) = peer_view(d);
+    match sub - detail::PEER_PORT_COLUMN {
+        0 if port => detail::PEER_PORT_COLUMN,
+        0 if dl => detail::PEER_DL_COLUMN,
+        1 if port && dl => detail::PEER_DL_COLUMN,
+        _ => usize::MAX,
+    }
+}
+
+/// The detail list's column that shows the model's column `col` ([`model_col`]'s other way);
+/// `None` while the list does not show it.
+fn list_col(d: &Detail, page: Page, col: usize) -> Option<usize> {
+    if page != Page::Peers {
+        return Some(col);
+    }
+    let (port, dl) = peer_view(d);
+    detail::peer_columns(port, dl).iter().position(|&c| c == col)
+}
+
+/// Puts the Peers tab's columns in their places: the Port column after the IP column (issue
+/// #18), Peer dl. last (issue #17).
 fn apply_peers_order() {
-    let Some((lv, port)) = with_app(|a| (a.pages[Page::Peers.index()], a.detail.peer_port_column())) else {
+    let Some((lv, order)) = with_app(|a| {
+        let (port, dl) = peer_view(&a.detail);
+        let order: Vec<usize> = detail::peer_columns_shown(port, dl)
+            .into_iter()
+            .filter_map(|c| list_col(&a.detail, Page::Peers, c))
+            .collect();
+        (a.pages[Page::Peers.index()], order)
+    }) else {
         return;
     };
-    if port {
-        unsafe { controls::set_column_order(lv, detail::peer_columns_shown(true)) };
-    }
+    unsafe { controls::set_column_order(lv, &order) };
 }
 
-/// Show Port Column (the Peers tab's menu and View ▾, issue #18): each peer's port in a column
-/// of its own after the IP column, or after the address in the IP column; kept as
-/// `ui.peers_port`. Turned off while the tab was sorted by port, the engine's order comes back
-/// (the kept sort goes too) with the selection on the same peers.
-fn set_peers_port(on: bool) {
-    let Some((lv, dpi, sel, sort, sort_changed)) = with_app(|a| {
-        let before = a.detail.sort_of(Page::Peers);
+/// One of the Peers tab's optional columns, switched from its menu and View ▾.
+#[derive(Clone, Copy)]
+enum PeerColumn {
+    /// Show Port Column (issue #18): each peer's port in a column of its own after the IP
+    /// column, or after the address in the IP column; kept as `ui.peers_port`.
+    Port,
+    /// Show Peer Download Speed (issue #17, D96): each peer's own download rate, last; kept as
+    /// `ui.peers_dl`.
+    Dl,
+}
+
+/// Shows or hides one of the Peers tab's optional columns. Turned off while the tab was sorted
+/// by it, the engine's order comes back (the kept sort goes too) with the selection on the same
+/// peers. The other columns keep the widths they were dragged to.
+fn set_peer_column(which: PeerColumn, on: bool) {
+    let Some((lv, dpi, sel, sort, sort_changed, before, after)) = with_app(|a| {
+        let sort_before = a.detail.sort_of(Page::Peers);
         let sel = list_selection(a, Page::Peers);
-        if !a.detail.set_peer_port_column(on) {
+        let before = peer_view(&a.detail);
+        let (changed, key) = match which {
+            PeerColumn::Port => (a.detail.set_peer_port_column(on), detail::PEERS_PORT_KEY),
+            PeerColumn::Dl => (a.detail.set_peer_dl_column(on), detail::PEERS_DL_KEY),
+        };
+        if !changed {
             return None;
         }
-        a.prefs.set_bool(detail::PEERS_PORT_KEY, on);
+        a.prefs.set_bool(key, on);
         let sort = a.detail.sort_of(Page::Peers);
-        if sort != before {
+        if sort != sort_before {
             match detail::file_sort_pref(sort) {
                 Some(v) => a.prefs.set(detail::PEERS_SORT_KEY, v),
                 None => a.prefs.remove(detail::PEERS_SORT_KEY),
             }
         }
-        Some((a.pages[Page::Peers.index()], a.dpi, sel, sort, sort != before))
+        let arrow = sort.and_then(|(c, d)| Some((list_col(&a.detail, Page::Peers, c)?, d)));
+        Some((
+            a.pages[Page::Peers.index()],
+            a.dpi,
+            sel,
+            arrow,
+            sort != sort_before,
+            before,
+            peer_view(&a.detail),
+        ))
     })
     .flatten() else {
         return;
     };
     unsafe {
-        // the Port column is the last by index: the others keep the widths they were dragged to
-        let mut kept = vec![0; detail::peer_columns(!on).len()];
-        for (i, w) in controls::column_layout(lv, kept.len()) {
-            if let Some(k) = kept.get_mut(i) {
-                *k = w;
+        // the widths by the model's column, as the list had them
+        let old = detail::peer_columns(before.0, before.1);
+        let mut kept = vec![0; detail::PEER_COLUMNS.len()];
+        for (i, w) in controls::column_layout(lv, old.len()) {
+            if let Some(&c) = old.get(i) {
+                kept[c] = w;
             }
         }
-        let cols: Vec<(&str, i32, bool)> = detail::peer_columns(on)
-            .iter()
-            .enumerate()
-            .map(|(i, &(t, w, r))| {
-                (lang::text(t), kept.get(i).copied().filter(|&w| w > 0).unwrap_or_else(|| scale(w, dpi)), r)
+        let cols: Vec<(&str, i32, bool)> = detail::peer_columns(after.0, after.1)
+            .into_iter()
+            .map(|c| {
+                let (t, w, r) = detail::PEER_COLUMNS[c];
+                (lang::text(t), Some(kept[c]).filter(|&w| w > 0).unwrap_or_else(|| scale(w, dpi)), r)
             })
             .collect();
         controls::set_columns(lv, &cols);
@@ -3288,13 +3361,15 @@ unsafe fn reselect_list(sel: &ListSelection, show: bool) {
 fn list_sort_click(page: Page, col: usize) {
     let Some((lv, sel, sort)) = with_app(|a| {
         let sel = list_selection(a, page);
-        let sort = a.detail.toggle_sort_of(page, col);
+        let sort = a.detail.toggle_sort_of(page, model_col(&a.detail, page, col));
         if let Some(key) = detail::sort_key(page) {
             match detail::file_sort_pref(sort) {
                 Some(v) => a.prefs.set(key, v),
                 None => a.prefs.remove(key),
             }
         }
+        // the arrow goes on the list's column (D96: the Peers list skips columns that are off)
+        let sort = sort.and_then(|(c, d)| Some((list_col(&a.detail, page, c)?, d)));
         (a.pages[page.index()], sel, sort)
     }) else {
         return;
@@ -3354,11 +3429,11 @@ fn set_piece_bars(on: bool) {
     with_app(save_files_order);
     unsafe {
         // the bar column is the last: the others keep the widths they were dragged to
-        let mut kept = vec![0; page_columns(Page::Files, !on, true).len()];
+        let mut kept = vec![0; page_columns(Page::Files, !on, (true, true)).len()];
         for (i, w) in controls::column_layout(lv, kept.len()) {
             kept[i] = w;
         }
-        let cols: Vec<(&str, i32, bool)> = page_columns(Page::Files, on, true)
+        let cols: Vec<(&str, i32, bool)> = page_columns(Page::Files, on, (true, true))
             .iter()
             .enumerate()
             .map(|(i, &(t, w, r))| {
@@ -3379,7 +3454,7 @@ fn set_piece_bars(on: bool) {
 /// Puts the Files tab's columns in the order they were dragged into (`ui.files_order`).
 fn apply_files_order() {
     let Some((lv, order)) = with_app(|a| {
-        let n = page_columns(Page::Files, a.detail.piece_bars(), true).len();
+        let n = page_columns(Page::Files, a.detail.piece_bars(), (true, true)).len();
         (a.pages[Page::Files.index()], detail::column_order(a.prefs.get(detail::FILES_ORDER_KEY), n))
     }) else {
         return;
@@ -5192,25 +5267,26 @@ unsafe fn on_context_menu(hwnd: HWND, target: HWND, lparam: LPARAM) {
 }
 
 /// The Peers tab's menu (D82): Resolve Countries, checked while peer countries are on, where
-/// µTorrent 2.2.1 had Resolve IPs, and Show Port Column (issue #18), checked while the ports
-/// have a column of their own. Rows selected or not: they are the view's switches.
+/// µTorrent 2.2.1 had Resolve IPs, Show Port Column (issue #18), checked while the ports have a
+/// column of their own, and Show Peer Download Speed (issue #17). Rows selected or not: they
+/// are the view's switches.
 unsafe fn peers_menu(hwnd: HWND, p: POINT) {
     unsafe {
-        let (on, port) =
-            with_app(|a| (a.geoip.as_ref().is_some_and(GeoIp::enabled), a.detail.peer_port_column()))
-                .unwrap_or((false, true));
-        let id = popup(hwnd, build_peers_menu(on, port), p.x, p.y);
-        if id == cmd::RESOLVE_COUNTRIES || id == cmd::PEERS_PORT_COLUMN {
+        let (on, peers) = with_app(|a| (a.geoip.as_ref().is_some_and(GeoIp::enabled), peer_view(&a.detail)))
+            .unwrap_or((false, (true, true)));
+        let id = popup(hwnd, build_peers_menu(on, peers), p.x, p.y);
+        if matches!(id, cmd::RESOLVE_COUNTRIES | cmd::PEERS_PORT_COLUMN | cmd::PEERS_DL_COLUMN) {
             on_command(hwnd, id);
         }
     }
 }
 
-unsafe fn build_peers_menu(resolve_countries: bool, port: bool) -> HMENU {
+unsafe fn build_peers_menu(resolve_countries: bool, (port, dl): (bool, bool)) -> HMENU {
     unsafe {
         let menu = CreatePopupMenu();
         append_flags(menu, checked(resolve_countries), cmd::RESOLVE_COUNTRIES, tr!(PeersResolveCountries));
         append_flags(menu, checked(port), cmd::PEERS_PORT_COLUMN, tr!(PeersPortColumn));
+        append_flags(menu, checked(dl), cmd::PEERS_DL_COLUMN, tr!(PeersDlColumn));
         menu
     }
 }
@@ -5740,7 +5816,10 @@ unsafe fn on_command(hwnd: HWND, id: u16) {
                 }
             }
             cmd::PEERS_PORT_COLUMN => {
-                set_peers_port(with_app(|a| !a.detail.peer_port_column()).unwrap_or(true))
+                set_peer_column(PeerColumn::Port, with_app(|a| !a.detail.peer_port_column()).unwrap_or(true))
+            }
+            cmd::PEERS_DL_COLUMN => {
+                set_peer_column(PeerColumn::Dl, with_app(|a| !a.detail.peer_dl_column()).unwrap_or(true))
             }
             cmd::SELECT_ALL => {
                 // in the Files tab: its rows, only those the filter shows (D50); the actions
@@ -8343,6 +8422,7 @@ mod search_tests {
                 progress_ppm: 0,
                 down_speed: down,
                 up_speed: 0,
+                remote_dl_rate: 0,
                 total_download: 0,
                 total_upload: 0,
                 download_queue_length: 0,
@@ -8436,23 +8516,23 @@ mod search_tests {
             let s = |v: &str| Some(v.to_owned());
             assert_eq!(
                 start,
-                ("10.0.0.9 10.0.0.10 10.0.0.2".into(), vec![0], Some(0), "----------".into(), None)
+                ("10.0.0.9 10.0.0.10 10.0.0.2".into(), vec![0], Some(0), "-----------".into(), None)
             );
             assert_eq!(trackers_start, "---v--", "the stored sort's arrow from the start");
             assert_eq!(
                 by_speed,
-                ("10.0.0.2 10.0.0.9 10.0.0.10".into(), vec![1], Some(1), "----v-----".into(), s("4:desc"))
+                ("10.0.0.2 10.0.0.9 10.0.0.10".into(), vec![1], Some(1), "----v------".into(), s("4:desc"))
             );
             assert_eq!(
                 updated,
-                ("10.0.0.9 10.0.0.10 10.0.0.2".into(), vec![0], Some(0), "----v-----".into(), s("4:desc"))
+                ("10.0.0.9 10.0.0.10 10.0.0.2".into(), vec![0], Some(0), "----v------".into(), s("4:desc"))
             );
             assert_eq!((left.0.as_str(), left.1.as_slice()), ("10.0.0.10 10.0.0.2", &[][..]));
             assert_eq!(
                 reversed,
-                ("10.0.0.2 10.0.0.10".into(), vec![0], Some(0), "----^-----".into(), s("4:asc"))
+                ("10.0.0.2 10.0.0.10".into(), vec![0], Some(0), "----^------".into(), s("4:asc"))
             );
-            assert_eq!(unsorted, ("10.0.0.10 10.0.0.2".into(), vec![1], Some(1), "----------".into(), None));
+            assert_eq!(unsorted, ("10.0.0.10 10.0.0.2".into(), vec![1], Some(1), "-----------".into(), None));
             assert_eq!(
                 trackers_stored,
                 ("udp://b udp://a udp://c".into(), vec![0], Some(0), "---v--".into(), s("3:desc"))
@@ -9791,7 +9871,7 @@ unsafe fn on_notify(hwnd: HWND, nm: *const NMHDR) -> LRESULT {
                 if di.item.mask & LVIF_TEXT != 0 {
                     let (row, col) = (di.item.iItem.max(0) as usize, di.item.iSubItem.max(0) as usize);
                     let text = with_app(|a| {
-                        let text = a.detail.cell(page, row, col);
+                        let text = a.detail.cell(page, row, model_col(&a.detail, page, col));
                         // a file the fake download check's reasons name (D93)
                         if page == Page::Files && col == 0 && file_mark_at(a, row).is_some() {
                             format!("{}{text}", fake_hold::FILE_MARK)
@@ -10723,9 +10803,9 @@ mod tests {
     #[test]
     fn the_peers_menu_resolves_countries() {
         unsafe {
-            for (on, port) in [(false, true), (true, false)] {
-                let menu = build_peers_menu(on, port);
-                assert_eq!(GetMenuItemCount(menu), 2);
+            for (on, port, dl) in [(false, true, false), (true, false, true)] {
+                let menu = build_peers_menu(on, (port, dl));
+                assert_eq!(GetMenuItemCount(menu), 3);
                 let state = GetMenuState(menu, cmd::RESOLVE_COUNTRIES as u32, MF_BYCOMMAND);
                 assert_eq!(state & MF_CHECKED != 0, on);
                 assert_eq!(state & MF_GRAYED, 0);
@@ -10734,6 +10814,9 @@ mod tests {
                 assert_eq!(state & MF_CHECKED != 0, port);
                 assert_eq!(state & MF_GRAYED, 0);
                 assert_eq!(item_text(menu, cmd::PEERS_PORT_COLUMN), tr!(PeersPortColumn));
+                let state = GetMenuState(menu, cmd::PEERS_DL_COLUMN as u32, MF_BYCOMMAND);
+                assert_eq!(state & MF_CHECKED != 0, dl);
+                assert_eq!(item_text(menu, cmd::PEERS_DL_COLUMN), tr!(PeersDlColumn));
                 DestroyMenu(menu);
             }
         }
@@ -10796,27 +10879,47 @@ mod tests {
                 |n: usize| controls::column_layout(lv, n).into_iter().map(|(c, _)| c).collect::<Vec<_>>();
             let sort = || with_app(|a| a.detail.sort_of(Page::Peers)).flatten();
             assert_eq!(columns(), detail::PEER_COLUMNS.len() as isize);
-            assert_eq!(order(10), [0, 9, 1, 2, 3, 4, 5, 6, 7, 8], "Port after IP");
+            assert_eq!(order(11), [0, 9, 1, 2, 3, 4, 5, 6, 7, 8, 10], "Port after IP, Peer dl. last");
             assert_eq!(sort(), Some((detail::PEER_PORT_COLUMN, false)));
             // a width the user dragged survives the column coming and going
             send(lv, LVM_SETCOLUMNWIDTH, 0, 123);
-            let width0 = || send(lv, LVM_GETCOLUMNWIDTH, 0, 0);
+            send(lv, LVM_SETCOLUMNWIDTH, 10, 88);
+            let width = |c: usize| send(lv, LVM_GETCOLUMNWIDTH, c, 0);
 
             on_command(hwnd, cmd::PEERS_PORT_COLUMN);
-            assert_eq!(columns(), detail::PEER_PORT_COLUMN as isize);
-            assert_eq!(order(9), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
-            assert_eq!(width0(), 123);
+            assert_eq!(columns(), 10);
+            // the list's column 9 is now Peer dl. (D96), still last
+            assert_eq!(order(10), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+            assert_eq!((width(0), width(9)), (123, 88));
+            assert_eq!(with_app(|a| model_col(&a.detail, Page::Peers, 9)), Some(detail::PEER_DL_COLUMN));
             assert_eq!(sort(), None, "no sort by a column not shown");
             assert_eq!(with_app(|a| a.prefs.get(detail::PEERS_SORT_KEY).map(str::to_owned)), Some(None));
             assert_eq!(with_app(|a| a.prefs.get_bool(detail::PEERS_PORT_KEY, true)), Some(false));
+            // a click on the list's column 9 sorts by Peer dl., fastest first, its arrow there
+            list_sort_click(Page::Peers, 9);
+            assert_eq!(sort(), Some((detail::PEER_DL_COLUMN, true)));
 
             list_sort_click(Page::Peers, 4);
             on_command(hwnd, cmd::PEERS_PORT_COLUMN);
             assert_eq!(columns(), detail::PEER_COLUMNS.len() as isize);
-            assert_eq!(order(10), [0, 9, 1, 2, 3, 4, 5, 6, 7, 8]);
-            assert_eq!(width0(), 123);
+            assert_eq!(order(11), [0, 9, 1, 2, 3, 4, 5, 6, 7, 8, 10]);
+            assert_eq!((width(0), width(10)), (123, 88));
             assert_eq!(sort(), Some((4, true)), "another sort stays");
             assert_eq!(with_app(|a| a.prefs.get_bool(detail::PEERS_PORT_KEY, false)), Some(true));
+
+            // Show Peer Download Speed (issue #17): off, the column goes and a sort by it too
+            list_sort_click(Page::Peers, 10);
+            assert_eq!(sort(), Some((detail::PEER_DL_COLUMN, true)));
+            on_command(hwnd, cmd::PEERS_DL_COLUMN);
+            assert_eq!(columns(), 10);
+            assert_eq!(order(10), [0, 9, 1, 2, 3, 4, 5, 6, 7, 8]);
+            assert_eq!(sort(), None);
+            assert_eq!(with_app(|a| a.prefs.get_bool(detail::PEERS_DL_KEY, true)), Some(false));
+            on_command(hwnd, cmd::PEERS_DL_COLUMN);
+            assert_eq!(columns(), 11);
+            // back at its own width, as the Port column comes back; the others kept theirs
+            assert_eq!(width(10) as i32, with_app(|a| crate::util::scale(75, a.dpi)).unwrap());
+            assert_eq!(width(0), 123);
             drop(window);
         }
     }

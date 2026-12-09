@@ -74,8 +74,11 @@ Los pares a los que está conectado. Una semilla web muestra su dirección en la
 | **Vel. bajada**, **Vel. subida** | velocidad desde y hacia este par |
 | **Pet** | solicitudes en espera, nuestras y hacia nosotros |
 | **Descargado**, **Subido** | totales con este par |
+| **Bajada par** | lo rápido que descarga el propio par, de quien sea, estimado a partir de las piezas que nos dice haber recibido en el último minuto; vacío para una semilla y mientras nos haya indicado pocas piezas *(nuevo en 1.2.150)* |
 
 **Mostrar columna Puerto**, en el menú contextual de la pestaña y en **Ver ▾**, desactiva la columna **Puerto**: el puerto sigue entonces a la dirección en la columna **IP** (`1.2.3.4:6881`), como antes de 1.2.148. Rookparcel recuerda la elección (la interfaz web, en cada navegador). *Nuevo en 1.2.148.*
+
+**Mostrar velocidad de bajada del par**, a su lado, desactiva y activa la columna **Bajada par**. Rookparcel también recuerda esta elección. *Nuevo en 1.2.150.*
 
 Haga clic en el encabezado de una columna para ordenar los pares por ella: **%**, las velocidades, **Pet** y los totales empiezan por los de más; **IP**, **Puerto**, **Cliente** e **Indicadores**, por los más pequeños (las direcciones, por su número); un segundo clic invierte el orden, y un tercero vuelve al orden en que llegaron los pares. La lista mantiene su ordenación mientras los pares van y vienen y cambian sus cifras, y los pares seleccionados siguen seleccionados. Rookparcel recuerda la ordenación. *Nuevo en 1.2.69.*
 
@@ -120,7 +123,7 @@ Una fila de carpeta suma el **Tamaño** y lo **Hecho** de sus archivos; no tiene
 
 Arrastre el encabezado de una columna hacia un lado para moverla, en las ventanas y en la interfaz web. Rookparcel recuerda el orden (la interfaz web en cada navegador), también el de la columna **Piezas** mientras se muestran las barras de piezas. *Nuevo en 1.2.98.*
 
-**Ver ▾**, a la izquierda de la franja sobre la pestaña Archivos, tiene las opciones de visualización de la pestaña: **Vista de árbol** y **Mostrar barras de piezas**. Sobre la pestaña Pares tiene **Resolver países** y **Mostrar columna Puerto**. Los menús contextuales también las conservan. *Nuevo en 1.2.103 en la ventana de Windows, y en 1.2.105 en la ventana GTK, la aplicación de macOS y la interfaz web; sustituye al botón Vista de árbol que estaba junto al cuadro de filtro.*
+**Ver ▾**, a la izquierda de la franja sobre la pestaña Archivos, tiene las opciones de visualización de la pestaña: **Vista de árbol** y **Mostrar barras de piezas**. Sobre la pestaña Pares tiene **Resolver países**, **Mostrar columna Puerto** y **Mostrar velocidad de bajada del par**. Los menús contextuales también las conservan. *Nuevo en 1.2.103 en la ventana de Windows, y en 1.2.105 en la ventana GTK, la aplicación de macOS y la interfaz web; sustituye al botón Vista de árbol que estaba junto al cuadro de filtro.*
 
 ### Ordenar la lista de archivos
 

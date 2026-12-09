@@ -171,6 +171,8 @@
   // the Peers tab's Show Port Column (issue #18), on by default, kept per browser: off, the
   // IP column shows each address with its port (the row's `a`)
   let peersPort = store.get("pa.peersPort", true) !== false;
+  // and its Show Peer Download Speed (issue #17), on by default, kept per browser
+  let peersDl = store.get("pa.peersDl", true) !== false;
   /// Subscribes to the focused torrent's tab (`detailId` null: none).
   function sendDetail() {
     send({ t: "detail", id: detailId, tab: detailTab, bars: detailTab === "files" && filesBars });
@@ -2068,21 +2070,28 @@
     if (last) onDetail(last);
     if (detailId) sendDetail();
   }
-  /// Show Port Column (issue #18): the Peers tab is built again at once from its last rows, with
-  /// or without the Port column; a sort by port goes back to the first column's.
-  function setPeersPort(on) {
-    peersPort = on;
-    store.set("pa.peersPort", on);
-    if (!on && tabSort.peers[0] === peerPortAt()) tabSort.peers = [0, false];
+  /// Show Port Column (issue #18) and Show Peer Download Speed (issue #17): the Peers tab is
+  /// built again at once from its last rows, with or without the column; a sort by a column
+  /// that goes goes back to the first column's, another sort stays.
+  function setPeersColumns(port, dl) {
+    const before = peerCols();
+    peersPort = port;
+    peersDl = dl;
+    store.set("pa.peersPort", port);
+    store.set("pa.peersDl", dl);
+    const at = peerCols().indexOf(before[tabSort.peers[0]]);
+    tabSort.peers = at < 0 ? [0, false] : [at, tabSort.peers[1]];
     if (detailTab !== "peers") return;
     const last = detailView && detailView.tab === "peers" ? detailView.last : null;
     clearDetail();
     if (last) onDetail(last);
   }
-  /// The Peers tab's Port column, the last of the server's (frontend::detail::PEER_PORT_COLUMN).
-  function peerPortAt() {
-    const cols = (hello && hello.detail && hello.detail.peers) || [];
-    return cols.length - 1;
+  /// The Peers tab's columns shown, by the server's index (frontend::detail::peer_columns): all
+  /// but the Port column (`peers_port`) and the Peer dl. column (`peers_dl`) while they are off.
+  /// The tab's sort and its rows' cells are by place in this list.
+  function peerCols() {
+    const d = (hello && hello.detail) || {};
+    return (d.peers || []).map((_, i) => i).filter((i) => (peersPort || i !== d.peers_port) && (peersDl || i !== d.peers_dl));
   }
   function buildTab(tab, id) {
     switch (tab) {
@@ -2175,12 +2184,14 @@
     // Files: the piece bars' column (D84, `files_bar`) only while Show Piece Bars is on
     const barAt = tab === "files" && hello && hello.detail ? hello.detail.files_bar : undefined;
     const hasBarCol = typeof barAt === "number" && barAt < allCols.length;
-    // Peers: the Port column (issue #18), the last by index, shown after the IP column while
-    // Show Port Column is on; off, it is left out and the IP column shows the ports
-    const portAt = tab === "peers" && allCols.length > 1 ? allCols.length - 1 : -1;
-    const portJoined = portAt >= 0 && !peersPort;
+    // Peers: the Port column (issue #18) shown after the IP column while Show Port Column is
+    // on; off, it is left out and the IP column shows the ports. Peer dl. (issue #17) last
+    // while it is on. Their rows' cells are taken in `peerCols`' order (`update`).
+    const peerAt = tab === "peers" ? peerCols() : null;
+    const portJoined = !!peerAt && !peersPort;
     let cols = hasBarCol && !filesBars ? allCols.filter((_, i) => i !== barAt) : allCols;
-    if (portJoined) cols = allCols.filter((_, i) => i !== portAt);
+    if (peerAt) cols = peerAt.map((i) => allCols[i]);
+    const portAt = peerAt && peersPort ? peerAt.indexOf(hello.detail.peers_port) : -1;
     const barCol = hasBarCol && filesBars ? barAt : -1;
     let have = null; // our pieces for the bars, from the last message that carried them
     // Files: the fake download check's reasons (D93), each text once; a flagged row's `fake`
@@ -2199,7 +2210,7 @@
         ? columnOrder(store.get("pa.filesOrder", null), allCols.length)
             .map((a) => colIndex.indexOf(a))
             .filter((j) => j >= 0)
-        : portAt >= 0 && !portJoined
+        : portAt > 0
           ? [0, portAt, ...cols.map((_, j) => j).filter((j) => j !== 0 && j !== portAt)]
           : cols.map((_, j) => j);
     const el = document.createElement("table");
@@ -2777,7 +2788,8 @@
                 .then(() => showCountries(on))
                 .catch(() => {}),
           },
-          { label: T("PeersPortColumn"), chk: peersPort, run: () => setPeersPort(!peersPort) },
+          { label: T("PeersPortColumn"), chk: peersPort, run: () => setPeersColumns(!peersPort, peersDl) },
+          { label: T("PeersDlColumn"), chk: peersDl, run: () => setPeersColumns(peersPort, !peersDl) },
         ];
       };
       scroller.addEventListener("contextmenu", (ev) => {
@@ -2793,6 +2805,11 @@
       el: root,
       update(m) {
         rows = m.rows || [];
+        // the Peers tab's cells and sort keys in the order of its columns shown
+        if (peerAt && peerAt.length < allCols.length) {
+          const pick = (v) => v && peerAt.map((i) => v[i]);
+          rows = rows.map((r) => ({ ...r, c: pick(r.c), k: pick(r.k) }));
+        }
         fakeWhy = m.fake_why || [];
         if (peers) showCountries(!!m.countries);
         if (barCol >= 0 && Array.isArray(m.rle)) have = haveRuns(m.n, m.rle);

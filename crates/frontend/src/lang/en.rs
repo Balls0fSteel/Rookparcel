@@ -94,6 +94,9 @@ strings! {
     ColIp = "IP";
     /// Peers tab: the peer's port number, in a column of its own (issue #18).
     ColPort = "Port";
+    /// Peers tab: the peer's own download speed, estimated from the pieces it tells us it got
+    /// (issue #17). µTorrent's column name; keep it short.
+    ColPeerDl = "Peer dl.";
     /// Peers tab: the peer's BitTorrent program.
     ColClient = "Client";
     ColFlags = "Flags";
@@ -1775,6 +1778,9 @@ strings! {
     /// The Peers tab's right-click menu and View ▾: a check item that shows each peer's port in a
     /// column of its own (on) or after its address in the IP column (off).
     PeersPortColumn = "Show Port Column";
+    /// The Peers tab's right-click menu and View ▾: a check item that shows or hides the column
+    /// of each peer's own download speed ("Peer dl.").
+    PeersDlColumn = "Show Peer Download Speed";
     /// The attribution the database's licence asks for, shown as a link. Keep DB-IP.
     GeoipAttribution = "IP Geolocation by DB-IP";
     /// Logger: the database was downloaded and read. {count} is a number of address ranges.

@@ -1,6 +1,6 @@
 # Planning and changelog history
 
-Last updated: 2026-12-09_094909_1796806149
+Last updated: 2026-12-09_171330_1796832810
 
 Start with [PLAN.md](../../PLAN.md) and [CHANGELOG.md](../../CHANGELOG.md). Active decision rationale is in [DECISIONS.md](../DECISIONS.md); detailed unfinished work is in [BACKLOG.md](../BACKLOG.md).
 
@@ -139,3 +139,4 @@ Keep archives as plain Markdown so Git diffs, repository browsing and targeted s
 | [Changelog, 1.2.137-1.2.138](CHANGELOG-2026-12-05-v1.2.137-v1.2.138-2026-12-05_224542_1796507142.md) | `2026-12-05_001237_1796425957` through `2026-12-05_093407_1796459647` | 3 entries moved verbatim from the root changelog on 2026-12-05_224542_1796507142: the release review's findings (1.2.137), Pre-allocate all files (issue #13, D92) and its review (1.2.138). |
 | [Changelog, 1.2.139-1.2.143](CHANGELOG-2026-12-05-v1.2.139-v1.2.143-2026-12-09_115319_1796813599.md) | `2026-12-05_110538_1796465138` through `2026-12-05_194823_1796496503` | 5 entries moved verbatim from the root changelog on 2026-12-09_115319_1796813599: pre-allocation tested on the rest (1.2.139), the release review's findings (1.2.140), no pre-allocation in upload mode (1.2.141), the fake download check on its branch (1.2.142, 1.2.143). |
 | [Changelog, 1.2.144](CHANGELOG-2026-12-05-v1.2.144-2026-12-09_142358_1796822638.md) | `2026-12-05_203239_1796499159` | 1 entry moved verbatim from the root changelog on 2026-12-09_142358_1796822638: the fake download check ready on its branch (1.2.144). |
+| [Changelog, 1.2.145-1.2.146](CHANGELOG-2026-12-05-v1.2.145-v1.2.146-2026-12-09_171330_1796832810.md) | `2026-12-05_212341_1796502221` through `2026-12-05_224542_1796507142` | 2 entries moved verbatim from the root changelog on 2026-12-09_171330_1796832810: the release of the fake download check (1.2.145) and why a torrent was marked (1.2.146). |

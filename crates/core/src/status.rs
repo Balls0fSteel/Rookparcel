@@ -337,6 +337,9 @@ pub struct PeerInfo {
     /// Payload bytes per second.
     pub down_speed: u32,
     pub up_speed: u32,
+    /// The peer's own download rate in bytes per second, estimated from the pieces it announces
+    /// (issue #17, D96; µTorrent's "Peer dl."); 0 while unknown, for a seed and a web seed.
+    pub remote_dl_rate: u32,
     pub total_download: u64,
     pub total_upload: u64,
     /// Outstanding block requests we sent / they sent.

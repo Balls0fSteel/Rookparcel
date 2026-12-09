@@ -862,6 +862,29 @@ fn the_port_column_is_kept() {
 }
 
 #[test]
+fn the_peer_dl_column_is_kept() {
+    use crate::detail::{PEER_DL_COLUMN, PEERS_DL_KEY, PEERS_SORT_KEY, Tab};
+    let mut core = Setup::new().start("peer-dl-column");
+    assert!(core.detail().peer_dl_column(), "on by default");
+    assert!(!core.set_peer_dl_column(true));
+    // sorted by it, then the column turned off: the sort goes, and its preference
+    assert!(core.set_sort_of(Tab::Peers, Some((PEER_DL_COLUMN, true))));
+    core.prefs.set(PEERS_SORT_KEY, "10:desc");
+    assert!(core.set_peer_dl_column(false));
+    assert!(!core.detail().peer_dl_column());
+    assert_eq!(core.detail().sort_of(Tab::Peers), None);
+    assert_eq!(core.prefs.get(PEERS_SORT_KEY), None);
+    assert_eq!(core.prefs.get(PEERS_DL_KEY), Some("0"));
+    assert!(core.set_peer_dl_column(true));
+    assert_eq!(core.prefs.get(PEERS_DL_KEY), Some("1"));
+
+    // a start with the preference off has the column off
+    let mut s = Setup::new();
+    s.prefs.set_bool(PEERS_DL_KEY, false);
+    assert!(!s.start("peer-dl-column-again").detail().peer_dl_column());
+}
+
+#[test]
 fn the_files_tree_acts_on_nodes() {
     use rookparcel_core::DownloadPriority;
     let mut core = Setup::new().start("files-tree");

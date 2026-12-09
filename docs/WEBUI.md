@@ -206,6 +206,10 @@ the address alone in the first, the port in the last (D94, issue #18; its key th
 null for a web seed), and `a` is the address with its port, the row's key; the page shows the
 Port column after the IP column while View ▾'s **Show Port Column** is on (`pa.peersPort` in
 localStorage, on by default), and leaves it out and shows `a` in the IP column while it is off.
+The cells' index 10 is Peer dl. (D96, issue #17; its key the peer's own download rate in
+bytes per second), shown last while **Show Peer Download Speed** is on (`pa.peersDl`, on by
+default). `hello.detail` names both optional columns (`peers_port`, `peers_dl`); the page
+takes each row's cells and keys in the order of the columns it shows, so its sort is by place.
 Files
 rows also with `i` (the engine's file index), `p` (progress in thousandths) and `prio`. The
 page shows them as a folder tree by default (D62; Tree View under the View ▾ button at the

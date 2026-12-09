@@ -1341,6 +1341,7 @@ fn peers_for(t: &Torrent) -> Vec<PeerInfo> {
                 progress_ppm: if seed_peer { 1_000_000 } else { rng.below(1_000_000) as u32 },
                 down_speed: st.download_payload_rate / share,
                 up_speed: st.upload_payload_rate / share,
+                remote_dl_rate: if seed_peer { 0 } else { rng.below(2 << 20) as u32 },
                 total_download: st.total_payload_download / share as u64,
                 total_upload: st.total_payload_upload / share as u64,
                 download_queue_length: rng.below(32) as u32,

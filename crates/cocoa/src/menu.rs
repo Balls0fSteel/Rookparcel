@@ -337,11 +337,12 @@ pub fn sidebar_tag_items() -> Vec<Item> {
 
 /// The Peers tab's context menu and View pull-down (D82): Resolve Countries, checked while on
 /// (`app::state`), as µTorrent's Resolve IPs sat there; Show Port Column (issue #18), checked
-/// while each peer's port has a column of its own.
+/// while each peer's port has a column of its own; Show Peer Download Speed (issue #17).
 pub fn peer_items() -> Vec<Item> {
     vec![
         c(Command::ResolveCountries, tr!(PeersResolveCountries), None),
         c(Command::PeersPortColumn, tr!(PeersPortColumn), None),
+        c(Command::PeersDlColumn, tr!(PeersDlColumn), None),
     ]
 }
 
@@ -742,7 +743,10 @@ mod tests {
             })
             .collect();
         assert_eq!(titles, [text(tr!(MenuFilesTree)), text(tr!(MenuFilesPieceBars))]);
-        assert_eq!(cmds(&peer_items()), [Command::ResolveCountries, Command::PeersPortColumn]);
+        assert_eq!(
+            cmds(&peer_items()),
+            [Command::ResolveCountries, Command::PeersPortColumn, Command::PeersDlColumn]
+        );
     }
 
     /// View > Columns ▸, a group of its own after Show Status Bar, before Full Screen: a live
@@ -779,13 +783,18 @@ mod tests {
 
     #[test]
     fn the_peers_menu_resolves_countries() {
-        assert_eq!(cmds(&peer_items()), [Command::ResolveCountries, Command::PeersPortColumn]);
+        assert_eq!(
+            cmds(&peer_items()),
+            [Command::ResolveCountries, Command::PeersPortColumn, Command::PeersDlColumn]
+        );
         let Item::Cmd { title, key, .. } = &peer_items()[0] else { panic!() };
         assert_eq!(title, &text(tr!(PeersResolveCountries)));
         assert!(key.is_none(), "a context menu shows no shortcuts");
         let Item::Cmd { title, key, .. } = &peer_items()[1] else { panic!() };
         assert_eq!(title, &text(tr!(PeersPortColumn)));
         assert!(key.is_none());
+        let Item::Cmd { title, .. } = &peer_items()[2] else { panic!() };
+        assert_eq!(title, &text(tr!(PeersDlColumn)));
     }
 
     fn cmds(items: &[Item]) -> Vec<Command> {

@@ -4,6 +4,30 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-09_171330_1796832810: 1.2.150, the Peers tab's Peer dl. column (issue #17, D96)
+
+- **Asked:** Nemo-qB, µTorrent's estimated download speed of each peer, "If its cpu intensive
+  then its not needed"; the owner: optional in the view, as the Port column.
+- **The estimate is ours:** libtorrent 2.0's `remote_dl_rate` is always 0. `HaveRate` keeps a
+  peer's newest 32 HAVEs of the last minute (one deque push per new piece); the rate is their
+  bytes but the first over the time since the first, at least 5 s, so whole pieces and batched
+  HAVEs do not jump. HAVEs in a connection's first 5 s (a lazy bitfield) are not counted; seeds
+  and web seeds show nothing. `PeerInfo::remote_dl_rate`, remote protocol 25.
+- **The column:** "Peer dl.", index 10 and shown last, on by default; **Show Peer Download
+  Speed** in the right-click menu and View ▾ on Win32, GTK, the Mac and the Web UI (`ui.peers_dl`,
+  `pa.peersDl`); a sort by it goes when it goes. Win32's list now maps its column numbers to
+  the model's (`model_col`, `list_col`), as the two optional columns can leave a gap; the Web UI
+  takes its rows' cells in the order of the columns it shows. Two strings in the 34 tables
+  (machine translations), help text, wiki (5 languages), WEBUI.md, D96.
+- **Validation:** Mac: core and frontend (1825), nox (248), the Mac program (35), clippy.
+  Linux (cx43): clippy, `cargo nextest run --workspace` 2143 passed after the GTK menu test
+  learnt its third item, doc tests; the GTK Peers tab under Xvfb with a real swarm (Peer dl.
+  last). Windows (cx33, snapshot): clippy, the workspace tests, Win32 217 passed in the desktop
+  session after two tests learnt the 11th column (sort arrows; a column back at its own width).
+  A real swarm (Ubuntu 26.10, nox at
+  400 kB/s): the leechers that sent HAVEs read 9-15 kB/s, the rest and the seeds stay empty;
+  the Web UI's column, sort and both switches in every combination in a browser.
+
 ## 2026-12-09_143450_1796823290: 1.2.149, the site says macOS 26 (D95)
 
 - The home, Download and Install pages in all five languages, the dmg row's text in
@@ -161,32 +185,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
   for both flagged files, the cut name in the tooltip; the engine had already made the
   newline in a name `_`). Gate: fmt, the fixture, frontend 552, nox, Win32 216, clippy for
   the workspace, GTK and the Mac.
-
-## 2026-12-05_224542_1796507142: 1.2.146, why a torrent was marked: its files in the review and the Files tab (D93)
-
-- **Show the files (N)** in Why Suspicious?: the torrent's files, those the reasons name first
-  with ⚠, the torrent's own folder left off, at most 20 and then "…and N more. The Files tab
-  lists them all." Win32: the task dialog's expandable part; GTK: the review is now its own
-  window with an expander (it was an AlertDialog); the Mac: the alert's accessory view (a
-  scrolling text box); the Web UI: a folding list. A torrent held before its file list arrived
-  asks the engine for it once.
-- **The Files tab marks those files** with ⚠ in Win32, GTK, the Mac and both Web UIs; on Windows,
-  GTK and the Web UI the tooltip gives the reasons (the Mac has none). Two strings, machine-
-  translated into the 34 tables.
-- **Validation:** frontend 551, nox, Win32 216, workspace, GTK and Mac clippy, the real Mac
-  (clippy, 35 + 47 tests). Seen: Win32 on the hidden desktop (the Files tab marks; the review
-  collapsed, and expanded in a build with the list open by default, since posted input does not
-  reach the task dialog's expander), the Web UI in the built-in browser with a real nox (marks,
-  tooltips, the review's list). GTK and the Mac not seen running (BACKLOG).
-
-## 2026-12-05_212341_1796502221: 1.2.145, the release of the fake download check (D93)
-
-- **The release review** (docs/SECURITY-REVIEW.md "Release 1.2.145"): nothing critical or high.
-  Fixed: the check was quadratic in program files (a crafted 100,000-file torrent took 6 s per
-  check in a release build; now 82 ms), a v2-only magnet's mark was lost at restart once its
-  metadata brought a v1 hash, course words beside a film's name only warned about a torrent of
-  programs, a `.jar` was excused under any `bdmv` folder, Enter twice released a held torrent on
-  Windows (the review now defaults to Keep on hold, the question to No; Cancel on GTK, no Return
-  on the Mac), and a browser's mark value could outlive the Windows host's own.
-- **Release text:** docs/releases/1.2.145.md (carries 1.2.142-1.2.144), the Flatpak metainfo,
-  the version lines of the README and the wiki.

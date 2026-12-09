@@ -1621,6 +1621,7 @@ impl Engine {
                 progress_ppm: (have * 1_000_000 / num_pieces) as u32,
                 down_speed: c.stat.download_payload.rate(),
                 up_speed: 0,
+                remote_dl_rate: 0,
                 total_download: c.stat.download_payload.total,
                 total_upload: 0,
                 download_queue_length: c.proto.num_requests() as u32,
