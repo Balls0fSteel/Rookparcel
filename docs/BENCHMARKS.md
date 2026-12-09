@@ -6,6 +6,23 @@ Deluge and rTorrent, on the same machine with the same torrents. The website sho
 The harness is `tools/bench/bench.py` (Python 3, standard library; Deluge's RPC needs
 `pip install deluge-client`) and `tools/bench/summarize.py` turns its JSON lines into tables.
 
+## Engine, 2026-12-09 (1.2.151's peer-source rows against 1.2.149, on a Hetzner CCX23)
+
+Did the Trackers tab's DHT, LSD and PeX rows (D97) slow the engine? `lt-swarm` built from 1.2.149 (`8caa87ef`) and 1.2.151 (`70678f6b`) on a CCX23 (4 dedicated AMD EPYC Milan vCPUs, fsn1, Ubuntu 26.04, Rust 1.100.1), five rounds alternating which goes first, the 100,000-torrent load in the first three; about 40 minutes. Raw output: `docs/benchmarks/2026-12-09-hetzner-ccx23-1.2.151-peer-sources.txt`. Medians, range in brackets:
+
+| Measure | 1.2.149 | 1.2.151 |
+|---|---|---|
+| Loopback 1 GiB over uTP (MB/s; ns of CPU per byte) | 228 (177-231); 10.8 | 231 (142-234); 10.7 |
+| Loopback 1 GiB over TCP | 569 (443-629); 4.6 | 598 (321-640); 4.4 |
+| Loopback 512 MiB, 16 KiB pieces, TCP | 352 (292-378); 7.3 | 376 (322-382); 6.9 |
+| 100,000 saved torrents restored (ms) | 1,570 (1,550-1,824) | 1,571 (1,551-1,574) |
+| Heap per torrent (bytes) | 1,133 | 1,133 |
+| Idle 60 s, polled each second (% of a core) | 0.03 (0.03-0.05) | 0.05 (0.05) |
+| One status request, CPU (µs) | 50 (40-60) | 20 (20-50) |
+
+- **No slowdown.** Every difference is inside the other version's range. The idle CPU is one 10 ms clock tick in 60 s apart, and `scale` (the simulated engine, which this change does not touch) moved within its own noise: a full update of 10,000 in 11.9 and 13.0 ms.
+- **The rows' own cost** is paid only while a Trackers tab is open, once a second for the one torrent shown: three passes over its peer list. With a full list of 3,000 peers they took 5.7 µs on the M-series Mac (release build, 20,000 repeats, a throwaway test), about 0.0006% of a core. The announced sets live in the DHT and LSD sessions, so `Torrent` and the heap per torrent did not grow.
+
 ## Version history, 2026-11-22 (published 1.0.1 to 1.2.76, on a Hetzner CCX23)
 
 The website's run: the published Linux releases 1.2.76 (the measured client), 1.2.69, 1.2.46, 1.2.29, 1.1.40 and 1.0.1 (the last two as PaTorrent), each checked against its release's `SHA256SUMS` by `fetch.sh`, beside the four other clients, on a Hetzner CCX23 (4 dedicated AMD EPYC Milan vCPUs with SHA extensions, 16 GB, Ubuntu 26.04.1, fsn1). 2026-11-22 21:11 to 2026-11-23 02:27 Budapest time, 5 h 15 min (transfer 24 min, 1,000 torrents 2 h 11 min, 10,000 torrents 2 h 40 min), about €0.95; the server uploaded and deleted itself, 0 servers and 0 keys left. 109 of 110 runs finished: one rTorrent transfer timed out at its API (120 s). Raw results: `docs/benchmarks/2026-11-22-hetzner-ccx23-1.2.76-history.jsonl`. The table is `summarize.py FILE --versions`.

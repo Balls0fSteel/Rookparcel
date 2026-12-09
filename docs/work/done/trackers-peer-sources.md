@@ -60,6 +60,9 @@ Peers counts; Downloaded 0.
   snapshot): Win32 217 passed in the desktop session (the tracker test with the three rows and
   their icons), clippy clean; the workspace's other tests passed but six disk, network-rule
   and swarm tests that timed out under the two cores' load, each passing run alone.
+- Benchmark (CCX23, 1.2.149 against 1.2.151, docs/BENCHMARKS.md "Engine, 2026-12-09"): no
+  slowdown in loopback transfers, the 100,000-torrent restore, idle CPU or the heap per
+  torrent; the per-request counting is 5.7 µs on a full 3,000-peer list.
 
 ## Left
 
