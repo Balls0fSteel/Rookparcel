@@ -18,7 +18,7 @@ name: Release
 # - Linux x86_64 and aarch64 Flatpaks: a single-file bundle of the GTK GUI on the GNOME
 #   runtime, built by flatpak-builder from packaging/flatpak (the manifest Flathub would build)
 #   natively on each runner; installing it needs Flathub for the runtime.
-# - macOS: a universal dmg of Rookparcel.app (the native AppKit GUI, arm64 and x86_64, macOS 11
+# - macOS: a universal dmg of Rookparcel.app (the native AppKit GUI, arm64 and x86_64, macOS 26
 #   or later) and rookparcel-nox tarballs for arm64 and x86_64.
 # - A container image of rookparcel-nox for amd64 and arm64 (Dockerfile), pushed to
 #   ghcr.io/balls0fsteel/rookparcel-nox, not attached to the release.
@@ -426,14 +426,14 @@ jobs:
           path: Rookparcel-*.flatpak
 
   # macOS (D52, D61, docs/MACOS_GUI.md): Rookparcel.app, the native AppKit GUI (crates/cocoa)
-  # as one universal binary (arm64 and x86_64, macOS 11 or later, ad-hoc signed) in a .dmg, and
+  # as one universal binary (arm64 and x86_64, macOS 26 or later, ad-hoc signed) in a .dmg, and
   # rookparcel-nox tarballs for each architecture. Nothing comes from Homebrew: every binary
   # links only the system. The GitHub runner is arm64: it starts the app; the x86_64 half is
   # built and linked here and runs only where Rosetta is.
   macos:
     needs: version
-    # macos-26 (Xcode 26): the app must link the macOS 26 SDK or later to get Liquid Glass (D95);
-    # the deployment target stays macOS 11
+    # macos-26 (Xcode 26): the app must link the macOS 26 SDK or later to get Liquid Glass, and
+    # needs macOS 26 to run (D95)
     runs-on: macos-26
     env:
       # no ._ AppleDouble files in the tarballs
@@ -465,9 +465,9 @@ jobs:
           fi
       - name: Build
         run: |
-          # the GUI for macOS 11 Big Sur and later on both architectures (D61); nox keeps the
-          # toolchain's own minimum
-          MACOSX_DEPLOYMENT_TARGET=11.0 cargo build --release --locked -p rookparcel-mac \
+          # the GUI for macOS 26 Tahoe and later on both architectures (D95; macOS 26 is the
+          # last for Intel Macs); nox keeps the toolchain's own minimum
+          MACOSX_DEPLOYMENT_TARGET=26.0 cargo build --release --locked -p rookparcel-mac \
             --target aarch64-apple-darwin --target x86_64-apple-darwin
           cargo build --release --locked -p rookparcel-nox
           cargo build --release --locked -p rookparcel-nox --target x86_64-apple-darwin

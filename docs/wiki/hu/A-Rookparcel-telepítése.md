@@ -16,7 +16,7 @@ Minden kiadás megtalálható a [Kiadások oldalon](https://github.com/Balls0fSt
 | Linux asztali gép, Flatpak | `Rookparcel-<version>-<arch>.flatpak` | a GTK 4-es ablak a Flathubról származó GNOME 51 futtatókörnyezeten |
 | Linux, sima bináris fájlok | `rookparcel-<version>-linux-<arch>.tar.gz` | a `rookparcel-gtk`, a `rookparcel-nox`, az asztali bejegyzés és a systemd-egységek; a rendszer GTK 4-ét (4.12 vagy újabb) és OpenSSL 3-át használják |
 | Linux kiszolgáló, fej nélküli | `rookparcel-nox-<version>-<arch>.AppImage` | a `rookparcel-nox` beépített OpenSSL-lel |
-| macOS, Apple silicon vagy Intel | `Rookparcel-<version>-macos.dmg` | a `Rookparcel.app`, a natív macOS-es ablak, egyetlen alkalmazás mindkét Mac-típusra (macOS 11 Big Sur vagy újabb) |
+| macOS, Apple silicon vagy Intel | `Rookparcel-<version>-macos.dmg` | a `Rookparcel.app`, a natív macOS-es ablak, egyetlen alkalmazás mindkét Mac-típusra (macOS 26 Tahoe vagy újabb) |
 | macOS, fej nélküli | `rookparcel-nox-<version>-macos-<arch>.tar.gz` | a `rookparcel-nox` Apple siliconhoz (`arm64`, macOS 11 vagy újabb) és Intelhez (`x86_64`, macOS 10.14 vagy újabb) |
 
 Linuxon és a BSD-ken az ablak a GTK-s változat, macOS-en natív Mac-alkalmazás. Mindkettő a Windows-os változathoz hasonlóan működik; ahol eltérnek, a wiki oldalai megmondják. A fej nélküli démon futtatásáról lásd: [A rookparcel-nox futtatása](A-rookparcel-nox-futtatása).
@@ -149,7 +149,7 @@ A `rookparcel-nox-<version>-<arch>.AppImage` csak a démont tartalmazza, beépí
 
 A lemezkép ezeket a lépéseket a `How to open Rookparcel.html` fájlban tartalmazza, a webhely [telepítési útmutatója](https://balls0fsteel.github.io/Rookparcel/install.html#macos) pedig képekkel mutatja be.
 
-Az alkalmazás macOS 11 Big Sur vagy újabb rendszeren fut, Apple silicon és Intel Macen egyaránt: az az egy `Rookparcel.app` mindkettőt tartalmazza. A beállítások és a torrentek a `~/Library/Application Support/Rookparcel/mac` mappába kerülnek.
+Az alkalmazás macOS 26 Tahoe vagy újabb rendszeren fut, Apple silicon és Intel Macen egyaránt: az az egy `Rookparcel.app` mindkettőt tartalmazza. A beállítások és a torrentek a `~/Library/Application Support/Rookparcel/mac` mappába kerülnek.
 
 ### Frissítés a GTK-s változatról
 

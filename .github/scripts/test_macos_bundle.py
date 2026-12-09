@@ -88,7 +88,7 @@ class Native(unittest.TestCase):
             p = plistlib.load(f)
         self.assertEqual(p['NSPrincipalClass'], 'NSApplication')
         self.assertEqual(p['CFBundleExecutable'], 'Rookparcel')
-        self.assertEqual(p['LSMinimumSystemVersion'], '11.0')
+        self.assertEqual(p['LSMinimumSystemVersion'], '26.0')  # D95's floor over the binaries' 11.0
         self.assertEqual(p['CFBundleShortVersionString'], '1.2.6')
         self.assertEqual(p['RookparcelVersion'], '1.2.6-dev.abc1234')
         self.assertEqual(len(p['CFBundleLocalizations']), 35)

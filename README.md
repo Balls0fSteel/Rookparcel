@@ -66,7 +66,7 @@ Please donate - if you can. Your support means the world to us, but only give if
 |---|---|---|
 | `rookparcel` | Windows | The native Win32 GUI, the first and main one: µTorrent 2.2.1's main window, Preferences, dialogs, RSS and the scheduler. It can serve the Web UI itself (Preferences > Web UI). |
 | `rookparcel-gtk` | Linux, BSD | The GTK 4 GUI (GTK 4.12 or newer), with the same windows, tray, file associations and autostart. |
-| `Rookparcel.app` | macOS 11+ | The native AppKit GUI, one universal app for Apple silicon and Intel, with the Mac's menu bar and ⌘ shortcuts ([docs/MACOS_GUI.md](docs/MACOS_GUI.md)). |
+| `Rookparcel.app` | macOS 26+ | The native AppKit GUI, one universal app for Apple silicon and Intel, with the Mac's menu bar and ⌘ shortcuts ([docs/MACOS_GUI.md](docs/MACOS_GUI.md)). |
 | `rookparcel-nox` | all | The headless daemon, with its own Web UI and a qBittorrent-compatible API that Sonarr, Radarr and Prowlarr use as a download client. Also as a Docker image. |
 
 Every GUI can also drive a `rookparcel-nox` on another machine (File > Connect to Remote...).
@@ -97,7 +97,7 @@ Release builds are on the [Releases page](https://github.com/Balls0fSteel/Rookpa
 | Linux, plain binaries | `rookparcel-<version>-linux-<arch>.tar.gz` | `rookparcel-gtk`, `rookparcel-nox`, the desktop entry and the systemd units; they use the system's GTK 4.12+ and OpenSSL 3 |
 | Linux server, headless | `rookparcel-nox-<version>-<arch>.AppImage` | `rookparcel-nox` with OpenSSL bundled |
 | Docker, amd64 or arm64 | `ghcr.io/balls0fsteel/rookparcel-nox:<version>` | `rookparcel-nox` in a container image, for Sonarr, Radarr and Prowlarr setups ([wiki: Docker](https://github.com/Balls0fSteel/Rookparcel/wiki/Docker)) |
-| macOS, Apple silicon or Intel | `Rookparcel-<version>-macos.dmg` | `Rookparcel.app` (macOS 11 Big Sur or newer). It is ad-hoc signed, so macOS has to be told to open it the first time: `How to open Rookparcel.html` in the disk image has the steps |
+| macOS, Apple silicon or Intel | `Rookparcel-<version>-macos.dmg` | `Rookparcel.app` (macOS 26 Tahoe or newer). It is ad-hoc signed, so macOS has to be told to open it the first time: `How to open Rookparcel.html` in the disk image has the steps |
 | macOS, headless | `rookparcel-nox-<version>-macos-<arch>.tar.gz` | `rookparcel-nox` for Apple silicon and Intel |
 
 The builds are not code-signed, so Windows SmartScreen and macOS Gatekeeper warn the first time; the [install guide](https://balls0fsteel.github.io/Rookparcel/install.html) walks through each system. How the files are made: [docs/RELEASING.md](docs/RELEASING.md).

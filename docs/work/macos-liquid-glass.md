@@ -11,13 +11,18 @@ Started 2026-12-09_120244_1796814164. Branch `claude/macos-liquid-glass-702414`,
 **Done means:** Apple's guidance found and cited; `crates/cocoa` audited against it; the
 changes that plainly follow it built, with before and after pictures in light and dark from a
 macOS 26 Mac; the choices that change the µTorrent layout put to the owner with pictures. One
-look only, no old/new switch. The deployment target stays macOS 11: newer APIs behind
-`available!`, and older systems keep what their own controls give.
+look only, no old/new switch. The app needs macOS 26 or later (see the second addition).
 
 Added 2026-12-09 (the owner, relayed): "just make sure run on both old and new Macs please. (the
 liquid run), like we should support older OSX versions too - as long as they are supported by
 Apple too." So every change must look right on every macOS Apple still supports, with pictures
 from a system before Liquid Glass and one with it.
+
+Replaced the same day (the owner, relayed, 2026-12-09): "I mean, lets just do MacOS 26. even
+Intel Mac can do Mac 26." So the app's floor is **macOS 26**: deployment target 26.0 and
+`LSMinimumSystemVersion` 26.0; the universal build stays, since 26 is the last macOS for Intel
+Macs. The macOS 15 pictures are no longer wanted. nox keeps its own floor (11 on Apple silicon,
+10.14 on Intel): it has no look.
 
 ## Checklist
 
@@ -32,9 +37,11 @@ from a system before Liquid Glass and one with it.
 - [x] Preferences: full-size content, the sidebar runs its whole height
 - [x] Before and after pictures, light and dark, on NoMac (macOS 26.6.2, arm64)
 - [ ] The owner's choices (below): row height, status bar
-- [x] Every API used is macOS 11 or older (SDK headers); nothing new needs `available!`
+- [x] Every API used is macOS 26 or older (SDK headers); nothing needs `available!`
+- [x] Floor raised to macOS 26: workflows, `macos_bundle.py`, `tools/mac-vm/build.sh`, README, wiki, RELEASING, MACOS_GUI
+- [x] The macOS 15.7.7 crash traced (below)
 - [x] macOS 27: the app's own snapshots on the local Mac (`open -g`)
-- [ ] macOS 15 pictures: `macos-look.yml` on the `macos-15` runner, once the branch is on GitHub
+- [-] macOS 15 pictures: dropped with the floor of 26
 
 ## Findings
 
@@ -121,12 +128,13 @@ objc2-app-kit 0.3.2 binds what is needed (`NSSearchToolbarItem`, `NSTrackingSepa
 | Change | Why | Systems |
 |---|---|---|
 | `release.yml` and `ci.yml` Mac jobs on `macos-26`; the release fails if the SDK is older than 26 | the SDK decides the look | build |
-| Main window `FullSizeContentView` | the sidebar runs the window's height; the list scrolls under the toolbar | 11+ (26: floating glass) |
-| `NSTrackingSeparatorToolbarItem` on the sidebar's divider, first in the toolbar; kept toolbars get it too | buttons over the content they act on | 11+ |
-| `NSSearchToolbarItem` holding the existing field (its mode menu kept), 220 pt preferred width; ⌘F and the search modes go through `Ui::focus_search` (`beginSearchInteraction`) | the system's search; folds into a button when room is short | 11+ |
-| Source-list outlines `rowSizeStyle = Default` | the system's sidebar rows (and its icon-size setting) | 11+ |
-| Preferences `FullSizeContentView`, page below the safe area | a System Settings-like full-height sidebar | 11+ |
-| `.github/workflows/macos-look.yml`, run by hand: builds with the 26 SDK on a chosen runner (`macos-15`, `macos-15-intel`, `macos-26`), pictures of the main window and Preferences in light and dark | a look on systems no cloud Mac here offers | build |
+| Main window `FullSizeContentView` | the sidebar runs the window's height; the list scrolls under the toolbar | 26+ (floating glass) |
+| `NSTrackingSeparatorToolbarItem` on the sidebar's divider, first in the toolbar; kept toolbars get it too | buttons over the content they act on | 26+ |
+| `NSSearchToolbarItem` holding the existing field (its mode menu kept), 220 pt preferred width; ⌘F and the search modes go through `Ui::focus_search` (`beginSearchInteraction`) | the system's search; folds into a button when room is short | 26+ |
+| Source-list outlines `rowSizeStyle = Default` | the system's sidebar rows (and its icon-size setting) | 26+ |
+| Preferences `FullSizeContentView`, page below the safe area | a System Settings-like full-height sidebar | 26+ |
+| `.github/workflows/macos-look.yml`, run by hand: builds with the 26 SDK on a macOS 26 runner (default `macos-26`), pictures of the main window and Preferences in light and dark | pictures from GitHub without a cloud Mac | build |
+| Floor macOS 26: `MACOSX_DEPLOYMENT_TARGET=26.0` (release, `macos-look.yml`, `macos-gate8.yml` now on `macos-26`, `tools/mac-vm/build.sh`), `macos_bundle.py` writes at least 26.0 into `LSMinimumSystemVersion` | the owner's choice; Finder refuses the app on 15 instead of it crashing | 26+ |
 
 Pictures (NoMac, macOS 26.6.2, default window, `--demo 40`, second torrent selected):
 `docs/work/macos-liquid-glass/before-{light,dark}.jpg` (1.2.146 built with SDK 27.2, so already
@@ -135,17 +143,13 @@ partly glass; the released 1.2.146 looked older still), `after-{light,dark}.jpg`
 
 ## Supported systems, and where it ran
 
-Apple still ships security updates for **macOS 27 Golden Gate (27.2.1), 26 Tahoe (26.7.3) and
-15 Sequoia (15.8.3)**, all on 2026-11-09; Sonoma 14's last was 14.8.9 on 2026-08-06
-([Apple security releases](https://support.apple.com/en-us/100100)). 15 is the newest without
-Liquid Glass. The app's floor stays macOS 11.
+The app needs **macOS 26 Tahoe or later** (the owner, 2026-12-09), on Apple silicon and Intel:
+26 is the last macOS for Intel Macs, so the dmg stays universal. Apple still ships security
+updates for 27 and 26 ([Apple security releases](https://support.apple.com/en-us/100100)).
 
-- **Code:** every API this work uses is macOS 11 or older in the SDK 27.2 headers
-  (`NSSearchToolbarItem` and its `beginSearchInteraction`/`preferredWidthForSearchField`,
-  `NSTrackingSeparatorToolbarItem` 11.0; `safeAreaLayoutGuide` 11.0; `FullSizeContentView` 10.10;
-  `rowSizeStyle` 10.7). Before Liquid Glass the same code gives the Big Sur-to-Sequoia layout:
-  a full-height translucent sidebar, the title and buttons over the content, as Mail and Notes.
-  The width is also set only if the search item answers to it.
+- **Code:** every API this work uses is in the macOS 26 SDK and older (`NSSearchToolbarItem`,
+  `NSTrackingSeparatorToolbarItem`, `safeAreaLayoutGuide` 11.0; `FullSizeContentView` 10.10;
+  `rowSizeStyle` 10.7), so nothing needs `available!` at a floor of 26.
 - **macOS 26.6.2 (NoMac, arm64): run.** Before and after, light and dark, Preferences, ⌘F
   (the pictures above).
 - **macOS 27.2 (this Mac, arm64): run** in the background (`open -g`, `--demo 40`, the app's own
@@ -155,11 +159,26 @@ Liquid Glass. The app's floor stays macOS 11.
   same window shows them right, so this is the snapshot's limit, not the app. The forced dark
   appearance (`-AppleInterfaceStyle Dark`) did not take there. No screen picture on 27: the
   owner's screen is not used.
-- **macOS 15: not run yet.** NoMac offers only 26; the Intel macOS 15 VM was on the old Windows
-  PC and does not answer; the other Mac in `~/.ssh/config` runs 27 and is someone's own. GitHub's
-  `macos-15` and `macos-15-intel` runners have Xcode 26.3, so `macos-look.yml` gives the pictures
-  once the branch (or main) is on GitHub; it is a dispatch workflow, so GitHub offers it after it
-  reaches the default branch.
+- **Intel on 26:** built and linted (`x86_64-apple-darwin` clippy); not run, no Intel 26 Mac here.
+
+## The macOS 15.7.7 crash (before the floor was raised)
+
+The parent session ran a build made for macOS 11 on macOS 15.7.7 (a tart VM on the Mini); it
+panicked at launch: `class NSSplitViewItemAccessoryViewController could not be found`
+(objc2-app-kit 0.3.2, `generated/NSSplitViewItemAccessoryViewController.rs:10`). The class
+arrived in macOS 26, and objc2's class lookup panics where AppKit would have given nil.
+
+What names it: **nothing in commit 50c69829.** No source in `crates/cocoa` names the class or the
+split item's accessory methods, and the release and debug binaries built from 50c69829 contain
+no `AccessoryViewController` string at all (`grep -a`; `NSTrackingSeparatorToolbarItem` is
+there). The one build that does is the throwaway status-bar prototype of choice 2 below
+(`option-*.jpg`), which put the status bar in a bottom `NSSplitViewItemAccessoryViewController`
+(`addBottomAlignedAccessoryViewController`); it was never committed and lived only in this
+session's scratch folder (`proto/Rookparcel.app`, 12:00). So the app that crashed was either
+that prototype or a tree with other changes in it; 50c69829 itself would get past this lookup.
+Lesson kept in MACOS_GUI.md's rule 5: objc2 panics on a missing class, so a class newer than the
+floor is never named without `available!`. With the floor at 26, this class is safe if choice 2
+is taken.
 
 ## For the owner to decide (pictures: `option-{light,dark}.jpg`, a throwaway prototype)
 
@@ -167,8 +186,7 @@ Liquid Glass. The app's floor stays macOS 11.
    roomier, more like Finder and Mail, about a third fewer rows on screen.
 2. **Status bar.** Now a full-width band in the window's bottom content border, under the sidebar
    too. Apple's 26 pattern is a bottom accessory of the content pane: the sidebar's glass runs to
-   the window's bottom and the bar sits under the list and tabs only (on 11-15 the content-border
-   bar would stay). The prototype also showed the details pane losing its left margin there;
+   the window's bottom and the bar sits under the list and tabs only. The prototype also showed the details pane losing its left margin there;
    that would need fixing.
 
 ## Not done, and why
@@ -181,7 +199,6 @@ Liquid Glass. The app's floor stays macOS 11.
 - **Content under the sidebar** (`automaticallyAdjustsSafeAreaInsets`): the list would run under
   the glass; it changes the list's left edge, part of choice 2.
 - **Layered app icon** (Icon Composer, Xcode 26): needs the app icon redrawn as layers; art work.
-- **macOS 15 by eye:** see "Supported systems" below.
 
 ## Decisions
 

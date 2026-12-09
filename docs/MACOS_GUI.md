@@ -7,7 +7,7 @@ Planned 2026-11-06_094234_1793954554. **Status:** all slices merged, A-J in 1.2.
 The GTK bundle is today's macOS GUI (D23): about 100 MB, arm64 only, macOS 15 at least, never checked on a real Mac. D52 (owner, 2026-11-04) approved a native AppKit GUI on the shared frontend model with `objc2-app-kit` as the binding; it replaces the GTK bundle on macOS once it covers every dialog. D61 (owner, 2026-11-06) settles its shape:
 
 - SF Symbols for the toolbar and menus (no menu-item symbols: D95 dropped them, macOS 27 hides menu images by default); the D27 bold family for torrent states and sidebar categories.
-- Minimum macOS 11 Big Sur.
+- Minimum macOS 26 Tahoe (D95 raised it from 11, the owner, 2026-12-09); one universal app, since 26 still runs on Intel Macs.
 - A shared toolkit-free controller, `frontend::app`, ported from GTK's `app.rs`; GTK keeps its own copy for now (BACKLOG).
 - Preferences apply instantly, Mac style: no OK, Cancel or Apply.
 - The library moves to `Application Support/Rookparcel/mac`, taking over the GTK bundle's `gtk` folders once; the bundle id stays `io.github.balls0fsteel.Rookparcel`.
@@ -103,7 +103,7 @@ pub struct Events { pub rows: bool, pub view: bool, pub sidebar: bool, pub detai
 
 ### Main window: the 2.2.1 layout in AppKit
 
-- The system look (D95, [work file](work/macos-liquid-glass.md)): built with the newest SDK, standard AppKit only; the window has full-size content (the sidebar runs its height, a floating glass pane on macOS 26; the list scrolls under the toolbar). No custom backgrounds, materials or hand-made glass; newer APIs behind `available!`.
+- The system look (D95, [work file](work/macos-liquid-glass.md)): built with the newest SDK, standard AppKit only; the window has full-size content (the sidebar runs its height, a floating glass pane on macOS 26; the list scrolls under the toolbar). No custom backgrounds, materials or hand-made glass; APIs newer than macOS 26 behind `available!`.
 - `NSWindow` with an `NSToolbar` (customizable, kept in the prefs; SF Symbols 2 names): the sidebar's tracking separator | Add Torrent, Add URL, Create | Remove | Start, Pause, Stop | Queue Up, Queue Down | RSS | flexible space | search. The spaces split the groups (separate glass capsules on 26). The search is an `NSSearchToolbarItem` holding an `NSSearchField` whose `searchMenuTemplate` is the mode menu (Search torrent names, each source, All sources, Manage Sources...); Find goes through `Ui::focus_search`, which opens the item when it has folded into a button.
 - `NSSplitViewController`: a sidebar item (source-list `NSOutlineView`: Torrents with Downloading, Completed, Active, Inactive; Labels with No Label and each label; Feeds with each feed; counts; D27 category icons) and a content item, a vertical `NSSplitView` with the torrent table over an `NSTabView` of the 7 detail tabs.
 - The torrent table: a view-based `NSTableView` over `list.view()`. Cells are reused (`makeViewWithIdentifier`). Each second only the visible rows reload (`reloadDataForRowIndexes:columnIndexes:` over `rowsInRect(visibleRect)`); `reloadData` only when `view_generation()` changed, restoring the selection by `TorrentId`. The 24 columns from `frontend::columns`; the header menu shows and hides them (Name stays); sort descriptors drive `list.set_sort`; widths, order and visibility are kept in prefs (`prefs.columns()`), not AppKit autosave, so portable mode keeps them. Done is a drawn bar (blue downloading, green complete) with the percentage.
@@ -155,7 +155,7 @@ Ctrl becomes ⌘; Mac conventions win where they clash.
 2. Every action is one `Command` value, run in one place (`app::run`). Menus, toolbar, buttons, the status item and the Dock all use it.
 3. Text through `ui::text(tr!(..))` (strips `&`, turns `...` into `…`); never hard-coded English.
 4. `unsafe` only where objc2 requires it, each block with a `// SAFETY:` comment.
-5. macOS 11 is the floor: any newer API behind `available!(macos = N)`, SF Symbols only from the SF Symbols 2 set (or a fallback).
+5. macOS 26 is the floor (D95): any newer API behind `available!(macos = N)`. objc2 panics, not returns nil, when a class is missing, so a class newer than the floor must never be named without that check.
 6. Semantic colours only; no fixed frames: Auto Layout stacks and grids, so translations and RTL fit.
 7. Logic goes in `frontend` with tests that run on Windows; the Mac crate stays a view layer.
 8. Reuse existing strings. A new key goes in `en.rs` (end of its group) and `en.lng` and gets a machine translation in all 34 `.lng` files (`every_table_is_shipped_and_complete`); `ROOKPARCEL_WRITE_LNG=1 cargo test -p rookparcel-frontend lang::` regenerates `en.lng`.
@@ -303,5 +303,5 @@ The Win32-only Web UI host, self-updater and desktop shortcuts; notarization (an
 
 - objc2 and RefCell re-entrancy: B's helper layer, the conventions and a reviewed shell before wave 1.
 - One VM for several agents: the lock and Windows type-checks; issue three agents at a time if its queue grows.
-- The VM cannot test macOS 11-14, arm64 or Retina: the availability rule, the CI arm64 start, the owner's Mac; an older-macOS VM is in BACKLOG.
+- The VM runs macOS 15.8, below the app's floor of 26 (D95): it can no longer run the app. Checks go to a macOS 26 machine (GitHub's `macos-26`, a NoMac cloud Mac, the owner's Mini).
 - TCC: `UNUserNotificationCenter` may refuse an ad-hoc-signed app (fallback above); the power Apple events may ask for Automation permission at first use.

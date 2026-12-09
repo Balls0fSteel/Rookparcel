@@ -14,7 +14,7 @@ Every release is on the [Releases page](https://github.com/Balls0fSteel/Rookparc
 | Linux desktop, Flatpak | `Rookparcel-<version>-<arch>.flatpak` | the GTK 4 window on the GNOME 51 runtime from Flathub |
 | Linux, plain binaries | `rookparcel-<version>-linux-<arch>.tar.gz` | `rookparcel-gtk`, `rookparcel-nox`, the desktop entry and the systemd units; they use the system's GTK 4 (4.12 or newer) and OpenSSL 3 |
 | Linux server, headless | `rookparcel-nox-<version>-<arch>.AppImage` | `rookparcel-nox` with OpenSSL bundled |
-| macOS, Apple silicon or Intel | `Rookparcel-<version>-macos.dmg` | `Rookparcel.app`, the native macOS window, one app for both kinds of Mac (macOS 11 Big Sur or newer) |
+| macOS, Apple silicon or Intel | `Rookparcel-<version>-macos.dmg` | `Rookparcel.app`, the native macOS window, one app for both kinds of Mac (macOS 26 Tahoe or newer) |
 | macOS, headless | `rookparcel-nox-<version>-macos-<arch>.tar.gz` | `rookparcel-nox` for Apple silicon (`arm64`, macOS 11 or newer) and Intel (`x86_64`, macOS 10.14 or newer) |
 
 The window on Linux and the BSDs is the GTK version; on macOS it is a native Mac app. Both work like the Windows version; where they differ, the wiki pages say so. For running the headless daemon, see [Running rookparcel-nox](Running-rookparcel-nox).
@@ -147,7 +147,7 @@ Unpack it and start `rookparcel-gtk`. A `rookparcel.ini` file beside the binary 
 
 The disk image has these steps in `How to open Rookparcel.html`, and the website's [install guide](https://balls0fsteel.github.io/Rookparcel/install.html#macos) shows them with pictures.
 
-The app runs on macOS 11 Big Sur or newer, on Apple silicon and Intel Macs alike: the one `Rookparcel.app` holds both. Settings and torrents go to `~/Library/Application Support/Rookparcel/mac`.
+The app runs on macOS 26 Tahoe or newer, on Apple silicon and Intel Macs alike: the one `Rookparcel.app` holds both. Settings and torrents go to `~/Library/Application Support/Rookparcel/mac`.
 
 ### Upgrading from the GTK version
 
