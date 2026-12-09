@@ -8,6 +8,12 @@
 //!   `.github/workflows/pages.yml`, docs/WEBSITE.md) holds `key=value` lines: `stable=` the
 //!   newest release, `prerelease=` the newest pre-release; `#` lines are comments, unknown keys
 //!   are ignored and either key may be missing ([`Manifest`]).
+//! * A platform dropped by a newer minor version keeps its own line of releases (D98): a
+//!   `stable-<program>-below-<floor>=` key names the newest release for that program on a
+//!   system older than `floor`, `stable-macos-app-below-26=1.2.153` for `Rookparcel.app` on
+//!   macOS 15 and older. The program says what it is and which system it runs on with
+//!   [`set_platform`] at its start; one on an older system is offered that line's release
+//!   instead of `stable=`, and no pre-release.
 //! * [`Checker`] decides when: [`FIRST_CHECK`] after the start, then every [`INTERVAL`], while
 //!   Preferences > General "Check for updates automatically" is on; Help > Check for Updates
 //!   asks at once and answers in a message box. The GUI runs [`fetch`] on a worker thread.
@@ -325,6 +331,37 @@ impl PartialEq for Version {
 
 impl Eq for Version {}
 
+/// The program and the system this copy runs on, for `update.txt`'s lines of releases kept for
+/// systems a newer version dropped (D98).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Platform {
+    /// The program, as the keys name it: `macos-app` for `Rookparcel.app`.
+    pub program: &'static str,
+    /// The system's version, `[15, 7, 7]` for macOS 15.7.7.
+    pub os: Vec<u64>,
+}
+
+static PLATFORM: std::sync::OnceLock<Platform> = std::sync::OnceLock::new();
+
+/// Says which program and system this is (once, at the start; a program that never calls it is
+/// offered `stable=` wherever it runs).
+pub fn set_platform(p: Platform) {
+    let _ = PLATFORM.set(p);
+}
+
+/// `26`, `10.0.22000`: dot-separated numbers, at most four of them.
+fn parse_os_version(s: &str) -> Option<Vec<u64>> {
+    let parts: Vec<u64> = s.split('.').map(|p| p.parse().ok()).collect::<Option<_>>()?;
+    (!parts.is_empty() && parts.len() <= 4).then_some(parts)
+}
+
+/// `os < floor`, the missing parts read as 0 (`15.7` < `26`, `26.0.1` >= `26`).
+fn os_below(os: &[u64], floor: &[u64]) -> bool {
+    let at = |v: &[u64], i: usize| v.get(i).copied().unwrap_or(0);
+    let n = os.len().max(floor.len());
+    (0..n).map(|i| at(os, i).cmp(&at(floor, i))).find(|o| o.is_ne()) == Some(Ordering::Less)
+}
+
 /// What `update.txt` lists.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Manifest {
@@ -338,7 +375,16 @@ impl Manifest {
     /// Reads the `key=value` lines; a value that is no version, or a `stable` with a suffix or
     /// a `prerelease` without one, is left out.
     pub fn parse(text: &str) -> Manifest {
+        Manifest::parse_for(text, PLATFORM.get())
+    }
+
+    /// [`parse`](Manifest::parse) for `platform`: when a `stable-<program>-below-<floor>=` line
+    /// names its program and a floor above its system, that release is the one offered and the
+    /// pre-releases are not (D98); of several such lines, the lowest floor's.
+    pub fn parse_for(text: &str, platform: Option<&Platform>) -> Manifest {
         let mut m = Manifest::default();
+        // the kept line for this system: its floor and its release
+        let mut held: Option<(Vec<u64>, Option<Version>)> = None;
         for line in text.lines() {
             let line = line.trim();
             if line.starts_with('#') {
@@ -349,8 +395,24 @@ impl Manifest {
             match key.trim() {
                 "stable" => m.stable = v.filter(|v| !v.is_prerelease()),
                 "prerelease" => m.prerelease = v.filter(Version::is_prerelease),
-                _ => {}
+                key => {
+                    let Some(p) = platform else { continue };
+                    let Some((program, floor)) =
+                        key.strip_prefix("stable-").and_then(|k| k.rsplit_once("-below-"))
+                    else {
+                        continue;
+                    };
+                    let Some(floor) = parse_os_version(floor) else { continue };
+                    let lower = held.as_ref().is_none_or(|(f, _)| os_below(&floor, f));
+                    if program == p.program && os_below(&p.os, &floor) && lower {
+                        held = Some((floor, v.filter(|v| !v.is_prerelease())));
+                    }
+                }
             }
+        }
+        if let Some((_, v)) = held {
+            m.stable = v;
+            m.prerelease = None;
         }
         m
     }
@@ -575,6 +637,42 @@ mod tests {
         // the wrong kind of version for its key, or none
         assert_eq!(Manifest::parse("stable=1.0.0-rc.1\nprerelease=1.0.0\n"), Manifest::default());
         assert_eq!(Manifest::parse("stable=v1.0.0\nprerelease=\n"), Manifest::default());
+    }
+
+    /// A platform a newer version dropped keeps its own line (D98).
+    #[test]
+    fn a_dropped_system_is_offered_its_own_line() {
+        let text = "stable=1.3.0\nprerelease=1.4.0-rc.1\nstable-macos-app-below-26=1.2.153\n\
+                    stable-macos-app-below-15=1.1.9\nstable-win32-below-10.0.22000=1.2.160\n";
+        let mac = |os: &[u64]| Platform { program: "macos-app", os: os.to_vec() };
+        let at = |p: Option<&Platform>| {
+            let m = Manifest::parse_for(text, p);
+            (m.stable.map(|v| v.to_string()), m.prerelease.map(|v| v.to_string()))
+        };
+        let main = (Some("1.3.0".to_owned()), Some("1.4.0-rc.1".to_owned()));
+        // no platform said, a supported system, another program: the main line
+        assert_eq!(at(None), main);
+        assert_eq!(at(Some(&mac(&[26, 0]))), main);
+        assert_eq!(at(Some(&mac(&[27, 2]))), main);
+        assert_eq!(at(Some(&Platform { program: "nox", os: vec![15, 7] })), main);
+        // an older system: its line, without the pre-release; the lowest floor that fits
+        assert_eq!(at(Some(&mac(&[15, 7, 7]))), (Some("1.2.153".to_owned()), None));
+        assert_eq!(at(Some(&mac(&[25, 9]))), (Some("1.2.153".to_owned()), None));
+        assert_eq!(at(Some(&mac(&[14, 8]))), (Some("1.1.9".to_owned()), None));
+        // a floor of more parts
+        let win = |os: &[u64]| Platform { program: "win32", os: os.to_vec() };
+        assert_eq!(at(Some(&win(&[10, 0, 19045]))).0.as_deref(), Some("1.2.160"));
+        assert_eq!(at(Some(&win(&[10, 0, 26100]))), main);
+        // a held line naming no usable release offers nothing, not the main line
+        let m = Manifest::parse_for("stable=1.3.0\nstable-macos-app-below-26=v1\n", Some(&mac(&[15])));
+        assert_eq!(m, Manifest::default());
+        // keys that are not held lines are ignored
+        let m = Manifest::parse_for(
+            "stable=1.3.0\nstable-macos-app-below-x=1.2.0\nstable-below-26=1.2.0\n",
+            Some(&mac(&[15])),
+        );
+        assert_eq!(m.stable.map(|v| v.to_string()).as_deref(), Some("1.3.0"));
+        assert!(os_below(&[15, 7], &[26]) && !os_below(&[26], &[26, 0]) && !os_below(&[26, 0, 1], &[26]));
     }
 
     #[test]

@@ -109,6 +109,29 @@ class Manifest(unittest.TestCase):
         self.assertEqual(self.manifest([]), self.HEAD)
         self.assertEqual(b.update_manifest(None, None, REPO), self.HEAD)
 
+    def test_held_line(self):
+        """A kept line for systems the main line dropped (D98): named once the main line has
+        moved past it, with that line's newest release."""
+        def text(data):
+            parsed = b.parse_releases(data)
+            stable, pre = b.pick(parsed)
+            return b.update_manifest(stable, pre, REPO, b.held_releases(parsed, stable))
+        old = [rel("v1.2.147"), rel("v1.2.153"), rel("v1.2.160-rc.1", True)]
+        self.assertEqual(text(old + [rel("v1.3.0")]),
+                         self.HEAD + "stable=1.3.0\nprerelease=1.2.160-rc.1\nstable-macos-app-below-26=1.2.153\n")
+        # the main line still in 1.2: nothing kept
+        self.assertEqual(text(old), self.HEAD + "stable=1.2.153\nprerelease=1.2.160-rc.1\n")
+        # a pre-release of the next line does not move the main line
+        self.assertNotIn("below", text(old + [rel("v1.3.0-rc.1", True)]))
+
+    def test_held_line_on_the_pages(self):
+        data = [rel("v1.2.153"), rel("v1.3.0", assets=["Rookparcel-1.3.0-macos.dmg"])]
+        blocks = b.blocks_for(data, REPO)
+        for block in ("hero-download", "files-macos"):
+            self.assertIn(f'For macOS 11 to 15: <a href="https://github.com/{REPO}/releases/tag/v1.2.153">'
+                          "Rookparcel 1.2.153</a>.", blocks[block])
+        self.assertNotIn("macOS 11 to 15", b.blocks_for([rel("v1.2.153")], REPO)["hero-download"])
+
     def test_format(self):
         text = self.manifest(SAMPLE)
         self.assertNotIn("\r", text)

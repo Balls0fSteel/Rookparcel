@@ -711,7 +711,7 @@ and v1.2.46 have no section here (the 2026-11-05 bug hunt and the 1.2.44 bug rev
 - **The search helper's surrogates:** a high surrogate followed by an escape that is not a low
   one drops the second escape (older than v1.2.46; one character lost).
 
-## Release 1.2.152 (since v1.2.147)
+## Release 1.3.0 (since v1.2.147)
 
 Date: 2026-12-09_223645_1796852205. Scope: `git diff v1.2.147..HEAD -- crates` (82 files): the
 Peers tab's Port and Peer dl. columns, the Trackers tab's DHT, LSD and PeX rows, the Mac
@@ -728,6 +728,13 @@ and the Web UI read here line by line; the GUIs' column and window changes skimm
   frame's size limit; a client and server of other protocols refuse each other as before. The Web UI writes the peer's `address:port`
   with `textContent` (`setTextIf`), and the qBittorrent API's source rows carry numbers and a
   fixed message only.
+- **The update check's kept lines (D98, added the same day):** a `stable-<program>-below-<floor>=`
+  line is read only for the program that set its platform, its floor is at most four numbers
+  (anything else skips the line), and its value passes the same `Version::parse` as `stable=`;
+  the release offered is still only a version shown and a GitHub URL built from it, and
+  Windows' setup download keeps its `SHA256SUMS` check. Nothing new is sent: the Mac's version
+  is compared on the machine, not in the request. `update.txt` itself still comes from the
+  project's Pages over HTTPS.
 
 ## Release 1.2.147 (since v1.2.146)
 

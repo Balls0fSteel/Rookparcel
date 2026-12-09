@@ -6,7 +6,7 @@ Cette page liste les téléchargements pour chaque plateforme, explique comment 
 
 ## Où télécharger
 
-Chaque version se trouve sur la [page des versions](https://github.com/Balls0fSteel/Rookparcel/releases). La dernière version publiée est la 1.2.152. Chaque version a des notes avec les étapes du premier lancement pour chaque plateforme, et un fichier `SHA256SUMS` avec la somme de contrôle de chaque téléchargement.
+Chaque version se trouve sur la [page des versions](https://github.com/Balls0fSteel/Rookparcel/releases). La dernière version publiée est la 1.3.0. Chaque version a des notes avec les étapes du premier lancement pour chaque plateforme, et un fichier `SHA256SUMS` avec la somme de contrôle de chaque téléchargement.
 
 | Plateforme | Fichier | Contenu |
 |---|---|---|
@@ -75,7 +75,7 @@ L'installeur accepte ces options, pour les scripts et les administrateurs :
 Par exemple, depuis une invite de commandes d'administrateur :
 
 ```
-rookparcel-1.2.152-windows-x64-setup.exe /S /ALLUSERS /ASSOCIATE=torrent,magnet
+rookparcel-1.3.0-windows-x64-setup.exe /S /ALLUSERS /ASSOCIATE=torrent,magnet
 ```
 
 ### Le zip
@@ -92,7 +92,7 @@ Pour ouvrir les fichiers `.torrent` et les liens `magnet:` avec la copie du zip,
 Le `SHA256SUMS` de chaque version donne le SHA-256 de chaque fichier. Dans PowerShell :
 
 ```
-Get-FileHash .\rookparcel-1.2.152-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\rookparcel-1.3.0-windows-x64-setup.exe -Algorithm SHA256
 ```
 
 Le hash doit correspondre à la ligne du fichier dans `SHA256SUMS`.
@@ -105,8 +105,8 @@ Le hash doit correspondre à la ligne du fichier dans `SHA256SUMS`.
 2. Rendez-le exécutable et lancez-le :
 
    ```bash
-   chmod +x Rookparcel-1.2.152-x86_64.AppImage
-   ./Rookparcel-1.2.152-x86_64.AppImage
+   chmod +x Rookparcel-1.3.0-x86_64.AppImage
+   ./Rookparcel-1.3.0-x86_64.AppImage
    ```
 
 3. Sans FUSE 2 sur le système, lancez-le avec `--appimage-extract-and-run` en plus.
@@ -119,7 +119,7 @@ Le paquet contient l'application ; l'environnement d'exécution vient de Flathu
 
 ```bash
 flatpak remote-add --if-not-exists --user flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak install --user Rookparcel-1.2.152-x86_64.flatpak
+flatpak install --user Rookparcel-1.3.0-x86_64.flatpak
 flatpak run io.github.balls0fsteel.Rookparcel
 ```
 
@@ -149,7 +149,7 @@ Décompressez l'archive et lancez `rookparcel-gtk`. Un fichier `rookparcel.ini` 
 
 L'image disque contient ces étapes dans `How to open Rookparcel.html`, et le [guide d'installation](https://balls0fsteel.github.io/Rookparcel/install.html#macos) du site les montre avec des images.
 
-L'application fonctionne sous macOS 26 Tahoe ou plus récent, sur les Mac Apple silicon comme Intel : l'unique `Rookparcel.app` contient les deux. Les réglages et les torrents vont dans `~/Library/Application Support/Rookparcel/mac`.
+L'application fonctionne sous macOS 26 Tahoe ou plus récent, sur les Mac Apple silicon comme Intel : l'unique `Rookparcel.app` contient les deux. Sous macOS 11 à 15, installez plutôt la branche 1.2, [Rookparcel 1.2.153](https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.2.153) ou une version 1.2 plus récente : elle reçoit les correctifs de sécurité jusqu'à ce qu'Apple cesse de mettre à jour macOS 15, et sa vérification des mises à jour n'y propose que des versions 1.2. *Nouveau dans la 1.3.0.* Les réglages et les torrents vont dans `~/Library/Application Support/Rookparcel/mac`.
 
 ### Passer de la version GTK
 

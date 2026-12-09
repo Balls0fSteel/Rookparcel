@@ -202,7 +202,7 @@ Once, before the first tag after the rename:
    builds the files above and opens a **draft** release with them. Download them, try them (the
    Windows zip and setup on a clean machine with [tools/windows-clean](../tools/windows-clean/README.md), the setup as in [Windows installer](#windows-installer), a
    tarball, the AppImages and the Flatpak on a Linux desktop;
-   for macOS, the `macos-gui-start` screenshot or an Intel macOS VM), compare
+   for macOS, the `macos-gui-start` screenshot or the owner's Intel macOS VM), compare
    `SHA256SUMS`, then publish the draft on GitHub (`gh release edit v1.0.0 --draft=false`).
    To check the GTK or the Mac GUI over SSH, where the screen cannot be captured or read, start
    it with `ROOKPARCEL_SNAPSHOTS=<folder>`: every 2 s it draws its windows into `window-<n>.png`
@@ -452,6 +452,39 @@ the app as proprietary. Flathub redistributing the build is distribution, which 
 allows for noncommercial purposes; the owner should confirm that Flathub's hosting fits that
 before submitting. The `io.github.balls0fsteel` id needs the GitHub account
 `Balls0fSteel` to be verified on Flathub.
+
+## Dropping a platform (D98)
+
+A system or program a release stops supporting keeps a line of its own: one version sequence,
+no per-platform numbers.
+
+1. **The dropping release bumps the minor version.** 1.3.0 dropped macOS 11 to 15 for
+   `Rookparcel.app` (it needs macOS 26, D95); `rookparcel-nox` and the other platforms were
+   not dropped.
+2. **The kept line is a branch**, `release/<MAJOR.MINOR>` cut at the last release that
+   supported the platform (`release/1.2` at `v1.2.147`). Its patch numbers go on past any used
+   on main (1.2.153 after main's internal 1.2.148-1.2.152), and each change set bumps them as on
+   main (D37). Its own `release.yml` builds only the kept platform's files, with the toolchain
+   and SDK that platform was built with.
+3. **The update check.** Add the line to `HELD` in `site/build.py` (the program's key, the first
+   system version the main line needs, the line, the download pages' platform and the sentence
+   pointing to it, translated in `site/i18n`); the program says what it is with
+   `update::set_platform` on both branches. `update.txt` then names the line's newest release
+   for older systems (WEBSITE.md).
+4. **What goes onto the line:** security fixes and fixes for serious faults, cherry-picked from
+   main; no features. A fix to the engine's parsers, the Web UI or the update check goes to
+   every live line; PLAN.md lists them.
+5. **A release from the line** follows the steps above on the branch: its CHANGELOG entry and
+   `docs/releases/<version>.md` there, copied to main too (the website and the notes link
+   read main), the tag on the branch's commit. Publish it without the "latest" mark, so
+   GitHub's latest release stays the main line's: `gh release edit v1.2.153 --draft=false
+   --latest=false`. The Pages workflow builds the site from main whatever the tag.
+6. **End of life:** when the vendor stops security updates for the system (macOS 15: about
+   autumn 2027), one last release on the line says it is the last. Its `HELD` entry stays, so
+   those systems are never offered a version they cannot run.
+
+Copies older than the first release that reads the key (1.2.153 and 1.3.0) read only
+`stable=`: they are offered the main line's release once, whose notes point them to the line.
 
 ## Not automated
 
