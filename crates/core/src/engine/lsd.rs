@@ -25,13 +25,15 @@ use std::time::{Duration, Instant};
 use mio::net::UdpSocket;
 use mio::{Interest, Token};
 
+use super::Announced;
 use super::Engine;
+use super::torrent::Torrent;
 use crate::alert::Alert;
 use crate::net::enum_net::{IpInterface, match_addr_mask};
 use crate::net::sys;
 use crate::params::TorrentFlags;
 use crate::proto::lsd;
-use crate::status::PeerSource;
+use crate::status::{PeerSource, PeerSourceState};
 use crate::types::{Sha1Hash, TorrentId};
 
 pub(crate) const LSD_TOKEN_BASE: usize = 13;
@@ -63,6 +65,8 @@ pub(super) struct LsdSession {
     next_torrent: usize,
     /// Torrents waiting for their first announce (libtorrent `m_lsd_torrents`).
     prioritized: VecDeque<TorrentId>,
+    /// Torrents announced since they started (issue #16, as the DHT's).
+    announced: Announced,
     /// The running torrents when the interval was last set (libtorrent
     /// `m_lsd_interval_update_torrents`).
     interval_torrents: usize,
@@ -79,6 +83,7 @@ impl LsdSession {
             cookie: (crate::util::random::random_u64() as u32) & 0x7fff_ffff,
             next_torrent: 0,
             prioritized: VecDeque::new(),
+            announced: Announced::default(),
             interval_torrents: 0,
             next_announce: None,
             resends: Vec::new(),
@@ -353,7 +358,25 @@ impl Engine {
 
     /// A torrent just started: announce it soon (libtorrent `prioritize_lsd`).
     pub(super) fn prioritize_lsd(&mut self, id: TorrentId) {
+        self.lsd.announced.remove(id);
         self.lsd.prioritize(id, Instant::now());
+    }
+
+    /// The Trackers tab's `[Local Peer Discovery]` row for `t` (issue #16).
+    pub(super) fn lsd_source_state(&self, t: &Torrent) -> PeerSourceState {
+        if t.known_private() {
+            PeerSourceState::Private
+        } else if !self.settings.enable_lsd || t.flags.contains(TorrentFlags::DISABLE_LSD) {
+            PeerSourceState::Disabled
+        } else if !t.is_active() || !self.is_running(t) {
+            PeerSourceState::Idle
+        } else if !self.lsd.is_running() || self.listen_port == 0 {
+            PeerSourceState::NotWorking
+        } else if self.lsd.announced.contains(t.id) {
+            PeerSourceState::Working
+        } else {
+            PeerSourceState::Waiting
+        }
     }
 
     /// libtorrent `update_lsd_announce_interval`: the interval spread over the running torrents.
@@ -430,6 +453,8 @@ impl Engine {
         for ih in hashes {
             self.lsd_send(ih, self.listen_port, 0, now);
         }
+        let live = &self.live;
+        self.lsd.announced.insert(id, live);
     }
 
     /// libtorrent `lsd::announce_impl`: one packet per socket, then a resend 2 s and 4 s later.

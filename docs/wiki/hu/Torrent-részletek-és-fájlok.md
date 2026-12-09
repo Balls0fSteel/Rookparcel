@@ -54,6 +54,8 @@ A torrent trackerei, soronként egy.
 | **Frissítés** | a következő bejelentésig hátralévő idő |
 | **Seedek**, **Peerek**, **Letöltve** | a swarm számai, ahogy a tracker jelenti őket |
 
+A trackerek fölött további három sor mutatja, az µTorrenthez hasonlóan, hogyan talál még peereket a torrent: **[DHT]**, **[Helyi peerkeresés]** és **[Peercsere]**. Az **Állapot** **Bejelentésre vár...**, amíg a DHT vagy a helyi keresés a torrent indulása óta nem jelentette be, utána **Működik**; **Nem működik**, ha a helyi keresésnek nincs hálózata a bejelentéshez; **Kikapcsolva**, ha a beállításokban vagy ennél a torrentnél ki van kapcsolva; **Privát torrenteknél kikapcsolva** privát torrentnél, amely csak a trackereit használja; üres, amíg a torrent áll. A **Seedek** és a **Peerek** az egyes utakon talált, a Rookparcel által még ismert peereket számolja, az ismert seedeket a **Seedek** alatt. Ezek a sorok bármilyen rendezésnél felül maradnak. *Új az 1.2.151-ben.*
+
 A trackerek azonnali elérésére használja a jobb gombos menü **Tracker frissítése** parancsát. Trackerek hozzáadásához, eltávolításához vagy átrendezéséhez használja a [Jellemzők](#torrent-jellemzői) ablakot.
 
 Kattintson egy oszlopfejlécre, hogy eszerint rendezze a trackereket, ahogy a [fájllistánál](#a-fájllista-rendezése): a **Seedek**, a **Peerek** és a **Letöltve** a legtöbbtől indul, a többi oszlop a legkisebbtől; a második kattintás megfordítja a sorrendet, a harmadik visszatér a torrent saját sorrendjéhez (a szintjeihez). Az a tracker, amely egy számot még nem jelentett, mindkét esetben alul marad. A Rookparcel megjegyzi a rendezést. *Új az 1.2.69-ben.*

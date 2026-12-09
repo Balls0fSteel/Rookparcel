@@ -30,6 +30,8 @@ ends sooner costs about the same.
 - The snapshot starts in every location (built in nbg1, tried in hel1: SSH in 1 minute, ready
   in 2). `-Type` and `-Locations` take lists (`-Type cx43,cx53`); a type with no capacity
   answers "error during placement" and the next is tried.
+- Not on the newer `cpx*2` types: a `cpx62` in nbg1 never answered SSH in 10 minutes
+  (2026-12-09; the script deletes it). When no `cx` type has room, `cx23` always started.
 - Before the snapshot, `make-windows-image.ps1` removes the self-delete task and its token
   (`C:\winlab`), the installers and the temp folders: the snapshot holds no API token. Each
   server made from it gets its own deadline (`-DeadlineHours`, default 4).

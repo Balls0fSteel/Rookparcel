@@ -54,6 +54,8 @@ Los trackers del torrent, uno por fila.
 | **Actualizar en** | tiempo hasta el siguiente anuncio |
 | **Semillas**, **Pares**, **Descargado** | las cifras del enjambre según las indica el tracker |
 
+Encima de los trackers, tres filas más muestran las otras vías del torrent para encontrar pares, como en µTorrent: **[DHT]**, **[Descubrimiento de pares locales]** e **[Intercambio de pares]**. Su **Estado** es **Esperando el anuncio...** hasta que el DHT o el descubrimiento local anuncia el torrent desde que se inició, después **Funciona**; **No funciona** cuando el descubrimiento local no tiene red donde anunciar; **Desactivado** cuando está apagado en los ajustes o para este torrent; **Desactivado para torrents privados** en un torrent privado, que solo usa sus trackers; vacío mientras el torrent está detenido. **Semillas** y **Pares** cuentan los pares que encontró cada uno y que Rookparcel aún conoce, las semillas conocidas en **Semillas**. Estas filas quedan arriba con cualquier orden. *Nuevo en 1.2.151.*
+
 Para contactar con los trackers ahora, use **Actualizar tracker** en el menú contextual. Para añadir, quitar o reordenar trackers, use [Propiedades](#propiedades-del-torrent).
 
 Haga clic en el encabezado de una columna para ordenar los trackers por ella, como en la [lista de archivos](#ordenar-la-lista-de-archivos): **Semillas**, **Pares** y **Descargado** empiezan por los de más, las demás columnas por los más pequeños; un segundo clic invierte el orden, y un tercero vuelve al orden propio del torrent (sus niveles). Un tracker que no ha indicado una cifra se queda al final en ambos casos. Rookparcel recuerda la ordenación. *Nuevo en 1.2.69.*

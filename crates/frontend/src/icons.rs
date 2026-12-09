@@ -23,7 +23,7 @@
 
 use std::sync::Arc;
 
-use rookparcel_core::TrackerStatus;
+use rookparcel_core::{PeerSourceState, TrackerStatus};
 
 use crate::icon_pack::{self, Image, Kind};
 
@@ -286,6 +286,19 @@ pub fn tracker_icon(status: TrackerStatus) -> StateIcon {
         TrackerStatus::Working => StateIcon::TrackerWorking,
         TrackerStatus::Updating => StateIcon::TrackerUpdating,
         TrackerStatus::Error => StateIcon::TrackerError,
+    }
+}
+
+/// A peer source's row in the Trackers tab (issue #16), in the trackers' icons: grey while it
+/// does nothing.
+pub fn source_icon(state: PeerSourceState) -> StateIcon {
+    match state {
+        PeerSourceState::Working => StateIcon::TrackerWorking,
+        PeerSourceState::Waiting => StateIcon::TrackerUpdating,
+        PeerSourceState::NotWorking => StateIcon::TrackerError,
+        PeerSourceState::Idle | PeerSourceState::Disabled | PeerSourceState::Private => {
+            StateIcon::TrackerNotContacted
+        }
     }
 }
 

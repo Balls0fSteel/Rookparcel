@@ -15,7 +15,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use crate::error::Error;
 use crate::flags::bit_flags;
 use crate::status::{
-    AnnounceEntry, FileEntry, NetAdapter, PartialPiece, PeerInfo, SessionStats, TorrentState, TorrentStatus,
+    AnnounceEntry, FileEntry, NetAdapter, PartialPiece, PeerInfo, PeerSourceEntry, SessionStats,
+    TorrentState, TorrentStatus,
 };
 use crate::types::{InfoHashes, TorrentId};
 use crate::util::bitfield::Bitfield;
@@ -367,9 +368,12 @@ pub enum Alert {
         id: TorrentId,
         done: Vec<u64>,
     },
+    /// The trackers, and the other peer sources' rows (issue #16), in
+    /// [`PeerSourceKind::ALL`](crate::status::PeerSourceKind::ALL)'s order.
     TrackerList {
         id: TorrentId,
         trackers: Vec<AnnounceEntry>,
+        sources: Vec<PeerSourceEntry>,
     },
     /// Our pieces, the swarm's availability per piece, and the pieces being downloaded (with
     /// at least one block requested or on disk) with their blocks, ascending.

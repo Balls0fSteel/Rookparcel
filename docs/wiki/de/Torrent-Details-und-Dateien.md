@@ -54,6 +54,8 @@ Die Tracker des Torrents, je eine Zeile.
 | **Aktualisierung in** | Zeit bis zur nächsten Ankündigung |
 | **Seeds**, **Peers**, **Heruntergeladen** | die Zahlen des Schwarms, wie der Tracker sie meldet |
 
+Über den Trackern zeigen drei weitere Zeilen, wie bei µTorrent, die anderen Wege des Torrents zu Peers: **[DHT]**, **[Lokale Peer-Erkennung]** und **[Peer-Austausch]**. Ihr **Status** ist **Warte auf Ankündigung...**, bis das DHT oder die lokale Erkennung den Torrent seit seinem Start angekündigt hat, danach **Funktioniert**; **Funktioniert nicht**, wenn die lokale Erkennung kein Netzwerk für die Ankündigung hat; **Deaktiviert**, wenn sie in den Einstellungen oder für diesen Torrent ausgeschaltet ist; **Für private Torrents deaktiviert** bei einem privaten Torrent, der nur seine Tracker nutzt; leer, solange der Torrent angehalten ist. **Seeds** und **Peers** zählen die Peers, die jeder Weg gefunden hat und die Rookparcel noch kennt, die bekannten Seeds unter **Seeds**. Diese Zeilen bleiben bei jeder Sortierung oben. *Neu in 1.2.151.*
+
 Um die Tracker sofort zu kontaktieren, verwenden Sie **Tracker aktualisieren** im Kontextmenü. Um Tracker hinzuzufügen, zu entfernen oder umzusortieren, verwenden Sie die [Eigenschaften](#torrent-eigenschaften).
 
 Klicken Sie auf eine Spaltenüberschrift, um die Tracker danach zu sortieren, wie in der [Dateiliste](#dateiliste-sortieren): **Seeds**, **Peers** und **Heruntergeladen** beginnen mit dem größten Wert, die anderen Spalten mit dem kleinsten; ein zweiter Klick kehrt die Reihenfolge um, ein dritter geht zur eigenen Reihenfolge des Torrents zurück (seine Stufen). Ein Tracker, der keine Zahl gemeldet hat, bleibt in beiden Fällen unten. Rookparcel merkt sich die Sortierung. *Neu in 1.2.69.*

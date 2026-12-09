@@ -17,7 +17,7 @@ use crate::session::SessionParams;
 use crate::settings::{EncLevel, EncPolicy, ProxyType};
 use crate::status::{
     AnnounceEntry, BlockState, FileEntry, NetworkStatus, PartialPiece, PeerFlags, PeerInfo, PeerSource,
-    TorrentState, TrackerStatus,
+    PeerSourceEntry, PeerSourceKind, PeerSourceState, TorrentState, TrackerStatus,
 };
 use crate::types::{InfoHashes, Sha1Hash, Sha256Hash, TorrentId};
 use crate::util::bitfield::Bitfield;
@@ -245,6 +245,20 @@ fn every_alert() -> Vec<Alert> {
                 next_announce: Some(1800),
                 fails: 2,
             }],
+            sources: vec![
+                PeerSourceEntry {
+                    kind: PeerSourceKind::Dht,
+                    state: PeerSourceState::Working,
+                    seeds: 4,
+                    peers: 9,
+                },
+                PeerSourceEntry {
+                    kind: PeerSourceKind::Pex,
+                    state: PeerSourceState::Private,
+                    seeds: 0,
+                    peers: 0,
+                },
+            ],
         },
         Alert::PieceHave { id, have: Bitfield::from_bytes(&[0b0110_0000], 3).unwrap() },
         Alert::PieceInfo {

@@ -202,8 +202,8 @@ impl Core {
                 self.detail.set_peers(peers);
                 self.ev.detail = true;
             }
-            Alert::TrackerList { id, trackers } if shown(id) => {
-                self.detail.set_trackers(trackers);
+            Alert::TrackerList { id, trackers, sources } if shown(id) => {
+                self.detail.set_trackers(trackers, sources);
                 self.ev.detail = true;
             }
             Alert::FileList { id, files } if shown(id) => {

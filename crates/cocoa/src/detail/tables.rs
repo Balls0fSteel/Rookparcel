@@ -25,7 +25,6 @@ use rookparcel_core::TorrentId;
 use rookparcel_frontend::detail::{
     ColumnDef, FileSort, PEER_DL_COLUMN, PEER_PORT_COLUMN, Tab, file_sort_pref, peer_columns_shown, sort_key,
 };
-use rookparcel_frontend::icons::tracker_icon;
 use rookparcel_frontend::{lang, tr};
 
 use crate::app::{apply, peek, with_core};
@@ -109,10 +108,11 @@ impl Table {
         hooks.cell = Box::new(|row, col, dark| {
             peek(|c| {
                 let d = c.detail();
-                let Some(t) = d.trackers.get(row as usize) else { return CellValue::Empty };
+                // the DHT, LSD and PeX rows first (issue #16), then the trackers
+                let Some(icon) = d.tracker_row_icon(row as usize) else { return CellValue::Empty };
                 let text = d.cell(Tab::Trackers, row as usize, col);
                 if col == 0 {
-                    CellValue::IconText(Some(images::state(tracker_icon(t.status), dark)), text)
+                    CellValue::IconText(Some(images::state(icon, dark)), text)
                 } else {
                     CellValue::Text(text)
                 }

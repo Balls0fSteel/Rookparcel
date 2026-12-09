@@ -466,7 +466,7 @@ pub fn fetch_trackers(
     while found.len() < ids.len() && Instant::now() < deadline {
         handle.pop_alerts(&mut batch);
         for alert in &batch {
-            if let Alert::TrackerList { id, trackers } = alert {
+            if let Alert::TrackerList { id, trackers, .. } = alert {
                 if ids.contains(id) {
                     found.insert(*id, trackers.clone());
                 }

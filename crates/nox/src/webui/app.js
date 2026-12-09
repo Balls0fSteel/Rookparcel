@@ -2491,14 +2491,16 @@
         th.classList.toggle("asc", on && !desc);
       }
     };
+    // rows marked `p` (the Trackers tab's DHT, LSD and PeX, issue #16) stay first, in their
+    // order, whatever the sort
     const sorted = () => {
       const [si, desc] = tabSort[tab];
-      const out = rows.slice();
+      const out = rows.filter((r) => !r.p);
       out.sort((a, b) => {
         const r = cmpCells(a, b, si);
         return desc ? -r : r;
       });
-      return out;
+      return rows.filter((r) => r.p).concat(out);
     };
     const render = () => {
       const treeMode = files && filesTree;

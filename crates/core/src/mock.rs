@@ -23,8 +23,8 @@ use crate::params::{
 use crate::session::{Command, Shared};
 use crate::settings::Settings;
 use crate::status::{
-    AnnounceEntry, BlockState, FileEntry, PartialPiece, PeerFlags, PeerInfo, PeerSource, SessionStats,
-    TorrentState, TorrentStatus, TrackerStatus,
+    AnnounceEntry, BlockState, FileEntry, PartialPiece, PeerFlags, PeerInfo, PeerSource, PeerSourceEntry,
+    PeerSourceKind, PeerSourceState, SessionStats, TorrentState, TorrentStatus, TrackerStatus,
 };
 use crate::types::{InfoHashes, Sha1Hash, TorrentId};
 use crate::util::bitfield::Bitfield;
@@ -515,7 +515,8 @@ impl Mock {
             Command::PostTrackers(id) => {
                 if let Some(t) = self.get(id) {
                     let trackers = tracker_entries(t);
-                    self.out.push(Alert::TrackerList { id, trackers });
+                    let sources = source_entries(t);
+                    self.out.push(Alert::TrackerList { id, trackers, sources });
                 }
             }
             Command::PostPieceInfo(id) => {
@@ -1264,6 +1265,32 @@ fn tracker_list(t: &Torrent) -> Vec<(String, u32)> {
         Some(v) => v.clone(),
         None => trackers_for(t).into_iter().enumerate().map(|(i, u)| (u, i as u32)).collect(),
     }
+}
+
+/// The DHT, LSD and PeX rows (issue #16): blank while paused, off for a private torrent,
+/// counts from the torrent's seed.
+fn source_entries(t: &Torrent) -> Vec<PeerSourceEntry> {
+    let running = !t.st.flags.contains(TorrentFlags::PAUSED);
+    PeerSourceKind::ALL
+        .into_iter()
+        .enumerate()
+        .map(|(i, kind)| {
+            let (state, seeds, peers) = if t.st.private == Some(true) {
+                (PeerSourceState::Private, 0, 0)
+            } else if !running {
+                (PeerSourceState::Idle, 0, 0)
+            } else if (t.seed >> (i * 3)) % 7 == 0 {
+                (PeerSourceState::Waiting, 0, 0)
+            } else {
+                (
+                    PeerSourceState::Working,
+                    ((t.seed >> (i * 4)) % 20) as u32,
+                    ((t.seed >> (i * 5)) % 60) as u32,
+                )
+            };
+            PeerSourceEntry { kind, state, seeds, peers }
+        })
+        .collect()
 }
 
 fn tracker_entries(t: &Torrent) -> Vec<AnnounceEntry> {

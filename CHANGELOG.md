@@ -4,6 +4,29 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-09_190901_1796839741: 1.2.151, DHT, LSD and PeX rows in the Trackers tab (issue #16, D97)
+
+- **Asked:** Nemo-qB, µTorrent's `[DHT]`, `[Local Peer Discovery]` and `[Peer Exchange]` rows,
+  "what is working ... Like available peers", disabled for private torrents.
+- **Built:** the engine sends the three with the tracker list (`Alert::TrackerList::sources`,
+  remote protocol 26): each one's state for the torrent (waiting for announce, working, not
+  working, disabled, disabled for private torrents, empty while stopped) and the seeds and
+  other peers it found that the peer list holds. Win32, GTK, the Mac and the Web UI show them
+  on top of the Trackers tab whatever the sort; the qBittorrent API's `** [DHT] **` rows,
+  which were on/off from the settings alone, now carry the same states and counts.
+- **Size:** two "announced" bools grew `Torrent` past D21's 704 bytes; the DHT and LSD keep
+  their own sets of announced torrents instead, pruned to the running ones.
+- **Private, stopped:** a stopped torrent may have no metadata loaded; the rows read the private
+  flag kept with it (`Torrent::known_private`), as the Web UI test of a restored private torrent
+  showed.
+- Strings in 34 tables (machine translations), wiki (5 languages), WEBUI.md, D97.
+- **Validation:** Mac: workspace 2113 tests, clippy (Mac, and Windows from the Mac). Linux
+  (cpx62): clippy, nextest 2147, doc tests; GTK under Xvfb on the Ubuntu 26.10 swarm: `[DHT]`
+  Working with 107 seeds and 433 peers, LSD Working 0/0, PeX Working 128/12. Windows (cx23,
+  the only type with room; a cpx62 never booted the snapshot, now in its README): Win32 217
+  in the desktop session, clippy, the workspace; six disk and swarm tests timed out on the two
+  cores and passed run alone.
+
 ## 2026-12-09_171330_1796832810: 1.2.150, the Peers tab's Peer dl. column (issue #17, D96)
 
 - **Asked:** Nemo-qB, µTorrent's estimated download speed of each peer, "If its cpu intensive

@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 
 use rookparcel_core::crypto::Sha1;
 use rookparcel_core::{
-    DownloadPriority, EncPolicy, PeerFlags, PeerInfo, ProxyType, QueueMove, TorrentFlags, TorrentId,
-    TrackerStatus, VERSION,
+    DownloadPriority, EncPolicy, PeerFlags, PeerInfo, PeerSourceKind, PeerSourceState, ProxyType, QueueMove,
+    TorrentFlags, TorrentId, TrackerStatus, VERSION,
 };
 use rookparcel_frontend::detail::{peer_country, peer_flags};
 use rookparcel_frontend::seeding::SeedGoal;
@@ -1788,34 +1788,39 @@ fn properties(shared: &Shared, p: &Params) -> Response {
 
 fn trackers(shared: &Shared, p: &Params) -> Response {
     let Some(id) = one(&shared.lock(), p) else { return not_found() };
-    let private = commands::meta(shared, id).private;
-    let (dht, lsd, pex) = {
-        let st = shared.lock();
-        let Some(e) = st.torrents.get(&id) else { return not_found() };
-        let f = e.status.flags;
-        (
-            st.settings.enable_dht && !private && !f.contains(TorrentFlags::DISABLE_DHT),
-            st.settings.enable_lsd && !private && !f.contains(TorrentFlags::DISABLE_LSD),
-            !private && !f.contains(TorrentFlags::DISABLE_PEX),
-        )
-    };
-    let special = |name: &str, on: bool| {
-        Json::obj()
-            .with("url", name)
-            .with("status", if on { 2i64 } else { 0 })
-            .with("tier", -1i64)
-            .with("num_peers", 0i64)
-            .with("num_seeds", 0i64)
-            .with("num_leeches", 0i64)
-            .with("num_downloaded", 0i64)
-            .with("msg", if private { "This torrent is private" } else { "" })
-    };
-    let mut out = vec![special("** [DHT] **", dht), special("** [PeX] **", pex), special("** [LSD] **", lsd)];
-    let Some(Reply::Trackers(list)) =
+    let Some(Reply::Trackers(list, sources)) =
         shared.query(id, ReplyKind::Trackers, |h| h.torrent(id).post_trackers())
     else {
         return not_found();
     };
+    // qBittorrent's rows for the DHT, PeX and LSD, from the engine's (issue #16): status 0
+    // disabled, 1 not contacted, 2 working, 3 updating, 4 not working
+    let special = |name: &str, kind: PeerSourceKind| {
+        let s = sources.iter().find(|s| s.kind == kind);
+        let state = s.map_or(PeerSourceState::Idle, |s| s.state);
+        let (seeds, peers) = s.map_or((0, 0), |s| (s.seeds, s.peers));
+        let status = match state {
+            PeerSourceState::Disabled | PeerSourceState::Private => 0i64,
+            PeerSourceState::Idle => 1,
+            PeerSourceState::Working => 2,
+            PeerSourceState::Waiting => 3,
+            PeerSourceState::NotWorking => 4,
+        };
+        Json::obj()
+            .with("url", name)
+            .with("status", status)
+            .with("tier", -1i64)
+            .with("num_peers", i64::from(seeds) + i64::from(peers))
+            .with("num_seeds", seeds)
+            .with("num_leeches", peers)
+            .with("num_downloaded", 0i64)
+            .with("msg", if state == PeerSourceState::Private { "This torrent is private" } else { "" })
+    };
+    let mut out = vec![
+        special("** [DHT] **", PeerSourceKind::Dht),
+        special("** [PeX] **", PeerSourceKind::Pex),
+        special("** [LSD] **", PeerSourceKind::Lsd),
+    ];
     let m1 = |v: Option<u32>| v.map_or(-1, i64::from);
     for t in list {
         out.push(

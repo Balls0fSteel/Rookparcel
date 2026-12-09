@@ -2392,13 +2392,16 @@ fn native_detail_tabs_against_the_engine() {
     let Some(Json::Arr(bars)) = m.get("bars") else { panic!() };
     assert_eq!(bars[0], Json::Arr(vec!["Downloaded:".into(), "0.0 %".into(), 0i64.into()]));
 
-    // Trackers: the tracker's row, status from the engine's attempt
+    // Trackers: the DHT, LSD and PeX (issue #16), then the tracker's row, status from the
+    // engine's attempt
     ws.send_text(&format!(r#"{{"t":"detail","id":"{hash}","tab":"trackers"}}"#));
     let m = ws.detail_until("trackers");
     let rows = detail_rows(&m);
-    assert_eq!(rows.len(), 1, "{}", m.to_json());
-    assert_eq!(rows[0][0], "http://127.0.0.1:9/announce");
-    assert_eq!(rows[0].len(), 6);
+    assert_eq!(rows.len(), 4, "{}", m.to_json());
+    let names: Vec<&str> = rows[..3].iter().map(|r| r[0].as_str()).collect();
+    assert_eq!(names, ["[DHT]", "[Local Peer Discovery]", "[Peer Exchange]"]);
+    assert_eq!(rows[3][0], "http://127.0.0.1:9/announce");
+    assert_eq!(rows[3].len(), 6);
 
     // Files: both files, their sizes, done, percent, pieces, priority, and the engine index
     ws.send_text(&format!(r#"{{"t":"detail","id":"{hash}","tab":"files"}}"#));

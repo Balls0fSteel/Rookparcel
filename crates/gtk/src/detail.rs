@@ -24,7 +24,7 @@ use rookparcel_frontend::detail::{
 };
 use rookparcel_frontend::fmt;
 use rookparcel_frontend::geoip::{self, Country};
-use rookparcel_frontend::icons::{tab_icon, tracker_icon};
+use rookparcel_frontend::icons::tab_icon;
 use rookparcel_frontend::lang::{self, gtk_mnemonic};
 use rookparcel_frontend::palette::DrawPalette;
 use rookparcel_frontend::tr;
@@ -138,7 +138,7 @@ impl Details {
         };
         // the status icon before the tracker's URL, as the Win32 tab shows it
         let status_icon: crate::table::CellIcon = Rc::new(move |row| {
-            with(peek, |d, _| d.trackers.get(row).map(|t| CellImage::State(tracker_icon(t.status))))
+            with(peek, |d, _| d.tracker_row_icon(row).map(CellImage::State))
                 .flatten()
                 .unwrap_or(CellImage::Blank)
         });

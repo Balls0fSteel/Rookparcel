@@ -27,7 +27,8 @@ use crate::session::Command;
 use crate::settings::{EncLevel, EncPolicy, MixedModeAlgorithm, ProxyType, Settings};
 use crate::status::{
     AnnounceEntry, BlockState, FileEntry, NetAdapter, NetworkStatus, PartialPiece, PeerFlags, PeerInfo,
-    PeerSource, SessionStats, TorrentState, TorrentStatus, TrackerStatus,
+    PeerSource, PeerSourceEntry, PeerSourceKind, PeerSourceState, SessionStats, TorrentState, TorrentStatus,
+    TrackerStatus,
 };
 use crate::types::{InfoHashes, Sha1Hash, Sha256Hash, TorrentId};
 use crate::util::bitfield::Bitfield;
@@ -344,6 +345,8 @@ wire_unit!(TorrentState {
     CheckingResumeData
 });
 wire_unit!(TrackerStatus { NotContacted, Working, Updating, Error });
+wire_unit!(PeerSourceKind { Dht, Lsd, Pex });
+wire_unit!(PeerSourceState { Idle, Waiting, Working, NotWorking, Disabled, Private });
 wire_unit!(MoveFlags { AlwaysReplaceFiles, FailIfExist, DontReplace, ResetSavePath, ResetSavePathUnchecked });
 wire_unit!(QueueMove { Up, Down, Top, Bottom });
 wire_unit!(FileOperation { Unknown, FileStat, Mkdir, FileRename, FileCopy, PartfileMove });
@@ -505,6 +508,7 @@ wire_struct!(AnnounceEntry {
     next_announce,
     fails,
 });
+wire_struct!(PeerSourceEntry { kind, state, seeds, peers });
 wire_struct!(FileEntry { path, size, offset, first_piece, last_piece, pad_file, priority });
 wire_struct!(Settings {
     user_agent,
@@ -961,7 +965,7 @@ pub(crate) fn encode_alert(a: &Alert, e: &mut Enc) {
         Alert::PeerInfo { id, peers } => message!(e, "PeerInfo", id, peers),
         Alert::FileList { id, files } => message!(e, "FileList", id, files),
         Alert::FileProgress { id, done } => message!(e, "FileProgress", id, done),
-        Alert::TrackerList { id, trackers } => message!(e, "TrackerList", id, trackers),
+        Alert::TrackerList { id, trackers, sources } => message!(e, "TrackerList", id, trackers, sources),
         Alert::PieceInfo { id, have, availability, downloading } => {
             message!(e, "PieceInfo", id, have, availability, downloading)
         }
@@ -1063,7 +1067,7 @@ pub(crate) fn decode_alert(frame: &[u8]) -> Option<Alert> {
             "PeerInfo" => Alert::PeerInfo { id: f.next()?, peers: f.next()? },
             "FileList" => Alert::FileList { id: f.next()?, files: f.next()? },
             "FileProgress" => Alert::FileProgress { id: f.next()?, done: f.next()? },
-            "TrackerList" => Alert::TrackerList { id: f.next()?, trackers: f.next()? },
+            "TrackerList" => Alert::TrackerList { id: f.next()?, trackers: f.next()?, sources: f.next()? },
             "PieceInfo" => Alert::PieceInfo {
                 id: f.next()?,
                 have: f.next()?,
