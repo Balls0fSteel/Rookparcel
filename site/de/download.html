@@ -95,15 +95,14 @@
 
     <section class="platform" id="macos" aria-labelledby="macos-h">
       <h2 id="macos-h">macOS <span class="yours" data-os="macos" hidden>Ihr System</span></h2>
-      <p class="req">Die Oberfläche: Apple Silicon und Intel, macOS 11 Big Sur oder neuer. Der Daemon: Apple Silicon (macOS 11 oder neuer) und Intel (macOS 10.14 oder neuer).</p>
+      <p class="req">Die Oberfläche: Apple Silicon und Intel, macOS 26 Tahoe oder neuer. Der Daemon: Apple Silicon (macOS 11 oder neuer) und Intel (macOS 10.14 oder neuer).</p>
       <!-- build:files-macos -->
       <p class="note">Die Dateiliste wird beim Erstellen der Website eingefügt. Jede Datei finden Sie auf der <a href="https://github.com/Balls0fSteel/Rookparcel/releases">Releases-Seite auf GitHub</a>.</p>
       <!-- /build:files-macos -->
       <h3 id="gatekeeper">Gatekeeper</h3>
       <p><code>Rookparcel.app</code> ist ad hoc signiert und nicht notarisiert, daher weist Gatekeeper sie beim ersten Mal ab („Nicht geöffnet“ oder „kann nicht geöffnet werden, da der Entwickler nicht überprüft werden kann“). Erlauben Sie sie einmal; die <a href="install.html#macos">Installationsanleitung</a> zeigt jeden Schritt, und das Disk-Image enthält sie in <code>How to open Rookparcel.html</code>.</p>
       <ul>
-        <li><strong>macOS 15 Sequoia und neuer:</strong> Versuchen Sie, die App zu öffnen, und klicken Sie auf <strong>Fertig</strong>. Öffnen Sie dann <strong>Systemeinstellungen &gt; Datenschutz &amp; Sicherheit</strong>, klicken Sie unter „Sicherheit“ auf <strong>Trotzdem öffnen</strong> und bestätigen Sie.</li>
-        <li><strong>macOS 11 bis 14:</strong> Klicken Sie die App mit gedrückter Control-Taste (oder mit der rechten Maustaste) an, wählen Sie <strong>Öffnen</strong> und dann noch einmal <strong>Öffnen</strong>.</li>
+        <li><strong>macOS 26 Tahoe und neuer:</strong> Versuchen Sie, die App zu öffnen, und klicken Sie auf <strong>Fertig</strong>. Öffnen Sie dann <strong>Systemeinstellungen &gt; Datenschutz &amp; Sicherheit</strong>, klicken Sie unter „Sicherheit“ auf <strong>Trotzdem öffnen</strong> und bestätigen Sie.</li>
       </ul>
       <p>Oder, auch wenn macOS sagt, die App „ist beschädigt“, entfernen Sie das Quarantäne-Flag, nachdem Sie sie nach Programme kopiert haben:</p>
       <pre class="cmd"><code>xattr -dr com.apple.quarantine /Applications/Rookparcel.app</code></pre>

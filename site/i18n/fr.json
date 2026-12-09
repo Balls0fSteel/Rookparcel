@@ -69,7 +69,7 @@
  "The GTK 4 GUI on the GNOME 51 runtime, which comes from Flathub.": "L'interface GTK 4 sur l'environnement d'exécution GNOME 51, qui vient de Flathub.",
  "<code>rookparcel-gtk</code>, <code>rookparcel-nox</code>, the desktop entry and the systemd units. They use the system's GTK 4 (4.12 or newer) and OpenSSL 3, as on Ubuntu 24.04.": "<code>rookparcel-gtk</code>, <code>rookparcel-nox</code>, l'entrée de bureau et les unités systemd. Ils utilisent le GTK 4 (4.12 ou plus récent) et l'OpenSSL 3 du système, comme sur Ubuntu 24.04.",
  "<code>rookparcel-nox</code> with OpenSSL bundled, for servers.": "<code>rookparcel-nox</code> avec OpenSSL inclus, pour les serveurs.",
- "<code>Rookparcel.app</code>, the native macOS GUI, for Apple silicon and Intel Macs (macOS 11 Big Sur or newer).": "<code>Rookparcel.app</code>, l'interface macOS native, pour les Mac Apple silicon et Intel (macOS 11 Big Sur ou plus récent).",
+ "<code>Rookparcel.app</code>, the native macOS GUI, for Apple silicon and Intel Macs (macOS 26 Tahoe or newer).": "<code>Rookparcel.app</code>, l'interface macOS native, pour les Mac Apple silicon et Intel (macOS 26 Tahoe ou plus récent).",
  "<code>Rookparcel.app</code>: the GTK 4 GUI with its libraries bundled (macOS 15 or newer).": "<code>Rookparcel.app</code> : l'interface GTK 4 avec ses bibliothèques incluses (macOS 15 ou plus récent).",
  "<code>rookparcel-nox</code> (Apple silicon: macOS 11 or newer; Intel: macOS 10.14 or newer).": "<code>rookparcel-nox</code> (Apple silicon : macOS 11 ou plus récent ; Intel : macOS 10.14 ou plus récent).",
  "The SHA-256 of every file in the release.": "Le SHA-256 de chaque fichier de la version.",

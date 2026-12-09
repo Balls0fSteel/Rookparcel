@@ -95,15 +95,14 @@
 
     <section class="platform" id="macos" aria-labelledby="macos-h">
       <h2 id="macos-h">macOS <span class="yours" data-os="macos" hidden>Votre système</span></h2>
-      <p class="req">L'interface : Apple silicon et Intel, macOS 11 Big Sur ou plus récent. Le démon : Apple silicon (macOS 11 ou plus récent) et Intel (macOS 10.14 ou plus récent).</p>
+      <p class="req">L'interface : Apple silicon et Intel, macOS 26 Tahoe ou plus récent. Le démon : Apple silicon (macOS 11 ou plus récent) et Intel (macOS 10.14 ou plus récent).</p>
       <!-- build:files-macos -->
       <p class="note">La liste des fichiers est remplie à la construction du site. Tous les fichiers se trouvent sur la <a href="https://github.com/Balls0fSteel/Rookparcel/releases">page des versions sur GitHub</a>.</p>
       <!-- /build:files-macos -->
       <h3 id="gatekeeper">Gatekeeper</h3>
       <p><code>Rookparcel.app</code> est signée ad hoc et non notariée ; Gatekeeper la refuse donc la première fois (« Non ouvert », ou « ne peut pas être ouvert car le développeur ne peut pas être vérifié »). Autorisez-la une fois ; le <a href="install.html#macos">guide d'installation</a> montre chaque étape, et l'image disque les contient dans <code>How to open Rookparcel.html</code>.</p>
       <ul>
-        <li><strong>macOS 15 Sequoia et plus récent :</strong> essayez d'ouvrir l'application et cliquez sur <strong>Terminé</strong>. Ouvrez ensuite <strong>Réglages Système &gt; Confidentialité et sécurité</strong>, cliquez sur <strong>Ouvrir quand même</strong> sous Sécurité, et confirmez.</li>
-        <li><strong>macOS 11 à 14 :</strong> faites un clic en maintenant la touche Contrôle (ou un clic droit) sur l'application, choisissez <strong>Ouvrir</strong>, puis <strong>Ouvrir</strong> de nouveau.</li>
+        <li><strong>macOS 26 Tahoe et plus récent :</strong> essayez d'ouvrir l'application et cliquez sur <strong>Terminé</strong>. Ouvrez ensuite <strong>Réglages Système &gt; Confidentialité et sécurité</strong>, cliquez sur <strong>Ouvrir quand même</strong> sous Sécurité, et confirmez.</li>
       </ul>
       <p>Ou, aussi quand macOS dit que l'application « est endommagée », retirez l'indicateur de quarantaine après l'avoir copiée dans Applications :</p>
       <pre class="cmd"><code>xattr -dr com.apple.quarantine /Applications/Rookparcel.app</code></pre>

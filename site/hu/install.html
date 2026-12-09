@@ -79,8 +79,7 @@
       <div class="pick-row" data-for="macos" hidden>
         <span class="pick-label" id="pick-mac-l">Az Ön macOS-e</span>
         <div class="pick-btns" role="group" aria-labelledby="pick-mac-l">
-          <button type="button" class="pick" data-pick-path="macos-15" aria-pressed="false">15 Sequoia vagy újabb</button>
-          <button type="button" class="pick" data-pick-path="macos-older" aria-pressed="false">11–14</button>
+          <button type="button" class="pick" data-pick-path="macos-26" aria-pressed="false">26 Tahoe vagy újabb</button>
           <button type="button" class="pick" data-pick-path="macos-terminal" aria-pressed="false">A Terminállal</button>
         </div>
       </div>
@@ -94,8 +93,7 @@
         <li><a href="#linux-appimage">Linux: AppImage</a></li>
         <li><a href="#linux-flatpak">Linux: Flatpak</a></li>
         <li><a href="#linux-tar">Linux: önálló programfájlok</a></li>
-        <li><a href="#macos-15">macOS 15 Sequoia vagy újabb</a></li>
-        <li><a href="#macos-older">macOS 11–14</a></li>
+        <li><a href="#macos-26">macOS 26 Tahoe vagy újabb</a></li>
         <li><a href="#macos-terminal">macOS a Terminállal</a></li>
         <li><a href="#after">Az első indítás után</a></li>
       </ol>
@@ -260,10 +258,10 @@ tar -xzf rookparcel-*-linux-*.tar.gz</code></pre>
 
     <section class="guide-sys platform" id="macos" data-sys="macos" aria-labelledby="macos-h">
       <h2 id="macos-h">macOS</h2>
-      <p class="req">macOS 11 Big Sur vagy újabb, Apple szilícium és Intel. A macOS verzióját az <strong>Apple menü &gt; A Mac névjegye</strong> mutatja. A lemezkép ezeket a lépéseket is tartalmazza, a <code>How to open Rookparcel.html</code> fájlban.</p>
+      <p class="req">macOS 26 Tahoe vagy újabb, Apple szilícium és Intel. A macOS verzióját az <strong>Apple menü &gt; A Mac névjegye</strong> mutatja. A lemezkép ezeket a lépéseket is tartalmazza, a <code>How to open Rookparcel.html</code> fájlban.</p>
 
-      <section class="guide-path" id="macos-15" aria-labelledby="macos-15-h">
-        <h3 id="macos-15-h">macOS 15 Sequoia vagy újabb</h3>
+      <section class="guide-path" id="macos-26" aria-labelledby="macos-26-h">
+        <h3 id="macos-26-h">macOS 26 Tahoe vagy újabb</h3>
         <ol class="guide-steps">
           <li>
             <h4><span class="num">1</span> Másolja az alkalmazást az Alkalmazások mappába</h4>
@@ -307,31 +305,6 @@ tar -xzf rookparcel-*-linux-*.tar.gz</code></pre>
         </ol>
       </section>
 
-      <section class="guide-path" id="macos-older" aria-labelledby="macos-older-h">
-        <h3 id="macos-older-h">macOS 11–14</h3>
-        <ol class="guide-steps">
-          <li>
-            <h4><span class="num">1</span> Másolja az alkalmazást az Alkalmazások mappába</h4>
-            <p>Nyissa meg a <code>Rookparcel-…-macos.dmg</code> fájlt a <a href="download.html#macos">Letöltés oldalról</a>, és húzza a <code>Rookparcel.app</code> fájlt az ablakában lévő <strong>Alkalmazások</strong> mappára.</p>
-          </li>
-          <li>
-            <h4><span class="num">2</span> Control-kattintás, majd Megnyitás</h4>
-            <p>A dupla kattintás csak olyan figyelmeztetést mutat, amelyből nincs tovább. Ehelyett az Alkalmazások mappában tartsa nyomva a <kbd>Control</kbd> billentyűt, és kattintson a <strong>Rookparcel</strong> alkalmazásra (vagy kattintson rá a jobb gombbal), majd válassza a menü <strong>Megnyitás</strong> parancsát.</p>
-          </li>
-          <li>
-            <h4><span class="num">3</span> Megnyitás</h4>
-            <p>Ezúttal a figyelmeztetésen van <strong>Megnyitás</strong> gomb. Kattintson rá. A Rookparcel elindul, és ezentúl dupla kattintással nyílik meg.</p>
-            <div class="mock mock-mac" role="img" aria-label="Rajz a macOS figyelmeztetéséről, hogy a Rookparcel fejlesztője nem ellenőrizhető, a gombok: Áthelyezés a Kukába, Megnyitás (kiemelve) és Mégsem.">
-              <div class="mock-title">A macOS nem tudja ellenőrizni a(z) „Rookparcel” fejlesztőjét. Biztosan megnyitja?</div>
-              <div class="mock-btns"><span class="mock-btn">Áthelyezés a Kukába</span><span class="mock-btn press">Megnyitás</span><span class="mock-btn">Mégsem</span></div>
-            </div>
-          </li>
-          <li>
-            <h4><span class="num">4</span> Ha nincs Megnyitás gomb</h4>
-            <p>Nyissa meg a <strong>Rendszerbeállítások</strong> alkalmazást (macOS 11-en és 12-n Rendszerprioritások) <strong>&gt; Adatvédelem és biztonság</strong>, és kattintson a <strong>Megnyitás mindenképp</strong> gombra, vagy használja <a href="#macos-terminal">a Terminált</a>.</p>
-          </li>
-        </ol>
-      </section>
 
       <section class="guide-path" id="macos-terminal" aria-labelledby="macos-terminal-h">
         <h3 id="macos-terminal-h">A Terminállal, vagy ha a macOS azt írja: „sérült”</h3>

@@ -4,6 +4,16 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-09_143450_1796823290: 1.2.149, the site says macOS 26 (D95)
+
+- The home, Download and Install pages in all five languages, the dmg row's text in
+  `site/build.py` and its i18n, and the dmg's `How to open Rookparcel.html` say macOS 26 Tahoe
+  for `Rookparcel.app`. The install guide's and the dmg page's "macOS 11 to 14" way past
+  Gatekeeper is gone (the guide's `#macos-15` path is now `#macos-26`). nox and the old GTK
+  dmg keep their own floors. Site tests (41) and a `--strict` offline build pass.
+- The dmg text is not tied to a release, so a site built before 1.2.149 ships would say 26
+  for 1.2.147 too: publish with the release (PLAN).
+
 ## 2026-12-09_142358_1796822638: 1.2.149, the Mac app needs macOS 26 (D95 amended)
 
 - **The owner:** "I mean, lets just do MacOS 26. even Intel Mac can do Mac 26.", replacing the

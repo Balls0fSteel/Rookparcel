@@ -69,7 +69,7 @@
  "The GTK 4 GUI on the GNOME 51 runtime, which comes from Flathub.": "A GTK 4 grafikus felület a GNOME 51 futtatókörnyezeten, amely a Flathubról érkezik.",
  "<code>rookparcel-gtk</code>, <code>rookparcel-nox</code>, the desktop entry and the systemd units. They use the system's GTK 4 (4.12 or newer) and OpenSSL 3, as on Ubuntu 24.04.": "<code>rookparcel-gtk</code>, <code>rookparcel-nox</code>, az asztali indítóbejegyzés és a systemd-egységek. A rendszer GTK 4 (4.12 vagy újabb) és OpenSSL 3 könyvtárát használják, mint az Ubuntu 24.04-en.",
  "<code>rookparcel-nox</code> with OpenSSL bundled, for servers.": "<code>rookparcel-nox</code> a beágyazott OpenSSL-lel, szerverekhez.",
- "<code>Rookparcel.app</code>, the native macOS GUI, for Apple silicon and Intel Macs (macOS 11 Big Sur or newer).": "<code>Rookparcel.app</code>, a natív macOS grafikus felület Apple silicon és Intel Mac gépekhez (macOS 11 Big Sur vagy újabb).",
+ "<code>Rookparcel.app</code>, the native macOS GUI, for Apple silicon and Intel Macs (macOS 26 Tahoe or newer).": "<code>Rookparcel.app</code>, a natív macOS grafikus felület Apple silicon és Intel Mac gépekhez (macOS 26 Tahoe vagy újabb).",
  "<code>Rookparcel.app</code>: the GTK 4 GUI with its libraries bundled (macOS 15 or newer).": "<code>Rookparcel.app</code>: a GTK 4 grafikus felület a könyvtáraival együtt (macOS 15 vagy újabb).",
  "<code>rookparcel-nox</code> (Apple silicon: macOS 11 or newer; Intel: macOS 10.14 or newer).": "<code>rookparcel-nox</code> (Apple silicon: macOS 11 vagy újabb; Intel: macOS 10.14 vagy újabb).",
  "The SHA-256 of every file in the release.": "A kiadás minden fájljának SHA-256 értéke.",
