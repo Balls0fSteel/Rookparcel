@@ -4,7 +4,7 @@
 
 Az ikoncsomag a Rookparcel eszköztárának, a torrentek állapotainak és a listáknak az ikonjait cseréli le részben vagy egészben a saját képeire. Ez az oldal leírja, hogyan telepíthet és választhat ki egy csomagot, és hogyan készíthet sajátot.
 
-*Új az 1.2.100-ban, még nincs kiadott verzióban.*
+*Új az 1.2.100-ban.*
 
 ## Mit változtat meg egy csomag
 

@@ -4,7 +4,7 @@
 
 Ein Symbolpaket ersetzt einen Teil oder alle Symbole der Symbolleiste, der Torrent-Zustände und der Listen von Rookparcel durch Ihre eigenen Bilder. Diese Seite sagt, wie Sie ein Paket installieren und auswählen und wie Sie selbst eines erstellen.
 
-*Neu in 1.2.100, noch nicht in einer veröffentlichten Version.*
+*Neu in 1.2.100.*
 
 ## Was ein Paket ändert
 
