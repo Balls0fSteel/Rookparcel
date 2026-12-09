@@ -125,7 +125,7 @@ fn use_mode(m: Mode, focus: bool) {
     }));
     refresh_menu();
     if focus {
-        u.window.makeFirstResponder(Some(&u.search));
+        u.focus_search();
     }
 }
 

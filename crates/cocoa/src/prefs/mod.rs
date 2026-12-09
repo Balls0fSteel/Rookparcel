@@ -323,7 +323,9 @@ fn build(mtm: MainThreadMarker) -> State {
         right.addSubview(v);
     }
     layout::activate(&[
-        tabs.topAnchor().constraintEqualToAnchor(&right.topAnchor()),
+        // below the title bar: the window's content is full size (the sidebar runs its whole
+        // height, D95)
+        tabs.topAnchor().constraintEqualToAnchor(&right.safeAreaLayoutGuide().topAnchor()),
         tabs.leadingAnchor().constraintEqualToAnchor(&right.leadingAnchor()),
         tabs.trailingAnchor().constraintEqualToAnchor(&right.trailingAnchor()),
         tabs.bottomAnchor().constraintEqualToAnchor(&separator.topAnchor()),
@@ -350,7 +352,8 @@ fn build(mtm: MainThreadMarker) -> State {
     let style = NSWindowStyleMask::Titled
         | NSWindowStyleMask::Closable
         | NSWindowStyleMask::Miniaturizable
-        | NSWindowStyleMask::Resizable;
+        | NSWindowStyleMask::Resizable
+        | NSWindowStyleMask::FullSizeContentView;
     let frame = NSRect::new(NSPoint::new(240.0, 180.0), NSSize::new(860.0, 620.0));
     // SAFETY: a plain titled window; it is released only when we drop it (`setReleasedWhenClosed`).
     let window = unsafe {

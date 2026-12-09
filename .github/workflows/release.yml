@@ -432,7 +432,9 @@ jobs:
   # built and linked here and runs only where Rosetta is.
   macos:
     needs: version
-    runs-on: macos-15
+    # macos-26 (Xcode 26): the app must link the macOS 26 SDK or later to get Liquid Glass (D95);
+    # the deployment target stays macOS 11
+    runs-on: macos-26
     env:
       # no ._ AppleDouble files in the tarballs
       COPYFILE_DISABLE: 1
@@ -453,6 +455,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin, x86_64-apple-darwin
+      - name: The SDK (Liquid Glass needs 26 or later, D95)
+        run: |
+          sdk=$(xcrun --sdk macosx --show-sdk-version)
+          echo "macOS SDK $sdk"
+          if [ "${sdk%%.*}" -lt 26 ]; then
+            echo "::error::the macOS SDK is $sdk; Rookparcel.app needs 26 or later for the system look (D95)"
+            exit 1
+          fi
       - name: Build
         run: |
           # the GUI for macOS 11 Big Sur and later on both architectures (D61); nox keeps the

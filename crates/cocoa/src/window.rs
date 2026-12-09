@@ -1,11 +1,18 @@
 //! The main window, µTorrent 2.2.1's layout in AppKit (docs/MACOS_GUI.md "Main window"):
 //!
-//! - an `NSToolbar` (customizable; SF Symbols): Add Torrent, Add URL, Create |
-//!   Remove | Start, Pause, Stop | Queue Up, Queue Down | RSS | flexible space | the search field,
-//!   whose `searchMenuTemplate` is the search mode menu;
+//! - an `NSToolbar` (customizable; SF Symbols): the sidebar's tracking separator | Add Torrent,
+//!   Add URL, Create | Remove | Start, Pause, Stop | Queue Up, Queue Down | RSS | flexible space |
+//!   the search item (`NSSearchToolbarItem`), whose field's `searchMenuTemplate` is the search
+//!   mode menu;
 //! - an `NSSplitViewController`: the source-list sidebar, and a vertical split of the torrent
 //!   table over an `NSTabView` of the 7 detail tabs;
 //! - the status bar in the window's bottom content border.
+//!
+//! The system look (D95, docs/work/macos-liquid-glass.md): the content is full size, so the
+//! sidebar runs the window's whole height (on macOS 26 a floating Liquid Glass pane, on 11-15
+//! the translucent source list) and the list scrolls under the toolbar; the toolbar's items
+//! start at the sidebar's edge, over the content they act on. Spaces between the toolbar's
+//! groups are what macOS 26 turns into separate glass capsules.
 //!
 //! `RPWindowDelegate` is the window's, the toolbar's and the tab view's delegate, and takes the
 //! `.torrent` files dropped on the window (the window passes its dragging messages to its
@@ -16,6 +23,7 @@
 //! mode) is kept in `rookparcel.ini` through `frontend::app::Layout`, never in AppKit's
 //! autosave (frame and toolbar autosave write `~/Library/Preferences` even in portable mode).
 
+use std::cell::OnceCell;
 use std::path::PathBuf;
 
 use objc2::rc::Retained;
@@ -24,10 +32,10 @@ use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_clas
 use objc2_app_kit::{
     NSBackingStoreType, NSButton, NSCellImagePosition, NSColor, NSDragOperation, NSDraggingDestination,
     NSDraggingInfo, NSFont, NSLineBreakMode, NSOutlineView, NSPasteboardTypeFileURL, NSSearchField,
-    NSSearchFieldCell, NSSplitViewController, NSSplitViewItem, NSStackView, NSTabView, NSTabViewDelegate,
-    NSTabViewItem, NSTextField, NSToolbar, NSToolbarDelegate, NSToolbarDisplayMode,
-    NSToolbarFlexibleSpaceItemIdentifier, NSToolbarItem, NSToolbarSpaceItemIdentifier, NSView,
-    NSViewController, NSWindow, NSWindowDelegate, NSWindowStyleMask,
+    NSSearchFieldCell, NSSearchToolbarItem, NSSplitView, NSSplitViewController, NSSplitViewItem, NSStackView,
+    NSTabView, NSTabViewDelegate, NSTabViewItem, NSTextField, NSToolbar, NSToolbarDelegate,
+    NSToolbarDisplayMode, NSToolbarFlexibleSpaceItemIdentifier, NSToolbarItem, NSToolbarSpaceItemIdentifier,
+    NSTrackingSeparatorToolbarItem, NSView, NSViewController, NSWindow, NSWindowDelegate, NSWindowStyleMask,
 };
 use objc2_foundation::{NSArray, NSPoint, NSRect, NSRectEdge, NSSize, NSString, NSURL};
 use rookparcel_frontend::app::Layout;
@@ -67,6 +75,8 @@ const TOOLBAR: [Option<Command>; 14] = [
 
 /// The search field's item.
 const SEARCH_ID: &str = "rp.search";
+/// The separator that follows the sidebar's divider, so the buttons sit over the content.
+const SIDEBAR_SEPARATOR_ID: &str = "rp.sidebar";
 
 /// A toolbar button's identifier.
 fn item_id(cmd: Command) -> String {
@@ -125,6 +135,8 @@ pub struct Ui {
 
 pub struct Ivars {
     search: Retained<NSSearchField>,
+    /// The sidebar's split view, for the tracking separator (set before the toolbar asks).
+    split_view: OnceCell<Retained<NSSplitView>>,
 }
 
 define_class!(
@@ -233,12 +245,28 @@ impl RPWindowDelegate {
         let mtm = MainThreadMarker::from(self);
         let item = NSToolbarItem::initWithItemIdentifier(NSToolbarItem::alloc(mtm), id);
         let id = id.to_string();
+        if id == SIDEBAR_SEPARATOR_ID {
+            let split = self.ivars().split_view.get()?;
+            let ns_id = ui::ns(&id);
+            let sep = NSTrackingSeparatorToolbarItem::trackingSeparatorToolbarItemWithIdentifier_splitView_dividerIndex(
+                &ns_id, split, 0,
+            );
+            return Some(Retained::into_super(sep));
+        }
         if id == SEARCH_ID {
+            // the system's search item: a glass field on macOS 26 that folds into a button
+            // when the toolbar is short of room
+            let item =
+                NSSearchToolbarItem::initWithItemIdentifier(NSSearchToolbarItem::alloc(mtm), &ui::ns(&id));
             let label = ui::text(tr!(SearchCue));
             item.setLabel(&ui::ns(&label));
             item.setPaletteLabel(&ui::ns(&label));
-            item.setView(Some(&self.ivars().search));
-            return Some(item);
+            item.setSearchField(&self.ivars().search);
+            // the header gives it the class's macOS 11; asked anyway, as it costs nothing
+            if item.respondsToSelector(objc2::sel!(setPreferredWidthForSearchField:)) {
+                item.setPreferredWidthForSearchField(220.0);
+            }
+            return Some(Retained::into_super(item));
         }
         let cmd = TOOLBAR.iter().flatten().copied().find(|&c| item_id(c) == id)?;
         let text = ui::text(tool_text(cmd));
@@ -256,7 +284,7 @@ impl RPWindowDelegate {
 fn toolbar_ids(default: bool) -> Retained<NSArray<NSString>> {
     // SAFETY: AppKit's identifier constants.
     let (space, flexible) = unsafe { (NSToolbarSpaceItemIdentifier, NSToolbarFlexibleSpaceItemIdentifier) };
-    let mut ids: Vec<Retained<NSString>> = Vec::new();
+    let mut ids: Vec<Retained<NSString>> = vec![NSString::from_str(SIDEBAR_SEPARATOR_ID)];
     for t in TOOLBAR {
         match t {
             Some(c) => ids.push(NSString::from_str(&item_id(c))),
@@ -276,7 +304,7 @@ fn toolbar_ids(default: bool) -> Retained<NSArray<NSString>> {
 
 impl RPWindowDelegate {
     pub fn new(search: Retained<NSSearchField>, mtm: MainThreadMarker) -> Retained<RPWindowDelegate> {
-        let this = RPWindowDelegate::alloc(mtm).set_ivars(Ivars { search });
+        let this = RPWindowDelegate::alloc(mtm).set_ivars(Ivars { search, split_view: OnceCell::new() });
         // SAFETY: NSObject's `init` on a fresh object with its ivars set.
         unsafe { msg_send![super(this), init] }
     }
@@ -286,11 +314,8 @@ impl RPWindowDelegate {
 /// Sources...).
 fn search_field(mtm: MainThreadMarker) -> Retained<NSSearchField> {
     // slice I: the hint and the menu follow the kept mode and the sources
+    // its width is the search item's (`preferredWidthForSearchField`)
     let f = ui::search_field(&crate::search::cue(), Command::Search, mtm);
-    layout::activate(&[
-        f.widthAnchor().constraintGreaterThanOrEqualToConstant(140.0),
-        f.widthAnchor().constraintLessThanOrEqualToConstant(260.0),
-    ]);
     let template = menu::build("", &crate::search::menu_items(), mtm);
     if let Some(cell) = f.cell().and_then(|c| c.downcast::<NSSearchFieldCell>().ok()) {
         cell.setSearchMenuTemplate(Some(&template));
@@ -358,7 +383,9 @@ pub fn build(
     let style = NSWindowStyleMask::Titled
         | NSWindowStyleMask::Closable
         | NSWindowStyleMask::Miniaturizable
-        | NSWindowStyleMask::Resizable;
+        | NSWindowStyleMask::Resizable
+        // the sidebar runs under the title bar, the list scrolls under the toolbar (D95)
+        | NSWindowStyleMask::FullSizeContentView;
     let frame = NSRect::new(NSPoint::new(200.0, 200.0), NSSize::new(1000.0, 640.0));
     // SAFETY: a plain titled window; it is released only when we drop it (`setReleasedWhenClosed`).
     let window = unsafe {
@@ -383,15 +410,6 @@ pub fn build(
     let delegate = RPWindowDelegate::new(search.clone(), mtm);
     window.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
 
-    let toolbar = NSToolbar::initWithIdentifier(NSToolbar::alloc(mtm), &NSString::from_str("RookparcelMain"));
-    toolbar.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
-    toolbar.setAllowsUserCustomization(true);
-    // kept in the prefs (`Layout`), not in ~/Library/Preferences
-    toolbar.setAutosavesConfiguration(false);
-    // µTorrent's toolbar is icons only (Customize Toolbar can add the labels)
-    toolbar.setDisplayMode(objc2_app_kit::NSToolbarDisplayMode::IconOnly);
-    window.setToolbar(Some(&toolbar));
-
     // the sidebar beside a vertical split of the list over the tabs
     let tabs = tabs(&delegate, mtm);
     let content_split = NSSplitViewController::new(mtm);
@@ -414,6 +432,16 @@ pub fn build(
     sidebar_item.setMaximumThickness(320.0);
     split.addSplitViewItem(&sidebar_item);
     split.addSplitViewItem(&NSSplitViewItem::splitViewItemWithViewController(&content_split));
+    let _ = delegate.ivars().split_view.set(split.splitView());
+
+    let toolbar = NSToolbar::initWithIdentifier(NSToolbar::alloc(mtm), &NSString::from_str("RookparcelMain"));
+    toolbar.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
+    toolbar.setAllowsUserCustomization(true);
+    // kept in the prefs (`Layout`), not in ~/Library/Preferences
+    toolbar.setAutosavesConfiguration(false);
+    // µTorrent's toolbar is icons only (Customize Toolbar can add the labels)
+    toolbar.setDisplayMode(objc2_app_kit::NSToolbarDisplayMode::IconOnly);
+    window.setToolbar(Some(&toolbar));
 
     // the window's content: the splits over the status bar
     let content = NSView::new(mtm);
@@ -459,6 +487,19 @@ pub fn build(
 }
 
 impl Ui {
+    /// Puts the keys in the toolbar's search field (Find): the search item's own interaction,
+    /// which opens it when it has folded into a button; without the item (taken off the
+    /// toolbar, or the toolbar hidden), the field itself.
+    pub fn focus_search(&self) {
+        let item = self.toolbar.items().iter().find_map(|i| i.downcast::<NSSearchToolbarItem>().ok());
+        match item {
+            Some(item) if self.toolbar.isVisible() => item.beginSearchInteraction(),
+            _ => {
+                self.window.makeFirstResponder(Some(&self.search));
+            }
+        }
+    }
+
     /// Shows or hides the status bar (and its border).
     pub fn set_status_visible(&self, on: bool) {
         self.status.stack.setHidden(!on);
@@ -499,7 +540,12 @@ impl Ui {
             while self.toolbar.items().count() > 0 {
                 self.toolbar.removeItemAtIndex(0);
             }
-            for (i, id) in items.iter().filter(|id| allowed.contains(id)).enumerate() {
+            // a toolbar kept before the sidebar's separator (D95) gets it first
+            let separator = SIDEBAR_SEPARATOR_ID.to_string();
+            let missing = (!items.contains(&separator)).then_some(&separator);
+            for (i, id) in
+                missing.into_iter().chain(items.iter().filter(|id| allowed.contains(id))).enumerate()
+            {
                 self.toolbar.insertItemWithItemIdentifier_atIndex(&NSString::from_str(id), i as isize);
             }
         }

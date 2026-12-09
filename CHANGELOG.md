@@ -4,6 +4,28 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-09_120244_1796814164: 1.2.149 (branch `claude/macos-liquid-glass-702414`), the Mac app in the system look (D95)
+
+- **Researched** Apple's guidance (HIG, "Adopting Liquid Glass", WWDC25 310/219/356, WWDC26 289,
+  the macOS 26 and 27 release notes) and audited `crates/cocoa`: findings, sources and the
+  change list in [docs/work/macos-liquid-glass.md](docs/work/macos-liquid-glass.md).
+- **The release linked the macOS 15 SDK** (`macos-15`, Xcode 16.4), so the published app got no
+  Liquid Glass at all. The release and CI Mac jobs now run on `macos-26` (Xcode 26.6); the
+  release stops if the SDK is older than 26. The deployment target stays macOS 11.
+- **The main window:** full-size content (the sidebar is a full-height floating glass pane on 26,
+  the list scrolls under the toolbar), a tracking separator so the buttons sit over the
+  content, the system's search item (`NSSearchToolbarItem`; ⌘F opens it when it has folded into
+  a button), system-height sidebar rows. **Preferences:** a full-height sidebar. Every API used
+  is macOS 11 or older, so 11-15 get their own (Big Sur-style) layout.
+- **`macos-look.yml`** (run by hand): pictures of the app on a chosen runner (`macos-15`,
+  `macos-15-intel`, `macos-26`), built with the 26 SDK.
+- **Validation:** NoMac (macOS 26.6.2, $0.20): before and after in light and dark, Preferences,
+  ⌘F into the folded search. macOS 27.2 here in the background: it runs; the app's own snapshots
+  cannot draw glass (blank sidebar, also on 26 where the screen shows it right). macOS 15
+  (Sequoia, still supported by Apple) not run: no cloud Mac here offers it; `macos-look.yml`
+  on `macos-15` once on GitHub. Open for the owner: the list's row height and the status bar's
+  place.
+
 ## 2026-12-09_115319_1796813599: 1.2.148, the Port column checked; nextest; a Windows snapshot
 
 - **Rebased:** the Port column was built on a main that lacked the released 1.2.146 and 1.2.147,

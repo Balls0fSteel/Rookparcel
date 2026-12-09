@@ -1,0 +1,92 @@
+name: macOS look
+
+# The Mac app's look on one macOS (D95, docs/work/macos-liquid-glass.md), run by hand: builds
+# Rookparcel.app with the macOS 26 SDK (as the release does) for the runner's own architecture,
+# runs it with --demo 40 in light and dark, and uploads screen pictures of the main window and
+# Preferences. macos-15 / macos-15-intel show the look before Liquid Glass (Sequoia, still
+# supported by Apple), macos-26 the Liquid Glass one.
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "macos-15, macos-15-intel or macos-26"
+        default: macos-15
+
+env:
+  CARGO_TERM_COLOR: always
+
+# read-only token: this job builds and takes pictures, and writes nothing back
+permissions:
+  contents: read
+
+jobs:
+  look:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 30
+    env:
+      OUT: ${{ github.workspace }}/look
+    steps:
+      - uses: actions/checkout@v7
+      - name: Xcode 26 (the release's SDK)
+        run: |
+          sdk=$(xcrun --sdk macosx --show-sdk-version)
+          if [ "${sdk%%.*}" -lt 26 ]; then
+            x=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+            echo "SDK $sdk; selecting $x"
+            sudo xcode-select -s "$x"
+          fi
+          echo "macOS $(sw_vers -productVersion), $(uname -m), SDK $(xcrun --sdk macosx --show-sdk-version)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build
+        run: |
+          MACOSX_DEPLOYMENT_TARGET=11.0 cargo build --release --locked -p rookparcel-mac
+          family=$(tr -d '[:space:]' < assets/patina-icons/app-icon.txt)
+          python3 .github/scripts/macos_bundle.py native \
+            --binary target/release/rookparcel-mac \
+            --icon-dir "assets/patina-icons/exports/app/$family" \
+            --app-id io.github.balls0fsteel.Rookparcel \
+            --version "$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)-look" \
+            --extra LICENSE.md --extra THIRD-PARTY-NOTICES.md \
+            --out run/Rookparcel.app
+      - name: Pictures, light and dark
+        run: |
+          mkdir -p "$OUT"
+          t() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+          osa() { t 20 osascript "$@" 2>>"$OUT/osa.log" || true; }
+          bounds() { osa -e 'tell application "System Events" to tell (first process whose name is "Rookparcel") to get {position, size} of window 1'; }
+          shot() {  # NAME: the front window, with a margin
+            b=$(bounds); echo "$1: $b" >> "$OUT/bounds.txt"
+            IFS=', ' read -r x y w h <<< "$b"
+            if [ -n "${h:-}" ]; then
+              t 20 screencapture -x -R"$((x > 30 ? x - 30 : 0)),$((y > 30 ? y - 30 : 0)),$((w + 60)),$((h + 60))" "$OUT/$1.png" || true
+            else
+              t 20 screencapture -x "$OUT/$1.png" || true
+            fi
+          }
+          for mode in light dark; do
+            [ $mode = dark ] && d=true || d=false
+            osa -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $d"
+            printf 'ui.setup_guide_seen=true\n' > run/rookparcel.ini
+            open -n --stdout "$OUT/app-$mode.log" --stderr "$OUT/app-$mode.log" run/Rookparcel.app --args --demo 40
+            sleep 10
+            osa -e 'tell application "System Events" to set frontmost of (first process whose name is "Rookparcel") to true'
+            sleep 1
+            osa -e 'tell application "System Events" to key code 125' -e 'delay 0.3' -e 'tell application "System Events" to key code 125'
+            sleep 3
+            shot "main-$mode"
+            osa -e 'tell application "System Events" to keystroke "," using command down'
+            sleep 3
+            shot "prefs-$mode"
+            osa -e 'tell application "System Events" to keystroke "w" using command down'
+            osa -e 'tell application "System Events" to keystroke "q" using command down'
+            sleep 4
+            pkill -f "run/Rookparcel.app/Contents/MacOS/Rookparcel" || true
+            sleep 1
+          done
+          ls -l "$OUT"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: macos-look-${{ inputs.runner }}
+          path: look

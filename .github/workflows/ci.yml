@@ -70,7 +70,8 @@ jobs:
   # native AppKit GUI (crates/cocoa, docs/MACOS_GUI.md); nothing from Homebrew. rookparcel-gtk is
   # a stub on macOS, as on Windows. Intel Macs are built (and linked) too.
   macos:
-    runs-on: macos-15
+    # the SDK the release links (macOS 26, D95)
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
