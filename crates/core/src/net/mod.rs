@@ -13,6 +13,7 @@ pub(crate) mod probe;
 pub(crate) mod resolver;
 pub(crate) mod sys;
 pub mod tls;
+pub(crate) mod udp_recv;
 
 /// A token bucket (libtorrent `bandwidth_channel`): `limit` bytes per second, refilled in small
 /// steps; 0 means unlimited.

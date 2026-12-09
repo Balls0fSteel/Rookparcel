@@ -69,6 +69,7 @@ use crate::metainfo::sanitize::sanitize_name;
 use crate::metainfo::{LoadLimits, MagnetUri, TorrentInfo, WebSeedKind, parse_magnet_uri};
 use crate::net::ip_voter::{ExternalIp, SessionVoter, source};
 use crate::net::resolver::{Resolved, Resolver};
+use crate::net::udp_recv::{RecvErr, RecvErrors};
 use crate::net::{Bucket, sys};
 use crate::params::{
     AddTorrentParams, DownloadPriority, MoveFlags, QueueMove, RemoveFlags, TorrentFlags, TorrentSource,
@@ -348,6 +349,8 @@ pub(super) struct UdpListen {
     pub local: SocketAddr,
     /// How datagrams go while a proxy is set.
     pub proxy: proxy::UdpProxy,
+    /// A read stopped at the error cap: the tick reads the socket again (issue #19).
+    pub recv_retry: bool,
 }
 
 /// The uTP manager's way out: the UDP listen socket of the destination's family (libtorrent
@@ -1123,15 +1126,20 @@ impl Engine {
         let mut utp = std::mem::replace(&mut self.utp, UtpManager::new(UtpSettings::default(), now));
         let mut refused: Vec<(SocketAddr, Option<crate::alert::BlockReason>)> = Vec::new();
         let mut pending = 0;
+        let mut errors = RecvErrors::new();
         loop {
             let (n, from) = match self.udp[index].sock.recv_from(&mut self.udp_buf) {
                 Ok(r) => r,
-                Err(e) if e.kind() == io::ErrorKind::WouldBlock => break,
-                // Windows reports ICMP port-unreachable as a receive error (without the address)
-                Err(e) if matches!(e.kind(), io::ErrorKind::ConnectionReset | io::ErrorKind::Interrupted) => {
-                    continue;
-                }
-                Err(_) => break,
+                // Windows reports ICMP errors as receive errors (without the address); stopping
+                // at one left the socket unread for good (issue #19)
+                Err(e) => match errors.on_error(&e) {
+                    RecvErr::Skip => continue,
+                    RecvErr::Drained => break,
+                    RecvErr::Retry => {
+                        self.udp[index].recv_retry = true;
+                        break;
+                    }
+                },
             };
             let mut from = normalize_addr(from);
             let mut buf = &self.udp_buf[..n];
@@ -1184,6 +1192,20 @@ impl Engine {
         self.utp.socket_drained(&mut io, now);
         self.dht_service(now);
         self.utp_dispatch(now);
+    }
+
+    /// The UDP sockets whose last read stopped at the error cap are read again: mio does not
+    /// re-arm them until a read would block (issue #19).
+    fn retry_udp_reads(&mut self, now: Instant) {
+        for v4 in [true, false] {
+            if let Some(u) = self.udp.iter_mut().find(|u| u.v4 == v4 && u.recv_retry) {
+                u.recv_retry = false;
+                self.on_udp_readable(v4);
+            }
+        }
+        self.trackers.retry_reads(now);
+        self.lsd_retry_reads();
+        self.portmap_retry_reads(now);
     }
 
     /// A UDP listen socket's send buffer has room again: stalled uTP sockets go on.
@@ -4006,6 +4028,7 @@ impl Engine {
         }
         self.utp_dispatch(now);
         self.lsd_tick(now);
+        self.retry_udp_reads(now);
 
         let running = self.active_ids();
         for (_, p) in self.peers.iter_mut() {

@@ -447,6 +447,20 @@ impl Engine {
         }
     }
 
+    /// Reads the mappers' sockets again whose last read stopped at the error cap (issue #19).
+    pub(super) fn portmap_retry_reads(&mut self, now: Instant) {
+        let registry = self.poll.registry();
+        for m in &mut self.portmap.mappers {
+            if let Some(n) = m.natpmp.as_mut() {
+                n.retry_reads(now);
+            }
+            if let Some(u) = m.upnp.as_mut() {
+                u.retry_reads(registry, now);
+            }
+        }
+        self.drain_portmap();
+    }
+
     /// A reactor event on one of the mappers' sockets.
     pub(super) fn on_portmap_event(&mut self, token: usize) {
         let now = Instant::now();

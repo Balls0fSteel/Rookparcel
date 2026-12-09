@@ -16,6 +16,7 @@ use mio::{Interest, Registry, Token};
 
 use super::portmap::{Action, PortmapEvent};
 use crate::alert::Protocol;
+use crate::net::udp_recv::{RecvErr, RecvErrors};
 use crate::proto::natpmp::{self, Response};
 
 /// Resends go out 250 ms, 500 ms, ... apart, and after nine the mapping waits two hours.
@@ -58,6 +59,8 @@ impl Mapping {
 
 pub(super) struct NatPmp {
     sock: Option<UdpSocket>,
+    /// A read stopped at the error cap: the tick reads the socket again (issue #19).
+    recv_retry: bool,
     local: IpAddr,
     version: u8,
     mappings: Vec<Mapping>,
@@ -86,6 +89,7 @@ impl NatPmp {
     pub fn new() -> NatPmp {
         NatPmp {
             sock: None,
+            recv_retry: false,
             local: IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED),
             version: natpmp::VERSION_PCP,
             mappings: Vec::new(),
@@ -373,8 +377,16 @@ impl NatPmp {
         }
     }
 
+    /// Reads the socket again if its last read stopped at the error cap.
+    pub fn retry_reads(&mut self, now: Instant) {
+        if std::mem::take(&mut self.recv_retry) {
+            self.on_readable(now);
+        }
+    }
+
     /// Reads the replies that arrived.
     pub fn on_readable(&mut self, now: Instant) {
+        let mut errors = RecvErrors::new();
         loop {
             let Some(s) = self.sock.as_ref() else { return };
             let mut buf = std::mem::take(&mut self.buf);
@@ -385,13 +397,15 @@ impl NatPmp {
                     let packet = self.buf[..n].to_vec();
                     self.on_reply(&packet, from, now);
                 }
-                Err(e) if e.kind() == io::ErrorKind::WouldBlock => return,
-                Err(e) if matches!(e.kind(), io::ErrorKind::Interrupted | io::ErrorKind::ConnectionReset) => {
-                }
-                Err(e) => {
-                    self.log.push(format!("error on receiving reply: {e}"));
-                    return;
-                }
+                Err(e) => match errors.on_error(&e) {
+                    RecvErr::Skip => {}
+                    RecvErr::Drained => return,
+                    RecvErr::Retry => {
+                        self.log.push(format!("error on receiving reply: {e}"));
+                        self.recv_retry = true;
+                        return;
+                    }
+                },
             }
         }
     }

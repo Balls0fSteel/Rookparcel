@@ -31,6 +31,7 @@ use super::torrent::Torrent;
 use crate::alert::Alert;
 use crate::net::enum_net::{IpInterface, match_addr_mask};
 use crate::net::sys;
+use crate::net::udp_recv::{RecvErr, RecvErrors};
 use crate::params::TorrentFlags;
 use crate::proto::lsd;
 use crate::status::{PeerSource, PeerSourceState};
@@ -45,6 +46,8 @@ const SENDS_PER_ANNOUNCE: u32 = 3;
 
 struct LsdSocket {
     sock: UdpSocket,
+    /// A read stopped at the error cap: the tick reads it again (issue #19).
+    recv_retry: bool,
     /// The interface's index.
     index: u32,
     v4: bool,
@@ -292,6 +295,7 @@ impl Engine {
             match res {
                 Ok(sock) => self.lsd.socks.push(LsdSocket {
                     sock,
+                    recv_retry: false,
                     index: ep.index,
                     v4: ep.v4,
                     local,
@@ -387,6 +391,15 @@ impl Engine {
 
     /// libtorrent `on_tick`'s part: while there are few torrents, a change in their number sets
     /// the interval again.
+    /// Reads the LSD sockets again whose last read stopped at the error cap.
+    pub(super) fn lsd_retry_reads(&mut self) {
+        for i in 0..self.lsd.socks.len() {
+            if std::mem::take(&mut self.lsd.socks[i].recv_retry) {
+                self.on_lsd_readable(i);
+            }
+        }
+    }
+
     pub(super) fn lsd_tick(&mut self, now: Instant) {
         if self.lsd.socks.is_empty() || self.lsd.interval_torrents >= 40 {
             return;
@@ -489,15 +502,19 @@ impl Engine {
 
     /// libtorrent `lsd::on_announce`: reads announces from an LSD socket.
     pub(super) fn on_lsd_readable(&mut self, index: usize) {
+        let mut errors = RecvErrors::new();
         loop {
             let Some(s) = self.lsd.socks.get(index) else { return };
             let (n, from) = match s.sock.recv_from(&mut self.lsd.buf) {
                 Ok(r) => r,
-                Err(e) if e.kind() == io::ErrorKind::WouldBlock => break,
-                Err(e) if matches!(e.kind(), io::ErrorKind::Interrupted | io::ErrorKind::ConnectionReset) => {
-                    continue;
-                }
-                Err(_) => break,
+                Err(e) => match errors.on_error(&e) {
+                    RecvErr::Skip => continue,
+                    RecvErr::Drained => break,
+                    RecvErr::Retry => {
+                        self.lsd.socks[index].recv_retry = true;
+                        break;
+                    }
+                },
             };
             // other networks are not ours to answer (Linux hands every socket on the port the
             // datagrams of every interface)
@@ -601,6 +618,7 @@ mod tests {
         let mut l = LsdSession::new();
         l.socks.push(LsdSocket {
             sock: UdpSocket::bind("127.0.0.1:0".parse().unwrap()).unwrap(),
+            recv_retry: false,
             index: 1,
             v4: true,
             local: Ipv4Addr::LOCALHOST.into(),
