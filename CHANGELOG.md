@@ -4,6 +4,16 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-10_090000_1796889600: 1.3.3, the Seeding Time column at 120 px; the release is 1.3.3
+
+- **Checked before the release (the owner asked):** the column in every GUI with a seeding
+  torrent. Win32 (Windows Server 2025, cx33, the desktop session), GTK (Ubuntu 24.04 under Xvfb,
+  cx53) and the Mac app (the Mini's macOS 26.6 VM) all show its time, and it carries on across
+  restarts (GTK: 1m 9s after three runs). GTK's bold header cut the title at 100 px ("Seeding
+  Tim"), so it starts at 120, as Tags does.
+- **The release:** 1.3.2 (pushed, never tagged) becomes 1.3.3 under D37: the notes are
+  docs/releases/1.3.3.md.
+
 ## 2026-12-10_083813_1796888293: 1.3.2, a Seeding Time column in the torrent list (issue #20); the release is 1.3.2
 
 - **Asked:** juanpide: a Seeding Time column, for private trackers' hit-and-run rules.

@@ -11526,16 +11526,31 @@ mod tests {
         unsafe {
             let cols = Prefs::default().columns();
             let menu = build_column_menu(&cols);
-            let last = cmd::COLUMN_BASE + Column::ALL.len() as u16 - 1;
+            let pos = |c| Column::ALL.iter().position(|&x| x == c).unwrap();
+            let tags = cmd::COLUMN_BASE + pos(Column::Tags) as u16;
+            let seeding = cmd::COLUMN_BASE + pos(Column::SeedingTime) as u16;
             assert_eq!(GetMenuItemCount(menu) as usize, Column::ALL.len());
-            assert_eq!(GetMenuItemID(menu, Column::ALL.len() as i32 - 1), last as u32);
-            assert_eq!(item_text(menu, last), tr!(ColTags));
-            assert_eq!(GetMenuState(menu, last as u32, MF_BYCOMMAND) & MF_CHECKED, 0, "off by default");
+            assert_eq!(GetMenuItemID(menu, pos(Column::Tags) as i32), tags as u32);
+            assert_eq!(item_text(menu, tags), tr!(ColTags));
+            // issue #20: Seeding Time is the last item, after Tags
+            assert_eq!(GetMenuItemID(menu, Column::ALL.len() as i32 - 1), seeding as u32);
+            assert_eq!(item_text(menu, seeding), tr!(ColSeedingTime));
+            for id in [tags, seeding] {
+                assert_eq!(GetMenuState(menu, id as u32, MF_BYCOMMAND) & MF_CHECKED, 0, "off by default");
+            }
             DestroyMenu(menu);
-            let shown: Vec<(Column, i32)> =
-                cols.iter().map(|&(c, w)| if c == Column::Tags { (c, w.abs()) } else { (c, w) }).collect();
+            let shown: Vec<(Column, i32)> = cols
+                .iter()
+                .map(
+                    |&(c, w)| {
+                        if matches!(c, Column::Tags | Column::SeedingTime) { (c, w.abs()) } else { (c, w) }
+                    },
+                )
+                .collect();
             let menu = build_column_menu(&shown);
-            assert_eq!(GetMenuState(menu, last as u32, MF_BYCOMMAND) & MF_CHECKED, MF_CHECKED);
+            for id in [tags, seeding] {
+                assert_eq!(GetMenuState(menu, id as u32, MF_BYCOMMAND) & MF_CHECKED, MF_CHECKED);
+            }
             DestroyMenu(menu);
         }
     }

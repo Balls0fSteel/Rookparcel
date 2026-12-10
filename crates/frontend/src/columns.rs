@@ -167,8 +167,7 @@ impl Column {
             Column::Status => 110,
             Column::AddedOn | Column::CompletedOn => 125,
             Column::Tracker | Column::SaveAs => 180,
-            Column::Tags => 120,
-            Column::SeedingTime => 100,
+            Column::Tags | Column::SeedingTime => 120,
             _ => 70,
         }
     }
