@@ -711,6 +711,18 @@ and v1.2.46 have no section here (the 2026-11-05 bug hunt and the 1.2.44 bug rev
 - **The search helper's surrogates:** a high surrogate followed by an escape that is not a low
   one drops the second escape (older than v1.2.46; one character lost).
 
+## Release 1.3.1 (since v1.3.0)
+
+Date: 2026-12-10_000427_1796857467. Scope: `git diff v1.3.0..HEAD -- crates`: `net::udp_recv`
+and the UDP read loops of the listen socket, the UDP trackers, LSD, UPnP and NAT-PMP. Read here
+line by line.
+
+- **Judged fine:** a receive error now skips one read instead of ending the loop; nothing is
+  parsed from a failed read. A sender cannot spin the engine with errors: at most 64 per wakeup
+  are read past, then the socket waits for the next tick (`tick_interval`). The UDP tracker
+  loop had no such cap before, so a lasting error could have held the engine there. Nothing
+  new is sent.
+
 ## Release 1.3.0 (since v1.2.147)
 
 Date: 2026-12-09_223645_1796852205. Scope: `git diff v1.2.147..HEAD -- crates` (82 files): the
