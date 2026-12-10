@@ -4,6 +4,13 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-10_082844_1796887724: 1.3.1, the release: DHT on Windows (issue #19)
+
+- **Release text:** docs/releases/1.3.1.md, the Flatpak metainfo, the version lines of the
+  README and the wiki; docs/SECURITY-REVIEW.md "Release 1.3.1". No wire change, so
+  `PEER_ID_PREFIX` stays; no settings change. The `release/1.2` line (macOS 11-15) does not
+  need it: macOS reports no such errors.
+
 ## 2026-12-10_000427_1796857467: 1.3.1, the DHT node count no longer falls to zero on Windows (issue #19)
 
 - **Reported:** steelunicorn: DHT nodes above zero at start, zero 5-10 minutes later (a system
