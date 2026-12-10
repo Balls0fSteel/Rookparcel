@@ -4,6 +4,16 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-10_092954_1796891394: 1.3.3 released
+
+- **Published** v1.3.3 (tag on `825e2912`, CI green on all three workflows): the draft's 15
+  files matched SHA256SUMS and 1.3.0's set of files. The site's news went out after it
+  (`217d0ea8`), Pages wrote `stable=1.3.3` to update.txt, and the wiki got the 20 changed pages
+  (each wiki copy equal to 1.3.0's first, so nothing written there was lost).
+- **Lesson:** a Windows-only test (`the_tags_column`) took Tags for the last column; clippy
+  for the Windows target from the Mac does not run tests, so a change to `Column::ALL` needs
+  the Win32 tests on Windows (or CI) before the tag.
+
 ## 2026-12-10_090000_1796889600: 1.3.3, the Seeding Time column at 120 px; the release is 1.3.3
 
 - **Checked before the release (the owner asked):** the column in every GUI with a seeding
