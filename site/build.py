@@ -700,6 +700,79 @@ def hero_block(featured: Optional[Release], releases_url: str, held: list = ()) 
             f'<p class="cta-meta">{meta}</p>{direct_links(featured, held, releases_url)}</div>')
 
 
+def pick_block(release: Optional[Release], releases_url: str, held: list = ()) -> str:
+    """The Download page's chooser: a button per system and a card with that system's main
+    file. js/download.js shows the visitor's card and hides the other systems' sections; without
+    JavaScript the chooser stays hidden and the page lists every system as before."""
+    if not release:
+        return ""
+    groups = group(release)
+
+    def first(platform: str, kind: str, arch: Optional[str] = None):
+        return next((a for a in groups.get(platform, [])
+                     if a.kind == kind and (arch is None or a.arch == arch)), None)
+
+    def size(a: Asset) -> str:
+        return f" ({esc(human_size(a.size))})".replace(" ", " ") if a.size else ""
+
+    def button(a: Asset, text: str) -> str:
+        meta = esc(a.name) + (" · " + esc(human_size(a.size)).replace(" ", " ") if a.size else "")
+        return (f'<p class="dl-main"><a class="btn btn-primary dl-btn" href="{esc(a.url)}">'
+                f'{text}<span class="dl-file">{meta}</span></a></p>')
+
+    def link(a: Asset) -> str:
+        return f'<a href="{esc(a.url)}">{esc(a.name)}</a>{size(a)}'
+
+    cards = []
+    setup, zip_ = first("windows", "windows-setup"), first("windows", "windows-zip")
+    if setup or zip_:
+        body = [button(setup or zip_, t("Download for Windows")), "<p>" + t("Windows 10 or 11, 64-bit.")]
+        if setup and zip_:
+            body.append(" " + t("Or the portable zip, which installs nothing: {link}.", link=link(zip_)))
+        body.append("</p><p>" + t("Windows warns once before the first start: {link}SmartScreen{end}.",
+                                  link='<a href="#smartscreen">', end="</a>")
+                    + " " + guide("windows-setup" if setup else "windows-zip") + "</p>")
+        cards.append(("windows", "".join(body)))
+    dmg = first("macos", "dmg")
+    if dmg:  # the native app's universal disk image; older releases had none, so no card
+        notes = "".join(" " + held_note(h, rel, releases_url) for h, rel in held if h.os == "macos")
+        cards.append(("macos", button(dmg, t("Download for Mac"))
+                      + "<p>" + t("For Apple silicon and Intel Macs with macOS 26 Tahoe or newer.") + notes
+                      + "</p><p>" + t("macOS refuses it the first time: {link}how to open it{end}.",
+                                      link='<a href="#gatekeeper">', end="</a>")
+                      + " " + guide("macos") + "</p>"))
+    images = {arch: first("linux", "appimage", arch) for arch in ("x86_64", "aarch64")}
+    if any(images.values()):
+        # one variant per processor; download.js shows the visitor's (x86_64 unless it finds ARM)
+        x86, arm = images["x86_64"], images["aarch64"]
+        variants = []
+        if x86:
+            variants.append('<div class="dl-arch" data-arch="x86_64">' + button(x86, t("Download for Linux"))
+                            + ('<p class="alt">' + t("For 64-bit ARM (aarch64): {link}.", link=link(arm))
+                               + "</p>" if arm else "") + "</div>")
+        if arm:
+            variants.append(f'<div class="dl-arch" data-arch="aarch64"{" hidden" if x86 else ""}>'
+                            + button(arm, t("Download for Linux"))
+                            + ('<p class="alt">' + t("For Intel and AMD (x86_64): {link}.", link=link(x86))
+                               + "</p>" if x86 else "") + "</div>")
+        cards.append(("linux", "".join(variants)
+                      + "<p>" + t("An AppImage; it needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12, "
+                                  "Fedora 36 or later).") + " " + guide("linux-appimage") + "</p><p>"
+                      + t("Flatpak, plain binaries and the server daemon: {link}all Linux files{end}.",
+                          link='<a href="#linux">', end="</a>") + "</p>"))
+    if not cards:
+        return ""
+    buttons = "".join(f'<button type="button" class="pick" data-pick-sys="{sys}" aria-pressed="false">'
+                      f"{esc(t(PLATFORMS[sys]))}</button>" for sys in ("windows", "linux", "macos"))
+    return ('<div class="guide-pick dl-pick" id="dl-pick" hidden>'
+            f'<div class="pick-row"><span class="pick-label" id="dl-pick-l">{t("Your system")}</span>'
+            f'<div class="pick-btns" role="group" aria-labelledby="dl-pick-l">{buttons}'
+            f'<button type="button" class="pick" data-pick-sys="" aria-pressed="false">{t("Show all")}</button>'
+            "</div></div>"
+            + "".join(f'<div class="dl-card" data-for="{sys}" hidden>{body}</div>' for sys, body in cards)
+            + "</div>")
+
+
 def release_block(featured: Optional[Release], newer_pre: Optional[Release], releases_url: str) -> str:
     if not featured:
         return ('<p class="release-line">' + t("The newest release could not be read when this page "
@@ -744,6 +817,7 @@ def blocks_for(releases: Optional[list], repo: str) -> dict:
     return {
         "hero-download": hero_block(featured, releases_url, held),
         "release": release_block(featured, newer_pre, releases_url),
+        "pick": pick_block(featured, releases_url, held),
         "files-windows": platform_block("windows", featured, releases_url),
         "files-linux": platform_block("linux", featured, releases_url),
         "files-macos": platform_block("macos", featured, releases_url, held),

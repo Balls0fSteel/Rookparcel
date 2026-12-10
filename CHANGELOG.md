@@ -4,6 +4,18 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-10_141639_1796908599: Site: the Download page starts with the visitor's download
+
+- **Why (the owner):** a Mac visitor had to scroll past Windows and Linux to the disk image.
+  Now a chooser at the top (`site/js/download.js`, built by `pick_block` in `site/build.py`)
+  picks the visitor's system, shows one button with its main file (the installer, the dmg, the
+  AppImage) and hides the other systems' sections; "Show all" brings them back. `#windows`,
+  `#linux`, `#macos` or a link into one section picks that system. Without JavaScript the page
+  is as before; nothing is stored or sent.
+- **Linux:** the AppImage for the visitor's processor (ARM only when the user agent or
+  Chromium's client hints say so, and only for a Linux visitor: a Mac's Chromium also says
+  "arm"). Checked in the browser pane in English, French and Hungarian, at phone width.
+
 ## 2026-12-10_092954_1796891394: 1.3.3 released
 
 - **Published** v1.3.3 (tag on `825e2912`, CI green on all three workflows): the draft's 15

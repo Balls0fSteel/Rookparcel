@@ -262,6 +262,37 @@ class Pages(unittest.TestCase):
         self.assertIn("Rookparcel-1.3.0-arm64.dmg", blocks["hero-download"])
         self.assertIn("macOS 15 or newer", blocks["files-macos"])
 
+    def test_chooser(self):
+        # the Download page's chooser: each system's main file as a button, hidden without JS
+        names = ["rookparcel-1.4.0-windows-x64-setup.exe", "rookparcel-1.4.0-windows-x64.zip",
+                 "Rookparcel-1.4.0-x86_64.AppImage", "Rookparcel-1.4.0-aarch64.AppImage",
+                 "Rookparcel-1.4.0-x86_64.flatpak", "Rookparcel-1.4.0-macos.dmg", "SHA256SUMS"]
+        pick = b.blocks_for([rel("v1.4.0", assets=names), rel("v1.2.153", assets=["Rookparcel-1.2.153-macos.dmg"])],
+                            REPO)["pick"]
+        self.assertTrue(pick.startswith('<div class="guide-pick dl-pick" id="dl-pick" hidden>'))
+        cards = dict(re.findall(r'<div class="dl-card" data-for="(\w+)" hidden>(.*?)</div>(?=<div class="dl-card"|</div>$)',
+                                pick))
+        self.assertEqual(sorted(cards), ["linux", "macos", "windows"])
+        main = lambda card: re.findall(r'class="btn btn-primary dl-btn" href="[^"]*/([^"/]+)"', card)
+        self.assertEqual(main(cards["windows"]), ["rookparcel-1.4.0-windows-x64-setup.exe"])
+        self.assertIn("rookparcel-1.4.0-windows-x64.zip</a>", cards["windows"])
+        self.assertIn('href="#smartscreen"', cards["windows"])
+        self.assertEqual(main(cards["macos"]), ["Rookparcel-1.4.0-macos.dmg"])
+        self.assertIn("For macOS 11 to 15", cards["macos"])
+        self.assertIn('href="#gatekeeper"', cards["macos"])
+        # one AppImage per processor, x86_64 shown first; download.js swaps them on ARM
+        self.assertEqual(main(cards["linux"]), ["Rookparcel-1.4.0-x86_64.AppImage", "Rookparcel-1.4.0-aarch64.AppImage"])
+        self.assertIn('<div class="dl-arch" data-arch="x86_64">', cards["linux"])
+        self.assertIn('<div class="dl-arch" data-arch="aarch64" hidden>', cards["linux"])
+        self.assertNotIn(".flatpak", cards["linux"])
+        # a system without its main file gets no card; no release, no chooser
+        pick = b.blocks_for([rel("v1.4.0", assets=["rookparcel-1.4.0-windows-x64.zip"])], REPO)["pick"]
+        self.assertEqual(re.findall(r'data-for="(\w+)"', pick), ["windows"])
+        self.assertIn("rookparcel-1.4.0-windows-x64.zip", pick)
+        self.assertIn('install.html#windows-zip', pick)
+        self.assertEqual(b.blocks_for(None, REPO)["pick"], "")
+        self.assertEqual(b.blocks_for([rel("v1.2.0", assets=["patorrent-1.2.0-windows-x64.txt"])], REPO)["pick"], "")
+
     def test_native_mac_dmg(self):
         # D52, D61: the native app is one universal dmg, offered to every Mac
         blocks = b.blocks_for([rel("v1.4.0", assets=[

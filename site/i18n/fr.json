@@ -90,5 +90,19 @@
  "December": "décembre",
  "{day} {month} {year}": "{day} {month} {year}",
  " and ": " et ",
- "For macOS 11 to 15: {link}.": "Pour macOS 11 à 15 : {link}."
+ "For macOS 11 to 15: {link}.": "Pour macOS 11 à 15 : {link}.",
+ "Your system": "Votre système",
+ "Show all": "Tout afficher",
+ "Download for Windows": "Télécharger pour Windows",
+ "Download for Mac": "Télécharger pour Mac",
+ "Download for Linux": "Télécharger pour Linux",
+ "Windows 10 or 11, 64-bit.": "Windows 10 ou 11, 64 bits.",
+ "Or the portable zip, which installs nothing: {link}.": "Ou le zip portable, qui n'installe rien : {link}.",
+ "Windows warns once before the first start: {link}SmartScreen{end}.": "Windows avertit une fois avant le premier lancement : {link}SmartScreen{end}.",
+ "For Apple silicon and Intel Macs with macOS 26 Tahoe or newer.": "Pour les Mac Apple silicon et Intel sous macOS 26 Tahoe ou plus récent.",
+ "macOS refuses it the first time: {link}how to open it{end}.": "macOS le refuse la première fois : {link}comment l'ouvrir{end}.",
+ "For 64-bit ARM (aarch64): {link}.": "Pour ARM 64 bits (aarch64) : {link}.",
+ "For Intel and AMD (x86_64): {link}.": "Pour Intel et AMD (x86_64) : {link}.",
+ "An AppImage; it needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 or later).": "Une AppImage ; elle demande glibc 2.35 ou plus récent (Ubuntu 22.04, Debian 12, Fedora 36 ou plus récent).",
+ "Flatpak, plain binaries and the server daemon: {link}all Linux files{end}.": "Flatpak, binaires seuls et démon pour serveurs : {link}tous les fichiers Linux{end}."
 }

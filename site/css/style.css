@@ -555,6 +555,21 @@ main { display: block; padding-bottom: 3rem; }
   padding: .05rem .55rem;
   letter-spacing: .02em;
 }
+/* the chooser at the top (js/download.js); it takes .guide-pick's box and .pick's buttons */
+.dl-pick [hidden], .platform[hidden], .which li[hidden] { display: none !important; }
+.dl-card p { margin: 0 0 .35rem; }
+.dl-card .dl-main { margin: .2rem 0 .6rem; }
+.dl-card .alt { color: var(--muted); font-size: .92rem; overflow-wrap: anywhere; }
+.dl-btn { font-size: 1.15rem; }
+.dl-file {
+  display: block;
+  font-family: var(--mono);
+  font-size: .8rem;
+  font-weight: 400;
+  opacity: .85;
+  overflow-wrap: anywhere;
+}
+
 .steps { display: grid; grid-template-columns: minmax(0, 1fr); }
 .steps.cols { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 0 1.5rem; }
 .step { min-width: 0; }
