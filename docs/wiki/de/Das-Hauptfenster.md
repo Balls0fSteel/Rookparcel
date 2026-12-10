@@ -110,7 +110,7 @@ Klicken Sie die Spaltenköpfe mit der rechten Maustaste an oder wählen Sie **Op
 | **Speichern unter** | der Ordner, in dem seine Dateien liegen | nein |
 | **Verworfen** | weggeworfene Daten (fehlgeschlagene Prüfungen, Duplikate) | nein |
 | **Tags** | seine Tags, durch Kommas getrennt (*neu in 1.2.63*) | nein |
-| **Seeding-Zeit** | wie lange er insgesamt geseedet hat, auch über Neustarts hinweg; der erste Klick sortiert die längste zuerst (*neu in 1.3.2*) | nein |
+| **Seeding-Zeit** | wie lange er insgesamt geseedet hat, auch über Neustarts hinweg; der erste Klick sortiert die längste zuerst (*neu in 1.3.3*) | nein |
 
 ### Sortieren
 

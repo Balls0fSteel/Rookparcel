@@ -711,9 +711,9 @@ and v1.2.46 have no section here (the 2026-11-05 bug hunt and the 1.2.44 bug rev
 - **The search helper's surrogates:** a high surrogate followed by an escape that is not a low
   one drops the second escape (older than v1.2.46; one character lost).
 
-## Release 1.3.2 (since v1.3.0)
+## Release 1.3.3 (since v1.3.0)
 
-Date: 2026-12-10_083813_1796888293. Scope: `git diff v1.3.0..HEAD -- crates`: `net::udp_recv`
+Date: 2026-12-10_090000_1796889600 Scope: `git diff v1.3.0..HEAD -- crates`: `net::udp_recv`
 and the UDP read loops of the listen socket, the UDP trackers, LSD, UPnP and NAT-PMP; the
 Seeding Time column and its 34 translated titles. Read here line by line.
 

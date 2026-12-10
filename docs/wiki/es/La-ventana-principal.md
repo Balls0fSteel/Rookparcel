@@ -110,7 +110,7 @@ Haga clic derecho en los encabezados de columna, o elija **Opciones > Columnas**
 | **Guardar como** | la carpeta donde están sus archivos | no |
 | **Desperdiciado** | datos descartados (comprobaciones fallidas, duplicados) | no |
 | **Marcas** | sus marcas, separadas por comas (*nuevo en la 1.2.63*) | no |
-| **Tiempo sembrando** | cuánto tiempo ha sembrado en total, también entre reinicios; el primer clic pone primero el más largo (*nuevo en la 1.3.2*) | no |
+| **Tiempo sembrando** | cuánto tiempo ha sembrado en total, también entre reinicios; el primer clic pone primero el más largo (*nuevo en la 1.3.3*) | no |
 
 ### Ordenar
 
