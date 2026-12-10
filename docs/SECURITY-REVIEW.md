@@ -711,17 +711,21 @@ and v1.2.46 have no section here (the 2026-11-05 bug hunt and the 1.2.44 bug rev
 - **The search helper's surrogates:** a high surrogate followed by an escape that is not a low
   one drops the second escape (older than v1.2.46; one character lost).
 
-## Release 1.3.1 (since v1.3.0)
+## Release 1.3.2 (since v1.3.0)
 
-Date: 2026-12-10_000427_1796857467. Scope: `git diff v1.3.0..HEAD -- crates`: `net::udp_recv`
-and the UDP read loops of the listen socket, the UDP trackers, LSD, UPnP and NAT-PMP. Read here
-line by line.
+Date: 2026-12-10_083813_1796888293. Scope: `git diff v1.3.0..HEAD -- crates`: `net::udp_recv`
+and the UDP read loops of the listen socket, the UDP trackers, LSD, UPnP and NAT-PMP; the
+Seeding Time column and its 34 translated titles. Read here line by line.
 
 - **Judged fine:** a receive error now skips one read instead of ending the loop; nothing is
   parsed from a failed read. A sender cannot spin the engine with errors: at most 64 per wakeup
   are read past, then the socket waits for the next tick (`tick_interval`). The UDP tracker
   loop had no such cap before, so a lasting error could have held the engine there. Nothing
   new is sent.
+- **The Seeding Time column:** its cell is a number of seconds the engine counted, formatted
+  by `fmt::duration`; nothing from a peer or tracker reaches it. The Web UI writes the cell as
+  text as for every column, and its title comes from the translation tables (checked by the
+  tables' tests).
 
 ## Release 1.3.0 (since v1.2.147)
 

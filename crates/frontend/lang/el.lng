@@ -65,6 +65,7 @@ ColDate=Ημερομηνία
 ColFeed=Ροή
 ColUrl=URL
 ColTags=Σημάνσεις
+ColSeedingTime=Χρόνος διαμοιρασμού
 TrackerWorking=Λειτουργεί
 TrackerWorkingMessage=Λειτουργεί: {message}
 Updating=Ενημέρωση...

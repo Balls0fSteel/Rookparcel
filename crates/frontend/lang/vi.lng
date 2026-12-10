@@ -65,6 +65,7 @@ ColDate=Ngày
 ColFeed=Nguồn tin
 ColUrl=URL
 ColTags=Thẻ
+ColSeedingTime=Thời gian chia sẻ
 TrackerWorking=Đang hoạt động
 TrackerWorkingMessage=Đang hoạt động: {message}
 Updating=Đang cập nhật...

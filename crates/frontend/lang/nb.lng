@@ -65,6 +65,7 @@ ColDate=Dato
 ColFeed=Strøm
 ColUrl=URL
 ColTags=Stikkord
+ColSeedingTime=Delingstid
 TrackerWorking=Virker
 TrackerWorkingMessage=Virker: {message}
 Updating=Oppdaterer...

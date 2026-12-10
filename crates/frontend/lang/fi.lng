@@ -65,6 +65,7 @@ ColDate=Päivämäärä
 ColFeed=Syöte
 ColUrl=URL
 ColTags=Tagit
+ColSeedingTime=Jakoaika
 TrackerWorking=Toimii
 TrackerWorkingMessage=Toimii: {message}
 Updating=Päivitetään...

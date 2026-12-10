@@ -65,6 +65,7 @@ ColDate=วันที่
 ColFeed=ฟีด
 ColUrl=URL
 ColTags=แท็ก
+ColSeedingTime=เวลาปล่อย
 TrackerWorking=ใช้งานได้
 TrackerWorkingMessage=ใช้งานได้: {message}
 Updating=กำลังอัปเดต...

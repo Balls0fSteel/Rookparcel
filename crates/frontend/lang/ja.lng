@@ -65,6 +65,7 @@ ColDate=日付
 ColFeed=フィード
 ColUrl=URL
 ColTags=タグ
+ColSeedingTime=シード時間
 TrackerWorking=動作中
 TrackerWorkingMessage=動作中: {message}
 Updating=更新中...

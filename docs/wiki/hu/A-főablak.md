@@ -110,6 +110,7 @@ Az oszlopfejlécen jobb gombbal kattintva, vagy a **Beállítások > Oszlopok** 
 | **Mentés mint** | a mappa, amelyben a fájljai vannak | nem |
 | **Elvetett** | az eldobott adatok (sikertelen ellenőrzések, duplikátumok) | nem |
 | **Jelölők** | a jelölői, vesszővel elválasztva (*új az 1.2.63-ban*) | nem |
+| **Megosztási idő** | mennyi ideig osztotta meg összesen, újraindításokon át is; az első kattintás a leghosszabbat teszi előre (*új az 1.3.2-ben*) | nem |
 
 ### Rendezés
 

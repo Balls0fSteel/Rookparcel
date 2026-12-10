@@ -65,6 +65,7 @@ ColDate=Data
 ColFeed=Feed
 ColUrl=URL
 ColTags=Marcadores
+ColSeedingTime=Tempo a semear
 TrackerWorking=A funcionar
 TrackerWorkingMessage=A funcionar: {message}
 Updating=A atualizar...

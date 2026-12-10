@@ -122,6 +122,8 @@ strings! {
     /// The torrent list (D76): the torrent's tags, names it can have any number of (unlike its
     /// one label), separated by commas.
     ColTags = "Tags";
+    /// The torrent list (issue #20): how long the torrent has seeded, all told, as "3d 4h".
+    ColSeedingTime = "Seeding Time";
 
     // ---- Trackers tab: a tracker's status
 

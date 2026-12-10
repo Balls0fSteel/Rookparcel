@@ -65,6 +65,7 @@ ColDate=Dato
 ColFeed=Feed
 ColUrl=URL
 ColTags=Mærker
+ColSeedingTime=Seedtid
 TrackerWorking=Virker
 TrackerWorkingMessage=Virker: {message}
 Updating=Opdaterer...

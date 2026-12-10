@@ -108,6 +108,7 @@ Right-click the column headers, or choose **Options > Columns** (in the macOS ap
 | **Save As** | the folder its files are in | no |
 | **Wasted** | data thrown away (failed checks, duplicates) | no |
 | **Tags** | its tags, separated by commas (*new in 1.2.63*) | no |
+| **Seeding Time** | how long it has seeded in all, kept across restarts; the first click sorts the longest first (*new in 1.3.2*) | no |
 
 ### Sorting
 

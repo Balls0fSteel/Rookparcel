@@ -65,6 +65,7 @@ ColDate=Tarih
 ColFeed=Akış
 ColUrl=URL
 ColTags=İşaretler
+ColSeedingTime=Paylaşım süresi
 TrackerWorking=Çalışıyor
 TrackerWorkingMessage=Çalışıyor: {message}
 Updating=Güncelleniyor...

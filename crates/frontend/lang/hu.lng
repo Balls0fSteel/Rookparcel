@@ -65,6 +65,7 @@ ColDate=Dátum
 ColFeed=Csatorna
 ColUrl=URL
 ColTags=Jelölők
+ColSeedingTime=Megosztási idő
 TrackerWorking=Működik
 TrackerWorkingMessage=Működik: {message}
 Updating=Frissítés...

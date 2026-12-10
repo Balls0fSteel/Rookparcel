@@ -65,6 +65,7 @@ ColDate=日期
 ColFeed=订阅源
 ColUrl=URL
 ColTags=标记
+ColSeedingTime=做种时间
 TrackerWorking=工作正常
 TrackerWorkingMessage=工作正常：{message}
 Updating=正在更新...

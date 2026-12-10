@@ -1874,9 +1874,11 @@ fn websocket_handshake_and_frames() {
     let t = Harness::start("ws");
     let sid = t.login();
     let (mut ws, hello) = Ws::connect(&t, &sid);
-    // hello: the 25 columns with ids, titles and widths, the categories, no labels yet
+    // hello: the 26 columns with ids, titles and widths, the categories, no labels yet
     let Some(Json::Arr(cols)) = hello.get("columns") else { panic!("{}", hello.to_json()) };
-    assert_eq!(cols.len(), 25);
+    assert_eq!(cols.len(), 26);
+    assert_eq!(s(cols[25].get("id")), "seeding_time");
+    assert_eq!(s(cols[25].get("title")), "Seeding Time");
     assert_eq!(s(cols[0].get("id")), "name");
     assert_eq!(s(cols[0].get("title")), "Name");
     assert_eq!(cols[0].get("width").and_then(Json::as_i64), Some(220));

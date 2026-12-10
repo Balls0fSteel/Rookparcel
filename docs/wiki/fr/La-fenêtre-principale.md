@@ -110,6 +110,7 @@ Faites un clic droit sur les en-têtes de colonnes, ou choisissez **Options > Co
 | **Enregistré sous** | le dossier où se trouvent ses fichiers | non |
 | **Gaspillé** | les données jetées (vérifications échouées, doublons) | non |
 | **Tags** | ses tags, séparés par des virgules (*nouveau dans la 1.2.63*) | non |
+| **Temps de partage** | combien de temps il a été partagé au total, redémarrages compris ; le premier clic met le plus long en premier (*nouveau dans la 1.3.2*) | non |
 
 ### Tri
 

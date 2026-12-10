@@ -57,6 +57,7 @@ pub fn column_id(c: Column) -> &'static str {
         Column::SaveAs => "save_as",
         Column::Wasted => "wasted",
         Column::Tags => "tags",
+        Column::SeedingTime => "seeding_time",
     }
 }
 
@@ -1212,7 +1213,10 @@ mod tests {
         assert_eq!(c.detail(), None);
         let hello = c.hello(&st);
         assert_eq!(hello.get("t"), Some(&Json::from("hello")));
-        assert_eq!(hello.get("columns").map(|c| matches!(c, Json::Arr(v) if v.len() == 25)), Some(true));
+        assert_eq!(
+            hello.get("columns").map(|c| matches!(c, Json::Arr(v) if v.len() == Column::ALL.len())),
+            Some(true)
+        );
         // the theme and the list to pick from (D63): the built-ins, system first
         assert_eq!(hello.get("theme"), Some(&Json::from("system")));
         let Some(Json::Arr(themes)) = hello.get("themes") else { panic!("{hello:?}") };
