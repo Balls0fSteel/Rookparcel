@@ -451,6 +451,8 @@ body.drag-size { cursor: col-resize; user-select: none; }
 #st-conn.bad { color: var(--err); }
 #st-net { color: var(--err); }
 #st-update a { color: var(--accent); }
+#st-down, #st-up { cursor: pointer; }
+#st-down:hover, #st-up:hover { background: var(--sel-blur); }
 
 /* menus */
 .menu {

@@ -1053,6 +1053,23 @@ fn speed_legend(down: u32, up: u32) -> Json {
     ])
 }
 
+/// The global limit in force: the scheduler's during its Limited hours, else the session's.
+fn limit_in_force(st: &State, download: bool) -> u32 {
+    let s = &st.prefs.schedule;
+    match st.scheduler.mode() {
+        rookparcel_frontend::scheduler::Mode::Limited => {
+            (if download { s.limited_down_kib } else { s.limited_up_kib }).saturating_mul(1024)
+        }
+        _ if download => st.settings.download_rate_limit,
+        _ => st.settings.upload_rate_limit,
+    }
+}
+
+/// A limit as the status bar shows it ([`fmt::limit`]); empty for none.
+fn limit_text(bytes: u32) -> String {
+    if bytes == 0 { String::new() } else { fmt::limit(bytes) }
+}
+
 fn status_bar(st: &State) -> Json {
     let s = &st.stats;
     Json::obj()
@@ -1064,9 +1081,15 @@ fn status_bar(st: &State) -> Json {
         .with("up", fmt::speed_always(s.upload_rate))
         .with("down_total", fmt::size(s.recv_payload_bytes))
         .with("up_total", fmt::size(s.sent_payload_bytes))
-        // the global limits in force (empty when unlimited), shown in brackets
-        .with("down_limit", fmt::speed(st.settings.download_rate_limit))
-        .with("up_limit", fmt::speed(st.settings.upload_rate_limit))
+        // the global limits in force (empty when unlimited; the scheduler's in its Limited
+        // hours), shown after the speeds
+        .with("down_limit", limit_text(limit_in_force(st, true)))
+        .with("up_limit", limit_text(limit_in_force(st, false)))
+        // the status bar's limit menus: the limits the Bandwidth page edits (bytes), greyed
+        // while the scheduler limits
+        .with("down_conf", st.prefs.dl_limit)
+        .with("up_conf", st.prefs.up_limit)
+        .with("sched_limited", st.scheduler.mode() == rookparcel_frontend::scheduler::Mode::Limited)
         // keep ping low's caps while they are below those limits (empty: none)
         .with("down_auto", fmt::speed(s.auto_download_limit))
         .with("up_auto", fmt::speed(s.auto_upload_limit))

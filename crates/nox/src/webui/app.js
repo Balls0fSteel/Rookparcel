@@ -1521,13 +1521,56 @@
       if (s.net_tip !== undefined && el.title !== s.net_tip) el.title = s.net_tip;
     }
     setText("st-dht", T("BarDht", { count: s.dht }));
-    // the global limit in brackets while one is set
-    const limit = (rate, l) => rate + (l ? " [" + l + "]" : "");
-    // keep ping low's cap, while it is below the global limit
+    // keep ping low's cap, while it is below the global limit; else the global limit in force
     const bar = (key, rate, l, cap, total) =>
-      cap ? T(key + "Auto", { rate: rate, cap: cap, total: total }) : T(key, { rate: limit(rate, l), total: total });
+      cap
+        ? T(key + "Auto", { rate: rate, cap: cap, total: total })
+        : l
+          ? T(key + "Cap", { rate: rate, cap: l, total: total })
+          : T(key, { rate: rate, total: total });
     setText("st-down", bar("BarDown", s.down, s.down_limit, s.down_auto, s.down_total));
     setText("st-up", bar("BarUp", s.up, s.up_limit, s.up_auto, s.up_total));
+    lastStatus = s;
+  }
+  // ---- the status bar's limit menus: a click on the download or upload part offers the
+  // global limits (the Bandwidth page's), the one set checked, and Custom... (that page)
+  let lastStatus = null;
+  function globalLimitItems(download) {
+    const s = lastStatus || {};
+    const now = (download ? s.down_conf : s.up_conf) || 0;
+    const dis = !!s.sched_limited;
+    const text = (kb) => (kb === 0 ? T("MenuUnlimited") : kb + " " + T("UnitKbPerSec"));
+    const set = (bytes) => pa("prefs", { [download ? "download_rate_limit" : "upload_rate_limit"]: bytes }).catch(() => {});
+    const items = [];
+    if (dis) items.push({ label: T("SchedStatusLimited"), dis: true }, "-");
+    // a limit that is no preset first, checked
+    if (!LIMITS.some((kb) => kb * 1024 === now))
+      items.push({ label: now % 1024 ? (now / 1024).toFixed(1) + " " + T("UnitKbPerSec") : text(now / 1024), chk: true, dis: dis, run: () => {} });
+    for (const kb of LIMITS) items.push({ label: text(kb), chk: kb * 1024 === now, dis: dis, run: () => set(kb * 1024) });
+    items.push("-", {
+      label: T("MenuLimitCustom"),
+      run: () => {
+        prefsPageId = "bandwidth";
+        openPrefs();
+      },
+    });
+    return items;
+  }
+  for (const [id, download] of [["st-down", true], ["st-up", false]]) {
+    const el = $(id);
+    el.title = T(download ? "BarDownTip" : "BarUpTip");
+    const open = (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (!lastStatus) return;
+      const r = el.getBoundingClientRect();
+      // above the bar; showMenuAt keeps it on screen
+      openMenu(globalLimitItems(download), r.left, r.top - 4);
+      const m = $("menu");
+      showMenuAt(m, RTL ? r.right : r.left, Math.max(0, r.top - m.offsetHeight - 2));
+    };
+    el.addEventListener("click", open);
+    el.addEventListener("contextmenu", open);
   }
   /// nox's update check found a newer Rookparcel ({version, url}; undefined: none, or hosted):
   /// a link to its release page in the status bar.

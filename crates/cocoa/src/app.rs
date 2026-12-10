@@ -586,7 +586,8 @@ pub fn run(cmd: Command) {
                 u.toolbar.setVisible(!u.toolbar.isVisible());
             }
         }
-        UpdateNotice | NetworkStatus => crate::statusbar::run(cmd),
+        UpdateNotice | NetworkStatus | BarDownLimit | BarUpLimit | GlobalDownLimit(_) | GlobalUpLimit(_)
+        | LimitCustom | LimitNote => crate::statusbar::run(cmd),
         ToggleSidebar => {
             if let Some(u) = ui() {
                 collapse(&u.sidebar_item, !u.sidebar_item.isCollapsed());
@@ -677,6 +678,10 @@ pub fn state(cmd: Command) -> (bool, Option<bool>) {
     if let Some(s) = crate::rss::state(cmd) {
         return s;
     }
+    // the global limit menus: the configured limit checked, greyed while the scheduler limits
+    if let Some(s) = crate::statusbar::state(cmd) {
+        return s;
+    }
     // slice I: the search field's modes, the current one checked
     if let Command::SearchNames | Command::SearchSource(_) | Command::SearchAllSources = cmd {
         return crate::search::state(cmd);
@@ -719,12 +724,15 @@ pub fn state(cmd: Command) -> (bool, Option<bool>) {
 pub fn hidden(cmd: Command) -> Option<bool> {
     match cmd {
         Command::Lock => crate::lock::enabled().map(|on| !on),
-        _ => None,
+        _ => crate::statusbar::hidden(cmd),
     }
 }
 
 /// The text of an item that follows the state (Show or Hide), `None` for the others.
 pub fn title(cmd: Command) -> Option<String> {
+    if let Some(t) = crate::statusbar::title(cmd) {
+        return Some(t);
+    }
     let u = ui()?;
     let t = match cmd {
         Command::ToggleToolbar if u.toolbar.isVisible() => tr!(MacHideToolbar),

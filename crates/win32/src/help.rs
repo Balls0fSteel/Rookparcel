@@ -421,6 +421,13 @@ pub unsafe fn menu_select(status: HWND, wparam: usize, lparam: LPARAM) {
     }
 }
 
+/// [`menu_select`] for an item that has no help of its own: the status bar's simple mode, empty.
+pub unsafe fn menu_select_none(status: HWND) {
+    if !status.is_null() {
+        unsafe { show_simple(status, "") }
+    }
+}
+
 /// The toolbar's hot button changed (`TBN_HOTITEMCHANGE`): its help in the status bar, or the
 /// parts back when the pointer leaves the toolbar (`button` `None`).
 pub unsafe fn toolbar_hot(status: HWND, button: Option<S>) {

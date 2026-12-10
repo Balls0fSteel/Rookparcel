@@ -39,6 +39,7 @@ use rookparcel_frontend::import::{self, Begin, Client};
 use rookparcel_frontend::integration::{Integration, MINIMIZED};
 use rookparcel_frontend::ip_filter_list::{self, IpFilterList};
 use rookparcel_frontend::lang::{self, gtk_mnemonic};
+use rookparcel_frontend::limits;
 use rookparcel_frontend::model::TorrentList;
 use rookparcel_frontend::options::{self, GuiOptions, Options};
 use rookparcel_frontend::prefs::Prefs;
@@ -1715,6 +1716,20 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
         }
     });
     status[0].add_controller(net_click);
+    // the download and upload parts: a click (either button) sets the global limit
+    for (label, download) in [(&status[2], true), (&status[3], false)] {
+        label.set_tooltip_text(Some(limits::tooltip(download)));
+        let click = gtk::GestureClick::new();
+        click.set_button(0);
+        click.connect_released(move |g, _, x, y| {
+            if matches!(g.current_button(), 1 | 3) {
+                if let Some(w) = g.widget() {
+                    limit_popup(download, &w, x, y);
+                }
+            }
+        });
+        label.add_controller(click);
+    }
     statusbar.set_margin_top(2);
     statusbar.set_margin_bottom(2);
     let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -2042,6 +2057,11 @@ fn start_tray(window: &gtk::ApplicationWindow) {
     let tray = Tray::start(crate::tray::Hooks {
         activate: Box::new(toggle_window),
         command: Box::new(tray_command),
+        limits: Box::new(|download| {
+            with_app(|a| limits::menu(&a.prefs, a.scheduler.mode(), download))
+                .unwrap_or_else(|| limits::menu(&Prefs::default(), Mode::Full, download))
+        }),
+        set_limit: Box::new(tray_limit),
         state: Box::new(|| {
             // Lock is offered with a PIN, and never while the lock is off (D71)
             let (window_visible, has_pin) = with_app(|a| {
@@ -2173,9 +2193,26 @@ fn tray_command(c: TrayCommand) {
                 a.handle.post_torrent_updates();
             });
         }
+        // a submenu: its choices come through `tray_limit`
+        TrayCommand::Limit(_) => {}
         TrayCommand::Lock => lock_windows(),
         // also while locked, without the PIN (D69)
         TrayCommand::Exit => quit_app(),
+    }
+}
+
+/// A choice of the tray's Set Download/Upload Limit (`None`: Custom..., Preferences >
+/// Bandwidth over the window); none while locked (a click on a menu the host kept from before).
+fn tray_limit(download: bool, bytes: Option<u32>) {
+    if locked() {
+        return;
+    }
+    match bytes {
+        Some(bytes) => set_global_limit(download, bytes),
+        None => {
+            show_window();
+            preferences_at(Some("bandwidth"));
+        }
     }
 }
 
@@ -3043,7 +3080,9 @@ fn update_status() {
             None => tr!(NetNoIncoming).to_owned(),
         };
         let net = rookparcel_frontend::network::with_status(s, net);
-        let [down, up] = status::bar_rates(s);
+        let caps = [true, false]
+            .map(|download| limits::in_force(&a.prefs, &a.schedule, a.scheduler.mode(), download));
+        let [down, up] = status::bar_rates(s, caps);
         let texts = [
             match a.scheduler.status_text() {
                 Some(sched) => format!("{net} | {sched}"),
@@ -3063,6 +3102,7 @@ fn update_status() {
     }
     crate::icons::set_state(&ui.net_icon, network_icon(has_incoming));
     if let Some(t) = tray() {
+        t.sync_limits();
         let tip = with_app(|a| {
             let s = &a.stats;
             tr!(
@@ -3316,6 +3356,24 @@ fn add_actions(window: &gtk::ApplicationWindow, list: &List) {
         });
         window.add_action(&a);
     }
+    // the status bar's limit menus (`limit_popup`): the global limits, bytes per second
+    for (name, download) in LIMIT_ACTIONS.into_iter().zip([true, false]) {
+        let a = stateful_action(name, Some(glib::VariantTy::UINT32), &0u32.to_variant());
+        a.connect_activate(move |_, v| {
+            if let Some(bytes) = v.and_then(|v| v.get::<u32>()) {
+                set_global_limit(download, bytes);
+            }
+        });
+        window.add_action(&a);
+    }
+    let custom = action("limit-custom", None);
+    custom.connect_activate(|_, _| preferences_at(Some("bandwidth")));
+    window.add_action(&custom);
+    // the scheduler's note above them: never enabled, so shown greyed (an item without an
+    // action is not)
+    let note = action("limit-note", None);
+    note.set_enabled(false);
+    window.add_action(&note);
     let super_seed = stateful_action("super-seed", None, &false.to_variant());
     super_seed.connect_activate(|_, _| toggle_super_seeding());
     window.add_action(&super_seed);
@@ -3649,6 +3707,57 @@ fn set_label(label: &str) {
         save_prefs(a);
     });
     refresh();
+}
+
+/// The window's actions of the global download and upload limits ([`limit_popup`]).
+const LIMIT_ACTIONS: [&str; 2] = ["global-dl-limit", "global-ul-limit"];
+
+/// A click on the status bar's download or upload part: the global limit's menu at (x, y) of
+/// `widget` ([`limits::menu`]), the scheduler's note greyed on top while it limits (and the
+/// choices greyed with it), then Custom..., which opens Preferences > Bandwidth.
+fn limit_popup(download: bool, widget: &gtk::Widget, x: f64, y: f64) {
+    let Some((m, window)) =
+        with_app(|a| (limits::menu(&a.prefs, a.scheduler.mode(), download), a.window.clone()))
+    else {
+        return;
+    };
+    let name = LIMIT_ACTIONS[usize::from(!download)];
+    // the check mark is the action's state, the greying its being enabled
+    if let Some(a) = window.lookup_action(name).and_downcast::<gio::SimpleAction>() {
+        let configured = m.choices.iter().find(|c| c.checked).map_or(0, |c| c.bytes);
+        a.set_state(&configured.to_variant());
+        a.set_enabled(m.enabled);
+    }
+    let menu = gio::Menu::new();
+    if let Some(note) = m.note {
+        let notes = gio::Menu::new();
+        notes.append(Some(note), Some("win.limit-note"));
+        menu.append_section(None, &notes);
+    }
+    let choices = gio::Menu::new();
+    for c in &m.choices {
+        let i = gio::MenuItem::new(Some(&c.text), None);
+        i.set_action_and_target_value(Some(&format!("win.{name}")), Some(&c.bytes.to_variant()));
+        choices.append_item(&i);
+    }
+    menu.append_section(None, &choices);
+    let custom = gio::Menu::new();
+    custom.append(Some(&gtk_mnemonic(m.custom)), Some("win.limit-custom"));
+    menu.append_section(None, &custom);
+    popup_menu(&menu, widget, widget, x, y);
+}
+
+/// A choice of [`limit_popup`] or the tray's Set Download/Upload Limit: the global limit,
+/// stored and applied as Preferences' OK does (through the scheduler; a remote window's server
+/// gets it with its settings).
+fn set_global_limit(download: bool, bytes: u32) {
+    with_app(|a| {
+        let mut o = Options::load(&a.prefs, &a.save_path);
+        limits::set(&mut o, download, bytes);
+        // saved by `apply_options`; not Preferences' confirmation of every setting (D70)
+        apply_options(a, &o);
+    });
+    update_status();
 }
 
 /// Bandwidth Allocation: the selected torrents' download or upload limit (bytes per second).

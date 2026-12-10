@@ -151,6 +151,8 @@ From left to right:
 
 With **Keep ping low** holding the speeds down, the speed parts add the automatic limit, for example "D: 400 kB/s (auto 450 kB/s) T: 2.10 GB".
 
+*New in 1.3.4:* a click (or right-click) on the download or upload part opens a menu of global limits: **Unlimited**, 10 to 5000 kB/s with the one set checked, and **Custom...**, which opens Preferences > Bandwidth. While a limit is set the part shows it, for example "D: 1.2 MB/s (limit 500 kB/s) T: 3.40 GB". During the scheduler's Limited hours it shows the scheduler's limit and the menu is greyed. The tray menu has the same choices under **Set Download Limit** and **Set Upload Limit**, and so does the Web UI's status bar.
+
 *New in 1.1.58:* while **Use only this network** finds no matching adapter, the network part says "Waiting for the network", and hovering it shows your address as trackers see it. The **Port ... in use** text came with profiles in 1.1.45.
 
 See [Connection, ports and firewall](Connection-ports-and-firewall), [Speed limits and scheduler](Speed-limits-and-scheduler) and [Keep ping low](Keep-ping-low).

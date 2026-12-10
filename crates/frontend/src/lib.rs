@@ -69,6 +69,7 @@ pub mod integration;
 pub mod ip_filter_list;
 pub mod lang;
 pub mod legacy;
+pub mod limits;
 pub mod model;
 pub mod network;
 pub mod options;

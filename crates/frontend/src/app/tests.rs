@@ -612,7 +612,8 @@ fn status_bar_title_and_tray_texts() {
     assert_eq!(bar.net, tr!(NetOk));
     assert_eq!(bar.net_icon, crate::icons::network_icon(true));
     assert_eq!(bar.dht, tr!(BarDht, count = 42));
-    assert_eq!([bar.down, bar.up], crate::status::bar_rates(&stats));
+    assert_eq!([bar.down, bar.up], crate::status::bar_rates(&stats, [0, 0]));
+    assert_eq!((bar.down_tip, bar.up_tip), (tr!(BarDownTip), tr!(BarUpTip)));
     assert!(!bar.port_taken && bar.update.is_none());
     assert_eq!(core.title(), profile::name_build());
     assert_eq!(
@@ -1223,4 +1224,39 @@ fn a_magnet_waits_for_the_check_in_upload_mode() {
     });
     assert!(core.list().ids().all(|id| core.list().extra(id).fake.is_none()));
     assert!(core.checks.is_empty());
+}
+
+#[test]
+fn the_status_bar_menu_sets_the_global_limit() {
+    let mut core = Setup::new().start("bar-limit");
+    let m = core.limit_menu(true);
+    assert!(m.enabled && m.choices[0].checked && m.choices[0].bytes == 0);
+    let ev = core.set_global_limit(true, 500 * 1024);
+    assert!(ev.status);
+    assert_eq!(core.options().settings.download_rate_limit, 500 * 1024);
+    assert_eq!(core.options().settings.upload_rate_limit, 0);
+    assert!(core.limit_menu(true).choices.iter().any(|c| c.checked && c.bytes == 500 * 1024));
+    assert!(core.limit_menu(false).choices[0].checked);
+    let bar = core.status_bar();
+    assert!(bar.down.contains("(limit 500 kB/s)"), "{}", bar.down);
+    assert_eq!(bar.up, crate::status::bar_rates(core.stats(), [0, 0])[1]);
+    // in the preferences, as Preferences' OK leaves it
+    assert_eq!(crate::limits::configured(core.prefs(), true), 500 * 1024);
+    core.set_global_limit(true, 0);
+    assert_eq!(core.status_bar().down, crate::status::bar_rates(core.stats(), [0, 0])[0]);
+}
+
+#[test]
+fn the_scheduler_greys_the_limit_menu_and_shows_its_limit() {
+    let mut s = Setup::new();
+    s.options.gui.schedule.enabled = true;
+    s.options.gui.schedule.table = [Mode::Limited; crate::scheduler::CELLS];
+    s.options.gui.schedule.limited_down_kib = 300;
+    let mut core = s.start("bar-limit-sched");
+    core.tick(Instant::now());
+    assert_eq!(core.scheduler.mode(), Mode::Limited);
+    let m = core.limit_menu(true);
+    assert!(!m.enabled && m.note.is_some());
+    assert_eq!(core.limit_in_force(true), 300 * 1024);
+    assert!(core.status_bar().down.contains("(limit 300 kB/s)"));
 }

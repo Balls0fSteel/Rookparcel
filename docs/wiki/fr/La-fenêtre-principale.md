@@ -153,6 +153,8 @@ De gauche à droite :
 
 Quand **Garder un ping bas** freine les vitesses, les éléments de vitesse ajoutent la limite automatique, par exemple « R : 400 kB/s (auto 450 kB/s) T : 2.10 GB ».
 
+*Nouveau en 1.3.4 :* un clic (ou clic droit) sur l'élément de réception ou d'envoi ouvre un menu des limites globales : **Illimitée**, de 10 à 5000 kB/s avec celle en vigueur cochée, et **Personnalisée...**, qui ouvre Préférences > Bande passante. Tant qu'une limite est fixée, l'élément l'affiche, par exemple « R : 1.2 MB/s (limite 500 kB/s) T : 3.40 GB ». Pendant les heures Limité du planificateur, il montre la limite du planificateur et le menu est grisé. Le menu de la zone de notification propose les mêmes choix sous **Définir la limite de réception** et **Définir la limite d'envoi**, tout comme la barre d'état de l'interface web.
+
 *Nouveau dans la 1.1.58 :* tant que **Utiliser uniquement ce réseau** ne trouve aucune carte correspondante, l'élément réseau indique « En attente du réseau », et le survoler montre votre adresse telle que les trackers la voient. Le texte **Port ... déjà utilisé** est venu avec les profils dans la 1.1.45.
 
 Voir [Connexion, ports et pare-feu](Connexion-ports-et-pare-feu), [Limites de vitesse et planificateur](Limites-de-vitesse-et-planificateur) et [Garder un ping bas](Garder-un-ping-bas).

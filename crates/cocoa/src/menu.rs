@@ -16,7 +16,7 @@ use rookparcel_frontend::actions::{LIMITS, limit_text};
 use rookparcel_frontend::auto_shutdown::Mode;
 use rookparcel_frontend::tr;
 
-use crate::commands::Command;
+use crate::commands::{CURRENT_LIMIT, Command};
 use crate::ui::text;
 
 /// A key equivalent: the key (lower case, or a special character) and its modifiers.
@@ -407,7 +407,24 @@ pub fn dock(window_visible: bool, locked: bool, can_lock: bool) -> Vec<Item> {
         Item::Sep,
         c(StartAll, tr!(MenuStartAll), None),
         c(StopAll, tr!(MenuStopAll), None),
+        Item::Sep,
+        sub(tr!(MenuSetDownLimit), global_limits(true), Role::Plain),
+        sub(tr!(MenuSetUpLimit), global_limits(false), Role::Plain),
     ]);
+    items
+}
+
+/// The global download or upload limit menu (the status bar's speed parts, and the Dock's and
+/// status item's submenus): the scheduler's note, the configured limit when it is no preset,
+/// Unlimited and the presets, Custom.... `app::state` checks and greys them, `app::hidden`
+/// shows the note and the configured limit only when there are such, `app::title` names that
+/// limit ([`rookparcel_frontend::limits::menu`]).
+pub fn global_limits(download: bool) -> Vec<Item> {
+    use Command::*;
+    let limit = |i: u16| if download { GlobalDownLimit(i) } else { GlobalUpLimit(i) };
+    let mut items = vec![c(LimitNote, tr!(SchedStatusLimited), None), c(limit(CURRENT_LIMIT), "", None)];
+    items.extend(LIMITS.iter().enumerate().map(|(i, &kib)| c(limit(i as u16), &limit_text(kib), None)));
+    items.extend([Item::Sep, c(LimitCustom, tr!(MenuLimitCustom), None)]);
     items
 }
 
@@ -666,6 +683,9 @@ mod tests {
                     | Command::DeleteTag
                     // D82: the Peers tab's attribution link (a button)
                     | Command::GeoipLink
+                    // the status bar's speed parts (buttons that open `global_limits`)
+                    | Command::BarDownLimit
+                    | Command::BarUpLimit
             )
         };
         for c in crate::commands::ALL {
@@ -703,6 +723,7 @@ mod tests {
         }
         walk(&tree());
         walk(&dock(false, false, true));
+        walk(&global_limits(true));
         walk(&locked_tree());
         walk(&tag_items(&["tv".into()]));
         walk(&sidebar_tag_items());
@@ -857,6 +878,26 @@ mod tests {
         // Show Rookparcel, whatever the window was
         let Item::Cmd { title, .. } = &dock(true, true, true)[0] else { panic!() };
         assert_eq!(title, &text(tr!(MenuShow)));
+    }
+
+    #[test]
+    fn the_limit_menus_offer_every_preset_and_custom() {
+        for download in [true, false] {
+            let items = cmds(&global_limits(download));
+            let limit =
+                |i: u16| if download { Command::GlobalDownLimit(i) } else { Command::GlobalUpLimit(i) };
+            assert_eq!(items[..2], [Command::LimitNote, limit(CURRENT_LIMIT)]);
+            assert_eq!(items.len(), 2 + LIMITS.len() + 1);
+            assert_eq!(items[2], limit(0));
+            assert_eq!(items.last(), Some(&Command::LimitCustom));
+            assert!(items.iter().all(|c| !c.needs_selection() && !c.works_locked()));
+        }
+        let dock = dock(true, false, false);
+        let subs: Vec<_> = dock
+            .iter()
+            .filter_map(|i| if let Item::Sub { title, .. } = i { Some(title.clone()) } else { None })
+            .collect();
+        assert_eq!(subs, [text(tr!(MenuSetDownLimit)), text(tr!(MenuSetUpLimit))]);
     }
 
     #[test]

@@ -15,6 +15,8 @@ Los límites globales se aplican a todos los torrents juntos.
 3. En **Límite global de velocidad de bajada**, defina **Velocidad máxima de bajada (kB/s): [0: ilimitada]**.
 4. Haga clic en **Aceptar** o **Aplicar**. Los nuevos límites se aplican de inmediato.
 
+**Más rápido, desde 1.3.4:** haga clic en la parte **B:** o **S:** de la barra de estado (o use **Establecer límite de bajada** y **Establecer límite de subida** en el menú de la bandeja) y elija un límite; **Personalizado...** abre esta página. La parte muestra entonces el límite vigente, por ejemplo «B: 1.2 MB/s (límite 500 kB/s) T: 3.40 GB».
+
 ![Preferencias, página Ancho de banda](images/prefs-bandwidth.png)
 
 Ambos son ilimitados de forma predeterminada. Un límite de subida es el motivo habitual para definir uno: cuando Rookparcel sube tan rápido como permite la línea, las páginas web, los juegos y las llamadas van más lentos para todos en casa.

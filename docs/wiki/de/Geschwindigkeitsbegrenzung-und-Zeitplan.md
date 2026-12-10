@@ -15,6 +15,8 @@ Die globalen Begrenzungen deckeln alle Torrents zusammen.
 3. Stellen Sie unter **Globale Begrenzung der Download-Rate** **Maximale Download-Rate (kB/s): [0: unbegrenzt]** ein.
 4. Klicken Sie auf **OK** oder **Übernehmen**. Die neuen Begrenzungen gelten sofort.
 
+**Schneller, ab 1.3.4:** Klicken Sie auf den **D:**- oder **U:**-Teil der Statusleiste (oder nutzen Sie **Download-Limit festlegen** und **Upload-Limit festlegen** im Menü des Infobereichs) und wählen Sie eine Begrenzung; **Benutzerdefiniert...** öffnet diese Seite. Der Teil zeigt dann die geltende Begrenzung, zum Beispiel „D: 1.2 MB/s (Limit 500 kB/s) G: 3.40 GB“.
+
 ![Einstellungen, Seite „Bandbreite“](images/prefs-bandwidth.png)
 
 Beide sind standardmäßig unbegrenzt. Ein begrenzter Upload ist der übliche Grund, eine zu setzen: Wenn Rookparcel so schnell hochlädt, wie die Leitung erlaubt, werden Webseiten, Spiele und Anrufe für alle im Haus langsamer.

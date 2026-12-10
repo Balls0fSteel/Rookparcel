@@ -15,6 +15,8 @@ Az általános korlátok az összes torrentet együtt korlátozzák.
 3. Az **A letöltési sebesség általános korlátja** alatt adja meg a **Legnagyobb letöltési sebesség (kB/s): [0: korlátlan]** értékét.
 4. Kattintson az **OK** vagy az **Alkalmaz** gombra. Az új korlátok azonnal érvénybe lépnek.
 
+**Gyorsabban, az 1.3.4-től:** kattintson az állapotsor **L:** vagy **F:** részére (vagy használja a tálca menüjének **Letöltési korlát** és **Feltöltési korlát** pontját), és válasszon korlátot; az **Egyéni...** ezt az oldalt nyitja meg. A rész ezután az érvényes korlátot mutatja, például „L: 1.2 MB/s (korlát 500 kB/s) Ö: 3,40 GB”.
+
 ![A Tulajdonságok Sávszélesség oldala](images/prefs-bandwidth.png)
 
 Alapértelmezés szerint mindkettő korlátlan. Általában a feltöltés korlátozása az oka, hogy valaki beállít egyet: amikor a Rookparcel olyan gyorsan tölt fel, ahogy a vonal engedi, a weboldalak, a játékok és a hívások mindenkinek lelassulnak a háznál.
