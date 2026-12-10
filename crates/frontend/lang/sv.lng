@@ -65,6 +65,7 @@ ColDate=Datum
 ColFeed=Flöde
 ColUrl=URL
 ColTags=Taggar
+ColSeedingTime=Seedtid
 TrackerWorking=Fungerar
 TrackerWorkingMessage=Fungerar: {message}
 Updating=Uppdaterar...

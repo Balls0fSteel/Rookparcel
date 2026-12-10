@@ -65,6 +65,7 @@ ColDate=날짜
 ColFeed=피드
 ColUrl=URL
 ColTags=태그
+ColSeedingTime=시드 시간
 TrackerWorking=작동 중
 TrackerWorkingMessage=작동 중: {message}
 Updating=갱신 중...

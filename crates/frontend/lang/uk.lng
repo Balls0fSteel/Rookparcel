@@ -65,6 +65,7 @@ ColDate=Дата
 ColFeed=Стрічка
 ColUrl=URL
 ColTags=Теги
+ColSeedingTime=Час роздачі
 TrackerWorking=Працює
 TrackerWorkingMessage=Працює: {message}
 Updating=Оновлення...

@@ -65,6 +65,7 @@ ColDate=Data
 ColFeed=Kanał
 ColUrl=URL
 ColTags=Znaczniki
+ColSeedingTime=Czas seedowania
 TrackerWorking=Działa
 TrackerWorkingMessage=Działa: {message}
 Updating=Aktualizowanie...

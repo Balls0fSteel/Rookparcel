@@ -65,6 +65,7 @@ ColDate=Dátum
 ColFeed=Kanál
 ColUrl=URL
 ColTags=Značky
+ColSeedingTime=Čas zdieľania
 TrackerWorking=Funguje
 TrackerWorkingMessage=Funguje: {message}
 Updating=Aktualizácia...

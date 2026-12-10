@@ -65,6 +65,7 @@ ColDate=תאריך
 ColFeed=הזנה
 ColUrl=URL
 ColTags=תגיות
+ColSeedingTime=זמן שיתוף
 TrackerWorking=פועל
 TrackerWorkingMessage=פועל: {message}
 Updating=מעדכן...

@@ -65,6 +65,7 @@ ColDate=Датум
 ColFeed=Довод
 ColUrl=URL
 ColTags=Тагови
+ColSeedingTime=Време дељења
 TrackerWorking=Ради
 TrackerWorkingMessage=Ради: {message}
 Updating=Ажурирање...

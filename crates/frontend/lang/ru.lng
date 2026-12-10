@@ -65,6 +65,7 @@ ColDate=Дата
 ColFeed=Лента
 ColUrl=URL
 ColTags=Теги
+ColSeedingTime=Время раздачи
 TrackerWorking=Работает
 TrackerWorkingMessage=Работает: {message}
 Updating=Обновление...

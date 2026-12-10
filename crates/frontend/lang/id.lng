@@ -65,6 +65,7 @@ ColDate=Tanggal
 ColFeed=Umpan
 ColUrl=URL
 ColTags=Tag
+ColSeedingTime=Waktu seeding
 TrackerWorking=Berfungsi
 TrackerWorkingMessage=Berfungsi: {message}
 Updating=Memperbarui...

@@ -65,6 +65,7 @@ ColDate=التاريخ
 ColFeed=الخلاصة
 ColUrl=URL
 ColTags=الوسوم
+ColSeedingTime=مدة المشاركة
 TrackerWorking=يعمل
 TrackerWorkingMessage=يعمل: {message}
 Updating=جارٍ التحديث...

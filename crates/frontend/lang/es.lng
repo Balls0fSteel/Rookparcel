@@ -65,6 +65,7 @@ ColDate=Fecha
 ColFeed=Canal
 ColUrl=URL
 ColTags=Marcas
+ColSeedingTime=Tiempo sembrando
 TrackerWorking=Funciona
 TrackerWorkingMessage=Funciona: {message}
 Updating=Actualizando...

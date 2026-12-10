@@ -65,6 +65,7 @@ ColDate=Dată
 ColFeed=Flux
 ColUrl=URL
 ColTags=Marcaje
+ColSeedingTime=Timp de partajare
 TrackerWorking=Funcționează
 TrackerWorkingMessage=Funcționează: {message}
 Updating=Se actualizează...

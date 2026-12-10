@@ -65,6 +65,7 @@ ColDate=Дата
 ColFeed=Емисия
 ColUrl=URL
 ColTags=Тагове
+ColSeedingTime=Време на споделяне
 TrackerWorking=Работи
 TrackerWorkingMessage=Работи: {message}
 Updating=Обновяване...

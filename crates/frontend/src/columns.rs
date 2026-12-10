@@ -48,6 +48,8 @@ pub enum Column {
     Wasted,
     /// The torrent's tags (D76): after µTorrent 2.2.1's columns, off by default.
     Tags,
+    /// How long the torrent has seeded, all told (issue #20): off by default.
+    SeedingTime,
 }
 
 /// Cell alignment.
@@ -60,7 +62,7 @@ pub enum Align {
 impl Column {
     /// In µTorrent 2.2.1's default order. This is also the stable identity order used when
     /// saving the layout, so append new columns at the end.
-    pub const ALL: [Column; 25] = [
+    pub const ALL: [Column; 26] = [
         Column::Name,
         Column::QueuePosition,
         Column::Size,
@@ -86,6 +88,7 @@ impl Column {
         Column::SaveAs,
         Column::Wasted,
         Column::Tags,
+        Column::SeedingTime,
     ];
 
     /// Short stable key for saved layouts.
@@ -116,6 +119,7 @@ impl Column {
             Column::SaveAs => "saveas",
             Column::Wasted => "wasted",
             Column::Tags => "tags",
+            Column::SeedingTime => "seedtime",
         }
     }
 
@@ -150,6 +154,7 @@ impl Column {
             Column::SaveAs => tr!(ColSaveAs),
             Column::Wasted => tr!(ColWasted),
             Column::Tags => tr!(ColTags),
+            Column::SeedingTime => tr!(ColSeedingTime),
         }
     }
 
@@ -163,6 +168,7 @@ impl Column {
             Column::AddedOn | Column::CompletedOn => 125,
             Column::Tracker | Column::SaveAs => 180,
             Column::Tags => 120,
+            Column::SeedingTime => 100,
             _ => 70,
         }
     }
@@ -212,6 +218,7 @@ impl Column {
                 | Column::Peers
                 | Column::Ratio
                 | Column::Done
+                | Column::SeedingTime
         )
     }
 
@@ -262,6 +269,9 @@ impl Column {
             Column::SaveAs => st.save_path.clone(),
             Column::Wasted => fmt::size(st.total_failed_bytes + st.total_redundant_bytes),
             Column::Tags => crate::tags::display(x.tags),
+            // never seeded: empty, as the other unknown values
+            Column::SeedingTime if st.seeding_duration == 0 => String::new(),
+            Column::SeedingTime => fmt::duration(st.seeding_duration),
         }
     }
 
@@ -304,6 +314,7 @@ impl Column {
             Column::Wasted => (a.total_failed_bytes + a.total_redundant_bytes)
                 .cmp(&(b.total_failed_bytes + b.total_redundant_bytes)),
             Column::Tags => crate::tags::cmp_lists(xa.tags, xb.tags),
+            Column::SeedingTime => a.seeding_duration.cmp(&b.seeding_duration),
         }
     }
 }
@@ -603,10 +614,26 @@ mod tests {
         assert_eq!(Column::UpSpeed.text(&st, x), "");
     }
 
-    /// D76: the Tags column is the last one, off by default, its cell the sorted names.
+    /// Issue #20: the Seeding Time column is the last one, off by default, empty for a torrent
+    /// that never seeded, sorted by seconds and longest first.
+    #[test]
+    fn the_seeding_time_column() {
+        assert_eq!(Column::ALL.last(), Some(&Column::SeedingTime));
+        assert!(!Column::SeedingTime.default_visible());
+        assert!(Column::SeedingTime.default_descending());
+        assert_eq!((Column::SeedingTime.key(), Column::SeedingTime.align()), ("seedtime", Align::Right));
+        assert_eq!(Column::SeedingTime.title(), crate::tr!(ColSeedingTime));
+        let at = |s| TorrentStatus { seeding_duration: s, ..TorrentStatus::default() };
+        let x = RowExtra::default();
+        assert_eq!(Column::SeedingTime.text(&at(0), x), "");
+        assert_eq!(Column::SeedingTime.text(&at(93_600), x), fmt::duration(93_600));
+        assert_eq!(Column::SeedingTime.cmp(&at(59), &at(3600), x, x), Ordering::Less);
+    }
+
+    /// D76: the Tags column comes after µTorrent 2.2.1's, off by default, its cell the sorted names.
     #[test]
     fn the_tags_column() {
-        assert_eq!(Column::ALL.last(), Some(&Column::Tags));
+        assert_eq!(Column::ALL[Column::ALL.len() - 2], Column::Tags);
         assert!(!Column::Tags.default_visible());
         assert_eq!((Column::Tags.key(), Column::Tags.align()), ("tags", Align::Left));
         assert_eq!(Column::Tags.title(), crate::tr!(ColTags));

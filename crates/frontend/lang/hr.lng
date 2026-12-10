@@ -65,6 +65,7 @@ ColDate=Datum
 ColFeed=Kanal
 ColUrl=URL
 ColTags=Tagovi
+ColSeedingTime=Vrijeme dijeljenja
 TrackerWorking=Radi
 TrackerWorkingMessage=Radi: {message}
 Updating=Ažuriranje...

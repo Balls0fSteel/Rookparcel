@@ -4,6 +4,22 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-10_083813_1796888293: 1.3.2, a Seeding Time column in the torrent list (issue #20); the release is 1.3.2
+
+- **Asked:** juanpide: a Seeding Time column, for private trackers' hit-and-run rules.
+- **Built:** `Column::SeedingTime`, the 26th list column (key `seedtime`, Web UI `seeding_time`),
+  after Tags: off by default, 100 px, right-aligned, `fmt::duration` of the engine's
+  `seeding_duration` (empty for a torrent that never seeded), sorted longest first on the
+  first click. Every GUI, the Web UI and the saved layouts take it from `Column::ALL`; the
+  value was already on the remote wire, so the protocol stays 26. Titles in all 34 tables,
+  machine-made from each table's own words for seeding; the wiki's column table (five
+  languages).
+- **The owner:** one release with issue #19's fix, so 1.3.1 (pushed, never tagged) becomes
+  1.3.2: the notes are docs/releases/1.3.2.md.
+- **Validation:** Mac: workspace nextest 2117 (two tests that counted 25 columns now follow the
+  list), clippy; the Web UI with nox's mock library in the in-app browser: the column turned on
+  from the header menu, 27s for seeds, empty while downloading; 80 px cut its title, hence 100.
+
 ## 2026-12-10_082844_1796887724: 1.3.1, the release: DHT on Windows (issue #19)
 
 - **Release text:** docs/releases/1.3.1.md, the Flatpak metainfo, the version lines of the

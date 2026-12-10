@@ -65,6 +65,7 @@ ColDate=تاریخ
 ColFeed=خوراک
 ColUrl=URL
 ColTags=تگ‌ها
+ColSeedingTime=مدت اشتراک
 TrackerWorking=در حال کار
 TrackerWorkingMessage=در حال کار: {message}
 Updating=در حال به‌روزرسانی...

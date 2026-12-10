@@ -65,6 +65,7 @@ ColDate=Datum
 ColFeed=Feed
 ColUrl=URL
 ColTags=Tags
+ColSeedingTime=Seedtijd
 TrackerWorking=Werkt
 TrackerWorkingMessage=Werkt: {message}
 Updating=Bijwerken...

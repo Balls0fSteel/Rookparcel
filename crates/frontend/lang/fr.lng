@@ -65,6 +65,7 @@ ColDate=Date
 ColFeed=Flux
 ColUrl=URL
 ColTags=Tags
+ColSeedingTime=Temps de partage
 TrackerWorking=Fonctionne
 TrackerWorkingMessage=Fonctionne : {message}
 Updating=Mise à jour...
