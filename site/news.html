@@ -48,6 +48,16 @@
     <!-- Newest first. site/build.py makes news.atom and the home page's latest-news line from
          these articles: keep the id, data-date, news-title and news-lede (docs/WEBSITE.md). -->
 
+    <article class="news-entry" id="v1.3.3" data-date="2026-12-10" aria-labelledby="v1.3.3-h">
+      <h2 id="v1.3.3-h"><a href="#v1.3.3"><time datetime="2026-12-10">Thu 10 Dec 2026</time> — <span class="news-title">Rookparcel 1.3.3</span></a></h2>
+      <p class="news-lede">A Seeding Time column for private trackers' hit-and-run rules, and the DHT no longer goes silent on Windows.</p>
+      <ul class="changes">
+        <li><span class="tag tag-new">New</span><span class="vh">:</span> <span>The torrent list has a Seeding Time column: how long each torrent has seeded in all, kept across restarts. It is off at first: right-click the column headers to show it. The first click on its header sorts the longest first. In the Web UI too.</span></li>
+        <li><span class="tag tag-plat">Windows</span><span class="vh">:</span> <span>The DHT node count no longer falls to zero a few minutes after the start. When a router answered that a packet's time had run out, Windows reported it as an error on Rookparcel's UDP socket and Rookparcel stopped reading there; it now reads past such errors on every UDP socket.</span></li>
+      </ul>
+      <p class="news-links"><a href="https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.3">Download 1.3.3 on GitHub</a> · <a href="https://github.com/Balls0fSteel/Rookparcel/blob/main/docs/releases/1.3.3.md">Full release notes</a></p>
+    </article>
+
     <article class="news-entry" id="v1.3.0" data-date="2026-12-09" aria-labelledby="v1.3.0-h">
       <h2 id="v1.3.0-h"><a href="#v1.3.0"><time datetime="2026-12-09">Wed 9 Dec 2026</time> — <span class="news-title">Rookparcel 1.3.0</span></a></h2>
       <p class="news-lede">More of µTorrent's detail tabs: each peer's port and download speed, and whether the DHT, Local Peer Discovery and Peer Exchange are finding peers. The Mac app takes macOS 26's Liquid Glass look and needs macOS 26 or later.</p>
