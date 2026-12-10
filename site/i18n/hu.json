@@ -90,5 +90,19 @@
  "December": "december",
  "{day} {month} {year}": "{year}. {month} {day}.",
  " and ": " és ",
- "For macOS 11 to 15: {link}.": "macOS 11–15-höz: {link}."
+ "For macOS 11 to 15: {link}.": "macOS 11–15-höz: {link}.",
+ "Your system": "Az Ön rendszere",
+ "Show all": "Mind",
+ "Download for Windows": "Letöltés Windowsra",
+ "Download for Mac": "Letöltés Macre",
+ "Download for Linux": "Letöltés Linuxra",
+ "Windows 10 or 11, 64-bit.": "Windows 10 vagy 11, 64 bites.",
+ "Or the portable zip, which installs nothing: {link}.": "Vagy a hordozható zip, amely semmit sem telepít: {link}.",
+ "Windows warns once before the first start: {link}SmartScreen{end}.": "A Windows az első indítás előtt egyszer figyelmeztet: {link}SmartScreen{end}.",
+ "For Apple silicon and Intel Macs with macOS 26 Tahoe or newer.": "Apple silicon és Intel Macre, macOS 26 Tahoe vagy újabb rendszerrel.",
+ "macOS refuses it the first time: {link}how to open it{end}.": "A macOS elsőre nem engedi megnyitni: {link}így nyithatja meg{end}.",
+ "For 64-bit ARM (aarch64): {link}.": "64 bites ARM-ra (aarch64): {link}.",
+ "For Intel and AMD (x86_64): {link}.": "Intelre és AMD-re (x86_64): {link}.",
+ "An AppImage; it needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 or later).": "AppImage; glibc 2.35 vagy újabb kell hozzá (Ubuntu 22.04, Debian 12, Fedora 36 vagy újabb).",
+ "Flatpak, plain binaries and the server daemon: {link}all Linux files{end}.": "Flatpak, egyszerű binárisok és a szerverdémon: {link}az összes Linux-fájl{end}."
 }

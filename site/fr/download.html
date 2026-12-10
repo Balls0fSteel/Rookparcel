@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="../css/style.css">
 <!-- build:alternates --><!-- /build:alternates -->
 <script src="../js/site.js" defer></script>
+<script src="../js/download.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Aller au contenu</a>
@@ -55,15 +56,17 @@
     </aside>
     <!-- /build:if-prerelease -->
 
+    <!-- build:pick --><!-- /build:pick -->
+
     <p class="guide-link"><a href="install.html">Guide d'installation pas à pas</a> : du téléchargement au programme en marche, avec les avertissements du système au premier lancement.</p>
 
     <section class="section" id="which" aria-labelledby="which-h">
       <h2 id="which-h">Quel fichier me faut-il ?</h2>
       <ul class="which">
-        <li><strong>Windows 10 ou 11</strong> L'installeur met Rookparcel en place et le met ensuite à jour sur place (à partir de la 1.0.1). Le zip portable n'installe rien : décompressez-le et lancez.</li>
-        <li><strong>Bureau Linux</strong> L'AppImage embarque ses bibliothèques et demande glibc 2.35 ou plus récent (Ubuntu 22.04, Debian 12, Fedora 36 ou plus récent). Vous préférez Flatpak ? Prenez le bundle. Les binaires seuls utilisent le GTK 4 et l'OpenSSL 3 de votre système.</li>
-        <li><strong>Serveur Linux</strong> L'AppImage <code>rookparcel-nox</code>, ou <code>rookparcel-nox</code> tiré des binaires seuls, avec son <a href="#headless">interface web</a>.</li>
-        <li><strong>Mac</strong> L'image disque, pour les Mac Apple silicon comme Intel. Les serveurs peuvent utiliser <code>rookparcel-nox</code>, sans interface.</li>
+        <li data-sys="windows"><strong>Windows 10 ou 11</strong> L'installeur met Rookparcel en place et le met ensuite à jour sur place (à partir de la 1.0.1). Le zip portable n'installe rien : décompressez-le et lancez.</li>
+        <li data-sys="linux"><strong>Bureau Linux</strong> L'AppImage embarque ses bibliothèques et demande glibc 2.35 ou plus récent (Ubuntu 22.04, Debian 12, Fedora 36 ou plus récent). Vous préférez Flatpak ? Prenez le bundle. Les binaires seuls utilisent le GTK 4 et l'OpenSSL 3 de votre système.</li>
+        <li data-sys="linux"><strong>Serveur Linux</strong> L'AppImage <code>rookparcel-nox</code>, ou <code>rookparcel-nox</code> tiré des binaires seuls, avec son <a href="#headless">interface web</a>.</li>
+        <li data-sys="macos"><strong>Mac</strong> L'image disque, pour les Mac Apple silicon comme Intel. Les serveurs peuvent utiliser <code>rookparcel-nox</code>, sans interface.</li>
       </ul>
       <p><code>x64</code> et <code>x86_64</code> désignent les processeurs Intel et AMD ; <code>aarch64</code> et <code>arm64</code> désignent l'ARM 64 bits.</p>
     </section>
