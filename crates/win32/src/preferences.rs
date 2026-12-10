@@ -82,6 +82,8 @@ pub const PAGES: [S; 15] = [
 ];
 /// Connection: where a listen failure in the status bar leads.
 pub const PAGE_CONNECTION: usize = 3;
+/// Bandwidth: where the status bar's and tray's limit menus' Custom... lead.
+pub const PAGE_BANDWIDTH: usize = 4;
 const PAGE_BITTORRENT: usize = 5;
 const PAGE_WEBUI: usize = 8;
 const PAGE_GAMING: usize = 9;

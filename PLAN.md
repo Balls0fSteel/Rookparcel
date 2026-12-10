@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Last updated: 2026-12-10_141639_1796908599
+Last updated: 2026-12-10_215715_1796936235
 
 Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D98](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
@@ -21,9 +21,9 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 - **1.3.0 (2026-12-09), the release of 1.2.148-1.2.152 (D98: a minor version, as it drops macOS 11-15 for the Mac app):** issue #18's Port column (D94), issue #17's Peer dl. column (D96), issue #16's DHT, LSD and PeX rows in the Trackers tab (D97; remote protocol 26), issue #15's Tags button trail (Win32), and the Mac app in the system look on macOS 26 or later (D95). Open: answer issues #15-#18; BACKLOG "Peer dl. column" (the Win32 and Mac windows on a screen), "Trackers tab peer sources", issue #18's Hebrew string; the owner's two Mac choices (row height, status bar), [docs/work/macos-liquid-glass.md](docs/work/macos-liquid-glass.md). Tests: `cargo nextest run` (`.config/nextest.toml`); Windows servers from the `winlab-image` snapshot (`tools/hetzner-windows`).
 - **1.3.3 (2026-12-10; 1.3.1 and 1.3.2 not tagged):** issue #20's Seeding Time column in the torrent list; issue #19, the DHT node count falling to zero on Windows: a UDP read that stopped at an ICMP error (WSAENETRESET) left the socket unread for good (`net::udp_recv`). Open: answer #19 and #20.
+- **1.3.4 (not released):** global limits from a click on the status bar's speeds or the tray (every GUI and the Web UI; [work file](docs/work/done/statusbar-limits.md)). Open: BACKLOG "GTK desktop checks" (a real tray host).
 - **Kept lines (D98, [RELEASING](docs/RELEASING.md#dropping-a-platform-d98)):** `release/1.2` (from `v1.2.147`) for `Rookparcel.app` on macOS 11-15, security and serious fixes only, until Apple stops updating macOS 15 (about autumn 2027). A fix to the parsers, the Web UI or the update check goes there too.
-- **1.2.147:** random listen ports (Windows' reserved blocks). **1.2.146:** Why Suspicious? (D93). **1.2.145:** the fake download check (D93), open: BACKLOG "Fake download check". **1.2.141:** issue #13 (D92), open: answer #13, BACKLOG "Release review 1.2.140".
-- **Earlier:** 1.2.137, 1.2.134 (issue #12), 1.2.127, 1.2.96 (D82-D89), 1.2.70-1.2.81; see CHANGELOG and the archive.
+- **Earlier:** 1.2.147, 1.2.146 and 1.2.145 (D93; open: BACKLOG "Fake download check"), 1.2.141 (issue #13, D92; open: answer #13, BACKLOG "Release review 1.2.140"), 1.2.137, 1.2.134 (issue #12), 1.2.127, 1.2.96 (D82-D89), 1.2.70-1.2.81; see CHANGELOG and the archive.
 - **Settings guard (D70, 1.2.55-1.2.57):** hand checks in BACKLOG "Settings guard".
 - **Native macOS GUI (D52, D61, [MACOS_GUI.md](docs/MACOS_GUI.md)):** since 1.2.19; arm64 and Retina by hand are open (BACKLOG "macOS").
 - **Renamed PaTorrent to Rookparcel** (D59, 1.2.5). Open: upgrading a real PaTorrent 1.2 install on each platform.

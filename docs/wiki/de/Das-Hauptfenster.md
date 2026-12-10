@@ -153,6 +153,8 @@ Von links nach rechts:
 
 Hält **Ping niedrig halten** die Geschwindigkeiten niedrig, fügen die Geschwindigkeitsteile die automatische Grenze hinzu, zum Beispiel „D: 400 kB/s (auto 450 kB/s) G: 2.10 GB“.
 
+*Neu in 1.3.4:* Ein Klick (oder Rechtsklick) auf den Download- oder Upload-Teil öffnet ein Menü der globalen Begrenzungen: **Unbegrenzt**, 10 bis 5000 kB/s mit der eingestellten abgehakt, und **Benutzerdefiniert...**, das Einstellungen > Bandbreite öffnet. Solange eine Begrenzung gesetzt ist, zeigt der Teil sie an, zum Beispiel „D: 1.2 MB/s (Limit 500 kB/s) G: 3.40 GB“. In den Begrenzt-Stunden des Zeitplaners zeigt er dessen Begrenzung, und das Menü ist ausgegraut. Das Menü des Infobereichs hat dieselbe Auswahl unter **Download-Limit festlegen** und **Upload-Limit festlegen**, ebenso die Statusleiste der Weboberfläche.
+
 *Neu in 1.1.58:* Findet **Nur dieses Netzwerk verwenden** keinen passenden Adapter, sagt der Netzwerkteil „Warten auf das Netzwerk“, und wenn Sie darauf zeigen, sehen Sie Ihre Adresse, wie die Tracker sie sehen. Der Text **Port ... belegt** kam mit den Profilen in 1.1.45.
 
 Siehe [Verbindung, Ports und Firewall](Verbindung-Ports-und-Firewall), [Geschwindigkeitsbegrenzung und Zeitplan](Geschwindigkeitsbegrenzung-und-Zeitplan) und [Niedrigen Ping halten](Niedrigen-Ping-halten).

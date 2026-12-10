@@ -13,6 +13,8 @@ The global limits cap all torrents together.
 3. Under **Global Download Rate Limiting**, set **Maximum download rate (kB/s): [0: unlimited]**.
 4. Click **OK** or **Apply**. The new limits apply at once.
 
+**Quicker, from 1.3.4:** click the **D:** or **U:** part of the status bar (or use the tray menu's **Set Download Limit** and **Set Upload Limit**) and pick a limit; **Custom...** opens this page. The part then shows the limit in force, for example "D: 1.2 MB/s (limit 500 kB/s) T: 3.40 GB".
+
 ![Preferences, Bandwidth page](images/prefs-bandwidth.png)
 
 Both are unlimited by default. A limited upload is the usual reason to set one: when Rookparcel uploads as fast as the line allows, web pages, games and calls slow down for everyone in the house.

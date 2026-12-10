@@ -124,6 +124,20 @@ pub enum Command {
     UpdateNotice,
     /// The status bar's network part: Preferences > Connection while the port is taken.
     NetworkStatus,
+    // the global speed limits (the status bar's speed parts, the Dock and the status item)
+    /// The status bar's download part: the global download limit menu.
+    BarDownLimit,
+    /// The status bar's upload part: the global upload limit menu.
+    BarUpLimit,
+    /// A global download limit: an index into `actions::LIMITS`, or [`CURRENT_LIMIT`] for the
+    /// configured limit when it is no preset (shown checked, does nothing).
+    GlobalDownLimit(u16),
+    /// A global upload limit, as [`Command::GlobalDownLimit`].
+    GlobalUpLimit(u16),
+    /// The limit menus' Custom...: Preferences > Bandwidth.
+    LimitCustom,
+    /// The limit menus' greyed note while the scheduler limits the speed.
+    LimitNote,
     // slice F
     /// A control of a torrent dialog (`dialogs::cmd`): the dialog's number and the control's
     /// action, which `dialogs::run` hands to that dialog.
@@ -192,7 +206,7 @@ pub const FILES: [Command; 8] = [
 ];
 
 /// Every command: those without a value, then those with one (at index 0).
-pub const ALL: [Command; 81] = [
+pub const ALL: [Command; 87] = [
     Command::About,
     Command::CheckUpdates,
     Command::Preferences,
@@ -268,6 +282,12 @@ pub const ALL: [Command; 81] = [
     Command::Profile(0),
     Command::DownLimit(0),
     Command::UpLimit(0),
+    Command::BarDownLimit,
+    Command::BarUpLimit,
+    Command::GlobalDownLimit(0),
+    Command::GlobalUpLimit(0),
+    Command::LimitCustom,
+    Command::LimitNote,
     Command::Label(0),
     Command::Tag(0),
     Command::AutoShutdown(0),
@@ -275,6 +295,10 @@ pub const ALL: [Command; 81] = [
     Command::Dialog(0),
     Command::Pref(0),
 ];
+
+/// The value of [`Command::GlobalDownLimit`] and [`Command::GlobalUpLimit`] for the configured
+/// limit when it is none of the presets.
+pub const CURRENT_LIMIT: u16 = u16::MAX;
 
 /// A tag's value part: 16 bits. Tags start at 1, so an untagged item (0) is no command.
 const SHIFT: u32 = 16;
@@ -348,6 +372,13 @@ impl Command {
             // slice C (kinds from 100, apart from the other slices' additions)
             UpdateNotice => (100, 0),
             NetworkStatus => (101, 0),
+            // the global limits (kinds 103-108: 102 is the tests' unknown kind)
+            BarDownLimit => (103, 0),
+            BarUpLimit => (104, 0),
+            GlobalDownLimit(i) => (105, i),
+            GlobalUpLimit(i) => (106, i),
+            LimitCustom => (107, 0),
+            LimitNote => (108, 0),
             // Help > Donate (kind 66: 65 and 102 are the tests' unknown kinds, 70-79 slice H's)
             Donate => (66, 0),
             // Help > Statistics (kind 67)
@@ -464,6 +495,12 @@ impl Command {
             // slice C
             100 => plain(UpdateNotice),
             101 => plain(NetworkStatus),
+            103 => plain(BarDownLimit),
+            104 => plain(BarUpLimit),
+            105 => Some(GlobalDownLimit(v)),
+            106 => Some(GlobalUpLimit(v)),
+            107 => plain(LimitCustom),
+            108 => plain(LimitNote),
             66 => plain(Donate),
             67 => plain(Statistics),
             // slice F

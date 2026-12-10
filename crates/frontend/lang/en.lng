@@ -443,6 +443,18 @@ TitleSpeed=D:{down} U:{up} - {title}
 BarDownAuto=D: {rate} (auto {cap}) T: {total}
 BarUpAuto=U: {rate} (auto {cap}) T: {total}
 
+# BarDown and BarUp while a global speed limit is set (Preferences > Bandwidth, the
+# status bar's menu, or the scheduler's): {cap} is that limit, a speed like 500 kB/s.
+BarDownCap=D: {rate} (limit {cap}) T: {total}
+BarUpCap=U: {rate} (limit {cap}) T: {total}
+
+# The tooltip of the status bar's download part: a click opens a menu of global limits.
+BarDownTip=Click to set the download limit
+BarUpTip=Click to set the upload limit
+
+# The last entry of the status bar's and tray's limit menus: opens Preferences > Bandwidth.
+MenuLimitCustom=&Custom...
+
 # The status bar's network part while "Use only this network" finds no matching network
 # adapter (the VPN is down); torrents wait until it comes back.
 NetWaiting=Waiting for the network

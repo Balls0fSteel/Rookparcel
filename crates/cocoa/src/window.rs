@@ -108,8 +108,10 @@ pub struct Status {
     /// The network icon and text (a click leads to the port while another program has it).
     pub network: Retained<NSButton>,
     pub dht: Retained<NSTextField>,
-    pub down: Retained<NSTextField>,
-    pub up: Retained<NSTextField>,
+    /// The download and upload speeds: a click (or a right click, their own menu) opens the
+    /// global limit menu (`menu::global_limits`).
+    pub down: Retained<NSButton>,
+    pub up: Retained<NSButton>,
 }
 
 /// The main window's parts.
@@ -365,7 +367,15 @@ fn status_bar(mtm: MainThreadMarker) -> Status {
     update.setHidden(true);
     let network = link(Command::NetworkStatus);
     network.setImagePosition(NSCellImagePosition::ImageLeading);
-    let (dht, down, up) = (label(""), label(""), label(""));
+    let dht = label("");
+    let speed = |cmd: Command, download: bool| {
+        let b = link(cmd);
+        let menu = crate::menu::build("", &crate::menu::global_limits(download), mtm);
+        // SAFETY: a menu of our own, kept by the button; its items target `RPTarget`.
+        unsafe { b.setMenu(Some(&menu)) };
+        b
+    };
+    let (down, up) = (speed(Command::BarDownLimit, true), speed(Command::BarUpLimit, false));
     let spacer = layout::spacer(mtm);
     let stack = layout::hstack(&[&update, &spacer, &network, &dht, &down, &up], mtm);
     stack.setSpacing(16.0);

@@ -36,6 +36,7 @@ use rookparcel_frontend::icons::{
 use rookparcel_frontend::import;
 use rookparcel_frontend::ip_filter_list::{self, IpFilterList};
 use rookparcel_frontend::lang::{self, S};
+use rookparcel_frontend::limits;
 use rookparcel_frontend::model::{Filter, TorrentList};
 use rookparcel_frontend::options::{self, GuiOptions, Options};
 use rookparcel_frontend::pref_pages::Features;
@@ -405,6 +406,8 @@ mod cmd {
     pub const PEERS_PORT_COLUMN: u16 = 171;
     /// The Peers tab's menu: Show Peer Download Speed (issue #17, D96), `ui.peers_dl`.
     pub const PEERS_DL_COLUMN: u16 = 172;
+    /// The status bar's and tray's global limit menus: Custom..., Preferences > Bandwidth.
+    pub const LIMIT_CUSTOM: u16 = 173;
     /// File > Profiles' list, by `profile::menu` index (at most 256 entries).
     pub const PROFILE_BASE: u16 = 3700;
     /// The torrent menu's Label list, by `App::menu_labels` index (at most `LABEL_COUNT`).
@@ -416,6 +419,11 @@ mod cmd {
     pub const TAG_COUNT: u16 = rookparcel_frontend::tags::MAX_TAGS as u16;
     pub const DL_LIMIT_BASE: u16 = 2000;
     pub const UL_LIMIT_BASE: u16 = 2100;
+    /// The status bar's and tray's global download and upload limit menus, by
+    /// `limits::Menu::choices` index (the presets and a configured limit that is none).
+    pub const GLOBAL_DL_BASE: u16 = 2200;
+    pub const GLOBAL_UL_BASE: u16 = 2300;
+    pub const GLOBAL_LIMIT_COUNT: u16 = super::LIMITS.len() as u16 + 1;
     pub const COLUMN_BASE: u16 = 3000;
     pub const FILE_PRIO_BASE: u16 = 3100;
     /// Options > Auto Shutdown, by `auto_shutdown::AutoMode::MENU` index.
@@ -567,6 +575,10 @@ struct App {
     /// The network part's own tooltip ([`place_net_tip`]), and where and what it was last put.
     net_part_tip: HWND,
     net_tip_at: Option<(i32, i32, i32, i32, String)>,
+    /// The download and upload parts' own tooltips ([`place_limit_tips`]), and where they were
+    /// last put.
+    limit_tips: [HWND; 2],
+    limit_tips_at: [Option<(i32, i32, i32, i32)>; 2],
     /// Our other windows (Statistics, Search Results) hidden with the main window into the
     /// tray, with whether each was minimized: shown again with it ([`hide_to_tray`]).
     tray_hidden: Vec<(HWND, bool)>,
@@ -1672,6 +1684,8 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
             net_tip: String::new(),
             net_part_tip: crate::help::part_tip(hwnd, status),
             net_tip_at: None,
+            limit_tips: [crate::help::part_tip(hwnd, status), crate::help::part_tip(hwnd, status)],
+            limit_tips_at: [None; 2],
             tray_hidden: Vec::new(),
             update_held: None,
             quitting: false,
@@ -4240,7 +4254,9 @@ unsafe fn update_status_bar() {
         // the General tab's last line shows the same address (D54): repaint it when it moves
         let general_stale = net_tip != a.net_tip && a.show_details && a.page == Page::General;
         a.net_tip = net_tip;
-        let [down, up] = status::bar_rates(s);
+        let caps = [true, false]
+            .map(|download| limits::in_force(&a.prefs, &a.schedule, a.scheduler.mode(), download));
+        let [down, up] = status::bar_rates(s, caps);
         let parts = [net, tr!(BarDht, count = s.dht_nodes), down, up];
         let tip = tr!(
             TrayTip,
@@ -4279,6 +4295,7 @@ unsafe fn update_status_bar() {
             send(status, SB_SETTEXTW, first + *i, w.as_ptr() as LPARAM);
         }
         place_net_tip(status, first);
+        place_limit_tips(status, first);
     }
     if changed {
         tray::set_tip(hwnd, &tip);
@@ -4455,7 +4472,13 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             // the highlighted menu item's help in the status bar (D55)
             WM_MENUSELECT => {
                 if let Some(status) = with_app(|a| a.status) {
-                    crate::help::menu_select(status, wparam, lparam);
+                    if global_limit_submenu(wparam, lparam as HMENU) {
+                        // the tray's Set Download/Upload Limit: the help of the torrent menu's
+                        // items of that name (each selected torrent's limit) would mislead
+                        crate::help::menu_select_none(status);
+                    } else {
+                        crate::help::menu_select(status, wparam, lparam);
+                    }
                 }
                 0
             }
@@ -5185,6 +5208,10 @@ unsafe fn tray_menu(hwnd: HWND) {
                 Some((id, text)) => append(menu, id, text),
                 None => separator(menu),
             }
+            // the global limits after Start All and Stop All (never while locked: not offered)
+            if item.map(|(id, _)| id) == Some(cmd::STOP_ALL) {
+                tray_limit_menus(menu);
+            }
         }
         let mut p: POINT = zeroed();
         GetCursorPos(&mut p);
@@ -5194,6 +5221,34 @@ unsafe fn tray_menu(hwnd: HWND) {
         if id != 0 {
             on_command(hwnd, id);
         }
+    }
+}
+
+/// The tray menu's Set Download Limit and Set Upload Limit: the status bar's limit menus
+/// ([`build_limit_menu`]) as submenus.
+unsafe fn tray_limit_menus(menu: HMENU) {
+    let Some(menus) = with_app(|a| [true, false].map(|d| limits::menu(&a.prefs, a.scheduler.mode(), d)))
+    else {
+        return;
+    };
+    let [down, up] = &menus;
+    unsafe {
+        separator(menu);
+        submenu_icon(menu, build_limit_menu(down), tr!(MenuSetDownLimit), UiIcon::DownloadLimit);
+        submenu_icon(menu, build_limit_menu(up), tr!(MenuSetUpLimit), UiIcon::UploadLimit);
+    }
+}
+
+/// Whether a `WM_MENUSELECT` (`wparam`, `menu`) highlights a submenu of global limits
+/// ([`build_limit_menu`], told by its Custom...), as the tray's Set Download Limit opens.
+unsafe fn global_limit_submenu(wparam: WPARAM, menu: HMENU) -> bool {
+    let (item, flags) = (crate::util::loword(wparam) as i32, crate::util::hiword(wparam) as u32);
+    if flags == 0xffff || flags & MF_POPUP == 0 || menu.is_null() {
+        return false;
+    }
+    unsafe {
+        let sub = GetSubMenu(menu, item);
+        !sub.is_null() && GetMenuState(sub, cmd::LIMIT_CUSTOM as u32, MF_BYCOMMAND) != u32::MAX
     }
 }
 
@@ -5887,6 +5942,19 @@ unsafe fn on_command(hwnd: HWND, id: u16) {
                     let ids = selected_ids();
                     change_tags(|a| tags::toggle(&mut a.list, &mut a.prefs, &ids, &t));
                 }
+            }
+            id if (cmd::GLOBAL_DL_BASE..cmd::GLOBAL_DL_BASE + cmd::GLOBAL_LIMIT_COUNT).contains(&id) => {
+                set_global_limit(hwnd, true, (id - cmd::GLOBAL_DL_BASE) as usize);
+            }
+            id if (cmd::GLOBAL_UL_BASE..cmd::GLOBAL_UL_BASE + cmd::GLOBAL_LIMIT_COUNT).contains(&id) => {
+                set_global_limit(hwnd, false, (id - cmd::GLOBAL_UL_BASE) as usize);
+            }
+            cmd::LIMIT_CUSTOM => {
+                // from the tray: the window comes first, as Preferences belongs to it
+                if IsWindowVisible(hwnd) == 0 || IsIconic(hwnd) != 0 {
+                    show_window(hwnd);
+                }
+                show_preferences_at(hwnd, crate::preferences::PAGE_BANDWIDTH);
             }
             id if (cmd::DL_LIMIT_BASE..cmd::DL_LIMIT_BASE + LIMITS.len() as u16).contains(&id)
                 || (cmd::UL_LIMIT_BASE..cmd::UL_LIMIT_BASE + LIMITS.len() as u16).contains(&id) =>
@@ -7684,6 +7752,49 @@ mod search_tests {
             let r = part_rect(first);
             assert_eq!((rect.left, rect.right), (r.left, r.right));
 
+            // the download part's own tooltip sits on it, behind the update notice too
+            let limit_tool = |k: usize| {
+                use windows_sys::Win32::UI::Controls::{TTM_GETTOOLINFOW, TTTOOLINFOW};
+                let mut text = [0u16; 256];
+                let mut ti: TTTOOLINFOW = zeroed();
+                ti.cbSize = size_of::<TTTOOLINFOW>() as u32;
+                ti.hwnd = with_app(|a| a.status).unwrap();
+                ti.uId = 1;
+                ti.lpszText = text.as_mut_ptr();
+                SendMessageW(
+                    with_app(|a| a.limit_tips[k]).unwrap(),
+                    TTM_GETTOOLINFOW,
+                    0,
+                    &mut ti as *mut _ as LPARAM,
+                );
+                let n = text.iter().position(|&c| c == 0).unwrap_or(0);
+                (String::from_utf16_lossy(&text[..n]), ti.rect)
+            };
+            for (k, download) in [true, false].into_iter().enumerate() {
+                let (text, rect) = limit_tool(k);
+                assert_eq!(text, limits::tooltip(download));
+                let r = part_rect(first + 2 + k);
+                assert_eq!((rect.left, rect.right), (r.left, r.right));
+            }
+            // a pick in the download part's menu: the global limit, stored, in the bar
+            let pick = |base: u16, bytes: u32, download: bool| {
+                let m = with_app(|a| limits::menu(&a.prefs, a.scheduler.mode(), download)).unwrap();
+                let at = m.choices.iter().position(|c| c.bytes == bytes).unwrap();
+                on_command(hwnd, base + at as u16);
+            };
+            pick(cmd::GLOBAL_DL_BASE, 500 * 1024, true);
+            assert_eq!(with_app(|a| limits::configured(&a.prefs, true)), Some(500 * 1024));
+            assert_eq!(with_app(|a| limits::configured(&a.prefs, false)), Some(0));
+            let bar = with_app(|a| a.status_texts.clone()).unwrap();
+            assert!(bar[2].contains(&fmt::limit(500 * 1024)), "{bar:?}");
+            assert!(!bar[3].contains('('), "{bar:?}");
+            let m = with_app(|a| limits::menu(&a.prefs, a.scheduler.mode(), true)).unwrap();
+            assert!(m.choices.iter().any(|c| c.checked && c.bytes == 500 * 1024));
+            // and back to none
+            pick(cmd::GLOBAL_DL_BASE, 0, true);
+            assert_eq!(with_app(|a| limits::configured(&a.prefs, true)), Some(0));
+            assert!(!with_app(|a| a.status_texts[2].clone()).unwrap().contains('('));
+
             // Run Program (D67): a window started as the tests start it has none, as a remote
             // window and a demo have none, and applying options gives it none
             let run_lines =
@@ -8812,6 +8923,101 @@ unsafe fn place_net_tip(status: HWND, first: usize) {
     }
 }
 
+/// The download and upload parts' tooltips ("Click to set the download limit") on the parts
+/// where they are now (`first`: after the update notice, when there is one), each a tooltip of
+/// its own as the network part's ([`place_net_tip`]), moved only when its part moved.
+unsafe fn place_limit_tips(status: HWND, first: usize) {
+    unsafe {
+        for (k, download) in [true, false].into_iter().enumerate() {
+            let mut r: RECT = zeroed();
+            if send(status, SB_GETRECT, first + 2 + k, &mut r as *mut RECT as LPARAM) == 0 {
+                continue;
+            }
+            let Some(Some(tip)) = with_app(|a| {
+                let now = Some((r.left, r.top, r.right, r.bottom));
+                (a.limit_tips_at[k] != now).then(|| {
+                    a.limit_tips_at[k] = now;
+                    a.limit_tips[k]
+                })
+            }) else {
+                continue;
+            };
+            crate::help::place_part_tip(tip, status, Some((r, limits::tooltip(download))));
+        }
+    }
+}
+
+/// Which limit the status bar's part `spec` sets: the download part's (`true`) or the upload
+/// part's, the third and fourth after the update notice when there is one.
+fn limit_part(spec: usize) -> Option<bool> {
+    let first = with_app(|a| usize::from(a.updates.notice().is_some()))?;
+    match spec.checked_sub(first)? {
+        2 => Some(true),
+        3 => Some(false),
+        _ => None,
+    }
+}
+
+/// The status bar's download or upload part was clicked: its global limit menu at the
+/// pointer, its pick carried out as the tray's is ([`on_command`]).
+unsafe fn limit_menu(hwnd: HWND, download: bool) {
+    unsafe {
+        let Some(m) = with_app(|a| limits::menu(&a.prefs, a.scheduler.mode(), download)) else {
+            return;
+        };
+        let mut p: POINT = zeroed();
+        GetCursorPos(&mut p);
+        let id = popup(hwnd, build_limit_menu(&m), p.x, p.y);
+        if id != 0 {
+            on_command(hwnd, id);
+        }
+    }
+}
+
+/// The global download or upload limit menu (`limits::menu`): the scheduler's note greyed on
+/// top while it holds the speed down, the choices with the configured one checked (greyed
+/// then), a separator and Custom..., which opens Preferences > Bandwidth.
+unsafe fn build_limit_menu(m: &limits::Menu) -> HMENU {
+    unsafe {
+        let menu = CreatePopupMenu();
+        if let Some(note) = m.note {
+            append_flags(menu, MF_GRAYED, 0, note);
+            separator(menu);
+        }
+        let base = if m.download { cmd::GLOBAL_DL_BASE } else { cmd::GLOBAL_UL_BASE };
+        for (i, c) in m.choices.iter().enumerate() {
+            append_flags(menu, checked(c.checked) | grayed(!m.enabled), base + i as u16, &c.text);
+        }
+        separator(menu);
+        append(menu, cmd::LIMIT_CUSTOM, m.custom);
+        menu
+    }
+}
+
+/// A pick in a global limit menu ([`build_limit_menu`], `i` its `limits::Menu::choices`
+/// index): the limit stored and applied as Preferences' OK does, and the bar shows it now.
+/// Nothing while the scheduler holds the speed down (the choices are greyed then).
+unsafe fn set_global_limit(hwnd: HWND, download: bool, i: usize) {
+    let language = language_choice();
+    let applied = with_app(|a| {
+        let m = limits::menu(&a.prefs, a.scheduler.mode(), download);
+        let Some(c) = m.choices.get(i).filter(|_| m.enabled) else {
+            return false;
+        };
+        let mut o = Options::load(&a.prefs, &a.save_path);
+        o.gui.language = language;
+        limits::set(&mut o, download, c.bytes);
+        apply_options(a, &o);
+        true
+    });
+    if applied == Some(true) {
+        unsafe {
+            update_menu(hwnd);
+            update_status_bar();
+        }
+    }
+}
+
 /// Whether the mouse is over the status bar's update notice (`child` is the window under it).
 unsafe fn over_update_notice(child: HWND) -> bool {
     let Some(Some(status)) = with_app(|a| a.updates.notice().is_some().then_some(a.status)) else {
@@ -9707,6 +9913,14 @@ unsafe fn on_notify(hwnd: HWND, nm: *const NMHDR) -> LRESULT {
             }
             (IDC_LIST, LVN_ODSTATECHANGED) => {
                 selection_changed();
+                0
+            }
+            // the download and upload parts: the global limits' menu, on either button
+            (IDC_STATUS, NM_CLICK | NM_RCLICK)
+                if limit_part((*(nm as *const NMMOUSE)).dwItemSpec).is_some() =>
+            {
+                let download = limit_part((*(nm as *const NMMOUSE)).dwItemSpec) == Some(true);
+                limit_menu(hwnd, download);
                 0
             }
             // the network part, while it says the listen port is in use
@@ -10879,6 +11093,51 @@ mod tests {
         }
     }
 
+    /// The status bar's and tray's global limit menus: the choices with the configured limit
+    /// checked, a separator and Custom...; while the scheduler limits, its note greyed on top
+    /// and the choices greyed, Custom... still there.
+    #[test]
+    fn the_global_limit_menu_checks_the_configured_limit() {
+        unsafe {
+            let mut prefs = Prefs::default();
+            prefs.set("lt.upload_rate_limit", (500 * 1024).to_string());
+            let state =
+                |menu: HMENU, id: u16| GetMenuState(menu, id as u32, MF_BYCOMMAND) & (MF_CHECKED | MF_GRAYED);
+            let m = limits::menu(&prefs, Mode::Full, false);
+            let at = m.choices.iter().position(|c| c.bytes == 500 * 1024).unwrap();
+            let menu = build_limit_menu(&m);
+            assert_eq!(GetMenuItemCount(menu) as usize, m.choices.len() + 2);
+            assert_eq!(state(menu, cmd::GLOBAL_UL_BASE + at as u16), MF_CHECKED);
+            assert_eq!(item_text(menu, cmd::GLOBAL_UL_BASE + at as u16), "500 kB/s");
+            assert_eq!(state(menu, cmd::GLOBAL_UL_BASE), 0, "Unlimited is not");
+            let n = m.choices.len() as i32;
+            assert_ne!(GetMenuState(menu, n as u32, MF_BYPOSITION) & MF_SEPARATOR, 0);
+            assert_eq!(item_text(menu, cmd::LIMIT_CUSTOM), tr!(MenuLimitCustom));
+            DestroyMenu(menu);
+
+            let m = limits::menu(&prefs, Mode::Limited, true);
+            let menu = build_limit_menu(&m);
+            assert_eq!(GetMenuItemCount(menu) as usize, m.choices.len() + 4, "the note and its separator");
+            assert_ne!(GetMenuState(menu, 0, MF_BYPOSITION) & MF_GRAYED, 0, "the scheduler's note");
+            assert_eq!(state(menu, cmd::GLOBAL_DL_BASE), MF_CHECKED | MF_GRAYED);
+            assert_eq!(state(menu, cmd::LIMIT_CUSTOM), 0);
+            DestroyMenu(menu);
+
+            // as the tray's submenu it is told apart from the torrent menu's Bandwidth ones,
+            // whose help (each selected torrent's limit) is not its own
+            let tray = CreatePopupMenu();
+            submenu(tray, build_limit_menu(&m), tr!(MenuSetDownLimit));
+            let torrent = CreatePopupMenu();
+            submenu(torrent, CreatePopupMenu(), tr!(MenuSetDownLimit));
+            let popup_item = (MF_POPUP as usize) << 16;
+            assert!(global_limit_submenu(popup_item, tray));
+            assert!(!global_limit_submenu(popup_item, torrent));
+            assert!(!global_limit_submenu(cmd::LIMIT_CUSTOM as usize, tray), "an item, not a submenu");
+            DestroyMenu(tray);
+            DestroyMenu(torrent);
+        }
+    }
+
     /// Show Port Column (issue #18): on at first, the Port column after the IP column; off, it
     /// goes, the IP column shows the ports and a sort by port goes back to the engine's order;
     /// on again, it comes back after the IP column. The choice and the sort are kept.
@@ -11039,6 +11298,8 @@ mod tests {
             (cmd::LABEL_BASE, cmd::LABEL_COUNT),
             (cmd::DL_LIMIT_BASE, LIMITS.len() as u16),
             (cmd::UL_LIMIT_BASE, LIMITS.len() as u16),
+            (cmd::GLOBAL_DL_BASE, cmd::GLOBAL_LIMIT_COUNT),
+            (cmd::GLOBAL_UL_BASE, cmd::GLOBAL_LIMIT_COUNT),
             (cmd::COLUMN_BASE, Column::ALL.len() as u16),
             (cmd::FILE_PRIO_BASE, PRIORITIES.len() as u16),
             (cmd::AUTO_SHUTDOWN_BASE, AutoMode::MENU.len() as u16),

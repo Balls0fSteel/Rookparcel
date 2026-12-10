@@ -15,6 +15,8 @@ Les limites globales plafonnent tous les torrents ensemble.
 3. Sous **Limitation globale de la vitesse de réception**, réglez **Vitesse de réception maximale (ko/s) : [0 : illimitée]**.
 4. Cliquez sur **OK** ou **Appliquer**. Les nouvelles limites s'appliquent immédiatement.
 
+**Plus rapide, depuis 1.3.4 :** cliquez sur l'élément **R :** ou **E :** de la barre d'état (ou utilisez **Définir la limite de réception** et **Définir la limite d'envoi** dans le menu de la zone de notification) et choisissez une limite ; **Personnalisée...** ouvre cette page. L'élément montre alors la limite en vigueur, par exemple « R : 1.2 MB/s (limite 500 kB/s) T : 3.40 GB ».
+
 ![Préférences, page Bande passante](images/prefs-bandwidth.png)
 
 Les deux sont illimitées par défaut. Limiter l'envoi est la raison habituelle d'en régler une : quand Rookparcel envoie aussi vite que la ligne le permet, les pages web, les jeux et les appels ralentissent pour tout le monde dans la maison.

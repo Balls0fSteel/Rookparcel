@@ -17,18 +17,21 @@ fn checking(st: &TorrentStatus) -> bool {
 }
 
 /// The status bar's download and upload parts, with Keep ping low's cap while it limits a
-/// direction (D49).
-pub fn bar_rates(s: &SessionStats) -> [String; 2] {
+/// direction (D49), else the global limit in force (`caps`, bytes per second, 0 for none:
+/// [`crate::limits::in_force`]).
+pub fn bar_rates(s: &SessionStats, caps: [u32; 2]) -> [String; 2] {
     let down = (fmt::speed_always(s.download_rate), fmt::size(s.recv_payload_bytes));
     let up = (fmt::speed_always(s.upload_rate), fmt::size(s.sent_payload_bytes));
     [
-        match s.auto_download_limit {
-            0 => tr!(BarDown, rate = down.0, total = down.1),
-            cap => tr!(BarDownAuto, rate = down.0, cap = fmt::speed_always(cap), total = down.1),
+        match (s.auto_download_limit, caps[0]) {
+            (0, 0) => tr!(BarDown, rate = down.0, total = down.1),
+            (0, cap) => tr!(BarDownCap, rate = down.0, cap = fmt::limit(cap), total = down.1),
+            (cap, _) => tr!(BarDownAuto, rate = down.0, cap = fmt::speed_always(cap), total = down.1),
         },
-        match s.auto_upload_limit {
-            0 => tr!(BarUp, rate = up.0, total = up.1),
-            cap => tr!(BarUpAuto, rate = up.0, cap = fmt::speed_always(cap), total = up.1),
+        match (s.auto_upload_limit, caps[1]) {
+            (0, 0) => tr!(BarUp, rate = up.0, total = up.1),
+            (0, cap) => tr!(BarUpCap, rate = up.0, cap = fmt::limit(cap), total = up.1),
+            (cap, _) => tr!(BarUpAuto, rate = up.0, cap = fmt::speed_always(cap), total = up.1),
         },
     ]
 }

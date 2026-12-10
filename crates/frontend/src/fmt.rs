@@ -38,6 +38,16 @@ pub fn speed(bytes_per_sec: u32) -> String {
     speed_always(bytes_per_sec)
 }
 
+/// A speed limit as the limit menus name it: whole kilobytes per second as `500 kB/s`, any other
+/// value as [`speed_always`] gives it.
+pub fn limit(bytes_per_sec: u32) -> String {
+    if bytes_per_sec % 1024 == 0 {
+        crate::actions::limit_text(bytes_per_sec / 1024)
+    } else {
+        speed_always(bytes_per_sec)
+    }
+}
+
 /// Like [`speed`] but renders zero as `0.0 kB/s` (status bar, General tab).
 pub fn speed_always(bytes_per_sec: u32) -> String {
     let kb = bytes_per_sec as f64 / 1024.0;

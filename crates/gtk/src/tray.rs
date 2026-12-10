@@ -1,8 +1,9 @@
 //! The tray icon: the application icon where the desktop keeps such icons, the rates as its
 //! tooltip, a left click that shows or hides the window, and the Win32 tray's menu: Show /
-//! Hide, Add Torrent, Add Torrent from URL, Start All, Stop All, Lock Rookparcel (with a lock
-//! PIN set, D69), Exit; while the windows are locked only Show (which asks for the PIN) and Exit
-//! ([`visible`]). [`Tray`] is a StatusNotifierItem (the native Mac GUI, `rookparcel-mac`, has
+//! Hide, Add Torrent, Add Torrent from URL, Start All, Stop All, Set Download Limit and Set
+//! Upload Limit (submenus of [`rookparcel_frontend::limits::menu`]), Lock Rookparcel (with a
+//! lock PIN set, D69), Exit; while the windows are locked only Show (which asks for the PIN) and
+//! Exit ([`visible`]). [`Tray`] is a StatusNotifierItem (the native Mac GUI, `rookparcel-mac`, has
 //! its own status item).
 //!
 //! The StatusNotifierItem is the freedesktop.org / KDE tray protocol that KDE
@@ -19,11 +20,12 @@
 //! (`IconName`, with `IconThemePath` the folder `icons::setup` wrote it to) and as pixmaps for
 //! hosts that draw those (`icons::app_pixmaps`).
 
+use rookparcel_frontend::limits;
 use rookparcel_frontend::tr;
 
 pub use sni::Tray;
 
-/// A menu entry the owner acts on.
+/// A menu entry the owner acts on, or a submenu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
     /// Show the window, or hide it into the tray.
@@ -32,6 +34,10 @@ pub enum Command {
     AddUrl,
     StartAll,
     StopAll,
+    /// Set Download Limit (`true`) or Set Upload Limit: a submenu of the global limit's
+    /// choices ([`LimitEntry`]); its choices go to [`Hooks::set_limit`], not to
+    /// [`Hooks::command`].
+    Limit(bool),
     /// Hide every window behind the lock PIN (D69).
     Lock,
     Exit,
@@ -39,7 +45,7 @@ pub enum Command {
 
 /// The menu: item ids from 1 (0 is the root), `None` a separator. Which entries show depends
 /// on the [`State`] ([`visible`]).
-pub const MENU: [Option<Command>; 10] = [
+pub const MENU: [Option<Command>; 13] = [
     Some(Command::Toggle),
     None,
     Some(Command::AddTorrent),
@@ -47,6 +53,9 @@ pub const MENU: [Option<Command>; 10] = [
     None,
     Some(Command::StartAll),
     Some(Command::StopAll),
+    None,
+    Some(Command::Limit(true)),
+    Some(Command::Limit(false)),
     None,
     Some(Command::Lock),
     Some(Command::Exit),
@@ -63,11 +72,68 @@ pub struct State {
     pub has_pin: bool,
 }
 
+/// An entry of a Set Download/Upload Limit submenu.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LimitEntry {
+    /// The scheduler's note ([`limits::Menu::note`]), greyed.
+    Note,
+    /// [`limits::Menu::choices`]`[i]`.
+    Choice(usize),
+    Separator,
+    /// Custom...: Preferences > Bandwidth.
+    Custom,
+}
+
+/// The first id of the download submenu's entries; the upload one's start at twice this. Above
+/// every [`MENU`] id, and room for every choice ([`limits::Menu::choices`] has at most
+/// `LIMITS.len() + 1`).
+const LIMIT_IDS: i32 = 100;
+
+/// The id of entry `e` of the download (`true`) or upload submenu.
+pub fn limit_id(download: bool, e: LimitEntry) -> i32 {
+    let base = if download { LIMIT_IDS } else { 2 * LIMIT_IDS };
+    base + match e {
+        LimitEntry::Note => 0,
+        LimitEntry::Choice(i) => 1 + i as i32,
+        LimitEntry::Separator => LIMIT_IDS - 2,
+        LimitEntry::Custom => LIMIT_IDS - 1,
+    }
+}
+
+/// Which submenu (download: `true`) and entry `id` is; `None` for the main menu's ids.
+pub fn limit_entry(id: i32) -> Option<(bool, LimitEntry)> {
+    let download = match id / LIMIT_IDS {
+        1 => true,
+        2 => false,
+        _ => return None,
+    };
+    let e = match id % LIMIT_IDS {
+        0 => LimitEntry::Note,
+        n if n == LIMIT_IDS - 2 => LimitEntry::Separator,
+        n if n == LIMIT_IDS - 1 => LimitEntry::Custom,
+        n => LimitEntry::Choice(n as usize - 1),
+    };
+    Some((download, e))
+}
+
+/// The entries of the submenu for `m`, in order: the note while the scheduler limits, the
+/// choices, a separator, Custom....
+pub fn limit_entries(m: &limits::Menu) -> Vec<LimitEntry> {
+    let note = m.note.map(|_| LimitEntry::Note);
+    let choices = (0..m.choices.len()).map(LimitEntry::Choice);
+    note.into_iter().chain(choices).chain([LimitEntry::Separator, LimitEntry::Custom]).collect()
+}
+
 /// What the tray asks of its owner.
 pub struct Hooks {
     /// A left click on the icon.
     pub activate: Box<dyn Fn()>,
     pub command: Box<dyn Fn(Command)>,
+    /// The download (`true`) or upload limit's menu, as the status bar's.
+    pub limits: Box<dyn Fn(bool) -> limits::Menu>,
+    /// A choice of that menu: the global download (`true`) or upload limit, bytes per second;
+    /// `None` for Custom....
+    pub set_limit: Box<dyn Fn(bool, Option<u32>)>,
     /// The window's and the lock's state, which the menu follows.
     pub state: Box<dyn Fn() -> State>,
     /// The tray came (true) or went (false): a StatusNotifierWatcher took the item or left the
@@ -84,6 +150,8 @@ pub fn entry_text(c: Command, window_visible: bool) -> &'static str {
         Command::AddUrl => tr!(MenuAddUrl),
         Command::StartAll => tr!(MenuStartAll),
         Command::StopAll => tr!(MenuStopAll),
+        Command::Limit(true) => tr!(MenuSetDownLimit),
+        Command::Limit(false) => tr!(MenuSetUpLimit),
         Command::Lock => tr!(MenuLock),
         Command::Exit => tr!(MenuExit),
     }
@@ -94,7 +162,9 @@ fn offered(c: Command, s: State) -> bool {
     match c {
         Command::Toggle | Command::Exit => true,
         Command::Lock => s.has_pin && !s.locked,
-        Command::AddTorrent | Command::AddUrl | Command::StartAll | Command::StopAll => !s.locked,
+        Command::AddTorrent | Command::AddUrl | Command::StartAll | Command::StopAll | Command::Limit(_) => {
+            !s.locked
+        }
     }
 }
 
@@ -122,8 +192,11 @@ mod sni {
     use gtk::prelude::*;
     use gtk::{gio, glib};
     use rookparcel_frontend::lang::{self, gtk_mnemonic};
+    use rookparcel_frontend::limits;
 
-    use super::{Hooks, MENU, State, entry_text, visible};
+    use super::{
+        Command, Hooks, LimitEntry, MENU, State, entry_text, limit_entries, limit_entry, limit_id, visible,
+    };
 
     use crate::app::APP_ID;
 
@@ -247,6 +320,9 @@ mod sni {
         tooltip: RefCell<(String, String)>,
         pixmaps: Vec<(i32, i32, Vec<u8>)>,
         revision: Cell<u32>,
+        /// The download and upload limit menus as last laid out: a click resolves against what
+        /// the host shows, and [`Tray::sync_limits`] sees them change.
+        limits: RefCell<[Option<limits::Menu>; 2]>,
         owning: Cell<Owning>,
         watcher: Cell<bool>,
         shown: Cell<bool>,
@@ -266,6 +342,7 @@ mod sni {
                 tooltip: RefCell::new((rookparcel_frontend::profile::name_build(), String::new())),
                 pixmaps: crate::icons::app_pixmaps(),
                 revision: Cell::new(1),
+                limits: RefCell::new([None, None]),
                 owning: Cell::new(Owning::Pending),
                 watcher: Cell::new(false),
                 shown: Cell::new(false),
@@ -394,6 +471,34 @@ mod sni {
             self.emit(MENU_PATH, MENU_IFACE, "LayoutUpdated", Some(&(rev, 0i32).to_variant()));
         }
 
+        /// The global limits, or the scheduler's hold on them, changed: a host showing the
+        /// limit submenus gets a new layout (their check marks and greying follow).
+        pub fn sync_limits(&self) {
+            let changed = [true, false].into_iter().fold(false, |changed, download| {
+                let now = (self.hooks.limits)(download);
+                let slot = &mut self.limits.borrow_mut()[usize::from(!download)];
+                let differs = slot.as_ref().is_some_and(|m| *m != now);
+                *slot = Some(now);
+                changed || differs
+            });
+            if changed {
+                self.menu_changed();
+            }
+        }
+
+        /// The download (`true`) or upload limit menu now, kept as the one laid out.
+        fn limit_menu(&self, download: bool) -> limits::Menu {
+            let m = (self.hooks.limits)(download);
+            self.limits.borrow_mut()[usize::from(!download)] = Some(m.clone());
+            m
+        }
+
+        /// The limit menu the host was last given (else the one now).
+        fn shown_limit_menu(&self, download: bool) -> limits::Menu {
+            let kept = self.limits.borrow()[usize::from(!download)].clone();
+            kept.unwrap_or_else(|| self.limit_menu(download))
+        }
+
         fn emit(&self, path: &str, iface: &str, signal: &str, args: Option<&glib::Variant>) {
             if let Err(e) = self.connection.emit_signal(None, path, iface, signal, args) {
                 eprintln!("tray: {signal}: {e}");
@@ -453,21 +558,18 @@ mod sni {
             let state = (self.hooks.state)();
             let reply = match method {
                 "GetLayout" => {
-                    let (parent, _depth, _names) =
+                    let (parent, depth, _names) =
                         params.get::<(i32, i32, Vec<String>)>().unwrap_or((0, -1, Vec::new()));
-                    let layout = if parent == 0 { self.root(state) } else { self.node(parent, state) };
+                    let layout = self.node(parent, state, depth);
                     Some(glib::Variant::tuple_from_iter([self.revision.get().to_variant(), layout]))
                 }
                 "GetGroupProperties" => {
                     let (ids, _names) = params.get::<(Vec<i32>, Vec<String>)>().unwrap_or_default();
                     let ids: Vec<i32> = if ids.is_empty() { (1..=MENU.len() as i32).collect() } else { ids };
-                    let items =
-                        ids.into_iter().filter(|&id| id >= 0 && id as usize <= MENU.len()).map(|id| {
-                            glib::Variant::tuple_from_iter([
-                                id.to_variant(),
-                                self.props(id, state).to_variant(),
-                            ])
-                        });
+                    let known = |id: i32| id >= 0 && (id as usize <= MENU.len() || limit_entry(id).is_some());
+                    let items = ids.into_iter().filter(|&id| known(id)).map(|id| {
+                        glib::Variant::tuple_from_iter([id.to_variant(), self.props(id, state).to_variant()])
+                    });
                     let ty = glib::VariantTy::new("(ia{sv})").expect("a valid type");
                     Some(glib::Variant::tuple_from_iter([glib::Variant::array_from_iter_with_type(
                         ty, items,
@@ -506,9 +608,56 @@ mod sni {
             if event != "clicked" {
                 return;
             }
+            if let Some((download, e)) = limit_entry(id) {
+                return self.limit_event(download, e, state);
+            }
             let Some(i) = usize::try_from(id - 1).ok().filter(|&i| visible(i, state)) else { return };
             let Some(Some(command)) = MENU.get(i).copied() else { return };
-            (self.hooks.command)(command);
+            if !matches!(command, Command::Limit(_)) {
+                (self.hooks.command)(command);
+            }
+        }
+
+        /// A click on entry `e` of a limit submenu, resolved against the menu the host shows;
+        /// nothing while the submenu is not in the menu (locked) or its choices are greyed.
+        fn limit_event(&self, download: bool, e: LimitEntry, state: State) {
+            let shown = MENU.iter().position(|&c| c == Some(Command::Limit(download)));
+            if !shown.is_some_and(|i| visible(i, state)) {
+                return;
+            }
+            let m = self.shown_limit_menu(download);
+            match e {
+                LimitEntry::Choice(i) if m.enabled => {
+                    if let Some(c) = m.choices.get(i) {
+                        (self.hooks.set_limit)(download, Some(c.bytes));
+                    }
+                }
+                LimitEntry::Custom => (self.hooks.set_limit)(download, None),
+                _ => {}
+            }
+        }
+
+        /// The properties of entry `e` of the limit submenu `m`.
+        fn limit_props(m: &limits::Menu, e: LimitEntry) -> HashMap<String, glib::Variant> {
+            let mut p = HashMap::new();
+            let mut label = |text: &str, enabled: bool| {
+                p.insert("label".to_owned(), text.to_variant());
+                p.insert("enabled".to_owned(), enabled.to_variant());
+            };
+            match e {
+                LimitEntry::Note => label(m.note.unwrap_or_default(), false),
+                LimitEntry::Choice(i) => {
+                    let Some(c) = m.choices.get(i) else { return p };
+                    label(&c.text, m.enabled);
+                    p.insert("toggle-type".to_owned(), "radio".to_variant());
+                    p.insert("toggle-state".to_owned(), i32::from(c.checked).to_variant());
+                }
+                LimitEntry::Separator => {
+                    p.insert("type".to_owned(), "separator".to_variant());
+                }
+                LimitEntry::Custom => label(&gtk_mnemonic(m.custom), true),
+            }
+            p
         }
 
         /// The properties of entry `id` (0: the root).
@@ -517,6 +666,9 @@ mod sni {
             if id == 0 {
                 p.insert("children-display".to_owned(), "submenu".to_variant());
                 return p;
+            }
+            if let Some((download, e)) = limit_entry(id) {
+                return Self::limit_props(&self.shown_limit_menu(download), e);
             }
             let Some(i) = usize::try_from(id - 1).ok().filter(|&i| i < MENU.len()) else { return p };
             let on = visible(i, state);
@@ -529,29 +681,42 @@ mod sni {
                     let window = state.window_visible && !state.locked;
                     p.insert("label".to_owned(), gtk_mnemonic(entry_text(c, window)).to_variant());
                     p.insert("enabled".to_owned(), on.to_variant());
+                    if matches!(c, Command::Limit(_)) {
+                        p.insert("children-display".to_owned(), "submenu".to_variant());
+                    }
                 }
             }
             p.insert("visible".to_owned(), on.to_variant());
             p
         }
 
-        /// `(ia{sv}av)` for entry `id`, without children.
-        fn node(&self, id: i32, state: State) -> glib::Variant {
-            let children = glib::Variant::array_from_iter_with_type(
-                glib::VariantTy::VARIANT,
-                std::iter::empty::<glib::Variant>(),
-            );
+        /// `(ia{sv}av)` for entry `id` (0: the root) with `depth` levels of children (-1: all).
+        /// Only the entries `state` shows are in it: the others are left out of the layout as
+        /// well as marked invisible, for hosts that ignore the property.
+        fn node(&self, id: i32, state: State, depth: i32) -> glib::Variant {
+            let ids: Vec<i32> = match depth {
+                0 => Vec::new(),
+                _ => self.children(id, state),
+            };
+            let children =
+                ids.into_iter().map(|c| glib::Variant::from_variant(&self.node(c, state, depth - 1)));
+            let children = glib::Variant::array_from_iter_with_type(glib::VariantTy::VARIANT, children);
             glib::Variant::tuple_from_iter([id.to_variant(), self.props(id, state).to_variant(), children])
         }
 
-        /// The menu with the entries `state` shows: the others are left out of the layout as
-        /// well as marked invisible, for hosts that ignore the property.
-        fn root(&self, state: State) -> glib::Variant {
-            let children = (1..=MENU.len() as i32)
-                .filter(|&id| visible(id as usize - 1, state))
-                .map(|id| glib::Variant::from_variant(&self.node(id, state)));
-            let children = glib::Variant::array_from_iter_with_type(glib::VariantTy::VARIANT, children);
-            glib::Variant::tuple_from_iter([0i32.to_variant(), self.props(0, state).to_variant(), children])
+        /// The ids of entry `id`'s children: the menu's under the root, a limit submenu's
+        /// entries (laid out afresh: the host gets the limit now) under Set Download/Upload Limit.
+        fn children(&self, id: i32, state: State) -> Vec<i32> {
+            if id == 0 {
+                return (1..=MENU.len() as i32).filter(|&id| visible(id as usize - 1, state)).collect();
+            }
+            match usize::try_from(id - 1).ok().and_then(|i| MENU.get(i)) {
+                Some(Some(Command::Limit(download))) => {
+                    let m = self.limit_menu(*download);
+                    limit_entries(&m).into_iter().map(|e| limit_id(*download, e)).collect()
+                }
+                _ => Vec::new(),
+            }
         }
     }
 
@@ -577,6 +742,8 @@ mod sni {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
+
     use super::*;
 
     #[test]
@@ -597,6 +764,8 @@ mod tests {
             Command::AddUrl,
             Command::StartAll,
             Command::StopAll,
+            Command::Limit(true),
+            Command::Limit(false),
             Command::Lock,
             Command::Exit,
         ];
@@ -626,11 +795,14 @@ mod tests {
                 Some(StartAll),
                 Some(StopAll),
                 None,
+                Some(Limit(true)),
+                Some(Limit(false)),
+                None,
                 Some(Exit)
             ]
         );
         let pin = State { has_pin: true, ..open };
-        assert_eq!(shown(pin)[7..], [None, Some(Lock), Some(Exit)]);
+        assert_eq!(shown(pin)[10..], [None, Some(Lock), Some(Exit)]);
         // locked: no separator left over between the two
         let locked = State { window_visible: false, locked: true, has_pin: true };
         assert_eq!(shown(locked), [Some(Toggle), None, Some(Exit)]);
@@ -644,8 +816,48 @@ mod tests {
                     assert!(s.first().is_some_and(Option::is_some) && s.last().is_some_and(Option::is_some));
                     assert!(s.windows(2).all(|w| w[0].is_some() || w[1].is_some()), "{s:?}");
                     assert_eq!(s.contains(&Some(Lock)), has_pin && !locked);
+                    assert_eq!(s.contains(&Some(Limit(true))), !locked);
                 }
             }
         }
+    }
+
+    fn limit_menu(note: bool, choices: usize) -> limits::Menu {
+        let choice = limits::Choice { text: String::new(), bytes: 0, checked: false };
+        limits::Menu {
+            download: true,
+            choices: vec![choice; choices],
+            enabled: !note,
+            note: note.then_some("Scheduler: limited"),
+            custom: "&Custom...",
+        }
+    }
+
+    #[test]
+    fn limit_ids_are_apart_from_the_menu_and_read_back() {
+        let most = rookparcel_frontend::actions::LIMITS.len() + 1;
+        for download in [true, false] {
+            let m = limit_menu(true, most);
+            let ids: Vec<i32> = limit_entries(&m).into_iter().map(|e| limit_id(download, e)).collect();
+            assert_eq!(ids.len(), most + 3);
+            for (e, id) in limit_entries(&m).into_iter().zip(&ids) {
+                assert!(*id as usize > MENU.len());
+                assert_eq!(limit_entry(*id), Some((download, e)));
+            }
+            // no two the same, nor shared with the other submenu
+            let other: Vec<i32> = limit_entries(&m).into_iter().map(|e| limit_id(!download, e)).collect();
+            assert!(ids.iter().all(|id| !other.contains(id)));
+            assert_eq!(ids.iter().collect::<HashSet<_>>().len(), ids.len());
+        }
+        for id in 0..=MENU.len() as i32 {
+            assert_eq!(limit_entry(id), None);
+        }
+    }
+
+    #[test]
+    fn the_limit_submenu_has_the_note_only_while_the_scheduler_limits() {
+        use LimitEntry::*;
+        assert_eq!(limit_entries(&limit_menu(false, 2)), [Choice(0), Choice(1), Separator, Custom]);
+        assert_eq!(limit_entries(&limit_menu(true, 1)), [Note, Choice(0), Separator, Custom]);
     }
 }

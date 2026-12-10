@@ -1,7 +1,7 @@
 //! The status bar, the window title and the tray tip (GTK `update_status`, `sync_title`,
 //! `show_update_notice`, `ask_open_release`; texts only).
 
-use super::Core;
+use super::{Core, Events};
 use crate::icons::{StateIcon, network_icon};
 use crate::update::Version;
 use crate::{fmt, lang, profile, tr};
@@ -21,8 +21,12 @@ pub struct StatusBar {
     /// Connection.
     pub port_taken: bool,
     pub dht: String,
+    /// "D: 1.2 MB/s (limit 500 kB/s) T: 3.4 GB"; a click opens [`Core::limit_menu`].
     pub down: String,
     pub up: String,
+    /// The download and upload parts' tooltips ("Click to set the download limit").
+    pub down_tip: &'static str,
+    pub up_tip: &'static str,
     /// The update notice at the start (its text and the release page), until clicked
     /// ([`Core::dismiss_update_notice`]).
     pub update: Option<(String, String)>,
@@ -63,7 +67,7 @@ impl Core {
             None => tr!(NetNoIncoming).to_owned(),
         };
         let net = crate::network::with_status(s, net);
-        let [down, up] = crate::status::bar_rates(s);
+        let [down, up] = crate::status::bar_rates(s, [self.limit_in_force(true), self.limit_in_force(false)]);
         StatusBar {
             net: match self.scheduler.status_text() {
                 Some(sched) => format!("{net} | {sched}"),
@@ -75,8 +79,30 @@ impl Core {
             dht: tr!(BarDht, count = s.dht_nodes),
             down,
             up,
+            down_tip: crate::limits::tooltip(true),
+            up_tip: crate::limits::tooltip(false),
             update: self.updates.notice().map(|v| (tr!(UpdateNotice, version = v), v.release_url())),
         }
+    }
+
+    /// The global download or upload limit in force (the scheduler's during its Limited hours),
+    /// bytes per second, 0 for none.
+    pub fn limit_in_force(&self, download: bool) -> u32 {
+        crate::limits::in_force(&self.prefs, &self.schedule, self.scheduler.mode(), download)
+    }
+
+    /// The menu a click on the status bar's download or upload part opens (also the tray's
+    /// Set Download/Upload Limit).
+    pub fn limit_menu(&self, download: bool) -> crate::limits::Menu {
+        crate::limits::menu(&self.prefs, self.scheduler.mode(), download)
+    }
+
+    /// A choice of [`Core::limit_menu`]: the global limit, stored and applied as Preferences'
+    /// OK does (through the scheduler; a remote window's server gets it with its settings).
+    pub fn set_global_limit(&mut self, download: bool, bytes: u32) -> Events {
+        let mut o = self.options();
+        crate::limits::set(&mut o, download, bytes);
+        self.apply_options(&o)
     }
 
     /// The main window's title: with "Show current speed in the title bar" µTorrent's

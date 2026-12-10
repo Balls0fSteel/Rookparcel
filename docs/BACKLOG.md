@@ -429,7 +429,8 @@ That broad check does not establish that every detailed case below was tried.
   close/minimize boxes, hidden Exit/Ctrl+Q, minimized login, watcher restart and
   completion notifications. Check X11/Wayland; compositors may not report
   minimized state, in which case minimize-to-tray stays a normal minimize.
-  Tray menus lack Auto Shutdown and limits in both GUIs.
+  Tray menus lack Auto Shutdown in both GUIs (global limits since 1.3.4; check the GTK
+  submenus on a real StatusNotifier host).
 - Icons (D27): the bold artwork is integrated in both GUIs (state icons and toolbar from
   `frontend::icons`; see "UI icon coverage"). Check the actual toolkit rendering.
 - Icons: check installed themed icons, tray `IconName`/`IconThemePath` across

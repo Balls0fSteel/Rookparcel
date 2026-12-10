@@ -153,6 +153,8 @@ De izquierda a derecha:
 
 Con **Mantener el ping bajo** reteniendo las velocidades, las partes de velocidad añaden el límite automático, por ejemplo «B: 400 kB/s (auto 450 kB/s) T: 2.10 GB».
 
+*Novedad en 1.3.4:* un clic (o clic derecho) en la parte de bajada o de subida abre un menú de límites globales: **Ilimitado**, de 10 a 5000 kB/s con el fijado marcado, y **Personalizado...**, que abre Preferencias > Ancho de banda. Mientras hay un límite, la parte lo muestra, por ejemplo «B: 1.2 MB/s (límite 500 kB/s) T: 3.40 GB». En las horas Limitado del programador muestra el límite del programador y el menú aparece en gris. El menú de la bandeja tiene las mismas opciones en **Establecer límite de bajada** y **Establecer límite de subida**, y también la barra de estado de la interfaz web.
+
 *Nuevo en la 1.1.58:* mientras **Usar solo esta red** no encuentra ningún adaptador que coincida, la parte de red dice «Esperando la red», y al dejar el puntero sobre ella se muestra su dirección tal como la ven los trackers. El texto **Puerto ... en uso** llegó con los perfiles en la 1.1.45.
 
 Consulte [Conexión, puertos y cortafuegos](Conexión-puertos-y-cortafuegos), [Límites de velocidad y programador](Límites-de-velocidad-y-programador) y [Mantener el ping bajo](Mantener-el-ping-bajo).
