@@ -149,6 +149,9 @@ pub struct PaintCtx<'a> {
     pub comment: Option<(&'static str, String)>,
     /// How far the General tab is scrolled down, in pixels ([`general_height`]).
     pub scroll: i32,
+    /// Set by [`general`] to the Comment value's rectangle (panel coordinates) when the line
+    /// shows "..." for part of it: the panel puts a tooltip with the whole comment there.
+    pub comment_cut: std::cell::Cell<Option<RECT>>,
 }
 
 impl PaintCtx<'_> {
@@ -283,7 +286,8 @@ unsafe fn general(c: &PaintCtx<'_>) -> i32 {
         wide_pair(c, left, y, right - left, first, g.hash.0, &g.hash.1);
         y += line;
         if let Some((label, comment)) = &c.comment {
-            wide_pair(c, left, y, right - left, first, label, comment);
+            let r = wide_pair(c, left, y, right - left, first, label, comment);
+            c.comment_cut.set(value_cut(c, comment, &r).then_some(r));
             y += line;
         }
         // the session's address as trackers see it (D54)
@@ -332,11 +336,12 @@ unsafe fn labels_w<'s>(c: &PaintCtx<'_>, min: i32, labels: impl Iterator<Item = 
 /// A label and value on a row of their own, the value lined up with the column above
 /// (`label_w`) unless the label is longer ("Your address as trackers see it:", a long
 /// translation): then it gets the room it needs, up to half the row.
-unsafe fn wide_pair(c: &PaintCtx<'_>, x: i32, y: i32, w: i32, label_w: i32, label: &str, value: &str) {
+unsafe fn wide_pair(c: &PaintCtx<'_>, x: i32, y: i32, w: i32, label_w: i32, label: &str, value: &str) -> RECT {
     unsafe { pair_at(c, x, y, w, labels_w(c, label_w, [label].into_iter()), label, value) }
 }
 
-unsafe fn pair_at(c: &PaintCtx<'_>, x: i32, y: i32, w: i32, label_w: i32, label: &str, value: &str) {
+/// Returns the rectangle the value is painted in.
+unsafe fn pair_at(c: &PaintCtx<'_>, x: i32, y: i32, w: i32, label_w: i32, label: &str, value: &str) -> RECT {
     let line = c.s(18);
     let label_w = label_w.min(w / 2);
     unsafe {
@@ -345,7 +350,20 @@ unsafe fn pair_at(c: &PaintCtx<'_>, x: i32, y: i32, w: i32, label_w: i32, label:
         SelectObject(c.hdc, old);
         let r = RECT { left: x + label_w, top: y, right: x + w - c.s(6), bottom: y + line };
         text(c.hdc, value, &r, DT_LEFT | DT_END_ELLIPSIS);
+        r
     }
+}
+
+/// Whether `value` needs more than the width of `r` on one line (it is painted with "...").
+unsafe fn value_cut(c: &PaintCtx<'_>, value: &str, r: &RECT) -> bool {
+    let w = wide(value);
+    let mut m = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+    unsafe {
+        let old = SelectObject(c.hdc, c.font);
+        DrawTextW(c.hdc, w.as_ptr(), -1, &mut m, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
+        SelectObject(c.hdc, old);
+    }
+    m.right - m.left > r.right - r.left
 }
 
 unsafe fn hint(c: &PaintCtx<'_>, s: &str) {
@@ -609,6 +627,7 @@ mod tests {
                             suspicious: suspicious.then(|| "why".to_owned()),
                             comment: comment.then(|| ("Comment:", "a comment".to_owned())),
                             scroll,
+                            comment_cut: Default::default(),
                         };
                         assert_eq!(
                             general(&c),
@@ -617,6 +636,35 @@ mod tests {
                         );
                     }
                 }
+            }
+            SelectObject(dc, old);
+            DeleteObject(bmp);
+            DeleteDC(dc);
+        }
+        // a comment too long for its line is reported for the tooltip, a short one is not
+        unsafe {
+            let screen = GetDC(std::ptr::null_mut());
+            let dc = CreateCompatibleDC(screen);
+            let bmp = CreateCompatibleBitmap(screen, 300, 300);
+            ReleaseDC(std::ptr::null_mut(), screen);
+            let old = SelectObject(dc, bmp);
+            let font = GetStockObject(DEFAULT_GUI_FONT) as HFONT;
+            for (text, cut) in [("short", false), (&"long comment ".repeat(40)[..], true)] {
+                let c = PaintCtx {
+                    hdc: dc,
+                    rc: RECT { left: 0, top: 0, right: 300, bottom: 300 },
+                    dpi: 96,
+                    font,
+                    bold: font,
+                    status: Some((&st, extra)),
+                    detail: &detail,
+                    suspicious: None,
+                    comment: Some(("Comment:", text.to_owned())),
+                    scroll: 0,
+                    comment_cut: Default::default(),
+                };
+                general(&c);
+                assert_eq!(c.comment_cut.get().is_some(), cut, "{text}");
             }
             SelectObject(dc, old);
             DeleteObject(bmp);
