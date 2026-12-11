@@ -100,6 +100,9 @@ pub fn system_clock() -> Clock {
 pub struct Remote {
     /// `host:port`, as the title bar shows it.
     pub label: String,
+    /// What's New (D105): the newest version whose features the server's user has seen
+    /// ([`rookparcel_core::remote::Hello::whats_new_seen`]).
+    pub whats_new_seen: String,
 }
 
 /// What [`Core::start`] needs; the GUI makes the session (or the remote connection) first.
@@ -307,6 +310,9 @@ pub struct Core {
     update_beta: bool,
     /// [`Start::demo`].
     demo: bool,
+    /// What's New (D105) after this start, held until the window is shown
+    /// ([`Core::take_whats_new`]): the version seen before.
+    whats_new_held: Option<String>,
     /// The trackers added to new downloads (D66); `None` in a remote window, whose server
     /// keeps its own list.
     trackers: Option<TrackerList>,
@@ -414,6 +420,13 @@ impl Core {
     /// (their [`Events`] come with the first call that returns some).
     pub fn start(s: Start) -> Core {
         let Start { session, remote, prefs, options: opts, dirs, wake, clock, updates, demo } = s;
+        // What's New (D105): a remote window asks what the server's user has seen; a first
+        // start had the Setup Guide, which marked it, and a demo asks nothing
+        let whats_new_held = match &remote {
+            Some(r) => Some(r.whats_new_seen.clone()),
+            None if demo => None,
+            None => crate::whats_new::seen_at_start(&prefs),
+        };
         let handle = session.handle();
         let awaiting = AwaitingMetadata::load(&prefs);
         let excluded = Pending::load(&prefs);
@@ -493,6 +506,7 @@ impl Core {
             updates: Checker::new(opts.gui.check_updates && updates, Instant::now(), update_seen),
             update_beta: opts.gui.update_beta,
             demo,
+            whats_new_held,
             trackers,
             extra_trackers: Vec::new(),
             ip_list,
@@ -585,6 +599,28 @@ impl Core {
     /// writes them.
     pub fn prefs_mut(&mut self) -> &mut Prefs {
         &mut self.prefs
+    }
+
+    /// What's New after this start (D105), once the window is shown: the features newer than
+    /// the version seen before that are worth a look (maybe none); `None` once taken, or when
+    /// nothing was held (a demo). The GUI shows them ([`crate::setup_guide::Guide::whats_new`])
+    /// and calls [`Core::whats_new_seen`] either way.
+    pub fn take_whats_new(&mut self) -> Option<Vec<&'static crate::whats_new::Entry>> {
+        let seen = self.whats_new_held.take()?;
+        Some(crate::whats_new::pending(&seen, &self.options()))
+    }
+
+    /// This version's features as seen (D105): a remote window tells the server, which keeps
+    /// it for its Web UI and other windows; a local one keeps it in `rookparcel.ini`.
+    pub fn whats_new_seen(&mut self) {
+        match &self.remote {
+            Some(r) => self.handle.whats_new_seen(&crate::whats_new::seen_now(&r.whats_new_seen)),
+            None => {
+                if crate::whats_new::mark_seen(&mut self.prefs) {
+                    self.save_prefs();
+                }
+            }
+        }
     }
 
     /// Writes `rookparcel.ini`; a failure goes to the Logger.

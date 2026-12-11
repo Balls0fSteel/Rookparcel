@@ -44,6 +44,7 @@
     <input id="search" type="search" placeholder="Search" data-t-ph="WebSearch" autocomplete="off" aria-label="Search torrents" data-t-aria="WebSearchTorrents">
     <button type="button" id="tb-find" class="only-desk" title="Search Torrents" data-t-title="SearchTitle" data-t="SearchFind">Find</button>
     <button type="button" id="tb-stats" class="only-desk" title="Statistics" data-t-title="MenuStatistics" data-t="MenuStatistics">Statistics</button>
+    <button type="button" id="tb-whatsnew" class="only-desk" title="What's New" data-t-title="WhatsNewTitle" data-t="WhatsNewTitle">What's New</button>
     <button type="button" id="tb-donate" class="only-desk" title="Donate" data-t-title="MenuDonate" data-t="MenuDonate">Donate</button>
     <button type="button" id="logout" class="only-desk" title="Log out" data-t-title="WebLogOut" data-t="WebLogOut">Log out</button>
     <input id="file" type="file" accept=".torrent,application/x-bittorrent" multiple hidden>
@@ -389,6 +390,16 @@
   <h2 id="stats-title" data-t="MenuStatistics">Statistics</h2>
   <div id="stats-rows"></div>
   <div class="rss-ok"><button type="button" id="stats-close" data-t="BtnClose">Close</button></div>
+</dialog>
+<!-- What's New (D105): after an update, the new features and their settings a page at a time, as the GUIs' Setup Guide window shows them (GET /pa/whats-new) -->
+<dialog id="whatsnew" aria-labelledby="wn-head">
+  <h2 id="wn-head" data-t="WhatsNewTitle">What's New</h2>
+  <p id="wn-step"></p>
+  <h3 id="wn-title"></h3>
+  <p id="wn-text"></p>
+  <div id="wn-fields"></div>
+  <p id="wn-msg" role="status"></p>
+  <div class="rss-ok"><button type="button" id="wn-skip" data-t="GuideSkip">Skip</button><span class="grow"></span><button type="button" id="wn-back">&lt; Back</button><button type="button" id="wn-next">Next &gt;</button><button type="button" id="wn-finish" data-t="GuideFinish">Finish</button></div>
 </dialog>
 <script src="lang.js"></script>
 <script src="app.js"></script>

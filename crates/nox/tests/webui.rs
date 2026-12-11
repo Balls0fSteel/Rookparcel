@@ -938,6 +938,75 @@ fn update_check_preferences_and_the_hello() {
     assert!(hello.get("update").is_none());
 }
 
+/// What's New (D105): a first start asks nothing; after an update (a state file an older
+/// version wrote) the page is told and gets what is new until it answers; `?all=1` (Help >
+/// What's New) gives every feature with its Preferences fields.
+#[test]
+fn whats_new_after_an_update() {
+    use rookparcel_frontend::whats_new;
+    let entries = |j: &Json| -> Vec<String> {
+        match j.get("entries") {
+            Some(Json::Arr(a)) => a.iter().map(|e| s(e.get("since")).to_owned()).collect(),
+            _ => panic!("{j:?}"),
+        }
+    };
+    let dir = temp_dir("whats-new");
+    {
+        let t = Harness::start_in(dir.clone(), Some(PASS));
+        let sid = t.login();
+        let (_, hello) = Ws::connect(&t, &sid);
+        assert_eq!(hello.get("whats_new"), Some(&Json::Bool(false)), "a first start");
+        assert!(entries(&t.get(&sid, "/pa/whats-new").json()).is_empty());
+        let all = t.get(&sid, "/pa/whats-new?all=1").json();
+        assert_eq!(entries(&all).len(), whats_new::ENTRIES.len());
+        assert_eq!(s(all.get("title")), "What's New");
+        let Some(Json::Arr(list)) = all.get("entries") else { panic!() };
+        assert_eq!(list[0].get("fields"), Some(&Json::Arr(vec![Json::Str("disk_in_order".into())])));
+        assert!(!s(list[0].get("title")).is_empty() && !s(list[0].get("text")).is_empty());
+        // every field is one the Preferences model has
+        let prefs = t.get(&sid, "/pa/prefs").json();
+        for e in list {
+            let Some(Json::Arr(fields)) = e.get("fields") else { panic!() };
+            for f in fields {
+                assert!(prefs.get("fields").and_then(|p| p.get(s(Some(f)))).is_some(), "{f:?}");
+            }
+        }
+        // keep the directory for the second run: the harness removes this one instead
+        let mut t = t;
+        t.dir = temp_dir("whats-new-scratch");
+    }
+    // the file as 1.3.14 left it: its stamp, no What's New key
+    let path = dir.join("state").join(STATE_FILE);
+    let mut doc = rookparcel_nox::webui::json::parse(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    if let Json::Obj(top) = &mut doc {
+        for (k, v) in top.iter_mut() {
+            if let (true, Json::Obj(options)) = (k == "options", v) {
+                options.retain(|(k, _)| k != whats_new::SEEN_KEY && k != "check.version");
+                options.push(("check.version".into(), Json::Str("1.3.14".into())));
+            }
+        }
+    }
+    std::fs::write(&path, doc.to_json()).unwrap();
+    let t = Harness::start_in(dir, None);
+    let r = t.req("POST", "/api/v2/auth/login", &[], Body::Form(&format!("username=admin&password={PASS}")));
+    let sid = r.header("set-cookie").unwrap().split(';').next().unwrap().to_owned();
+    let (_, hello) = Ws::connect(&t, &sid);
+    assert_eq!(hello.get("whats_new"), Some(&Json::Bool(true)));
+    assert_eq!(entries(&t.get(&sid, "/pa/whats-new").json()), ["1.3.16", "1.3.15"]);
+    // a box already ticked is not asked about
+    assert_eq!(t.pa(&sid, "/pa/prefs", r#"{"disk_in_order":true}"#).status, 204);
+    assert_eq!(entries(&t.get(&sid, "/pa/whats-new").json()), ["1.3.15"]);
+    // answered: seen, stored, asked no more
+    assert_eq!(t.req("GET", "/pa/whats-new", &[], Body::None).status, 403);
+    assert_eq!(t.pa(&sid, "/pa/whats-new", "{}").status, 204);
+    assert!(entries(&t.get(&sid, "/pa/whats-new").json()).is_empty());
+    let (_, hello) = Ws::connect(&t, &sid);
+    assert_eq!(hello.get("whats_new"), Some(&Json::Bool(false)));
+    let file = std::fs::read_to_string(&path).unwrap();
+    assert!(file.contains(&format!(r#""{}":"{}""#, whats_new::SEEN_KEY, whats_new::current())), "{file}");
+    assert_eq!(entries(&t.get(&sid, "/pa/whats-new?all=1").json()).len(), whats_new::ENTRIES.len());
+}
+
 #[test]
 fn adds_magnets_and_refuses_bad_torrents() {
     let t = Harness::start("magnet");

@@ -58,6 +58,16 @@ En la versión GTK y en la aplicación de macOS, la pregunta abre la página de 
 - **macOS:** cierre Rookparcel (**Rookparcel > Salir de Rookparcel**), arrastre el nuevo `Rookparcel.app` desde `Rookparcel-<version>-macos.dmg` a Aplicaciones y reemplace el antiguo. Si Gatekeeper rechaza la copia nueva, ábrala como en [Instalar Rookparcel](Instalar-Rookparcel#macos). El mismo `Rookparcel.app` funciona en Mac con Apple silicon y con Intel.
 - **macOS, desde la versión GTK:** las versiones anteriores tenían un `Rookparcel.app` GTK para Apple silicon. Reemplácelo de la misma manera; en su primer inicio, la aplicación nueva toma los ajustes y torrents de la antigua. Consulte [Instalar Rookparcel](Instalar-Rookparcel#actualizar-desde-la-versión-gtk).
 
+## Novedades después de una actualización
+
+La primera vez que se inicia una versión nueva, una ventana **Novedades** muestra lo que añadieron ella y las versiones que se saltó, una página por función. *Nuevo en la 1.3.17.* Cuando una función tiene un ajuste, la página también lo incluye, con su texto de ayuda: márquelo o desmárquelo ahí y haga clic en **Finalizar**, o haga clic en **Omitir** (o pulse <kbd>Esc</kbd>) para dejarlo todo como está. Un ajuste que ya había activado no se vuelve a preguntar.
+
+- Aparece una sola vez. Tanto si hace clic en **Finalizar** como en **Omitir**, no vuelve a aparecer para esa versión.
+- Espera a la ventana: un Rookparcel que se inicia en la bandeja, minimizado o bloqueado lo muestra cuando abre la ventana.
+- Un primer inicio muestra en su lugar la [Guía de configuración](Primer-inicio), así que una instalación nueva no muestra Novedades.
+- **Ayuda > Novedades** vuelve a mostrar todas las páginas en cualquier momento (en macOS, también en el menú **Ayuda**).
+- En la [Interfaz web](Interfaz-web) se abre al cargarse la página; el botón **Novedades** de la barra de herramientas (en un teléfono, el menú **...**) lo vuelve a mostrar. La interfaz web de `rookparcel-nox` y una ventana de escritorio conectada a ella en [modo remoto](Control-remoto) comparten la respuesta: si responde en una, la otra no pregunta. Lo mismo vale para la interfaz web que sirve el propio Rookparcel de escritorio.
+
 ## Versiones beta
 
 Rookparcel publica a veces una versión preliminar (una versión candidata) antes de una versión. Para que también se le ofrezcan, marque **Actualizar a versiones beta** en **Opciones > Preferencias > General**, en **Privacidad**. Está desactivado de forma predeterminada.

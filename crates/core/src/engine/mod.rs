@@ -1954,6 +1954,8 @@ impl Engine {
             Command::PeerClass(c) => self.peer_class_command(c),
             Command::ReopenNetworkSockets => self.on_ip_change(Instant::now(), true),
             Command::HoldTransfers(held) => self.hold_transfers(held),
+            // the GUI's own (D105): only a remote session's server keeps it
+            Command::WhatsNewSeen(_) => {}
             #[cfg(test)]
             Command::SetFakeNetwork(net) => {
                 self.network.fake = net;

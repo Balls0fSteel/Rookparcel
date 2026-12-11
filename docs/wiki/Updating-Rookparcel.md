@@ -56,6 +56,16 @@ In the GTK version and the macOS app, the question opens the release page.
 - **macOS:** quit Rookparcel (**Rookparcel > Quit Rookparcel**), then drag the new `Rookparcel.app` from `Rookparcel-<version>-macos.dmg` to Applications and replace the old one. If Gatekeeper refuses the new copy, open it as in [Installing Rookparcel](Installing-Rookparcel#macos). The same `Rookparcel.app` runs on Apple silicon and Intel Macs.
 - **macOS, from the GTK version:** earlier releases had a GTK `Rookparcel.app` for Apple silicon. Replace it the same way; at its first start the new app takes over the old one's settings and torrents. See [Installing Rookparcel](Installing-Rookparcel#upgrading-from-the-gtk-version).
 
+## What's New after an update
+
+The first time a new version starts, a **What's New** window shows what it and the versions you skipped added, a page per feature. *New in 1.3.17.* Where a feature has a setting, the page has it too, with its help text: tick or untick it there and click **Finish**, or click **Skip** (or press Esc) to leave everything as it is. A setting you turned on already is not asked about again.
+
+- It comes once. Whether you click **Finish** or **Skip**, it does not come back for that version.
+- It waits for the window: a Rookparcel that starts in the tray, minimized or locked shows it when you open the window.
+- A first start has the [Setup Guide](First-start-and-the-Setup-Guide) instead, so a new installation shows no What's New.
+- **Help > What's New** shows every page again at any time (on macOS in the **Help** menu too).
+- In the [Web UI](Web-UI) it opens when the page loads; the toolbar's **What's New** button (on a phone, the **...** menu) shows it again. The Web UI of `rookparcel-nox` and a desktop window connected to it in [remote mode](Remote-control) share the answer: answer it in one, and the other does not ask. The same goes for the Web UI a desktop Rookparcel serves itself.
+
 ## Beta versions
 
 Rookparcel sometimes publishes a pre-release (a release candidate) before a version. To be offered those too, tick **Update to beta versions** in **Options > Preferences > General**, under **Privacy**. It is off by default.

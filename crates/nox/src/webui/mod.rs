@@ -1191,6 +1191,61 @@ pub fn stored_settings(
     Ok(rookparcel_frontend::guard::on_start_for(&mut options, Some(&file)))
 }
 
+/// What's New (D105) seen up to `version` (the page's, or a remote window's): stored, never
+/// below what was stored, and saved (hosted: handed to the window, whose own window then asks
+/// no more).
+pub(crate) fn whats_new_seen(shared: &Shared, version: &str) {
+    use rookparcel_frontend::whats_new;
+    let mut st = shared.lock();
+    let stored = whats_new::seen(&st.options);
+    // the newer of the two, so an older client never lowers it
+    let newer = match (
+        rookparcel_frontend::update::Version::parse(version.trim()),
+        rookparcel_frontend::update::Version::parse(&whats_new::seen_now(&stored)),
+    ) {
+        (Some(v), Some(s)) if v > s => version.trim().to_owned(),
+        _ => whats_new::seen_now(&stored),
+    };
+    if st.options.get(whats_new::SEEN_KEY) != Some(newer.as_str()) {
+        st.options.set(whats_new::SEEN_KEY, newer);
+        shared.save(&mut st);
+    }
+}
+
+/// Whether What's New has something to show after an update (D105): `hello`'s `whats_new`.
+pub(crate) fn whats_new_pending(st: &State) -> bool {
+    whats_new_model(st, false).get("entries").is_some_and(|e| !matches!(e, Json::Arr(a) if a.is_empty()))
+}
+
+/// `GET /pa/whats-new` (D105): the features to show, newest first, each with the ids of its
+/// Preferences fields as `GET /pa/prefs` names them: after an update the ones newer than the
+/// version seen and worth asking about (`pending`, empty once seen), with `all` every one (Help
+/// > What's New).
+pub(crate) fn whats_new_model(st: &State, all: bool) -> Json {
+    use rookparcel_frontend::options::Options;
+    use rookparcel_frontend::whats_new;
+    let opts =
+        Options { settings: st.settings.clone(), gui: st.prefs.gui(), integration: Default::default() };
+    let entries =
+        if all { whats_new::all() } else { whats_new::pending(&whats_new::seen(&st.options), &opts) };
+    let list: Vec<Json> = entries
+        .iter()
+        .map(|e| {
+            let fields: Vec<Json> =
+                e.fields.iter().filter(|f| prefs::has_field(f)).map(|f| Json::Str((*f).to_owned())).collect();
+            Json::obj()
+                .with("since", e.since)
+                .with("title", rookparcel_frontend::lang::text(e.title))
+                .with("text", rookparcel_frontend::lang::text(e.text))
+                .with("fields", Json::Arr(fields))
+        })
+        .collect();
+    Json::obj()
+        .with("title", rookparcel_frontend::tr!(WhatsNewTitle))
+        .with("version", whats_new::current())
+        .with("entries", Json::Arr(list))
+}
+
 /// The state file at `path`: an empty object when there is none. A file that cannot be read or
 /// is not a JSON object is an error naming it, so that the start stops instead of saving over
 /// the settings, labels and login it may still hold.
@@ -1518,6 +1573,11 @@ impl WebUi {
                 }
                 if let Some(legacy @ Json::Obj(_)) = stored.get("preferences") {
                     api::restore_preferences(&shared, &mut st, legacy);
+                }
+                // a first start (no state file, or none kept: --no-state) asks no What's New
+                // (D105): nothing an older version lacked is new to this user
+                if stored.entries().is_empty() {
+                    rookparcel_frontend::whats_new::mark_seen(&mut st.options);
                 }
                 // keeps the stored file current (a new password hash, a first start)
                 shared.save(&mut st);

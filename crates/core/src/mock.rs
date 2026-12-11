@@ -552,6 +552,7 @@ impl Mock {
             Command::PauseSession => self.session_paused = true,
             Command::ResumeSession => self.session_paused = false,
             Command::HoldTransfers(held) => self.held = held,
+            Command::WhatsNewSeen(_) => {}
             Command::Shutdown => {}
         }
     }

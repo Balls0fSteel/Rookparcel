@@ -11,6 +11,10 @@
 //!   nothing; either way the guide is marked as seen, the file saved and the start goes on.
 //!   Quitting instead leaves the file empty, so the guide comes again at the next start.
 //!
+//! - What's New (D105, [`whats_new`], [`held_whats_new`]): the same window with a page per new
+//!   feature (`Guide::whats_new`); Finish applies what was changed as Options > Setup Guide
+//!   does, and either way `Core::whats_new_seen` marks this version's features as seen.
+//!
 //! Test aid (unset in normal use): with `ROOKPARCEL_TEST_ACCEPT=N` the guide goes to the next
 //! page every N seconds and presses Finish on the last, as the torrent dialogs press their
 //! default button (`dialogs`).
@@ -29,12 +33,12 @@ use objc2_app_kit::{
 use objc2_foundation::NSSize;
 use rookparcel_frontend::lang::{self, H};
 use rookparcel_frontend::options::Options;
-use rookparcel_frontend::pref_pages::{self, Control, Features, Field, Item, Page, TextKind};
+use rookparcel_frontend::pref_pages::{self, Control, Features, Field, Item, TextKind};
 use rookparcel_frontend::prefs::Prefs;
 use rookparcel_frontend::setup_guide::{self, Answers};
 use rookparcel_frontend::tr;
 
-use crate::app::{apply, peek, with_core};
+use crate::app::{apply, peek, ui, with_core};
 use crate::dialogs::{self, Observer, cmd};
 use crate::ui::{self, layout, ns};
 
@@ -167,6 +171,45 @@ pub fn open() {
     });
 }
 
+/// What's New held since the start (D105), once the main window is on screen (not while it is
+/// hidden or locked: `lifecycle::show_window` asks again).
+pub fn held_whats_new() {
+    let shown = ui().is_some_and(|u| u.window.isVisible());
+    if !shown || crate::lock::is_locked() {
+        return;
+    }
+    if let Some(entries) = with_core(|c| c.take_whats_new()).flatten() {
+        show_whats_new(entries);
+    }
+}
+
+/// Help > What's New (`None`: every feature), or the features held since the start.
+pub fn whats_new(entries: Option<Vec<&'static rookparcel_frontend::whats_new::Entry>>) {
+    show_whats_new(entries.unwrap_or_else(rookparcel_frontend::whats_new::all));
+}
+
+/// What's New's window over the main one: Finish applies the answers as Preferences does; this
+/// version's features are seen either way (nothing to show: seen at once).
+fn show_whats_new(entries: Vec<&'static rookparcel_frontend::whats_new::Entry>) {
+    if entries.is_empty() {
+        with_core(|c| c.whats_new_seen());
+        return;
+    }
+    if let Some(g) = OPEN.with(|o| o.borrow().clone()) {
+        g.window.makeKeyAndOrderFront(None);
+        return;
+    }
+    let Some(mut options) = peek(|c| c.options()) else { return };
+    options.integration = crate::mac::integration();
+    let guide = setup_guide::Guide::whats_new(&entries);
+    show_guide(options, guide, |answer| {
+        if let Some(o) = answer {
+            apply(with_core(|c| c.apply_options(&o)));
+        }
+        with_core(|c| c.whats_new_seen());
+    });
+}
+
 /// A profile's first start (D53): the guide as the only window, before the engine starts.
 /// Finish stores its answers in `prefs` (the desktop integration in the system), Skip nothing;
 /// either way the guide is marked as seen, `prefs` is saved and `then` goes on with the start.
@@ -194,17 +237,20 @@ pub fn first_start(mut options: Options, prefs: Prefs, then: impl FnOnce() + 'st
 /// Shows the guide for `options` (its `integration` as the system has it). `done` gets the new
 /// options on Finish, `None` on Skip or when the window is closed.
 fn show(options: Options, remote: bool, done: impl FnOnce(Option<Options>) + 'static) {
+    show_guide(options, setup_guide::Guide::new(features(remote)), done);
+}
+
+/// [`show`] for any guide: What's New's pages (`Guide::whats_new`).
+fn show_guide(options: Options, mut guide: setup_guide::Guide, done: impl FnOnce(Option<Options>) + 'static) {
     let Some(mtm) = MainThreadMarker::new() else { return };
     let id = dialogs::new_id();
-    let mut guide = setup_guide::Guide::new(features(remote));
-    let count = guide.pages.len();
     let mut built = Built { controls: HashMap::new(), needs: Vec::new(), browse: Vec::new() };
     let tabs = NSTabView::new(mtm);
     tabs.setTabViewType(NSTabViewType::NoTabsNoBorder);
     ui::auto(&tabs);
     let (mut width, mut height) = (TEXT_WIDTH, 0.0_f64);
-    for (i, page) in guide.pages.iter().enumerate() {
-        let stack = page_view(id, &mut built, page, i, count, &options, mtm);
+    for i in 0..guide.pages.len() {
+        let stack = page_view(id, &mut built, &guide, i, &options, mtm);
         let size = stack.fittingSize();
         width = width.max(size.width);
         height = height.max(size.height);
@@ -240,7 +286,7 @@ fn show(options: Options, remote: bool, done: impl FnOnce(Option<Options>) + 'st
     let root = dialogs::column(&views, mtm);
     root.setSpacing(12.0);
     let window =
-        dialogs::window(&ui::text(tr!(GuideTitle)), &root, Some(NSSize::new(560.0, 420.0)), false, mtm);
+        dialogs::window(&ui::text(guide.title()), &root, Some(NSSize::new(560.0, 420.0)), false, mtm);
 
     let g = Rc::new(Guide {
         id,
@@ -297,19 +343,19 @@ fn moved_in(view: &NSView, indent: f64, mtm: MainThreadMarker) -> Retained<NSVie
 fn page_view(
     id: u16,
     b: &mut Built,
-    page: &Page,
+    guide: &setup_guide::Guide,
     index: usize,
-    count: usize,
     o: &Options,
     mtm: MainThreadMarker,
 ) -> Retained<NSView> {
+    let page = &guide.pages[index];
     let mut views: Vec<Retained<NSView>> = Vec::new();
-    let step = ui::note(&setup_guide::step_text(index, count), mtm);
+    let step = ui::note(&guide.step(index), mtm);
     views.push(Retained::into_super(Retained::into_super(step)));
     let title = ui::label(&ui::text(lang::text(page.title)), mtm);
     title.setFont(Some(&NSFont::boldSystemFontOfSize(NSFont::systemFontSize() + 3.0)));
     views.push(Retained::into_super(Retained::into_super(title)));
-    let intro = text(lang::text(setup_guide::page_text(page)), mtm);
+    let intro = text(guide.text(index), mtm);
     views.push(Retained::into_super(Retained::into_super(intro)));
     let mut last_help = None;
     for item in &page.items {

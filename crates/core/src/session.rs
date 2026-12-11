@@ -77,6 +77,9 @@ pub(crate) enum Command {
     ReopenNetworkSockets,
     /// [`SessionHandle::hold_transfers`] (D70).
     HoldTransfers(bool),
+    /// [`SessionHandle::whats_new_seen`] (D105): a remote session's server keeps it; a local
+    /// engine has nothing to do with it.
+    WhatsNewSeen(String),
     /// Tests: the engine sees these interfaces and routes instead of the OS's (`None`: the
     /// OS's again) and reacts as to a network change.
     #[cfg(test)]
@@ -431,6 +434,13 @@ impl SessionHandle {
     /// the scheduler lifts.
     pub fn hold_transfers(&self, held: bool) {
         self.send(Command::HoldTransfers(held));
+    }
+
+    /// What's New (D105): the user has seen the new features up to `version`. Over a remote
+    /// session the server stores it with its preferences ([`crate::remote::Hello`]'s
+    /// `whats_new_seen`); a local engine ignores it (the GUI keeps its own).
+    pub fn whats_new_seen(&self, version: &str) {
+        self.send(Command::WhatsNewSeen(version.to_owned()));
     }
 
     /// See [`AlertQueue::set_notify`].

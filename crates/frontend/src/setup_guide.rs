@@ -58,26 +58,72 @@ pub fn should_show(prefs: &Prefs) -> bool {
     prefs.entries().next().is_none() && prefs.problem().is_none()
 }
 
-/// Marks the guide as seen in `prefs` (see [`SEEN_KEY`]); the caller saves the file.
+/// Marks the guide as seen in `prefs` (see [`SEEN_KEY`]), and with it this version's new
+/// features (D105: a first start asks no What's New); the caller saves the file.
 pub fn mark_seen(prefs: &mut Prefs) {
     prefs.set(SEEN_KEY, true);
+    crate::whats_new::mark_seen(prefs);
 }
 
 /// The controls' values by field key, as [`pref_pages::Field::shown`] gives them: `true` /
 /// `false` for a box, the text, the choice's value.
 pub type Answers = HashMap<&'static str, String>;
 
-/// The guide's pages and the values its controls were given.
+/// The guide's pages and the values its controls were given. The same window shows What's New
+/// (D105, [`Guide::whats_new`]): a page per new feature, with its own title and step line.
 pub struct Guide {
-    /// The pages, in order; each page's own text is [`page_text`].
+    /// The pages, in order; each page's own text is [`Guide::text`].
     pub pages: Vec<Page>,
     form: Form,
+    /// What's New: each page's text and version; empty for the Setup Guide.
+    news: Vec<(S, &'static str)>,
 }
 
 impl Guide {
     /// The pages for what the toolkit offers (`features.desktop` gives the last page).
     pub fn new(features: Features) -> Guide {
-        Guide { pages: pages(features), form: Form::default() }
+        Guide { pages: pages(features), form: Form::default(), news: Vec::new() }
+    }
+
+    /// What's New (D105): a page for each of `entries` ([`crate::whats_new::pending`] or
+    /// [`crate::whats_new::all`]), in their order.
+    pub fn whats_new(entries: &[&crate::whats_new::Entry]) -> Guide {
+        Guide {
+            pages: entries.iter().map(|e| crate::whats_new::page(e)).collect(),
+            form: Form::default(),
+            news: entries.iter().map(|e| (e.text, e.since)).collect(),
+        }
+    }
+
+    /// Whether this is the What's New window.
+    pub fn is_whats_new(&self) -> bool {
+        !self.news.is_empty()
+    }
+
+    /// The window's title.
+    pub fn title(&self) -> &'static str {
+        if self.is_whats_new() { crate::tr!(WhatsNewTitle) } else { crate::tr!(GuideTitle) }
+    }
+
+    /// Page `index`'s own text, shown under its title above the controls.
+    pub fn text(&self, index: usize) -> &'static str {
+        match self.news.get(index) {
+            Some((text, _)) => crate::lang::text(*text),
+            None => self.pages.get(index).map(|p| crate::lang::text(page_text(p))).unwrap_or(""),
+        }
+    }
+
+    /// The line above page `index`'s title: "Step 2 of 4"; What's New: "New in version 1.3.16",
+    /// with the step after it when there are several pages.
+    pub fn step(&self, index: usize) -> String {
+        let count = self.pages.len();
+        match self.news.get(index) {
+            Some((_, version)) if count > 1 => {
+                format!("{} \u{b7} {}", crate::tr!(WhatsNewVersion, version), step_text(index, count))
+            }
+            Some((_, version)) => crate::tr!(WhatsNewVersion, version),
+            None => step_text(index, count),
+        }
     }
 
     /// The values to write into the controls for `o`, remembered so Finish applies only what
@@ -136,7 +182,7 @@ pub fn as_options(choice: &Control, o: &Options) -> Option<Vec<(String, String)>
 }
 
 /// The Preferences field `key` (every page, everything a toolkit can offer).
-fn pref_field(key: &str) -> Field {
+pub(crate) fn pref_field(key: &str) -> Field {
     let all = Features {
         tray: true,
         desktop: true,
@@ -554,6 +600,28 @@ mod tests {
     }
 
     #[test]
+    fn the_whats_new_window() {
+        let setup = Guide::new(ALL);
+        assert!(!setup.is_whats_new());
+        assert_eq!((setup.title(), setup.step(1)), ("Setup Guide", "Step 2 of 5".to_owned()));
+        assert_eq!(setup.text(0), lang_text(S::GuideDownloadsText));
+        let all = crate::whats_new::all();
+        let news = Guide::whats_new(&all);
+        assert!(news.is_whats_new());
+        assert_eq!(news.title(), "What's New");
+        assert_eq!(news.pages.len(), all.len());
+        assert_eq!(news.text(0), lang_text(all[0].text));
+        assert_eq!(news.step(0), format!("New in version {} \u{b7} Step 1 of {}", all[0].since, all.len()));
+        let one = Guide::whats_new(&all[..1]);
+        assert_eq!(one.step(0), format!("New in version {}", all[0].since));
+        assert_eq!(one.page_of("disk_in_order"), Some(0));
+    }
+
+    fn lang_text(s: S) -> &'static str {
+        crate::lang::text(s)
+    }
+
+    #[test]
     fn back_and_next_follow_the_page() {
         assert_eq!(nav(0, 4), (false, true));
         assert_eq!(nav(1, 4), (true, true));
@@ -567,6 +635,7 @@ mod tests {
         assert!(should_show(&prefs));
         mark_seen(&mut prefs);
         assert!(!should_show(&prefs));
+        assert_eq!(prefs.get(crate::whats_new::SEEN_KEY), Some(crate::whats_new::current()));
         let mut prefs = Prefs::default();
         prefs.set("net.port", 6881);
         assert!(!should_show(&prefs));

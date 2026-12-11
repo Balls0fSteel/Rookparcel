@@ -55,6 +55,7 @@ use rookparcel_frontend::torrent_folders::{self, TorrentFiles, TorrentFolders, W
 use rookparcel_frontend::tracker_list::{self, TrackerList};
 use rookparcel_frontend::ui_lock::{self, Form};
 use rookparcel_frontend::update::{self, Checker, Kind, Manifest, Version};
+use rookparcel_frontend::whats_new;
 use rookparcel_frontend::{actions, add, create, exclude, export, fmt, profile, settings, tr};
 use rookparcel_nox::webui::{Rss, WebUi};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM};
@@ -126,6 +127,9 @@ const WM_APP_ICONS: u32 = WM_APP + 14;
 /// minimized ([`update_done`]), comes now. Posted, as the window may be shown inside a message
 /// another program waits for (the tray's click).
 const WM_APP_HELD_UPDATE: u32 = WM_APP + 15;
+/// What's New (D105) after an update, once the main window is shown ([`App::whats_new_held`]).
+/// Posted, as the window may be shown inside a message another program waits for.
+const WM_APP_WHATS_NEW: u32 = WM_APP + 16;
 /// `COPYDATASTRUCT::dwData` for arguments forwarded by a second instance.
 pub const COPYDATA_ARGS: usize = 0x4c54_4152;
 
@@ -408,6 +412,8 @@ mod cmd {
     pub const PEERS_DL_COLUMN: u16 = 172;
     /// The status bar's and tray's global limit menus: Custom..., Preferences > Bandwidth.
     pub const LIMIT_CUSTOM: u16 = 173;
+    /// Help > What's New (D105).
+    pub const WHATS_NEW: u16 = 174;
     /// A detail table's header menu (issue #24): [`cmd::DETAIL_COLUMN_BASE`] + the model's column.
     pub const DETAIL_COLUMN_BASE: u16 = 3500;
     /// File > Profiles' list, by `profile::menu` index (at most 256 entries).
@@ -593,6 +599,9 @@ struct App {
     tray_hidden: Vec<(HWND, bool)>,
     /// A newer version's box, waiting for the window to be shown (`WM_APP_HELD_UPDATE`).
     update_held: Option<Version>,
+    /// What's New (D105) after an update, waiting for the window to be shown
+    /// (`WM_APP_WHATS_NEW`): the version seen before this start, whose later features it shows.
+    whats_new_held: Option<String>,
     quitting: bool,
     taskbar_created: u32,
     /// Torrents (by `InfoHashes::key_hex`) to move to the top of the queue once added.
@@ -1119,6 +1128,17 @@ pub fn run(args: Args) -> i32 {
             with_app(|a| load_ip_filter(a, &opts.gui));
         }
         restore_placement(hwnd, args.minimized || start_locked);
+        // What's New after an update (D105), once the window shows: a remote window asks what
+        // the server's user has seen; a first start had the Setup Guide, a demo asks nothing
+        let whats_new_seen = match crate::remote_ui::get() {
+            Some(r) => Some(r.hello.whats_new_seen.clone()),
+            None if local && !first_start => with_app(|a| whats_new::seen_at_start(&a.prefs)).flatten(),
+            None => None,
+        };
+        if let Some(seen) = whats_new_seen {
+            with_app(|a| a.whats_new_held = Some(seen));
+            post_held_update(hwnd);
+        }
         if local {
             // PaTorrent's associations and autostart entries become ours (D59)
             let _ = integration::adopt_patorrent(&Keys::user(), &exe_path());
@@ -1258,6 +1278,7 @@ unsafe fn main_menu() -> HMENU {
             append(help, cmd::CHECK_UPDATES, tr!(MenuCheckUpdates));
         }
         append(help, cmd::STATISTICS, tr!(MenuStatistics));
+        append(help, cmd::WHATS_NEW, tr!(MenuWhatsNew));
         append(help, cmd::DONATE, tr!(MenuDonate));
         separator(help);
         append(help, cmd::ABOUT, tr!(MenuAbout));
@@ -1709,6 +1730,7 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
             limit_tips_at: [None; 2],
             tray_hidden: Vec::new(),
             update_held: None,
+            whats_new_held: None,
             quitting: false,
             taskbar_created: RegisterWindowMessageW(w!("TaskbarCreated")),
             queue_top: HashSet::new(),
@@ -4514,6 +4536,22 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                 }
                 0
             }
+            WM_APP_WHATS_NEW => {
+                // locked: kept until the PIN shows the window (`show_window`)
+                let shown = IsWindowVisible(hwnd) != 0 && IsIconic(hwnd) == 0 && !is_locked();
+                if shown {
+                    // a local window reads its settings again: a browser of its Web UI may have
+                    // answered meanwhile (`on_web_changes`)
+                    let held = with_app(|a| {
+                        let held = a.whats_new_held.take()?;
+                        Some(if crate::remote_ui::is_remote() { held } else { whats_new::seen(&a.prefs) })
+                    });
+                    if let Some(seen) = held.flatten() {
+                        show_whats_new(hwnd, Some(&seen));
+                    }
+                }
+                0
+            }
             // the menu bar in dark (D64): Windows asks the window to paint it
             crate::theme::WM_UAHDRAWMENU | crate::theme::WM_UAHDRAWMENUITEM if crate::theme::is_dark() => {
                 match crate::theme::menu_bar_message(hwnd, msg, lparam) {
@@ -4786,10 +4824,14 @@ unsafe fn show_window(hwnd: HWND) {
     }
 }
 
-/// The box about a newer version held while the window was away comes once it is shown.
+/// The box about a newer version held while the window was away comes once it is shown, and
+/// What's New (D105) too.
 unsafe fn post_held_update(hwnd: HWND) {
     if with_app(|a| a.update_held.is_some()) == Some(true) {
         unsafe { PostMessageW(hwnd, WM_APP_HELD_UPDATE, 0, 0) };
+    }
+    if with_app(|a| a.whats_new_held.is_some()) == Some(true) {
+        unsafe { PostMessageW(hwnd, WM_APP_WHATS_NEW, 0, 0) };
     }
 }
 
@@ -5847,6 +5889,7 @@ unsafe fn on_command(hwnd: HWND, id: u16) {
             cmd::NOTICES => crate::notices::show(hwnd),
             cmd::WEBSITE => open_url(hwnd, update::WEBSITE_URL),
             cmd::DONATE => crate::donate::show(hwnd),
+            cmd::WHATS_NEW => show_whats_new(hwnd, None),
             cmd::STATISTICS => {
                 // modeless; it follows the session through `Alert::SessionStats`
                 let stats = with_app(|a| a.stats).unwrap_or_default();
@@ -6808,6 +6851,41 @@ fn write_guide_integration(owner: HWND, old: &Integration, new: &Integration) {
     let r = integration::write(&Keys::user(), &exe_path(), profile::current().name.as_deref(), old, new);
     if let Err(e) = r {
         dialogs::error(owner, &tr!(ErrIntegration, error = e));
+    }
+}
+
+/// What's New (D105): after an update the features newer than `seen` worth a look, held until
+/// the window shows; Help > What's New (`None`) every one. Finish stores and applies the answers
+/// as Preferences' OK does; either way this version's features are seen from now on, here or,
+/// in a remote window, on the server (where the Web UI and other windows ask no more).
+unsafe fn show_whats_new(hwnd: HWND, seen: Option<&str>) {
+    let Some((opts, _)) = with_app(|a| guide_options(&a.prefs, &a.save_path)) else {
+        return;
+    };
+    let entries = match seen {
+        Some(seen) => whats_new::pending(seen, &opts),
+        None => whats_new::all(),
+    };
+    if !entries.is_empty() {
+        let guide = rookparcel_frontend::setup_guide::Guide::whats_new(&entries);
+        if let Some(new) = crate::setup_guide::show_guide(hwnd, opts, guide) {
+            with_app(|a| apply_options(a, &new));
+            unsafe { update_menu(hwnd) };
+        }
+    }
+    with_app(mark_whats_new_seen);
+}
+
+/// This version's features as seen (D105): in a remote window the server keeps it, else the
+/// window's own settings.
+fn mark_whats_new_seen(a: &mut App) {
+    if crate::remote_ui::is_remote() {
+        let server = crate::remote_ui::get().map(|r| r.hello.whats_new_seen.as_str()).unwrap_or("");
+        a.handle.whats_new_seen(&whats_new::seen_now(server));
+    } else if whats_new::mark_seen(&mut a.prefs) {
+        if let Err(e) = a.prefs.save() {
+            a.detail.push_log(format!("{} {}", now_hms(), tr!(LogPrefsNotSaved, error = e)));
+        }
     }
 }
 

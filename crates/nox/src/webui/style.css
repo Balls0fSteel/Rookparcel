@@ -764,7 +764,7 @@ div.pg { border: 0; padding: 0 8px; }
 }
 
 /* the torrent search (query bar, status lines, results; Manage Sources and its edit dialog) */
-#find, #find-sources, #find-edit, #find-helper, #find-sites, #donate, #stats, #magnets, #suspicious {
+#find, #find-sources, #find-edit, #find-helper, #find-sites, #donate, #stats, #magnets, #suspicious, #whatsnew {
   padding: 10px 12px;
   border: 1px solid var(--line);
   background: var(--bg);
@@ -788,6 +788,15 @@ div.pg { border: 0; padding: 0 8px; }
 /* the Add dialog's warning (D93) above the files */
 .add-fake { border: 1px solid var(--line); border-inline-start: 3px solid #c80; padding: 4px 8px; margin-bottom: 6px; }
 #donate-text { margin-bottom: 12px; }
+/* What's New (D105): the version line, the feature's title and text, its settings with their help */
+#whatsnew { width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
+#wn-step { margin: 0; color: var(--muted); }
+#wn-title { font-size: inherit; font-weight: 600; margin: 8px 0 4px; }
+#wn-text { margin: 0 0 10px; }
+#wn-fields .pf-note { margin: 0 0 8px 22px; color: var(--muted); }
+#wn-msg { min-height: 1em; margin: 4px 0; }
+#wn-msg.bad { color: var(--bad, #c00); }
+#whatsnew .rss-ok .grow { flex: 1 1 auto; }
 /* Statistics: headings and label / value lines, the values at the line's end */
 #stats { width: min(380px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
 #stats-rows { margin-bottom: 12px; }

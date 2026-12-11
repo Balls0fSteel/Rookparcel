@@ -1915,6 +1915,13 @@ fn serve_inner(shared: &Shared, endpoint: &str, req: &Request, key: &str) -> Res
                 let run = prefs::RunGate::of(shared, &req.head, req.peer);
                 Ok(Response::json(&prefs::model(shared, &st, run)))
             }
+            // What's New (D105): `?all=1` for Help > What's New, else what is new since the
+            // version seen
+            "whats-new" => {
+                let q = parse_urlencoded(req.head.query.as_bytes());
+                let all = q.iter().any(|(k, v)| k == "all" && !matches!(v.as_str(), "" | "0" | "false"));
+                Ok(Response::json(&super::whats_new_model(&shared.lock(), all)))
+            }
             // the fetched tracker list's status line (D66), for the page after Update Now
             "prefs/trackers" => {
                 Ok(Response::json(&Json::obj().with("status", prefs::trackers_status(shared))))
@@ -2037,6 +2044,12 @@ fn serve_inner(shared: &Shared, endpoint: &str, req: &Request, key: &str) -> Res
             let ip = super::api::client_ip(&req.head, req.peer);
             prefs::commit_request(shared, &changes, key, ip, run, |f| rookparcel_core::IpFilter::load(f))
                 .map_err(|(field, why)| err(400, format!("{field}: {why}")))?;
+            Ok(no_content())
+        }
+        // What's New (D105) answered: this version's features are seen, here and in the
+        // windows that use this server's (or, hosted, the window's) settings
+        "whats-new" => {
+            super::whats_new_seen(shared, rookparcel_frontend::whats_new::current());
             Ok(no_content())
         }
         // Update Now (D66): the stored address, fetched again; the body is not read, so

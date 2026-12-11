@@ -835,6 +835,7 @@ pub(crate) fn encode_command(c: &Command, e: &mut Enc) -> bool {
         Command::ResumeSession => message!(e, "resume_session"),
         Command::ReopenNetworkSockets => message!(e, "reopen_network_sockets"),
         Command::HoldTransfers(held) => message!(e, "hold_transfers", held),
+        Command::WhatsNewSeen(version) => message!(e, "whats_new_seen", version),
         Command::SetIpFilter(_)
         | Command::SetPortFilter(_)
         | Command::SetExtraTrackers(_)
@@ -894,6 +895,7 @@ pub(crate) fn decode_command(frame: &[u8]) -> Option<Command> {
             "resume_session" => Command::ResumeSession,
             "reopen_network_sockets" => Command::ReopenNetworkSockets,
             "hold_transfers" => Command::HoldTransfers(f.next()?),
+            "whats_new_seen" => Command::WhatsNewSeen(f.next()?),
             _ => return None,
         })
     })

@@ -226,6 +226,9 @@ strings! {
     /// Help menu: opens a small window with the totals below; without the & it is also that
     /// window's title.
     MenuStatistics = "&Statistics";
+    /// Help menu (D105): shows the What's New window again, with what the latest versions
+    /// added; without the & it is also that window's title (WhatsNewTitle).
+    MenuWhatsNew = "W&hat's New";
     /// The Ctrl key, as menus write shortcuts (Ctrl+O).
     KeyCtrl = "Ctrl";
     /// The Shift key, as menus write shortcuts (Shift+Del).
@@ -1694,6 +1697,26 @@ strings! {
     GuideConnectionFast = "Fiber of 1 Gbit/s or more, or a server: TCP only";
     /// Keep ping low is a check box on Preferences > Gaming (PrefKeepPingLow).
     GuideConnectionNote = "In our tests uTP was as fast as TCP on a home line of several hundred Mbit/s, while on 1 Gbit/s server lines TCP was 1.5 to 2 times faster. On a line that loses packets, as some mobile and Wi-Fi links do, uTP slows down far more than TCP: if downloads stay slow there, try TCP only. TCP only does not give way to other traffic by itself (a speed limit or Keep ping low does that), and peers that accept only uTP cannot connect. Preferences > BitTorrent > Enable uTP changes this later.";
+    // ---- What's New (D105): after an update, the new features worth a look, once
+    /// The window's title.
+    WhatsNewTitle = "What's New";
+    /// Above each page's title: the version that brought the feature ({version}: 1.3.16).
+    WhatsNewVersion = "New in version {version}";
+    /// 1.3.16: downloads in order while the disk is too slow (Preferences > Gaming).
+    NewDiskOrderTitle = "Slow disks can download in order";
+    NewDiskOrderText = "While a drive cannot keep up with a download, its torrents can fetch their pieces mostly in order. A memory card or USB stick then writes much faster, and a hard disk seeks less. It stays off unless you tick the box below, here or in Preferences > Gaming.";
+    /// 1.3.15: downloads follow the speed each drive really writes at (Preferences > Gaming).
+    NewDiskPaceTitle = "Downloads at your disk's pace";
+    NewDiskPaceText = "Downloads now go to each drive at the pace it really writes. A memory card, USB stick or busy hard disk no longer stalls for minutes and loses its peers: while a drive falls behind, the download is held a little under what it takes. A drive that keeps up is never slowed. It is on already: the box below turns it off, as Preferences > Gaming does.";
+    /// 1.3.11: the Add New Torrent window's Expand All and Collapse All, and the setting below.
+    NewAddCollapsedTitle = "Folders in the Add New Torrent window";
+    NewAddCollapsedText = "For torrents with many folders, the Add New Torrent window has Expand All and Collapse All, as buttons and in the file list's right-click menu. It can also open with every folder collapsed.";
+    /// 1.3.7: every detail tab's columns can be hidden, shown and moved.
+    NewDetailColumnsTitle = "Columns in the detail tabs";
+    NewDetailColumnsText = "The Trackers, Peers, Pieces and Files tabs hide and show their columns: right-click a column header. Drag a header to move its column. Each tab keeps its own columns.";
+    /// 1.3.4: the global speed limits from a click on the status bar's speeds.
+    NewSpeedLimitsTitle = "Speed limits in one click";
+    NewSpeedLimitsText = "Click the download or upload speed in the status bar to set the global limit from a list of speeds. The tray icon's menu has the same lists.";
 
     // ---- macOS menus: the Mac GUI's own items, as macOS names them (no &: Mac menus have no mnemonics)
 

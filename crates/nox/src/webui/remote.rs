@@ -143,6 +143,7 @@ pub(super) fn run(mut stream: Conn, buf: Vec<u8>, shared: &Shared) {
             server_version: rookparcel_core::VERSION.to_owned(),
             save_path: st.prefs.save_path.clone(),
             settings: st.settings.clone(),
+            whats_new_seen: rookparcel_frontend::whats_new::seen(&st.options),
         };
         remote::hello_frame(&hello, &mut out);
     }
@@ -199,6 +200,8 @@ pub(super) fn run(mut stream: Conn, buf: Vec<u8>, shared: &Shared) {
                 // the remote window's Preferences OK or Apply, after its settings (D70)
                 Some(Request::HoldTransfers(false)) => prefs::confirm(shared, &mut shared.lock()),
                 Some(Request::HoldTransfers(true)) => shared.handle.hold_transfers(true),
+                // the remote window showed What's New (D105): the Web UI asks no more
+                Some(Request::WhatsNewSeen(version)) => super::whats_new_seen(shared, &version),
                 Some(Request::ApplySettings(s)) => {
                     let mut st = shared.lock();
                     if let Err((field, why)) = prefs::commit_settings(shared, &mut st, &s) {

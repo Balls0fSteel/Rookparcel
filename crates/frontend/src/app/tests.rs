@@ -527,7 +527,7 @@ fn the_typed_tracker_list_reaches_the_engine_but_not_a_server() {
 
     // a remote window: the server's own list applies, nothing is kept or sent here
     let mut s = Setup::new();
-    s.remote = Some(Remote { label: "nas:8080".into() });
+    s.remote = Some(Remote { label: "nas:8080".into(), whats_new_seen: String::new() });
     s.options.gui.trackers_append = true;
     s.options.gui.trackers_list = a.to_owned();
     let mut core = s.start("trackers-remote");
@@ -586,7 +586,7 @@ fn run_program_is_this_engines_only_and_takes_the_lines_in_force() {
 
     // a remote window: the server starts its own programs
     let mut s = Setup::new();
-    s.remote = Some(Remote { label: "nas:8080".into() });
+    s.remote = Some(Remote { label: "nas:8080".into(), whats_new_seen: String::new() });
     s.options.gui.run_added_on = true;
     s.options.gui.run_added = line.to_owned();
     let mut core = s.start("run-remote");
@@ -639,7 +639,7 @@ fn status_bar_title_and_tray_texts() {
 #[test]
 fn a_remote_window_names_its_server_and_says_when_it_is_lost() {
     let mut s = Setup::new();
-    s.remote = Some(Remote { label: "nas:8080".into() });
+    s.remote = Some(Remote { label: "nas:8080".into(), whats_new_seen: String::new() });
     let mut core = s.start("remote");
     assert_eq!(core.title(), tr!(TitleRemote, version = profile::version(), label = "nas:8080"));
     assert!(core.menu_state(&[TorrentId::from_raw(1)]).is_some_and(|m| !m.can_open_folder));
@@ -1100,7 +1100,7 @@ fn the_ip_filter_comes_from_the_file_or_the_kept_list() {
 
     // a remote window keeps no list: its server has its own filter
     let mut s = Setup::new();
-    s.remote = Some(Remote { label: "server:1".into() });
+    s.remote = Some(Remote { label: "server:1".into(), whats_new_seen: String::new() });
     let core = s.start("ip-list-remote");
     assert!(core.ip_filter_list().is_none() && core.ip_filter_status().is_empty());
 }
@@ -1128,7 +1128,7 @@ fn peer_countries_stay_off_until_asked_for() {
 
     // a remote window has its own (lookups are local), off too; a demo's as well
     let mut s = Setup::new();
-    s.remote = Some(Remote { label: "server:1".into() });
+    s.remote = Some(Remote { label: "server:1".into(), whats_new_seen: String::new() });
     assert!(!s.start("geoip-remote").resolve_countries());
     let mut s = Setup::new();
     s.demo = true;
@@ -1283,4 +1283,34 @@ fn the_general_tab_shows_the_torrent_comment() {
     assert_eq!(core.detail_comment(), Some((tr!(GenComment), "first line second".to_owned())));
     core.select(&[plain]);
     assert_eq!(core.detail_comment(), None);
+}
+
+/// What's New (D105): held from the start until the window takes it, with what is new since the
+/// version that last wrote the settings; a first start (empty settings) and a demo hold nothing;
+/// a remote window holds what the server's user has seen.
+#[test]
+fn whats_new_is_held_for_the_window() {
+    let mut s = Setup::new();
+    s.prefs.set(crate::guard::VERSION_KEY, "1.3.14");
+    let mut core = s.start("whats-new");
+    let news = core.take_whats_new().expect("held");
+    assert_eq!(news.iter().map(|e| e.since).collect::<Vec<_>>(), ["1.3.16", "1.3.15"]);
+    assert!(core.take_whats_new().is_none(), "taken once");
+    core.whats_new_seen();
+    assert_eq!(core.prefs().get(crate::whats_new::SEEN_KEY), Some(crate::whats_new::current()));
+
+    assert!(Setup::new().start("whats-new-first").take_whats_new().is_none(), "a first start");
+    let mut s = Setup::new();
+    s.prefs.set(crate::guard::VERSION_KEY, "1.3.14");
+    s.demo = true;
+    assert!(s.start("whats-new-demo").take_whats_new().is_none(), "a demo");
+
+    let mut s = Setup::new();
+    s.remote = Some(Remote { label: "nas:8080".into(), whats_new_seen: "1.3.15".into() });
+    let mut core = s.start("whats-new-remote");
+    let news = core.take_whats_new().expect("held");
+    assert_eq!(news.iter().map(|e| e.since).collect::<Vec<_>>(), ["1.3.16"]);
+    // the server keeps it, not this window's settings
+    core.whats_new_seen();
+    assert_eq!(core.prefs().get(crate::whats_new::SEEN_KEY), None);
 }

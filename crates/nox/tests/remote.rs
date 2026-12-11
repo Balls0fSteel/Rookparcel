@@ -192,6 +192,8 @@ fn a_remote_session_drives_the_nox() {
     assert_eq!(hello.server_version, rookparcel_core::VERSION);
     assert!(hello.save_path.ends_with("dl"), "{}", hello.save_path);
     assert_eq!(hello.settings.listen_interfaces, "127.0.0.1:0");
+    // a first start has seen this version's features (D105)
+    assert_eq!(hello.whats_new_seen, rookparcel_frontend::whats_new::current());
     let h = Client::new(client.handle());
 
     // an add goes to the engine; its alert comes back through the fan-out, the status from
@@ -251,6 +253,29 @@ fn a_remote_session_drives_the_nox() {
         c.wait_for(|a| matches!(a, Alert::TorrentRemoved { id: x, .. } if *x == id).then_some(()));
     }
     drop(other);
+    client.shutdown();
+}
+
+/// What's New (D105) is the server's to keep: the hello says what its user has seen, and a
+/// remote window that showed it says so, never lowering it.
+#[test]
+fn a_remote_window_answers_whats_new_for_the_server() {
+    let n = nox("whats-new", false);
+    let addr = n.web.local_addr();
+    let (client, hello) = remote::connect(&target(addr, None, PASS), TIMEOUT).unwrap();
+    assert_eq!(hello.whats_new_seen, rookparcel_frontend::whats_new::current());
+    let file = n.dir.join("state").join(rookparcel_nox::webui::STATE_FILE);
+    client.handle().whats_new_seen("99.1.0");
+    let deadline = Instant::now() + TIMEOUT;
+    while !std::fs::read_to_string(&file).unwrap_or_default().contains(r#""ui.whats_new_seen":"99.1.0""#) {
+        assert!(Instant::now() < deadline, "not stored");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    // an older client's answer leaves it
+    client.handle().whats_new_seen("1.0.0");
+    let (again, hello) = remote::connect(&target(addr, None, PASS), TIMEOUT).unwrap();
+    assert_eq!(hello.whats_new_seen, "99.1.0");
+    drop(again);
     client.shutdown();
 }
 

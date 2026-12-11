@@ -53,8 +53,9 @@ pub const VERSION_HEADER: &str = "X-Rookparcel-Remote";
 /// `Command::PostPieceHave` and `Alert::PieceHave` (D84); 23 with `Settings::use_write_cache`
 /// and `write_cache_size`; 24 with `Settings::preallocate_files` (D92); 25 with
 /// `PeerInfo::remote_dl_rate` (D96); 26 with `Alert::TrackerList`'s `sources` (D97); 27 with
-/// `Settings::disk_in_order` (D103).
-pub const PROTOCOL: u32 = 27;
+/// `Settings::disk_in_order` (D103); 28 with `Hello::whats_new_seen` and `Command::WhatsNewSeen`
+/// (D105).
+pub const PROTOCOL: u32 = 28;
 /// The largest frame either side accepts (a status update of 100,000 torrents is about
 /// 60 MB).
 pub const MAX_FRAME: usize = 256 << 20;
@@ -72,6 +73,10 @@ pub struct Hello {
     pub save_path: String,
     /// The engine settings the server runs with.
     pub settings: Settings,
+    /// What's New (D105): the newest version whose new features the server's user has seen
+    /// (in a browser or another remote window), empty for none: a remote window offers only
+    /// what came after it, and tells the server with [`SessionHandle::whats_new_seen`].
+    pub whats_new_seen: String,
 }
 
 // --- frames ----------------------------------------------------------------------------------
@@ -108,6 +113,7 @@ pub fn hello_frame(hello: &Hello, out: &mut Vec<u8>) {
         hello.server_version.put(e);
         hello.save_path.put(e);
         hello.settings.put(e);
+        hello.whats_new_seen.put(e);
         e.end();
     });
 }
@@ -116,7 +122,15 @@ fn decode_hello(frame: &[u8]) -> Option<(u32, Hello)> {
     wire::decode(frame, |name, f| {
         (name == "hello").then_some(())?;
         let protocol = f.next()?;
-        Some((protocol, Hello { server_version: f.next()?, save_path: f.next()?, settings: f.next()? }))
+        Some((
+            protocol,
+            Hello {
+                server_version: f.next()?,
+                save_path: f.next()?,
+                settings: f.next()?,
+                whats_new_seen: f.next()?,
+            },
+        ))
     })
 }
 
@@ -187,6 +201,9 @@ pub enum Request {
     /// `hold_transfers`: `false` is the client's user confirming the settings (D70), which the
     /// server takes its own way (its stored settings, then the engine).
     HoldTransfers(bool),
+    /// What's New (D105): the client's user has seen the new features up to this version; the
+    /// server stores it with its preferences.
+    WhatsNewSeen(String),
     /// A command refused by the server's path policy: the alert the engine would have sent
     /// for the failure, for this client alone.
     Refused(Box<Alert>),
@@ -278,6 +295,7 @@ pub fn dispatch(
             })),
         },
         Command::HoldTransfers(held) => Request::HoldTransfers(held),
+        Command::WhatsNewSeen(version) => Request::WhatsNewSeen(version),
         cmd => {
             handle.send(cmd);
             Request::Forwarded
@@ -652,6 +670,7 @@ fn fuzz_frame(frame: &[u8]) -> usize {
         h.server_version.put(e);
         h.save_path.put(e);
         h.settings.put(e);
+        h.whats_new_seen.put(e);
         e.end();
     });
     n += value::<Settings>(frame, "settings");
