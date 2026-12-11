@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Last updated: 2026-12-11_230406_1797026646
+Updated: 2026-12-12_005111_1797033071
 
 Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D98](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
@@ -39,6 +39,8 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - Scale baselines: [plan snapshot](docs/archive/PLAN-2026-11-13.md); the low-end gate (item 5) is open.
 
 ## Next steps
+
+- **Mac signing and Homebrew** ([resume here](docs/work/macos-homebrew.md)). Waiting for the Account Holder to upload the existing certificate request to Apple and download the Developer ID Application certificate. Then sign and notarize a test DMG locally.
 
 **After 1.2.96:** step 5 done on every platform (CHANGELOG); answer issues #8 and libtorrent 9031 with the figures, and #4-#6; then BACKLOG "Column menu and peer countries", "Check progress kept", "uTP and seeding".
 

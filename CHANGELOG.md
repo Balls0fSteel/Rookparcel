@@ -4,6 +4,11 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-12_005111_1797033071: Mac signing preparation
+
+- Both 1.3.21 GUI architectures built. Created a private key and certificate request outside Git.
+  Apple returned HTTP 403 on issuance. [Account Holder step and plan](docs/work/macos-homebrew.md).
+
 ## 2026-12-11_230406_1797026646: 1.3.21 published
 
 - **Published:** <https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.21> (17 files,
