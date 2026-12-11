@@ -4,6 +4,28 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-11_103128_1796981488: 1.3.9, the Web UI password from outside the Web UI (D101)
+
+- **Asked:** an easier way to set or change nox's Web UI password without the Web UI, "as user
+  friendly as possible, as long as we don't compromise on security".
+- **A password typed into `webui.json`** (top-level `"password"`, nox stopped) is hashed at the
+  start, written over at once and logged as "stored as its hash now"; the stored user name stays.
+  Before, it counted as no password: a temporary one, the name reset to `admin`. A value starting
+  with `pbkdf2-sha256:` that does not parse is never the password (it is readable in the file): a
+  temporary one and a "damaged" line. Empty is no password. The GUIs' hosted Web UI is unchanged.
+- **`--webui-pass-file FILE`** (`run`, `add`, `service install`): the password from a one-line
+  file (final line break and a BOM left out), so it is not in the process list. Empty, two lines,
+  over 4 KiB, not UTF-8 or given with `--webui-pass` too: refused. On Unix a file others can read
+  is a warning. `service install` reads it at install; neither it nor its name reaches the image
+  path. Docker: `ROOKPARCEL_WEBUI_PASS_FILE` (a secret), refused together with
+  `ROOKPARCEL_WEBUI_PASS`. contrib/rookery's `password` uses it when nox has it.
+- **Checked:** 4 new Web UI tests (typed, damaged, empty, command line over typed) and the file
+  parser's cases; nox and core 1522 tests, clippy, fmt; the Windows service tests (51) in the Windows
+  VM; the real binary end to end (both messages, logins, the warning); rookery `password` in the
+  Ubuntu VM with a 1.3.9 build, no nox process with the password in its arguments across 250
+  snapshots, the login working, and a typed password picked up under systemd. Version-change copies
+  already leave the password out (D70). BACKLOG "Web UI login outside the Web UI" keeps the rest.
+
 ## 2026-12-11_100945_1796980185: contrib/rookery, a service controller for nox on a server; AppImages under systemd
 
 - **Asked:** check the owner's `rookery.sh` (a whiptail controller for the nox AppImage as a systemd

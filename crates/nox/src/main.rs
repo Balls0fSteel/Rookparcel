@@ -151,8 +151,14 @@ OPTIONS:
                       127.0.0.1; `run --webui 8080`)
     --webui-user NAME --webui-pass PASS
                       Web UI login (default user admin); the password is stored as a salted
-                      PBKDF2 hash in the config directory. Without one, a temporary password
-                      is printed at start
+                      PBKDF2 hash in the config directory's webui.json, replacing the stored
+                      one at every start it is given. Without one, a temporary password is
+                      printed at start. A password typed into webui.json's \"password\" while
+                      nox is stopped is stored as its hash at the next start
+    --webui-pass-file FILE
+                      --webui-pass with the password read from FILE (one line; a final line
+                      break is left out), so that it is not on the command line, where other
+                      accounts can see it
     --webui-save-root DIR
                       Repeatable. Web UI requests may only save, move, autoload and read in
                       these folders (and below). Anyone with the Web UI login can otherwise
@@ -184,9 +190,9 @@ WINDOWS SERVICE (docs/DAEMON.md; install, uninstall, start and stop need an admi
                       with OPTIONS (paths made absolute). The state defaults to
                       %ProgramData%\\Rookparcel\\nox (created so that only SYSTEM, Administrators
                       and the account can open it), the downloads to its Downloads folder and
-                      --log to nox.log there. Restarts after a failure. --webui-pass (with
-                      --webui-user) is stored hashed in the state's webui.json, never in the
-                      service's command line
+                      --log to nox.log there. Restarts after a failure. --webui-pass or
+                      --webui-pass-file (with --webui-user) is stored hashed in the state's
+                      webui.json, never in the service's command line
         --account A   LocalService (default), NetworkService or LocalSystem
         --start TYPE  delayed (default; automatic, after the boot), auto or manual
         --replace     Stop and remove an installed RookparcelNox first (its state stays)
@@ -344,7 +350,13 @@ fn parse(args: &[String]) -> Result<Opts, String> {
             s if proxy_switch(s).is_some() => o.proxy_switches.extend(proxy_switch(s)),
             "--webui" => o.webui = Some(webui::parse_addr(&value("--webui")?)?),
             "--webui-user" => o.webui_user = Some(value("--webui-user")?),
-            "--webui-pass" => o.webui_pass = Some(value("--webui-pass")?),
+            "--webui-pass" | "--webui-pass-file" => {
+                if o.webui_pass.is_some() {
+                    return Err("give the password once: --webui-pass or --webui-pass-file".into());
+                }
+                let v = value(a.as_str())?;
+                o.webui_pass = Some(if a == "--webui-pass" { v } else { read_pass_file(&v)? });
+            }
             "--webui-save-root" => o.webui_save_roots.push(value("--webui-save-root")?.into()),
             "--webui-https" => o.webui_https = true,
             "--webui-cert" => o.webui_cert = Some(value("--webui-cert")?.into()),
@@ -369,6 +381,43 @@ fn parse(args: &[String]) -> Result<Opts, String> {
         return Err("--webui-key needs --webui-cert".into());
     }
     Ok(o)
+}
+
+/// The password in `--webui-pass-file`'s `path` (D101): the file's one line, without a final
+/// line break (`echo pass > file` writes one) or a byte order mark. An empty file, a second
+/// line, a file bigger than a password and text that is not UTF-8 are errors, so that a wrong
+/// file never becomes the password. On Unix a file that other accounts can read is a warning.
+pub(crate) fn read_pass_file(path: &str) -> Result<String, String> {
+    const MAX: u64 = 4096;
+    let err = |why: &dyn std::fmt::Display| format!("--webui-pass-file {path}: {why}");
+    let meta = std::fs::metadata(path).map_err(|e| err(&e))?;
+    if !meta.is_file() {
+        return Err(err(&"not a file"));
+    }
+    if meta.len() > MAX {
+        return Err(err(&format!(
+            "{} bytes; a password file holds one line ({MAX} bytes at most)",
+            meta.len()
+        )));
+    }
+    let bytes = std::fs::read(path).map_err(|e| err(&e))?;
+    let text = String::from_utf8(bytes).map_err(|_| err(&"not UTF-8 text"))?;
+    let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
+    let line = text.strip_suffix('\n').map(|t| t.strip_suffix('\r').unwrap_or(t)).unwrap_or(text);
+    if line.contains(['\n', '\r']) {
+        return Err(err(&"more than one line; the file holds only the password"));
+    }
+    if line.is_empty() {
+        return Err(err(&"empty"));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if meta.permissions().mode() & 0o077 != 0 {
+            eprintln!("! --webui-pass-file {path}: other accounts can read it (chmod 600 {path})");
+        }
+    }
+    Ok(line.to_owned())
 }
 
 /// `--profile`'s value: `None` for `default`.
@@ -1250,9 +1299,22 @@ fn start_webui(
         }
         println!("* Web UI: certificate SHA-256 {} (valid until {expires})", t.fingerprint);
     }
+    let file =
+        dirs.config.as_ref().map(|d| d.join(webui::STATE_FILE).display().to_string()).unwrap_or_default();
+    match w.login_note() {
+        Some(webui::LoginNote::Hashed) => {
+            println!("* Web UI: the password typed into {file} is stored as its hash now")
+        }
+        Some(webui::LoginNote::Damaged) => {
+            println!("! Web UI: the password stored in {file} is damaged; it was not used")
+        }
+        None => {}
+    }
     if let Some(p) = w.temporary_password() {
+        let why = if w.login_note().is_some() { "no usable password" } else { "no password set" };
         println!(
-            "* Web UI: no password set; temporary password for this run: {p} (set one with --webui-pass)"
+            "* Web UI: {why}; temporary password for this run: {p} (set one with --webui-pass, \
+             --webui-pass-file or in the Web UI's Preferences)"
         );
     }
     if let Some(line) = run_program_warning(w.run_program_enabled(), addr, o.webui_remote_run_program) {
@@ -1432,6 +1494,69 @@ mod tests {
 
     fn args(a: &[&str]) -> Vec<String> {
         a.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// A file holding `bytes` in a folder of its own, removed when the test is done.
+    struct PassFile(PathBuf);
+    impl PassFile {
+        fn new(name: &str, bytes: &[u8]) -> PassFile {
+            let dir = std::env::temp_dir().join(format!("nox-passfile-{name}-{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let f = dir.join("pass");
+            std::fs::write(&f, bytes).unwrap();
+            PassFile(f)
+        }
+        fn path(&self) -> String {
+            self.0.to_string_lossy().into_owned()
+        }
+    }
+    impl Drop for PassFile {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(self.0.parent().unwrap());
+        }
+    }
+
+    /// `--webui-pass-file` (D101): the one line, without its final line break; anything that
+    /// is not one non-empty line of text is refused rather than taken as the password.
+    #[test]
+    fn webui_pass_file_reads_one_line() {
+        for (name, bytes, want) in [
+            ("plain", &b"s3cret pass"[..], "s3cret pass"),
+            ("lf", b"s3cret pass\n", "s3cret pass"),
+            ("crlf", b"s3cret pass\r\n", "s3cret pass"),
+            ("bom", b"\xef\xbb\xbfs3cret\n", "s3cret"),
+            ("spaces", b"  padded  \n", "  padded  "),
+        ] {
+            let f = PassFile::new(name, bytes);
+            let o = parse(&args(&["--webui-pass-file", &f.path()])).unwrap();
+            assert_eq!(o.webui_pass.as_deref(), Some(want), "{name}");
+        }
+        for (name, bytes, why) in [
+            ("empty", &b""[..], "empty"),
+            ("newline", b"\n", "empty"),
+            ("two", b"one\ntwo\n", "more than one line"),
+            ("blank-second", b"one\n\n", "more than one line"),
+            ("cr", b"one\rtwo", "more than one line"),
+            ("binary", b"\xff\xfe\x00", "not UTF-8"),
+        ] {
+            let f = PassFile::new(name, bytes);
+            let e = parse(&args(&["--webui-pass-file", &f.path()])).err().unwrap();
+            assert!(e.contains(why) && e.contains(&f.path()), "{name}: {e}");
+        }
+        let big = PassFile::new("big", &[b'a'; 5000]);
+        assert!(parse(&args(&["--webui-pass-file", &big.path()])).err().unwrap().contains("5000 bytes"));
+        let dir = big.0.parent().unwrap().to_string_lossy().into_owned();
+        assert!(parse(&args(&["--webui-pass-file", &dir])).err().unwrap().contains("not a file"));
+        assert!(parse(&args(&["--webui-pass-file", "/no/such/nox-pass"])).is_err());
+        assert_eq!(parse(&args(&["--webui-pass-file"])).err().unwrap(), "--webui-pass-file needs a value");
+        // one password only, whichever comes first
+        let f = PassFile::new("twice", b"from-file\n");
+        for a in [
+            ["--webui-pass", "x", "--webui-pass-file", &f.path()],
+            ["--webui-pass-file", &f.path(), "--webui-pass", "x"],
+        ] {
+            assert!(parse(&args(&a)).err().unwrap().contains("give the password once"), "{a:?}");
+        }
     }
 
     #[test]

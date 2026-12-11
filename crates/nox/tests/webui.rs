@@ -22,7 +22,7 @@ use rookparcel_core::bencode::Entry;
 use rookparcel_core::crypto::Sha1;
 use rookparcel_core::{MockConfig, Session, SessionParams, Settings};
 use rookparcel_nox::webui::json::{self, Json};
-use rookparcel_nox::webui::{Config, STATE_FILE, WebUi};
+use rookparcel_nox::webui::{Config, LoginNote, STATE_FILE, WebUi};
 
 const PASS: &str = "s3cret-pass";
 
@@ -1611,6 +1611,88 @@ fn a_temporary_password_without_one_given() {
     let p = t.web.temporary_password().expect("a temporary password").to_owned();
     let r = t.req("POST", "/api/v2/auth/login", &[], Body::Form(&format!("username=admin&password={p}")));
     assert_eq!(r.text(), "Ok.");
+}
+
+/// A login as `user` with `password`: the API's answer ("Ok." or "Fails.").
+fn login_as(t: &Harness, user: &str, password: &str) -> String {
+    let form = format!("username={}&password={}", enc(user), enc(password));
+    t.req("POST", "/api/v2/auth/login", &[], Body::Form(&form)).text()
+}
+
+/// A folder whose `state/webui.json` holds `doc`, for a start with it.
+fn stored_login(name: &str, doc: &Json) -> PathBuf {
+    let dir = temp_dir(name);
+    std::fs::create_dir_all(dir.join("state")).unwrap();
+    std::fs::write(dir.join("state").join(STATE_FILE), doc.to_json()).unwrap();
+    dir
+}
+
+/// A password typed into `webui.json` by hand is the login, stored as its hash at the start
+/// (D101): the plain text is gone from the file, the stored user name, labels and the next
+/// start's login stay.
+#[test]
+fn a_plain_password_in_the_state_file_is_hashed_at_the_start() {
+    let typed = "typed by hand: \"quotes\" & spaces";
+    let doc = Json::obj()
+        .with("username", "me")
+        .with("password", typed)
+        .with("categories", Json::obj().with("Films", "/data/films"));
+    let dir = stored_login("plain-password", &doc);
+    let mut t = Harness::start_in(dir.clone(), None);
+    assert!(t.web.temporary_password().is_none());
+    assert_eq!(t.web.login_note(), Some(LoginNote::Hashed));
+    assert_eq!(login_as(&t, "me", typed), "Ok.");
+    assert_eq!(login_as(&t, "admin", typed), "Fails.");
+    let file = std::fs::read_to_string(dir.join("state").join(STATE_FILE)).unwrap();
+    assert!(!file.contains("typed by hand"), "{file}");
+    let stored = json::parse(&file).unwrap();
+    assert!(stored.get("password").and_then(Json::as_str).unwrap().starts_with("pbkdf2-sha256:"));
+    assert_eq!(stored.get("username").and_then(Json::as_str), Some("me"));
+    assert!(file.contains("/data/films"), "{file}");
+    // the next start reads the hash: nothing to note, the same login
+    t.dir = temp_dir("plain-password-scratch");
+    drop(t);
+    let t = Harness::start_in(dir, None);
+    assert_eq!(t.web.login_note(), None);
+    assert!(t.web.temporary_password().is_none());
+    assert_eq!(login_as(&t, "me", typed), "Ok.");
+}
+
+/// A stored value that starts like a hash but is damaged is never taken as the password, though
+/// it can be read in the file: a temporary password is in force, and the start says why.
+#[test]
+fn a_damaged_hash_is_never_the_password() {
+    let damaged = "pbkdf2-sha256:100000:not-hex";
+    let dir = stored_login("damaged-hash", &Json::obj().with("username", "me").with("password", damaged));
+    let t = Harness::start_in(dir, None);
+    assert_eq!(t.web.login_note(), Some(LoginNote::Damaged));
+    let p = t.web.temporary_password().expect("a temporary password").to_owned();
+    assert_eq!(login_as(&t, "me", damaged), "Fails.");
+    assert_eq!(login_as(&t, "admin", damaged), "Fails.");
+    assert_eq!(login_as(&t, "admin", &p), "Ok.");
+}
+
+/// An empty stored password is no password: a temporary one, never an empty login.
+#[test]
+fn an_empty_stored_password_is_no_password() {
+    let dir = stored_login("empty-password", &Json::obj().with("password", ""));
+    let t = Harness::start_in(dir, None);
+    assert_eq!(t.web.login_note(), None);
+    let p = t.web.temporary_password().expect("a temporary password").to_owned();
+    assert_eq!(login_as(&t, "admin", ""), "Fails.");
+    assert_eq!(login_as(&t, "admin", &p), "Ok.");
+}
+
+/// `--webui-pass` wins over a password typed into the file, and the typed one is gone.
+#[test]
+fn the_command_line_password_wins_over_a_typed_one() {
+    let dir = stored_login("typed-and-given", &Json::obj().with("password", "typed in the file"));
+    let t = Harness::start_in(dir.clone(), Some(PASS));
+    assert_eq!(t.web.login_note(), None);
+    assert_eq!(login_as(&t, "admin", PASS), "Ok.");
+    assert_eq!(login_as(&t, "admin", "typed in the file"), "Fails.");
+    let file = std::fs::read_to_string(dir.join("state").join(STATE_FILE)).unwrap();
+    assert!(!file.contains("typed in the file"), "{file}");
 }
 
 // ---------------------------------------------------------------------------------------------

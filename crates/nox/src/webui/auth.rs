@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use rookparcel_core::crypto::Sha256;
 
 pub use rookparcel_core::crypto::password::{
-    DEFAULT_ITERATIONS, PasswordHash, constant_time_eq, hmac_sha256, pbkdf2_sha256, random_hex,
+    DEFAULT_ITERATIONS, HASH_PREFIX, PasswordHash, constant_time_eq, hmac_sha256, pbkdf2_sha256, random_hex,
 };
 
 /// A new hash of `plain` (a new Web UI password or API key). PBKDF2 is slow on purpose, so a

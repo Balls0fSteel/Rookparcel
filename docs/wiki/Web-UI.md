@@ -58,10 +58,12 @@ rookparcel-nox run --save ~/Downloads --webui 8080
 The login name is `admin` unless you give `--webui-user`. The first start, with no password stored, prints a temporary one:
 
 ```text
-* Web UI: no password set; temporary password for this run: ... (set one with --webui-pass)
+* Web UI: no password set; temporary password for this run: ... (set one with --webui-pass, --webui-pass-file or in the Web UI's Preferences)
 ```
 
 Log in with it, then set your own in the page's **Preferences > Web UI** (the **Password:** field, with the temporary one as the **Current password:**). `--webui-pass` also sets it, but a password on the command line can be seen by other users of the computer.
+
+**Without the page**, for example when the password is forgotten: stop nox, open `webui.json` in its config folder ([Where Rookparcel keeps its files](Where-Rookparcel-keeps-its-files)) and type the new password between the quotes of `"password"`. The next start stores it as a hash and prints `the password typed into ... is stored as its hash now`. Delete any backup copy your editor left beside the file, since it still holds the password as typed. A value that starts with `pbkdf2-sha256:` but is damaged is never used as the password: the start prints a temporary one instead. *New in 1.3.9.*
 
 A nox running as a service writes the temporary password to its log or the journal: see [Running rookparcel-nox](Running-rookparcel-nox).
 

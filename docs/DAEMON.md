@@ -11,7 +11,12 @@ rookparcel-nox run --save /srv/torrents --webui 0.0.0.0:8080 --webui-pass 'a lon
 
 Without `--webui-pass` and with no password stored yet, the first start prints a temporary
 password; log in with it and set one in Preferences > Web UI. A password given on the command
-line is visible to other local users in the process list, so prefer setting it in the page.
+line is visible to other local users in the process list, so prefer setting it in the page, or
+give it in a file only the daemon's account can read: `--webui-pass-file FILE` (one line; 1.3.9).
+Either option replaces the stored password at every start it is given. With nox stopped, a
+password typed into the config directory's `webui.json` as `"password"` is stored as its hash at
+the next start (D101); a value starting with `pbkdf2-sha256:` that does not parse is never used
+as the password (the start prints a temporary one).
 For a LAN host name, add it to Preferences > Web UI > Server domains (`webui.domain_list`, the
 shim's `web_ui_domain_list`); Sonarr, Radarr or Prowlarr in Docker that name the daemon by a
 service or host name need this too ([INTEGRATIONS.md](INTEGRATIONS.md)).
@@ -288,7 +293,8 @@ drives it through File > Connect to Remote...
    `--account LocalService|NetworkService|LocalSystem` (default LocalService),
    `--start delayed|auto|manual` (default delayed: automatic, after the boot has settled),
    `--replace` (an installed RookparcelNox is stopped and removed first; its state stays) and
-   `--now` (started once installed). `--webui-pass` (with `--webui-user`) is stored hashed in
+   `--now` (started once installed). `--webui-pass` or `--webui-pass-file` (read at install; with
+   `--webui-user`) is stored hashed in
    the state directory's `webui.json`, as the Web UI stores it, and never written into the
    service's command line; `--webui-user` alone changes the stored name.
 3. `rookparcel-nox service start` (or `sc start RookparcelNox`, or the Services console) starts it
@@ -320,7 +326,7 @@ console normally asks; a service cannot):
 netsh advfirewall firewall add rule name="Rookparcel nox" dir=in action=allow program="C:\Program Files\Rookparcel\rookparcel-nox.exe"
 ```
 
-`--webui-pass` never becomes part of the image path (which every local user can read with `sc
+`--webui-pass` (or `--webui-pass-file`'s name) never becomes part of the image path (which every local user can read with `sc
 qc`): `install` hashes it into `webui.json`. Without it, log in with the temporary password from
 the log and set one in the Web UI's Preferences > Web UI.
 

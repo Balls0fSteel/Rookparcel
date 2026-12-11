@@ -1101,6 +1101,43 @@ impl Shared {
     }
 }
 
+/// The stored `password` of `webui.json` (or the host's `webui.password`), as `WebUi::start`
+/// reads it (D101).
+#[derive(Debug)]
+enum StoredPassword {
+    /// None stored, or an empty value: a temporary password is made.
+    None,
+    Hash(PasswordHash),
+    /// Something else: a password typed in by hand, hashed at the start.
+    Plain(String),
+    /// It starts like a hash but is not one. Never taken as a password: the damaged text,
+    /// readable in the file, would then log anyone in. A temporary password is made.
+    Damaged,
+}
+
+impl StoredPassword {
+    fn of(value: Option<String>) -> StoredPassword {
+        match value {
+            None => StoredPassword::None,
+            Some(v) if v.is_empty() => StoredPassword::None,
+            Some(v) => match PasswordHash::parse(&v) {
+                Some(h) => StoredPassword::Hash(h),
+                None if v.starts_with(auth::HASH_PREFIX) => StoredPassword::Damaged,
+                None => StoredPassword::Plain(v),
+            },
+        }
+    }
+}
+
+/// What the start did with a stored password that was not a hash, for its message.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LoginNote {
+    /// A plain password in `webui.json`, now stored as its hash.
+    Hashed,
+    /// A damaged hash: the temporary password is in force instead.
+    Damaged,
+}
+
 /// The running Web UI. Dropping it stops the server.
 pub struct WebUi {
     shared: Arc<Shared>,
@@ -1108,6 +1145,7 @@ pub struct WebUi {
     stop: Arc<AtomicBool>,
     acceptor: Option<JoinHandle<()>>,
     temporary_password: Option<String>,
+    login_note: Option<LoginNote>,
     https: Option<HttpsInfo>,
 }
 
@@ -1206,10 +1244,21 @@ impl WebUi {
         };
 
         let mut temporary_password = None;
-        let password = match (&config.password, stored_login("password")) {
+        let mut login_note = None;
+        let stored_password = StoredPassword::of(stored_login("password"));
+        let password = match (&config.password, stored_password) {
             (Some(p), _) => PasswordHash::new(p, config.pbkdf2_iterations),
-            (None, Some(h)) if PasswordHash::parse(&h).is_some() => PasswordHash::parse(&h).expect("checked"),
-            _ => {
+            (None, StoredPassword::Hash(h)) => h,
+            // typed into webui.json by hand (D101): hashed now, and the start's save below
+            // writes the hash over it. Hosted, the host keeps the login and is not saved here.
+            (None, StoredPassword::Plain(p)) if hosted.is_none() => {
+                login_note = Some(LoginNote::Hashed);
+                PasswordHash::new(&p, config.pbkdf2_iterations)
+            }
+            (None, stored) => {
+                if matches!(stored, StoredPassword::Damaged) {
+                    login_note = Some(LoginNote::Damaged);
+                }
                 let p = auth::random_hex(6);
                 let h = PasswordHash::new(&p, config.pbkdf2_iterations);
                 temporary_password = Some(p);
@@ -1472,7 +1521,7 @@ impl WebUi {
         let acceptor = server::spawn(listener, shared.clone(), stop.clone())?;
         // the adapters for Preferences > Connection (D54)
         shared.handle.post_network_adapters();
-        Ok(WebUi { shared, addr, stop, acceptor: Some(acceptor), temporary_password, https })
+        Ok(WebUi { shared, addr, stop, acceptor: Some(acceptor), temporary_password, login_note, https })
     }
 
     pub fn local_addr(&self) -> SocketAddr {
@@ -1499,6 +1548,11 @@ impl WebUi {
     /// The random password made because none was given or stored.
     pub fn temporary_password(&self) -> Option<&str> {
         self.temporary_password.as_deref()
+    }
+
+    /// What the start did with a stored password that was not a hash (D101).
+    pub fn login_note(&self) -> Option<LoginNote> {
+        self.login_note
     }
 
     /// `run --import`: the imported torrents' labels (by hash; a torrent with one already keeps

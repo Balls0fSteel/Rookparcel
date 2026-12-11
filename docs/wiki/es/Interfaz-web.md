@@ -60,10 +60,12 @@ rookparcel-nox run --save ~/Downloads --webui 8080
 El nombre de usuario es `admin` salvo que indique `--webui-user`. El primer inicio, sin contraseña guardada, muestra una temporal:
 
 ```text
-* Web UI: no password set; temporary password for this run: ... (set one with --webui-pass)
+* Web UI: no password set; temporary password for this run: ... (set one with --webui-pass, --webui-pass-file or in the Web UI's Preferences)
 ```
 
 Inicie sesión con ella y luego defina la suya en **Preferencias > Interfaz web** de la página (el campo **Contraseña:**, con la temporal como **Contraseña actual:**). `--webui-pass` también la define, pero una contraseña en la línea de órdenes puede ser vista por otros usuarios del equipo.
+
+**Sin la página**, por ejemplo cuando ha olvidado la contraseña: detenga nox, abra `webui.json` en su carpeta de configuración y escriba la nueva contraseña entre las comillas de `"password"`. El siguiente inicio la guarda como un hash y muestra `the password typed into ... is stored as its hash now`. Borre cualquier copia de seguridad que su editor haya dejado junto al archivo, porque aún contiene la contraseña tal como la escribió. Un valor que empieza por `pbkdf2-sha256:` pero está dañado nunca se usa como contraseña: el inicio muestra una temporal en su lugar. *Nuevo en 1.3.9.*
 
 Un nox que se ejecuta como servicio escribe la contraseña temporal en su registro o en el diario: vea [Ejecutar rookparcel-nox](Ejecutar-rookparcel-nox).
 

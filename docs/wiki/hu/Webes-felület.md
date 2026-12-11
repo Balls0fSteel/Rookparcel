@@ -60,10 +60,12 @@ rookparcel-nox run --save ~/Downloads --webui 8080
 A bejelentkezési név `admin`, hacsak nem ad meg `--webui-user` kapcsolót. Az első indításkor, amikor még nincs tárolt jelszó, kiír egy ideiglenest:
 
 ```text
-* Web UI: no password set; temporary password for this run: ... (set one with --webui-pass)
+* Web UI: no password set; temporary password for this run: ... (set one with --webui-pass, --webui-pass-file or in the Web UI's Preferences)
 ```
 
 Jelentkezzen be vele, majd állítsa be a sajátját az oldal **Tulajdonságok > Webes felület** lapján (a **Jelszó:** mező, az ideiglenes jelszóval mint **Jelenlegi jelszó:**). A `--webui-pass` is beállítja, de a parancssorban megadott jelszót a számítógép más felhasználói láthatják.
+
+**Az oldal nélkül**, például elfelejtett jelszónál: állítsa le a nox-ot, nyissa meg a konfigurációs mappájában a `webui.json` fájlt, és írja az új jelszót a `"password"` idézőjelei közé. A következő indítás hash formájában tárolja, és kiírja: `the password typed into ... is stored as its hash now`. Törölje a szerkesztő által a fájl mellett hagyott biztonsági másolatot, mert abban még olvasható a jelszó. A `pbkdf2-sha256:` kezdetű, de sérült érték soha nem lesz jelszó: az indítás helyette ideigleneset ír ki. *Újdonság az 1.3.9-es verzióban.*
 
 A szolgáltatásként futó nox az ideiglenes jelszót a naplójába vagy a journalba írja: lásd [A rookparcel-nox futtatása](A-rookparcel-nox-futtatása).
 

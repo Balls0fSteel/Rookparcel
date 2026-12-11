@@ -67,6 +67,7 @@ Ordnen Sie den Listen-Port außen und innen derselben Nummer zu (`-p 6881:6881`)
 | Variable | Bedeutung |
 |---|---|
 | `ROOKPARCEL_WEBUI_PASS` | Legt bei jedem Start das Passwort der Web-UI fest. Es wird als Hash in `/config` gespeichert und bleibt daher bestehen, nachdem Sie die Variable entfernt haben. |
+| `ROOKPARCEL_WEBUI_PASS_FILE` | Statt `ROOKPARCEL_WEBUI_PASS`: eine Datei im Container, die das Passwort enthält, etwa ein Docker-Secret (`/run/secrets/...`). *Neu in 1.3.9.* |
 | `ROOKPARCEL_WEBUI_USER` | Der dazugehörige Anmeldename (Standard `admin`). Wird nur zusammen mit `ROOKPARCEL_WEBUI_PASS` verwendet. |
 
 ```sh
