@@ -60,11 +60,11 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     DLGTEMPLATE, DeferWindowPos, DestroyMenu, DialogBoxIndirectParamW, EN_CHANGE, ES_AUTOHSCROLL,
     EndDeferWindowPos, EndDialog, GWL_STYLE, GetClientRect, GetCursorPos, GetDlgItem, GetWindowLongPtrW,
     GetWindowPlacement, GetWindowRect, IDCANCEL, IDOK, MF_SEPARATOR, MF_STRING, MINMAXINFO, MapDialogRect,
-    SIZE_MINIMIZED, SW_HIDE, SW_SHOWNA, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    SIZE_MINIMIZED, SW_HIDE, SW_SHOWNA, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
     SWP_NOZORDER, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow,
     TPM_LAYOUTRTL, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, WINDOWPLACEMENT, WM_COMMAND,
     WM_CONTEXTMENU, WM_DESTROY, WM_GETFONT, WM_GETMINMAXINFO, WM_INITDIALOG, WM_NOTIFY, WM_SIZE, WS_BORDER,
-    WS_CHILD, WS_MAXIMIZEBOX, WS_POPUP, WS_TABSTOP, WS_THICKFRAME, WS_VISIBLE, WS_VSCROLL,
+    WS_CHILD, WS_POPUP, WS_TABSTOP, WS_THICKFRAME, WS_VISIBLE, WS_VSCROLL,
 };
 use windows_sys::core::w;
 
@@ -331,6 +331,7 @@ fn template(points: Option<u16>, warning: bool) -> Vec<u16> {
     let ok_x = if warning { 279 } else { 309 };
     t.item(BUTTON, IDOK as u16, TAB | BS_DEFPUSHBUTTON as u32, [ok_x, 310 + dy, 359 - ok_x, 14], tr!(BtnOk));
     t.item(BUTTON, IDCANCEL as u16, PUSH, [363, 310 + dy, 50, 14], tr!(BtnCancel));
+    t.sizable();
     t.finish()
 }
 
@@ -546,10 +547,6 @@ unsafe fn rect_in(dlg: HWND, h: HWND) -> RECT {
 /// `layout`, and the remembered size (if any) around the same centre, kept on the screen.
 unsafe fn resizable(dlg: HWND, st: &State) {
     unsafe {
-        let style = GetWindowLongPtrW(dlg, GWL_STYLE);
-        SetWindowLongPtrW(dlg, GWL_STYLE, style | (WS_THICKFRAME | WS_MAXIMIZEBOX) as isize);
-        let keep = SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE;
-        SetWindowPos(dlg, null_mut(), 0, 0, 0, 0, keep | SWP_FRAMECHANGED);
         take_rects(dlg, st);
         let mut w: RECT = zeroed();
         GetWindowRect(dlg, &mut w);
@@ -1937,6 +1934,61 @@ mod tests {
         f.key(VK_SPACE);
         assert_eq!(f.prios().iter().filter(|&&p| p == 0).count(), 100);
         assert!(start.elapsed().as_secs() < 10);
+    }
+
+    /// A real mouse drag of the sizing border, through the system's sizing loop (not
+    /// `SetWindowPos`). Takes the mouse: run by hand on a desktop that is not in use
+    /// (`cargo test -- --ignored a_dragged_border`).
+    #[test]
+    #[ignore = "moves the real mouse"]
+    fn a_dragged_border_resizes_the_window() {
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+            MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, mouse_event,
+        };
+        use windows_sys::Win32::UI::WindowsAndMessaging::{
+            DispatchMessageW, MSG, PM_REMOVE, PeekMessageW, SW_SHOW, SetCursorPos, ShowWindow, TranslateMessage,
+        };
+        unsafe fn pump(ms: u64) {
+            let end = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+            while std::time::Instant::now() < end {
+                let mut m: MSG = unsafe { zeroed() };
+                while unsafe { PeekMessageW(&mut m, null_mut(), 0, 0, PM_REMOVE) } != 0 {
+                    unsafe {
+                        TranslateMessage(&m);
+                        DispatchMessageW(&m);
+                    }
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+        }
+        let f = Fixture::new(&FILES, setup());
+        unsafe {
+            SetWindowPos(f.dlg, null_mut(), 10, 10, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
+            ShowWindow(f.dlg, SW_SHOW);
+            pump(300);
+            let mut w: RECT = zeroed();
+            GetWindowRect(f.dlg, &mut w);
+            let (x, y) = (w.right - 2, w.bottom - 2);
+            // the mouse from another thread: the sizing loop holds this one until the button is up
+            let mouse = std::thread::spawn(move || {
+                let nap = |ms| std::thread::sleep(std::time::Duration::from_millis(ms));
+                SetCursorPos(x, y);
+                nap(200);
+                mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
+                nap(200);
+                for i in 1..=10 {
+                    SetCursorPos(x + i * 8, y + i * 6);
+                    nap(40);
+                }
+                mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+            });
+            pump(2000);
+            mouse.join().unwrap();
+            let mut n: RECT = zeroed();
+            GetWindowRect(f.dlg, &mut n);
+            let grown = (n.right - n.left - (w.right - w.left), n.bottom - n.top - (w.bottom - w.top));
+            assert!(grown.0 > 40 && grown.1 > 30, "grew by {grown:?}");
+        }
     }
 
     #[test]

@@ -1226,6 +1226,18 @@ impl Template {
         self.t[1] = (style >> 16) as u16;
     }
 
+    /// A dialog with a sizing border and a maximize box (Add Torrent, the notices), made so from
+    /// the start: its system menu is built from the styles at creation, and Windows starts no
+    /// sizing from the border while that menu has no Size item (the resize cursor showed, the
+    /// drag did nothing; issue #23). Styles set later do not rebuild the menu.
+    pub fn sizable(&mut self) {
+        let style = (self.t[0] as u32 | (self.t[1] as u32) << 16) & !(DS_MODALFRAME as u32)
+            | WS_THICKFRAME
+            | WS_MAXIMIZEBOX;
+        self.t[0] = style as u16;
+        self.t[1] = (style >> 16) as u16;
+    }
+
     pub fn finish(self) -> Vec<u16> {
         self.t
     }

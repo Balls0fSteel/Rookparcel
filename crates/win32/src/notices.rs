@@ -14,9 +14,9 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     BS_DEFPUSHBUTTON, DLGTEMPLATE, DialogBoxIndirectParamW, ES_AUTOVSCROLL, ES_MULTILINE, ES_READONLY,
     EndDialog, GWL_STYLE, GetClientRect, GetDlgItem, GetWindowLongPtrW, GetWindowRect, IDCANCEL, MINMAXINFO,
-    MapDialogRect, MoveWindow, SWP_FRAMECHANGED, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetWindowLongPtrW,
-    SetWindowPos, SetWindowTextW, WM_COMMAND, WM_GETMINMAXINFO, WM_INITDIALOG, WM_SIZE, WS_BORDER, WS_CHILD,
-    WS_MAXIMIZEBOX, WS_TABSTOP, WS_THICKFRAME, WS_VISIBLE, WS_VSCROLL,
+    MapDialogRect, MoveWindow, SetWindowLongPtrW,
+    SetWindowTextW, WM_COMMAND, WM_GETMINMAXINFO, WM_INITDIALOG, WM_SIZE, WS_BORDER, WS_CHILD,
+    WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 
 use crate::dialogs::{BUTTON, DWLP_USER, EDIT, Template};
@@ -78,6 +78,7 @@ fn template() -> Vec<u16> {
         [w - MARGIN - BUTTON_W, h - MARGIN - BUTTON_H, BUTTON_W, BUTTON_H].map(|v| v as i16),
         tr!(BtnClose),
     );
+    t.sizable();
     t.finish()
 }
 
@@ -112,18 +113,7 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 SetWindowTextW(dlg, wide(&title()).as_ptr());
                 let edit = GetDlgItem(dlg, ID_TEXT as i32);
                 SetWindowTextW(edit, wide(&text()).as_ptr());
-                // a sizing border; the size the template gives is the smallest
-                let style = GetWindowLongPtrW(dlg, GWL_STYLE);
-                SetWindowLongPtrW(dlg, GWL_STYLE, style | (WS_THICKFRAME | WS_MAXIMIZEBOX) as isize);
-                SetWindowPos(
-                    dlg,
-                    null_mut(),
-                    0,
-                    0,
-                    0,
-                    0,
-                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED,
-                );
+                // the size the template gives is the smallest
                 let mut r: RECT = zeroed();
                 GetWindowRect(dlg, &mut r);
                 // width and height in 16 bits each (`isize` is 32 bits on x86)
@@ -160,7 +150,7 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
 mod tests {
     //! The dialog built from its template, hidden and modeless, driven through its messages.
 
-    use windows_sys::Win32::UI::WindowsAndMessaging::{CreateDialogIndirectParamW, DestroyWindow};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{CreateDialogIndirectParamW, DestroyWindow, WS_THICKFRAME};
 
     use super::*;
     use crate::util::window_text;
