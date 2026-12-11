@@ -86,7 +86,9 @@ Ce à quoi chaque choix renonce :
 - chaque lecteur est réglé selon son type (SSD, disque dur, partage réseau) ;
 - les transferts ralentissent tant qu'un disque répond lentement.
 
-Le réglage par lecteur est actif dès le départ. La case ajoute les vérifications en douceur et le ralentissement quand un disque est occupé. Les vérifications durent plus longtemps quand autre chose utilise le disque. **Options > Préférences > Jeux** règle chaque élément séparément. Voir [Disque et stockage](Disque-et-stockage).
+Le réglage par lecteur et, depuis la version 1.3.15, les téléchargements au rythme du disque sont actifs dès le départ. La case ajoute les vérifications en douceur et le ralentissement des envois quand un disque est occupé. Les vérifications durent plus longtemps quand autre chose utilise le disque. **Options > Préférences > Jeux** règle chaque élément séparément. Voir [Disque et stockage](Disque-et-stockage).
+
+*Nouveau dans la version 1.3.16 :* **Télécharger dans l'ordre tant que le disque est trop lent**, sur la même page, est une case à part, décochée au départ. Cochez-la si vous téléchargez sur une carte mémoire, une clé USB ou un disque dur : tant que le disque ne suit pas, les pièces arrivent alors presque dans l'ordre, ce que ces disques écrivent bien plus vite. Voir [Disque et stockage](Disque-et-stockage#quand-le-disque-est-occupé).
 
 ## Page 5 : cet ordinateur
 

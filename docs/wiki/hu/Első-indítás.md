@@ -86,7 +86,9 @@ Az **Okos lemez I/O használata** reszponzívan tartja a számítógépet, mikö
 - minden meghajtó a típusához van hangolva (SSD, merevlemez, hálózati megosztás);
 - az átvitelek lelassulnak, amíg egy lemez lassan válaszol.
 
-A meghajtónkénti hangolás kezdettől be van kapcsolva. A jelölőnégyzet a kíméletes ellenőrzéseket és a lassítást adja hozzá, amíg egy lemez foglalt. Az ellenőrzések tovább tartanak, amíg valami más is használja a lemezt. A **Beállítások > Tulajdonságok > Játék** oldal mindegyik részt külön állítja. Lásd: [Lemez és tárolás](Lemez-és-tárolás).
+A meghajtónkénti hangolás és az 1.3.15 óta a lemez tempójához igazodó letöltés kezdettől be van kapcsolva. A jelölőnégyzet a kíméletes ellenőrzéseket és a feltöltések lassítását adja hozzá, amíg egy lemez foglalt. Az ellenőrzések tovább tartanak, amíg valami más is használja a lemezt. A **Beállítások > Tulajdonságok > Játék** oldal mindegyik részt külön állítja. Lásd: [Lemez és tárolás](Lemez-és-tárolás).
+
+*Új az 1.3.16-ban:* a **Letöltés sorrendben, amíg a lemez túl lassú** ugyanezen az oldalon külön négyzet, kezdetben kikapcsolva. Jelölje be, ha memóriakártyára, USB-kulcsra vagy merevlemezre tölt le: amíg a lemez nem bírja a tempót, a darabok nagyjából sorrendben érkeznek, amit az ilyen lemezek sokkal gyorsabban írnak. Lásd: [Lemez és tárolás](Lemez-és-tárolás#ha-a-lemez-foglalt).
 
 ## 5. oldal: Ez a számítógép
 

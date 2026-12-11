@@ -9,7 +9,7 @@
 //! for minutes (measured in DISKIO.md).
 
 use std::fs::File;
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 
 /// The first batch, before the drive's rate is known.
@@ -31,6 +31,10 @@ const IDLE_EXIT: Duration = Duration::from_secs(30);
 /// A sync that starts within this of the one before it had its batch waiting: the drive was
 /// behind, so the time between them is its rate.
 const BACKLOGGED: Duration = Duration::from_millis(50);
+/// Files with less than this in a batch are not synced: a few bytes say nothing about the
+/// drive's pace, and thousands of tiny files would each cost a sync (a journal commit on Linux
+/// with `fdatasync`, the drive's own cache on Windows).
+const MIN_SYNC_BYTES: u64 = 256 << 10;
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
@@ -46,8 +50,10 @@ pub(crate) struct Pace {
 
 #[derive(Default)]
 struct State {
-    /// Files written since the last sync started (one handle per file).
-    files: Vec<Arc<File>>,
+    /// Files written since the last sync started, with the bytes counted for each. Weak: the
+    /// file pool owns the handles, so a file it closes (to rename it, D77; or past its limit)
+    /// is not held open here, and is not synced.
+    files: Vec<(Weak<File>, u64)>,
     /// Each open file's end as far as known (by handle): a write past it makes the file
     /// system fill the gap first on FAT, exFAT and NTFS without sparse files, so the gap is
     /// counted as written. Where the gap is a hole it is counted all the same: a rate taken
@@ -103,10 +109,14 @@ impl Pace {
         if st.batch == 0 {
             st.batch = FIRST_BATCH;
         }
-        if !st.files.iter().any(|f| Arc::ptr_eq(f, file)) {
-            st.files.push(file.clone());
+        match st.files.iter_mut().find(|(f, _)| f.as_ptr() == Arc::as_ptr(file)) {
+            Some(e) => e.1 += bytes,
+            None => st.files.push((Arc::downgrade(file), bytes)),
         }
         st.pending += bytes;
+        // the first bytes of a batch start its one-second wait: the syncing thread may be
+        // asleep for its idle time
+        let first = st.first_at.is_none();
         st.first_at.get_or_insert_with(Instant::now);
         if !st.running {
             st.running = true;
@@ -121,7 +131,7 @@ impl Pace {
                 return;
             }
         }
-        if st.pending >= st.batch {
+        if first || st.pending >= st.batch {
             self.changed.notify_all();
         }
         while st.running && st.pending + st.syncing > BACKLOG_BATCHES * st.batch {
@@ -166,7 +176,7 @@ impl Pace {
             }
             let files = std::mem::take(&mut st.files);
             // handles closed since may be reused: their ends are learned again
-            st.ends.retain(|(k, _)| files.iter().any(|f| Arc::as_ptr(f) as usize == *k));
+            st.ends.retain(|(k, _)| files.iter().any(|(f, _)| f.as_ptr() as usize == *k));
             let bytes = std::mem::take(&mut st.pending);
             st.first_at = None;
             st.syncing = bytes;
@@ -175,9 +185,13 @@ impl Pace {
             drop(st);
 
             let start = Instant::now();
-            for f in &files {
-                // a failure is the next write's to report
-                let _ = sync(f);
+            for (f, n) in &files {
+                if *n >= MIN_SYNC_BYTES {
+                    if let Some(f) = f.upgrade() {
+                        // a failure is the next write's to report
+                        let _ = sync(&f);
+                    }
+                }
             }
             drop(files);
             let end = Instant::now();
@@ -208,10 +222,26 @@ impl Pace {
     }
 }
 
-/// Writes `file`'s data to the drive (not the drive's own cache: that is not what fills here).
+/// Writes `file`'s data to the drive and waits for it (not the drive's own cache, nor the file
+/// system's journal: neither is what fills here). `sync_file_range`, which `fdatasync` would
+/// follow with a journal commit per file.
 #[cfg(target_os = "linux")]
 fn sync(file: &File) -> std::io::Result<()> {
-    file.sync_data()
+    use std::os::fd::AsRawFd;
+    const WAIT_BEFORE: std::ffi::c_uint = 1;
+    const WRITE: std::ffi::c_uint = 2;
+    const WAIT_AFTER: std::ffi::c_uint = 4;
+    unsafe extern "C" {
+        fn sync_file_range(
+            fd: std::ffi::c_int,
+            offset: i64,
+            nbytes: i64,
+            flags: std::ffi::c_uint,
+        ) -> std::ffi::c_int;
+    }
+    // SAFETY: an open descriptor; offset 0 and length 0 mean the whole file.
+    let r = unsafe { sync_file_range(file.as_raw_fd(), 0, 0, WAIT_BEFORE | WRITE | WAIT_AFTER) };
+    if r == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
 }
 
 /// `fsync`: `std`'s `sync_data` on Apple is `F_FULLFSYNC`, which empties the drive's own cache
@@ -273,6 +303,32 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// A sync so fast that the batch grows to its largest: the next, smaller batch still goes
+    /// within about a second (the syncing thread was asleep for its idle time and missed it).
+    #[test]
+    fn a_small_batch_after_a_fast_sync_goes_within_a_second() {
+        let (dir, f) = temp_file("small");
+        let pace = Arc::new(Pace::default());
+        crate::disk::file_pool::write_at(&f, &[1; 4096], 0).unwrap();
+        pace.wrote(&f, 0, 4096);
+        // the first batch synced, its size now the largest
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while lock(&pace.state).last_end.is_none() {
+            assert!(Instant::now() < deadline, "first batch not synced");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        lock(&pace.state).batch = MAX_BATCH;
+        std::thread::sleep(Duration::from_millis(100));
+        crate::disk::file_pool::write_at(&f, &[1; 4096], 4096).unwrap();
+        pace.wrote(&f, 4096, 4096);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while lock(&pace.state).pending > 0 {
+            assert!(Instant::now() < deadline, "the second batch waited for the idle time");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn a_write_past_the_end_counts_the_gap() {
         let (dir, f) = temp_file("gap");
@@ -285,6 +341,19 @@ mod tests {
         assert_eq!(lock(&pace.state).pending, 1020, "inside: just the write");
         pace.wrote(&f, 5000, 10);
         assert_eq!(lock(&pace.state).pending, 1020 + 4000, "the gap from the end");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A file the pool has closed is not held open by its batch, nor synced.
+    #[test]
+    fn a_closed_file_is_not_held_open() {
+        let (dir, f) = temp_file("closed");
+        let pace = Arc::new(Pace::default());
+        lock(&pace.state).running = true; // no syncing thread: the batch stays
+        pace.wrote(&f, 0, 1 << 20);
+        let weak = Arc::downgrade(&f);
+        drop(f);
+        assert!(weak.upgrade().is_none(), "only the pool held it");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

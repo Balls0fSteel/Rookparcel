@@ -1108,6 +1108,9 @@ strings! {
     /// Group title: while a drive answers more slowly than usual.
     PrefDiskBusy = "When the Disk Is Busy";
     PrefDiskSlowDownloads = "Slow downloads down (disk writes)";
+    /// Indented under "Slow downloads down (disk writes)": while that slows a download because
+    /// its drive cannot keep up, the pieces come mostly in order.
+    PrefDiskInOrder = "Download in order while the disk is too slow";
     PrefDiskSlowUploads = "Slow uploads down (disk reads)";
     /// drive_overrides is a setting's name: keep it.
     PrefDiskIoNote = "To correct a drive whose type is detected wrongly, set it in drive_overrides on the Advanced page.";

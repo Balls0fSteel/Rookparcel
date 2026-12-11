@@ -715,6 +715,7 @@ PrefDrives=Unități
 PrefTuneForDrive=Ajustează după tipul unității (SSD, hard disk, rețea)
 PrefDiskBusy=Când discul este ocupat
 PrefDiskSlowDownloads=Încetinește descărcările (scrieri pe disc)
+PrefDiskInOrder=Descarcă în ordine cât timp discul este prea lent
 PrefDiskSlowUploads=Încetinește încărcările (citiri de pe disc)
 PrefDiskIoNote=Pentru a corecta o unitate al cărei tip este detectat greșit, setați-l în drive_overrides pe pagina Avansat.
 PrefHelpHint=Țineți cursorul peste o setare pentru ajutor, F1 pentru ghid

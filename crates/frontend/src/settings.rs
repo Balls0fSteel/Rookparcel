@@ -407,6 +407,7 @@ pub static TABLE: &[Entry] = &[
     entry!(drive_overrides: str),
     entry!(disk_slow_downloads: bool),
     entry!(disk_slow_uploads: bool),
+    entry!(disk_in_order: bool),
     entry!(append_incomplete_ext: bool),
     entry!(preallocate_files: bool),
     entry!(urlseed_pipeline_size: i32),

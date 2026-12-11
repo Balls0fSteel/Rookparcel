@@ -222,10 +222,11 @@ Voir aussi : [Interface web](Interface-Web), [Sonarr, Radarr et Prowlarr](Sonarr
 
 | Réglage | Ce qu'il fait |
 |---|---|
-| **Ralentir les téléchargements (écritures sur le disque)** | Tant qu'un lecteur répond aux écritures nettement plus lentement que d'habitude, réduit de moitié la vitesse de réception par étapes, jamais en dessous de 50 ko/s, et la laisse remonter une fois le disque au calme. |
-| **Ralentir les envois (lectures sur le disque)** | La même chose pour les envois tant qu'un lecteur répond lentement aux lectures. |
+| **Ralentir les téléchargements (écritures sur le disque)** | Activé par défaut depuis la version 1.3.15. Les téléchargements suivent ce que chaque lecteur écrit vraiment : tant qu'un lecteur prend du retard (une carte mémoire, une clé USB, un disque dur occupé), le téléchargement est limité un peu sous la vitesse que le lecteur accepte. |
+| **Télécharger dans l'ordre tant que le disque est trop lent** | Désactivé par défaut. Tant que les téléchargements sont ralentis pour un lecteur, ses torrents téléchargent leurs pièces presque dans l'ordre, ce qu'une carte mémoire ou un disque dur écrit bien plus vite. |
+| **Ralentir les envois (lectures sur le disque)** | Tant qu'un lecteur répond aux lectures nettement plus lentement que d'habitude, réduit de moitié la vitesse d'envoi par étapes, jamais en dessous de 50 ko/s, et la laisse remonter une fois le disque au calme. |
 
-Un type de lecteur mal détecté se corrige avec `drive_overrides` sur la page Avancé. Au départ, seule la case **Adapter au type de lecteur (SSD, disque dur, réseau)** est cochée ; les autres sont décochées.
+Un type de lecteur mal détecté se corrige avec `drive_overrides` sur la page Avancé. Au départ, seules les cases **Adapter au type de lecteur (SSD, disque dur, réseau)** et **Ralentir les téléchargements (écritures sur le disque)** sont cochées ; les autres sont décochées.
 
 Voir aussi : [Garder un ping bas](Garder-un-ping-bas), [Disque et stockage](Disque-et-stockage).
 

@@ -715,6 +715,7 @@ PrefDrives=Диски
 PrefTuneForDrive=Настраивать по типу диска (SSD, жёсткий диск, сеть)
 PrefDiskBusy=Когда диск занят
 PrefDiskSlowDownloads=Замедлять загрузку (запись на диск)
+PrefDiskInOrder=Загружать по порядку, пока диск слишком медленный
 PrefDiskSlowUploads=Замедлять отдачу (чтение с диска)
 PrefDiskIoNote=Если тип диска определён неверно, задайте его в drive_overrides на странице «Дополнительно».
 PrefHelpHint=Наведите указатель на параметр, чтобы увидеть справку, F1 — руководство

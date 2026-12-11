@@ -715,6 +715,7 @@ PrefDrives=Unità
 PrefTuneForDrive=Adatta al tipo di unità (SSD, disco rigido, rete)
 PrefDiskBusy=Quando il disco è occupato
 PrefDiskSlowDownloads=Rallenta i download (scritture su disco)
+PrefDiskInOrder=Scarica in ordine finché il disco è troppo lento
 PrefDiskSlowUploads=Rallenta gli upload (letture da disco)
 PrefDiskIoNote=Per correggere un'unità il cui tipo viene rilevato in modo errato, impostalo in drive_overrides nella pagina Avanzate.
 PrefHelpHint=Passa il mouse su un'impostazione per l'aiuto, F1 per la guida

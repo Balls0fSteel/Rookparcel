@@ -715,6 +715,7 @@ PrefDrives=Stations
 PrefTuneForDrive=Afstemmen op het type station (SSD, harde schijf, netwerk)
 PrefDiskBusy=Als de schijf bezet is
 PrefDiskSlowDownloads=Downloads vertragen (schrijven naar schijf)
+PrefDiskInOrder=Op volgorde downloaden zolang de schijf te traag is
 PrefDiskSlowUploads=Uploads vertragen (lezen van schijf)
 PrefDiskIoNote=Wordt het type van een station verkeerd herkend, stel het dan in met drive_overrides op de pagina Geavanceerd.
 PrefHelpHint=Wijs een instelling aan voor hulp, F1 voor de handleiding

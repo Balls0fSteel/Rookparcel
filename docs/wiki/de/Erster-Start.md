@@ -86,7 +86,9 @@ Unter **Optionen > Einstellungen > BitTorrent > uTP aktivieren** ändern Sie das
 - jedes Laufwerk wird auf seinen Typ abgestimmt (SSD, Festplatte, Netzwerkfreigabe);
 - Übertragungen werden langsamer, solange eine Festplatte langsam antwortet.
 
-Die Abstimmung pro Laufwerk ist von Anfang an aktiv. Das Kästchen fügt schonende Prüfungen und das Abbremsen hinzu, solange eine Festplatte ausgelastet ist. Prüfungen dauern länger, solange etwas anderes die Festplatte benutzt. Unter **Optionen > Einstellungen > Gaming** stellen Sie jeden Teil einzeln ein. Siehe [Datenträger und Speicher](Datenträger-und-Speicher).
+Die Abstimmung pro Laufwerk und seit 1.3.15 Downloads im Tempo des Laufwerks sind von Anfang an aktiv. Das Kästchen fügt schonende Prüfungen und das Abbremsen der Uploads hinzu, solange eine Festplatte ausgelastet ist. Prüfungen dauern länger, solange etwas anderes die Festplatte benutzt. Unter **Optionen > Einstellungen > Gaming** stellen Sie jeden Teil einzeln ein. Siehe [Datenträger und Speicher](Datenträger-und-Speicher).
+
+*Neu in 1.3.16:* **Der Reihe nach herunterladen, solange die Festplatte zu langsam ist** steht auf derselben Seite als eigenes Kästchen und ist zunächst aus. Haken Sie es an, wenn Sie auf eine Speicherkarte, einen USB-Stick oder eine Festplatte laden: Solange das Laufwerk nicht mithält, kommen die Teile dann weitgehend der Reihe nach, was solche Laufwerke viel schneller schreiben. Siehe [Datenträger und Speicher](Datenträger-und-Speicher#wenn-die-festplatte-ausgelastet-ist).
 
 ## Seite 5: Dieser Computer
 

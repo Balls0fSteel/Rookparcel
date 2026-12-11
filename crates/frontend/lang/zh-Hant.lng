@@ -715,6 +715,7 @@ PrefDrives=磁碟機
 PrefTuneForDrive=依磁碟機類型調整（SSD、硬碟、網路）
 PrefDiskBusy=磁碟忙碌時
 PrefDiskSlowDownloads=減慢下載（磁碟寫入）
+PrefDiskInOrder=磁碟太慢時依序下載
 PrefDiskSlowUploads=減慢上傳（磁碟讀取）
 PrefDiskIoNote=若磁碟機類型偵測有誤，請在「進階」頁面的 drive_overrides 中設定。
 PrefHelpHint=將滑鼠停在設定上查看說明，按 F1 查看指南

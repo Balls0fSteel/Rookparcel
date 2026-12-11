@@ -23,7 +23,7 @@ Weitere Dinge zum Prüfen:
 - **Seeds und Peers.** Ein Torrent ohne Seeds kann nicht fertig werden. Die Registerkarte **Tracker** zeigt, ob die Tracker antworten; die Registerkarte **Peers** zeigt, mit wem Sie verbunden sind. Siehe [Torrent-Details und Dateien](Torrent-Details-und-Dateien).
 - **Magnet-Links** brauchen zuerst die Dateiliste des Torrents von anderen Peers, und die meisten brauchen das DHT: Lassen Sie **DHT-Netzwerk aktivieren** in Einstellungen > BitTorrent eingeschaltet.
 - **Geschwindigkeitsbegrenzungen.** Prüfen Sie **Einstellungen > Bandbreite** und die eigenen Begrenzungen des Torrents (**Bandbreite** im Kontextmenü, oder **Eigenschaften**). 0 bedeutet unbegrenzt.
-- **Ein ausgelasteter Datenträger.** Ist **Downloads verlangsamen (Schreibzugriffe)** eingeschaltet (Einstellungen > Gaming), senkt Rookparcel die Download-Geschwindigkeit, solange der Datenträger langsam antwortet.
+- **Ein langsamer oder ausgelasteter Datenträger.** Ist **Downloads verlangsamen (Schreibzugriffe)** eingeschaltet (Einstellungen > Gaming; seit 1.3.15 standardmäßig an), hält Rookparcel den Download bei dem, was der Datenträger wirklich schreibt, sodass eine Speicherkarte oder ein USB-Stick nicht mehr minutenlang stehen bleibt. **Der Reihe nach herunterladen, solange die Festplatte zu langsam ist** auf derselben Seite lässt ein solches Laufwerk schneller schreiben.
 - **Ein Proxy für Peer-Verbindungen.** Ist **Proxy für Peer-Verbindungen verwenden** eingeschaltet, kann sich niemand mit Ihnen verbinden, was weniger Peers bedeutet.
 - **Keine eingehenden Verbindungen** (siehe unten) kosten ebenfalls Geschwindigkeit: Sie erreichen nur Peers, die selbst Verbindungen annehmen.
 

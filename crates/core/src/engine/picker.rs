@@ -77,6 +77,9 @@ pub(crate) struct PiecePicker {
     order_dirty: bool,
     order_built: Option<Instant>,
     sequential: bool,
+    /// D103 part B: while the drive cannot keep up, pieces in this many after the first one
+    /// still wanted come first (rarest first among them), then the rest in piece order.
+    disk_order: Option<u32>,
 }
 
 impl PiecePicker {
@@ -96,6 +99,7 @@ impl PiecePicker {
             order_dirty: true,
             order_built: None,
             sequential: false,
+            disk_order: None,
         }
     }
 
@@ -142,6 +146,16 @@ impl PiecePicker {
     pub fn set_sequential(&mut self, on: bool) {
         if self.sequential != on {
             self.sequential = on;
+            self.order_dirty = true;
+            self.order_built = None;
+        }
+    }
+
+    /// D103 part B: `Some(window)` while the torrent's drive falls behind its writes (see
+    /// `disk_order`); the user's sequential download wins over it.
+    pub fn set_disk_order(&mut self, window: Option<u32>) {
+        if self.disk_order != window {
+            self.disk_order = window;
             self.order_dirty = true;
             self.order_built = None;
         }
@@ -267,6 +281,19 @@ impl PiecePicker {
             // Priority still wins; within one priority, in piece order.
             let prio = &self.priority;
             self.order.sort_by_key(|&p| std::cmp::Reverse(prio[p as usize]));
+        } else if let Some(window) = self.disk_order {
+            // D103 part B: priority still wins; within one, the window after the first piece
+            // still wanted, rarest first in random order, then the rest in piece order. Files
+            // grow from their start, so the drive never fills a gap with zeros (FAT) or seeks
+            // far (a hard disk); the window keeps some rarest-first for the swarm.
+            let first = self.order.first().copied().unwrap_or(0);
+            let end = first.saturating_add(window.max(1));
+            shuffle(&mut self.order);
+            let (prio, avail) = (&self.priority, &self.availability);
+            self.order.sort_by_key(|&p| {
+                let after = p >= end;
+                (std::cmp::Reverse(prio[p as usize]), after, if after { p } else { avail[p as usize] as u32 })
+            });
         } else {
             // Random tie-break among equally rare pieces (stable sort after a shuffle).
             shuffle(&mut self.order);
@@ -787,6 +814,45 @@ mod tests {
         let pieces: Vec<u32> = picked.iter().map(|b| b.0).collect();
         assert!(pieces[..3].iter().all(|&x| x == 0 || x == 3), "{picked:?}");
         assert_eq!(picked.len(), 4);
+        p.check_invariant();
+    }
+
+    /// D103 part B: the window after the first piece still wanted goes first, rarest first in
+    /// it; then the rest in piece order; it moves on as pieces come in.
+    #[test]
+    fn disk_order_takes_a_window_ahead_then_goes_in_order() {
+        let mut p = picker(8);
+        let all = bits("11111111");
+        // availability: piece 7 the rarest, piece 2 rarer than 0, 1 and 3
+        p.inc_refcount_bitfield(&bits("11111110"));
+        p.inc_refcount_bitfield(&bits("11011110"));
+        p.set_disk_order(Some(4));
+        let pieces = |v: Vec<(u32, u32)>| {
+            let mut o: Vec<u32> = v.iter().map(|b| b.0).collect();
+            o.dedup();
+            o
+        };
+        let order = pieces(p.pick(&all, false, 16, A, false, 0));
+        assert_eq!(order[0], 2, "rarest in the window [0, 4)");
+        let mut window = order[..4].to_vec();
+        window.sort();
+        assert_eq!(window, [0, 1, 2, 3]);
+        assert_eq!(order[4..], [4, 5, 6, 7], "after it in piece order, the rare 7 last");
+        // the window moves on as the first pieces come in
+        let mut p = picker(8);
+        p.set_disk_order(Some(2));
+        p.piece_passed(0);
+        p.piece_passed(1);
+        let order = pieces(p.pick(&all, false, 4, A, false, 0));
+        let mut first = order.clone();
+        first.sort();
+        assert_eq!(first, [2, 3]);
+        // the user's sequential download wins
+        let mut p = picker(8);
+        p.inc_refcount_bitfield(&bits("11111110"));
+        p.set_disk_order(Some(4));
+        p.set_sequential(true);
+        assert_eq!(p.pick(&all, false, 1, A, false, 0), [(0, 0)]);
         p.check_invariant();
     }
 

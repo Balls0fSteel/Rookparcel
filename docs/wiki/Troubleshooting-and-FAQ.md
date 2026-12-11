@@ -21,7 +21,7 @@ Other things to check:
 - **Seeds and peers.** A torrent with no seeds cannot finish. The **Trackers** tab shows whether the trackers answer; the **Peers** tab shows who you are connected to. See [Torrent details and files](Torrent-details-and-files).
 - **Magnet links** need the torrent's file list from other peers first, and most need the DHT: keep **Enable DHT Network** on in Preferences > BitTorrent.
 - **Speed limits.** Check **Preferences > Bandwidth** and the torrent's own limits (**Bandwidth Allocation** in the right-click menu, or **Properties**). 0 means unlimited.
-- **A busy disk.** With **Slow downloads down (disk writes)** on (Preferences > Gaming), Rookparcel lowers the download speed while the disk answers slowly.
+- **A slow or busy disk.** With **Slow downloads down (disk writes)** on (Preferences > Gaming; on by default since 1.3.15), Rookparcel keeps the download at what the disk really writes, so a memory card or USB stick no longer stalls for minutes. **Download in order while the disk is too slow** on the same page makes such a disk write faster.
 - **A proxy for peer connections.** With **Use proxy for peer-to-peer connections** on, nobody can connect to you, which leaves fewer peers.
 - **No incoming connections** (below) also costs speed: you can reach only peers that accept connections themselves.
 

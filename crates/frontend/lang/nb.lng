@@ -715,6 +715,7 @@ PrefDrives=Stasjoner
 PrefTuneForDrive=Tilpass etter stasjonstypen (SSD, harddisk, nettverk)
 PrefDiskBusy=Når disken er opptatt
 PrefDiskSlowDownloads=Senk nedlastingene (skriving til disk)
+PrefDiskInOrder=Last ned i rekkefølge mens disken er for treg
 PrefDiskSlowUploads=Senk opplastingene (lesing fra disk)
 PrefDiskIoNote=Hvis typen til en stasjon oppdages feil, kan du rette den i drive_overrides på siden Avansert.
 PrefHelpHint=Hold musen over en innstilling for hjelp, F1 for veiledningen

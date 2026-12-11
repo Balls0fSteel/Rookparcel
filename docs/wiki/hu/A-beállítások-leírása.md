@@ -222,10 +222,11 @@ További információ: [Webes felület](Webes-felület), [Sonarr, Radarr és Pro
 
 | Beállítás | Mit csinál |
 |---|---|
-| **Letöltések lassítása (lemezírások)** | Amíg egy meghajtó az írásokra érezhetően lassabban válaszol a szokásosnál, lépésenként felezi a letöltési sebességet, de 50 kB/s alá soha, és újra engedi nőni, ha a lemez elcsendesedett. |
-| **Feltöltések lassítása (lemezolvasások)** | Ugyanez a feltöltésekre, amíg egy meghajtó lassan válaszol az olvasásokra. |
+| **Letöltések lassítása (lemezírások)** | Az 1.3.15 óta alapértelmezés szerint be van kapcsolva. A letöltés ahhoz igazodik, amit az egyes meghajtók ténylegesen kiírnak: amíg egy meghajtó lemarad (memóriakártya, USB-kulcs, foglalt merevlemez), a letöltés kicsivel a meghajtó által bírt sebesség alá korlátozódik. |
+| **Letöltés sorrendben, amíg a lemez túl lassú** | Alapértelmezés szerint ki van kapcsolva. Amíg egy meghajtó miatt lassul a letöltés, a rajta lévő torrentek nagyjából sorrendben töltik le a darabjaikat, amit egy memóriakártya vagy merevlemez sokkal gyorsabban ír. |
+| **Feltöltések lassítása (lemezolvasások)** | Amíg egy meghajtó az olvasásokra érezhetően lassabban válaszol a szokásosnál, lépésenként felezi a feltöltési sebességet, de 50 kB/s alá soha, és újra engedi nőni, ha a lemez elcsendesedett. |
 
-A rosszul felismert meghajtótípust a Haladó oldalon a `drive_overrides` javítja. Kezdetben csak a **Hangolás a meghajtó típusához (SSD, merevlemez, hálózat)** négyzet van bejelölve; a többi nincs.
+A rosszul felismert meghajtótípust a Haladó oldalon a `drive_overrides` javítja. Kezdetben csak a **Hangolás a meghajtó típusához (SSD, merevlemez, hálózat)** és a **Letöltések lassítása (lemezírások)** négyzet van bejelölve; a többi nincs.
 
 További információ: [Alacsony ping](Alacsony-ping), [Lemez és tárolás](Lemez-és-tárolás).
 

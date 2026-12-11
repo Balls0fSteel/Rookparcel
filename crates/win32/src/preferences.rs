@@ -279,6 +279,7 @@ const ID_TUNE_FOR_DRIVE: u16 = id(9, 5);
 const ID_DISK_SLOW_DL: u16 = id(9, 6);
 const ID_DISK_SLOW_UL: u16 = id(9, 7);
 const ID_KEEP_PING_LOW: u16 = id(9, 8);
+const ID_DISK_IN_ORDER: u16 = id(9, 9);
 // Trackers (D66)
 const ID_TRK_APPEND: u16 = id(12, 1);
 const ID_TRK_LIST: u16 = id(12, 2);
@@ -432,6 +433,7 @@ const FIELD_KEYS: &[(u16, &str)] = &[
     (ID_TUNE_FOR_DRIVE, "tune_for_drive"),
     (ID_DISK_SLOW_DL, "disk_slow_downloads"),
     (ID_DISK_SLOW_UL, "disk_slow_uploads"),
+    (ID_DISK_IN_ORDER, "disk_in_order"),
     (ID_TRK_APPEND, pref_pages::TRACKERS_APPEND),
     (ID_TRK_LIST, pref_pages::TRACKERS_LIST),
     (ID_TRK_FROM_URL, pref_pages::TRACKERS_FROM_URL),
@@ -940,6 +942,11 @@ static FIELDS: &[Field] = &[
         id: ID_DISK_SLOW_UL,
         get: |o| o.settings.disk_slow_uploads,
         set: |o, v| o.settings.disk_slow_uploads = v,
+    },
+    Field::Check {
+        id: ID_DISK_IN_ORDER,
+        get: |o| o.settings.disk_in_order,
+        set: |o, v| o.settings.disk_in_order = v,
     },
     Field::Check { id: ID_TRK_APPEND, get: |o| o.gui.trackers_append, set: |o, v| o.gui.trackers_append = v },
     // as typed (`read_controls` refuses a line that is no tracker, then tidies the list)
@@ -1665,10 +1672,12 @@ fn build_at(points: Option<u16>) -> (Vec<u16>, Vec<(u16, u16)>) {
     b.number(123, ID_ACTIVE_CHECKING, NUMBER, tr!(PrefActiveChecking));
     b.group([0, 150, W, 30], tr!(PrefDrives));
     b.ctl(BUTTON, ID_TUNE_FOR_DRIVE, CHECK, [8, 163, 290, 10], tr!(PrefTuneForDrive));
-    b.group([0, 188, W, 44], tr!(PrefDiskBusy));
-    b.ctl(BUTTON, ID_DISK_SLOW_DL, CHECK, [8, 201, 290, 10], tr!(PrefDiskSlowDownloads));
-    b.ctl(BUTTON, ID_DISK_SLOW_UL, CHECK, [8, 215, 290, 10], tr!(PrefDiskSlowUploads));
-    b.label([0, 240, W, 27], tr!(PrefDiskIoNote));
+    // D103 part B indented under the download box it depends on
+    b.group([0, 186, W, 56], tr!(PrefDiskBusy));
+    b.ctl(BUTTON, ID_DISK_SLOW_DL, CHECK, [8, 198, 290, 10], tr!(PrefDiskSlowDownloads));
+    b.ctl(BUTTON, ID_DISK_IN_ORDER, CHECK, [20, 211, 278, 10], tr!(PrefDiskInOrder));
+    b.ctl(BUTTON, ID_DISK_SLOW_UL, CHECK, [8, 224, 290, 10], tr!(PrefDiskSlowUploads));
+    b.label([0, 246, W, 27], tr!(PrefDiskIoNote));
 
     b.page(PAGE_ADVANCED);
     b.label_for([0, 2, 24, 9], tr!(PrefFilter), ID_ADV_FILTER);
@@ -2327,6 +2336,7 @@ unsafe fn update_dependents(dlg: HWND, st: &mut State<'_>) {
         update_sched_controls(dlg);
         update_cache_controls(dlg);
         update_check_rate_controls(dlg);
+        update_disk_order_controls(dlg);
         update_tracker_controls(dlg);
         update_run_controls(dlg, st);
         update_proxy_controls(dlg);
@@ -2659,6 +2669,11 @@ unsafe fn update_check_rate_controls(dlg: HWND) {
     unsafe { EnableWindow(item(dlg, ID_CHECK_RATE_MB), checked(dlg, ID_CHECK_RATE_LIMIT) as i32) };
 }
 
+/// D103 part B's box follows the download box (`pref_pages`' `needs`).
+unsafe fn update_disk_order_controls(dlg: HWND) {
+    unsafe { EnableWindow(item(dlg, ID_DISK_IN_ORDER), checked(dlg, ID_DISK_SLOW_DL) as i32) };
+}
+
 /// The Proxy Server box greys as µTorrent's did (`pref_pages`' `needs` for the proxy fields):
 /// everything after Type while it is "(none)", the user name and password while
 /// "Authentication" is off.
@@ -2939,6 +2954,7 @@ unsafe fn command(dlg: HWND, st: &mut State<'_>, id: u16, code: u32) -> bool {
                 update_cache_controls(dlg)
             }
             ID_CHECK_RATE_LIMIT if code == BN_CLICKED => update_check_rate_controls(dlg),
+            ID_DISK_SLOW_DL if code == BN_CLICKED => update_disk_order_controls(dlg),
             ID_TRK_APPEND if code == BN_CLICKED => update_tracker_controls(dlg),
             // the status line speaks of the box and address the page shows
             ID_TRK_FROM_URL if code == BN_CLICKED => {
@@ -5055,19 +5071,27 @@ mod tests {
             ID_ACTIVE_CHECKING,
             ID_TUNE_FOR_DRIVE,
             ID_DISK_SLOW_DL,
+            ID_DISK_IN_ORDER,
             ID_DISK_SLOW_UL,
         ];
         unsafe {
             for id in all {
                 assert!(shown(item(f.dlg, id)), "control {id}");
             }
-            // drive tuning on; gentle checks (D80), the cap, the busy-disk throttle and keep
-            // ping low off
+            // drive tuning and downloads at the disk's pace (D103) on; gentle checks (D80), the
+            // cap, in order, the upload throttle and keep ping low off
             assert!(!checked(f.dlg, ID_CHECK_GENTLY) && checked(f.dlg, ID_TUNE_FOR_DRIVE));
             assert!(!checked(f.dlg, ID_KEEP_PING_LOW));
             assert!(!checked(f.dlg, ID_CHECK_RATE_LIMIT));
-            assert!(!checked(f.dlg, ID_DISK_SLOW_DL) && !checked(f.dlg, ID_DISK_SLOW_UL));
+            assert!(checked(f.dlg, ID_DISK_SLOW_DL) && !checked(f.dlg, ID_DISK_SLOW_UL));
+            assert!(!checked(f.dlg, ID_DISK_IN_ORDER));
         }
+        assert!(enabled(&f, ID_DISK_IN_ORDER), "the download box is on");
+        f.check(ID_DISK_SLOW_DL, false);
+        f.click(ID_DISK_SLOW_DL);
+        assert!(!enabled(&f, ID_DISK_IN_ORDER), "greyed while the download box is off");
+        f.check(ID_DISK_SLOW_DL, true);
+        f.click(ID_DISK_SLOW_DL);
         assert_eq!((f.text(ID_CHECK_RATE_MB), f.text(ID_ACTIVE_CHECKING)), ("100".into(), "4".into()));
         assert!(!enabled(&f, ID_CHECK_RATE_MB), "greyed while its box is off");
 
@@ -5081,13 +5105,14 @@ mod tests {
         f.check(ID_TUNE_FOR_DRIVE, false);
         f.check(ID_KEEP_PING_LOW, true);
         f.check(ID_DISK_SLOW_DL, true);
+        f.check(ID_DISK_IN_ORDER, true);
         f.check(ID_DISK_SLOW_UL, true);
         f.click(ID_APPLY);
         let o = f.last_applied();
         let s = &o.settings;
         assert!(s.check_gently && s.check_rate_limit && !s.tune_for_drive);
         assert_eq!((s.check_rate_mb, s.active_checking), (250, 2));
-        assert!(s.disk_slow_downloads && s.disk_slow_uploads && s.auto_rate_limit);
+        assert!(s.disk_slow_downloads && s.disk_in_order && s.disk_slow_uploads && s.auto_rate_limit);
         let mut prefs = Prefs::default();
         o.store(&mut prefs);
         assert_eq!(Options::load(&prefs, "unused"), o);

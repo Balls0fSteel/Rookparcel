@@ -715,6 +715,7 @@ PrefDrives=드라이브
 PrefTuneForDrive=드라이브 종류에 맞게 조정 (SSD, 하드 디스크, 네트워크)
 PrefDiskBusy=디스크가 바쁠 때
 PrefDiskSlowDownloads=다운로드 늦추기 (디스크 쓰기)
+PrefDiskInOrder=디스크가 너무 느린 동안 순서대로 다운로드
 PrefDiskSlowUploads=업로드 늦추기 (디스크 읽기)
 PrefDiskIoNote=드라이브 종류가 잘못 감지되면 고급 페이지의 drive_overrides에서 지정하세요.
 PrefHelpHint=설정 위에 마우스를 올리면 도움말, F1은 안내서

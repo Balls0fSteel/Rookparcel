@@ -715,6 +715,7 @@ PrefDrives=Lecteurs
 PrefTuneForDrive=Adapter au type de lecteur (SSD, disque dur, réseau)
 PrefDiskBusy=Quand le disque est occupé
 PrefDiskSlowDownloads=Ralentir les téléchargements (écritures sur le disque)
+PrefDiskInOrder=Télécharger dans l'ordre tant que le disque est trop lent
 PrefDiskSlowUploads=Ralentir les envois (lectures sur le disque)
 PrefDiskIoNote=Pour corriger un lecteur dont le type est mal détecté, indiquez-le dans drive_overrides dans la page Avancé.
 PrefHelpHint=Survolez un réglage pour l'aide, F1 pour le guide

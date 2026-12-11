@@ -715,6 +715,7 @@ PrefDrives=Drev
 PrefTuneForDrive=Tilpas efter drevtypen (SSD, harddisk, netværk)
 PrefDiskBusy=Når disken er optaget
 PrefDiskSlowDownloads=Sænk downloads (skrivninger til disk)
+PrefDiskInOrder=Download i rækkefølge, mens disken er for langsom
 PrefDiskSlowUploads=Sænk uploads (læsninger fra disk)
 PrefDiskIoNote=Hvis et drevs type er registreret forkert, kan du rette den i drive_overrides på siden Avanceret.
 PrefHelpHint=Hold musen over en indstilling for hjælp, F1 for vejledningen

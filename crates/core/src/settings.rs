@@ -395,6 +395,10 @@ pub struct Settings {
     pub disk_slow_downloads: bool,
     /// Slow uploads (disk reads) down while a drive answers more slowly than its usual.
     pub disk_slow_uploads: bool,
+    /// D103 part B: while `disk_slow_downloads` caps the download for a drive, its torrents
+    /// download their pieces mostly in order (a window ahead of the first one still wanted).
+    /// Off by default: the swarm gets rare pieces from them a little later.
+    pub disk_in_order: bool,
     /// µTorrent's "Append .!ut to incomplete files" (D77, not in libtorrent): a file not yet
     /// complete is stored as `<name>.!ut` and gets its own name once every piece it overlaps
     /// has passed its hash check. Nothing about it is saved: the names follow from the pieces,
@@ -595,6 +599,7 @@ impl Default for Settings {
             drive_overrides: String::new(),
             disk_slow_downloads: true,
             disk_slow_uploads: false,
+            disk_in_order: false,
             append_incomplete_ext: false,
             preallocate_files: false,
             urlseed_pipeline_size: 5,

@@ -821,6 +821,7 @@ const LABELS: &[(&str, S)] = &[
     ("tune_for_drive", S::PrefTuneForDrive),
     ("disk_slow_downloads", S::PrefDiskSlowDownloads),
     ("disk_slow_uploads", S::PrefDiskSlowUploads),
+    ("disk_in_order", S::PrefDiskInOrder),
     ("append_incomplete_ext", S::PrefAppendIncomplete),
     ("preallocate_files", S::PrefPreallocate),
 ];
@@ -1359,7 +1360,15 @@ fn pages(settings_dir: &Path, hosted: bool, run_open: bool) -> Vec<Json> {
                     ],
                 ),
                 group(Some(tr!(PrefDrives)), vec![f("tune_for_drive")]),
-                group(Some(tr!(PrefDiskBusy)), vec![f("disk_slow_downloads"), f("disk_slow_uploads")]),
+                group(
+                    Some(tr!(PrefDiskBusy)),
+                    vec![
+                        f("disk_slow_downloads"),
+                        // D103 part B: only while the download is slowed for the disk
+                        enabled_by(f("disk_in_order"), "disk_slow_downloads"),
+                        f("disk_slow_uploads"),
+                    ],
+                ),
                 group(None, vec![note(tr!(PrefDiskIoNote))]),
             ],
         ),
@@ -2999,12 +3008,12 @@ mod tests {
         assert_eq!(get(&w, "check_rate_mb"), Value::Int(100));
         assert_eq!(get(&w, "active_checking"), Value::Int(4));
         let body = r#"{"check_gently":true,"check_rate_limit":true,"check_rate_mb":250,"active_checking":2,
-            "tune_for_drive":false,"disk_slow_downloads":true,"disk_slow_uploads":true}"#;
+            "tune_for_drive":false,"disk_slow_downloads":true,"disk_in_order":true,"disk_slow_uploads":true}"#;
         let w = edited(&st, body).unwrap();
         let s = &w.settings;
         assert!(s.check_gently && s.check_rate_limit && !s.tune_for_drive);
         assert_eq!((s.check_rate_mb, s.active_checking), (250, 2));
-        assert!(s.disk_slow_downloads && s.disk_slow_uploads);
+        assert!(s.disk_slow_downloads && s.disk_in_order && s.disk_slow_uploads);
         assert!(edited(&st, r#"{"check_rate_mb":0}"#).err().unwrap().1.contains("outside"));
         st.settings = w.settings;
         store(&mut st, &[]);

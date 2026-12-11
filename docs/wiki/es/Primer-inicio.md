@@ -86,7 +86,9 @@ A qué renuncia cada opción:
 - cada unidad se ajusta a su tipo (SSD, disco duro, recurso de red);
 - las transferencias se ralentizan mientras un disco responde despacio.
 
-El ajuste por unidad está activo desde el principio. La casilla añade las comprobaciones suaves y la ralentización mientras un disco está ocupado. Las comprobaciones tardan más mientras otra cosa usa el disco. **Opciones > Preferencias > Juegos** configura cada parte por separado. Consulte [Disco y almacenamiento](Disco-y-almacenamiento).
+El ajuste por unidad y, desde 1.3.15, las descargas al ritmo del disco están activos desde el principio. La casilla añade las comprobaciones suaves y la ralentización de las subidas mientras un disco está ocupado. Las comprobaciones tardan más mientras otra cosa usa el disco. **Opciones > Preferencias > Juegos** configura cada parte por separado. Consulte [Disco y almacenamiento](Disco-y-almacenamiento).
+
+*Nuevo en 1.3.16:* **Descargar en orden mientras el disco esté demasiado lento**, en la misma página, es una casilla aparte y está desactivada al principio. Márquela si descarga a una tarjeta de memoria, una memoria USB o un disco duro: mientras el disco no dé abasto, las piezas llegan casi en orden, algo que esos discos escriben mucho más deprisa. Consulte [Disco y almacenamiento](Disco-y-almacenamiento#cuando-el-disco-está-ocupado).
 
 ## Página 5: Este equipo
 

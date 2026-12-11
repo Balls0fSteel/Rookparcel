@@ -715,6 +715,7 @@ PrefDrives=Sürücüler
 PrefTuneForDrive=Sürücü türüne göre ayarla (SSD, sabit disk, ağ)
 PrefDiskBusy=Disk meşgulken
 PrefDiskSlowDownloads=İndirmeleri yavaşlat (disk yazmaları)
+PrefDiskInOrder=Disk çok yavaşken sırayla indir
 PrefDiskSlowUploads=Göndermeleri yavaşlat (disk okumaları)
 PrefDiskIoNote=Türü yanlış algılanan bir sürücüyü düzeltmek için Gelişmiş sayfasındaki drive_overrides ayarını kullanın.
 PrefHelpHint=Yardım için bir ayarın üzerine gelin, kılavuz için F1

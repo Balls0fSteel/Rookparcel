@@ -23,7 +23,7 @@ Otras cosas que conviene comprobar:
 - **Semillas y pares.** Un torrent sin semillas no puede terminar. La pestaña **Trackers** muestra si los trackers responden; la pestaña **Pares** muestra con quién está conectado. Vea [Detalles y archivos del torrent](Detalles-y-archivos-del-torrent).
 - **Los enlaces magnet** necesitan primero la lista de archivos del torrent de otros pares, y la mayoría necesitan DHT: mantenga **Activar la red DHT** activado en Preferencias > BitTorrent.
 - **Los límites de velocidad.** Compruebe **Preferencias > Ancho de banda** y los límites propios del torrent (**Asignación de ancho de banda** en el menú contextual, o **Propiedades**). 0 significa sin límite.
-- **Un disco ocupado.** Con **Ralentizar las bajadas (escrituras en disco)** activado (Preferencias > Juegos), Rookparcel reduce la velocidad de bajada mientras el disco responde despacio.
+- **Un disco lento u ocupado.** Con **Ralentizar las bajadas (escrituras en disco)** activado (Preferencias > Juegos; activado de forma predeterminada desde 1.3.15), Rookparcel mantiene la descarga en lo que el disco escribe de verdad, así que una tarjeta de memoria o una memoria USB ya no se detiene durante minutos. **Descargar en orden mientras el disco esté demasiado lento**, en la misma página, hace que ese disco escriba más deprisa.
 - **Un proxy para las conexiones con pares.** Con **Usar el proxy para las conexiones entre pares** activado, nadie puede conectarse con usted, lo que deja menos pares.
 - **La falta de conexiones entrantes** (más abajo) también cuesta velocidad: solo puede llegar a los pares que aceptan conexiones por sí mismos.
 

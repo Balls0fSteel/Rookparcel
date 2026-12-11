@@ -23,7 +23,7 @@ Autres points à vérifier :
 - **Sources et pairs.** Un torrent sans source ne peut pas se terminer. L'onglet **Trackers** montre si les trackers répondent ; l'onglet **Pairs** montre à qui vous êtes connecté. Voir [Détails et fichiers des torrents](Détails-et-fichiers-des-torrents).
 - **Les liens magnet** ont d'abord besoin de la liste de fichiers du torrent, obtenue auprès d'autres pairs, et la plupart ont besoin du DHT : gardez **Activer le réseau DHT** activé dans Préférences > BitTorrent.
 - **Limites de vitesse.** Vérifiez **Préférences > Bande passante** et les limites propres au torrent (**Allocation de bande passante** dans le menu du clic droit, ou **Propriétés**). 0 signifie illimité.
-- **Un disque occupé.** Avec **Ralentir les téléchargements (écritures sur le disque)** activé (Préférences > Jeux), Rookparcel baisse la vitesse de réception tant que le disque répond lentement.
+- **Un disque lent ou occupé.** Avec **Ralentir les téléchargements (écritures sur le disque)** activé (Préférences > Jeux ; activé par défaut depuis la version 1.3.15), Rookparcel garde le téléchargement au niveau de ce que le disque écrit vraiment, si bien qu'une carte mémoire ou une clé USB ne se bloque plus pendant des minutes. **Télécharger dans l'ordre tant que le disque est trop lent**, sur la même page, fait écrire un tel disque plus vite.
 - **Un proxy pour les connexions entre pairs.** Avec **Utiliser le proxy pour les connexions entre pairs** activé, personne ne peut se connecter à vous, ce qui laisse moins de pairs.
 - **Aucune connexion entrante** (ci-dessous) coûte aussi de la vitesse : vous ne pouvez joindre que les pairs qui acceptent eux-mêmes les connexions.
 

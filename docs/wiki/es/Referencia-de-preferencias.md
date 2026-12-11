@@ -222,10 +222,11 @@ Más información: [Interfaz web](Interfaz-web), [Sonarr, Radarr y Prowlarr](Son
 
 | Ajuste | Qué hace |
 |---|---|
-| **Ralentizar las bajadas (escrituras en disco)** | Mientras una unidad responde a las escrituras con claridad más despacio de lo habitual, reduce a la mitad la velocidad de bajada paso a paso, sin bajar nunca de 50 kB/s, y la deja crecer de nuevo cuando el disco se calma. |
-| **Ralentizar las subidas (lecturas de disco)** | Lo mismo para las subidas mientras una unidad responde despacio a las lecturas. |
+| **Ralentizar las bajadas (escrituras en disco)** | Activado de forma predeterminada desde 1.3.15. Las descargas siguen lo que cada unidad escribe de verdad: mientras una unidad se queda atrás (una tarjeta de memoria, una memoria USB, un disco duro ocupado), la descarga se limita un poco por debajo de la velocidad que la unidad admite. |
+| **Descargar en orden mientras el disco esté demasiado lento** | Desactivado de forma predeterminada. Mientras las descargas se ralentizan por una unidad, sus torrents descargan sus piezas casi en orden, algo que una tarjeta de memoria o un disco duro escribe mucho más deprisa. |
+| **Ralentizar las subidas (lecturas de disco)** | Mientras una unidad responde a las lecturas con claridad más despacio de lo habitual, reduce a la mitad la velocidad de subida paso a paso, sin bajar nunca de 50 kB/s, y la deja crecer de nuevo cuando el disco se calma. |
 
-Un tipo de unidad detectado mal se corrige con `drive_overrides` en la página Avanzado. Al principio solo está activada la casilla **Ajustar según el tipo de unidad (SSD, disco duro, red)**; las demás están desactivadas.
+Un tipo de unidad detectado mal se corrige con `drive_overrides` en la página Avanzado. Al principio solo están activadas las casillas **Ajustar según el tipo de unidad (SSD, disco duro, red)** y **Ralentizar las bajadas (escrituras en disco)**; las demás están desactivadas.
 
 Más información: [Mantener el ping bajo](Mantener-el-ping-bajo), [Disco y almacenamiento](Disco-y-almacenamiento).
 

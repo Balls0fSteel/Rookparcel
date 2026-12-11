@@ -715,6 +715,7 @@ PrefDrives=Ổ đĩa
 PrefTuneForDrive=Điều chỉnh theo loại ổ đĩa (SSD, ổ cứng, mạng)
 PrefDiskBusy=Khi đĩa đang bận
 PrefDiskSlowDownloads=Làm chậm tải xuống (ghi đĩa)
+PrefDiskInOrder=Tải xuống theo thứ tự khi đĩa quá chậm
 PrefDiskSlowUploads=Làm chậm tải lên (đọc đĩa)
 PrefDiskIoNote=Để sửa một ổ đĩa bị nhận sai loại, hãy đặt loại của nó trong drive_overrides trên trang Nâng cao.
 PrefHelpHint=Di chuột lên một thiết lập để xem trợ giúp, F1 để mở hướng dẫn

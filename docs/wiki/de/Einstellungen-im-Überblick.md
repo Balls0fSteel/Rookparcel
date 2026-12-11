@@ -222,10 +222,11 @@ Mehr: [Weboberfläche](Weboberfläche), [Sonarr, Radarr und Prowlarr](Sonarr-Rad
 
 | Einstellung | Was sie bewirkt |
 |---|---|
-| **Downloads verlangsamen (Schreibzugriffe)** | Solange ein Laufwerk Schreibzugriffe deutlich langsamer als üblich beantwortet, halbiert es die Download-Rate Schritt für Schritt, nie unter 50 kB/s, und lässt sie wieder wachsen, sobald der Datenträger ruhig ist. |
-| **Uploads verlangsamen (Lesezugriffe)** | Dasselbe für Uploads, solange ein Laufwerk Lesezugriffe langsam beantwortet. |
+| **Downloads verlangsamen (Schreibzugriffe)** | Seit 1.3.15 standardmäßig an. Downloads richten sich danach, was jedes Laufwerk wirklich schreibt: Solange ein Laufwerk zurückfällt (eine Speicherkarte, ein USB-Stick, eine ausgelastete Festplatte), wird der Download etwas unter der Rate begrenzt, die das Laufwerk schafft. |
+| **Der Reihe nach herunterladen, solange die Festplatte zu langsam ist** | Standardmäßig aus. Solange Downloads für ein Laufwerk abgebremst werden, laden seine Torrents ihre Teile weitgehend der Reihe nach, was eine Speicherkarte oder Festplatte viel schneller schreibt. |
+| **Uploads verlangsamen (Lesezugriffe)** | Solange ein Laufwerk Lesezugriffe deutlich langsamer als üblich beantwortet, halbiert es die Upload-Rate Schritt für Schritt, nie unter 50 kB/s, und lässt sie wieder wachsen, sobald der Datenträger ruhig ist. |
 
-Ein falsch erkannter Laufwerkstyp lässt sich mit `drive_overrides` auf der Seite „Erweitert“ korrigieren. Zunächst ist nur **An den Laufwerkstyp anpassen (SSD, Festplatte, Netzwerk)** an; die anderen Kästchen sind aus.
+Ein falsch erkannter Laufwerkstyp lässt sich mit `drive_overrides` auf der Seite „Erweitert“ korrigieren. Zunächst sind nur **An den Laufwerkstyp anpassen (SSD, Festplatte, Netzwerk)** und **Downloads verlangsamen (Schreibzugriffe)** an; die anderen Kästchen sind aus.
 
 Mehr: [Niedrigen Ping halten](Niedrigen-Ping-halten), [Datenträger und Speicher](Datenträger-und-Speicher).
 
