@@ -1618,7 +1618,7 @@ pub fn save_in(st: &State) -> Vec<String> {
 /// the files as `{"i": engine index, "path": below the torrent's folder, "size", "text"}`, pad
 /// files left out, so the page builds the same tree `frontend::add::FileTree` would; a file
 /// "Do not download files named" leaves out (D74, `gui`) has `"excluded": true` and starts
-/// unchecked.
+/// unchecked. `collapsed` is Preferences' "Show the folders collapsed" (issue #22).
 pub fn torrent_info(ti: &TorrentInfo, gui: &GuiOptions) -> Json {
     let fs = ti.files();
     let excluded = exclude::excluded(ti, gui);
@@ -1675,6 +1675,7 @@ pub fn torrent_info(ti: &TorrentInfo, gui: &GuiOptions) -> Json {
     };
     Json::obj()
         .with("fake", fake)
+        .with("collapsed", gui.add_collapsed)
         .with("name", ti.name())
         .with("comment", ti.comment())
         .with("created_by", ti.creator())
@@ -2415,6 +2416,11 @@ mod tests {
         assert_eq!(files[1].get("path"), Some(&Json::from("z.txt")));
         assert_eq!(files[1].get("size"), Some(&Json::from(4u64)));
         assert!(files.iter().all(|f| f.get("excluded").is_none()), "the option is off");
+        // issue #22: the page collapses the folders when Preferences say so
+        assert_eq!(v.get("collapsed"), Some(&Json::Bool(false)));
+        gui.add_collapsed = true;
+        assert_eq!(torrent_info(&ti, &gui).get("collapsed"), Some(&Json::Bool(true)));
+        gui.add_collapsed = false;
         // D74: a file the list names is marked, by its own name, not its folder's
         (gui.exclude_names, gui.exclude_list) = (true, "Y.TXT; root".into());
         let v = torrent_info(&ti, &gui);

@@ -115,6 +115,9 @@ impl FileTree {
         if !patterns.is_empty() {
             t.uncheck(&crate::exclude::excluded_by(ti, &patterns));
         }
+        if setup.add_collapsed {
+            t.collapse_all();
+        }
         t
     }
 
@@ -532,6 +535,52 @@ impl FileTree {
         true
     }
 
+    /// Sets the remembered state of the folder nodes given as (node, open), as a view that keeps
+    /// its own (the Mac's outline) has them; files are skipped. The rows are rebuilt once if any
+    /// changed and the filter is off; true then.
+    pub fn remember_expanded(&mut self, states: impl IntoIterator<Item = (usize, bool)>) -> bool {
+        let mut any = false;
+        for (n, open) in states {
+            if let Some(Node { kind: Kind::Dir { expanded, .. }, .. }) = self.nodes.get_mut(n) {
+                any |= *expanded != open;
+                *expanded = open;
+            }
+        }
+        if !any || self.filter.is_on() {
+            return false;
+        }
+        self.rebuild_rows();
+        true
+    }
+
+    /// Expands every folder (the Add window's Expand All); true if the rows changed.
+    pub fn expand_all(&mut self) -> bool {
+        self.set_all_expanded(true)
+    }
+
+    /// Collapses every folder (the Add window's Collapse All); true if the rows changed. The
+    /// view must reload when it is.
+    pub fn collapse_all(&mut self) -> bool {
+        self.set_all_expanded(false)
+    }
+
+    /// Sets every folder's remembered state. While the filter is on, every shown folder stays
+    /// open, so the rows do not change and this returns false.
+    pub fn set_all_expanded(&mut self, to: bool) -> bool {
+        let mut any = false;
+        for node in &mut self.nodes {
+            if let Kind::Dir { expanded, .. } = &mut node.kind {
+                any |= *expanded != to;
+                *expanded = to;
+            }
+        }
+        if !any || self.filter.is_on() {
+            return false;
+        }
+        self.rebuild_rows();
+        true
+    }
+
     /// The row of the folder holding row `i`.
     pub fn parent_row(&self, i: usize) -> Option<usize> {
         let parent = self.nodes[*self.rows.get(i)? as usize].parent;
@@ -811,6 +860,9 @@ pub struct Setup {
     /// Preferences' fake download check is on (D93): the window shows what it finds
     /// ([`crate::fake_hold::add_warning`]).
     pub fake_check: bool,
+    /// Preferences' "Collapse folders in the Add New Torrent window" (issue #22): the tree
+    /// starts with every folder collapsed ([`FileTree::for_add`]).
+    pub add_collapsed: bool,
 }
 
 impl Setup {
@@ -824,6 +876,7 @@ impl Setup {
             window: window_size(prefs),
             exclude: if gui.exclude_names { gui.exclude_list.clone() } else { String::new() },
             fake_check: gui.fake_check,
+            add_collapsed: gui.add_collapsed,
         }
     }
 
@@ -1579,6 +1632,74 @@ mod tests {
         assert_eq!(t.sizes(), (4, 7));
         assert_eq!((t.row(0).unwrap().check, t.row(1).unwrap().check), (Check::Off, Check::Off));
         assert_eq!(t.row(2).unwrap().check, Check::On);
+    }
+
+    /// Issue #22: Expand All and Collapse All, and the Preferences switch that starts the
+    /// window collapsed.
+    #[test]
+    fn expand_all_and_collapse_all() {
+        let mut t = sample();
+        assert_eq!(t.len(), 7);
+        assert!(!t.expand_all(), "already open");
+        assert!(t.collapse_all());
+        assert_eq!(names(&t), ["a.txt", "dir", "e.iso"]);
+        assert_eq!(t.row(1).unwrap().folder, Some(false));
+        assert!(!t.collapse_all(), "nothing changes the second time");
+        assert!(t.expand_all());
+        assert_eq!(names(&t), ["a.txt", "dir", "b.bin", "sub", "c.bin", "d.bin", "e.iso"]);
+        // a folder inside a collapsed one opens with it
+        t.set_expanded(3, Some(false));
+        assert!(t.collapse_all());
+        t.set_expanded(1, Some(true));
+        assert_eq!(names(&t), ["a.txt", "dir", "b.bin", "sub", "d.bin", "e.iso"], "sub stays closed");
+        assert!(t.set_all_expanded(true));
+        assert_eq!(t.len(), 7);
+        // the checks do not move
+        assert_eq!(t.sizes(), (111_110, 111_110));
+        // while the filter is on the rows do not change; the state is kept for later
+        t.set_filter("c.bin");
+        assert!(!t.collapse_all());
+        let shown = t.len();
+        assert!(shown >= 3, "the folders above the match stay open");
+        t.set_filter("");
+        assert_eq!(names(&t), ["a.txt", "dir", "e.iso"]);
+    }
+
+    /// The Mac's outline keeps its own folder state; the tree learns it before a filter.
+    #[test]
+    fn a_view_tells_the_tree_its_folders() {
+        let mut t = sample();
+        let dir = t.row_node(1).unwrap();
+        let sub = t.row_node(3).unwrap();
+        let file = t.row_node(0).unwrap();
+        assert!(!t.remember_expanded([(dir, true), (file, false)]), "nothing new; files skipped");
+        assert!(t.remember_expanded([(sub, false)]));
+        assert_eq!(t.len(), 6);
+        t.set_filter("bin");
+        assert!(!t.remember_expanded([(dir, false)]), "the rows stay while filtering");
+        t.set_filter("");
+        assert_eq!(names(&t), ["a.txt", "dir", "e.iso"]);
+    }
+
+    #[test]
+    fn the_add_window_can_start_collapsed() {
+        let multi = b"d4:infod5:filesld6:lengthi3e4:pathl1:x5:y.lnkeed6:lengthi4e4:pathl5:z.txteee4:name4:root12:piece lengthi16384e6:pieces20:aaaaaaaaaaaaaaaaaaaaee";
+        let ti = TorrentInfo::from_bytes(multi).unwrap();
+        let mut prefs = Prefs::default();
+        let mut gui = GuiOptions::load(&prefs, "/dl");
+        assert!(!gui.add_collapsed, "open by default, as before");
+        let open = FileTree::for_add(&ti, &Setup::new(&gui, &prefs, Vec::new()));
+        assert_eq!(open.len(), 3);
+        gui.add_collapsed = true;
+        let setup = Setup::new(&gui, &prefs, Vec::new());
+        assert!(setup.add_collapsed);
+        let t = FileTree::for_add(&ti, &setup);
+        assert_eq!(t.len(), 2, "the folder x and z.txt");
+        assert_eq!(t.row(0).unwrap().folder, Some(false));
+        // kept in the settings; a file from before the setting has it off
+        gui.store(&mut prefs);
+        assert!(GuiOptions::load(&prefs, "/dl").add_collapsed);
+        assert!(!GuiOptions::load(&Prefs::default(), "/dl").add_collapsed);
     }
 
     #[test]

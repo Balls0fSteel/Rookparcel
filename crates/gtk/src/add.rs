@@ -224,6 +224,12 @@ pub fn show(
     let select = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     select.append(&all);
     select.append(&none);
+    // Expand All / Collapse All for the folders (issue #22), to the right of the check buttons
+    let expand_all = gtk::Button::with_label(tr!(AddExpandAll));
+    let collapse_all = gtk::Button::with_label(tr!(AddCollapseAll));
+    expand_all.set_margin_start(12);
+    select.append(&expand_all);
+    select.append(&collapse_all);
     let contents = gtk::Box::new(gtk::Orientation::Vertical, 8);
     if let Some(banner) = &banner {
         contents.append(banner);
@@ -272,6 +278,16 @@ pub fn show(
                 let rows = d.selected();
                 d.tree.borrow_mut().set_priority(&rows, prio);
                 d.changed();
+            }
+        });
+        group.add_action(&a);
+    }
+    for (name, open) in [("expand-all", true), ("collapse-all", false)] {
+        let a = gio::SimpleAction::new(name, None);
+        let w = Rc::downgrade(&d);
+        a.connect_activate(move |_, _| {
+            if let Some(d) = w.upgrade() {
+                d.expand_all(open);
             }
         });
         group.add_action(&a);
@@ -411,6 +427,14 @@ pub fn show(
             }
         }
     });
+    for (button, open) in [(&expand_all, true), (&collapse_all, false)] {
+        let w = Rc::downgrade(&d);
+        button.connect_clicked(move |_| {
+            if let Some(d) = w.upgrade() {
+                d.expand_all(open);
+            }
+        });
+    }
     none.connect_clicked({
         let w = Rc::downgrade(&d);
         move |_| {
@@ -574,6 +598,23 @@ impl Dialog {
         self.selection.select_item(row as u32, true);
         self.redraw();
         true
+    }
+
+    /// Expand All (`true`) or Collapse All: every folder opens or closes, the rows are replaced
+    /// and the first one is selected. Nothing changes while the filter is on (its folders stay
+    /// open); the state is kept for after it.
+    fn expand_all(&self, open: bool) {
+        let (changed, new) = {
+            let mut tree = self.tree.borrow_mut();
+            (tree.set_all_expanded(open), tree.len())
+        };
+        if !changed {
+            return;
+        }
+        self.typeahead.borrow_mut().reset();
+        self.selection.unselect_all();
+        self.model.splice(0, self.model.n_items() as usize, new);
+        self.redraw();
     }
 
     /// Draws every cell on screen from the tree.
@@ -766,6 +807,10 @@ fn files_menu() -> gio::Menu {
     checks.append(Some(tr!(MenuCheck)), Some("add.check"));
     checks.append(Some(tr!(MenuUncheck)), Some("add.uncheck"));
     menu.append_section(None, &checks);
+    let folders = gio::Menu::new();
+    folders.append(Some(tr!(AddExpandAll)), Some("add.expand-all"));
+    folders.append(Some(tr!(AddCollapseAll)), Some("add.collapse-all"));
+    menu.append_section(None, &folders);
     menu
 }
 

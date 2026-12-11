@@ -109,6 +109,9 @@ const ID_FIRST_LAST: u16 = 121;
 /// The fake download check's warning over the contents (D93), and its reasons.
 const ID_WARN: u16 = 122;
 const ID_WARN_REASONS: u16 = 123;
+/// Expand All / Collapse All under the Select buttons (issue #22), over the filter.
+const ID_EXPAND: u16 = 124;
+const ID_COLLAPSE: u16 = 125;
 
 /// How a control follows the window's size: moved or grown with the width or the height.
 const MOVE_X: u8 = 1;
@@ -145,6 +148,8 @@ const ANCHORS: [(u16, u8); 21] = [
 const MENU_PRIO: usize = 1;
 const MENU_CHECK: usize = 10;
 const MENU_UNCHECK: usize = 11;
+const MENU_EXPAND: usize = 12;
+const MENU_COLLAPSE: usize = 13;
 
 struct State {
     name: String,
@@ -260,7 +265,7 @@ pub fn show(owner: HWND, ti: &TorrentInfo, setup: Setup) -> Shown {
 
 /// The dialog's smallest size (dialog units).
 const W: i16 = 420;
-const H: i16 = 331;
+const H: i16 = 347;
 
 /// The rows the fake download check's warning takes over the contents (D93).
 const WARN_H: i16 = 22;
@@ -301,7 +306,7 @@ fn template(points: Option<u16>, warning: bool) -> Vec<u16> {
         t.item(STATIC, ID_WARN, C | SS_NOPREFIX, [7, 102, 406, 9], "");
         t.item(STATIC, ID_WARN_REASONS, C | SS_NOPREFIX | SS_ENDELLIPSIS, [7, 112, 406, 9], "");
     }
-    t.item(BUTTON, ID_BOX_CONTENTS, GROUP, [7, 102 + dy, 406, 203], tr!(AddContents));
+    t.item(BUTTON, ID_BOX_CONTENTS, GROUP, [7, 102 + dy, 406, 220], tr!(AddContents));
     t.item(STATIC, 0xffff, C, [14, 114 + dy, 36, 9], tr!(AddTorrentName));
     t.item(STATIC, ID_T_NAME, VALUE, [54, 114 + dy, 352, 9], "");
     t.item(STATIC, 0xffff, C, [14, 125 + dy, 36, 9], tr!(AddComment));
@@ -314,23 +319,26 @@ fn template(points: Option<u16>, warning: bool) -> Vec<u16> {
     t.item(STATIC, ID_T_DATE, VALUE, [54, 147 + dy, 244, 9], "");
     t.item(BUTTON, ID_ALL, PUSH, [302, 144 + dy, 50, 14], tr!(MenuSelectAll));
     t.item(BUTTON, ID_NONE, PUSH, [356, 144 + dy, 50, 14], tr!(MenuSelectNone));
+    // Expand All / Collapse All (issue #22), a row of their own over the filter
+    t.item(BUTTON, ID_EXPAND, PUSH, [14, 162 + dy, 64, 14], tr!(AddExpandAll));
+    t.item(BUTTON, ID_COLLAPSE, PUSH, [82, 162 + dy, 64, 14], tr!(AddCollapseAll));
     // the file filter over the list (its hint set by `init`); the × and the count show while
     // it filters (`filter_changed`)
-    t.item(EDIT, ID_FILTER, LINE, [14, 162 + dy, 274, 13], "");
-    t.item(BUTTON, ID_FILTER_CLEAR, WS_CHILD | BS_PUSHBUTTON as u32, [290, 162 + dy, 14, 13], "\u{00d7}");
+    t.item(EDIT, ID_FILTER, LINE, [14, 179 + dy, 274, 13], "");
+    t.item(BUTTON, ID_FILTER_CLEAR, WS_CHILD | BS_PUSHBUTTON as u32, [290, 179 + dy, 14, 13], "\u{00d7}");
     t.item(
         STATIC,
         ID_FILTER_COUNT,
         WS_CHILD | SS_RIGHT | SS_CENTERIMAGE | SS_NOPREFIX,
-        [308, 162 + dy, 98, 13],
+        [308, 179 + dy, 98, 13],
         "",
     );
-    t.item(Class::Name("SysListView32"), ID_FILES, list, [14, 179 + dy, 392, 119], "");
-    t.item(BUTTON, ID_AGAIN, CHECK, [7, 312 + dy, 220, 10], tr!(AddDontShowAgain));
+    t.item(Class::Name("SysListView32"), ID_FILES, list, [14, 196 + dy, 392, 119], "");
+    t.item(BUTTON, ID_AGAIN, CHECK, [7, 329 + dy, 220, 10], tr!(AddDontShowAgain));
     // wider under a warning, for "Download anyway" (`update_size`)
     let ok_x = if warning { 279 } else { 309 };
-    t.item(BUTTON, IDOK as u16, TAB | BS_DEFPUSHBUTTON as u32, [ok_x, 310 + dy, 359 - ok_x, 14], tr!(BtnOk));
-    t.item(BUTTON, IDCANCEL as u16, PUSH, [363, 310 + dy, 50, 14], tr!(BtnCancel));
+    t.item(BUTTON, IDOK as u16, TAB | BS_DEFPUSHBUTTON as u32, [ok_x, 327 + dy, 359 - ok_x, 14], tr!(BtnOk));
+    t.item(BUTTON, IDCANCEL as u16, PUSH, [363, 327 + dy, 50, 14], tr!(BtnCancel));
     t.sizable();
     t.finish()
 }
@@ -863,6 +871,11 @@ unsafe fn command(dlg: HWND, st: &mut State, id: u16, code: u32) -> bool {
                 update_size(dlg, st);
             }
             ID_SAVE if code == CBN_EDITCHANGE => update_size(dlg, st),
+            ID_EXPAND | ID_COLLAPSE => {
+                if st.tree.set_all_expanded(id == ID_EXPAND) {
+                    reshaped(dlg, st, 0);
+                }
+            }
             ID_ALL | ID_NONE => {
                 // the shown files only while the filter is on
                 st.tree.set_all(id == ID_ALL);
@@ -1153,6 +1166,9 @@ unsafe fn context_menu(dlg: HWND, st: &mut State, lp: LPARAM) {
         AppendMenuW(menu, MF_SEPARATOR, 0, null());
         AppendMenuW(menu, MF_STRING, MENU_CHECK, wide(tr!(MenuCheck)).as_ptr());
         AppendMenuW(menu, MF_STRING, MENU_UNCHECK, wide(tr!(MenuUncheck)).as_ptr());
+        AppendMenuW(menu, MF_SEPARATOR, 0, null());
+        AppendMenuW(menu, MF_STRING, MENU_EXPAND, wide(tr!(AddExpandAll)).as_ptr());
+        AppendMenuW(menu, MF_STRING, MENU_COLLAPSE, wide(tr!(AddCollapseAll)).as_ptr());
         let item_icon = |id: u16| match id as usize {
             MENU_CHECK => Some(UiIcon::SelectAll),
             MENU_UNCHECK => Some(UiIcon::ClearSelection),
@@ -1170,6 +1186,12 @@ unsafe fn context_menu(dlg: HWND, st: &mut State, lp: LPARAM) {
         ) as usize;
         DestroyMenu(menu);
         match cmd {
+            MENU_EXPAND | MENU_COLLAPSE => {
+                if st.tree.set_all_expanded(cmd == MENU_EXPAND) {
+                    reshaped(dlg, st, 0);
+                }
+                return;
+            }
             MENU_CHECK | MENU_UNCHECK => st.tree.set_checks(&rows, cmd == MENU_CHECK),
             c if (MENU_PRIO..MENU_PRIO + PRIORITIES.len()).contains(&c) => {
                 st.tree.set_priority(&rows, PRIORITIES[c - MENU_PRIO].1);
@@ -1334,6 +1356,7 @@ mod tests {
             // Preferences' "Do not download files named" off (D74)
             exclude: String::new(),
             fake_check: false,
+            add_collapsed: false,
         }
     }
 
@@ -1399,8 +1422,20 @@ mod tests {
         let f = Fixture::new(&FILES, setup());
         let dlg = f.dlg;
         unsafe {
-            let ids =
-                [ID_SAVE, ID_BROWSE, ID_NAME, ID_SKIP, ID_START, ID_TOP, ID_LABEL, ID_ALL, ID_NONE, ID_AGAIN];
+            let ids = [
+                ID_SAVE,
+                ID_BROWSE,
+                ID_NAME,
+                ID_SKIP,
+                ID_START,
+                ID_TOP,
+                ID_LABEL,
+                ID_ALL,
+                ID_NONE,
+                ID_AGAIN,
+                ID_EXPAND,
+                ID_COLLAPSE,
+            ];
             for id in ids {
                 assert!(!item(dlg, id).is_null(), "control {id}");
             }
@@ -1695,6 +1730,61 @@ mod tests {
         f.select(&[3]);
         f.key(VK_LEFT);
         unsafe { assert_eq!(controls::focused(f.lv()), Some(1)) };
+    }
+
+    /// Issue #22: Expand All and Collapse All under the Select buttons, and the setting that starts
+    /// the window with its folders closed.
+    #[test]
+    fn expand_all_and_collapse_all() {
+        let f = Fixture::new(&FILES, setup());
+        let open = f.rows();
+        assert_eq!(open, f.st.tree.len());
+        f.click(ID_COLLAPSE);
+        let closed = f.rows();
+        assert!(closed < open, "{closed} of {open}");
+        assert_eq!(closed, f.st.tree.len());
+        f.click(ID_EXPAND);
+        assert_eq!(f.rows(), open);
+        let g = Fixture::new(&FILES, Setup { add_collapsed: true, ..setup() });
+        assert_eq!(g.rows(), closed, "starts closed");
+        g.click(ID_EXPAND);
+        assert_eq!(g.rows(), open);
+    }
+
+    /// Issue #22: in every language Expand All and Collapse All keep to the contents box, side by
+    /// side without touching, and each is as wide as its text needs (`fit_texts` widens them).
+    #[test]
+    fn expand_and_collapse_buttons_fit_in_every_language() {
+        for l in rookparcel_frontend::lang::LANGUAGES {
+            rookparcel_frontend::lang::init(l.code);
+            let f = Fixture::new(&FILES, setup());
+            unsafe {
+                let at = |id: u16| rect_in(f.dlg, item(f.dlg, id));
+                let (e, c, b) = (at(ID_EXPAND), at(ID_COLLAPSE), at(ID_BOX_CONTENTS));
+                assert!(
+                    e.right <= c.left || c.right <= e.left,
+                    "{}: the buttons touch: {}-{} {}-{}",
+                    l.code,
+                    e.left,
+                    e.right,
+                    c.left,
+                    c.right
+                );
+                for (id, r) in [(ID_EXPAND, e), (ID_COLLAPSE, c)] {
+                    assert!(r.left > b.left && r.right < b.right, "{}: {id} leaves the box", l.code);
+                    let need = crate::fit::need_of(item(f.dlg, id), true).unwrap();
+                    assert!(
+                        need <= r.right - r.left,
+                        "{}: {id} cut off: {need} > {}",
+                        l.code,
+                        r.right - r.left
+                    );
+                }
+                // clear of Select All / None above and the filter below
+                assert!(e.top > at(ID_NONE).bottom && e.bottom < at(ID_FILTER).top, "{}", l.code);
+            }
+        }
+        rookparcel_frontend::lang::init("en");
     }
 
     #[test]

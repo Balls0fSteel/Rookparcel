@@ -278,6 +278,9 @@ pub(crate) struct Prefs {
     /// UI Settings > When Adding Torrents: the fake download check (D93,
     /// `GuiOptions::fake_check`). Hosted, the host's.
     pub fake_check: bool,
+    /// UI Settings > When Adding Torrents: folders collapsed in the Add window (issue #22,
+    /// `GuiOptions::add_collapsed`).
+    pub add_collapsed: bool,
     /// A new listen port at every start.
     pub random_port: bool,
     /// Per-torrent defaults: peer exchange, connected peers and upload slots per new torrent
@@ -364,6 +367,7 @@ impl Prefs {
             exclude_names: false,
             exclude_list: String::new(),
             fake_check: true,
+            add_collapsed: false,
             random_port: false,
             pex: true,
             max_peers_per_torrent: 0,
@@ -448,6 +452,7 @@ impl Prefs {
             exclude_names: self.exclude_names,
             exclude_list: self.exclude_list.clone(),
             fake_check: self.fake_check,
+            add_collapsed: self.add_collapsed,
             ip_filter_from_url: self.ip_filter_from_url,
             ip_filter_url: self.ip_filter_url.clone(),
             resolve_country: self.resolve_country,
@@ -521,6 +526,7 @@ impl Prefs {
         self.exclude_names = g.exclude_names;
         self.exclude_list = g.exclude_list.clone();
         self.fake_check = g.fake_check;
+        self.add_collapsed = g.add_collapsed;
         self.schedule = g.schedule.clone();
         self.check_updates = g.check_updates;
         self.update_beta = g.update_beta;

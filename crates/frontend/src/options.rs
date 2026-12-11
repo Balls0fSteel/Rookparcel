@@ -129,6 +129,9 @@ pub struct GuiOptions {
     /// Preferences > UI Settings > When Adding Torrents: the fake download check
     /// (`files.fake_check`; D93, [`crate::fake_check`]). On by default.
     pub fake_check: bool,
+    /// Preferences > UI Settings > When Adding Torrents: the Add New Torrent window starts with
+    /// its folders collapsed (`files.add_collapsed`; issue #22). Off by default.
+    pub add_collapsed: bool,
 }
 
 impl GuiOptions {
@@ -187,6 +190,7 @@ impl GuiOptions {
             exclude_names: prefs.get_bool("files.exclude", false),
             exclude_list: crate::exclude::to_stored(prefs.get("files.exclude_names").unwrap_or_default()),
             fake_check: prefs.get_bool("files.fake_check", true),
+            add_collapsed: prefs.get_bool("files.add_collapsed", false),
         }
     }
 
@@ -250,6 +254,7 @@ impl GuiOptions {
         prefs.set_bool("peers.resolve_country", self.resolve_country);
         prefs.set_bool("files.exclude", self.exclude_names);
         prefs.set_bool("files.fake_check", self.fake_check);
+        prefs.set_bool("files.add_collapsed", self.add_collapsed);
         for (key, value) in [
             ("trackers.list", crate::tracker_list::to_stored(&self.trackers_list)),
             ("trackers.url", self.trackers_url.trim().to_owned()),
@@ -455,6 +460,7 @@ mod tests {
             exclude_names: true,
             exclude_list: "*.lnk; Thumbs.db; *sample*".into(),
             fake_check: false,
+            add_collapsed: true,
         };
         assert_eq!(changed.gui.run_commands(), (r#""C:\Program Files\Tools\added.exe" "%N" %I"#, ""));
         changed.store(&mut prefs);
