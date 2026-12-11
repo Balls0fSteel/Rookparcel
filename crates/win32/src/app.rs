@@ -408,6 +408,8 @@ mod cmd {
     pub const PEERS_DL_COLUMN: u16 = 172;
     /// The status bar's and tray's global limit menus: Custom..., Preferences > Bandwidth.
     pub const LIMIT_CUSTOM: u16 = 173;
+    /// A detail table's header menu (issue #24): [`cmd::DETAIL_COLUMN_BASE`] + the model's column.
+    pub const DETAIL_COLUMN_BASE: u16 = 3500;
     /// File > Profiles' list, by `profile::menu` index (at most 256 entries).
     pub const PROFILE_BASE: u16 = 3700;
     /// The torrent menu's Label list, by `App::menu_labels` index (at most `LABEL_COUNT`).
@@ -512,6 +514,10 @@ struct App {
     pages: [HWND; 7],
     /// The Pieces panel's list of pieces being downloaded (a child of the panel).
     piece_list: HWND,
+    /// The model's columns each detail list has now, by [`Tab::index`], in the list's own order
+    /// ([`Detail::shown_columns`] at the last [`rebuild_detail_columns`]): a list's column `i`
+    /// shows model column `detail_cols[page][i]` (issue #24).
+    detail_cols: [Vec<usize>; 7],
     /// The Files tab's filter box at its top right, the "12 of 3,400 files" beside it and
     /// the count's text (D50).
     files_filter: HWND,
@@ -1514,8 +1520,9 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
             item.iImage = tab_icon(page) as i32;
             send(tabs, TCM_INSERTITEMW, i, &item as *const _ as LPARAM);
             pages[i] = if page.is_list() {
-                // the Files tab's headers can be dragged into another order
-                controls::create_report(hwnd, IDC_PAGE + i, page == Page::Files)
+                // the headers can be dragged into another order (issue #24); the Files tab's
+                // also has a flagged file's reasons as its tip
+                controls::create_report(hwnd, IDC_PAGE + i, true)
             } else {
                 let p = child(
                     hwnd,
@@ -1529,7 +1536,7 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
                 p
             };
         }
-        let piece_list = controls::create_report(pages[Page::Pieces.index()], IDC_PIECE_LIST, false);
+        let piece_list = controls::create_report(pages[Page::Pieces.index()], IDC_PIECE_LIST, true);
         ShowWindow(piece_list, SW_SHOW);
         // the Files tab's filter box and its count, over the top of the tab (D50); placed and
         // shown by `layout` while the Files tab is
@@ -1566,6 +1573,12 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
         // while it is off
         detail.set_peer_port_column(prefs.get_bool(detail::PEERS_PORT_KEY, true));
         detail.set_peer_dl_column(prefs.get_bool(detail::PEERS_DL_KEY, true));
+        // the columns the other tabs hide (issue #24), before the sorts for the same reason
+        for page in Page::ALL {
+            if let Some(key) = detail::hidden_key(page) {
+                detail.set_hidden_pref(page, prefs.get(key));
+            }
+        }
         // the Files, Trackers and Peers tabs' sorts, before their pages show rows (D78)
         for page in SORTED_PAGES {
             let sort = detail::sort_key(page)
@@ -1656,6 +1669,7 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
             status,
             pages,
             piece_list,
+            detail_cols: Default::default(),
             files_filter,
             files_clear,
             files_count,
@@ -1736,35 +1750,11 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
         apply_dpi(hwnd, dpi);
         with_app(|a| theme_controls(a));
         build_tree();
-        let (bars, peers) = with_app(|a| (a.detail.piece_bars(), peer_view(&a.detail))).unwrap_or_default();
         for page in Page::ALL {
-            if page.is_list() {
-                let cols: Vec<(&str, i32, bool)> = page_columns(page, bars, peers)
-                    .iter()
-                    .map(|&(t, w, r)| (lang::text(t), scale(w, dpi), r))
-                    .collect();
-                controls::set_columns(pages[page.index()], &cols);
+            if page.is_list() || page == Page::Pieces {
+                rebuild_detail_columns(page);
             }
         }
-        apply_files_order();
-        apply_peers_order();
-        // the columns are new, so the stored sorts' arrows go on them now
-        for page in SORTED_PAGES {
-            if let Some(sort) = with_app(|a| {
-                a.detail.sort_of(page).and_then(|(c, d)| Some((list_col(&a.detail, page, c)?, d)))
-            }) {
-                let lv = pages[page.index()];
-                controls::set_sort_arrow(
-                    lv,
-                    page.columns().len(),
-                    sort.map(|s| s.0),
-                    sort.is_some_and(|s| s.1),
-                );
-            }
-        }
-        let cols: Vec<(&str, i32, bool)> =
-            detail::PIECE_COLUMNS.iter().map(|&(t, w, r)| (lang::text(t), scale(w, dpi), r)).collect();
-        controls::set_columns(piece_list, &cols);
         send(tabs, TCM_SETCURSEL, page.index(), 0);
         DragAcceptFiles(hwnd, 1);
         tray::add(hwnd, icon_small, WM_APP_TRAY, &profile::name_build());
@@ -1995,23 +1985,19 @@ unsafe fn apply_dpi(hwnd: HWND, dpi: u32) {
             DestroyIcon(icon);
         }
         // Detail list columns scale too.
-        let (pages, piece_list, bars, peers) =
-            with_app(|a| (a.pages, a.piece_list, a.detail.piece_bars(), peer_view(&a.detail)))
-                .unwrap_or_default();
         for page in Page::ALL {
-            if page.is_list() {
-                let lv = pages[page.index()];
-                let columns = page_columns(page, bars, peers);
-                let n = columns.len();
-                for (i, (_, w)) in controls::column_layout(lv, n).into_iter().enumerate() {
-                    let _ = w;
-                    let base = columns[i].1;
-                    send(lv, LVM_SETCOLUMNWIDTH, i, scale(base, dpi) as isize);
-                }
+            let Some((lv, defs)) = with_app(|a| {
+                let defs: Vec<i32> = a.detail_cols[page.index()]
+                    .iter()
+                    .filter_map(|&c| detail::column_defs(page, true).get(c).map(|d| d.1))
+                    .collect();
+                (detail_lv(a, page), defs)
+            }) else {
+                continue;
+            };
+            for (i, base) in defs.into_iter().enumerate() {
+                send(lv, LVM_SETCOLUMNWIDTH, i, scale(base, dpi) as isize);
             }
-        }
-        for (i, &(_, base, _)) in detail::PIECE_COLUMNS.iter().enumerate() {
-            send(piece_list, LVM_SETCOLUMNWIDTH, i, scale(base, dpi) as isize);
         }
         layout(hwnd);
         // an icon pack's files are read as the lists above ask for them (D91)
@@ -2777,65 +2763,181 @@ fn request_detail() {
     });
 }
 
-/// A detail list's columns: the Files tab's with its piece bars' column while they are on
-/// (D84), the Peers tab's with its Port column (issue #18) and its Peer dl. column (issue #17)
-/// while each is on ([`peer_view`]; last by index, put in their places by [`apply_peers_order`]).
-fn page_columns(page: Page, piece_bars: bool, peers: (bool, bool)) -> Vec<detail::ColumnDef> {
-    match page {
-        Page::Files => detail::file_columns(piece_bars).to_vec(),
-        Page::Peers => {
-            detail::peer_columns(peers.0, peers.1).into_iter().map(|c| detail::PEER_COLUMNS[c]).collect()
-        }
-        _ => page.columns().to_vec(),
-    }
-}
-
 /// Which of the Peers tab's optional columns are on: the Port column, the Peer dl. column.
 fn peer_view(d: &Detail) -> (bool, bool) {
     (d.peer_port_column(), d.peer_dl_column())
 }
 
+/// The list control that holds a detail tab's table; the Pieces tab's is under its map.
+fn detail_lv(a: &App, page: Page) -> HWND {
+    if page == Page::Pieces { a.piece_list } else { a.pages[page.index()] }
+}
+
 /// The detail model's column (`Detail::cell`, the sorts) that a detail list's column `sub`
-/// shows. The same number but in the Peers list, which leaves out the optional columns that
-/// are off (`detail::peer_columns`): with the Port column off, its column 9 is Peer dl.'s 10.
+/// shows (issue #24: a list has only the columns the tab shows, [`Detail::shown_columns`]).
 /// `usize::MAX` for a column the list does not have.
-fn model_col(d: &Detail, page: Page, sub: usize) -> usize {
-    if page != Page::Peers || sub < detail::PEER_PORT_COLUMN {
-        return sub;
-    }
-    let (port, dl) = peer_view(d);
-    match sub - detail::PEER_PORT_COLUMN {
-        0 if port => detail::PEER_PORT_COLUMN,
-        0 if dl => detail::PEER_DL_COLUMN,
-        1 if port && dl => detail::PEER_DL_COLUMN,
-        _ => usize::MAX,
-    }
+fn model_col(a: &App, page: Page, sub: usize) -> usize {
+    a.detail_cols[page.index()].get(sub).copied().unwrap_or(usize::MAX)
 }
 
 /// The detail list's column that shows the model's column `col` ([`model_col`]'s other way);
 /// `None` while the list does not show it.
-fn list_col(d: &Detail, page: Page, col: usize) -> Option<usize> {
-    if page != Page::Peers {
-        return Some(col);
-    }
-    let (port, dl) = peer_view(d);
-    detail::peer_columns(port, dl).iter().position(|&c| c == col)
+fn list_col(a: &App, page: Page, col: usize) -> Option<usize> {
+    a.detail_cols[page.index()].iter().position(|&c| c == col)
 }
 
-/// Puts the Peers tab's columns in their places: the Port column after the IP column (issue
-/// #18), Peer dl. last (issue #17).
-fn apply_peers_order() {
-    let Some((lv, order)) = with_app(|a| {
-        let (port, dl) = peer_view(&a.detail);
-        let order: Vec<usize> = detail::peer_columns_shown(port, dl)
+/// Keeps the order a detail list's columns were dragged into, `ui.cols_order.*` (`ui.files_order`
+/// for the Files tab): the columns the tab hides keep their place in it.
+fn save_page_order(a: &mut App, page: Page) {
+    let Some(key) = detail::order_key(page) else { return };
+    let have = a.detail_cols[page.index()].clone();
+    if have.is_empty() {
+        return;
+    }
+    let lv = detail_lv(a, page);
+    let shown: Vec<usize> = unsafe { controls::column_layout(lv, have.len()) }
+        .into_iter()
+        .filter_map(|(i, _)| have.get(i).copied())
+        .collect();
+    match detail::column_order_pref_of(page, &shown, a.prefs.get(key)) {
+        Some(v) => a.prefs.set(key, v),
+        None => a.prefs.remove(key),
+    }
+}
+
+/// [`save_page_order`] for every detail list (at close).
+fn save_files_order(a: &mut App) {
+    for page in Page::ALL {
+        if detail::configurable(page) {
+            save_page_order(a, page);
+        }
+    }
+}
+
+/// Builds a detail list's columns from what the tab shows now ([`Detail::shown_columns`]):
+/// the widths the list had are kept per column, the order they were dragged into is kept and
+/// put back ([`save_page_order`]), and the sort arrow goes on the column's new place.
+fn rebuild_detail_columns(page: Page) {
+    let Some((lv, dpi, cols, kept, order, sort)) = with_app(|a| {
+        // the order as dragged, before the list's columns go
+        save_page_order(a, page);
+        let lv = detail_lv(a, page);
+        let old = a.detail_cols[page.index()].clone();
+        let defs = detail::column_defs(page, true);
+        let mut kept = vec![0; defs.len()];
+        for (i, w) in unsafe { controls::column_layout(lv, old.len()) } {
+            if let Some(&c) = old.get(i) {
+                kept[c] = w;
+            }
+        }
+        let cols = a.detail.shown_columns(page);
+        a.detail_cols[page.index()] = cols.clone();
+        let saved = detail::order_key(page).and_then(|k| a.prefs.get(k));
+        let order: Vec<usize> = a
+            .detail
+            .shown_in_order(page, saved)
             .into_iter()
-            .filter_map(|c| list_col(&a.detail, Page::Peers, c))
+            .filter_map(|c| cols.iter().position(|&x| x == c))
             .collect();
-        (a.pages[Page::Peers.index()], order)
+        let sort = a.detail.sort_of(page).and_then(|(c, d)| Some((cols.iter().position(|&x| x == c)?, d)));
+        (lv, a.dpi, cols, kept, order, sort)
     }) else {
         return;
     };
-    unsafe { controls::set_column_order(lv, &order) };
+    unsafe {
+        let defs = detail::column_defs(page, true);
+        let items: Vec<(&str, i32, bool)> = cols
+            .iter()
+            .map(|&c| {
+                let (t, w, r) = defs[c];
+                (lang::text(t), Some(kept[c]).filter(|&w| w > 0).unwrap_or_else(|| scale(w, dpi)), r)
+            })
+            .collect();
+        controls::set_columns(lv, &items);
+        controls::set_column_order(lv, &order);
+        controls::set_sort_arrow(lv, items.len(), sort.map(|s| s.0), sort.is_some_and(|s| s.1));
+        InvalidateRect(lv, null(), 1);
+    }
+}
+
+/// Shows or hides a column of a detail tab's table, from the header's menu, a tab's menu item or
+/// View ▾ (issue #24; the Peers tab's Port column and Peer dl. column and the Files tab's piece
+/// bars are the same columns). Kept as the tab's `ui.cols_hidden.*` or, for those three, their
+/// own preferences. Hidden while the tab was sorted by it, the engine's or the torrent's order
+/// comes back (the kept sort goes too) with the selection on the same rows.
+fn set_detail_column(page: Page, col: usize, on: bool) {
+    let Some((sel_files, sel_list, sort_changed)) = with_app(|a| {
+        let sort_before = a.detail.sort_of(page);
+        let sel_files = (page == Page::Files).then(|| files_selection(a));
+        let sel_list = list_selection(a, page);
+        if !a.detail.set_column_shown(page, col, on) {
+            return None;
+        }
+        match Detail::column_uses_own_pref(page, col) {
+            Some(key) => a.prefs.set_bool(key, on),
+            None => {
+                if let Some(key) = detail::hidden_key(page) {
+                    match a.detail.hidden_pref(page) {
+                        Some(v) => a.prefs.set(key, v),
+                        None => a.prefs.remove(key),
+                    }
+                }
+            }
+        }
+        let sort = a.detail.sort_of(page);
+        if sort != sort_before {
+            if let Some(key) = detail::sort_key(page) {
+                match detail::file_sort_pref(sort) {
+                    Some(v) => a.prefs.set(key, v),
+                    None => a.prefs.remove(key),
+                }
+            }
+        }
+        Some((sel_files, sel_list, sort != sort_before))
+    })
+    .flatten() else {
+        return;
+    };
+    rebuild_detail_columns(page);
+    unsafe {
+        // the piece bars ask the engine for the pieces only while on
+        if page == Page::Files && col == detail::FILE_PIECE_BAR_COLUMN && on {
+            request_detail();
+        }
+        update_detail_lists();
+        if sort_changed {
+            if let Some(sel) = sel_files {
+                reselect_files(&sel, true);
+            } else if let Some(sel) = sel_list {
+                reselect_list(&sel, true);
+            }
+        }
+    }
+}
+
+/// A detail table's header menu (issue #24): every column of the table, checked while shown;
+/// the first column stays.
+unsafe fn detail_column_menu(hwnd: HWND, page: Page, p: POINT) {
+    unsafe {
+        let Some(shown) = with_app(|a| {
+            (0..detail::column_defs(page, true).len())
+                .map(|c| a.detail.column_shown(page, c))
+                .collect::<Vec<_>>()
+        }) else {
+            return;
+        };
+        let menu = CreatePopupMenu();
+        for (c, &(title, _, _)) in detail::column_defs(page, true).iter().enumerate() {
+            let flags = checked(shown[c]) | grayed(detail::column_is_required(page, c));
+            append_flags(menu, flags, cmd::DETAIL_COLUMN_BASE + c as u16, lang::text(title));
+        }
+        let id = popup(hwnd, menu, p.x, p.y);
+        let count = detail::column_defs(page, true).len() as u16;
+        if (cmd::DETAIL_COLUMN_BASE..cmd::DETAIL_COLUMN_BASE + count).contains(&id) {
+            let col = (id - cmd::DETAIL_COLUMN_BASE) as usize;
+            set_detail_column(page, col, !shown[col]);
+        }
+    }
 }
 
 /// One of the Peers tab's optional columns, switched from its menu and View ▾.
@@ -2849,68 +2951,13 @@ enum PeerColumn {
     Dl,
 }
 
-/// Shows or hides one of the Peers tab's optional columns. Turned off while the tab was sorted
-/// by it, the engine's order comes back (the kept sort goes too) with the selection on the same
-/// peers. The other columns keep the widths they were dragged to.
+/// Shows or hides one of the Peers tab's optional columns ([`set_detail_column`]).
 fn set_peer_column(which: PeerColumn, on: bool) {
-    let Some((lv, dpi, sel, sort, sort_changed, before, after)) = with_app(|a| {
-        let sort_before = a.detail.sort_of(Page::Peers);
-        let sel = list_selection(a, Page::Peers);
-        let before = peer_view(&a.detail);
-        let (changed, key) = match which {
-            PeerColumn::Port => (a.detail.set_peer_port_column(on), detail::PEERS_PORT_KEY),
-            PeerColumn::Dl => (a.detail.set_peer_dl_column(on), detail::PEERS_DL_KEY),
-        };
-        if !changed {
-            return None;
-        }
-        a.prefs.set_bool(key, on);
-        let sort = a.detail.sort_of(Page::Peers);
-        if sort != sort_before {
-            match detail::file_sort_pref(sort) {
-                Some(v) => a.prefs.set(detail::PEERS_SORT_KEY, v),
-                None => a.prefs.remove(detail::PEERS_SORT_KEY),
-            }
-        }
-        let arrow = sort.and_then(|(c, d)| Some((list_col(&a.detail, Page::Peers, c)?, d)));
-        Some((
-            a.pages[Page::Peers.index()],
-            a.dpi,
-            sel,
-            arrow,
-            sort != sort_before,
-            before,
-            peer_view(&a.detail),
-        ))
-    })
-    .flatten() else {
-        return;
+    let col = match which {
+        PeerColumn::Port => detail::PEER_PORT_COLUMN,
+        PeerColumn::Dl => detail::PEER_DL_COLUMN,
     };
-    unsafe {
-        // the widths by the model's column, as the list had them
-        let old = detail::peer_columns(before.0, before.1);
-        let mut kept = vec![0; detail::PEER_COLUMNS.len()];
-        for (i, w) in controls::column_layout(lv, old.len()) {
-            if let Some(&c) = old.get(i) {
-                kept[c] = w;
-            }
-        }
-        let cols: Vec<(&str, i32, bool)> = detail::peer_columns(after.0, after.1)
-            .into_iter()
-            .map(|c| {
-                let (t, w, r) = detail::PEER_COLUMNS[c];
-                (lang::text(t), Some(kept[c]).filter(|&w| w > 0).unwrap_or_else(|| scale(w, dpi)), r)
-            })
-            .collect();
-        controls::set_columns(lv, &cols);
-        apply_peers_order();
-        controls::set_sort_arrow(lv, cols.len(), sort.map(|s| s.0), sort.is_some_and(|s| s.1));
-        update_detail_lists();
-        if let (true, Some(sel)) = (sort_changed, sel) {
-            reselect_list(&sel, true);
-        }
-        InvalidateRect(lv, null(), 1);
-    }
+    set_detail_column(Page::Peers, col, on);
 }
 
 unsafe fn update_detail_lists() {
@@ -3272,22 +3319,19 @@ unsafe fn reselect_files(sel: &FilesSelection, show: bool) {
 fn files_sort_click(col: usize) {
     let Some((lv, sel, sort)) = with_app(|a| {
         let sel = files_selection(a);
-        let sort = a.detail.toggle_file_sort(col);
+        let sort = a.detail.toggle_file_sort(model_col(a, Page::Files, col));
         match detail::file_sort_pref(sort) {
             Some(v) => a.prefs.set(detail::FILES_SORT_KEY, v),
             None => a.prefs.remove(detail::FILES_SORT_KEY),
         }
+        let sort = sort.and_then(|(c, d)| Some((list_col(a, Page::Files, c)?, d)));
         (a.pages[Page::Files.index()], sel, sort)
     }) else {
         return;
     };
     unsafe {
-        controls::set_sort_arrow(
-            lv,
-            detail::FILE_COLUMNS.len(),
-            sort.map(|s| s.0),
-            sort.is_some_and(|s| s.1),
-        );
+        let n = with_app(|a| a.detail_cols[Page::Files.index()].len()).unwrap_or(0);
+        controls::set_sort_arrow(lv, n, sort.map(|s| s.0), sort.is_some_and(|s| s.1));
         update_detail_lists();
         reselect_files(&sel, true);
     }
@@ -3381,7 +3425,7 @@ unsafe fn reselect_list(sel: &ListSelection, show: bool) {
 fn list_sort_click(page: Page, col: usize) {
     let Some((lv, sel, sort)) = with_app(|a| {
         let sel = list_selection(a, page);
-        let sort = a.detail.toggle_sort_of(page, model_col(&a.detail, page, col));
+        let sort = a.detail.toggle_sort_of(page, model_col(a, page, col));
         if let Some(key) = detail::sort_key(page) {
             match detail::file_sort_pref(sort) {
                 Some(v) => a.prefs.set(key, v),
@@ -3389,13 +3433,14 @@ fn list_sort_click(page: Page, col: usize) {
             }
         }
         // the arrow goes on the list's column (D96: the Peers list skips columns that are off)
-        let sort = sort.and_then(|(c, d)| Some((list_col(&a.detail, page, c)?, d)));
+        let sort = sort.and_then(|(c, d)| Some((list_col(a, page, c)?, d)));
         (a.pages[page.index()], sel, sort)
     }) else {
         return;
     };
     unsafe {
-        controls::set_sort_arrow(lv, page.columns().len(), sort.map(|s| s.0), sort.is_some_and(|s| s.1));
+        let n = with_app(|a| a.detail_cols[page.index()].len()).unwrap_or(0);
+        controls::set_sort_arrow(lv, n, sort.map(|s| s.0), sort.is_some_and(|s| s.1));
         update_detail_lists();
         if let Some(sel) = sel {
             reselect_list(&sel, true);
@@ -3435,65 +3480,7 @@ fn set_files_tree(on: bool) {
 /// Show Piece Bars (the Files tab's menu, D84): each file's pieces in a column of their own,
 /// kept as `ui.files_piece_bars`. Off, the column goes and the engine is asked for nothing.
 fn set_piece_bars(on: bool) {
-    let Some((changed, lv, dpi, sort)) = with_app(|a| {
-        let changed = a.detail.set_piece_bars(on);
-        a.prefs.set_bool(detail::FILES_PIECE_BARS_KEY, on);
-        (changed, a.pages[Page::Files.index()], a.dpi, a.detail.sort_of(Page::Files))
-    }) else {
-        return;
-    };
-    if !changed {
-        return;
-    }
-    // the order the columns were dragged into, the bars' place kept while they are off
-    with_app(save_files_order);
-    unsafe {
-        // the bar column is the last: the others keep the widths they were dragged to
-        let mut kept = vec![0; page_columns(Page::Files, !on, (true, true)).len()];
-        for (i, w) in controls::column_layout(lv, kept.len()) {
-            kept[i] = w;
-        }
-        let cols: Vec<(&str, i32, bool)> = page_columns(Page::Files, on, (true, true))
-            .iter()
-            .enumerate()
-            .map(|(i, &(t, w, r))| {
-                (lang::text(t), kept.get(i).copied().filter(|&w| w > 0).unwrap_or_else(|| scale(w, dpi)), r)
-            })
-            .collect();
-        controls::set_columns(lv, &cols);
-        apply_files_order();
-        controls::set_sort_arrow(lv, cols.len(), sort.map(|s| s.0), sort.is_some_and(|s| s.1));
-        if on {
-            request_detail();
-        }
-        update_detail_lists();
-        InvalidateRect(lv, null(), 1);
-    }
-}
-
-/// Puts the Files tab's columns in the order they were dragged into (`ui.files_order`).
-fn apply_files_order() {
-    let Some((lv, order)) = with_app(|a| {
-        let n = page_columns(Page::Files, a.detail.piece_bars(), (true, true)).len();
-        (a.pages[Page::Files.index()], detail::column_order(a.prefs.get(detail::FILES_ORDER_KEY), n))
-    }) else {
-        return;
-    };
-    unsafe { controls::set_column_order(lv, &order) };
-}
-
-/// Keeps the order the Files tab's columns were dragged into (`ui.files_order`); a column not
-/// shown now (the piece bars') keeps its place in it.
-fn save_files_order(a: &mut App) {
-    let lv = a.pages[Page::Files.index()];
-    // the columns the list has (Show Piece Bars changes the model before the list)
-    let n = unsafe { send(controls::header(lv), windows_sys::Win32::UI::Controls::HDM_GETITEMCOUNT, 0, 0) }
-        .max(0) as usize;
-    let shown: Vec<usize> = unsafe { controls::column_layout(lv, n) }.into_iter().map(|(c, _)| c).collect();
-    match detail::column_order_pref(&shown, a.prefs.get(detail::FILES_ORDER_KEY)) {
-        Some(v) => a.prefs.set(detail::FILES_ORDER_KEY, v),
-        None => a.prefs.remove(detail::FILES_ORDER_KEY),
-    }
+    set_detail_column(Page::Files, detail::FILE_PIECE_BAR_COLUMN, on);
 }
 
 /// Expands (`Some(true)`), collapses (`Some(false)`) or toggles (`None`) the Files tab's folder
@@ -5293,6 +5280,29 @@ fn context_on_header(
     x >= r.left && x < r.right && y >= r.top && y < r.bottom
 }
 
+/// The detail tab whose table's header the right-click at `lparam` is on (issue #24); the list
+/// view is the target, as for the torrent list's header.
+unsafe fn detail_header_at(target: HWND, lparam: LPARAM) -> Option<Page> {
+    unsafe {
+        if lparam == -1 {
+            return None;
+        }
+        let page = with_app(|a| {
+            [Page::Files, Page::Peers, Page::Trackers, Page::Pieces]
+                .into_iter()
+                .find(|&p| detail_lv(a, p) == target)
+        })
+        .flatten()?;
+        let header = controls::header(target);
+        let mut r: RECT = zeroed();
+        if header.is_null() || IsWindowVisible(header) == 0 || GetWindowRect(header, &mut r) == 0 {
+            return None;
+        }
+        let (x, y) = point_from_lparam(lparam);
+        (x >= r.left && x < r.right && y >= r.top && y < r.bottom).then_some(page)
+    }
+}
+
 unsafe fn on_context_menu(hwnd: HWND, target: HWND, lparam: LPARAM) {
     unsafe {
         // locked (D69): no menu of the hidden window (`popup` refuses them all the same)
@@ -5319,6 +5329,8 @@ unsafe fn on_context_menu(hwnd: HWND, target: HWND, lparam: LPARAM) {
             torrent_menu(hwnd, p);
         } else if target == tree {
             tree_menu(hwnd, tree, p, lparam == -1);
+        } else if let Some(page) = detail_header_at(target, lparam) {
+            detail_column_menu(hwnd, page, p);
         } else if target == files_lv {
             files_menu(hwnd, files_lv, p);
         } else if target == peers_lv {
@@ -8182,6 +8194,119 @@ mod search_tests {
         }
     }
 
+    /// Issue #24: every detail table hides and reorders its columns. What was kept at the last
+    /// run is built at start; the header menu's switch (`set_detail_column`) takes a column away
+    /// and brings it back, keeps the choice, never takes the first column and drops a sort by a
+    /// column that goes; the order dragged is kept with the hidden columns' places.
+    #[test]
+    fn the_detail_tables_hide_and_reorder_their_columns() {
+        use windows_sys::Win32::UI::Controls::HDM_GETITEMCOUNT;
+        unsafe {
+            let icc = INITCOMMONCONTROLSEX {
+                dwSize: size_of::<INITCOMMONCONTROLSEX>() as u32,
+                dwICC: ICC_WIN95_CLASSES
+                    | ICC_BAR_CLASSES
+                    | ICC_TAB_CLASSES
+                    | ICC_LISTVIEW_CLASSES
+                    | ICC_TREEVIEW_CLASSES,
+            };
+            InitCommonControlsEx(&icc);
+            let instance = GetModuleHandleW(null());
+            let mut wc: WNDCLASSEXW = zeroed();
+            wc.cbSize = size_of::<WNDCLASSEXW>() as u32;
+            wc.lpfnWndProc = Some(wndproc);
+            wc.hInstance = instance;
+            wc.lpszClassName = w!("RookparcelDetailColumnsTestWnd");
+            RegisterClassExW(&wc);
+            wc.lpfnWndProc = Some(panel_proc);
+            wc.lpszClassName = PANEL_CLASS;
+            RegisterClassExW(&wc);
+            let hwnd = CreateWindowExW(
+                0,
+                w!("RookparcelDetailColumnsTestWnd"),
+                w!("Rookparcel detail columns test"),
+                WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+                0,
+                0,
+                900,
+                600,
+                null_mut(),
+                null_mut(),
+                instance,
+                null(),
+            );
+            assert!(!hwnd.is_null());
+            let window = TestWindow(hwnd);
+            let session = Session::start_mock(
+                Settings::default(),
+                MockConfig { initial_torrents: 0, ..MockConfig::default() },
+            );
+            let mut prefs = Prefs::default();
+            prefs.set("ui.cols_hidden.trackers", "3");
+            prefs.set("ui.cols_order.trackers", "0,2,1,3,4,5");
+            prefs.set("ui.cols_hidden.pieces", "3");
+            prefs.set(detail::TRACKERS_SORT_KEY, "4:desc");
+            init(hwnd, session, prefs);
+            select_page(Page::Trackers);
+            let lv = with_app(|a| a.pages[Page::Trackers.index()]).unwrap();
+            let pieces = with_app(|a| a.piece_list).unwrap();
+            let columns = |lv: HWND| send(controls::header(lv), HDM_GETITEMCOUNT, 0, 0);
+            let order = |lv: HWND, n: usize| {
+                controls::column_layout(lv, n).into_iter().map(|(c, _)| c).collect::<Vec<_>>()
+            };
+            let sort = || with_app(|a| a.detail.sort_of(Page::Trackers)).flatten();
+            let pref = |key: &str| with_app(|a| a.prefs.get(key).map(str::to_owned)).flatten();
+
+            // at start: the hidden column is not built, the dragged order is, the sort is kept
+            assert_eq!(columns(lv), 5);
+            assert_eq!(order(lv, 5), [0, 2, 1, 3, 4], "the list's columns for model 0, 2, 1, 4, 5");
+            assert_eq!(
+                with_app(|a| a.detail_cols[Page::Trackers.index()].clone()),
+                Some(vec![0, 1, 2, 4, 5])
+            );
+            assert_eq!(with_app(|a| model_col(a, Page::Trackers, 3)), Some(4));
+            assert_eq!(sort(), Some((4, true)));
+            assert_eq!(columns(pieces), 4, "the Pieces list too");
+            assert_eq!(with_app(|a| model_col(a, Page::Pieces, 3)), Some(4));
+
+            // the hidden column back: the order has its place, the list has the column
+            set_detail_column(Page::Trackers, 3, true);
+            assert_eq!(columns(lv), 6);
+            assert_eq!(order(lv, 6), [0, 2, 1, 3, 4, 5]);
+            assert_eq!(pref("ui.cols_hidden.trackers"), None);
+            assert_eq!(pref("ui.cols_order.trackers").as_deref(), Some("0,2,1,3,4,5"));
+            assert_eq!(sort(), Some((4, true)));
+
+            // the first column stays
+            set_detail_column(Page::Trackers, 0, false);
+            assert_eq!(columns(lv), 6);
+
+            // a sort by a column that goes is dropped, with its key
+            set_detail_column(Page::Trackers, 4, false);
+            assert_eq!(columns(lv), 5);
+            assert_eq!(sort(), None);
+            assert_eq!(pref(detail::TRACKERS_SORT_KEY), None);
+            assert_eq!(pref("ui.cols_hidden.trackers").as_deref(), Some("4"));
+            // the header's click on the list's column 3 is now model column 5
+            assert_eq!(with_app(|a| model_col(a, Page::Trackers, 4)), Some(5));
+
+            // the Peers and Files switches are the same columns
+            set_detail_column(Page::Peers, detail::PEER_PORT_COLUMN, false);
+            assert_eq!(with_app(|a| a.prefs.get_bool(detail::PEERS_PORT_KEY, true)), Some(false));
+            assert_eq!(pref("ui.cols_hidden.peers"), None);
+            set_detail_column(Page::Peers, 4, false);
+            let peers = with_app(|a| a.pages[Page::Peers.index()]).unwrap();
+            assert_eq!(columns(peers), 9);
+            assert_eq!(pref("ui.cols_hidden.peers").as_deref(), Some("4"));
+
+            // dragged in the list, kept (the hidden column 4 keeps its place)
+            controls::set_column_order(lv, &[4, 0, 1, 2, 3]);
+            with_app(save_files_order);
+            assert_eq!(pref("ui.cols_order.trackers").as_deref(), Some("5,0,1,2,3,4"));
+            drop(window);
+        }
+    }
+
     /// The Files tab's folder tree (D62), through the window's own messages: the default view,
     /// indents and icons, Left / Right, a click on a folder's icon and an activation (double
     /// click, Enter) folding folders, Left on a file going to its folder, type-ahead by name,
@@ -10010,7 +10135,8 @@ unsafe fn on_notify(hwnd: HWND, nm: *const NMHDR) -> LRESULT {
                 let di = &mut *(nm as *mut NMLVDISPINFOW);
                 if di.item.mask & LVIF_TEXT != 0 {
                     let text = with_app(|a| {
-                        a.detail.cell(Page::Pieces, di.item.iItem as usize, di.item.iSubItem as usize)
+                        let col = model_col(a, Page::Pieces, di.item.iSubItem.max(0) as usize);
+                        a.detail.cell(Page::Pieces, di.item.iItem as usize, col)
                     })
                     .unwrap_or_default();
                     copy_to(di.item.pszText, di.item.cchTextMax, &text);
@@ -10146,7 +10272,7 @@ unsafe fn on_notify(hwnd: HWND, nm: *const NMHDR) -> LRESULT {
                 if di.item.mask & LVIF_TEXT != 0 {
                     let (row, col) = (di.item.iItem.max(0) as usize, di.item.iSubItem.max(0) as usize);
                     let text = with_app(|a| {
-                        let text = a.detail.cell(page, row, model_col(&a.detail, page, col));
+                        let text = a.detail.cell(page, row, model_col(a, page, col));
                         // a file the fake download check's reasons name (D93)
                         if page == Page::Files && col == 0 && file_mark_at(a, row).is_some() {
                             format!("{}{text}", fake_hold::FILE_MARK)
@@ -10319,7 +10445,9 @@ unsafe fn files_custom_draw(cd: &mut NMLVCUSTOMDRAW) -> LRESULT {
             }
             ITEM_SUB_PRE => {
                 controls::selection_cell_colours(cd);
-                if cd.iSubItem as usize == detail::FILE_PIECE_BAR_COLUMN && controls::is_paint(cd) {
+                let bars = with_app(|a| model_col(a, Page::Files, cd.iSubItem.max(0) as usize))
+                    == Some(detail::FILE_PIECE_BAR_COLUMN);
+                if bars && controls::is_paint(cd) {
                     CDRF_NOTIFYPOSTPAINT as LRESULT
                 } else {
                     controls::dark_cell_text(cd).unwrap_or(CDRF_DODEFAULT as LRESULT)
@@ -10330,7 +10458,8 @@ unsafe fn files_custom_draw(cd: &mut NMLVCUSTOMDRAW) -> LRESULT {
                 let row = cd.nmcd.dwItemSpec;
                 with_app(|a| {
                     let lv = a.pages[Page::Files.index()];
-                    let cell = controls::cell_rect(lv, row, detail::FILE_PIECE_BAR_COLUMN);
+                    let Some(sub) = list_col(a, Page::Files, detail::FILE_PIECE_BAR_COLUMN) else { return };
+                    let cell = controls::cell_rect(lv, row, sub);
                     let m = scale(3, a.dpi).max(1);
                     let bar = RECT {
                         left: cell.left + m,
@@ -10368,7 +10497,9 @@ unsafe fn pieces_custom_draw(cd: &mut NMLVCUSTOMDRAW) -> LRESULT {
             }
             ITEM_SUB_PRE => {
                 controls::selection_cell_colours(cd);
-                if cd.iSubItem as usize == detail::PIECE_BLOCKS_COLUMN && controls::is_paint(cd) {
+                let blocks = with_app(|a| model_col(a, Page::Pieces, cd.iSubItem.max(0) as usize))
+                    == Some(detail::PIECE_BLOCKS_COLUMN);
+                if blocks && controls::is_paint(cd) {
                     CDRF_NOTIFYPOSTPAINT as LRESULT
                 } else {
                     controls::dark_cell_text(cd).unwrap_or(CDRF_DODEFAULT as LRESULT)
@@ -10378,7 +10509,8 @@ unsafe fn pieces_custom_draw(cd: &mut NMLVCUSTOMDRAW) -> LRESULT {
                 let row = cd.nmcd.dwItemSpec;
                 with_app(|a| {
                     let Some(p) = a.detail.partial.get(row) else { return };
-                    let cell = controls::cell_rect(a.piece_list, row, detail::PIECE_BLOCKS_COLUMN);
+                    let Some(sub) = list_col(a, Page::Pieces, detail::PIECE_BLOCKS_COLUMN) else { return };
+                    let cell = controls::cell_rect(a.piece_list, row, sub);
                     let m = scale(3, a.dpi).max(1);
                     let bar = RECT {
                         left: cell.left + m,
@@ -11310,7 +11442,7 @@ mod tests {
             // the list's column 9 is now Peer dl. (D96), still last
             assert_eq!(order(10), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
             assert_eq!((width(0), width(9)), (123, 88));
-            assert_eq!(with_app(|a| model_col(&a.detail, Page::Peers, 9)), Some(detail::PEER_DL_COLUMN));
+            assert_eq!(with_app(|a| model_col(a, Page::Peers, 9)), Some(detail::PEER_DL_COLUMN));
             assert_eq!(sort(), None, "no sort by a column not shown");
             assert_eq!(with_app(|a| a.prefs.get(detail::PEERS_SORT_KEY).map(str::to_owned)), Some(None));
             assert_eq!(with_app(|a| a.prefs.get_bool(detail::PEERS_PORT_KEY, true)), Some(false));
