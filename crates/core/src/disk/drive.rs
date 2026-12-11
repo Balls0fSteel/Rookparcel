@@ -78,6 +78,18 @@ pub(crate) fn detect(path: &Path) -> DriveId {
     imp::detect(&abs)
 }
 
+/// The largest file FAT12, FAT16 and FAT32 hold: 4 GiB less one byte (exFAT has no such limit).
+pub(crate) const FAT_MAX_FILE: u64 = u32::MAX as u64;
+
+/// Whether `path` is on a FAT file system (FAT12, FAT16 or FAT32; not exFAT), which holds no
+/// file over [`FAT_MAX_FILE`]. The path may not exist yet: the nearest existing ancestor is
+/// asked. False when it cannot tell (a network share is the server's business). One `statfs`
+/// (Windows: `GetVolumeInformationW`).
+pub(crate) fn is_fat(path: &Path) -> bool {
+    let abs = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    imp::is_fat(&abs)
+}
+
 /// `drive_overrides` setting: comma-separated `path=type` pairs (`E:\=hdd, /mnt/nas=network`).
 /// The type of the longest override path that is a prefix of `path` (whole components; on
 /// Windows `/` and `\` both separate and case is ignored), else None. Malformed pairs are
@@ -305,8 +317,8 @@ mod imp {
         BusType1394, BusTypeAta, BusTypeAtapi, BusTypeFibre, BusTypeFileBackedVirtual, BusTypeMmc,
         BusTypeNvme, BusTypeRAID, BusTypeSCM, BusTypeSas, BusTypeSata, BusTypeScsi, BusTypeSd, BusTypeSpaces,
         BusTypeSsa, BusTypeUfs, BusTypeUsb, BusTypeVirtual, BusTypeiScsi, CreateFileW, FILE_SHARE_READ,
-        FILE_SHARE_WRITE, GetDriveTypeW, GetVolumeNameForVolumeMountPointW, GetVolumePathNameW,
-        IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS, OPEN_EXISTING,
+        FILE_SHARE_WRITE, GetDriveTypeW, GetVolumeInformationW, GetVolumeNameForVolumeMountPointW,
+        GetVolumePathNameW, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS, OPEN_EXISTING,
     };
     use windows_sys::Win32::System::IO::DeviceIoControl;
     use windows_sys::Win32::System::Ioctl::{
@@ -507,6 +519,32 @@ mod imp {
             BusTypeUfs => "UFS",
             _ => return None,
         })
+    }
+
+    /// The file system name of the volume holding `abs` ("NTFS", "FAT32", "exFAT", ...) is
+    /// "FAT" or "FAT32". A UNC path is not asked (an unreachable server can hang the call).
+    pub(super) fn is_fat(abs: &Path) -> bool {
+        if unc_server(&strip_verbatim(&abs.to_string_lossy())).is_some() {
+            return false;
+        }
+        let Some(root) = volume_path(&nearest_existing(abs)) else { return false };
+        let w = wide(&root);
+        let mut name = [0u16; 64];
+        // SAFETY: a NUL-terminated root path ending in a backslash; the one out buffer has the
+        // given length and the other outputs are optional (null).
+        let ok = unsafe {
+            GetVolumeInformationW(
+                w.as_ptr(),
+                null_mut(),
+                0,
+                null_mut(),
+                null_mut(),
+                null_mut(),
+                name.as_mut_ptr(),
+                name.len() as u32,
+            )
+        };
+        ok != 0 && matches!(from_wide(&name).to_ascii_uppercase().as_str(), "FAT" | "FAT32")
     }
 
     pub(super) fn detect(abs: &Path) -> DriveId {
@@ -729,6 +767,14 @@ mod imp {
         Some(DriveId::new(key, kind, &format!("/dev/{top_name}"), detail.as_deref()))
     }
 
+    /// `MSDOS_SUPER_MAGIC`: the kernel's `msdos` and `vfat` (FAT12, FAT16, FAT32). exFAT has its
+    /// own magic.
+    const MSDOS: u32 = 0x4d44;
+
+    pub(super) fn is_fat(abs: &Path) -> bool {
+        fs_type(&nearest_existing(abs)) == Some(MSDOS)
+    }
+
     pub(super) fn detect(abs: &Path) -> DriveId {
         let existing = nearest_existing(abs);
         let fs_type = fs_type(&existing);
@@ -906,6 +952,12 @@ mod imp {
         }
     }
 
+    /// `msdos` is FAT12, FAT16 and FAT32 (exFAT is `exfat`).
+    pub(super) fn is_fat(abs: &Path) -> bool {
+        statfs_raw(&nearest_existing(abs))
+            .is_some_and(|b| c_field(&b[FSTYPENAME..FSTYPENAME + 16]) == "msdos")
+    }
+
     pub(super) fn detect(abs: &Path) -> DriveId {
         let existing = nearest_existing(abs);
         let fallback = existing.to_string_lossy().into_owned();
@@ -1003,6 +1055,13 @@ mod imp {
         None
     }
 
+    /// `msdosfs` is FAT12, FAT16 and FAT32 (exFAT is a FUSE file system here).
+    pub(super) fn is_fat(abs: &Path) -> bool {
+        statfs_raw(&nearest_existing(abs))
+            .filter(|b| u32::from_ne_bytes([b[0], b[1], b[2], b[3]]) == VERSION)
+            .is_some_and(|b| c_field(&b[FSTYPENAME..FSTYPENAME + 16]) == "msdosfs")
+    }
+
     pub(super) fn detect(abs: &Path) -> DriveId {
         let existing = nearest_existing(abs);
         let fallback = existing.to_string_lossy().into_owned();
@@ -1040,6 +1099,10 @@ mod imp {
     use std::os::unix::fs::MetadataExt;
     use std::path::Path;
 
+    pub(super) fn is_fat(_abs: &Path) -> bool {
+        false
+    }
+
     pub(super) fn detect(abs: &Path) -> DriveId {
         let existing = nearest_existing(abs);
         let name = existing.to_string_lossy().into_owned();
@@ -1055,6 +1118,10 @@ mod imp {
 mod imp {
     use super::{DriveId, DriveKind};
     use std::path::Path;
+
+    pub(super) fn is_fat(_abs: &Path) -> bool {
+        false
+    }
 
     pub(super) fn detect(abs: &Path) -> DriveId {
         let name = abs.to_string_lossy().into_owned();
@@ -1077,6 +1144,19 @@ mod tests {
         assert_eq!(DriveKind::parse("Network"), Some(DriveKind::Network));
         assert_eq!(DriveKind::parse("hard disk"), None);
         assert_eq!(DriveKind::parse(""), None);
+    }
+
+    /// The temporary folder is never on FAT here, nor a folder not made yet under it. With
+    /// `RP_TEST_FAT_DIR` set to a folder on a FAT drive (a memory card), that one is.
+    #[test]
+    fn fat_drives() {
+        let tmp = std::env::temp_dir();
+        assert!(!is_fat(&tmp));
+        assert!(!is_fat(&tmp.join("rookparcel-not-made-yet/x")));
+        if let Some(fat) = std::env::var_os("RP_TEST_FAT_DIR") {
+            assert!(is_fat(Path::new(&fat)));
+            assert!(is_fat(&Path::new(&fat).join("rookparcel-not-made-yet/x")));
+        }
     }
 
     #[test]

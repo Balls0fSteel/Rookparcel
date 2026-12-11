@@ -251,7 +251,7 @@ Removable, SD, MMC, USB and FAT/exFAT drives start part A with a sync from the f
 - **Q1.** Build A first, then B?
 - **Q2.** On by default? A only caps a drive that cannot keep up, so it could be on, as drive tuning is. B changes the piece order and could be its own box on the Gaming page ("Download in order when the disk is too slow").
 - **Q3.** A replaces "Slow downloads down (disk writes)" (same aim, a signal that works), or sits beside it?
-- **Q4.** Related, not part of this: warn when a torrent has a file over 4 GiB and its save path is on FAT32. Today such a file stops with "File too large" partway through.
+- **Q4.** Answered 2026-12-11_141836_1796995116: a file FAT cannot hold is refused before it downloads (D104, 1.3.14).
 
 ## Sources
 
