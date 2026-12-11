@@ -126,6 +126,8 @@ A mappasor összeadja a fájljainak **Méret** és **Kész** értékét; részos
 
 Egy oszlop fejlécét oldalra húzva az oszlop áthelyezhető, az ablakokban és a webes felületen is. A Rookparcel megjegyzi a sorrendet (a webes felület böngészőnként), a **Darabok** oszlopét is, amíg a darabsávok látszanak. *Új az 1.2.98-ban.*
 
+Ugyanez igaz a **Trackerek**, a **Peerek** és a **Darabok** fülre is, és ha a négy táblázat bármelyikében **jobb gombbal egy oszlopfejlécre kattint**, megjelenik az oszlopainak listája, a látszókon pipával: egy kattintás elrejti az oszlopot vagy újra megjeleníti (az első oszlop marad). A Rookparcel fülenként megjegyzi az elrejtett oszlopokat és a sorrendet (a webes felület böngészőnként); a Port, a Peer letöltése és a Darabsávok kapcsolók ugyanezek az oszlopok. Az a fül, amely egy elrejtett oszlop szerint volt rendezve, visszatér a saját sorrendjéhez. *Új az 1.3.7-ben, #24-es hibajegy.*
+
 A Fájlok lap fölötti sáv bal szélén a **Nézet ▾** a lap megjelenítési beállításait tartalmazza: **Fanézet** és **Darabsávok megjelenítése**. A Partnerek lap fölött az **Országok megállapítása**, a **Port oszlop megjelenítése** és a **Peer letöltési sebességének megjelenítése** van benne. A jobb gombos menükben is megmaradnak. *Új az 1.2.103-ban a Windows-ablakban, az 1.2.105-ben a GTK-ablakban, a macOS-alkalmazásban és a webes felületen; a szűrőmező melletti Fanézet gombot váltja fel.*
 
 ### A fájllista rendezése

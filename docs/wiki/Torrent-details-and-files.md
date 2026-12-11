@@ -124,6 +124,8 @@ A folder row adds up its files' **Size** and **Done**; it has no piece columns.
 
 Drag a column header sideways to move its column, in the windows and the Web UI. Rookparcel remembers the order (the Web UI in each browser), the **Pieces** column too while piece bars are on. *New in 1.2.98.*
 
+The same goes for the **Trackers**, **Peers** and **Pieces** tabs, and **right-click a column header** in any of the four tables for a list of its columns with a check mark on each one shown: click a column to hide it or bring it back (the first column stays). Rookparcel remembers which columns are hidden and their order for each tab (the Web UI in each browser); the Port, Peer dl. and Piece bars switches are the same columns. A tab sorted by a column you hide goes back to its own order. *New in 1.3.7, issue #24.*
+
 **View ▾** at the left of the strip over the Files tab has the tab's display options: **Tree View** and **Show Piece Bars**. Over the Peers tab it has **Resolve Countries**, **Show Port Column** and **Show Peer Download Speed**. The right-click menus keep them too. *New in 1.2.103 in the Windows window, in the GTK window, the macOS app and the Web UI in 1.2.105; it replaces the Tree view button that sat beside the filter box.*
 
 ### Sorting the file list

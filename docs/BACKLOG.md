@@ -1536,6 +1536,15 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
 - The search helper process (Jackett, Prowlarr) is not stopped by the hold; searches fail while held, an already running helper keeps running.
 - The auto-rate-limit's ping probes (D49) are not torrent traffic, so the hold does not stop them, just as the network rule does not bind them.
 
+## Detail table columns (issue #24; 1.3.7)
+
+- **Built:** see CHANGELOG 1.3.7. **Not seen by hand:** a real mouse drag of a header on GTK (xdotool cannot
+  move GTK 4.22 columns; the saved order and the reorder call were tried) and on the Mac; the Mac's
+  right-click menu (the main list's menu code); Win32's menu and drag on a screen (tests and the model
+  only); touch drag in the Web UI (the phone uses View > Columns); RTL Web UI.
+- Switch columns (Port, Peer dl., piece bars) are never in `ui.cols_hidden.*`: a hand-edited list naming them is ignored, so the list and the switch cannot disagree. `Core::set_column_shown` is the one path for the Mac (and the other Core GUIs).
+- **Owner:** answer issue #24 once released.
+
 ## Column menu and peer countries (issue #4; 2026-11-30_140432_1796043872)
 
 - **The Windows header menu (fixed in 1.2.82):** a right-click on the torrent list's header arrives

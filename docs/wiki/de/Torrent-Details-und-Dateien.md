@@ -126,6 +126,8 @@ Eine Ordnerzeile addiert **Größe** und **Fertig** ihrer Dateien; sie hat keine
 
 Ziehen Sie eine Spaltenüberschrift zur Seite, um die Spalte zu verschieben, in den Fenstern und in der Web-Oberfläche. Rookparcel merkt sich die Reihenfolge (die Web-Oberfläche in jedem Browser), auch die der Spalte **Teile**, solange die Stückbalken angezeigt werden. *Neu in 1.2.98.*
 
+Dasselbe gilt für die Tabs **Tracker**, **Peers** und **Teile**; mit einem **Rechtsklick auf eine Spaltenüberschrift** in einer der vier Tabellen erscheint die Liste ihrer Spalten, jede angezeigte mit Haken: Ein Klick blendet eine Spalte aus oder wieder ein (die erste Spalte bleibt). Rookparcel merkt sich die ausgeblendeten Spalten und die Reihenfolge je Tab (die Web-Oberfläche in jedem Browser); die Schalter für Port, Peer-Download und Stückbalken sind dieselben Spalten. War ein Tab nach einer Spalte sortiert, die Sie ausblenden, kehrt er zu seiner eigenen Reihenfolge zurück. *Neu in 1.3.7, Issue #24.*
+
 **Ansicht ▾** links in der Leiste über der Registerkarte „Dateien“ enthält deren Anzeigeoptionen: **Baumansicht** und **Stückbalken anzeigen**. Über der Registerkarte „Peers“ enthält es **Länder ermitteln**, **Spalte „Port“ anzeigen** und **Download-Geschwindigkeit des Peers anzeigen**. Die Kontextmenüs behalten sie ebenfalls. *Neu in 1.2.103 im Windows-Fenster, im GTK-Fenster, in der macOS-App und in der Web-Oberfläche in 1.2.105; es ersetzt die Schaltfläche „Baumansicht“ neben dem Filterfeld.*
 
 ### Dateiliste sortieren
