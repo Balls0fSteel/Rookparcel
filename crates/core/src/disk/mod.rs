@@ -1939,6 +1939,12 @@ fn check_router(rx: mpsc::Receiver<Job>, ctx: Ctx, checkers: Vec<mpsc::Sender<Jo
 
 impl Worker {
     fn handle(&mut self, job: Job, ctx: &Ctx) {
+        self.handle_job(job, ctx);
+        // D103: out of the drive's job slot, the job's writes wait for their drive's pace
+        pace::settle();
+    }
+
+    fn handle_job(&mut self, job: Job, ctx: &Ctx) {
         if job.storage_id().is_some_and(|id| self.blocked.contains_key(&id)) {
             self.parked.push(job);
             return;
@@ -2326,12 +2332,18 @@ fn write_run(
                     storage.allocate_len(ctx, slice.file_index),
                 )
                 .map_err(|e| io_error(storage, slice.file_index, e))?;
+            // D103: synced to the drive in batches (the writer waits in `pace::settle` while the
+            // drive is two behind); a handle seen first gives its length before the write
+            let pace = ctx.config.pace().then(|| ctx.drive(storage).pace.clone());
+            let len_before = pace
+                .as_ref()
+                .filter(|p| p.needs_length(&file))
+                .and_then(|_| file.metadata().ok().map(|m| m.len()));
             write_at(&file, &data[pos..pos + n], slice.offset)
                 .map_err(|e| io_error(storage, slice.file_index, e))?;
             storage.note_ours(slice.file_index);
-            // D103: synced to the drive in batches; waits while the drive is two behind
-            if ctx.config.pace() {
-                ctx.drive(storage).pace.wrote(&file, slice.offset, n as u64);
+            if let Some(p) = pace {
+                p.wrote(&file, slice.offset, n as u64, len_before);
             }
         }
         pos += n;

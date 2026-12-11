@@ -44,7 +44,16 @@ fn key(download: bool) -> String {
 
 /// The configured global limit in Preferences > Bandwidth, bytes per second (0: none).
 pub fn configured(prefs: &Prefs, download: bool) -> u32 {
-    prefs.get_i32(&key(download)).unwrap_or(0).max(0) as u32
+    // read as the engine's settings row reads it (a value past `i32::MAX` is a limit there too)
+    let name = if download { "download_rate_limit" } else { "upload_rate_limit" };
+    let row = crate::settings::TABLE.iter().find(|e| e.name == name);
+    match (row, prefs.get(&key(download))) {
+        (Some(e), Some(v)) => match e.parse(v) {
+            Ok(crate::settings::Value::Int(n)) => u32::try_from(n).unwrap_or(0),
+            _ => 0,
+        },
+        _ => 0,
+    }
 }
 
 /// The global limit in force now: the scheduler's during its Limited hours, else the

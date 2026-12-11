@@ -128,7 +128,7 @@ pub fn column_order(saved: Option<&str>, n: usize) -> Vec<usize> {
 /// The column indexes a saved order names, each once, in its order (at most 64, below 64).
 fn saved_order(saved: Option<&str>) -> Vec<usize> {
     let mut out = Vec::new();
-    for c in saved.unwrap_or("").split(',').filter_map(|s| s.trim().parse::<usize>().ok()).take(64) {
+    for c in saved.unwrap_or("").split(',').filter_map(|s| s.trim().parse::<usize>().ok()) {
         if c < 64 && !out.contains(&c) {
             out.push(c);
         }
@@ -306,8 +306,10 @@ pub struct Detail {
     pub log: VecDeque<String>,
     /// (download, upload) payload bytes per second, oldest first.
     pub speed: VecDeque<(u32, u32)>,
-    /// The selected torrent's comment from its `.torrent`, once read ([`Detail::comment`]).
+    /// The selected torrent's comment from its `.torrent`, once read ([`Detail::comment`]),
+    /// and when the engine was last asked while it was not there.
     comment: Option<String>,
+    comment_asked: Option<std::time::Instant>,
 }
 
 impl Detail {
@@ -316,6 +318,7 @@ impl Detail {
         if self.id != id {
             self.id = id;
             self.comment = None;
+            self.comment_asked = None;
             self.peers.clear();
             self.trackers.clear();
             self.sources.clear();
@@ -334,10 +337,12 @@ impl Detail {
     /// The General tab's Comment line for the selected torrent (issue #21): its `.torrent`'s
     /// comment, read from the engine once per selection. A magnet still fetching its metadata
     /// (and a remote session, where the call does not cross the network) has none yet, and is
-    /// asked again at the next refresh.
+    /// asked again every few seconds, not at every paint: the call waits for the engine thread.
     pub fn comment(&mut self, session: &SessionHandle) -> Option<(&'static str, String)> {
+        const AGAIN: std::time::Duration = std::time::Duration::from_secs(5);
         let id = self.id?;
-        if self.comment.is_none() {
+        if self.comment.is_none() && self.comment_asked.is_none_or(|t| t.elapsed() >= AGAIN) {
+            self.comment_asked = Some(std::time::Instant::now());
             self.comment = session.torrent(id).metadata().map(|m| m.comment);
         }
         comment_row(self.comment.as_deref()?)
@@ -406,6 +411,8 @@ impl Detail {
     /// torrent's order.
     pub fn set_file_sort(&mut self, sort: Option<FileSort>) -> bool {
         let sort = sort.filter(|&(col, _)| col < FILE_COLUMNS.len());
+        // a column sorts only while it is shown (a sort kept from before it was hidden)
+        let sort = sort.filter(|&(col, _)| self.column_shown(Tab::Files, col));
         if sort == self.file_sort {
             return false;
         }

@@ -1230,6 +1230,8 @@ impl Template {
     /// the start: its system menu is built from the styles at creation, and Windows starts no
     /// sizing from the border while that menu has no Size item (the resize cursor showed, the
     /// drag did nothing; issue #23). Styles set later do not rebuild the menu.
+    /// (Without `DS_MODALFRAME` the caption shows an icon: the dialog's `WM_INITDIALOG` gives
+    /// it the program's, [`app_icons`].)
     pub fn sizable(&mut self) {
         let style = (self.t[0] as u32 | (self.t[1] as u32) << 16) & !(DS_MODALFRAME as u32)
             | WS_THICKFRAME
@@ -1256,6 +1258,16 @@ impl Template {
 /// Reads a NUL-separated list (WM_COPYDATA payloads) into strings.
 pub fn split_nul(buf: &[u16]) -> Vec<String> {
     buf.split(|&c| c == 0).filter(|s| !s.is_empty()).map(String::from_utf16_lossy).collect()
+}
+
+/// The program's icons on a dialog: a sizable one ([`Template::sizable`]) shows its caption icon,
+/// which is otherwise Windows' generic one.
+pub unsafe fn app_icons(dlg: HWND) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{ICON_BIG, ICON_SMALL};
+    unsafe {
+        SendMessageW(dlg, WM_SETICON, ICON_BIG as usize, crate::icons::app_icon(32) as LPARAM);
+        SendMessageW(dlg, WM_SETICON, ICON_SMALL as usize, crate::icons::app_icon(16) as LPARAM);
+    }
 }
 
 #[cfg(test)]

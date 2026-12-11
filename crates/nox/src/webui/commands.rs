@@ -2042,8 +2042,19 @@ fn serve_inner(shared: &Shared, endpoint: &str, req: &Request, key: &str) -> Res
             // with --webui-remote-run-program): the gate is this request's own
             let run = prefs::RunGate::of(shared, &req.head, req.peer);
             let ip = super::api::client_ip(&req.head, req.peer);
-            prefs::commit_request(shared, &changes, key, ip, run, |f| rookparcel_core::IpFilter::load(f))
-                .map_err(|(field, why)| err(400, format!("{field}: {why}")))?;
+            // `?confirm=0`: What's New (D105), which confirms no held start (D70)
+            let q = parse_urlencoded(req.head.query.as_bytes());
+            let confirms = !q.iter().any(|(k, v)| k == "confirm" && matches!(v.as_str(), "0" | "false"));
+            prefs::commit_request_as(
+                shared,
+                &changes,
+                key,
+                ip,
+                run,
+                |f| rookparcel_core::IpFilter::load(f),
+                confirms,
+            )
+            .map_err(|(field, why)| err(400, format!("{field}: {why}")))?;
             Ok(no_content())
         }
         // What's New (D105) answered: this version's features are seen, here and in the

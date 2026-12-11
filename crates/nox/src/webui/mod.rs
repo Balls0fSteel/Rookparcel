@@ -1108,8 +1108,7 @@ impl Shared {
 }
 
 /// The stored `password` of `webui.json` (or the host's `webui.password`), as `WebUi::start`
-/// reads it (D101).
-#[derive(Debug)]
+/// reads it (D101). No `Debug`: a plain password must never be formatted.
 enum StoredPassword {
     /// None stored, or an empty value: a temporary password is made.
     None,
@@ -1128,11 +1127,20 @@ impl StoredPassword {
             Some(v) if v.is_empty() => StoredPassword::None,
             Some(v) => match PasswordHash::parse(&v) {
                 Some(h) => StoredPassword::Hash(h),
-                None if v.starts_with(auth::HASH_PREFIX) => StoredPassword::Damaged,
+                None if v.starts_with(auth::HASH_PREFIX) || looks_like_hash(&v) => StoredPassword::Damaged,
                 None => StoredPassword::Plain(v),
             },
         }
     }
+}
+
+/// A hash of another scheme (a newer version's, one pasted from elsewhere: `pbkdf2$...$...`,
+/// `name:1000:salt:hash`): long and in fields. Taken as a password, its text, readable in the
+/// file, would log anyone in.
+fn looks_like_hash(v: &str) -> bool {
+    v.len() >= 40
+        && !v.contains(char::is_whitespace)
+        && (v.matches('$').count() >= 2 || v.matches(':').count() >= 2)
 }
 
 /// What the start did with a stored password that was not a hash, for its message.
@@ -1195,21 +1203,18 @@ pub fn stored_settings(
 /// below what was stored, and saved (hosted: handed to the window, whose own window then asks
 /// no more).
 pub(crate) fn whats_new_seen(shared: &Shared, version: &str) {
+    use rookparcel_frontend::update::Version;
     use rookparcel_frontend::whats_new;
+    let Some(v) = Version::parse(version.trim()) else { return };
     let mut st = shared.lock();
+    // the newer of the two: an older window (its own version) never lowers it, nor marks this
+    // server's newer features as seen
     let stored = whats_new::seen(&st.options);
-    // the newer of the two, so an older client never lowers it
-    let newer = match (
-        rookparcel_frontend::update::Version::parse(version.trim()),
-        rookparcel_frontend::update::Version::parse(&whats_new::seen_now(&stored)),
-    ) {
-        (Some(v), Some(s)) if v > s => version.trim().to_owned(),
-        _ => whats_new::seen_now(&stored),
-    };
-    if st.options.get(whats_new::SEEN_KEY) != Some(newer.as_str()) {
-        st.options.set(whats_new::SEEN_KEY, newer);
-        shared.save(&mut st);
+    if Version::parse(stored.trim()).is_some_and(|s| s >= v) {
+        return;
     }
+    st.options.set(whats_new::SEEN_KEY, version.trim());
+    shared.save(&mut st);
 }
 
 /// Whether What's New has something to show after an update (D105): `hello`'s `whats_new`.
@@ -2870,6 +2875,22 @@ impl State {
 
 #[cfg(test)]
 mod tests {
+
+    /// A hash of another scheme typed or pasted into `webui.json` is no password (D101).
+    #[test]
+    fn a_foreign_hash_is_no_password() {
+        let of = |v: &str| StoredPassword::of(Some(v.to_owned()));
+        assert!(matches!(of("correct horse battery staple"), StoredPassword::Plain(_)));
+        assert!(matches!(
+            of("pbkdf2-sha512$100000$c2FsdHNhbHRzYWx0$aGFzaGhhc2hoYXNoaGFzaA"),
+            StoredPassword::Damaged
+        ));
+        assert!(matches!(
+            of("sha1:64000:18:abcdefabcdefabcdefabcd:0123456789abcdef0123"),
+            StoredPassword::Damaged
+        ));
+        assert!(matches!(of("a:b"), StoredPassword::Plain(_)));
+    }
     use super::*;
     use rookparcel_core::InfoHashes;
     use rookparcel_core::Sha1Hash;

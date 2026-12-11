@@ -2027,7 +2027,9 @@ impl From<Refusal> for Stop {
 /// read the same way.
 ///
 /// `run` is the request's [`RunGate`]: the only way the Run Program lines (D67) change. `ip` is
-/// the request's client ([`super::api::client_ip`]).
+/// the request's client ([`super::api::client_ip`]). (The page's own path is
+/// [`commit_request_as`].)
+#[cfg(test)]
 pub(crate) fn commit_request(
     shared: &Shared,
     changes: &[Change],
@@ -2035,6 +2037,20 @@ pub(crate) fn commit_request(
     ip: IpAddr,
     run: RunGate,
     read: impl Fn(&Path) -> io::Result<IpFilterLoad>,
+) -> Result<(), Refusal> {
+    commit_request_as(shared, changes, from, ip, run, read, true)
+}
+
+/// [`commit_request`]; `confirms` is false for a page's save that is not the Preferences page
+/// (What's New, D105, which like the Setup Guide never confirms a held start, D70).
+pub(crate) fn commit_request_as(
+    shared: &Shared,
+    changes: &[Change],
+    from: &str,
+    ip: IpAddr,
+    run: RunGate,
+    read: impl Fn(&Path) -> io::Result<IpFilterLoad>,
+    confirms: bool,
 ) -> Result<(), Refusal> {
     let mut asker = Asker::new(from, ip, changes);
     let mut hashes = NewHashes::default();
@@ -2055,7 +2071,9 @@ pub(crate) fn commit_request(
         }
         match commit_read(shared, &mut st, changes, Some(&asker), run, &mut done, &hashes) {
             Ok(()) => {
-                confirm(shared, &mut st);
+                if confirms {
+                    confirm(shared, &mut st);
+                }
                 return Ok(());
             }
             Err(Stop::Refused(r)) => return Err(r),

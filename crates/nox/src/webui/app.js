@@ -1556,7 +1556,9 @@
     const now = (download ? s.down_conf : s.up_conf) || 0;
     const dis = !!s.sched_limited;
     const text = (kb) => (kb === 0 ? T("MenuUnlimited") : kb + " " + T("UnitKbPerSec"));
-    const set = (bytes) => pa("prefs", { [download ? "download_rate_limit" : "upload_rate_limit"]: bytes }).catch(() => {});
+    // the limits' own endpoint: the mode in force (alternative or not), and no Preferences save
+    // (which would confirm a held start, D70)
+    const set = (bytes) => pa("session/limits", { [download ? "down" : "up"]: bytes }).catch(() => {});
     const items = [];
     if (dis) items.push({ label: T("SchedStatusLimited"), dis: true }, "-");
     // a limit that is no preset first, checked
@@ -5117,7 +5119,8 @@
   }
 
   async function openPrefs() {
-    if (prefsDlg.open || $("app").hidden) return;
+    // (What's New draws its fields from the same model and edits)
+    if (prefsDlg.open || $("whatsnew").open || $("app").hidden) return;
     let m;
     try {
       m = await pa("prefs");
@@ -5920,7 +5923,7 @@
   $("tb-prefs").addEventListener("click", openPrefs);
   document.addEventListener("keydown", (ev) => {
     if (!(ev.ctrlKey || ev.metaKey) || ev.shiftKey || ev.altKey || ev.key.toLowerCase() !== "p") return;
-    if ($("app").hidden || addDlg.open || $("props").open) return;
+    if ($("app").hidden || addDlg.open || $("props").open || $("whatsnew").open) return;
     ev.preventDefault();
     if (!prefsDlg.open) openPrefs();
   });
@@ -6608,7 +6611,7 @@
     setWnMsg("");
     wnShow(0);
     wnDlg.showModal();
-    layerOpened(closeWhatsNew);
+    layerOpened(wnLayerClose);
     $(wnPages.length > 1 ? "wn-next" : "wn-finish").focus();
   }
   function setWnMsg(text, bad) {
@@ -6650,18 +6653,27 @@
   function closeWhatsNew() {
     if (wnDlg.open) wnDlg.close();
   }
+  /// The phone's Back: Skip, as Esc is (seen, so it does not come again).
+  function wnLayerClose() {
+    if (wnDlg.open) wnDone(false);
+  }
   wnDlg.addEventListener("close", () => {
     prefsEdits = new Map();
-    layerClosed(closeWhatsNew);
+    wnClosing = false;
+    layerClosed(wnLayerClose);
     body.focus();
   });
+  let wnClosing = false;
   /// Finish (`apply`) or Skip: the changed settings first; seen either way.
   async function wnDone(apply) {
+    if (wnClosing) return;
+    wnClosing = true;
     if (apply && prefsEdits.size) {
       try {
-        await pa("prefs", Object.fromEntries(prefsEdits));
+        await pa("prefs?confirm=0", Object.fromEntries(prefsEdits));
       } catch (e) {
         setWnMsg(e.msg || T("WebPrefsNotApplied"), true);
+        wnClosing = false;
         return;
       }
     }

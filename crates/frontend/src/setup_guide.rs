@@ -151,6 +151,23 @@ impl Guide {
     }
 }
 
+/// What Finish gave (`finished`, from the window opened on `before`) carried onto the options
+/// in force now (`current`): only the fields of `pages` the user changed, so a limit set from
+/// the status bar, the tray or a browser while the window was open is not undone. The desktop
+/// integration is the window's (the system's, which the GUI writes itself). The values passed
+/// the window's checks already; one that `current` refuses is left out.
+pub fn rebase(pages: &[Page], before: &Options, finished: &Options, current: &Options) -> Options {
+    let mut out = current.clone();
+    for f in pref_pages::fields(pages) {
+        let value = f.shown(finished);
+        if value != f.shown(before) {
+            let _ = f.apply(&mut out, &value);
+        }
+    }
+    out.integration = finished.integration;
+    out
+}
+
 /// A page's own short text, shown under its title above the controls.
 pub fn page_text(page: &Page) -> S {
     match page.key {
@@ -597,6 +614,21 @@ mod tests {
         assert!(new.integration.autostart && new.integration.torrent && new.integration.magnet);
         assert!(!new.integration.minimized);
         assert_eq!((new.settings.clone(), new.gui.clone()), (o.settings.clone(), o.gui.clone()));
+    }
+
+    /// Finish carries only what was changed onto the options in force now.
+    #[test]
+    fn finish_keeps_what_changed_meanwhile() {
+        let before = opts();
+        let finished = finish(&before, &[("disk_in_order", "true"), (ROUTER, OLDER)]).unwrap();
+        let mut current = before.clone();
+        current.settings.download_rate_limit = 500 * 1024;
+        current.gui.add_collapsed = true;
+        let out = rebase(&pages(ALL), &before, &finished, &current);
+        assert!(out.settings.disk_in_order && out.gui.add_collapsed);
+        assert_eq!(out.settings.download_rate_limit, 500 * 1024);
+        assert_eq!(out.settings.connections_limit, OLDER_CONNECTIONS);
+        assert_eq!(rebase(&pages(ALL), &before, &before, &current), current);
     }
 
     #[test]

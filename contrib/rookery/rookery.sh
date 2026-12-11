@@ -175,7 +175,8 @@ webui_hostport() {
 }
 # The stored password hash's line, empty when none is stored (webui.json is one line of
 # JSON written by nox; the hash looks like pbkdf2-sha256:ITERATIONS:SALT:HASH).
-password_field() { grep -o '"password":"pbkdf2-sha256:[^"]*"' "$RP_CONFIG_DIR/webui.json" 2>/dev/null || true; }
+# (read as the service's account: the file is its own, mode 0600)
+password_field() { as_user grep -o '"password":"pbkdf2-sha256:[^"]*"' "$RP_CONFIG_DIR/webui.json" 2>/dev/null || true; }
 has_password() { [[ -n "$(password_field)" ]]; }
 outbound_ip() { ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<NF;i++) if($i=="src"){print $(i+1); exit}}'; }
 is_private_ip() { [[ "$1" =~ ^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.) ]]; }
@@ -225,7 +226,7 @@ Type=notify
 NotifyAccess=main
 ExecReload=/bin/kill -HUP \$MAINPID
 User=$RUN_USER
-ExecStart=$SELF _exec
+ExecStart="$SELF" _exec
 Restart=on-failure
 RestartSec=10
 # saving resume data and removing the router's port mappings takes a moment
@@ -387,7 +388,6 @@ cmd_password() {
   load_conf
   local app; app="$(app_path)"
   [[ -n "$app" ]] || { echo "No nox found (APP=$APP)" >&2; return 1; }
-  app="$(as_user "$SELF" _unpacked "$app")" || { echo "Could not unpack $app" >&2; return 1; }
   if [[ -z "$user" ]]; then read -r -p 'Web UI user [admin]: ' user; user="${user:-admin}"; fi
   if [[ -z "$pass" ]]; then
     local p2
@@ -396,30 +396,41 @@ cmd_password() {
     [[ "$pass" == "$p2" ]] || { echo "Passwords differ." >&2; return 1; }
   fi
   (( ${#pass} >= 10 )) || { echo "Use at least 10 characters." >&2; return 1; }
-  local was_active=0
+  local was_active=0 ok=0
   if installed && is_active; then was_active=1; echo "Stopping the service to change the login..."; as_root systemctl stop "$UNIT"; fi
-  local before scratch ok=0
+  # (in a function called with ||, so a failure on the way still starts the service again;
+  # unpacked only now: a newer AppImage replaces the folder the running service used)
+  _password_run "$app" "$user" "$pass" && ok=1 || ok=0
+  unset pass
+  if (( ok )); then echo "Web UI login saved (user: $user)."; else echo "Failed to save the login." >&2; fi
+  if (( was_active )); then as_root systemctl start "$UNIT"; echo "Service started again."; fi
+  (( ok ))
+}
+
+# cmd_password's run of nox with the new login, the service stopped; succeeds when a new hash
+# was stored. The scratch folder goes whatever happens.
+_password_run() {
+  local app="$1" user="$2" pass="$3" before scratch rc=1
+  app="$(as_user "$SELF" _unpacked "$app")" || { echo "Could not unpack $app" >&2; return 1; }
   before="$(password_field)"
-  scratch="$(as_user mktemp -d)"
+  scratch="$(as_user mktemp -d)" || return 1
   local pass_opt=(--webui-pass "$pass")
   if as_user "$app" --help 2>/dev/null | grep -q -- '--webui-pass-file'; then
     # printf is bash's own, so the password is in no process's arguments
     printf '%s' "$pass" | as_user sh -c 'umask 077 && cat > "$1"' sh "$scratch/pass"
     pass_opt=(--webui-pass-file "$scratch/pass")
   fi
-  if (cd "$scratch" && as_user "$app" run --webui-user "$user" "${pass_opt[@]}" \
+  # in the scratch folder as the service's account (it may be closed to the caller)
+  if as_user sh -c 'cd "$1" && shift && exec "$@"' sh "$scratch" "$app" run --webui-user "$user" "${pass_opt[@]}" \
         --state-dir "$scratch/state" --config-dir "$RP_CONFIG_DIR" \
         --webui "127.0.0.1:$WEBUI_PORT" --port "$TORRENT_PORT" --save "$scratch" \
-        --seconds 2 --no-update-check </dev/null >/dev/null 2>&1); then
+        --seconds 2 --no-update-check </dev/null >/dev/null 2>&1; then
     # a new hash (a new salt every time, even for the same password) means it was stored
     local after; after="$(password_field)"
-    [[ -n "$after" && "$after" != "$before" ]] && ok=1
+    [[ -n "$after" && "$after" != "$before" ]] && rc=0
   fi
   as_user rm -rf -- "$scratch"
-  unset pass pass_opt
-  if (( ok )); then echo "Web UI login saved (user: $user)."; else echo "Failed to save the login." >&2; fi
-  if (( was_active )); then as_root systemctl start "$UNIT"; echo "Service started again."; fi
-  (( ok ))
+  return "$rc"
 }
 
 # ---------- menu ----------

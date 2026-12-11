@@ -1442,9 +1442,15 @@ fn setup_guide_later() {
     };
     options.integration = crate::integration::read();
     let Some(app) = window.application() else { return };
-    crate::setup_guide::show(&app, Some(window.upcast_ref::<gtk::Window>()), options, |answer| {
+    let before = options.clone();
+    crate::setup_guide::show(&app, Some(window.upcast_ref::<gtk::Window>()), options, move |answer| {
         if let Some(o) = answer {
-            with_app(|a| apply_options(a, &o));
+            // what changed meanwhile (a limit from the tray) stays
+            let pages = setup_guide::pages(crate::setup_guide::features());
+            with_app(|a| {
+                let now = Options::load(&a.prefs, &a.save_path);
+                apply_options(a, &setup_guide::rebase(&pages, &before, &o, &now));
+            });
             apply_integration(&o);
         }
     });
@@ -2280,6 +2286,10 @@ fn watch_minimize(window: &gtk::ApplicationWindow) {
         if let (true, true, true, Some(w)) = (minimized, to_tray, tray_shown(), w.upgrade()) {
             hide_window(w.upcast_ref());
         }
+        // restored from the dock (a minimized start without a tray): What's New, if held
+        if !minimized && HELD_WHATS_NEW.with(|h| h.borrow().is_some()) {
+            glib::idle_add_local_once(show_held_whats_new);
+        }
     });
 }
 
@@ -2352,19 +2362,20 @@ fn show_whats_new(seen: Option<String>) {
     };
     options.integration = crate::integration::read();
     let guide = setup_guide::Guide::whats_new(&entries);
-    crate::setup_guide::show_guide(
-        &app,
-        Some(window.upcast_ref::<gtk::Window>()),
-        options,
-        guide,
-        |answer| {
-            if let Some(o) = answer {
-                with_app(|a| apply_options(a, &o));
-                apply_integration(&o);
-            }
-            mark_whats_new_seen();
-        },
-    );
+    let pages = setup_guide::Guide::whats_new(&entries).pages;
+    let before = options.clone();
+    let parent = window.upcast_ref::<gtk::Window>();
+    crate::setup_guide::show_guide(&app, Some(parent), options, guide, move |answer| {
+        if let Some(o) = answer {
+            // what changed meanwhile (a limit from the tray) stays
+            with_app(|a| {
+                let now = Options::load(&a.prefs, &a.save_path);
+                apply_options(a, &setup_guide::rebase(&pages, &before, &o, &now));
+            });
+            apply_integration(&o);
+        }
+        mark_whats_new_seen();
+    });
 }
 
 /// This version's features as seen (D105): in a remote window the server keeps it, else the
