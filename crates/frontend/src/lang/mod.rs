@@ -355,15 +355,43 @@ pub fn choices(current: &str, system: &[String]) -> Vec<(String, String)> {
 
 /// The current language's text for `s`.
 pub fn text(s: S) -> &'static str {
-    let t = CURRENT.load(Ordering::Acquire);
-    if !t.is_null() {
-        // Only `set` stores here, and only pointers from `Box::leak`, which are never freed.
-        let t: &'static Table = unsafe { &*t };
+    if let Some(t) = table_now() {
         if let Some(x) = t.texts[s as usize].as_deref() {
             return x;
         }
     }
     en::ENGLISH[s as usize]
+}
+
+thread_local! {
+    /// [`for_this_thread`]'s table: this thread's language instead of the process's.
+    static THIS_THREAD: std::cell::Cell<Option<&'static Table>> = const { std::cell::Cell::new(None) };
+}
+
+/// The table in use on this thread: [`for_this_thread`]'s, else the process's ([`set`]).
+fn table_now() -> Option<&'static Table> {
+    THIS_THREAD.with(std::cell::Cell::get).or_else(|| {
+        let t = CURRENT.load(Ordering::Acquire);
+        // Only `set` stores here, and only pointers from `Box::leak`, which are never freed.
+        (!t.is_null()).then(|| unsafe { &*t })
+    })
+}
+
+/// Shipped language `code` (English for an unknown one) on this thread alone, whatever the
+/// process uses: for tests that walk every language while others run beside them ([`init`]
+/// would change every thread's texts under them). Each call leaks its table.
+pub fn for_this_thread(code: &str) {
+    let table = LANGUAGES
+        .iter()
+        .find(|l| l.code.eq_ignore_ascii_case(code))
+        .and_then(|l| l.table().ok().flatten())
+        .map(|(t, _)| t)
+        .unwrap_or_else(|| Table {
+            code: "en".to_owned(),
+            texts: vec![None; S::ALL.len()].into(),
+            help: vec![None; H::ALL.len()].into(),
+        });
+    THIS_THREAD.with(|t| t.set(Some(Box::leak(Box::new(table)))));
 }
 
 /// `text` with each `{name}` replaced by its value; unknown placeholders stay as they are.
@@ -598,10 +626,7 @@ fn english_help() -> &'static [Box<str>] {
 
 /// The current language's help text for `h`, English where it has none.
 pub fn help(h: H) -> &'static str {
-    let t = CURRENT.load(Ordering::Acquire);
-    if !t.is_null() {
-        // as in `text`: only leaked tables are ever stored
-        let t: &'static Table = unsafe { &*t };
+    if let Some(t) = table_now() {
         if let Some(x) = t.help[h as usize].as_deref() {
             return x;
         }
@@ -663,14 +688,16 @@ pub fn generation() -> usize {
 
 /// The current language's code (`en` until [`init`] picks another).
 pub fn current() -> &'static str {
-    let t = CURRENT.load(Ordering::Acquire);
-    if t.is_null() { "en" } else { unsafe { &*t }.code.as_str() }
+    table_now().map_or("en", |t| t.code.as_str())
 }
 
 /// Whether the current language is written right to left. A translator's `.lng` file counts
 /// by its name (`ar.lng`).
 pub fn right_to_left() -> bool {
-    RTL.load(Ordering::Acquire)
+    match THIS_THREAD.with(std::cell::Cell::get) {
+        Some(t) => is_rtl(&t.code),
+        None => RTL.load(Ordering::Acquire),
+    }
 }
 
 fn is_rtl(code: &str) -> bool {
@@ -1234,6 +1261,30 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A thread's own language leaves the process's, and the other threads', as they are.
+    #[test]
+    fn a_threads_own_language() {
+        let process = text(S::MenuFile);
+        let other = std::thread::spawn(|| {
+            for_this_thread("de");
+            (text(S::MenuFile), current(), right_to_left())
+        })
+        .join()
+        .unwrap();
+        assert_eq!(other, ("&Datei", "de", false));
+        assert_eq!(text(S::MenuFile), process);
+        let rtl = std::thread::spawn(|| {
+            for_this_thread("ar");
+            right_to_left()
+        });
+        assert!(rtl.join().unwrap());
+        let en = std::thread::spawn(|| {
+            for_this_thread("en");
+            (text(S::MenuFile), current())
+        });
+        assert_eq!(en.join().unwrap(), ("&File", "en"));
     }
 
     #[test]

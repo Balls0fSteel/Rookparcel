@@ -1756,8 +1756,9 @@ mod tests {
     /// side without touching, and each is as wide as its text needs (`fit_texts` widens them).
     #[test]
     fn expand_and_collapse_buttons_fit_in_every_language() {
+        // (this thread's language only: the other tests run beside it)
         for l in rookparcel_frontend::lang::LANGUAGES {
-            rookparcel_frontend::lang::init(l.code);
+            rookparcel_frontend::lang::for_this_thread(l.code);
             let f = Fixture::new(&FILES, setup());
             unsafe {
                 let at = |id: u16| rect_in(f.dlg, item(f.dlg, id));
@@ -1785,7 +1786,7 @@ mod tests {
                 assert!(e.top > at(ID_NONE).bottom && e.bottom < at(ID_FILTER).top, "{}", l.code);
             }
         }
-        rookparcel_frontend::lang::init("en");
+        rookparcel_frontend::lang::for_this_thread("en");
     }
 
     #[test]
