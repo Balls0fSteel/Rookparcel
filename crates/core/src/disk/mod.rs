@@ -1939,9 +1939,15 @@ fn check_router(rx: mpsc::Receiver<Job>, ctx: Ctx, checkers: Vec<mpsc::Sender<Jo
 
 impl Worker {
     fn handle(&mut self, job: Job, ctx: &Ctx) {
+        // D103: out of the drive's job slot, a write job waits for its own drive's pace; held
+        // pieces it wrote out to other drives on the way (`relieve`) do not hold this thread,
+        // whose next jobs may be for a fast drive
+        let own = match &job {
+            Job::Write { storage, .. } if ctx.config.pace() => Some(ctx.drive(storage).pace.clone()),
+            _ => None,
+        };
         self.handle_job(job, ctx);
-        // D103: out of the drive's job slot, the job's writes wait for their drive's pace
-        pace::settle();
+        pace::settle(own.as_ref());
     }
 
     fn handle_job(&mut self, job: Job, ctx: &Ctx) {

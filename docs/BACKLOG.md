@@ -11,15 +11,6 @@ belong in [PORTING.md](PORTING.md); document deliberate setting-default changes.
 Closed entries up to 2026-12-04 were moved to
 [archive/BACKLOG-closed-2026-12-04_213959_1796416799.md](archive/BACKLOG-closed-2026-12-04_213959_1796416799.md).
 
-## Release review 1.3.18 (2026-12-11, not fixed)
-
-- Tray menus: mnemonic clashes, English "Add &URL" and "Set &Upload Limit"; more in de, it, ja, ko, sv, th, zh, pt-BR, da, nl, es, fr, fi, cs, sk (a script over the `.lng` files finds them).
-- A downgrade to 1.3.14 or older reads "Slow downloads down (disk writes)" as off: since its default is on (1.3.15) it is no longer stored when ticked.
-- Mac: What's New and the Setup Guide share one window slot (one open brings the other to the front; held What's New pages arriving while the guide is open come at the next start); What's New may open beside the translocation notice or the association question; the status-bar limit menu opens slightly high the first time.
-- GTK: the tray's `limits` hook falls back to a default menu while the app is borrowed; Properties sizes against the first monitor.
-- Win32: the comment tooltip's width is set at its first DPI only; the wheel over a General tab without a scroll bar repaints once.
-- D103: writers of other drives' held pieces (`relieve`, `write_out`) can still wait for a slow drive on any disk thread; a file renamed to another drive is paced as the save path's drive.
-
 ## Road to 1.0 gates
 
 Moved from PLAN.md on 2026-12-11_165619_1797004579 (kept whole; the gate numbers are referenced elsewhere).

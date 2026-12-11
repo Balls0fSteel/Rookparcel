@@ -272,11 +272,13 @@ thread_local! {
 }
 
 /// A disk thread's writes are done for this job and it has left the drive's job slot (peers'
-/// reads of that drive need not wait behind it): it waits now while a drive it wrote to has
-/// [`BACKLOG_BATCHES`] batches to write.
-pub(crate) fn settle() {
+/// reads of that drive need not wait behind it): it waits now while `own`, the job's drive, has
+/// [`BACKLOG_BATCHES`] batches to write. Other drives it wrote to on the way are not waited for.
+pub(crate) fn settle(own: Option<&Arc<Pace>>) {
     for pace in OWED.with(|o| std::mem::take(&mut *o.borrow_mut())) {
-        pace.wait_backlog();
+        if own.is_some_and(|o| Arc::ptr_eq(o, &pace)) {
+            pace.wait_backlog();
+        }
     }
 }
 
@@ -359,7 +361,7 @@ mod tests {
         for i in 0..40u64 {
             crate::disk::file_pool::write_at(&f, &block, i << 20).unwrap();
             pace.wrote(&f, i << 20, 1 << 20, Some(i << 20));
-            settle();
+            settle(Some(&pace));
         }
         // the syncing thread takes the full batches; the rest goes within a second
         let deadline = Instant::now() + Duration::from_secs(20);
@@ -449,7 +451,9 @@ mod tests {
         let p = pace.clone();
         let writer = std::thread::spawn(move || {
             p.wrote(&f, 0, 1, Some(0));
-            settle();
+            settle(None);
+            p.wrote(&f, 0, 1, Some(0));
+            settle(Some(&p));
         });
         std::thread::sleep(Duration::from_millis(100));
         assert!(!writer.is_finished(), "waits for the sync");

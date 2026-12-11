@@ -177,10 +177,16 @@ pub fn show(
     }
     // the page scrolls rather than the window outgrowing a low screen (Arabic and Persian
     // text is taller: 836 px on an 800 px screen); room left for the tabs, buttons and title
+    // (the lowest screen: the window may open, or be moved, on any of them)
     let screen_h = gtk::gdk::Display::default()
-        .and_then(|d| d.monitors().item(0))
-        .and_downcast::<gtk::gdk::Monitor>()
-        .map_or(900, |m| m.geometry().height());
+        .map(|d| d.monitors())
+        .and_then(|list| {
+            (0..list.n_items())
+                .filter_map(|i| list.item(i).and_downcast::<gtk::gdk::Monitor>())
+                .map(|m| m.geometry().height())
+                .min()
+        })
+        .unwrap_or(900);
     let page_scroll = gtk::ScrolledWindow::builder()
         .child(&page)
         .hscrollbar_policy(gtk::PolicyType::Never)

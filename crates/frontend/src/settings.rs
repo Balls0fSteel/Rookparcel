@@ -489,6 +489,11 @@ pub fn load(prefs: &Prefs) -> Settings {
     s
 }
 
+/// Rows whose default changed: a value the user stored is kept when it is the new default
+/// (`disk_slow_downloads`, on by default since 1.3.15: ticked before, it stays written, so a
+/// downgrade to 1.3.14 or older does not turn it off).
+const KEPT_AT_DEFAULT: &[&str] = &["disk_slow_downloads"];
+
 /// Writes the settings that differ from the defaults and removes the rest (and `net.port`,
 /// which `lt.listen_interfaces` replaces). A line this build cannot read stays while its
 /// setting is at the default (D70): it may be a newer build's value, and only the user's
@@ -499,6 +504,12 @@ pub fn store(prefs: &mut Prefs, s: &Settings) {
         let key = pref_key(e.name);
         if e.is_default(s) {
             if prefs.get(&key).is_some_and(|v| e.parse(v).is_err()) {
+                continue;
+            }
+            // a choice stored when the default was another one stays: an older version, after a
+            // downgrade, reads it with its own default
+            let chosen = prefs.get(&key).and_then(|v| e.parse(v).ok()).is_some_and(|v| v == e.get(s));
+            if KEPT_AT_DEFAULT.contains(&e.name) && chosen {
                 continue;
             }
             prefs.remove(&key);
@@ -612,6 +623,28 @@ pub fn set_cache_expiry(s: &mut Settings, on: bool, secs: u32) {
 
 #[cfg(test)]
 mod tests {
+
+    /// A value stored when the default was another one is kept at the new default (a
+    /// downgrade reads it with its old one); a default never chosen is not written.
+    #[test]
+    fn a_choice_made_before_the_default_changed_stays() {
+        let mut prefs = Prefs::default();
+        prefs.set(&pref_key("disk_slow_downloads"), "1");
+        let s = load(&prefs);
+        assert!(s.disk_slow_downloads);
+        store(&mut prefs, &s);
+        assert_eq!(prefs.get(&pref_key("disk_slow_downloads")), Some("1"));
+        let mut fresh = Prefs::default();
+        store(&mut fresh, &Settings::default());
+        assert_eq!(fresh.get(&pref_key("disk_slow_downloads")), None);
+        // turned off: stored as any other choice; on again, the old line goes
+        let mut off = s.clone();
+        off.disk_slow_downloads = false;
+        store(&mut prefs, &off);
+        assert_eq!(prefs.get(&pref_key("disk_slow_downloads")), Some("false"));
+        store(&mut prefs, &s);
+        assert_eq!(prefs.get(&pref_key("disk_slow_downloads")), None);
+    }
     use super::*;
 
     #[test]

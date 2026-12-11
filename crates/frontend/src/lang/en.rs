@@ -270,7 +270,7 @@ strings! {
     MenuInitialSeeding = "&Initial Seeding";
     MenuBandwidth = "&Bandwidth Allocation";
     MenuSetDownLimit = "Set &Download Limit";
-    MenuSetUpLimit = "Set &Upload Limit";
+    MenuSetUpLimit = "Set U&pload Limit";
     MenuUnlimited = "Unlimited";
     MenuLabel = "&Label";
     MenuNewLabel = "&New Label...";

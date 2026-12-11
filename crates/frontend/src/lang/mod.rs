@@ -1190,6 +1190,52 @@ mod tests {
         None
     }
 
+    /// The menus that share items with the tray menu have a letter per item in every language:
+    /// the tray menu (with Show or Hide), the File menu and a Bandwidth submenu (the torrent
+    /// menu's Set Download / Upload Limit).
+    #[test]
+    fn the_tray_and_file_menus_have_a_letter_per_item() {
+        const TRAY: [S; 8] = [
+            S::MenuAddTorrent,
+            S::MenuAddUrl,
+            S::MenuStartAll,
+            S::MenuStopAll,
+            S::MenuSetDownLimit,
+            S::MenuSetUpLimit,
+            S::MenuLock,
+            S::MenuExit,
+        ];
+        let menus: Vec<Vec<S>> = vec![
+            [&[S::MenuShow][..], &TRAY].concat(),
+            [&[S::MenuHide][..], &TRAY].concat(),
+            vec![
+                S::MenuAddTorrent,
+                S::MenuAddUrl,
+                S::MenuCreate,
+                S::MenuImportQbt,
+                S::MenuImportUt,
+                S::MenuProfiles,
+                S::MenuConnectRemote,
+                S::MenuLock,
+                S::MenuExit,
+            ],
+            vec![S::MenuSetDownLimit, S::MenuSetUpLimit],
+        ];
+        for l in LANGUAGES {
+            let table = if l.code == "en" { None } else { Some(l.table().unwrap().unwrap().0) };
+            let text = |s: S| table.as_ref().map_or(s.english(), |t| t.get(s));
+            for menu in &menus {
+                let mut seen = std::collections::HashMap::new();
+                for &s in menu {
+                    let m = mnemonic(text(s)).map(|c| c.to_lowercase().to_string());
+                    if let Some(prev) = seen.insert(m.clone(), s) {
+                        panic!("{}: {:?} and {:?} share {m:?}", l.code, prev, s);
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn mnemonics() {
         assert_eq!(plain("&File"), "File");

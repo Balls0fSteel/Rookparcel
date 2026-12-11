@@ -10716,7 +10716,10 @@ unsafe fn scroll_general(hwnd: HWND, pos: impl FnOnce(i32, i32) -> i32) {
         let mut si: SCROLLINFO = zeroed();
         si.cbSize = size_of::<SCROLLINFO>() as u32;
         si.fMask = SIF_ALL;
-        GetScrollInfo(hwnd, SB_VERT, &mut si);
+        // no scroll bar: everything is in view
+        if GetScrollInfo(hwnd, SB_VERT, &mut si) == 0 || si.nMax < si.nPage as i32 {
+            return;
+        }
         let line = with_app(|a| scale(18, a.dpi)).unwrap_or(18);
         let to = pos(si.nPos, line).clamp(0, (si.nMax + 1 - si.nPage as i32).max(0));
         if with_app(|a| std::mem::replace(&mut a.general_scroll, to)) != Some(to) {
@@ -10735,9 +10738,6 @@ unsafe fn sync_comment_tip(panel: HWND, cut: Option<(RECT, String)>) {
             let mut t = t.borrow_mut();
             if t.0.is_null() && cut.is_some() {
                 t.0 = crate::help::part_tip(panel, panel);
-                // a long comment wraps rather than running off the screen
-                let width = scale(360, GetDpiForWindow(panel).max(96));
-                SendMessageW(t.0, TTM_SETMAXTIPWIDTH, 0, width as LPARAM);
             }
             t.0
         });
@@ -10754,6 +10754,9 @@ unsafe fn sync_comment_tip(panel: HWND, cut: Option<(RECT, String)>) {
         if same || tip.is_null() {
             return;
         }
+        // a long comment wraps rather than running off the screen, at the panel's scale now
+        let width = scale(360, GetDpiForWindow(panel).max(96));
+        SendMessageW(tip, TTM_SETMAXTIPWIDTH, 0, width as LPARAM);
         crate::help::place_part_tip(tip, panel, cut.as_ref().map(|(r, t)| (*r, t.as_str())));
         COMMENT_TIP.with(|t| t.borrow_mut().1 = cut);
     }
