@@ -84,7 +84,7 @@ Para descargarlo, elija una carpeta en otra unidad, ponga el archivo grande en *
 
 La E/S de disco inteligente mantiene el equipo con buena respuesta mientras Rookparcel lee y escribe. Sus ajustes están en **Opciones > Preferencias > Juegos** (una página justo encima de Avanzado en la lista de páginas).
 
-La casilla **Usar E/S de disco inteligente** de la Guía de configuración activa o desactiva las cuatro partes a la vez. El ajuste por unidad está activado desde el principio; la casilla añade las comprobaciones suaves y la ralentización mientras un disco está ocupado. *La Guía de configuración es nueva en 1.1.62. Los ajustes existen desde la 1.1.40; desde la 1.2.79 están en la página Juegos, y las comprobaciones suaves están desactivadas al principio.*
+La casilla **Usar E/S de disco inteligente** de la Guía de configuración activa o desactiva las cuatro partes a la vez. El ajuste por unidad y, desde 1.3.15, las descargas al ritmo del disco están activados desde el principio; la casilla añade las comprobaciones suaves y la ralentización de las subidas mientras un disco está ocupado. *La Guía de configuración es nueva en 1.1.62. Los ajustes existen desde la 1.1.40; desde la 1.2.79 están en la página Juegos, y las comprobaciones suaves están desactivadas al principio.*
 
 ### Comprobación
 
@@ -118,12 +118,12 @@ El Registro enumera las unidades que encontró al iniciarse, como «Disk I/O: dr
 
 ### Cuando el disco está ocupado
 
-En **Cuando el disco está ocupado**, ambos desactivados de forma predeterminada:
+En **Cuando el disco está ocupado**:
 
 | Ajuste | Significado |
 |---|---|
-| **Ralentizar las bajadas (escrituras en disco)** | Mientras una unidad responde a las escrituras claramente más despacio de lo normal, reduce a la mitad la velocidad de descarga paso a paso, nunca por debajo de 50 kB/s, y la deja crecer de nuevo cuando el disco está tranquilo. |
-| **Ralentizar las subidas (lecturas de disco)** | Lo mismo para las subidas, mientras una unidad responde despacio a las lecturas. La siembra sube entonces menos, lo que importa en los trackers que cuentan su proporción. |
+| **Ralentizar las bajadas (escrituras en disco)** | *Activado de forma predeterminada desde 1.3.15, y funciona de otra manera.* Las descargas siguen lo que cada unidad escribe de verdad. Rookparcel entrega los datos a la unidad en lotes de alrededor de un segundo de escritura y espera a cada uno, en lugar de dejar que se acumulen gigabytes en memoria. Mientras una unidad se queda atrás (una tarjeta de memoria, una memoria USB, un disco duro ocupado), la descarga se limita un poco por debajo de la velocidad que la unidad admite. Una unidad que da abasto nunca se limita. Antes de 1.3.15 (desactivado de forma predeterminada) se guiaba por lo que tardaba cada escritura, algo que una tarjeta de memoria no muestra hasta que se detiene durante minutos. |
+| **Ralentizar las subidas (lecturas de disco)** | Desactivado de forma predeterminada. Mientras una unidad responde a las lecturas claramente más despacio de lo normal, reduce a la mitad la velocidad de subida paso a paso, nunca por debajo de 50 kB/s, y la deja crecer de nuevo cuando el disco está tranquilo. La siembra sube entonces menos, lo que importa en los trackers que cuentan su proporción. |
 
 Nunca aumentan sus propios límites. La ralentización es un solo tope por sentido, compartido con [Mantener el ping bajo](Mantener-el-ping-bajo): gana el tope más bajo. Mientras frena un sentido, la barra de estado lo muestra como «(auto ...)», y el Registro tiene una línea para ello.
 

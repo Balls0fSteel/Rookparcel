@@ -25,6 +25,7 @@ pub(crate) mod allocate;
 pub(crate) mod drive;
 pub(crate) mod file_pool;
 pub(crate) mod gentle;
+pub(crate) mod pace;
 pub(crate) mod part_file;
 pub(crate) mod read_cache;
 pub(crate) mod save_device;
@@ -1484,6 +1485,7 @@ impl DiskIo {
     /// The smart disk I/O settings (D48): gentle checks, the checking cap in MB/s (`None`: no
     /// cap), checks at once (`active_checking`), tuning for the drive type and its overrides.
     /// `measure`: time writes and reads for the busy-disk throttle.
+    #[allow(clippy::too_many_arguments)]
     pub fn set_smart(
         &self,
         gentle: bool,
@@ -1492,9 +1494,24 @@ impl DiskIo {
         tune: bool,
         overrides: &str,
         measure: bool,
+        pace: bool,
     ) {
         self.config.set(gentle, check_rate_mb, checks, tune, overrides);
         self.config.set_measure(measure);
+        self.config.set_pace(pace);
+    }
+
+    /// D103: the drive that fell behind its writes since the last call, the slowest if several
+    /// (described, with the rate it takes once measured).
+    pub fn paced_drive(&self) -> Option<(String, Option<u64>)> {
+        self.drives
+            .all()
+            .into_iter()
+            .filter_map(|d| {
+                let st = d.pace.poll();
+                st.behind.then(|| (d.id.describe.clone(), st.rate))
+            })
+            .min_by_key(|(_, rate)| rate.unwrap_or(0))
     }
 
     /// Drives seen for the first time since the last call, and notes, for the Logger.
@@ -2306,6 +2323,10 @@ fn write_run(
             write_at(&file, &data[pos..pos + n], slice.offset)
                 .map_err(|e| io_error(storage, slice.file_index, e))?;
             storage.note_ours(slice.file_index);
+            // D103: synced to the drive in batches; waits while the drive is two behind
+            if ctx.config.pace() {
+                ctx.drive(storage).pace.wrote(&file, slice.offset, n as u64);
+            }
         }
         pos += n;
     }
@@ -4449,7 +4470,7 @@ pub(crate) mod tests {
             std::fs::create_dir_all(dir.join("test")).unwrap();
             std::fs::write(dir.join("test/data"), &r.contents[0]).unwrap();
         }
-        disk.set_smart(true, Some(1), 4, true, "", false);
+        disk.set_smart(true, Some(1), 4, true, "", false, false);
         let started = Instant::now();
         disk.async_check(&a, CheckMode::Full);
         disk.async_check(&b, CheckMode::Full);
@@ -4477,7 +4498,7 @@ pub(crate) mod tests {
         let s = disk.new_storage(dir_s.to_string_lossy().into_owned(), t.info.clone(), Vec::new());
         std::fs::create_dir_all(r.dir.join("test")).unwrap();
         std::fs::write(r.dir.join("test/data"), &r.contents[0]).unwrap();
-        disk.set_smart(true, Some(1), 4, true, "", false);
+        disk.set_smart(true, Some(1), 4, true, "", false, false);
         disk.async_check(&t, CheckMode::Full);
         // The check is under way once it reports progress (16 pieces, about a second).
         match next(&r.rx) {

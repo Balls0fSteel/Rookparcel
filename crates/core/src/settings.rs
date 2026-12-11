@@ -390,9 +390,10 @@ pub struct Settings {
     /// Types for drives detection gets wrong: comma-separated `path=type` pairs, the type one
     /// of `ssd`, `hdd`, `network`, `removable` (`E:\=hdd, /mnt/nas=network`).
     pub drive_overrides: String,
-    /// Slow downloads (disk writes) / uploads (disk reads) down while a drive answers more
-    /// slowly than its usual.
+    /// D103: downloads follow the rate each drive really takes: written data is synced to the
+    /// drive in batches and the download capped while a drive falls behind (on by default).
     pub disk_slow_downloads: bool,
+    /// Slow uploads (disk reads) down while a drive answers more slowly than its usual.
     pub disk_slow_uploads: bool,
     /// µTorrent's "Append .!ut to incomplete files" (D77, not in libtorrent): a file not yet
     /// complete is stored as `<name>.!ut` and gets its own name once every piece it overlaps
@@ -592,7 +593,7 @@ impl Default for Settings {
             check_rate_mb: 100,
             tune_for_drive: true,
             drive_overrides: String::new(),
-            disk_slow_downloads: false,
+            disk_slow_downloads: true,
             disk_slow_uploads: false,
             append_incomplete_ext: false,
             preallocate_files: false,

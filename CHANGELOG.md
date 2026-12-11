@@ -4,6 +4,25 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-11_151401_1796998441: 1.3.15, downloads at the disk's pace (D103 part A)
+
+- **Owner's answers (2026-12-11_142312_1796995392):** A first, then B; A on by default and replacing "Slow downloads
+  down (disk writes)"; B an opt-in box, also in the Setup Guide (D103).
+- **Done (`disk/pace.rs`, `engine/disk_limit.rs`):** each drive's written data is synced in
+  batches of about a second (8-256 MiB) by a thread of its own (`fsync`, `fdatasync` on Linux,
+  `FlushFileBuffers`); a writer waits past two unsynced batches; a write past a file's end counts
+  the gap (FAT fills it with zeros). While a drive falls behind, the download is capped at nine
+  tenths of the rate it takes. `disk_slow_downloads` is on by default and no longer uses write
+  times; uploads keep part 4. Tooltip, Setup Guide help and the wiki (five languages) updated.
+- **Measured on the owner's SD card (1 GiB):** 113 s at 20 MB/s against 131 s unpaced (which
+  sat about 60 s at 0 MB/s), 70 s at 40 MB/s against 96 s; peers never dropped. Fixed on the way:
+  the first version took the card's zero-filling for a 50 kB/s drive and kept the cap there.
+  Still there: 20-70 s at the start on FAT (part B's).
+- **Tests:** pace batches, the writer's wait, gap counting, the cap from a measured rate;
+  workspace 2153 (macOS); clippy for macOS, Linux (core, nox, frontend) and Windows (core). New
+  settings fixture 1.3.15 (the default changed; old files keep what they stored).
+  `lt-swarm download-disk --no-pace` replaces `--slow-downloads`.
+
 ## 2026-12-11_141836_1796995116: 1.3.14, files over 4 GB refused on FAT32 drives (D104)
 
 - **Problem (the owner):** memory cards and sticks come as FAT32, which holds no file of 4 GiB or

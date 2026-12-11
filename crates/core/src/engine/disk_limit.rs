@@ -1,8 +1,10 @@
-//! Slowing down when the disk is busy (D48 part 4, `docs/DISKIO.md`): while a drive's writes
-//! (with `disk_slow_downloads`) or reads (with `disk_slow_uploads`) take clearly longer than
-//! its usual, as the disk threads time them, the download or upload is capped at half its rate,
-//! and halved again every few seconds while the drive stays slow. Once it answers as usual the
-//! cap grows 5% a second and goes after half a minute without a busy second. The caps share
+//! Slowing down for the disk (`docs/DISKIO.md`). Downloads (D103, `disk_slow_downloads`):
+//! while a drive falls behind the data written to it (`disk/pace.rs`), the download is capped a
+//! little under the rate the drive takes, or at half its own rate until that is measured.
+//! Uploads (D48 part 4, `disk_slow_uploads`): while a drive's reads for peers take clearly
+//! longer than its usual, as the disk threads time them, the upload is capped at half its rate.
+//! Either is cut again every few seconds while the drive stays behind or slow. Once it is not,
+//! the cap grows 5% a second and goes after half a minute without a busy second. The caps share
 //! the global class with keep ping low's (`auto_limit`): the lowest applies, and the user's
 //! own limits are never changed.
 //!
@@ -31,20 +33,26 @@ struct Controller {
 }
 
 impl Controller {
-    /// One second: `busy` says whether the drive this direction uses is slow, `rate` is the
-    /// direction's rate over the last second.
-    fn step(&mut self, busy: bool, rate: u32) {
+    /// One second: `busy` says whether the drive this direction uses is slow or behind, `rate`
+    /// is the direction's rate over the last second, `takes` the rate the drive is known to take
+    /// (D103: the cap goes a tenth under it).
+    fn step(&mut self, busy: bool, rate: u32, takes: Option<u32>) {
         self.hold = self.hold.saturating_sub(1);
         if busy {
             self.quiet = 0;
             if self.hold == 0 {
-                let from = self.cap.map_or(rate, |c| c.min(rate.max(MIN_CAP)));
-                self.cap = Some((from / 2).max(MIN_CAP));
+                let cap = match takes {
+                    Some(t) => t - t / 10,
+                    None => self.cap.map_or(rate, |c| c.min(rate.max(MIN_CAP))) / 2,
+                };
+                self.cap = Some(cap.max(MIN_CAP));
                 self.hold = HOLD_AFTER_CUT;
             }
         } else if let Some(cap) = self.cap {
             self.quiet += 1;
-            self.cap = if self.quiet >= RELEASE_SECS { None } else { Some(cap + cap / 20 + 1) };
+            // D103: caught up, so at least what the drive is measured to take
+            let grown = (cap + cap / 20 + 1).max(takes.map_or(0, |t| t - t / 10));
+            self.cap = if self.quiet >= RELEASE_SECS { None } else { Some(grown) };
         }
     }
 }
@@ -90,10 +98,15 @@ impl Engine {
             e
         };
         let had = self.disk_limit.caps();
-        let busy = if enabled.iter().any(|e| *e) { self.disk.busy_drives(now) } else { [None, None] };
-        // the drives' writes slow the download, their reads the upload
+        let busy = if enabled[UPLOAD] { self.disk.busy_drives(now) } else { [None, None] };
+        let paced = if enabled[DOWNLOAD] { self.disk.paced_drive() } else { None };
+        // a drive behind its writes slows the download, slow reads the upload
         let mut drive = [None, None];
-        drive[DOWNLOAD] = busy[0].clone();
+        let mut takes = [None, None];
+        if let Some((d, rate)) = paced {
+            drive[DOWNLOAD] = Some(d);
+            takes[DOWNLOAD] = rate.map(|r| r.min(u64::from(u32::MAX)) as u32);
+        }
         drive[UPLOAD] = busy[1].clone();
         let mut log = Vec::new();
         for (ch, name) in [(UPLOAD, "uploads"), (DOWNLOAD, "downloads")] {
@@ -103,12 +116,15 @@ impl Engine {
             if !enabled[ch] {
                 *c = Controller::default();
             } else {
-                c.step(drive[ch].is_some(), rate);
+                c.step(drive[ch].is_some(), rate, takes[ch]);
             }
             let slowed = c.cap.is_some();
             if slowed != self.disk_limit.logged[ch] {
                 self.disk_limit.logged[ch] = slowed;
                 log.push(match (&drive[ch], c.cap) {
+                    (Some(d), Some(cap)) if ch == DOWNLOAD => {
+                        format!("{d} cannot keep up: {name} limited to {} kB/s", cap / 1000)
+                    }
                     (Some(d), Some(cap)) => format!("{d} is busy: {name} limited to {} kB/s", cap / 1000),
                     _ => format!("{name} no longer limited for the disk"),
                 });
@@ -132,29 +148,49 @@ mod tests {
     #[test]
     fn a_busy_drive_halves_the_rate_then_lets_it_grow_back() {
         let mut c = Controller::default();
-        c.step(false, 10_000_000);
+        c.step(false, 10_000_000, None);
         assert_eq!(c.cap, None, "an idle drive caps nothing");
-        c.step(true, 10_000_000);
+        c.step(true, 10_000_000, None);
         assert_eq!(c.cap, Some(5_000_000));
         // held: the queue drains first
-        c.step(true, 5_000_000);
-        c.step(true, 5_000_000);
+        c.step(true, 5_000_000, None);
+        c.step(true, 5_000_000, None);
         assert_eq!(c.cap, Some(5_000_000));
-        c.step(true, 5_000_000);
+        c.step(true, 5_000_000, None);
         assert_eq!(c.cap, Some(2_500_000));
-        c.step(false, 2_500_000);
+        c.step(false, 2_500_000, None);
         assert_eq!(c.cap, Some(2_625_001));
         for _ in 0..RELEASE_SECS {
-            c.step(false, 2_500_000);
+            c.step(false, 2_500_000, None);
         }
         assert_eq!(c.cap, None);
+    }
+
+    #[test]
+    fn a_drive_behind_caps_the_download_under_its_rate() {
+        let mut c = Controller::default();
+        c.step(true, 80_000_000, Some(20_000_000));
+        assert_eq!(c.cap, Some(18_000_000));
+        // held, then set again from the rate measured since
+        c.step(true, 18_000_000, Some(10_000_000));
+        c.step(true, 18_000_000, Some(10_000_000));
+        assert_eq!(c.cap, Some(18_000_000));
+        c.step(true, 18_000_000, Some(10_000_000));
+        assert_eq!(c.cap, Some(9_000_000));
+        // caught up: grows back
+        c.step(false, 9_000_000, Some(10_000_000));
+        assert_eq!(c.cap, Some(9_450_001));
+        // a cap cut far under what the drive turns out to take goes straight up to it
+        let mut c = Controller { cap: Some(MIN_CAP), ..Controller::default() };
+        c.step(false, 50_000, Some(30_000_000));
+        assert_eq!(c.cap, Some(27_000_000));
     }
 
     #[test]
     fn caps_stop_at_the_floor() {
         let mut c = Controller::default();
         for _ in 0..40 {
-            c.step(true, 60_000);
+            c.step(true, 60_000, None);
         }
         assert_eq!(c.cap, Some(MIN_CAP));
     }

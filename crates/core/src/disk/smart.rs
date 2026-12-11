@@ -10,6 +10,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use super::drive::{self, DriveId, DriveKind};
+use super::pace::Pace;
 
 /// Checking threads: `active_checking` of them take drives, one drive per thread.
 pub(crate) const MAX_CHECKS: usize = 8;
@@ -30,6 +31,8 @@ pub(crate) struct Config {
     generation: AtomicU64,
     /// Time writes and reads (the busy-disk throttle is on).
     measure: AtomicBool,
+    /// D103: sync written data to each drive in batches (writing at the disk's pace).
+    pace: AtomicBool,
     /// "Pre-allocate all files" (D92).
     preallocate: AtomicBool,
     /// "Append .!ut to incomplete files" (D77), for D92: no file is pre-allocated under a plain
@@ -47,6 +50,7 @@ impl Default for Config {
             overrides: Mutex::new(String::new()),
             generation: AtomicU64::new(0),
             measure: AtomicBool::new(false),
+            pace: AtomicBool::new(false),
             preallocate: AtomicBool::new(false),
             incomplete_names: AtomicBool::new(false),
         }
@@ -76,6 +80,14 @@ impl Config {
 
     pub fn measure(&self) -> bool {
         self.measure.load(Ordering::Relaxed)
+    }
+
+    pub fn set_pace(&self, on: bool) {
+        self.pace.store(on, Ordering::Relaxed);
+    }
+
+    pub fn pace(&self) -> bool {
+        self.pace.load(Ordering::Relaxed)
     }
 
     pub fn set_preallocate(&self, on: bool, incomplete_names: bool) {
@@ -199,6 +211,8 @@ pub(crate) struct Drive {
     freed: Condvar,
     writes: Mutex<Timings>,
     reads: Mutex<Timings>,
+    /// D103: its writes synced in batches, and the rate it takes.
+    pub pace: Arc<Pace>,
 }
 
 /// A job's place among a drive's jobs in flight, given back on drop.
@@ -221,6 +235,7 @@ impl Drive {
             freed: Condvar::new(),
             writes: Mutex::new(Timings::default()),
             reads: Mutex::new(Timings::default()),
+            pace: Arc::default(),
         }
     }
 

@@ -84,7 +84,7 @@ A letöltéshez válasszon mappát egy másik meghajtón, állítsa a nagy fájl
 
 Az okos lemez I/O reagálóképesen tartja a számítógépet, amíg a Rookparcel olvas és ír. A beállításai a **Beállítások > Tulajdonságok > Játék** oldalon vannak (a Haladó fölötti oldal az oldallistában).
 
-A Beállítási útmutató **Okos lemez I/O használata** négyzete mind a négy részt együtt kapcsolja be vagy ki. A meghajtónkénti hangolás kezdettől be van kapcsolva; a négyzet hozzáadja a kíméletes ellenőrzéseket és a lassítást, amíg a lemez foglalt. *A Beállítási útmutató az 1.1.62-ben új. A beállítások az 1.1.40 óta megvannak; az 1.2.79 óta a Játék oldalon vannak, és a kíméletes ellenőrzés kezdetben ki van kapcsolva.*
+A Beállítási útmutató **Okos lemez I/O használata** négyzete mind a négy részt együtt kapcsolja be vagy ki. A meghajtónkénti hangolás és az 1.3.15 óta a lemez tempójához igazodó letöltés kezdettől be van kapcsolva; a négyzet hozzáadja a kíméletes ellenőrzéseket és a feltöltések lassítását, amíg a lemez foglalt. *A Beállítási útmutató az 1.1.62-ben új. A beállítások az 1.1.40 óta megvannak; az 1.2.79 óta a Játék oldalon vannak, és a kíméletes ellenőrzés kezdetben ki van kapcsolva.*
 
 ### Ellenőrzés
 
@@ -118,12 +118,12 @@ A Napló kiírja az indításkor talált meghajtókat, például „Disk I/O: dr
 
 ### Ha a lemez foglalt
 
-A **Ha a lemez foglalt** alatt, mindkettő alapértelmezés szerint ki van kapcsolva:
+A **Ha a lemez foglalt** alatt:
 
 | Beállítás | Jelentés |
 |---|---|
-| **Letöltések lassítása (lemezírások)** | Amíg egy meghajtó az írásokra észrevehetően lassabban válaszol a szokásosnál, lépésenként felezi a letöltési sebességet, de 50 kB/s alá soha, és újra növekedni hagyja, amint a lemez megnyugszik. |
-| **Feltöltések lassítása (lemezolvasások)** | Ugyanez a feltöltésekre, amíg egy meghajtó lassan válaszol az olvasásokra. A megosztás ilyenkor kevesebbet tölt fel, ami az arányt számon tartó trackereknél számít. |
+| **Letöltések lassítása (lemezírások)** | *Az 1.3.15 óta alapértelmezés szerint be van kapcsolva, és másképp működik.* A letöltés ahhoz igazodik, amit az egyes meghajtók ténylegesen kiírnak. A Rookparcel nagyjából egy másodpercnyi írásnyi adagokban adja át az adatot a meghajtónak, és mindegyiket megvárja, ahelyett hogy gigabájtok gyűlnének fel a memóriában. Amíg egy meghajtó lemarad (memóriakártya, USB-kulcs, foglalt merevlemez), a letöltés kicsivel a meghajtó által bírt sebesség alá korlátozódik. A lépést tartó meghajtót soha nem korlátozza. Az 1.3.15 előtt (alapértelmezés szerint kikapcsolva) az egyes írások idejéhez igazodott, ezt viszont egy memóriakártya csak akkor mutatja, amikor percekre megáll. |
+| **Feltöltések lassítása (lemezolvasások)** | Alapértelmezés szerint ki van kapcsolva. Amíg egy meghajtó az olvasásokra észrevehetően lassabban válaszol a szokásosnál, lépésenként felezi a feltöltési sebességet, de 50 kB/s alá soha, és újra növekedni hagyja, amint a lemez megnyugszik. A megosztás ilyenkor kevesebbet tölt fel, ami az arányt számon tartó trackereknél számít. |
 
 Soha nem emelik meg az Ön saját korlátait. A lassítás irányonként egyetlen korlát, amelyen az [Alacsony ping](Alacsony-ping) is osztozik: az alacsonyabb korlát nyer. Amíg egy irányt visszatart, az állapotsor „(auto ...)” formában mutatja, a Naplóban pedig van róla egy sor.
 

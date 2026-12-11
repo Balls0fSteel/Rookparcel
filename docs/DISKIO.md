@@ -195,7 +195,7 @@ A Linux mount unmounted under a running torrent leaves its mount point as an emp
 
 ## Writing at the disk's pace (proposed D103)
 
-Written 2026-12-11_133330_1796992410, not yet approved. The owner: "if I download to an SD card, it chokes up as soon as it starts to download faster. Maybe some smart throttle?" They also asked that it be storage agnostic: no guessing what kind of drive it is, and no tuning for each kind.
+Written 2026-12-11_133330_1796992410; approved 2026-12-11_142312_1796995392 (D103, answers under the questions). Part A built in 1.3.15 ("Part A as built" below); part B is next ([work file](work/disk-pace.md)). The owner: "if I download to an SD card, it chokes up as soon as it starts to download faster. Maybe some smart throttle?" They also asked that it be storage agnostic: no guessing what kind of drive it is, and no tuning for each kind.
 
 ### What happens on a memory card (measured 2026-12-11)
 
@@ -251,7 +251,26 @@ Removable, SD, MMC, USB and FAT/exFAT drives start part A with a sync from the f
 - **Q1.** Build A first, then B?
 - **Q2.** On by default? A only caps a drive that cannot keep up, so it could be on, as drive tuning is. B changes the piece order and could be its own box on the Gaming page ("Download in order when the disk is too slow").
 - **Q3.** A replaces "Slow downloads down (disk writes)" (same aim, a signal that works), or sits beside it?
+Answers of 2026-12-11_142312_1796995392: Q1 A first, then B; Q2 A on by default, B an opt-in box on the Gaming page and offered in the Setup Guide; Q3 A takes over "Slow downloads down (disk writes)".
+
 - **Q4.** Answered 2026-12-11_141836_1796995116: a file FAT cannot hold is refused before it downloads (D104, 1.3.14).
+
+### Part A as built (1.3.15)
+
+- **`disk/pace.rs`**, one `Pace` per drive (`smart::Drive::pace`). `write_run` reports each write to a file (not the part file) with its offset; a thread of the drive's own (`lt-sync`, made at the first write, gone after 30 s without one) syncs the batch's files when a batch is full or a second old: `fdatasync` on Linux, `fsync` on macOS and FreeBSD (`std`'s `sync_data` is `F_FULLFSYNC` on Apple), `FlushFileBuffers` on Windows. A writer waits while two batches are unsynced.
+- **Counting:** a write past a file's known end counts the gap too (FAT, exFAT and NTFS without sparse files write zeros there first; a new handle's length is read once). Without that, the card's first syncs looked like 50 kB/s and the cap stayed there.
+- **Rate:** when a batch was waiting as the sync before it ended, the drive was behind and wrote the batch in the time between the two ends (a moving average); otherwise only a higher rate is taken from the sync's own time. Batches are a second of that rate, 8-256 MiB (16 MiB at first).
+- **Engine (`engine/disk_limit.rs`):** each second, the slowest drive that fell behind (a writer waited, or more than a batch unsynced) caps the download at nine tenths of its rate (half the download's rate until measured), again after three seconds while it stays behind; once it keeps up the cap rises 5% a second or straight to nine tenths of its rate, and goes after 30 quiet seconds. Logger: "/dev/disk8 (removable, USB) cannot keep up: downloads limited to ... kB/s". Uploads keep part 4's read timing.
+- **Measured 2026-12-11, the owner's card, `lt-swarm download-disk --trace`, 1 GiB, 1 MiB pieces, four local seeds:**
+
+| Line | Paced | Unpaced |
+|---|---|---|
+| 20 MB/s | 113 s, steady after a 25 s start | 131 s, with about 60 s at 0 MB/s |
+| 40 MB/s | 70 s | 96 s, with about 40 s at 0 MB/s |
+| No limit (local seeds at 160 MB/s) | 2 GiB: 189 s and 244 s (before the gap counting) | 2 GiB: 291 s (all four peers timed out) and 145 s |
+
+  Without a limit the local seeds deliver gigabytes before the system writes any, so it can sort them all: that case varies most and favours no pacing; a real line delivers far slower. Peers never timed out with pacing. Status answers stayed under 50 ms in every run.
+- **Left for part B:** the start's 20-70 s at about 0 MB/s on FAT, while the card fills the new file with zeros up to the first far pieces. Not measured: an SSD run with a real line (syncs of up to 256 MiB), a hard disk, a share, Linux and Windows.
 
 ## Sources
 

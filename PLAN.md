@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Last updated: 2026-12-11_141836_1796995116
+Last updated: 2026-12-11_151401_1796998441
 
 Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D98](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
@@ -29,7 +29,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - **1.3.9 (not released):** D101, the Web UI password typed into `webui.json` is hashed at the start, `--webui-pass-file` and Docker's `ROOKPARCEL_WEBUI_PASS_FILE`. Open: BACKLOG "Web UI login outside the Web UI" (hand checks).
 - **1.3.10 (not released):** title dragging and border resizing for the five main WebUI dialogs.
 - **1.3.11 (not released):** issue #22, Expand All / Collapse All in the Add New Torrent window (every GUI and the Web UI) and Preferences' "Show the folders collapsed" (`files.add_collapsed`, off by default; D102). **1.3.12:** checked on screen on every GUI (VMs) and the Web UI; the Web UI list no longer shrinks under the pointer; five translations corrected. Open: answer #22.
-- **Memory cards (proposed D103, 2026-12-11):** downloads onto the owner's SD card stall for minutes (measured; CHANGELOG). Proposal: [DISKIO.md "Writing at the disk's pace"](docs/DISKIO.md#writing-at-the-disks-pace-proposed-d103), downloads capped at what really reaches the disk, then pieces in order while the disk is the limit. Waiting for the owner's Q1-Q3. **1.3.14 (not released):** a file over 4 GB is refused on a FAT32 drive before it downloads (D104).
+- **Memory cards (D103, 2026-12-11; [work file](docs/work/disk-pace.md)):** downloads onto the owner's SD card stalled for minutes. **1.3.15 (not released):** part A, downloads at the disk's pace (on by default). Next: part B, in order while the disk is the limit (opt-in box on the Gaming page and in the Setup Guide). Open: an SSD run on a real line. Found: `cargo fmt` and Windows x64 clippy fail on 1.3.13's Win32 code (`details.rs` formatting; unused imports in the `rookparcel` binary). **1.3.14 (not released):** a file over 4 GB is refused on a FAT32 drive before it downloads (D104).
 - **contrib/rookery (2026-12-11):** a service controller for nox on a server, from the owner's `rookery.sh`; fixes the AppImage SIGBUS on stop (CHANGELOG). Open: installed on the owner's server 2026-12-11 (nox 1.2.147 there: its `password` falls back to `--webui-pass` until nox is updated).
 - **Kept lines (D98, [RELEASING](docs/RELEASING.md#dropping-a-platform-d98)):** `release/1.2` (from `v1.2.147`) for `Rookparcel.app` on macOS 11-15, security and serious fixes only, until Apple stops updating macOS 15 (about autumn 2027). A fix to the parsers, the Web UI or the update check goes there too.
 - **Earlier:** 1.2.147, 1.2.146 and 1.2.145 (D93; open: BACKLOG "Fake download check"), 1.2.141 (issue #13, D92; open: answer #13, BACKLOG "Release review 1.2.140"), 1.2.137, 1.2.134 (issue #12), 1.2.127, 1.2.96 (D82-D89), 1.2.70-1.2.81; see CHANGELOG and the archive.

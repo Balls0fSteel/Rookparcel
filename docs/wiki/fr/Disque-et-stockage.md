@@ -84,7 +84,7 @@ Pour le télécharger, choisissez un dossier sur un autre lecteur, réglez le gr
 
 Les E/S disque intelligentes gardent l'ordinateur réactif pendant que Rookparcel lit et écrit. Leurs paramètres se trouvent dans **Options > Préférences > Jeux** (une page juste au-dessus d'Avancé dans la liste des pages).
 
-La case **Utiliser les E/S disque intelligentes** de l'Assistant de configuration active ou désactive d'un coup les quatre parties. Le réglage par lecteur est actif dès le départ ; la case ajoute les vérifications en douceur et le ralentissement quand un disque est occupé. *L'Assistant de configuration est nouveau dans la version 1.1.62. Les paramètres existent depuis la version 1.1.40 ; depuis la 1.2.79 ils sont sur la page Jeux, et les vérifications en douceur sont désactivées au départ.*
+La case **Utiliser les E/S disque intelligentes** de l'Assistant de configuration active ou désactive d'un coup les quatre parties. Le réglage par lecteur et, depuis la version 1.3.15, les téléchargements au rythme du disque sont actifs dès le départ ; la case ajoute les vérifications en douceur et le ralentissement des envois quand un disque est occupé. *L'Assistant de configuration est nouveau dans la version 1.1.62. Les paramètres existent depuis la version 1.1.40 ; depuis la 1.2.79 ils sont sur la page Jeux, et les vérifications en douceur sont désactivées au départ.*
 
 ### Vérification
 
@@ -118,12 +118,12 @@ Le Journal liste les lecteurs trouvés au démarrage, comme « Disk I/O: drive D
 
 ### Quand le disque est occupé
 
-Sous **Quand le disque est occupé**, les deux désactivés par défaut :
+Sous **Quand le disque est occupé** :
 
 | Paramètre | Signification |
 |---|---|
-| **Ralentir les téléchargements (écritures sur le disque)** | Tant qu'un lecteur répond aux écritures nettement plus lentement que d'habitude, divise par deux la vitesse de téléchargement pas à pas, sans jamais descendre sous 50 ko/s, puis la laisse remonter quand le disque est calme. |
-| **Ralentir les envois (lectures sur le disque)** | La même chose pour les envois, tant qu'un lecteur répond lentement aux lectures. Le partage envoie alors moins, ce qui compte sur les trackers qui comptabilisent votre ratio. |
+| **Ralentir les téléchargements (écritures sur le disque)** | *Activé par défaut depuis la version 1.3.15, et fonctionne autrement.* Les téléchargements suivent ce que chaque lecteur écrit vraiment. Rookparcel remet ses données au lecteur par lots d'environ une seconde d'écriture et attend chacun, au lieu de laisser des gigaoctets s'accumuler en mémoire. Tant qu'un lecteur prend du retard (une carte mémoire, une clé USB, un disque dur occupé), le téléchargement est limité un peu sous la vitesse que le lecteur accepte. Un lecteur qui suit n'est jamais limité. Avant la version 1.3.15 (désactivé par défaut), il se fiait à la durée de chaque écriture, ce qu'une carte mémoire ne montre pas avant de s'arrêter pendant des minutes. |
+| **Ralentir les envois (lectures sur le disque)** | Désactivé par défaut. Tant qu'un lecteur répond aux lectures nettement plus lentement que d'habitude, divise par deux la vitesse d'envoi pas à pas, sans jamais descendre sous 50 ko/s, puis la laisse remonter quand le disque est calme. Le partage envoie alors moins, ce qui compte sur les trackers qui comptabilisent votre ratio. |
 
 Ils ne relèvent jamais vos propres limites. Le ralentissement est un plafond par direction, partagé avec [Garder un ping bas](Garder-un-ping-bas) : le plafond le plus bas l'emporte. Tant qu'il retient une direction, la barre d'état l'affiche sous la forme « (auto ...) », et le Journal a une ligne pour cela.
 

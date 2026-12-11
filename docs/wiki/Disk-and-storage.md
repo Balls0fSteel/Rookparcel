@@ -82,7 +82,7 @@ To download it, choose a folder on another drive, set the large file to **Don't 
 
 Smart disk I/O keeps the computer responsive while Rookparcel reads and writes. Its settings are on **Options > Preferences > Gaming** (a page just above Advanced in the page list).
 
-The Setup Guide's **Use smart disk I/O** box turns all four parts on or off together. Per-drive tuning is on from the start; the box adds gentle checks and the slow-down while a disk is busy. *The Setup Guide is new in 1.1.62. The settings are in 1.1.40; they moved from Advanced > Disk I/O to the Gaming page in 1.2.79, and gentle checks have been off at first since then.*
+The Setup Guide's **Use smart disk I/O** box turns all four parts on or off together. Per-drive tuning and, since 1.3.15, downloads at the disk's pace are on from the start; the box adds gentle checks and the slow-down of uploads while a disk is busy. *The Setup Guide is new in 1.1.62. The settings are in 1.1.40; they moved from Advanced > Disk I/O to the Gaming page in 1.2.79, and gentle checks have been off at first since then.*
 
 ### Checking
 
@@ -116,12 +116,12 @@ The Logger lists the drives it found at start, as "Disk I/O: drive D: (HDD, SATA
 
 ### When the disk is busy
 
-Under **When the Disk Is Busy**, both off by default:
+Under **When the Disk Is Busy**:
 
 | Setting | Meaning |
 |---|---|
-| **Slow downloads down (disk writes)** | While a drive answers writes clearly slower than usual, halves the download rate step by step, never below 50 kB/s, and lets it grow again once the disk is quiet. |
-| **Slow uploads down (disk reads)** | The same for uploads, while a drive answers reads slowly. Seeding then uploads less, which matters on trackers that count your ratio. |
+| **Slow downloads down (disk writes)** | *On by default since 1.3.15, and works differently.* Downloads follow what each drive really writes. Rookparcel hands the drive its data in batches of about a second's writing and waits for each, instead of letting gigabytes pile up in memory. While a drive falls behind (a memory card, a USB stick, a busy hard disk), the download is limited a little under the rate the drive takes. A drive that keeps up is never limited. Before 1.3.15 (off by default) it went by how long single writes took, which a memory card does not show until it stops for minutes. |
+| **Slow uploads down (disk reads)** | Off by default. While a drive answers reads clearly slower than usual, halves the upload rate step by step, never below 50 kB/s, and lets it grow again once the disk is quiet. Seeding then uploads less, which matters on trackers that count your ratio. |
 
 They never raise your own limits. The slow-down is one cap per direction, shared with [Keep ping low](Keep-ping-low): the lower cap wins. While it holds a direction back, the status bar shows it as "(auto ...)", and the Logger has a line for it.
 
