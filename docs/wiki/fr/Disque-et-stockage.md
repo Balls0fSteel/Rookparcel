@@ -74,6 +74,12 @@ Si vous quittez pendant que des fichiers sont déplacés, la fenêtre de fermetu
 
 Si seuls certains fichiers d'un torrent ont disparu (supprimés à la main ou par un antivirus), seuls leurs morceaux sont téléchargés de nouveau. Si vous supprimez à la main tout le dossier d'un torrent, le torrent est lui aussi retenu. Pour renoncer aux anciennes données d'un torrent retenu et le télécharger à nouveau, ou pour prendre ce qui se trouve maintenant sur le disque, utilisez **Forcer la vérification** : elle vérifie les fichiers présents et télécharge le reste.
 
+## Fichiers de plus de 4 Go sur un lecteur FAT32
+
+*Nouveau dans la version 1.3.14.* Les cartes mémoire et les clés USB sont souvent formatées en FAT32, qui ne peut pas contenir de fichier de 4 Go ou plus. Rookparcel le vérifie désormais avant de télécharger : un torrent qui a un tel fichier, enregistré sur un lecteur FAT32, s'arrête avec une erreur qui nomme le fichier et indique qu'il est **trop grand pour ce lecteur** (*too large for this drive*). Rien n'est créé sur le lecteur. Il en va de même quand vous faites passer un tel fichier de **Ne pas télécharger** au téléchargement, et un déplacement vers un lecteur FAT32 (à la main ou par **Déplacer les téléchargements terminés vers :**) ne déplace rien.
+
+Pour le télécharger, choisissez un dossier sur un autre lecteur, réglez le gros fichier sur **Ne pas télécharger**, ou formatez le lecteur en exFAT (le formatage l'efface), puis cliquez sur **Démarrer**. exFAT et les autres systèmes de fichiers courants n'ont pas cette limite.
+
 ## E/S disque intelligentes
 
 Les E/S disque intelligentes gardent l'ordinateur réactif pendant que Rookparcel lit et écrit. Leurs paramètres se trouvent dans **Options > Préférences > Jeux** (une page juste au-dessus d'Avancé dans la liste des pages).

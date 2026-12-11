@@ -74,6 +74,12 @@ Si sale mientras se mueven archivos, la ventana de cierre espera a que terminen 
 
 Si solo faltan algunos archivos de un torrent (borrados a mano o por un antivirus), solo se vuelven a descargar sus piezas. Si borra a mano toda la carpeta de un torrent, el torrent también queda retenido. Para renunciar a los datos antiguos de un torrent retenido y descargarlo de nuevo, o para aceptar lo que hay ahora en el disco, use **Forzar comprobación**: comprueba los archivos que están y descarga el resto.
 
+## Archivos de más de 4 GB en unidades FAT32
+
+*Nuevo en 1.3.14.* Las tarjetas de memoria y las memorias USB suelen venir formateadas en FAT32, que no admite archivos de 4 GB o más. Rookparcel ahora lo comprueba antes de descargar: un torrent con un archivo así, guardado en una unidad FAT32, se detiene con un error que nombra el archivo y dice que es **demasiado grande para esta unidad** (*too large for this drive*). No se crea nada en la unidad. Lo mismo ocurre cuando pasa un archivo así de **No descargar** a descargarse, y un traslado a una unidad FAT32 (a mano o con **Mover las descargas completadas a:**) no mueve nada.
+
+Para descargarlo, elija una carpeta en otra unidad, ponga el archivo grande en **No descargar** o formatee la unidad en exFAT (formatearla la borra), y después pulse **Iniciar**. exFAT y los demás sistemas de archivos habituales no tienen ese límite.
+
 ## E/S de disco inteligente
 
 La E/S de disco inteligente mantiene el equipo con buena respuesta mientras Rookparcel lee y escribe. Sus ajustes están en **Opciones > Preferencias > Juegos** (una página justo encima de Avanzado en la lista de páginas).

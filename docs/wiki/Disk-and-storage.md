@@ -72,6 +72,12 @@ If you quit while files are moving, the closing window waits for the moves, with
 
 If only some of a torrent's files are gone (deleted by hand or by a virus scanner), only their pieces are downloaded again. If you delete a torrent's whole folder by hand, the torrent is held as well. To give up on a held torrent's old data and download it anew, or to take what is on the disk now, use **Force Re-Check**: it checks the files that are there and downloads the rest.
 
+## Files over 4 GB on FAT32 drives
+
+*New in 1.3.14.* Memory cards and USB sticks often come formatted as FAT32, which cannot hold a file of 4 GB or more. Rookparcel now checks before it downloads: a torrent with such a file, saved to a FAT32 drive, stops with an error that names the file and says it is **too large for this drive**. Nothing is made on the drive. The same happens when you set such a file from **Don't Download** to download, and a move to a FAT32 drive (by hand or by **Move completed downloads to:**) moves nothing.
+
+To download it, choose a folder on another drive, set the large file to **Don't Download**, or format the drive as exFAT (formatting erases it), then click **Start**. exFAT and the other usual file systems have no such limit.
+
 ## Smart disk I/O
 
 Smart disk I/O keeps the computer responsive while Rookparcel reads and writes. Its settings are on **Options > Preferences > Gaming** (a page just above Advanced in the page list).

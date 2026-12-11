@@ -4,6 +4,22 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-11_141836_1796995116: 1.3.14, files over 4 GB refused on FAT32 drives (D104)
+
+- **Problem (the owner):** memory cards and sticks come as FAT32, which holds no file of 4 GiB or
+  more; a torrent with such a file downloaded until a write past 4 GiB failed.
+- **Done (`core::disk`):** `drive::is_fat` asks the save path's file system (`statfs` type
+  `msdos`/`msdosfs`, Linux `MSDOS_SUPER_MAGIC`, Windows `GetVolumeInformationW` "FAT"/"FAT32";
+  not exFAT, not shares). The check stops a torrent with a wanted file over 4 GiB on FAT with a
+  `FileTooLarge` error naming the file ("too large for this drive (5.00 GB; ...) Choose a folder
+  on another drive, set the file to Don't Download, or format the drive as exFAT") before
+  anything is made; a file set from Don't Download and a move onto FAT are refused the same way.
+  Other torrents pay nothing: the file system is asked only for one with such a file.
+- **Checked:** a unit test with a hook (check, priority, move); `fat_drives` against the owner's
+  SD card (`RP_TEST_FAT_DIR=/Volumes/FAT`, and a non-FAT folder failing it); the real engine adding
+  a 5 GiB torrent to the card (stopped, nothing made) and to the SSD (runs). Core 1261 tests pass;
+  clippy for macOS, Linux and Windows. FreeBSD only in CI. Wiki "Disk and storage" in five languages.
+
 ## 2026-12-11_133330_1796992410: Downloads onto a memory card stall; proposal to write at the disk's pace (proposed D103)
 
 - **Problem (the owner):** downloading to an SD card "chokes up as soon as it starts to download

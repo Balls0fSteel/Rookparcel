@@ -117,10 +117,15 @@ pub(crate) struct Storage {
     /// Tests: the device of a directory that exists, in place of the real one.
     #[cfg(test)]
     device_hook: RwLock<Option<DeviceHook>>,
+    /// Tests: whether a directory is on FAT, in place of asking its file system.
+    #[cfg(test)]
+    fat_hook: RwLock<Option<FatHook>>,
 }
 
 #[cfg(test)]
 type DeviceHook = Arc<dyn Fn(&Path) -> Option<u64> + Send + Sync>;
+#[cfg(test)]
+type FatHook = Arc<dyn Fn(&Path) -> bool + Send + Sync>;
 
 /// D77: what a file's name carries after its own while the file is incomplete: µTorrent's
 /// `.!ut`, which Rookparcel writes, or qBittorrent's `.!qB`, which it only picks up. Neither is
@@ -354,6 +359,8 @@ impl Storage {
             save_device: Mutex::new(None),
             #[cfg(test)]
             device_hook: RwLock::new(None),
+            #[cfg(test)]
+            fat_hook: RwLock::new(None),
         };
         storage.rebuild_clash();
         storage
@@ -798,6 +805,34 @@ impl Storage {
                 Ok(())
             }
         }
+    }
+
+    /// Whether `dir` is on FAT ([`drive::is_fat`]).
+    fn is_fat(&self, dir: &Path) -> bool {
+        #[cfg(test)]
+        {
+            let hook = self.fat_hook.read().unwrap_or_else(|e| e.into_inner()).clone();
+            if let Some(hook) = hook {
+                return hook(dir);
+            }
+        }
+        drive::is_fat(dir)
+    }
+
+    /// The first file `wanted` picks that FAT could not hold, when `root` is on FAT: over
+    /// [`drive::FAT_MAX_FILE`], not a pad file nor one renamed to an absolute path (it is not
+    /// under `root`). The file system is asked only when the torrent has such a file, so other
+    /// torrents pay nothing.
+    fn too_large_for_fat(&self, root: &str, wanted: impl Fn(usize) -> bool) -> Option<usize> {
+        let mapped = self.mapped();
+        let fs = mapped.as_deref().unwrap_or(self.info.files());
+        let big = (0..fs.num_files()).find(|&f| {
+            fs.file_size(f) > drive::FAT_MAX_FILE
+                && !fs.pad_file_at(f)
+                && !fs.file_absolute_path(f)
+                && wanted(f)
+        })?;
+        self.is_fat(Path::new(root)).then_some(big)
     }
 
     /// D92: the length file `file` is pre-allocated to when it is made, while "Pre-allocate all
@@ -2281,6 +2316,23 @@ fn io_error(storage: &Storage, file: usize, e: io::Error) -> (String, Error) {
     (storage.file_path(file).to_string_lossy().into_owned(), Error::from(e))
 }
 
+/// D104: a file of `size` bytes on a FAT drive.
+fn fat_io_error(size: u64) -> io::Error {
+    // binary units, as the GUIs show sizes; FAT's limit is 4 GiB less one byte
+    let gb = size as f64 / (1u64 << 30) as f64;
+    io::Error::new(
+        io::ErrorKind::FileTooLarge,
+        format!(
+            "too large for this drive ({gb:.2} GB; its FAT32 file system holds files of less than 4 GB). \
+             Choose a folder on another drive, set the file to Don't Download, or format the drive as exFAT"
+        ),
+    )
+}
+
+fn fat_error(storage: &Storage, file: usize) -> (String, Error) {
+    io_error(storage, file, fat_io_error(storage.info.files().file_size(file)))
+}
+
 /// Writes one block and advances the piece's hash. Returns the verdict once the whole piece
 /// has been hashed.
 #[allow(clippy::too_many_arguments)]
@@ -2585,6 +2637,14 @@ fn check_files_probed(
     };
     if let Some(path) = claimed.and_then(|have| storage_gone(storage, have, sizes)) {
         return Err((path, Error::Io { kind: io::ErrorKind::NotFound, message: STORAGE_GONE.into() }));
+    }
+    // D104: a file FAT cannot hold stops the torrent before anything is made or downloaded
+    // (a file set to Don't Download is not made, so it does not count)
+    let priority = storage.lock_files().priority.clone();
+    if let Some(f) =
+        storage.too_large_for_fat(&storage.save_path(), |f| priority.get(f).is_some_and(|&p| p != 0))
+    {
+        return Err(fat_error(storage, f));
     }
     // the file system the files are made on from now on: one unmounted under the running
     // torrent gets none in its mount point ([`Storage::may_create`])
@@ -3084,6 +3144,11 @@ fn set_file_priority(storage: &Storage, ctx: &Ctx, priorities: &[u8]) -> Result<
         free_unneeded(storage, &st, &part)?;
     }
     drop(st);
+    // D104: a file set to download that FAT cannot hold stops the torrent; its priority stays
+    // as set, as for a full disk below
+    if let Some(f) = storage.too_large_for_fat(&storage.save_path(), |f| ticked.contains(&f)) {
+        return Err(fat_error(storage, f));
+    }
     // D92: a file ticked now gets its space at once, once every priority is stored (a file
     // system that cannot leaves it to be made as it downloads; the check said so in the Logger)
     match storage.make_all_allocated(ctx, ticked) {
@@ -3604,6 +3669,22 @@ fn move_storage(
                     return fail(MoveStatus::FileExist, path, FileOperation::FileStat, e);
                 }
             }
+        }
+    }
+
+    // D104: nothing moves onto FAT when one of the files could not go there (one on disk, or
+    // one still to download)
+    if matches!(flags, MoveFlags::AlwaysReplaceFiles | MoveFlags::FailIfExist | MoveFlags::DontReplace) {
+        let priority = storage.lock_files().priority.clone();
+        let wanted = |f: usize| priority.get(f).is_some_and(|&p| p != 0) || found(&at(f, &save_path));
+        if let Some(f) = storage.too_large_for_fat(&new_save_path, wanted) {
+            let (path, e) = (at(f, &new_save_path), fat_io_error(fs.file_size(f)));
+            return fail(
+                MoveStatus::FatalDiskError,
+                path.to_string_lossy().into_owned(),
+                FileOperation::FileCopy,
+                e,
+            );
         }
     }
 
@@ -5239,6 +5320,76 @@ pub(crate) mod tests {
         assert!(!new.join("test").exists());
         drop(r.disk);
         let _ = std::fs::remove_dir_all(&r.dir);
+    }
+
+    /// A torrent "test" with a 5 GiB file `big` and a small one, piece hashes made up (nothing
+    /// here hashes): FAT could not hold `big`.
+    fn big_file_torrent() -> Arc<TorrentInfo> {
+        let piece = 16u64 << 20;
+        let (big, small) = (5u64 << 30, 1000u64);
+        let pieces = (big + small).div_ceil(piece) as usize;
+        let mut b = format!(
+            "d4:infod5:filesld6:lengthi{big}e4:pathl3:bigeed6:lengthi{small}e4:pathl5:smalleee\
+             4:name4:test12:piece lengthi{piece}e6:pieces{}:",
+            pieces * 20
+        )
+        .into_bytes();
+        b.extend(std::iter::repeat_n(7u8, pieces * 20));
+        b.extend(b"ee");
+        Arc::new(TorrentInfo::from_bytes(&b).unwrap())
+    }
+
+    /// D104: on FAT (a hook here, by folder name) a wanted file of 4 GiB or more stops the check
+    /// before anything is made, a file set to download stops the priority change, and a move
+    /// there moves nothing. A file set to Don't Download, or another file system, is fine.
+    #[test]
+    fn files_fat_cannot_hold_are_refused() {
+        let dir = temp_dir("fat-limit");
+        let ctx = check_ctx();
+        let storage = |prio: Vec<u8>| {
+            let s = Arc::new(Storage::new(1, s(&dir.join("fat")), big_file_torrent(), prio, Arc::default()));
+            *s.fat_hook.write().unwrap() =
+                Some(Arc::new(|p: &Path| p.file_name().is_some_and(|n| n == "fat")));
+            s
+        };
+        let too_large = |r: Result<_, (String, Error)>| match r {
+            Err((path, Error::Io { kind: io::ErrorKind::FileTooLarge, message })) => {
+                assert!(path.ends_with("big"), "{path}");
+                assert!(message.contains("5.00 GB") && message.contains("exFAT"), "{message}");
+            }
+            other => panic!("unexpected {:?}", other.map(|_| ())),
+        };
+
+        let st = storage(Vec::new());
+        too_large(check_files(&st, &ctx, CheckMode::Full, &mut || {}).map(|_| ()));
+        assert!(!dir.join("fat").exists(), "nothing is made");
+
+        // not wanted: checked as usual, and refused once it is set to download
+        let st = storage(vec![0, 4]);
+        assert!(check_files(&st, &ctx, CheckMode::Full, &mut || {}).is_ok());
+        too_large(set_file_priority(&st, &ctx, &[4, 4]).map(|_| ()));
+
+        // another file system: nothing to refuse
+        let other =
+            Arc::new(Storage::new(2, s(&dir.join("ntfs")), big_file_torrent(), Vec::new(), Arc::default()));
+        *other.fat_hook.write().unwrap() =
+            Some(Arc::new(|p: &Path| p.file_name().is_some_and(|n| n == "fat")));
+        assert!(check_files(&other, &ctx, CheckMode::Full, &mut || {}).is_ok());
+
+        // a move onto FAT moves nothing and makes no folder there; elsewhere it moves
+        let dest = dir.join("card").join("fat");
+        let (status, path, error) =
+            move_storage(&other, &ctx, &s(&dest), MoveFlags::AlwaysReplaceFiles, &mut Vec::new());
+        assert_eq!((status, path), (MoveStatus::FatalDiskError, s(&dir.join("ntfs"))));
+        let e = error.expect("refused");
+        assert!(e.file.ends_with("big"), "{}", e.file);
+        assert!(matches!(e.error, Error::Io { kind: io::ErrorKind::FileTooLarge, .. }), "{:?}", e.error);
+        assert!(!dest.exists());
+        let elsewhere = dir.join("ntfs2");
+        let (status, path, error) =
+            move_storage(&other, &ctx, &s(&elsewhere), MoveFlags::AlwaysReplaceFiles, &mut Vec::new());
+        assert_eq!((status, path), (MoveStatus::NoError, s(&elsewhere)), "{error:?}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A mount unmounted under a running torrent leaves its empty mount point, on the file

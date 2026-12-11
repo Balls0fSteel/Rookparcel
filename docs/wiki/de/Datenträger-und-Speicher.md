@@ -74,6 +74,12 @@ Wenn Sie beenden, während Dateien verschoben werden, wartet das Schließen-Fens
 
 Fehlen nur einige Dateien eines Torrents (von Hand oder von einem Virenscanner gelöscht), werden nur deren Teile erneut heruntergeladen. Löschen Sie den ganzen Ordner eines Torrents von Hand, wird der Torrent ebenfalls gehalten. Um die alten Daten eines gehaltenen Torrents aufzugeben und sie neu herunterzuladen oder um zu übernehmen, was jetzt auf der Festplatte liegt, verwenden Sie **Erneut prüfen**: Es prüft die vorhandenen Dateien und lädt den Rest herunter.
 
+## Dateien über 4 GB auf FAT32-Laufwerken
+
+*Neu in 1.3.14.* Speicherkarten und USB-Sticks sind oft mit FAT32 formatiert, das keine Datei von 4 GB oder mehr aufnehmen kann. Rookparcel prüft das jetzt vor dem Herunterladen: Ein Torrent mit einer solchen Datei, der auf einem FAT32-Laufwerk gespeichert wird, hält mit einem Fehler an, der die Datei nennt und sagt, dass sie **zu groß für dieses Laufwerk** ist (*too large for this drive*). Auf dem Laufwerk wird nichts angelegt. Dasselbe gilt, wenn Sie eine solche Datei von **Nicht herunterladen** auf Herunterladen stellen, und ein Verschieben auf ein FAT32-Laufwerk (von Hand oder über **Abgeschlossene Downloads verschieben nach:**) verschiebt nichts.
+
+Um sie herunterzuladen, wählen Sie einen Ordner auf einem anderen Laufwerk, stellen die große Datei auf **Nicht herunterladen** oder formatieren das Laufwerk mit exFAT (das Formatieren löscht es) und klicken dann auf **Starten**. exFAT und die anderen üblichen Dateisysteme haben diese Grenze nicht.
+
 ## Intelligente Festplatten-E/A
 
 Die intelligente Festplatten-E/A hält den Computer reaktionsschnell, während Rookparcel liest und schreibt. Ihre Einstellungen finden Sie unter **Optionen > Einstellungen > Gaming** (eine Seite direkt über „Erweitert“ in der Seitenliste).

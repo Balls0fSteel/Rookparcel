@@ -74,6 +74,12 @@ Az **Eltávolítás és > Adatok törlése** a `.!ut` vagy `.!qB` fájlt csak ak
 
 Ha egy torrentnek csak néhány fájlja tűnt el (kézzel vagy vírusirtó törölte), csak a darabjaik töltődnek le újra. Ha egy torrent teljes mappáját kézzel törli, a torrentet ugyanúgy visszatartja. Ha le akar mondani a visszatartott torrent régi adatairól és újra le akarja tölteni, vagy el akarja fogadni, ami most a lemezen van, használja a **Kényszerített ellenőrzés** parancsot: ez ellenőrzi a meglévő fájlokat, és letölti a többit.
 
+## 4 GB-nál nagyobb fájlok FAT32 meghajtón
+
+*Új az 1.3.14-ben.* A memóriakártyák és az USB-kulcsok gyakran FAT32 formázásúak, ez pedig nem tud 4 GB-os vagy nagyobb fájlt tárolni. A Rookparcel ezt most a letöltés előtt ellenőrzi: az a torrent, amelyben ilyen fájl van, és FAT32 meghajtóra menti, hibával leáll, amely megnevezi a fájlt, és azt mondja, hogy **túl nagy ehhez a meghajtóhoz** (*too large for this drive*). A meghajtón semmi sem jön létre. Ugyanez történik, ha egy ilyen fájlt a **Ne töltse le** értékről letöltésre állít, és a FAT32 meghajtóra való áthelyezés (kézzel vagy a **Kész letöltések áthelyezése ide:** beállítással) semmit sem helyez át.
+
+A letöltéshez válasszon mappát egy másik meghajtón, állítsa a nagy fájlt **Ne töltse le** értékre, vagy formázza a meghajtót exFAT-ra (a formázás törli), majd kattintson az **Indítás** gombra. Az exFAT-nak és a többi szokásos fájlrendszernek nincs ilyen korlátja.
+
 ## Okos lemez I/O
 
 Az okos lemez I/O reagálóképesen tartja a számítógépet, amíg a Rookparcel olvas és ír. A beállításai a **Beállítások > Tulajdonságok > Játék** oldalon vannak (a Haladó fölötti oldal az oldallistában).
