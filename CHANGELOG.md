@@ -4,6 +4,20 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-11_094222_1796978542: 1.3.8, the Add Torrent window resizes by its border on Windows (issue #23)
+
+- **Reported:** the resize cursor shows on the Add Torrent window's edges, but a drag changes nothing.
+- **Cause:** the dialog is made from a fixed-frame template (`DS_MODALFRAME`) and got `WS_THICKFRAME` by
+  `SetWindowLongPtr` after creation. The hit test follows the style (so the cursor shows), but the
+  system menu was built at creation without a Size item, and Windows starts no sizing from the border
+  without it (`WM_NCLBUTTONDOWN` arrived, no `WM_SYSCOMMAND`). The notices window had the same code.
+- **Fix:** `Template::sizable` builds both with the sizing border and maximize box from the start
+  (no `DS_MODALFRAME`).
+- **Checked:** new ignored test `a_dragged_border_resizes_the_window` drives the real mouse (failed
+  before, passes after; run it by hand, it takes the mouse) on the Windows VM; its 221 Win32 tests pass.
+  Mac: the Add window is made `Resizable` (`dialogs::window`); GTK: default resizable window, no
+  `set_resizable(false)`; the Web UI's dialog has no frame to drag. Only Win32 was affected.
+
 ## 2026-12-11_090015_1796976015: 1.3.7, column menu and order on every detail table (issue #24)
 
 - **Asked (issue #24, Windows):** show or hide the Details Pane's columns from a right-click on the

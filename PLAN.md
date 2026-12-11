@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Last updated: 2026-12-11_090015_1796976015
+Last updated: 2026-12-11_094222_1796978542
 
 Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D98](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
@@ -25,6 +25,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - **1.3.5 (not released):** issue #25, the General tab's label columns sized to their widest label (Win32; long translations touched their values). Open: answer #25.
 - **1.3.6 (not released):** issue #21, the Done bar coloured by state (seeding teal, finished green; D99) on every GUI and the General tab's Comment line; colours tested for contrast everywhere (D100), the Win32 General tab scrolls, cut-off text audited in 35 languages on Win32, GTK and the Mac and fixed. Open: answer #21; BACKLOG "Done bar and Comment", "Colours and cut-off text".
 - **1.3.7 (not released):** issue #24, every detail table (Trackers, Peers, Pieces, Files) hides and shows columns from a header right-click menu and reorders them by dragging, on Win32, GTK, the Mac and the Web UI; kept per tab. Open: answer #24; BACKLOG "Detail table columns (issue #24)".
+- **1.3.8 (not released):** issue #23, the Add Torrent (and notices) window now resizes by its border on Windows (it was built fixed and given a sizing border later; Windows needs the Size item in its system menu). Open: answer #23.
 - **Kept lines (D98, [RELEASING](docs/RELEASING.md#dropping-a-platform-d98)):** `release/1.2` (from `v1.2.147`) for `Rookparcel.app` on macOS 11-15, security and serious fixes only, until Apple stops updating macOS 15 (about autumn 2027). A fix to the parsers, the Web UI or the update check goes there too.
 - **Earlier:** 1.2.147, 1.2.146 and 1.2.145 (D93; open: BACKLOG "Fake download check"), 1.2.141 (issue #13, D92; open: answer #13, BACKLOG "Release review 1.2.140"), 1.2.137, 1.2.134 (issue #12), 1.2.127, 1.2.96 (D82-D89), 1.2.70-1.2.81; see CHANGELOG and the archive.
 - **Settings guard (D70, 1.2.55-1.2.57):** hand checks in BACKLOG "Settings guard".
