@@ -306,6 +306,8 @@ pub fn pages(features: Features) -> Vec<Page> {
                     fixed: false,
                     help: None,
                 }),
+                // D103 part B, offered here too (the owner): on its own, not inside the box above
+                Item::Field(Field { indent: false, needs: &[], ..pref_field("disk_in_order") }),
                 Item::Note(disks_note),
             ],
         },
@@ -524,6 +526,20 @@ mod tests {
         // untouched: tuning stays on and gentle checks off, as they are by default
         let same = finish(&o, &[(SMART_DISK, "false")]).unwrap();
         assert!(!same.settings.check_gently && same.settings.tune_for_drive);
+    }
+
+    /// D103 part B on the disks page, on its own: off by default, the box sets only it.
+    #[test]
+    fn download_in_order_when_the_disk_is_slow() {
+        let o = opts();
+        let on = finish(&o, &[("disk_in_order", "true")]).unwrap();
+        assert!(!o.settings.disk_in_order && on.settings.disk_in_order);
+        let mut back = on.settings.clone();
+        back.disk_in_order = false;
+        assert_eq!(back, o.settings, "nothing else changed");
+        let disks = pages(ALL).into_iter().find(|p| p.key == "guide.disks").unwrap();
+        let f = pref_pages::fields(std::slice::from_ref(&disks)).find(|f| f.key == "disk_in_order").unwrap();
+        assert!(f.needs.is_empty() && !f.indent, "not tied to a box the guide does not show");
     }
 
     #[test]

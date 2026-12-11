@@ -715,6 +715,7 @@ PrefDrives=Disky
 PrefTuneForDrive=Přizpůsobit typu disku (SSD, pevný disk, síť)
 PrefDiskBusy=Když je disk vytížený
 PrefDiskSlowDownloads=Zpomalit stahování (zápisy na disk)
+PrefDiskInOrder=Stahovat popořadě, dokud je disk příliš pomalý
 PrefDiskSlowUploads=Zpomalit odesílání (čtení z disku)
 PrefDiskIoNote=Pokud je typ disku rozpoznán chybně, opravte ho v drive_overrides na stránce Rozšířené.
 PrefHelpHint=Najeďte myší na nastavení pro nápovědu, F1 pro průvodce

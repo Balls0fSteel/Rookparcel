@@ -40,6 +40,8 @@ pub struct Options {
     pub trace: bool,
     /// Download the pieces in order.
     pub sequential: bool,
+    /// The downloader's `disk_in_order` (D103 part B).
+    pub in_order: bool,
 }
 
 pub fn run(o: &Options) -> ExitCode {
@@ -111,6 +113,7 @@ fn run_once(o: &Options, src: &Path, torrent: &[u8], round: usize, hold: bool) -
     let mut ls = settings();
     ls.use_write_cache = hold;
     ls.disk_slow_downloads = o.pace;
+    ls.disk_in_order = o.in_order;
     if o.rate > 0 {
         ls.download_rate_limit = (o.rate * 1_000_000).min(u64::from(u32::MAX)) as u32;
     }

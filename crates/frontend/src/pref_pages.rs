@@ -1284,6 +1284,15 @@ pub fn pages(features: Features) -> Vec<Page> {
                     |o| o.settings.disk_slow_downloads,
                     |o, v| o.settings.disk_slow_downloads = v,
                 )),
+                // D103 part B: only while the download is slowed for the disk
+                F(checkbox(
+                    "disk_in_order",
+                    S::PrefDiskInOrder,
+                    |o| o.settings.disk_in_order,
+                    |o, v| o.settings.disk_in_order = v,
+                )
+                .indent()
+                .needs(&["disk_slow_downloads"])),
                 F(checkbox(
                     "disk_slow_uploads",
                     S::PrefDiskSlowUploads,

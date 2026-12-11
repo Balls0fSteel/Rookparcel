@@ -1264,6 +1264,10 @@ PrefTuneForDrive=Tune for the drive type (SSD, hard disk, network)
 # Group title: while a drive answers more slowly than usual.
 PrefDiskBusy=When the Disk Is Busy
 PrefDiskSlowDownloads=Slow downloads down (disk writes)
+
+# Indented under "Slow downloads down (disk writes)": while that slows a download because
+# its drive cannot keep up, the pieces come mostly in order.
+PrefDiskInOrder=Download in order while the disk is too slow
 PrefDiskSlowUploads=Slow uploads down (disk reads)
 
 # drive_overrides is a setting's name: keep it.
@@ -2359,6 +2363,7 @@ help.PrefCheckRateLimit=Caps each check's reading speed at the MB/s beside, for 
 help.PrefActiveChecking=How many drives are checked at the same time, one torrent per drive; torrents on the same drive wait their turn. At most eight; on the Advanced page, -1 also means eight.
 help.PrefTuneForDrive=Detects whether each save folder is on an SSD, a hard disk, a removable drive or a network share, and lets a hard disk or removable drive do two disk jobs at once, a network server four. drive_overrides on the Advanced page corrects a wrong guess.
 help.PrefDiskSlowDownloads=Downloads follow what each drive really writes: the data goes to the drive in batches instead of piling up in memory, and while a drive falls behind (a memory card, a USB stick, a busy hard disk) the download is limited a little under the rate the drive takes. A drive that keeps up is never limited. It never raises your own limits. On by default since 1.3.15.
+help.PrefDiskInOrder=While a drive cannot keep up and downloads are slowed for it, the torrents saved there download their pieces mostly in order: the next 128 MB of each torrent first, the rarest of those first, then the rest in order. A memory card or USB stick then writes much faster (on FAT and exFAT it no longer fills gaps with zeros) and a hard disk seeks less. Off by default: the swarm gets rare pieces from you a little later, only while the disk is the limit. A torrent set to Download in Sequential Order keeps that order.
 help.PrefDiskSlowUploads=While a drive answers reads clearly slower than usual, halves the upload rate step by step, never below 50 kB/s, and lets it grow again once the disk is quiet. Seeding then uploads less.
 help.PrefLockEnable=Offers File > Lock Rookparcel, its shortcut and the tray's Lock. Unticking asks for the PIN, removes it and takes the Lock command away until the box is ticked again. Changes at once, without OK.
 help.PrefLockSetPin=Asks for a new lock PIN of 4 to 6 digits, twice. Only while no PIN is set; saved at once.

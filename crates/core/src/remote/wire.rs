@@ -640,6 +640,7 @@ wire_struct!(Settings {
     drive_overrides,
     disk_slow_downloads,
     disk_slow_uploads,
+    disk_in_order,
     append_incomplete_ext,
     preallocate_files,
     urlseed_pipeline_size,

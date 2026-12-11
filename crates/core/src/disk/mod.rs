@@ -1502,16 +1502,22 @@ impl DiskIo {
     }
 
     /// D103: the drive that fell behind its writes since the last call, the slowest if several
-    /// (described, with the rate it takes once measured).
-    pub fn paced_drive(&self) -> Option<(String, Option<u64>)> {
+    /// (its key, its description, and the rate it takes once measured).
+    pub fn paced_drive(&self) -> Option<(String, String, Option<u64>)> {
         self.drives
             .all()
             .into_iter()
             .filter_map(|d| {
                 let st = d.pace.poll();
-                st.behind.then(|| (d.id.describe.clone(), st.rate))
+                st.behind.then(|| (d.id.key.clone(), d.id.describe.clone(), st.rate))
             })
-            .min_by_key(|(_, rate)| rate.unwrap_or(0))
+            .min_by_key(|(_, _, rate)| rate.unwrap_or(0))
+    }
+
+    /// The key of the drive `storage` is on, once a disk thread has looked it up (never looked
+    /// up here: detection is disk work).
+    pub fn known_drive_key(&self, storage: &Storage) -> Option<String> {
+        storage.drive.read().unwrap_or_else(|e| e.into_inner()).as_ref().map(|(_, d)| d.id.key.clone())
     }
 
     /// Drives seen for the first time since the last call, and notes, for the Logger.

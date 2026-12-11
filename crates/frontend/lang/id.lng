@@ -715,6 +715,7 @@ PrefDrives=Drive
 PrefTuneForDrive=Sesuaikan dengan jenis drive (SSD, hard disk, jaringan)
 PrefDiskBusy=Saat disk sibuk
 PrefDiskSlowDownloads=Perlambat unduhan (penulisan ke disk)
+PrefDiskInOrder=Unduh berurutan selama disk terlalu lambat
 PrefDiskSlowUploads=Perlambat unggahan (pembacaan dari disk)
 PrefDiskIoNote=Untuk membetulkan drive yang jenisnya salah terdeteksi, atur di drive_overrides di halaman Lanjutan.
 PrefHelpHint=Arahkan penunjuk ke pengaturan untuk bantuan, F1 untuk panduan

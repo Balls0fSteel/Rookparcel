@@ -23,7 +23,7 @@ Egyéb ellenőrizendők:
 - **Seedek és peerek.** A seed nélküli torrent nem fejeződhet be. A **Trackerek** lap megmutatja, válaszolnak-e a trackerek; a **Peerek** lap azt, kikhez csatlakozott. Lásd [Torrent részletek és fájlok](Torrent-részletek-és-fájlok).
 - **Magnet hivatkozások.** Ezeknek előbb a többi peertől kell megkapniuk a torrent fájllistáját, és a legtöbbhöz a DHT is kell: tartsa bekapcsolva a **DHT-hálózat bekapcsolása** beállítást a Tulajdonságok > BitTorrent oldalon.
 - **Sebességkorlátok.** Nézze meg a **Tulajdonságok > Sávszélesség** oldalt és a torrent saját korlátait (a jobb gombos menü **Sávszélesség** pontja, vagy a **Jellemzők**). A 0 korlátlant jelent.
-- **Foglalt lemez.** Ha be van kapcsolva a **Letöltések lassítása (lemezírások)** (Tulajdonságok > Játék), a Rookparcel csökkenti a letöltési sebességet, amíg a lemez lassan válaszol.
+- **Lassú vagy foglalt lemez.** Ha be van kapcsolva a **Letöltések lassítása (lemezírások)** (Tulajdonságok > Játék; az 1.3.15 óta alapértelmezés szerint be van kapcsolva), a Rookparcel annyira tartja a letöltést, amennyit a lemez ténylegesen kiír, így egy memóriakártya vagy USB-kulcs már nem áll meg percekre. Az ugyanezen az oldalon lévő **Letöltés sorrendben, amíg a lemez túl lassú** gyorsabb írást ad egy ilyen lemeznek.
 - **Proxy a peerkapcsolatokhoz.** Ha be van kapcsolva a **Proxy használata a peerkapcsolatokhoz**, senki sem tud csatlakozni Önhöz, így kevesebb a peer.
 - **A bejövő kapcsolatok hiánya** (lent) szintén sebességbe kerül: csak olyan peerekhez érhet el, amelyek maguk is fogadnak kapcsolatot.
 

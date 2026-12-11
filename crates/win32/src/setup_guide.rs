@@ -825,6 +825,7 @@ mod tests {
                 "auto_rate_limit",
                 CONNECTION,
                 SMART_DISK,
+                "disk_in_order",
                 "assoc.autostart",
                 "assoc.torrent",
                 "assoc.magnet"

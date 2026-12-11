@@ -84,7 +84,9 @@ What each choice gives up:
 - each drive is tuned for its type (SSD, hard disk, network share);
 - transfers slow down while a disk answers slowly.
 
-The tuning per drive is on from the start. The box adds gentle checks and the slow-down while a disk is busy. Checks take longer while something else uses the disk. **Options > Preferences > Gaming** sets each part on its own. See [Disk and storage](Disk-and-storage).
+The tuning per drive and, since 1.3.15, downloads at the disk's pace are on from the start. The box adds gentle checks and the slow-down of uploads while a disk is busy. Checks take longer while something else uses the disk. **Options > Preferences > Gaming** sets each part on its own. See [Disk and storage](Disk-and-storage).
+
+*New in 1.3.16:* **Download in order while the disk is too slow**, on the same page, is a box of its own and off at first. Tick it if you download to a memory card, a USB stick or a hard disk: while the disk cannot keep up, pieces then come mostly in order, which such disks write much faster. See [Disk and storage](Disk-and-storage#when-the-disk-is-busy).
 
 ## Page 5: This computer
 

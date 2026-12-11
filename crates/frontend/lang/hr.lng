@@ -715,6 +715,7 @@ PrefDrives=Pogoni
 PrefTuneForDrive=Prilagodi vrsti pogona (SSD, tvrdi disk, mreža)
 PrefDiskBusy=Kad je disk zauzet
 PrefDiskSlowDownloads=Uspori preuzimanja (zapisivanje na disk)
+PrefDiskInOrder=Preuzimaj redom dok je disk prespor
 PrefDiskSlowUploads=Uspori slanja (čitanje s diska)
 PrefDiskIoNote=Ako je vrsta pogona pogrešno prepoznata, ispravite je u drive_overrides na stranici Napredno.
 PrefHelpHint=Zadržite pokazivač iznad postavke za pomoć, F1 za vodič

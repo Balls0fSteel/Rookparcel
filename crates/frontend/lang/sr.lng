@@ -715,6 +715,7 @@ PrefDrives=Дискови
 PrefTuneForDrive=Прилагоди врсти диска (SSD, хард диск, мрежа)
 PrefDiskBusy=Када је диск заузет
 PrefDiskSlowDownloads=Успори преузимања (уписи на диск)
+PrefDiskInOrder=Преузимај редом док је диск преспор
 PrefDiskSlowUploads=Успори слања (читања са диска)
 PrefDiskIoNote=Ако је врста диска погрешно препозната, исправите је у drive_overrides на страници Напредно.
 PrefHelpHint=Задржите показивач изнад подешавања за помоћ, F1 за водич

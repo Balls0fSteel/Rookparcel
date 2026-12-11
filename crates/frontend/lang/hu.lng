@@ -715,6 +715,7 @@ PrefDrives=Meghajtók
 PrefTuneForDrive=Hangolás a meghajtó típusához (SSD, merevlemez, hálózat)
 PrefDiskBusy=Ha a lemez foglalt
 PrefDiskSlowDownloads=Letöltések lassítása (lemezírások)
+PrefDiskInOrder=Letöltés sorrendben, amíg a lemez túl lassú
 PrefDiskSlowUploads=Feltöltések lassítása (lemezolvasások)
 PrefDiskIoNote=Ha a Rookparcel egy meghajtó típusát hibásan ismeri fel, a helyeset a Haladó oldal drive_overrides beállításában adhatja meg.
 PrefHelpHint=Vigye az egeret egy beállítás fölé a súgóért, F1 az útmutatóért

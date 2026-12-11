@@ -195,7 +195,7 @@ A Linux mount unmounted under a running torrent leaves its mount point as an emp
 
 ## Writing at the disk's pace (proposed D103)
 
-Written 2026-12-11_133330_1796992410; approved 2026-12-11_142312_1796995392 (D103, answers under the questions). Part A built in 1.3.15 ("Part A as built" below); part B is next ([work file](work/disk-pace.md)). The owner: "if I download to an SD card, it chokes up as soon as it starts to download faster. Maybe some smart throttle?" They also asked that it be storage agnostic: no guessing what kind of drive it is, and no tuning for each kind.
+Written 2026-12-11_133330_1796992410; approved 2026-12-11_142312_1796995392 (D103, answers under the questions). Part A built in 1.3.15, part B in 1.3.16 ("Part A as built" and "Part B as built" below; [work file](work/done/disk-pace.md)). The owner: "if I download to an SD card, it chokes up as soon as it starts to download faster. Maybe some smart throttle?" They also asked that it be storage agnostic: no guessing what kind of drive it is, and no tuning for each kind.
 
 ### What happens on a memory card (measured 2026-12-11)
 
@@ -270,7 +270,15 @@ Answers of 2026-12-11_142312_1796995392: Q1 A first, then B; Q2 A on by default,
 | No limit (local seeds at 160 MB/s) | 2 GiB: 189 s and 244 s (before the gap counting) | 2 GiB: 291 s (all four peers timed out) and 145 s |
 
   Without a limit the local seeds deliver gigabytes before the system writes any, so it can sort them all: that case varies most and favours no pacing; a real line delivers far slower. Peers never timed out with pacing. Status answers stayed under 50 ms in every run.
-- **Left for part B:** the start's 20-70 s at about 0 MB/s on FAT, while the card fills the new file with zeros up to the first far pieces. Not measured: an SSD run with a real line (syncs of up to 256 MiB), a hard disk, a share, Linux and Windows.
+- **Left for part B:** the start's 20-70 s at about 0 MB/s on FAT, while the card fills the new file with zeros up to the first far pieces.
+
+### Part B as built (1.3.16)
+
+- **Picker (`engine/picker.rs`, `set_disk_order`):** within each priority, the pieces in a window after the first one still wanted come first, rarest first among them (random among equals), then the rest in piece order. The window is 128 MiB of pieces (at least 4). The user's Download in Sequential Order wins. The window moves with the lazy rebuild (at most every 500 ms).
+- **Engine (`engine/disk_limit.rs`, `apply_disk_order`):** with `disk_in_order` (off by default), the running torrents on the drive the download is capped for (by drive key, as the disk threads found it) get the window; all go back to rarest first once the cap goes. Not used while no cap holds, so the first second of a download is still in random order (the 10 s left at the start on the card).
+- **Settings and UI:** `disk_in_order` (remote protocol 27), "Download in order while the disk is too slow", indented under the download box and greyed without it on every GUI and the Web UI, and on the Setup Guide's disks page as a box of its own (the owner's choice). 34 translations (Gemini reviewed them: seven changed).
+- **Fixed in part A on the way (1.3.16):** a batch smaller than the batch size waited for the syncing thread's idle time (30 s) when the sync before had been fast: only a full batch woke the thread (seen on Linux, where tmpfs syncs at once). Batches no longer hold the files open (`Weak`: a file the pool closes is skipped, so a rename is never blocked), files with under 256 KiB in a batch are not synced, and Linux syncs with `sync_file_range` instead of `fdatasync` (no journal commit per file): 3,000 tiny files took over 120 s on Linux before, 0.7 s after.
+- **Measured 2026-12-11, the owner's card, 1 GiB:** 93 s at 20 MB/s (A alone 113 s, unpaced 131 s) and 52-59 s at 40 MB/s (A alone 70 s, unpaced 96 s). The internal SSD, 2 GiB without a limit: 11.9-14.6 s paced against 12.7 s unpaced (noise). Linux and Windows: all core tests pass (Ubuntu VM, Windows ARM64 VM). Not measured: a hard disk, a share, a real swarm.
 
 ## Sources
 

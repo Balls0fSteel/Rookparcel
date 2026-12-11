@@ -23,6 +23,8 @@ const HOLD_AFTER_CUT: u32 = 3;
 const RELEASE_SECS: u32 = 30;
 /// The lowest cap, bytes a second.
 const MIN_CAP: u32 = 50_000;
+/// D103 part B: the window of pieces picked first, after the first one still wanted.
+const ORDER_WINDOW_BYTES: u64 = 128 << 20;
 
 /// One direction's cap.
 #[derive(Default)]
@@ -64,6 +66,10 @@ pub(super) struct DiskLimit {
     totals: [u64; 2],
     /// What the Logger was last told per direction: busy or not.
     logged: [bool; 2],
+    /// D103 part B: the drive (key) the download is capped for, while it is.
+    capped_drive: Option<String>,
+    /// Some picker was put in disk order.
+    in_order: bool,
 }
 
 impl DiskLimit {
@@ -103,7 +109,8 @@ impl Engine {
         // a drive behind its writes slows the download, slow reads the upload
         let mut drive = [None, None];
         let mut takes = [None, None];
-        if let Some((d, rate)) = paced {
+        let paced_key = paced.as_ref().map(|(k, _, _)| k.clone());
+        if let Some((_, d, rate)) = paced {
             drive[DOWNLOAD] = Some(d);
             takes[DOWNLOAD] = rate.map(|r| r.min(u64::from(u32::MAX)) as u32);
         }
@@ -131,12 +138,42 @@ impl Engine {
             }
         }
         self.disk_limit.totals = totals;
+        // the drive the download cap is for: the one behind now, else the one it was cut for
+        self.disk_limit.capped_drive = match self.disk_limit.ctl[DOWNLOAD].cap {
+            Some(_) => paced_key.or(self.disk_limit.capped_drive.take()),
+            None => None,
+        };
         for m in log {
             self.disk_log(m);
         }
         if self.disk_limit.caps() != had {
             let ping = self.ping_caps();
             self.apply_auto_caps(ping);
+        }
+        self.apply_disk_order();
+    }
+
+    /// D103 part B: with `disk_in_order`, the running torrents on the drive the download is
+    /// capped for pick their pieces mostly in order; the others, and all of them once the cap
+    /// goes, as before. A torrent whose drive no disk thread has looked up yet is left as it is.
+    fn apply_disk_order(&mut self) {
+        let target = self.disk_limit.capped_drive.clone().filter(|_| self.settings.disk_in_order);
+        if target.is_none() && !self.disk_limit.in_order {
+            return;
+        }
+        self.disk_limit.in_order = target.is_some();
+        for id in self.active_ids() {
+            let key = match (&target, self.torrent_ref(id).and_then(|t| t.storage.as_ref())) {
+                (Some(_), Some(s)) => self.disk.known_drive_key(s),
+                _ => None,
+            };
+            let Some(t) = self.torrent(id) else { continue };
+            let window =
+                (ORDER_WINDOW_BYTES / u64::from(t.piece_length.max(1))).clamp(4, u64::from(u32::MAX)) as u32;
+            let on = key.is_some() && key == target;
+            if let Some(p) = t.picker.as_mut() {
+                p.set_disk_order(on.then_some(window));
+            }
         }
     }
 }

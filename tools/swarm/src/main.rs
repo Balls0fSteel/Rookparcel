@@ -63,7 +63,7 @@ USAGE:
                         [--load THREADS] [--rounds N] [--seed N]
     lt-swarm download-disk --dir DIR [--mb N] [--piece-kib N] [--seeds N] [--rate MB/S]
                            [--load THREADS] [--rounds N] [--write-cache off|on|both]
-                           [--no-pace] [--sequential] [--trace]
+                           [--no-pace] [--in-order] [--sequential] [--trace]
 ";
 
 fn main() -> ExitCode {
@@ -266,6 +266,7 @@ fn main() -> ExitCode {
                 pace: true,
                 trace: false,
                 sequential: false,
+                in_order: false,
             };
             let mut it = args[1..].iter();
             while let Some(a) = it.next() {
@@ -280,6 +281,10 @@ fn main() -> ExitCode {
                     }
                     "--sequential" => {
                         opts.sequential = true;
+                        continue;
+                    }
+                    "--in-order" => {
+                        opts.in_order = true;
                         continue;
                     }
                     _ => {}

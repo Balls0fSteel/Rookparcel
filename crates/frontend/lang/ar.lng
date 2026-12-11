@@ -715,6 +715,7 @@ PrefDrives=الأقراص
 PrefTuneForDrive=الضبط حسب نوع القرص (SSD، قرص صلب، شبكة)
 PrefDiskBusy=عندما يكون القرص مشغولًا
 PrefDiskSlowDownloads=إبطاء التنزيلات (الكتابة على القرص)
+PrefDiskInOrder=التنزيل بالترتيب ما دام القرص بطيئًا جدًا
 PrefDiskSlowUploads=إبطاء الرفع (القراءة من القرص)
 PrefDiskIoNote=لتصحيح قرص اكتُشف نوعه خطأً، اضبط نوعه في drive_overrides في صفحة متقدم.
 PrefHelpHint=مرّر المؤشر فوق إعداد لعرض المساعدة، واضغط F1 للدليل

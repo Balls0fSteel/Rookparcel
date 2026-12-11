@@ -221,10 +221,11 @@ More: [Web UI](Web-UI), [Sonarr, Radarr and Prowlarr](Sonarr-Radarr-and-Prowlarr
 
 | Setting | What it does |
 |---|---|
-| **Slow downloads down (disk writes)** | While a drive answers writes clearly slower than usual, halves the download rate step by step, never below 50 kB/s, and lets it grow again once the disk is quiet. |
-| **Slow uploads down (disk reads)** | The same for uploads while a drive answers reads slowly. |
+| **Slow downloads down (disk writes)** | On by default since 1.3.15. Downloads follow what each drive really writes: while a drive falls behind (a memory card, a USB stick, a busy hard disk), the download is limited a little under the rate the drive takes. |
+| **Download in order while the disk is too slow** | Off by default. While downloads are slowed for a drive, its torrents download their pieces mostly in order, which a memory card or hard disk writes much faster. |
+| **Slow uploads down (disk reads)** | While a drive answers reads clearly slower than usual, halves the upload rate step by step, never below 50 kB/s, and lets it grow again once the disk is quiet. |
 
-A drive whose type is detected wrongly can be corrected with `drive_overrides` on the Advanced page. Only **Tune for the drive type** is on at first; the other boxes are off.
+A drive whose type is detected wrongly can be corrected with `drive_overrides` on the Advanced page. **Tune for the drive type** and **Slow downloads down (disk writes)** are on at first; the other boxes are off.
 
 More: [Keep ping low](Keep-ping-low), [Disk and storage](Disk-and-storage).
 
