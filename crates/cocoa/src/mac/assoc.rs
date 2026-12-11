@@ -137,6 +137,8 @@ pub fn check(mtm: objc2::MainThreadMarker) {
         "",
         &[tr!(BtnOk), tr!(BtnCancel)],
         move |b| {
+            // What's New waited for the question
+            crate::mainq::on_main(crate::setup_guide::held_whats_new);
             if b != 0 {
                 return;
             }

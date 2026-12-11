@@ -148,7 +148,8 @@ fn features(remote: bool) -> Features {
     Features { desktop: !remote, packaged: !crate::mac::associations_settable(), ..Features::default() }
 }
 
-/// Options > Setup Guide: answers applied as Preferences applies them.
+/// Options > Setup Guide: answers applied as Preferences applies them. The guide and What's New
+/// share one window: while one is open, the other's menu item brings it to the front.
 pub fn open() {
     if let Some(g) = OPEN.with(|o| o.borrow().clone()) {
         g.window.makeKeyAndOrderFront(None);
@@ -188,8 +189,10 @@ fn rebased(
 /// What's New held since the start (D105), once the main window is on screen (not while it is
 /// hidden or locked: `lifecycle::show_window` asks again).
 pub fn held_whats_new() {
-    let shown = ui().is_some_and(|u| u.window.isVisible());
-    if !shown || crate::lock::is_locked() {
+    // nor beside a sheet of the window (the translocation notice, the association question) or
+    // over the Setup Guide: each asks again when it closes
+    let free = ui().is_some_and(|u| u.window.isVisible() && u.window.attachedSheet().is_none());
+    if !free || crate::lock::is_locked() || OPEN.with(|o| o.borrow().is_some()) {
         return;
     }
     if let Some(entries) = with_core(|c| c.take_whats_new()).flatten() {
@@ -650,6 +653,8 @@ impl Guide {
         }
         dialogs::retire(self.id);
         OPEN.with(|o| o.borrow_mut().take());
+        // What's New held while this window (the Setup Guide) was open
+        crate::mainq::on_main(held_whats_new);
         let done = self.done.borrow_mut().take();
         // Quit is not Skip: a first start's settings stay unsaved, so the guide asks again (as
         // GTK, whose quit never closes the window through its close request)

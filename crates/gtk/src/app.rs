@@ -2225,10 +2225,7 @@ fn start_tray(window: &gtk::ApplicationWindow) {
     let tray = Tray::start(crate::tray::Hooks {
         activate: Box::new(toggle_window),
         command: Box::new(tray_command),
-        limits: Box::new(|download| {
-            with_app(|a| limits::menu(&a.prefs, a.scheduler.mode(), download))
-                .unwrap_or_else(|| limits::menu(&Prefs::default(), Mode::Full, download))
-        }),
+        limits: Box::new(|download| with_app(|a| limits::menu(&a.prefs, a.scheduler.mode(), download))),
         set_limit: Box::new(tray_limit),
         state: Box::new(|| {
             // Lock is offered with a PIN, and never while the lock is off (D71)

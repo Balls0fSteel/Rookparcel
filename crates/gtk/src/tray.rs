@@ -142,8 +142,9 @@ pub struct Hooks {
     /// A left click on the icon.
     pub activate: Box<dyn Fn()>,
     pub command: Box<dyn Fn(Command)>,
-    /// The download (`true`) or upload limit's menu, as the status bar's.
-    pub limits: Box<dyn Fn(bool) -> limits::Menu>,
+    /// The download (`true`) or upload limit's menu, as the status bar's; `None` while the
+    /// owner cannot say (its state is in use): the menu laid out stays.
+    pub limits: Box<dyn Fn(bool) -> Option<limits::Menu>>,
     /// A choice of that menu: the global download (`true`) or upload limit, bytes per second;
     /// `None` for Custom....
     pub set_limit: Box<dyn Fn(bool, Option<u32>)>,
@@ -489,7 +490,7 @@ mod sni {
         /// limit submenus gets a new layout (their check marks and greying follow).
         pub fn sync_limits(&self) {
             let changed = [true, false].into_iter().fold(false, |changed, download| {
-                let now = (self.hooks.limits)(download);
+                let Some(now) = (self.hooks.limits)(download) else { return changed };
                 let slot = &mut self.limits.borrow_mut()[usize::from(!download)];
                 let differs = slot.as_ref().is_some_and(|m| *m != now);
                 *slot = Some(now);
@@ -502,7 +503,18 @@ mod sni {
 
         /// The download (`true`) or upload limit menu now, kept as the one laid out.
         fn limit_menu(&self, download: bool) -> limits::Menu {
-            let m = (self.hooks.limits)(download);
+            let kept = self.limits.borrow()[usize::from(!download)].clone();
+            let m = match (self.hooks.limits)(download) {
+                Some(m) => m,
+                // (the owner busy: what was laid out, else the defaults' menu)
+                None => kept.unwrap_or_else(|| {
+                    limits::menu(
+                        &rookparcel_frontend::prefs::Prefs::default(),
+                        rookparcel_frontend::scheduler::Mode::Full,
+                        download,
+                    )
+                }),
+            };
             self.limits.borrow_mut()[usize::from(!download)] = Some(m.clone());
             m
         }

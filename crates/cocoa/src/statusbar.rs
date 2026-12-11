@@ -117,6 +117,8 @@ pub fn title(cmd: Command) -> Option<String> {
 /// Opens a speed part's menu above it.
 fn pop_up(b: &NSButton) {
     let Some(menu) = b.menu() else { return };
+    // its items checked (and the note and current limit hidden or shown) before it is measured
+    menu.update();
     // above the part (the point is the menu's top left corner): the bar is at the bottom
     let up = menu.size().height;
     let at = NSPoint::new(0.0, if b.isFlipped() { -up } else { b.bounds().size.height + up });

@@ -73,7 +73,8 @@ pub fn started(mtm: MainThreadMarker) {
                 tr!(MacTranslocated),
                 "",
                 &[],
-                |_| {},
+                // What's New waited for the notice
+                |_| crate::mainq::on_main(crate::setup_guide::held_whats_new),
                 mtm,
             );
         }

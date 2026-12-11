@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Last updated: 2026-12-11_173031_1797006631
+Last updated: 2026-12-11_192203_1797013323
 
 Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D98](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
@@ -24,7 +24,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - **1.3.4-1.3.12 (not released; CHANGELOG and its archive):** status-bar limits (1.3.4), issue #25's label columns (1.3.5), issue #21's Done bar colours and contrast tests (D99, D100; 1.3.6), issue #24's detail columns (1.3.7), issue #23's resizable Add window (1.3.8), D101's Web UI password (1.3.9), movable WebUI dialogs (1.3.10), issue #22's Expand / Collapse All (D102; 1.3.11-1.3.12). Open: answer #21-#25; BACKLOG "GTK desktop checks", "Done bar and Comment", "Colours and cut-off text", "Detail table columns (issue #24)", "Web UI login outside the Web UI".
 - **Memory cards (D103, 2026-12-11; [work file](docs/work/done/disk-pace.md)):** downloads onto the owner's SD card stalled for minutes. **1.3.15-1.3.16 (not released):** downloads at the disk's pace (on by default) and in order while the disk is too slow (opt-in box, also in the Setup Guide). Open: a hard disk, a share and a real swarm, never measured.
 - **1.3.17 (not released): What's New after an update (D105, every GUI and the Web UI; [work file](docs/work/done/whats-new.md)).** A new feature gets an entry in `frontend::whats_new::ENTRIES` (version, title, text, Preferences fields, strings in 34 languages). Open: the Win32 window by eye; the hu/tr version line and hr/sr address form by native speakers.
-- **1.3.18 (not released): release review of 1.3.4-1.3.17** (CHANGELOG): engine pacing, What's New, Web UI, Win32 and GTK fixes. Open: BACKLOG "Release review 1.3.18".
+- **1.3.18-1.3.19 (not released): release review of 1.3.4-1.3.17 and its open items** (CHANGELOG): engine pacing, What's New, Web UI, Win32, GTK and Mac fixes, menu letters in every language. Open: a run of the pacing on the owner's SD card before release.
 - **contrib/rookery (2026-12-11):** a service controller for nox on a server, from the owner's `rookery.sh`; fixes the AppImage SIGBUS on stop (CHANGELOG). Open: installed on the owner's server 2026-12-11 (nox 1.2.147 there: its `password` falls back to `--webui-pass` until nox is updated).
 - **Kept lines (D98, [RELEASING](docs/RELEASING.md#dropping-a-platform-d98)):** `release/1.2` (from `v1.2.147`) for `Rookparcel.app` on macOS 11-15, security and serious fixes only, until Apple stops updating macOS 15 (about autumn 2027). A fix to the parsers, the Web UI or the update check goes there too.
 - **Earlier:** 1.2.147, 1.2.146 and 1.2.145 (D93; open: BACKLOG "Fake download check"), 1.2.141 (issue #13, D92; open: answer #13, BACKLOG "Release review 1.2.140"), 1.2.137, 1.2.134 (issue #12), 1.2.127, 1.2.96 (D82-D89), 1.2.70-1.2.81; see CHANGELOG and the archive.
