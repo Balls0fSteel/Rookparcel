@@ -162,6 +162,7 @@ pub const EXCLUDE_NAMES: &str = "files.exclude";
 pub const EXCLUDE_LIST: &str = "files.exclude_names";
 /// D93's check box.
 pub const FAKE_CHECK: &str = "files.fake_check";
+pub const ADD_COLLAPSED: &str = "files.add_collapsed";
 
 /// BitTorrent > IP Filter: the switch, the file, and the list from an address instead (D75).
 pub const IPFILTER_ENABLE: &str = "ipfilter.enable";
@@ -583,6 +584,13 @@ pub fn pages(features: Features) -> Vec<Page> {
         .needs(&[EXCLUDE_NAMES])),
         // D93, `fake_check`
         F(checkbox(FAKE_CHECK, S::PrefFakeCheck, |o| o.gui.fake_check, |o, v| o.gui.fake_check = v)),
+        // issue #22, `add_collapsed`
+        F(checkbox(
+            ADD_COLLAPSED,
+            S::PrefAddCollapsed,
+            |o| o.gui.add_collapsed,
+            |o, v| o.gui.add_collapsed = v,
+        )),
     ]);
     let mut general = vec![
         Group(S::PrefLanguage),

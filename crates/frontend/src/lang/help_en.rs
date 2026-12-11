@@ -96,6 +96,8 @@ helps! {
     PrefExcludeNames = "Files whose names match one of these patterns are not downloaded: they start unchecked in torrents you add from now on. Separate the patterns with semicolons; * stands for any characters and ? for one, and case does not matter, as in *.lnk; Thumbs.db; *sample*. Only a file's own name counts, not its folders. You can still tick such a file in the Add New Torrent window, or later on the Files tab. A torrent whose every file matches is left alone.";
     /// frontend: crates/frontend/src/fake_check.rs (check: the rules, Level::Hold / Warn), fake_hold.rs (Checks: magnets in upload mode until their file list, the held and marked torrents)
     PrefFakeCheck = "Before a torrent you add downloads anything, its file names and sizes are checked for signs of a fake: a program posing as a video (Film.mp4.exe), a program in a film, album or book, or a film locked in an archive with a password file. Such a torrent is held until you decide. Weaker signs, such as a 1080p film of 200 MB, only mark it as suspicious. Nothing is sent anywhere, and the files themselves are left to your antivirus.";
+    /// frontend: crates/frontend/src/add.rs (Setup::add_collapsed, FileTree::for_add, collapse_all)
+    PrefAddCollapsed = "The Add New Torrent window starts with every folder of the torrent closed, so a torrent with many subfolders is easy to scan. Expand All and Collapse All in the window open or close them all at any time.";
 
     // ---- Preferences > Directories
     /// frontend: crates/frontend/src/options.rs (GuiOptions::download_dir)

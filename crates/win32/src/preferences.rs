@@ -156,6 +156,9 @@ const GEOIP_URL: &str = "https://db-ip.com";
 const ID_ICON_PACK: u16 = id(1, 16);
 /// "Check new torrents for signs of a fake download" (`files.fake_check`, D93), on by default.
 const ID_FAKE_CHECK: u16 = id(1, 17);
+/// "Show the folders collapsed in the Add New Torrent window" (`files.add_collapsed`, issue #22),
+/// off by default.
+const ID_ADD_COLLAPSED: u16 = id(1, 18);
 // Directories
 const ID_DL_DIR: u16 = id(2, 1);
 const ID_DL_BROWSE: u16 = id(2, 2);
@@ -351,6 +354,7 @@ const FIELD_KEYS: &[(u16, &str)] = &[
     (ID_SHOW_ADD, "ui.show_add_dialog"),
     (ID_EXCLUDE, pref_pages::EXCLUDE_NAMES),
     (ID_FAKE_CHECK, pref_pages::FAKE_CHECK),
+    (ID_ADD_COLLAPSED, pref_pages::ADD_COLLAPSED),
     (ID_EXCLUDE_LIST, pref_pages::EXCLUDE_LIST),
     (ID_DL_DIR, "dir.download"),
     (ID_MOVE, "dir.move_completed"),
@@ -569,6 +573,7 @@ static FIELDS: &[Field] = &[
     Field::Check { id: ID_SHOW_ADD, get: |o| o.gui.show_add_dialog, set: |o, v| o.gui.show_add_dialog = v },
     Field::Check { id: ID_EXCLUDE, get: |o| o.gui.exclude_names, set: |o, v| o.gui.exclude_names = v },
     Field::Check { id: ID_FAKE_CHECK, get: |o| o.gui.fake_check, set: |o, v| o.gui.fake_check = v },
+    Field::Check { id: ID_ADD_COLLAPSED, get: |o| o.gui.add_collapsed, set: |o, v| o.gui.add_collapsed = v },
     // stored tidy (`; ` between the patterns), as the other interfaces store it
     Field::Text {
         id: ID_EXCLUDE_LIST,
@@ -1489,19 +1494,20 @@ fn build_at(points: Option<u16>) -> (Vec<u16>, Vec<(u16, u16)>) {
     b.ctl(BUTTON, ID_RESOLVE_COUNTRY, CHECK, [8, 98, 290, 10], tr!(PrefPeerCountries));
     let (link_class, link_text) = geoip_link();
     b.ctl(link_class, ID_GEOIP_LINK, TAB, [20, 111, 278, 9], &link_text);
-    // the rows from here on 13 apart rather than 14, so the fake download check's box (D93)
-    // fits above the help frame
-    b.group([0, 126, W, 44], tr!(PrefTray));
+    // the rows from here on 12 apart rather than 14, so the fake download check's box (D93) and
+    // the collapsed folders' box (issue #22) fit above the help frame
+    b.group([0, 126, W, 42], tr!(PrefTray));
     b.ctl(BUTTON, ID_CLOSE_TRAY, CHECK, [8, 139, 290, 10], tr!(PrefCloseToTray));
-    b.ctl(BUTTON, ID_MIN_TRAY, CHECK, [8, 152, 290, 10], tr!(PrefMinimizeToTray));
-    b.group([0, 174, W, 98], tr!(PrefWhenAdding));
-    b.ctl(BUTTON, ID_ADD_STOPPED, CHECK, [8, 187, 290, 10], tr!(PrefDontStart));
-    b.ctl(BUTTON, ID_ACTIVATE, CHECK, [8, 200, 290, 10], tr!(PrefActivateWindow));
-    b.ctl(BUTTON, ID_SHOW_ADD, CHECK, [8, 213, 290, 10], tr!(PrefShowAddDialog));
-    b.ctl(BUTTON, ID_FAKE_CHECK, CHECK, [8, 226, 290, 10], tr!(PrefFakeCheck));
+    b.ctl(BUTTON, ID_MIN_TRAY, CHECK, [8, 151, 290, 10], tr!(PrefMinimizeToTray));
+    b.group([0, 171, W, 106], tr!(PrefWhenAdding));
+    b.ctl(BUTTON, ID_ADD_STOPPED, CHECK, [8, 184, 290, 10], tr!(PrefDontStart));
+    b.ctl(BUTTON, ID_ACTIVATE, CHECK, [8, 196, 290, 10], tr!(PrefActivateWindow));
+    b.ctl(BUTTON, ID_SHOW_ADD, CHECK, [8, 208, 290, 10], tr!(PrefShowAddDialog));
+    b.ctl(BUTTON, ID_ADD_COLLAPSED, CHECK, [8, 220, 290, 10], tr!(PrefAddCollapsed));
+    b.ctl(BUTTON, ID_FAKE_CHECK, CHECK, [8, 232, 290, 10], tr!(PrefFakeCheck));
     // the patterns under their box (D74), greyed while it is off (`update_exclude_controls`)
-    b.ctl(BUTTON, ID_EXCLUDE, CHECK, [8, 239, 290, 10], tr!(PrefExcludeNames));
-    b.ctl(EDIT, ID_EXCLUDE_LIST, LINE, [20, 252, 282, 13], "");
+    b.ctl(BUTTON, ID_EXCLUDE, CHECK, [8, 244, 290, 10], tr!(PrefExcludeNames));
+    b.ctl(EDIT, ID_EXCLUDE_LIST, LINE, [20, 257, 282, 13], "");
 
     b.page(2);
     b.group([0, 0, W, 96], tr!(PrefDownloadLocation));
@@ -4766,6 +4772,63 @@ mod tests {
         let mut prefs = Prefs::default();
         o.store(&mut prefs);
         assert!(!Options::load(&prefs, "unused").gui.fake_check);
+    }
+
+    /// UI Settings > When Adding Torrents (issue #22): the collapsed folders' box, off by default,
+    /// between the window's and the fake check's, inside its group and above the help frame.
+    #[test]
+    fn add_collapsed_on_ui_settings() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowRect;
+        let mut f = Fixture::new(defaults());
+        f.page(1);
+        unsafe {
+            assert!(shown(item(f.dlg, ID_ADD_COLLAPSED)));
+            assert!(!checked(f.dlg, ID_ADD_COLLAPSED), "off by default");
+        }
+        assert_eq!(f.text(ID_ADD_COLLAPSED), tr!(PrefAddCollapsed));
+        let rect = |id| unsafe {
+            let mut r: RECT = std::mem::zeroed();
+            GetWindowRect(item(f.dlg, id), &mut r);
+            r
+        };
+        assert!(rect(ID_SHOW_ADD).bottom <= rect(ID_ADD_COLLAPSED).top);
+        assert!(rect(ID_ADD_COLLAPSED).bottom <= rect(ID_FAKE_CHECK).top);
+        assert!(rect(ID_EXCLUDE_LIST).bottom < rect(ID_HELP_FRAME).top, "above the help frame");
+        f.check(ID_ADD_COLLAPSED, true);
+        f.click(ID_APPLY);
+        let o = f.last_applied();
+        assert!(o.gui.add_collapsed);
+        let mut prefs = Prefs::default();
+        o.store(&mut prefs);
+        assert!(Options::load(&prefs, "unused").gui.add_collapsed);
+    }
+
+    /// UI Settings > When Adding Torrents, in every language: the group's boxes keep their order
+    /// and none is cut off or runs into the help frame.
+    #[test]
+    fn when_adding_group_fits_in_every_language() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowRect;
+        for l in rookparcel_frontend::lang::LANGUAGES {
+            rookparcel_frontend::lang::init(l.code);
+            let mut f = Fixture::new(defaults());
+            f.page(1);
+            let rect = |id| unsafe {
+                let mut r: RECT = std::mem::zeroed();
+                GetWindowRect(item(f.dlg, id), &mut r);
+                r
+            };
+            let ids = [ID_ADD_STOPPED, ID_ACTIVATE, ID_SHOW_ADD, ID_ADD_COLLAPSED, ID_FAKE_CHECK, ID_EXCLUDE];
+            for w in ids.windows(2) {
+                assert!(rect(w[0]).bottom <= rect(w[1]).top, "{}: {} over {}", l.code, w[0], w[1]);
+            }
+            for id in ids {
+                let r = rect(id);
+                let need = unsafe { crate::fit::need_of(item(f.dlg, id), false) }.unwrap();
+                assert!(need <= r.right - r.left, "{}: {id} cut off: {need} > {}", l.code, r.right - r.left);
+            }
+            assert!(rect(ID_EXCLUDE_LIST).bottom < rect(ID_HELP_FRAME).top, "{}", l.code);
+        }
+        rookparcel_frontend::lang::init("en");
     }
 
     /// BitTorrent > IP Filter (D75): the file's controls grey while the list comes from an

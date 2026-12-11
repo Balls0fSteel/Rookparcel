@@ -1827,6 +1827,15 @@ strings! {
     /// Preferences > UI Settings > When Adding Torrents: check box, on by default. Only names and
     /// sizes are looked at; nothing is sent anywhere.
     PrefFakeCheck = "Check new torrents for signs of a fake download";
+
+    // ---- Folders in the Add New Torrent window (issue #22)
+
+    /// Preferences > UI Settings > When Adding Torrents: check box, off by default.
+    PrefAddCollapsed = "Show the folders collapsed in the Add New Torrent window";
+    /// Add New Torrent window: opens every folder of the file list (button and menu item).
+    AddExpandAll = "Expand All";
+    /// Add New Torrent window: closes every folder of the file list (button and menu item).
+    AddCollapseAll = "Collapse All";
     /// The Status column of a torrent held by the check: it downloads nothing until the user
     /// decides.
     StatusHeldSuspicious = "Held: suspicious";

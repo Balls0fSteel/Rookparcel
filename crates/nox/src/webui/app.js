@@ -3680,6 +3680,8 @@
   function openAddDialog(file, info, setup) {
     const tree = buildTree(info.files || []);
     summarize(tree);
+    // Preferences' "Show the folders collapsed in the Add New Torrent window" (issue #22)
+    if (info.collapsed) for (const node of tree.nodes) if (node.dir) node.expanded = false;
     // cur: the keyboard's row; typed: the type-ahead's letters
     addState = { file, info, tree, sel: new Set(), anchor: -1, filter: null, cur: -1, typed: "", typedAt: 0 };
     $("add-filter").value = "";
@@ -4034,6 +4036,9 @@
         "-",
         { label: T("MenuCheck"), run: () => setChecks(rows, true) },
         { label: T("MenuUncheck"), run: () => setChecks(rows, false) },
+        "-",
+        { label: T("AddExpandAll"), run: () => addExpandAll(true) },
+        { label: T("AddCollapseAll"), run: () => addExpandAll(false) },
       ],
       ev.clientX,
       ev.clientY
@@ -4041,6 +4046,15 @@
   });
   $("add-all").addEventListener("click", () => addState && setChecks(addState.tree.roots, true));
   $("add-none").addEventListener("click", () => addState && setChecks(addState.tree.roots, false));
+  // Expand All / Collapse All (issue #22); while the filter is on every shown folder stays open,
+  // so only the remembered state changes
+  const addExpandAll = (open) => {
+    if (!addState) return;
+    for (const node of addState.tree.nodes) if (node.dir) node.expanded = open;
+    renderAddFiles();
+  };
+  $("add-expand").addEventListener("click", () => addExpandAll(true));
+  $("add-collapse").addEventListener("click", () => addExpandAll(false));
   $("add-cancel").addEventListener("click", closeAddDialog);
   addDlg.addEventListener("close", () => layerClosed(closeAddDialog));
   addDlg.addEventListener("cancel", (ev) => {

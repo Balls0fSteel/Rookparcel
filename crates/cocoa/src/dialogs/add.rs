@@ -7,7 +7,9 @@
 //! The file tree is an `NSOutlineView` (`table::outline`) over the frontend's [`FileTree`] by
 //! node. A click on a row's check box (the image before its name) checks or unchecks it; a double
 //! click opens or closes a folder and checks or unchecks a file; the context menu sets the
-//! priority, checks or unchecks the selected rows (or the clicked one).
+//! priority, checks or unchecks the selected rows (or the clicked one) or opens or closes every
+//! folder (Expand All / Collapse All, also buttons under the tree; Preferences can start the
+//! window with the folders closed, issue #22).
 //!
 //! The filter field above the tree keeps the files whose paths match and their folders
 //! (expanded), with "12 of 3,400 files" beside it; Select All / None and the menu then act on
@@ -56,6 +58,8 @@ const CLICK: u8 = 8;
 const CHECK: u8 = 9;
 const UNCHECK: u8 = 10;
 const FILTER: u8 = 11;
+const EXPAND_ALL: u8 = 12;
+const COLLAPSE_ALL: u8 = 13;
 /// `PRIORITY + i`: `PRIORITIES[i]`.
 const PRIORITY: u8 = 16;
 
@@ -313,6 +317,11 @@ fn show(req: AddRequest, mtm: MainThreadMarker) {
     }
     let tree = Rc::new(RefCell::new(files));
     let (scroll, outline, source) = files_outline(&tree, id, mtm);
+    // Preferences' "Show the folders collapsed" (issue #22); the outline opens every folder
+    if setup.add_collapsed {
+        set_folders_open(&outline, false);
+    }
+    // (the tree has them closed too, from `FileTree::for_add`)
     layout::activate(&[scroll.heightAnchor().constraintGreaterThanOrEqualToConstant(160.0)]);
     // the filter field and its count, between the torrent's facts and the tree
     let filter = ui::search_field(&ui::text(tr!(FilesFilterCue)), cmd(id, FILTER), mtm);
@@ -328,6 +337,8 @@ fn show(req: AddRequest, mtm: MainThreadMarker) {
         &[
             &ui::button_tr(tr!(MenuSelectAll), cmd(id, ALL), mtm),
             &ui::button_tr(tr!(MenuSelectNone), cmd(id, NONE), mtm),
+            &ui::button_tr(tr!(AddExpandAll), cmd(id, EXPAND_ALL), mtm),
+            &ui::button_tr(tr!(AddCollapseAll), cmd(id, COLLAPSE_ALL), mtm),
         ],
         mtm,
     );
@@ -478,9 +489,33 @@ fn files_outline(
     items.push(Item::Sep);
     items.push(Item::Cmd { cmd: cmd(id, CHECK), title: ui::text(tr!(MenuCheck)), key: None });
     items.push(Item::Cmd { cmd: cmd(id, UNCHECK), title: ui::text(tr!(MenuUncheck)), key: None });
+    items.push(Item::Sep);
+    items.push(Item::Cmd { cmd: cmd(id, EXPAND_ALL), title: ui::text(tr!(AddExpandAll)), key: None });
+    items.push(Item::Cmd { cmd: cmd(id, COLLAPSE_ALL), title: ui::text(tr!(AddCollapseAll)), key: None });
     // SAFETY: the outline keeps its menu; the items' target is the shared RPTarget.
     unsafe { outline.setMenu(Some(&menu::build("", &items, mtm))) };
     (scroll, outline, source)
+}
+
+/// Expand All (`open`) or Collapse All: every folder of the outline opens or closes. A closed
+/// folder's rows leave the selection, as AppKit has it.
+fn set_folders_open(outline: &NSOutlineView, open: bool) {
+    if open {
+        // SAFETY: nil expands every top-level item and, with true, everything below.
+        unsafe { outline.expandItem_expandChildren(None, true) };
+        return;
+    }
+    // from the last row up, so the rows still to visit keep their places
+    for row in (0..outline.numberOfRows()).rev() {
+        let Some(item) = outline.itemAtRow(row) else { continue };
+        let item: &AnyObject = &item;
+        // SAFETY: the item is one of the outline's own (from `itemAtRow:`).
+        unsafe {
+            if outline.isExpandable(Some(item)) && outline.isItemExpanded(Some(item)) {
+                outline.collapseItem(Some(item));
+            }
+        }
+    }
 }
 
 impl Dialog {
@@ -508,6 +543,9 @@ impl Dialog {
             ALL | NONE => {
                 self.tree.borrow_mut().set_all(act == ALL);
                 self.changed();
+            }
+            EXPAND_ALL | COLLAPSE_ALL => {
+                self.expand_all(act == EXPAND_ALL);
             }
             CLICK => self.click(mtm),
             CHECK | UNCHECK => {
@@ -619,12 +657,21 @@ impl Dialog {
     /// all expanded, with nothing selected; the count beside the field follows.
     fn filter_changed(&self) {
         let text = ui::value(&self.filter);
+        // the outline opens and closes folders by itself: the tree learns their state before a
+        // filter starts, so `restore_folders` gives it back afterwards
+        if !self.tree.borrow().filter().is_on() {
+            let states = self.outline_folders();
+            self.tree.borrow_mut().remember_expanded(states);
+        }
         let changed = self.tree.borrow_mut().set_filter(&text);
         if changed {
             self.outline.selectRowIndexes_byExtendingSelection(&table::index_set(Vec::new()), false);
             self.outline.reloadData();
-            // SAFETY: nil expands every top-level item and, with true, everything below.
-            unsafe { self.outline.expandItem_expandChildren(None, true) };
+            // every folder open while filtering; after it, as the tree remembers them
+            set_folders_open(&self.outline, true);
+            if !self.tree.borrow().filter().is_on() {
+                self.restore_folders();
+            }
         }
         let tree = self.tree.borrow();
         let on = tree.filter().is_on();
@@ -637,6 +684,49 @@ impl Dialog {
             self.count.setStringValue(&ns(&text));
         }
         self.count.setHidden(!on);
+    }
+
+    /// Expand All / Collapse All: the tree remembers it; the outline follows unless the filter is
+    /// on (its folders stay open, as in the other windows), and then once it is cleared.
+    fn expand_all(&self, open: bool) {
+        let filtering = {
+            let mut tree = self.tree.borrow_mut();
+            tree.set_all_expanded(open);
+            tree.filter().is_on()
+        };
+        if !filtering {
+            set_folders_open(&self.outline, open);
+        }
+    }
+
+    /// The shown folders as (node, open) in the outline.
+    fn outline_folders(&self) -> Vec<(usize, bool)> {
+        (0..self.outline.numberOfRows())
+            .filter_map(|row| {
+                let node = self.node_at(row)?;
+                let item = self.outline.itemAtRow(row)?;
+                let item: &AnyObject = &item;
+                // SAFETY: the item is one of the outline's own (from `itemAtRow:`).
+                let open = unsafe {
+                    self.outline.isExpandable(Some(item)).then(|| self.outline.isItemExpanded(Some(item)))
+                }?;
+                Some((node, open))
+            })
+            .collect()
+    }
+
+    /// Closes the outline's folders the tree has closed (the filter is off).
+    fn restore_folders(&self) {
+        for row in (0..self.outline.numberOfRows()).rev() {
+            let Some(node) = self.node_at(row) else { continue };
+            if self.tree.borrow().node(node).is_some_and(|r| r.folder == Some(false)) {
+                if let Some(item) = self.outline.itemAtRow(row) {
+                    let item: &AnyObject = &item;
+                    // SAFETY: the item is one of the outline's own (from `itemAtRow:`).
+                    unsafe { self.outline.collapseItem(Some(item)) };
+                }
+            }
+        }
     }
 
     /// The keyboard to the tree, on its first row when none is selected.

@@ -4,6 +4,30 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-11_112047_1796984447: 1.3.11, Expand All / Collapse All in the Add window (issue #22, D102)
+
+- **Asked:** a "Collapse All" or a default folder state for the Add New Torrent window, where
+  every folder opens expanded.
+- **Both:** Expand All and Collapse All buttons under the file tree (Win32: a row of their own
+  over the filter, the window 16 units taller; GTK and Mac: beside Select All / None; Web UI: the
+  same row) and in the tree's right-click menu on all four. Preferences > UI Settings > When
+  Adding Torrents: "Show the folders collapsed in the Add New Torrent window" (`files.add_collapsed`,
+  off by default, so nothing changes for anyone; an older settings file simply lacks the key).
+  While the filter is on its folders stay open; the state set meanwhile applies once it is cleared. No remote-protocol change: the Web UI page gets
+  `collapsed` in `/pa/torrent-info`.
+- **Code:** `FileTree::{expand_all, collapse_all, set_all_expanded}`, `Setup::add_collapsed`;
+  the Mac outline needs its own `set_folders_open` as AppKit keeps the open folders itself, and
+  tells the tree its folders before a filter starts (`FileTree::remember_expanded`), so folders
+  opened by hand come back as they were.
+- **Checked:** frontend, nox and Mac crates pass (new: the tree's expand/collapse and the
+  setting, `torrent_info`'s `collapsed`; settings fixture 1.3.11). Windows VM (ARM64, desktop
+  session, nextest): 225 pass, including two new tests that build the Add window and the
+  Preferences "When Adding Torrents" group in all 35 languages and check that Expand All /
+  Collapse All do not touch, stay in the box and are not cut off (`fit_texts` copes; `capture.ps1
+  -Audit` does not open the Add window). UbuntuARM: GTK builds, clippy clean, 42 tests pass under
+  xvfb. Mac: with the filter on Collapse All changes only the tree's remembered state, restored
+  to the outline when the filter is cleared. Not seen on a screen: any of the windows.
+
 ## 2026-12-11_110923_1796983763: 1.3.10, movable and resizable WebUI dialogs
 
 - Drag the title or resize from any edge or corner in Add New Torrent, Preferences, Torrent

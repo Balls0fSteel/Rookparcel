@@ -2104,6 +2104,15 @@ GeoipErrNotList=the file is not an IP to country list
 # sizes are looked at; nothing is sent anywhere.
 PrefFakeCheck=Check new torrents for signs of a fake download
 
+# Preferences > UI Settings > When Adding Torrents: check box, off by default.
+PrefAddCollapsed=Show the folders collapsed in the Add New Torrent window
+
+# Add New Torrent window: opens every folder of the file list (button and menu item).
+AddExpandAll=Expand All
+
+# Add New Torrent window: closes every folder of the file list (button and menu item).
+AddCollapseAll=Collapse All
+
 # The Status column of a torrent held by the check: it downloads nothing until the user
 # decides.
 StatusHeldSuspicious=Held: suspicious
@@ -2246,6 +2255,7 @@ help.PrefActivateWindow=Brings the main window to the front when another program
 help.PrefShowAddDialog=Opens the Add New Torrent window for each torrent you add, to choose the folder and the files first; for a magnet link, once its file list has arrived. Off, torrents are added at once with the defaults.
 help.PrefExcludeNames=Files whose names match one of these patterns are not downloaded: they start unchecked in torrents you add from now on. Separate the patterns with semicolons; * stands for any characters and ? for one, and case does not matter, as in *.lnk; Thumbs.db; *sample*. Only a file's own name counts, not its folders. You can still tick such a file in the Add New Torrent window, or later on the Files tab. A torrent whose every file matches is left alone.
 help.PrefFakeCheck=Before a torrent you add downloads anything, its file names and sizes are checked for signs of a fake: a program posing as a video (Film.mp4.exe), a program in a film, album or book, or a film locked in an archive with a password file. Such a torrent is held until you decide. Weaker signs, such as a 1080p film of 200 MB, only mark it as suspicious. Nothing is sent anywhere, and the files themselves are left to your antivirus.
+help.PrefAddCollapsed=The Add New Torrent window starts with every folder of the torrent closed, so a torrent with many subfolders is easy to scan. Expand All and Collapse All in the window open or close them all at any time.
 help.PrefNewDownloadsIn=The folder new torrents are saved in, unless you choose another one when adding them.
 help.PrefMoveCompleted=When a torrent finishes downloading, its files are moved to the folder below and it keeps seeding from there. Applies to torrents that finish from now on.
 help.PrefMoveAddLabel=Moves a finished torrent that has a label into a folder named after the label, inside the folder for completed downloads. The label it has when it finishes counts.

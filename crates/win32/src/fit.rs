@@ -423,6 +423,13 @@ unsafe fn is_tall(h: HWND) -> bool {
     }
 }
 
+/// The width a push button (`push`) or check box `h` needs for its text, for the tests that look
+/// for text cut off in every language.
+#[cfg(test)]
+pub unsafe fn need_of(h: HWND, push: bool) -> Option<i32> {
+    unsafe { needed_width(h, if push { Kind::Push } else { Kind::Check }, GetDpiForWindow(h).max(96)) }
+}
+
 /// The width `h` needs for its text on one line, with the room its kind takes beside the text
 /// (the check box, a button's edges); `None` for no text, or a label of several lines.
 unsafe fn needed_width(h: HWND, kind: Kind, dpi: u32) -> Option<i32> {

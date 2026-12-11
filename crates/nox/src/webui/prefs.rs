@@ -366,6 +366,14 @@ pub(crate) static FIELDS: &[Field] = &[
         |w| Value::Bool(w.prefs.fake_check),
         |w, v| w.prefs.fake_check = boolean(&v)
     ),
+    // issue #22: the Add New Torrent window starts with its folders collapsed
+    field!(
+        pref_pages::ADD_COLLAPSED,
+        Some(S::PrefAddCollapsed),
+        Kind::Bool,
+        |w| Value::Bool(w.prefs.add_collapsed),
+        |w, v| w.prefs.add_collapsed = boolean(&v)
+    ),
     // Connection
     field!(
         "listen_port",
@@ -1163,6 +1171,7 @@ fn pages(settings_dir: &Path, hosted: bool, run_open: bool) -> Vec<Json> {
                         f("ui.show_add_dialog"),
                         // D93 (the Windows GUI's own check, when it hosts this page)
                         f(pref_pages::FAKE_CHECK),
+                        f(pref_pages::ADD_COLLAPSED),
                         // D74: the patterns under their box
                         f(pref_pages::EXCLUDE_NAMES),
                         enabled_by(f(pref_pages::EXCLUDE_LIST), pref_pages::EXCLUDE_NAMES),
