@@ -58,13 +58,12 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     BeginDeferWindowPos, CB_ADDSTRING, CB_GETCURSEL, CB_GETDROPPEDCONTROLRECT, CB_GETLBTEXT, CB_GETLBTEXTLEN,
     CBN_EDITCHANGE, CBN_SELCHANGE, CBS_AUTOHSCROLL, CBS_DROPDOWN, CBS_SORT, CreatePopupMenu, CreateWindowExW,
     DLGTEMPLATE, DeferWindowPos, DestroyMenu, DialogBoxIndirectParamW, EN_CHANGE, ES_AUTOHSCROLL,
-    EndDeferWindowPos, EndDialog, GWL_STYLE, GetClientRect, GetCursorPos, GetDlgItem, GetWindowLongPtrW,
-    GetWindowPlacement, GetWindowRect, IDCANCEL, IDOK, MF_SEPARATOR, MF_STRING, MINMAXINFO, MapDialogRect,
-    SIZE_MINIMIZED, SW_HIDE, SW_SHOWNA, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
-    SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow, TPM_LAYOUTRTL,
-    TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, WINDOWPLACEMENT, WM_COMMAND, WM_CONTEXTMENU, WM_DESTROY,
-    WM_GETFONT, WM_GETMINMAXINFO, WM_INITDIALOG, WM_NOTIFY, WM_SIZE, WS_BORDER, WS_CHILD, WS_POPUP,
-    WS_TABSTOP, WS_THICKFRAME, WS_VISIBLE, WS_VSCROLL,
+    EndDeferWindowPos, EndDialog, GetClientRect, GetCursorPos, GetDlgItem, GetWindowPlacement, GetWindowRect,
+    IDCANCEL, IDOK, MF_SEPARATOR, MF_STRING, MINMAXINFO, MapDialogRect, SIZE_MINIMIZED, SW_HIDE, SW_SHOWNA,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos,
+    SetWindowTextW, ShowWindow, TPM_LAYOUTRTL, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu,
+    WINDOWPLACEMENT, WM_COMMAND, WM_CONTEXTMENU, WM_DESTROY, WM_GETFONT, WM_GETMINMAXINFO, WM_INITDIALOG,
+    WM_NOTIFY, WM_SIZE, WS_BORDER, WS_CHILD, WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 use windows_sys::core::w;
 
@@ -1214,7 +1213,8 @@ mod tests {
     };
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardState, SetKeyboardState};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        CB_GETCOUNT, CreateDialogIndirectParamW, DestroyWindow, IsWindow, SendMessageW, WM_CHAR, WM_KEYDOWN,
+        CB_GETCOUNT, CreateDialogIndirectParamW, DestroyWindow, GWL_STYLE, GetWindowLongPtrW, IsWindow,
+        SWP_NOSIZE, SendMessageW, WM_CHAR, WM_KEYDOWN, WS_THICKFRAME,
     };
 
     use super::*;

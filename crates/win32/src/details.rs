@@ -336,7 +336,15 @@ unsafe fn labels_w<'s>(c: &PaintCtx<'_>, min: i32, labels: impl Iterator<Item = 
 /// A label and value on a row of their own, the value lined up with the column above
 /// (`label_w`) unless the label is longer ("Your address as trackers see it:", a long
 /// translation): then it gets the room it needs, up to half the row.
-unsafe fn wide_pair(c: &PaintCtx<'_>, x: i32, y: i32, w: i32, label_w: i32, label: &str, value: &str) -> RECT {
+unsafe fn wide_pair(
+    c: &PaintCtx<'_>,
+    x: i32,
+    y: i32,
+    w: i32,
+    label_w: i32,
+    label: &str,
+    value: &str,
+) -> RECT {
     unsafe { pair_at(c, x, y, w, labels_w(c, label_w, [label].into_iter()), label, value) }
 }
 
