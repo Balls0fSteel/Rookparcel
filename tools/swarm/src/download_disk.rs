@@ -33,6 +33,13 @@ pub struct Options {
     pub rounds: usize,
     /// The downloader's `use_write_cache`, one run each per round.
     pub write_cache: Vec<bool>,
+    /// The downloader's `disk_slow_downloads` (the busy-disk throttle).
+    pub slow_downloads: bool,
+    /// A line a second: the download rate, the bytes done and how long the engine took to
+    /// answer a status request.
+    pub trace: bool,
+    /// Download the pieces in order.
+    pub sequential: bool,
 }
 
 pub fn run(o: &Options) -> ExitCode {
@@ -103,6 +110,7 @@ fn run_once(o: &Options, src: &Path, torrent: &[u8], round: usize, hold: bool) -
 
     let mut ls = settings();
     ls.use_write_cache = hold;
+    ls.disk_slow_downloads = o.slow_downloads;
     if o.rate > 0 {
         ls.download_rate_limit = (o.rate * 1_000_000).min(u64::from(u32::MAX)) as u32;
     }
@@ -110,7 +118,7 @@ fn run_once(o: &Options, src: &Path, torrent: &[u8], round: usize, hold: bool) -
         .map_err(|e| e.to_string())?;
     let lh = l.handle();
     let mut p = AddTorrentParams::new(TorrentSource::TorrentFile(torrent.to_vec()), dest.to_string_lossy());
-    p.flags = TorrentFlags::empty();
+    p.flags = if o.sequential { TorrentFlags::SEQUENTIAL_DOWNLOAD } else { TorrentFlags::empty() };
     lh.add_torrent(p);
     let id = wait(&lh, Duration::from_secs(5), |a| match a {
         Alert::TorrentAdded { id, .. } => Some(*id),
@@ -137,10 +145,40 @@ fn run_once(o: &Options, src: &Path, torrent: &[u8], round: usize, hold: bool) -
     let mut alerts = Vec::new();
     let mut done = false;
     let mut next = t0 + Duration::from_secs(5);
+    let mut asked: Option<Instant> = None;
+    let mut next_ask = t0;
+    let mut slowest_answer = Duration::ZERO;
     while !done && Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(20));
+        if o.trace && asked.is_none() && Instant::now() >= next_ask {
+            lh.post_torrent_updates();
+            asked = Some(Instant::now());
+            next_ask += Duration::from_secs(1);
+        }
         lh.pop_alerts(&mut alerts);
         done = alerts.iter().any(|a| matches!(a, Alert::TorrentFinished { id: i } if *i == id));
+        for a in &alerts {
+            match a {
+                Alert::StateUpdate(v) if o.trace => {
+                    let answer = asked.take().map_or(Duration::ZERO, |t| t.elapsed());
+                    slowest_answer = slowest_answer.max(answer);
+                    if let Some(s) = v.iter().find(|s| s.id == id) {
+                        println!(
+                            "trace t={:.0} dl_mb_s={:.1} done_mb={} peers={} answer_ms={}",
+                            t0.elapsed().as_secs_f64(),
+                            f64::from(s.download_payload_rate) / 1e6,
+                            s.total_payload_download >> 20,
+                            s.num_peers,
+                            answer.as_millis()
+                        );
+                    }
+                }
+                Alert::Log { message, .. } if o.trace && message.starts_with("Disk I/O") => {
+                    println!("trace t={:.0} log {message}", t0.elapsed().as_secs_f64());
+                }
+                _ => {}
+            }
+        }
         if Instant::now() >= next {
             next += Duration::from_secs(5);
             eprint!("\r{:>4} s ", t0.elapsed().as_secs());
@@ -186,6 +224,9 @@ fn run_once(o: &Options, src: &Path, torrent: &[u8], round: usize, hold: bool) -
     println!("{t}_read_mb_s={read_mb_s:.1}");
     if o.load > 0 {
         println!("{t}_load_mb_s={load_mb_s:.1}");
+    }
+    if o.trace {
+        println!("{t}_slowest_answer_ms={}", slowest_answer.as_millis());
     }
     eprintln!(
         "{t}: finished {finished_s:.1} s ({:.1} MB/s), durable {durable_s:.1} s ({:.1} MB/s), CPU {cpu_finished:.1} s, extents {}, read back {read_mb_s:.1} MB/s",
