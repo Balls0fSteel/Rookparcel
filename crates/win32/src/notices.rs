@@ -4,7 +4,7 @@
 //! Close (Escape closes too).
 
 use std::mem::zeroed;
-use std::ptr::{null, null_mut};
+use std::ptr::null;
 
 use rookparcel_frontend::{lang, tr};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, POINT, RECT, WPARAM};
@@ -13,7 +13,7 @@ use windows_sys::Win32::UI::Controls::EM_SETSEL;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     BS_DEFPUSHBUTTON, DLGTEMPLATE, DialogBoxIndirectParamW, ES_AUTOVSCROLL, ES_MULTILINE, ES_READONLY,
-    EndDialog, GWL_STYLE, GetClientRect, GetDlgItem, GetWindowLongPtrW, GetWindowRect, IDCANCEL, MINMAXINFO,
+    EndDialog, GetClientRect, GetDlgItem, GetWindowLongPtrW, GetWindowRect, IDCANCEL, MINMAXINFO,
     MapDialogRect, MoveWindow, SetWindowLongPtrW, SetWindowTextW, WM_COMMAND, WM_GETMINMAXINFO,
     WM_INITDIALOG, WM_SIZE, WS_BORDER, WS_CHILD, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
@@ -149,8 +149,10 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
 mod tests {
     //! The dialog built from its template, hidden and modeless, driven through its messages.
 
+    use std::ptr::null_mut;
+
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        CreateDialogIndirectParamW, DestroyWindow, WS_THICKFRAME,
+        CreateDialogIndirectParamW, DestroyWindow, GWL_STYLE, WS_THICKFRAME,
     };
 
     use super::*;
