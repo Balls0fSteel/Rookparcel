@@ -426,17 +426,46 @@ impl Details {
         }
     }
 
+    /// The Trackers, Peers, Pieces or Files tab's table (the tabs with a column menu, issue #24).
+    fn table(&self, tab: Tab) -> Option<&Table> {
+        match tab {
+            Tab::Trackers => Some(&self.trackers),
+            Tab::Peers => Some(&self.peers),
+            Tab::Pieces => Some(&self.piece_list),
+            Tab::Files => Some(&self.files),
+            _ => None,
+        }
+    }
+
+    /// The right-click menu of a tab's headers (issue #24): `menu`'s check items are the window's
+    /// actions.
+    pub fn set_column_menu(&self, tab: Tab, menu: &gio::MenuModel) {
+        if let Some(t) = self.table(tab) {
+            t.set_header_menu(menu);
+        }
+    }
+
+    /// Shows or hides model column `col` of a tab's table (issue #24).
+    pub fn column_shown_changed(&self, tab: Tab, col: usize, on: bool) {
+        if let Some(t) = self.table(tab) {
+            t.set_column_visible(col, on);
+        }
+    }
+
+    /// Lets a tab's headers be dragged into another order, starting from `order` (every model
+    /// column, left to right, as [`rookparcel_frontend::detail::full_column_order`] gives it);
+    /// `changed` gets the order of all the columns, the hidden ones too, after each drag.
+    pub fn connect_column_order(&self, tab: Tab, order: &[usize], changed: impl Fn(Vec<usize>) + 'static) {
+        if let Some(t) = self.table(tab) {
+            t.set_reorderable(order, changed);
+        }
+    }
+
     /// Lets the Files tab's headers sort; `changed` gets their sort each time it changed (a
     /// click, or [`Details::show_files_sort`]): see [`files_header_changed`]. Before the first
     /// [`Details::show_files_sort`], which needs the headers' sorters.
     pub fn connect_files_sort(&self, changed: impl Fn(Option<FileSort>) + 'static) {
         self.files.set_sortable(changed);
-    }
-
-    /// Lets the Files tab's headers be dragged into another order, starting from `order`
-    /// (indexes of [`FILE_COLUMNS_WITH_BARS`], left to right); `changed` gets each new order.
-    pub fn connect_files_order(&self, order: &[usize], changed: impl Fn(Vec<usize>) + 'static) {
-        self.files.set_reorderable(order, changed);
     }
 
     /// Shows the Files tab's sort (`None`: the torrent's order) on its headers.
