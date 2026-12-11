@@ -14,9 +14,8 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     BS_DEFPUSHBUTTON, DLGTEMPLATE, DialogBoxIndirectParamW, ES_AUTOVSCROLL, ES_MULTILINE, ES_READONLY,
     EndDialog, GWL_STYLE, GetClientRect, GetDlgItem, GetWindowLongPtrW, GetWindowRect, IDCANCEL, MINMAXINFO,
-    MapDialogRect, MoveWindow, SetWindowLongPtrW,
-    SetWindowTextW, WM_COMMAND, WM_GETMINMAXINFO, WM_INITDIALOG, WM_SIZE, WS_BORDER, WS_CHILD,
-    WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
+    MapDialogRect, MoveWindow, SetWindowLongPtrW, SetWindowTextW, WM_COMMAND, WM_GETMINMAXINFO,
+    WM_INITDIALOG, WM_SIZE, WS_BORDER, WS_CHILD, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 
 use crate::dialogs::{BUTTON, DWLP_USER, EDIT, Template};
@@ -150,7 +149,9 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
 mod tests {
     //! The dialog built from its template, hidden and modeless, driven through its messages.
 
-    use windows_sys::Win32::UI::WindowsAndMessaging::{CreateDialogIndirectParamW, DestroyWindow, WS_THICKFRAME};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        CreateDialogIndirectParamW, DestroyWindow, WS_THICKFRAME,
+    };
 
     use super::*;
     use crate::util::window_text;
