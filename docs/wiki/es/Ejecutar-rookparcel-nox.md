@@ -278,6 +278,8 @@ Los **perfiles** usan las unidades de plantilla `rookparcel-nox@.service`: `syst
 
 `systemctl reload rookparcel-nox` recarga el filtro IP. La salida va al diario.
 
+**El AppImage en un servicio:** no inicie el propio AppImage desde una unidad. Ejecuta nox desde un montaje FUSE que systemd detiene en el mismo momento que nox, y nox puede fallar mientras guarda. Use el programa simple del archivo de Linux, o desempaquete el AppImage una vez con `--appimage-extract` e inicie `squashfs-root/AppRun`. El script [`contrib/rookery`](https://github.com/Balls0fSteel/Rookparcel/tree/main/contrib/rookery) del repositorio lo hace por usted y añade un menú para un servidor al que se accede por SSH: iniciar y detener, el inicio de sesión de la interfaz web, los registros y los puertos, y un servicio que solo funciona mientras un disco dado está montado.
+
 ## FreeBSD
 
 El script rc.d está en la carpeta [`contrib/freebsd`](https://github.com/Balls0fSteel/Rookparcel/tree/main/contrib/freebsd) del repositorio:
