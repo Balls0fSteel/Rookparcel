@@ -52,6 +52,10 @@ pub fn start() {
         return;
     }
     eprintln!("{VARIABLE}: the windows go to {} every 2 s", dir.display());
+    if dir.join("addscript").exists() {
+        eprintln!("{VARIABLE}: addscript: running the lines of addscript");
+        glib::MainContext::default().spawn_local(script(dir.clone()));
+    }
     if dir.join("audit").exists() {
         eprintln!("{VARIABLE}: audit: cut-off texts go to cut.txt");
         AUDIT.with(|a| *a.borrow_mut() = Some(Audit::new()));
@@ -631,6 +635,60 @@ const STEPS: &[(&str, bool)] = &[
     ("app.profile-new", true),
     ("win.lock", true),
 ];
+
+/// `addscript` in the snapshot folder, one step a line, 3 s apart, the first after 6 s (for the
+/// Add New Torrent dialog of a `.torrent` on the command line): `shot NAME` (the windows as
+/// `NAME-<n>.png`), `click TEXT` (presses the button with that label), `quit` (writes
+/// `script-done`).
+async fn script(dir: PathBuf) {
+    wait(6000).await;
+    let text = std::fs::read_to_string(dir.join("addscript")).unwrap_or_default();
+    for step in text.lines().filter(|l| !l.trim().is_empty()) {
+        eprintln!("{VARIABLE}: addscript: {step}");
+        let (verb, rest) = step.split_once(' ').unwrap_or((step, ""));
+        match verb {
+            "shot" => {
+                take(&dir);
+                for n in 1.. {
+                    let from = dir.join(format!("window-{n}.png"));
+                    if std::fs::copy(&from, dir.join(format!("{rest}-{n}.png"))).is_err() {
+                        break;
+                    }
+                }
+            }
+            "click" => {
+                let found = visible_windows().iter().find_map(|w| button_labelled(w.upcast_ref(), rest));
+                match found {
+                    Some(b) => b.emit_clicked(),
+                    None => eprintln!("{VARIABLE}: addscript: no button {rest:?}"),
+                }
+            }
+            _ => {}
+        }
+        wait(3000).await;
+    }
+    let _ = std::fs::write(dir.join("script-done"), "");
+}
+
+/// The visible button under `widget` with this label.
+fn button_labelled(widget: &gtk::Widget, text: &str) -> Option<gtk::Button> {
+    if !widget.is_visible() {
+        return None;
+    }
+    if let Some(b) = widget.downcast_ref::<gtk::Button>() {
+        if b.label().is_some_and(|l| l == text) {
+            return Some(b.clone());
+        }
+    }
+    let mut child = widget.first_child();
+    while let Some(c) = child {
+        if let Some(b) = button_labelled(&c, text) {
+            return Some(b);
+        }
+        child = c.next_sibling();
+    }
+    None
+}
 
 async fn tour(dir: PathBuf) {
     let mut main = None;

@@ -3736,6 +3736,7 @@
     if (addDlg.open) addDlg.close();
     addState = null;
     $("add-files").textContent = "";
+    $("add-files").style.removeProperty("--add-files-min");
     nextAdd();
   }
   /// The rows: a check box, the name indented by depth with a toggle for folders, the size,
@@ -3754,6 +3755,12 @@
     const fmtN = (v) => v.toLocaleString("en-US");
     setTextIf(count, st.filter ? T("FilesFilterCount", { shown: fmtN(st.filter.files), total: fmtN(tree.byFile.length) }) : "");
     const el = $("add-files");
+    // the list does not shrink while the dialog is open: a centred dialog would move its buttons
+    // (Collapse All, a folder's toggle) from under the pointer; style.css caps it at 50vh
+    if (addDlg.open && el.offsetHeight > 0) {
+      const kept = parseFloat(el.style.getPropertyValue("--add-files-min")) || 0;
+      el.style.setProperty("--add-files-min", Math.max(kept, el.offsetHeight) + "px");
+    }
     const top = el.scrollTop;
     el.textContent = "";
     const table = document.createElement("table");

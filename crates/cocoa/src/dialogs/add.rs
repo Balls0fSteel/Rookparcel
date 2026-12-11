@@ -158,6 +158,58 @@ pub fn find() -> bool {
     }
 }
 
+/// A test aid for `snapshots.rs`'s script (`addscript` in the snapshot folder): does `op` in the
+/// first open Add New Torrent dialog and returns what it saw. `collapse` / `expand` press Collapse
+/// All / Expand All, `filter:TEXT` types into the filter field, `open:NAME` and `close:NAME` open
+/// or close the folder of that name as a click on its triangle would, `rows` lists the outline's
+/// rows (two spaces a level, `+` an open folder, `-` a closed one).
+pub fn script(op: &str) -> String {
+    let open: Vec<Rc<Dialog>> = OPEN.with(|o| o.borrow().iter().filter_map(Weak::upgrade).collect());
+    let Some(d) = open.first() else { return "no Add dialog".into() };
+    match op.split_once(':').unwrap_or((op, "")) {
+        ("collapse", _) => d.act(COLLAPSE_ALL),
+        ("expand", _) => d.act(EXPAND_ALL),
+        ("filter", text) => {
+            d.filter.setStringValue(&ns(text));
+            d.filter_changed();
+        }
+        (which @ ("open" | "close"), name) => {
+            for row in 0..d.outline.numberOfRows() {
+                let named = d.node_at(row).and_then(|n| d.tree.borrow().node(n).map(|r| r.name == name));
+                if named != Some(true) {
+                    continue;
+                }
+                if let Some(item) = d.outline.itemAtRow(row) {
+                    let item: &AnyObject = &item;
+                    // SAFETY: the item is one of the outline's own (from `itemAtRow:`).
+                    unsafe {
+                        if which == "open" {
+                            d.outline.expandItem(Some(item));
+                        } else {
+                            d.outline.collapseItem(Some(item));
+                        }
+                    }
+                }
+                break;
+            }
+        }
+        _ => {}
+    }
+    let mut out = String::new();
+    for row in 0..d.outline.numberOfRows() {
+        let Some(node) = d.node_at(row) else { continue };
+        let tree = d.tree.borrow();
+        let Some(r) = tree.node(node) else { continue };
+        let mark = match d.outline_folders().iter().find(|(n, _)| *n == node) {
+            Some((_, true)) => "+",
+            Some((_, false)) => "-",
+            None => " ",
+        };
+        out.push_str(&format!("{}{mark} {}\n", "  ".repeat(usize::from(r.depth)), r.name));
+    }
+    out
+}
+
 /// One open dialog; its handler owns it.
 struct Dialog {
     id: u16,

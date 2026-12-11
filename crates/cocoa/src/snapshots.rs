@@ -71,6 +71,10 @@ pub fn start(mtm: MainThreadMarker) {
         return;
     }
     eprintln!("{VARIABLE}: the windows go to {} every 2 s", dir.display());
+    if dir.join("addscript").exists() {
+        eprintln!("{VARIABLE}: addscript: running the lines of addscript");
+        script_later(0);
+    }
     if dir.join("audit").exists() {
         eprintln!("{VARIABLE}: audit: cut-off texts go to cut.txt");
         AUDIT.with(|a| *a.borrow_mut() = Some(Audit::new()));
@@ -615,6 +619,59 @@ fn beyond(view: &NSView, window_width: f64) -> Option<(f64, f64, &'static str)> 
         return Some((right - left, right, "(past the window)"));
     }
     None
+}
+
+// ---- the Add dialog script
+
+/// `addscript` in the snapshot folder, one step a line, each run 3 s after the one before:
+/// `add FILE` (the Add New Torrent dialog for FILE in the folder), `shot NAME` (the windows as
+/// `NAME-<n>.png`), `op OP` (`dialogs::add::script`; its answer goes to `NAME.txt` when
+/// `op OP > NAME`), `quit` (writes `script-done`).
+fn script_later(line: usize) {
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs_f64(if line == 0 { 6.0 } else { 3.0 }));
+        crate::mainq::on_main(move || {
+            if script_line(line) {
+                script_later(line + 1);
+            }
+        });
+    });
+}
+
+fn script_line(line: usize) -> bool {
+    let Some(dir) = DIR.with(|d| d.borrow().clone()) else { return false };
+    let Ok(text) = std::fs::read_to_string(dir.join("addscript")) else { return false };
+    let Some(step) = text.lines().filter(|l| !l.trim().is_empty()).nth(line) else {
+        let _ = std::fs::write(dir.join("script-done"), "");
+        return false;
+    };
+    eprintln!("{VARIABLE}: addscript: {step}");
+    let (verb, rest) = step.split_once(' ').unwrap_or((step, ""));
+    match verb {
+        "add" => crate::dialogs::add::add_path(&dir.join(rest)),
+        "op" => {
+            let (op, out) = rest.split_once(" > ").unwrap_or((rest, ""));
+            let answer = crate::dialogs::add::script(op);
+            if !out.is_empty() {
+                let _ = std::fs::write(dir.join(format!("{out}.txt")), answer);
+            }
+        }
+        "shot" => {
+            take();
+            for n in 1.. {
+                let from = dir.join(format!("window-{n}.png"));
+                if std::fs::copy(&from, dir.join(format!("{rest}-{n}.png"))).is_err() {
+                    break;
+                }
+            }
+        }
+        "quit" => {
+            let _ = std::fs::write(dir.join("script-done"), "");
+            return false;
+        }
+        _ => {}
+    }
+    true
 }
 
 // ---- the audit's tour

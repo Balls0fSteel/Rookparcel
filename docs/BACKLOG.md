@@ -508,6 +508,8 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
   px in 69 and 87 in 79, but an unellipsized label cannot get less than it needs: likely the aid
   measuring RTL text apart from GTK's layout). Wrapping the Add dialog's size line instead made
   the Greek window 812 px tall on an 800 px screen, so it stays one line.
+- **Add window's info labels (Win32, seen 2026-12-11 in issue #22's screenshots):** German
+  "Kommentar:" runs right up against its value; the labels are a fixed 36 units wide.
 
 ## Localisation
 

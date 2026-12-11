@@ -510,7 +510,7 @@ body.drag-size { cursor: col-resize; user-select: none; }
 .add-info { display: grid; grid-template-columns: 60px minmax(0, 1fr); line-height: 18px; }
 .add-info b { font-weight: 600; }
 .add-info span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#add-files { flex: 1 1 auto; min-height: 160px; max-height: 50vh; overflow: auto; border: 1px solid var(--line); background: var(--bg); user-select: none; }
+#add-files { flex: 1 1 auto; min-height: max(160px, min(var(--add-files-min, 0px), 50vh)); max-height: 50vh; overflow: auto; border: 1px solid var(--line); background: var(--bg); user-select: none; }
 #add-files .af { width: 100%; }
 #add-files .af th.c, #add-files .af td.c { width: 26px; text-align: center; padding: 0; }
 #add-files .af td.n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; }

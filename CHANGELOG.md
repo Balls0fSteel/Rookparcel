@@ -4,6 +4,19 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-11_120141_1796986901: 1.3.12, issue #22 checked on screen
+
+- **Seen:** the Add window and its setting on the Mac (tart VM), Win32 (Windows VM; en, de, hu,
+  Preferences too), GTK (UbuntuARM, Xvfb; en, de, hu) and the Web UI (browser): the buttons fit,
+  Collapse All and Expand All, the collapsed start, and the filter keeping its folders open.
+- **Fixed:** the Web UI's centred Add dialog shrank when folders closed, moving Collapse All and
+  the folder toggles from under the pointer; the list now keeps its height while the dialog is
+  open (`--add-files-min`, capped at 50vh; a dragged or resized dialog is unchanged).
+- **Translations:** Gemini's review of the three new strings; corrected da, nb, id, it ("compresse"
+  meant zipped) and pt-PT.
+- **Test aids:** an `addscript` file in the GTK and Mac snapshot folders drives the Add dialog
+  (`shot`, `click` / `op`, `quit`). Mac, frontend, nox and Win32 tests pass.
+
 ## 2026-12-11_112047_1796984447: 1.3.11, Expand All / Collapse All in the Add window (issue #22, D102)
 
 - **Asked:** a "Collapse All" or a default folder state for the Add New Torrent window, where
