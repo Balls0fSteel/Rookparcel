@@ -400,7 +400,16 @@ pub(crate) fn read_pass_file(path: &str) -> Result<String, String> {
             meta.len()
         )));
     }
-    let bytes = std::fs::read(path).map_err(|e| err(&e))?;
+    // read no more than the limit, should the file grow after the check
+    let mut bytes = Vec::new();
+    std::io::Read::read_to_end(
+        &mut std::io::Read::take(std::fs::File::open(path).map_err(|e| err(&e))?, MAX + 1),
+        &mut bytes,
+    )
+    .map_err(|e| err(&e))?;
+    if bytes.len() as u64 > MAX {
+        return Err(err(&format!("over {MAX} bytes; a password file holds one line")));
+    }
     let text = String::from_utf8(bytes).map_err(|_| err(&"not UTF-8 text"))?;
     let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
     let line = text.strip_suffix('\n').map(|t| t.strip_suffix('\r').unwrap_or(t)).unwrap_or(text);
@@ -412,8 +421,14 @@ pub(crate) fn read_pass_file(path: &str) -> Result<String, String> {
     }
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
-        if meta.permissions().mode() & 0o077 != 0 {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        unsafe extern "C" {
+            fn geteuid() -> u32;
+        }
+        // SAFETY: no arguments, cannot fail.
+        let ours = meta.uid() == unsafe { geteuid() };
+        // only a file this account owns can be changed (a Docker secret is root's, 0444)
+        if ours && meta.permissions().mode() & 0o077 != 0 {
             eprintln!("! --webui-pass-file {path}: other accounts can read it (chmod 600 {path})");
         }
     }
@@ -1303,7 +1318,19 @@ fn start_webui(
         dirs.config.as_ref().map(|d| d.join(webui::STATE_FILE).display().to_string()).unwrap_or_default();
     match w.login_note() {
         Some(webui::LoginNote::Hashed) => {
-            println!("* Web UI: the password typed into {file} is stored as its hash now")
+            // the start's save may have failed (a read-only folder): the file says
+            let hashed = std::fs::read_to_string(&file)
+                .ok()
+                .and_then(|t| webui::json::parse(&t).ok())
+                .and_then(|j| j.get("password").and_then(webui::json::Json::as_str).map(str::to_owned))
+                .is_some_and(|p| webui::auth::PasswordHash::parse(&p).is_some());
+            if hashed {
+                println!("* Web UI: the password typed into {file} is stored as its hash now")
+            } else {
+                println!(
+                    "! Web UI: the password typed into {file} is in use, but the file could not be written: it still holds it in plain text"
+                )
+            }
         }
         Some(webui::LoginNote::Damaged) => {
             println!("! Web UI: the password stored in {file} is damaged; it was not used")

@@ -109,6 +109,7 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         }
         match msg {
             WM_INITDIALOG => {
+                crate::dialogs::app_icons(dlg);
                 SetWindowTextW(dlg, wide(&title()).as_ptr());
                 let edit = GetDlgItem(dlg, ID_TEXT as i32);
                 SetWindowTextW(edit, wide(&text()).as_ptr());

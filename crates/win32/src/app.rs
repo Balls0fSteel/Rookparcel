@@ -68,8 +68,8 @@ use windows_sys::Win32::System::Time::SystemTimeToFileTime;
 use windows_sys::Win32::UI::Controls::*;
 use windows_sys::Win32::UI::HiDpi::{GetDpiForWindow, SystemParametersInfoForDpi};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    GetFocus, GetKeyState, ReleaseCapture, SetCapture, SetFocus, VK_ADD, VK_CONTROL, VK_DELETE, VK_DOWN,
-    VK_ESCAPE, VK_LEFT, VK_RETURN, VK_RIGHT, VK_SHIFT, VK_SUBTRACT,
+    GetFocus, GetKeyState, IsWindowEnabled, ReleaseCapture, SetCapture, SetFocus, VK_ADD, VK_CONTROL,
+    VK_DELETE, VK_DOWN, VK_ESCAPE, VK_LEFT, VK_RETURN, VK_RIGHT, VK_SHIFT, VK_SUBTRACT,
 };
 use windows_sys::Win32::UI::Shell::{
     DefSubclassProc, DragAcceptFiles, DragFinish, DragQueryFileW, FOLDERID_Downloads, HDROP,
@@ -415,7 +415,7 @@ mod cmd {
     /// Help > What's New (D105).
     pub const WHATS_NEW: u16 = 174;
     /// A detail table's header menu (issue #24): [`cmd::DETAIL_COLUMN_BASE`] + the model's column.
-    pub const DETAIL_COLUMN_BASE: u16 = 3500;
+    pub const DETAIL_COLUMN_BASE: u16 = 2400;
     /// File > Profiles' list, by `profile::menu` index (at most 256 entries).
     pub const PROFILE_BASE: u16 = 3700;
     /// The torrent menu's Label list, by `App::menu_labels` index (at most `LABEL_COUNT`).
@@ -1137,7 +1137,6 @@ pub fn run(args: Args) -> i32 {
         };
         if let Some(seen) = whats_new_seen {
             with_app(|a| a.whats_new_held = Some(seen));
-            post_held_update(hwnd);
         }
         if local {
             // PaTorrent's associations and autostart entries become ours (D59)
@@ -1154,6 +1153,10 @@ pub fn run(args: Args) -> i32 {
         sources.extend(close_waiting_window(waiting));
         // locked: held, and the PIN asked for
         add_sources(hwnd, &sources);
+        // What's New (D105) after the torrents opened with this start (their dialogs first)
+        if with_app(|a| a.whats_new_held.is_some()) == Some(true) {
+            PostMessageW(hwnd, WM_APP_WHATS_NEW, 0, 0);
+        }
         // a locked start by hand asks for the PIN at once; Cancel leaves it in the tray
         if start_locked && !args.minimized && sources.is_empty() {
             PostMessageW(hwnd, WM_APP_UNLOCK, 0, 0);
@@ -2734,6 +2737,8 @@ unsafe fn selection_changed() {
             a.detail.select(id);
             if changed {
                 a.files_requested = None;
+                // another torrent's General tab starts at its top
+                a.general_scroll = 0;
             }
             changed
         });
@@ -4536,9 +4541,21 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                 }
                 0
             }
+            // a modal window closed: What's New, held behind it, comes now
+            windows_sys::Win32::UI::WindowsAndMessaging::WM_ENABLE if wparam != 0 => {
+                if with_app(|a| a.whats_new_held.is_some()) == Some(true) {
+                    PostMessageW(hwnd, WM_APP_WHATS_NEW, 0, 0);
+                }
+                0
+            }
             WM_APP_WHATS_NEW => {
                 // locked: kept until the PIN shows the window (`show_window`)
-                let shown = IsWindowVisible(hwnd) != 0 && IsIconic(hwnd) == 0 && !is_locked();
+                // nor over a modal window (Add Torrent, Preferences): asked again once the window
+                // is enabled (`WM_ENABLE`)
+                let shown = IsWindowVisible(hwnd) != 0
+                    && IsIconic(hwnd) == 0
+                    && IsWindowEnabled(hwnd) != 0
+                    && !is_locked();
                 if shown {
                     // a local window reads its settings again: a browser of its Web UI may have
                     // answered meanwhile (`on_web_changes`)
@@ -6005,6 +6022,14 @@ unsafe fn on_command(hwnd: HWND, id: u16) {
                     change_tags(|a| tags::toggle(&mut a.list, &mut a.prefs, &ids, &t));
                 }
             }
+            // from the tray while a modal window (Preferences, the guides) is up: that window
+            // comes forward instead, as its OK would write its own copy of the limits back
+            id if is_limit_command(id) && IsWindowEnabled(hwnd) == 0 => {
+                let front = windows_sys::Win32::UI::WindowsAndMessaging::GetLastActivePopup(hwnd);
+                if !front.is_null() {
+                    SetForegroundWindow(front);
+                }
+            }
             id if (cmd::GLOBAL_DL_BASE..cmd::GLOBAL_DL_BASE + cmd::GLOBAL_LIMIT_COUNT).contains(&id) => {
                 set_global_limit(hwnd, true, (id - cmd::GLOBAL_DL_BASE) as usize);
             }
@@ -6868,8 +6893,13 @@ unsafe fn show_whats_new(hwnd: HWND, seen: Option<&str>) {
     };
     if !entries.is_empty() {
         let guide = rookparcel_frontend::setup_guide::Guide::whats_new(&entries);
-        if let Some(new) = crate::setup_guide::show_guide(hwnd, opts, guide) {
-            with_app(|a| apply_options(a, &new));
+        let pages = rookparcel_frontend::setup_guide::Guide::whats_new(&entries).pages;
+        if let Some(new) = crate::setup_guide::show_guide(hwnd, opts.clone(), guide) {
+            // what changed meanwhile (a limit from the tray, a browser) stays
+            with_app(|a| {
+                let now = Options::load(&a.prefs, &a.save_path);
+                apply_options(a, &rookparcel_frontend::setup_guide::rebase(&pages, &opts, &new, &now));
+            });
             unsafe { update_menu(hwnd) };
         }
     }
@@ -6895,9 +6925,14 @@ unsafe fn show_setup_guide(hwnd: HWND) {
         return;
     };
     let features = Features { desktop: !crate::remote_ui::is_remote(), ..Features::default() };
-    if let Some(new) = crate::setup_guide::show(hwnd, opts, features) {
+    if let Some(new) = crate::setup_guide::show(hwnd, opts.clone(), features) {
         write_guide_integration(hwnd, &old, &new.integration);
-        with_app(|a| apply_options(a, &new));
+        // what changed meanwhile (a limit from the tray, a browser) stays
+        let pages = rookparcel_frontend::setup_guide::pages(features);
+        with_app(|a| {
+            let now = Options::load(&a.prefs, &a.save_path);
+            apply_options(a, &rookparcel_frontend::setup_guide::rebase(&pages, &opts, &new, &now));
+        });
         unsafe { update_menu(hwnd) };
     }
 }
@@ -9184,10 +9219,19 @@ unsafe fn limit_menu(hwnd: HWND, download: bool) {
     }
 }
 
+thread_local! {
+    /// The limits (bytes) of the global limit menus last built, download and upload, by item:
+    /// a pick is the limit it showed, even when the configured one changed meanwhile (a
+    /// browser, the other menu) and the choices moved.
+    static LIMIT_CHOICES: RefCell<[Vec<u32>; 2]> = const { RefCell::new([Vec::new(), Vec::new()]) };
+}
+
 /// The global download or upload limit menu (`limits::menu`): the scheduler's note greyed on
 /// top while it holds the speed down, the choices with the configured one checked (greyed
 /// then), a separator and Custom..., which opens Preferences > Bandwidth.
 unsafe fn build_limit_menu(m: &limits::Menu) -> HMENU {
+    LIMIT_CHOICES
+        .with(|c| c.borrow_mut()[usize::from(!m.download)] = m.choices.iter().map(|c| c.bytes).collect());
     unsafe {
         let menu = CreatePopupMenu();
         if let Some(note) = m.note {
@@ -9204,19 +9248,27 @@ unsafe fn build_limit_menu(m: &limits::Menu) -> HMENU {
     }
 }
 
+/// A global limit menu's item: a limit or Custom....
+fn is_limit_command(id: u16) -> bool {
+    id == cmd::LIMIT_CUSTOM
+        || (cmd::GLOBAL_DL_BASE..cmd::GLOBAL_DL_BASE + cmd::GLOBAL_LIMIT_COUNT).contains(&id)
+        || (cmd::GLOBAL_UL_BASE..cmd::GLOBAL_UL_BASE + cmd::GLOBAL_LIMIT_COUNT).contains(&id)
+}
+
 /// A pick in a global limit menu ([`build_limit_menu`], `i` its `limits::Menu::choices`
 /// index): the limit stored and applied as Preferences' OK does, and the bar shows it now.
 /// Nothing while the scheduler holds the speed down (the choices are greyed then).
 unsafe fn set_global_limit(hwnd: HWND, download: bool, i: usize) {
     let language = language_choice();
+    let shown = LIMIT_CHOICES.with(|c| c.borrow()[usize::from(!download)].get(i).copied());
     let applied = with_app(|a| {
         let m = limits::menu(&a.prefs, a.scheduler.mode(), download);
-        let Some(c) = m.choices.get(i).filter(|_| m.enabled) else {
+        let Some(bytes) = shown.or_else(|| m.choices.get(i).map(|c| c.bytes)).filter(|_| m.enabled) else {
             return false;
         };
         let mut o = Options::load(&a.prefs, &a.save_path);
         o.gui.language = language;
-        limits::set(&mut o, download, c.bytes);
+        limits::set(&mut o, download, bytes);
         apply_options(a, &o);
         true
     });
@@ -11664,9 +11716,14 @@ mod tests {
             (cmd::SEARCH_MODE_BASE, 2 + search_ui::MAX_SOURCES as u16),
             (cmd::PROFILE_BASE, 256),
             (cmd::TAG_BASE, cmd::TAG_COUNT),
+            // the detail tables' header menus: the widest table's columns
+            (
+                cmd::DETAIL_COLUMN_BASE,
+                detail::Tab::ALL.iter().map(|&t| detail::column_defs(t, true).len()).max().unwrap() as u16,
+            ),
         ];
         ranges.sort();
-        assert!(ranges[0].0 > cmd::TAG_DELETE, "the single commands come first");
+        assert!(ranges[0].0 > cmd::WHATS_NEW, "the single commands come first");
         for w in ranges.windows(2) {
             assert!(w[0].0 + w[0].1 <= w[1].0, "{w:?}");
         }

@@ -1091,8 +1091,9 @@ fn status_bar(st: &State) -> Json {
         .with("up_limit", limit_text(limit_in_force(st, false)))
         // the status bar's limit menus: the limits the Bandwidth page edits (bytes), greyed
         // while the scheduler limits
-        .with("down_conf", st.prefs.dl_limit)
-        .with("up_conf", st.prefs.up_limit)
+        // (the alternative ones while they are on, which `POST pa/session/limits` sets then)
+        .with("down_conf", if st.prefs.alt_enabled { st.prefs.alt_dl_limit } else { st.prefs.dl_limit })
+        .with("up_conf", if st.prefs.alt_enabled { st.prefs.alt_up_limit } else { st.prefs.up_limit })
         .with("sched_limited", st.scheduler.mode() == rookparcel_frontend::scheduler::Mode::Limited)
         // keep ping low's caps while they are below those limits (empty: none)
         .with("down_auto", fmt::speed(s.auto_download_limit))

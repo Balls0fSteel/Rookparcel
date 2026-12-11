@@ -77,7 +77,9 @@ pub struct State {
 pub enum LimitEntry {
     /// The scheduler's note ([`limits::Menu::note`]), greyed.
     Note,
-    /// [`limits::Menu::choices`]`[i]`.
+    /// The choice at a lasting place ([`limit_slot`]): a preset's id stays the same when a
+    /// configured limit that is no preset comes first or goes, so a click on a layout the host
+    /// still shows from before sets what it showed.
     Choice(usize),
     Separator,
     /// Custom...: Preferences > Bandwidth.
@@ -116,11 +118,22 @@ pub fn limit_entry(id: i32) -> Option<(bool, LimitEntry)> {
     Some((download, e))
 }
 
+/// A choice's lasting place: 1 + its preset's index ([`rookparcel_frontend::actions::LIMITS`]),
+/// 0 for a configured limit that is no preset.
+pub fn limit_slot(c: &limits::Choice) -> usize {
+    rookparcel_frontend::actions::LIMITS.iter().position(|&kb| kb * 1024 == c.bytes).map_or(0, |i| i + 1)
+}
+
+/// The choice of `m` at lasting place `slot`.
+fn choice_at(m: &limits::Menu, slot: usize) -> Option<&limits::Choice> {
+    m.choices.iter().find(|c| limit_slot(c) == slot)
+}
+
 /// The entries of the submenu for `m`, in order: the note while the scheduler limits, the
 /// choices, a separator, Custom....
 pub fn limit_entries(m: &limits::Menu) -> Vec<LimitEntry> {
     let note = m.note.map(|_| LimitEntry::Note);
-    let choices = (0..m.choices.len()).map(LimitEntry::Choice);
+    let choices = m.choices.iter().map(|c| LimitEntry::Choice(limit_slot(c)));
     note.into_iter().chain(choices).chain([LimitEntry::Separator, LimitEntry::Custom]).collect()
 }
 
@@ -195,7 +208,8 @@ mod sni {
     use rookparcel_frontend::limits;
 
     use super::{
-        Command, Hooks, LimitEntry, MENU, State, entry_text, limit_entries, limit_entry, limit_id, visible,
+        Command, Hooks, LimitEntry, MENU, State, choice_at, entry_text, limit_entries, limit_entry, limit_id,
+        visible,
     };
 
     use crate::app::APP_ID;
@@ -627,9 +641,14 @@ mod sni {
             }
             let m = self.shown_limit_menu(download);
             match e {
-                LimitEntry::Choice(i) if m.enabled => {
-                    if let Some(c) = m.choices.get(i) {
-                        (self.hooks.set_limit)(download, Some(c.bytes));
+                LimitEntry::Choice(slot) if m.enabled => {
+                    // a preset is its own limit, whatever the menu shows now
+                    let bytes = match slot {
+                        0 => choice_at(&m, 0).map(|c| c.bytes),
+                        n => rookparcel_frontend::actions::LIMITS.get(n - 1).map(|kb| kb * 1024),
+                    };
+                    if let Some(b) = bytes {
+                        (self.hooks.set_limit)(download, Some(b));
                     }
                 }
                 LimitEntry::Custom => (self.hooks.set_limit)(download, None),
@@ -646,8 +665,8 @@ mod sni {
             };
             match e {
                 LimitEntry::Note => label(m.note.unwrap_or_default(), false),
-                LimitEntry::Choice(i) => {
-                    let Some(c) = m.choices.get(i) else { return p };
+                LimitEntry::Choice(slot) => {
+                    let Some(c) = choice_at(m, slot) else { return p };
                     label(&c.text, m.enabled);
                     p.insert("toggle-type".to_owned(), "radio".to_variant());
                     p.insert("toggle-state".to_owned(), i32::from(c.checked).to_variant());
@@ -822,11 +841,13 @@ mod tests {
         }
     }
 
-    fn limit_menu(note: bool, choices: usize) -> limits::Menu {
-        let choice = limits::Choice { text: String::new(), bytes: 0, checked: false };
+    /// The presets, after a configured limit that is no preset when `custom`.
+    fn limit_menu(note: bool, custom: bool) -> limits::Menu {
+        let choice = |bytes| limits::Choice { text: String::new(), bytes, checked: false };
+        let presets = rookparcel_frontend::actions::LIMITS.iter().map(|kb| choice(kb * 1024));
         limits::Menu {
             download: true,
-            choices: vec![choice; choices],
+            choices: custom.then(|| choice(7 * 1024 + 3)).into_iter().chain(presets).collect(),
             enabled: !note,
             note: note.then_some("Scheduler: limited"),
             custom: "&Custom...",
@@ -837,7 +858,7 @@ mod tests {
     fn limit_ids_are_apart_from_the_menu_and_read_back() {
         let most = rookparcel_frontend::actions::LIMITS.len() + 1;
         for download in [true, false] {
-            let m = limit_menu(true, most);
+            let m = limit_menu(true, true);
             let ids: Vec<i32> = limit_entries(&m).into_iter().map(|e| limit_id(download, e)).collect();
             assert_eq!(ids.len(), most + 3);
             for (e, id) in limit_entries(&m).into_iter().zip(&ids) {
@@ -857,7 +878,14 @@ mod tests {
     #[test]
     fn the_limit_submenu_has_the_note_only_while_the_scheduler_limits() {
         use LimitEntry::*;
-        assert_eq!(limit_entries(&limit_menu(false, 2)), [Choice(0), Choice(1), Separator, Custom]);
-        assert_eq!(limit_entries(&limit_menu(true, 1)), [Note, Choice(0), Separator, Custom]);
+        let n = rookparcel_frontend::actions::LIMITS.len();
+        let presets: Vec<LimitEntry> = (1..=n).map(Choice).collect();
+        let e = limit_entries(&limit_menu(false, false));
+        assert_eq!(e, [presets.clone(), vec![Separator, Custom]].concat());
+        let e = limit_entries(&limit_menu(true, false));
+        assert_eq!(e, [vec![Note], presets.clone(), vec![Separator, Custom]].concat());
+        // a limit that is no preset comes first, and the presets keep their ids
+        let e = limit_entries(&limit_menu(false, true));
+        assert_eq!(e, [vec![Choice(0)], presets, vec![Separator, Custom]].concat());
     }
 }

@@ -87,11 +87,12 @@ pub fn column_order_pref_of(tab: Tab, shown: &[usize], saved: Option<&str>) -> O
     Some(out.iter().map(usize::to_string).collect::<Vec<_>>().join(","))
 }
 
-/// The hidden-columns bit mask from a saved list; the required column and indexes past 63 are
-/// dropped.
+/// The hidden-columns bit mask from a saved list; the required column and indexes past the
+/// tab's columns are dropped.
 pub fn hidden_mask_from_pref(tab: Tab, saved: Option<&str>) -> u64 {
     saved_order(saved)
         .into_iter()
+        .filter(|&c| c < column_defs(tab, true).len())
         .filter(|&c| !column_is_required(tab, c) && Detail::column_uses_own_pref(tab, c).is_none())
         .fold(0, |m, c| m | 1u64 << c)
 }

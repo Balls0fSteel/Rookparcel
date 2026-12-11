@@ -381,6 +381,7 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         }
         if msg == WM_INITDIALOG {
             SetWindowLongPtrW(dlg, DWLP_USER, lp);
+            dialogs::app_icons(dlg);
             dialogs::with_state(dlg, |st: &mut State| {
                 init(dlg, st);
                 crate::fit::fit_texts(dlg, |_| Some(0));

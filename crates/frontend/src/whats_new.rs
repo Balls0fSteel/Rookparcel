@@ -95,6 +95,19 @@ pub fn seen(prefs: &Prefs) -> String {
     prefs.get(SEEN_KEY).or_else(|| prefs.get(guard::VERSION_KEY)).unwrap_or_default().to_owned()
 }
 
+/// Keeps the version seen in `prefs` as it is at load, before anything saves them: without
+/// [`SEEN_KEY`], the version that last wrote the file ([`seen`]) is stored as it, since every
+/// save stamps `check.version` anew (D70) and a save before the window shows (a start in the
+/// tray, nox before a browser comes, quitting with the window open) would make this version's
+/// features look seen. Nothing for an empty file (a first start) or one that could not be read.
+/// [`crate::guard::on_start_for`] calls it.
+pub fn pin(prefs: &mut Prefs) {
+    if prefs.problem().is_none() && prefs.entries().next().is_some() && prefs.get(SEEN_KEY).is_none() {
+        let seen = seen(prefs);
+        prefs.set(SEEN_KEY, seen);
+    }
+}
+
 /// The entries newer than `seen` (as [`seen`] gives it) that are worth showing for `opts`,
 /// newest first. A version that does not parse counts as none: everything is new.
 pub fn pending(seen: &str, opts: &Options) -> Vec<&'static Entry> {
@@ -185,6 +198,7 @@ mod tests {
             }
             last = Some(v);
             assert!(titles.insert(e.title), "{:?} twice", e.title);
+            assert!(ENTRIES.iter().filter(|x| x.since == e.since).count() == 1, "{} twice", e.since);
             assert!(!e.title.english().is_empty() && !e.text.english().is_empty());
             // every field is a Preferences field with a help text
             let page = page(e);
@@ -239,6 +253,38 @@ mod tests {
         assert!(!mark_seen(&mut prefs));
         assert_eq!(prefs.get(SEEN_KEY), Some("99.0.0"));
         assert_eq!(seen_now("garbage"), current());
+    }
+
+    /// A save before the window shows (it stamps this build's version) loses nothing: the
+    /// version seen is pinned at load.
+    #[test]
+    fn a_save_before_the_window_keeps_whats_new() {
+        let o = opts();
+        let dir = std::env::temp_dir().join(format!("rp-whats-new-pin-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("rookparcel.ini");
+        std::fs::write(&path, "check.version=1.3.14\nnet.port=6881\n").unwrap();
+        let mut prefs = Prefs::load(&path);
+        guard::on_start_for(&mut prefs, None);
+        prefs.save().unwrap();
+        let mut again = Prefs::load(&path);
+        guard::on_start_for(&mut again, None);
+        assert_eq!(again.get(guard::VERSION_KEY), Some(current()), "stamped by the save");
+        assert_eq!(versions(&at_start(&again, &o)), ["1.3.16", "1.3.15"]);
+        // a file older than the stamp: everything, and still after a save
+        std::fs::write(&path, "net.port=6881\n").unwrap();
+        let mut prefs = Prefs::load(&path);
+        guard::on_start_for(&mut prefs, None);
+        prefs.save().unwrap();
+        let mut again = Prefs::load(&path);
+        guard::on_start_for(&mut again, None);
+        assert_eq!(at_start(&again, &o).len(), ENTRIES.len());
+        // a first start pins nothing
+        let mut empty = Prefs::default();
+        pin(&mut empty);
+        assert!(empty.get(SEEN_KEY).is_none());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

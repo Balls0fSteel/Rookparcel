@@ -156,7 +156,8 @@ pub fn open() {
     }
     let Some((mut options, remote)) = peek(|c| (c.options(), c.is_remote())) else { return };
     options.integration = crate::mac::integration();
-    show(options, remote, |answer| {
+    let before = options.clone();
+    show(options, remote, move |answer| {
         let Some(o) = answer else { return };
         let old = crate::mac::integration();
         if o.integration != old {
@@ -167,8 +168,21 @@ pub fn open() {
                 }
             }
         }
-        apply(with_core(|c| c.apply_options(&o)));
+        apply(with_core(|c| {
+            c.apply_options(&rebased(&setup_guide::pages(features(remote)), &before, &o, c))
+        }));
     });
+}
+
+/// What Finish gave carried onto the options in force now: a limit set from the status bar or
+/// Preferences while the (modeless) window was open stays.
+fn rebased(
+    pages: &[pref_pages::Page],
+    before: &Options,
+    finished: &Options,
+    c: &rookparcel_frontend::app::Core,
+) -> Options {
+    setup_guide::rebase(pages, before, finished, &c.options())
 }
 
 /// What's New held since the start (D105), once the main window is on screen (not while it is
@@ -202,9 +216,11 @@ fn show_whats_new(entries: Vec<&'static rookparcel_frontend::whats_new::Entry>) 
     let Some(mut options) = peek(|c| c.options()) else { return };
     options.integration = crate::mac::integration();
     let guide = setup_guide::Guide::whats_new(&entries);
-    show_guide(options, guide, |answer| {
+    let pages = setup_guide::Guide::whats_new(&entries).pages;
+    let before = options.clone();
+    show_guide(options, guide, move |answer| {
         if let Some(o) = answer {
-            apply(with_core(|c| c.apply_options(&o)));
+            apply(with_core(|c| c.apply_options(&rebased(&pages, &before, &o, c))));
         }
         with_core(|c| c.whats_new_seen());
     });

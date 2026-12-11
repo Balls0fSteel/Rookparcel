@@ -987,6 +987,12 @@ fn whats_new_after_an_update() {
         }
     }
     std::fs::write(&path, doc.to_json()).unwrap();
+    // a start that nobody answers (a restart before a browser came) saves, stamping this
+    // version: what is new stays new
+    {
+        let mut t = Harness::start_in(dir.clone(), None);
+        t.dir = temp_dir("whats-new-scratch-2");
+    }
     let t = Harness::start_in(dir, None);
     let r = t.req("POST", "/api/v2/auth/login", &[], Body::Form(&format!("username=admin&password={PASS}")));
     let sid = r.header("set-cookie").unwrap().split(';').next().unwrap().to_owned();

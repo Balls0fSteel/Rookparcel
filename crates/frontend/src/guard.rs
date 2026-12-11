@@ -138,6 +138,8 @@ pub fn on_start_for(prefs: &mut Prefs, file: Option<&Path>) -> StartCheck {
         c.log.push(tr!(LogSettingUnreadable, name = settings::pref_key(e.name), value));
         c.hold |= HOLD_ROWS.contains(&e.name);
     }
+    // What's New (D105): the version seen, before a save stamps this one
+    crate::whats_new::pin(prefs);
     prefs.set_stamp(Stamp::On);
     let old = prefs.get(VERSION_KEY).map(str::to_owned);
     if let (Some(old), Some(file)) = (&old, file) {

@@ -524,7 +524,13 @@ mod imp {
     /// The file system name of the volume holding `abs` ("NTFS", "FAT32", "exFAT", ...) is
     /// "FAT" or "FAT32". A UNC path is not asked (an unreachable server can hang the call).
     pub(super) fn is_fat(abs: &Path) -> bool {
-        if unc_server(&strip_verbatim(&abs.to_string_lossy())).is_some() {
+        let text = strip_verbatim(&abs.to_string_lossy());
+        if unc_server(&text).is_some() {
+            return false;
+        }
+        // a mapped network drive (a disconnected one would block here for long): its server
+        // decides, not FAT's 4 GB limit as Windows sees it
+        if drive_letter(&text).is_some_and(|l| drive_type(&format!("{l}\\")) == DRIVE_REMOTE) {
             return false;
         }
         let Some(root) = volume_path(&nearest_existing(abs)) else { return false };

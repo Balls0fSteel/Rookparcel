@@ -53,7 +53,7 @@ impl Controller {
         } else if let Some(cap) = self.cap {
             self.quiet += 1;
             // D103: caught up, so at least what the drive is measured to take
-            let grown = (cap + cap / 20 + 1).max(takes.map_or(0, |t| t - t / 10));
+            let grown = cap.saturating_add(cap / 20).saturating_add(1).max(takes.map_or(0, |t| t - t / 10));
             self.cap = if self.quiet >= RELEASE_SECS { None } else { Some(grown) };
         }
     }
@@ -70,6 +70,9 @@ pub(super) struct DiskLimit {
     capped_drive: Option<String>,
     /// Some picker was put in disk order.
     in_order: bool,
+    /// D103: the rate the drive the download is capped for was last measured to take, for the
+    /// seconds it is not behind (a drive is reported only while it is).
+    capped_takes: Option<u32>,
 }
 
 impl DiskLimit {
@@ -113,6 +116,12 @@ impl Engine {
         if let Some((_, d, rate)) = paced {
             drive[DOWNLOAD] = Some(d);
             takes[DOWNLOAD] = rate.map(|r| r.min(u64::from(u32::MAX)) as u32);
+            if takes[DOWNLOAD].is_some() {
+                self.disk_limit.capped_takes = takes[DOWNLOAD];
+            }
+        } else {
+            // caught up: the cap grows at least to what the drive was measured to take
+            takes[DOWNLOAD] = self.disk_limit.capped_takes;
         }
         drive[UPLOAD] = busy[1].clone();
         let mut log = Vec::new();
@@ -143,6 +152,9 @@ impl Engine {
             Some(_) => paced_key.or(self.disk_limit.capped_drive.take()),
             None => None,
         };
+        if self.disk_limit.capped_drive.is_none() {
+            self.disk_limit.capped_takes = None;
+        }
         for m in log {
             self.disk_log(m);
         }
@@ -230,5 +242,14 @@ mod tests {
             c.step(true, 60_000, None);
         }
         assert_eq!(c.cap, Some(MIN_CAP));
+    }
+
+    /// A cap near `u32::MAX` grows without overflowing (a sync of data written back already
+    /// can measure a drive at GB/s).
+    #[test]
+    fn a_huge_cap_grows_without_overflow() {
+        let mut c = Controller { cap: Some(u32::MAX - 10), hold: 0, quiet: 0 };
+        c.step(false, 0, Some(u32::MAX));
+        assert_eq!(c.cap, Some(u32::MAX));
     }
 }
