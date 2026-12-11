@@ -39,6 +39,7 @@ La vista general de un torrent.
 | **Añadido el:**, **Completado el:** | fechas |
 | **Piezas:** | «1200 x 1.00 MB (tiene 800)»: el número de piezas, su tamaño y cuántas tiene |
 | **Hash:** | el info-hash del torrent |
+| **Comentario:** | el comentario escrito en el archivo `.torrent`, en una línea; no aparece si no tiene. *Nuevo en 1.3.6.* |
 | **Su dirección según los trackers:** | su dirección pública, para que pueda saber si su VPN está en uso. *Nuevo en 1.1.58.* |
 
 ## Trackers
@@ -254,7 +255,7 @@ Seleccione varios torrents y abra Propiedades para cambiarlos juntos. Un campo c
 
 ## En la interfaz web
 
-- Las mismas siete pestañas. La pestaña General muestra además **Creado el:**, **Creado con:**, **Trackers:** y **Comentario:**.
+- Las mismas siete pestañas. La pestaña General muestra además **Creado el:**, **Creado con:** y **Trackers:**.
 - Haga clic en el encabezado de una columna de la tabla de una pestaña para ordenar por ella.
 - La pestaña Archivos también tiene el cuadro **Filtrar archivos**. Su menú contextual tiene las cuatro prioridades: **Prioridad alta**, **Prioridad normal**, **Prioridad baja** y **No descargar**. Abrir archivos y Reubicar no están disponibles desde un navegador.
 - **Propiedades** en el menú del torrent abre la misma ventana Propiedades del torrent.

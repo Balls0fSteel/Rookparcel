@@ -91,7 +91,7 @@ Az oszlopfejlécen jobb gombbal kattintva, vagy a **Beállítások > Oszlopok** 
 | **Név** | a torrent neve | igen |
 | **#** | a helye a sorban; `*`, ha nincs | igen |
 | **Méret** | a letöltésre kiválasztott fájlok mérete | igen |
-| **Kész** | mennyi töltődött le, százalékban | igen |
+| **Kész** | mennyi töltődött le, százalékban, egy sávon, amelynek színe az állapotot mutatja: kék letöltés, kékeszöld seedelés, zöld kész (teljes, nem seedel), szürke leállítva vagy sorban állva a befejezés előtt, borostyán ellenőrzés vagy áthelyezés, piros hiba. *A seedelés és a kész 1.3.6 óta különbözik.* | igen |
 | **Állapot** | mit csinál a torrent (lásd alább) | igen |
 | **Seedek** | a csatlakozott seedek, és zárójelben a seedek az egész rajban, ha a tracker jelenti | igen |
 | **Peerek** | a csatlakozott peerek, és zárójelben a peerek a rajban | igen |

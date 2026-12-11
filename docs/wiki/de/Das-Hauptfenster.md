@@ -91,7 +91,7 @@ Klicken Sie die Spaltenköpfe mit der rechten Maustaste an oder wählen Sie **Op
 | **Name** | den Namen des Torrents | ja |
 | **#** | seinen Platz in der Warteschlange; `*`, wenn er keinen hat | ja |
 | **Größe** | die Größe der Dateien, die Sie herunterladen wollen | ja |
-| **Fertig** | wie viel heruntergeladen ist, in Prozent | ja |
+| **Fertig** | wie viel heruntergeladen ist, in Prozent, auf einem Balken, dessen Farbe den Zustand zeigt: blau lädt herunter, petrol seedet, grün fertig (vollständig, seedet nicht), grau gestoppt oder eingereiht vor dem Abschluss, bernsteinfarben prüft oder verschiebt, rot ein Fehler. *Seeden und Fertig getrennt seit 1.3.6.* | ja |
 | **Status** | was der Torrent gerade tut (siehe unten) | ja |
 | **Seeds** | verbundene Seeds und in Klammern die Seeds im ganzen Schwarm, wenn der Tracker sie meldet | ja |
 | **Peers** | verbundene Peers und in Klammern die Peers im Schwarm | ja |

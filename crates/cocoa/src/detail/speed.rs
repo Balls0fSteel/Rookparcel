@@ -14,8 +14,9 @@ use rookparcel_frontend::detail::{Tab, speed_scale};
 use rookparcel_frontend::{fmt, lang, tr};
 
 use crate::app::peek;
-use crate::canvas::{self, Kind, Painter, RPCanvas, rect};
+use crate::canvas::{self, Kind, Painter, RPCanvas, rect, srgb};
 use crate::ui;
+use rookparcel_frontend::palette::DrawPalette;
 
 /// The graph's value: the samples, oldest first.
 #[derive(Default)]
@@ -29,8 +30,10 @@ fn legend(s: &VecDeque<(u32, u32)>) -> [String; 2] {
     [tr!(SpeedDownload, rate = fmt::speed_always(down)), tr!(SpeedUpload, rate = fmt::speed_always(up))]
 }
 
-fn colors() -> [Retained<NSColor>; 2] {
-    [NSColor::systemGreenColor(), NSColor::systemRedColor()]
+/// The download and upload lines: the shared palette's, as the other GUIs draw them.
+fn colors(dark: bool) -> [Retained<NSColor>; 2] {
+    let pal = DrawPalette::for_dark(dark);
+    [srgb(pal.graph_down), srgb(pal.graph_up)]
 }
 
 fn draw(p: &Painter, value: &dyn Any) {
@@ -46,7 +49,7 @@ fn draw(p: &Painter, value: &dyn Any) {
 
     // the legend
     let mut x = left;
-    for (t, color) in legend(&speed.samples).iter().zip(colors()) {
+    for (t, color) in legend(&speed.samples).iter().zip(colors(p.dark)) {
         p.fill(rect(x, pad + 3.0, 10.0, 10.0), &color);
         p.text(t, rect(x + 14.0, pad, 220.0, line), NSTextAlignment::Left, 0.0, &text);
         x += 240.0;
@@ -67,7 +70,7 @@ fn draw(p: &Painter, value: &dyn Any) {
     p.frame(rect(left, top, pw, ph), &NSColor::tertiaryLabelColor());
 
     // the two rates
-    for (points, color) in drawn::speed_lines(&speed.samples, scale, pw, ph).iter().zip(colors()) {
+    for (points, color) in drawn::speed_lines(&speed.samples, scale, pw, ph).iter().zip(colors(p.dark)) {
         let Some(&(x0, y0)) = points.first() else { continue };
         let path = NSBezierPath::bezierPath();
         path.moveToPoint(NSPoint::new(left + x0, top + y0));

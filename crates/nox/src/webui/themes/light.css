@@ -14,12 +14,13 @@
   --focus: #3d7fd6;
   --hdr: #fafafa;
   --bar-bg: #e6e6e6;
-  --bar-dl: #3c86e0;
-  --bar-seed: #44a35a;
+  --bar-dl: #3984e0;
+  --bar-seed: #3e9452;
+  --bar-up: #26a69a;
   --bar-stop: #a8a8a8;
   --bar-err: #d14b4b;
   --bar-check: #d6a400;
-  --blk-req: #e8a000;
+  --blk-req: #b07900;
   --err: #c0392b;
   --menu-bg: #ffffff;
   --shadow: rgba(0, 0, 0, 0.2);

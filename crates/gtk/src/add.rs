@@ -169,9 +169,7 @@ pub fn show(
     view.add_css_class("data-table");
     // the filter box and its count, between the torrent's details and the list
     let filter = gtk::SearchEntry::new();
-    filter.set_placeholder_text(Some(tr!(FilesFilterCue)));
-    filter.set_width_chars(1);
-    filter.set_size_request(200, -1);
+    crate::app::fit_cue(&filter, tr!(FilesFilterCue));
     // every keystroke filters, as the Files tab does
     filter.set_search_delay(0);
     let count = gtk::Label::new(None);
@@ -210,7 +208,8 @@ pub fn show(
         done: RefCell::new(Some(Box::new(done))),
     });
     let menu = files_menu();
-    for (column, title, width) in [(0, tr!(ColName), 300), (1, tr!(ColSize), 90), (2, tr!(ColPriority), 90)] {
+    for (column, title, width) in [(0, tr!(ColName), 300), (1, tr!(ColSize), 90), (2, tr!(ColPriority), 100)]
+    {
         let col = gtk::ColumnViewColumn::new(Some(title), Some(factory(&d, column, &view, &menu)));
         col.set_resizable(true);
         col.set_fixed_width(width);

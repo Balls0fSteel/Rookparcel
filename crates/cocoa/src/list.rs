@@ -12,7 +12,7 @@ use objc2::rc::Retained;
 use objc2_app_kit::NSScrollView;
 use rookparcel_core::TorrentId;
 use rookparcel_frontend::columns::{Align as ColAlign, Column, RowExtra};
-use rookparcel_frontend::status::status_icon;
+use rookparcel_frontend::status::{done_bar, status_icon};
 
 use crate::app::{apply, log_line, peek, with_core};
 use crate::commands::Command;
@@ -47,7 +47,7 @@ pub fn build(
                     ),
                     Column::Done => CellValue::Bar(canvas::Bar {
                         fraction: f64::from(st.progress_ppm) / 1e6,
-                        complete: st.is_finished,
+                        state: done_bar(st, x.user_paused),
                         text: col.text(st, x),
                     }),
                     _ => CellValue::Text(col.text(st, x)),

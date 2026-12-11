@@ -15,9 +15,10 @@ use rookparcel_frontend::{lang, tr};
 
 use super::tables::{self, Table};
 use crate::app::peek;
-use crate::canvas::{self, Kind, Painter, RPCanvas, rect};
+use crate::canvas::{self, Kind, Painter, RPCanvas, rect, srgb};
 use crate::table::{CellKind, CellValue};
 use crate::ui::{self, controls::auto, layout};
+use rookparcel_frontend::palette::DrawPalette;
 
 /// The map's height before it scrolls.
 const MAP_MAX: f64 = 160.0;
@@ -34,15 +35,17 @@ pub struct Blocks {
     pub runs: Vec<(BlockKind, usize, usize)>,
 }
 
-/// The four greens of the availability shades (none, one, two or three, four or more peers).
-fn available(n: u8) -> Retained<NSColor> {
-    let alpha = match n {
-        0 => return NSColor::textBackgroundColor(),
-        1 => 0.3,
-        2 | 3 => 0.6,
-        _ => 1.0,
-    };
-    NSColor::systemGreenColor().colorWithAlphaComponent(alpha)
+/// The availability shades (none, one, two or three, four or more peers): the shared
+/// palette's, as the other GUIs draw them.
+fn available(pal: &DrawPalette, n: u8) -> Retained<NSColor> {
+    srgb(
+        pal.availability[match n {
+            0 => 0,
+            1 => 1,
+            2 | 3 => 2,
+            _ => 3,
+        }],
+    )
 }
 
 /// Fills `rects` with `color` in one call.
@@ -60,6 +63,7 @@ fn fill_all(rects: &mut [NSRect], color: &NSColor) {
 /// The map: each square's frame, then its colour, one fill per colour.
 fn draw_map(p: &Painter, value: &dyn Any) {
     let Some(map) = value.downcast_ref::<Map>() else { return };
+    let pal = DrawPalette::for_dark(p.dark);
     let cols = drawn::map_columns(p.width());
     let mut frames = Vec::with_capacity(map.shades.len());
     // have, downloading, then the available shades 0..=4
@@ -77,9 +81,9 @@ fn draw_map(p: &Painter, value: &dyn Any) {
     fill_all(&mut frames, &NSColor::tertiaryLabelColor());
     for (slot, rects) in by_color.iter_mut().enumerate() {
         let color = match slot {
-            0 => NSColor::systemBlueColor(),
-            1 => NSColor::systemOrangeColor(),
-            n => available((n - 2) as u8),
+            0 => srgb(pal.bar_blue),
+            1 => srgb(pal.block_requested),
+            n => available(pal, (n - 2) as u8),
         };
         fill_all(rects, &color);
     }
@@ -93,14 +97,15 @@ fn draw_blocks(p: &Painter, value: &dyn Any) {
     if b.count == 0 || inner <= 0.0 || r.size.height <= 2.0 {
         return;
     }
-    p.fill(r, &NSColor::textBackgroundColor());
+    let pal = DrawPalette::for_dark(p.dark);
+    p.fill(r, &srgb(pal.bar_bg));
     for &(kind, start, len) in &b.runs {
-        let color = match kind {
+        let color = srgb(match kind {
             BlockKind::Free => continue,
-            BlockKind::Requested => NSColor::systemOrangeColor(),
-            BlockKind::Writing => NSColor::systemGreenColor(),
-            BlockKind::Finished => NSColor::systemBlueColor(),
-        };
+            BlockKind::Requested => pal.block_requested,
+            BlockKind::Writing => pal.bar_green,
+            BlockKind::Finished => pal.bar_blue,
+        });
         let x0 = r.origin.x + 1.0 + (start as f64 * inner / b.count as f64).floor();
         // at least a point, so one requested block among a thousand still shows
         let x1 = (r.origin.x + 1.0 + ((start + len) as f64 * inner / b.count as f64).floor()).max(x0 + 1.0);

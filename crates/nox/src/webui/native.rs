@@ -18,7 +18,7 @@ use rookparcel_frontend::columns::{Align, Column, RowExtra};
 use rookparcel_frontend::detail::{self, ColumnDef};
 use rookparcel_frontend::fake_check::Level;
 use rookparcel_frontend::model::{Filter, TorrentList};
-use rookparcel_frontend::status::{Category, row_status_text, status_class};
+use rookparcel_frontend::status::{Category, done_bar, row_status_text, status_class};
 use rookparcel_frontend::{fmt, lang, tr};
 
 use super::json::{self, Json};
@@ -568,6 +568,8 @@ impl Client {
             .with("c", Json::Arr(cells))
             .with("done", (e.status.progress_ppm.min(1_000_000) / 1000) as i64)
             .with("state", status_class(&e.status, x.user_paused))
+            // the Done bar's colour, as the other GUIs draw it (issue #21)
+            .with("bar", done_bar(&e.status, x.user_paused).class())
             // held or marked by the fake download check (D93): the menu's Why Suspicious?
             .with(
                 "fake",

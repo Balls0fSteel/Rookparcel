@@ -21,6 +21,8 @@ use objc2_app_kit::{
     NSView,
 };
 use objc2_foundation::{NSDictionary, NSPoint, NSRect, NSSize, NSString};
+use rookparcel_frontend::palette::DrawPalette;
+use rookparcel_frontend::status::DoneBar;
 
 /// What a canvas shows; each kind has one painter.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -43,8 +45,8 @@ pub enum Kind {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Bar {
     pub fraction: f64,
-    /// Complete: green; downloading: blue.
-    pub complete: bool,
+    /// What the fill's colour shows (issue #21): seeding, finished, stopped and so on.
+    pub state: DoneBar,
     pub text: String,
 }
 
@@ -266,15 +268,25 @@ impl Painter {
     }
 }
 
-/// The Done column's bar: blue while downloading, green when complete, the percentage over it.
+/// The Done column's bar, the percentage over it. The fill and the text take the shared
+/// palette's colours (the other GUIs' and the Web UI's, issue #21) rather than the system
+/// ones: the text must read over every fill, and `labelColor` over `systemGreenColor` in the
+/// dark appearance did not.
 fn draw_done(p: &Painter, value: &dyn Any) {
     let Some(bar) = value.downcast_ref::<Bar>() else { return };
+    let pal = DrawPalette::for_dark(p.dark);
     let r = rect(1.0, 2.0, p.width() - 2.0, p.height() - 4.0);
     p.fill(r, &NSColor::quaternaryLabelColor());
-    let fill = if bar.complete { NSColor::systemGreenColor() } else { NSColor::systemBlueColor() };
+    let fill = srgb(pal.done_bar(bar.state));
     p.fill(rect(r.origin.x, r.origin.y, r.size.width * bar.fraction.clamp(0.0, 1.0), r.size.height), &fill);
     p.frame(r, &NSColor::separatorColor());
-    p.text(&bar.text, r, NSTextAlignment::Center, 0.0, &NSColor::labelColor());
+    p.text(&bar.text, r, NSTextAlignment::Center, 0.0, &srgb(pal.bar_fg));
+}
+
+/// An opaque `0xRRGGBB` colour (a [`DrawPalette`] entry).
+pub fn srgb(c: u32) -> Retained<NSColor> {
+    let part = |shift: u32| f64::from((c >> shift) & 0xff) / 255.0;
+    NSColor::colorWithSRGBRed_green_blue_alpha(part(16), part(8), part(0), 1.0)
 }
 
 /// Registers the painters this slice owns (the Done bar).

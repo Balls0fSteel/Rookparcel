@@ -1223,7 +1223,10 @@ fn build(
     for s in &source.ivars().specs {
         let c = NSTableColumn::initWithIdentifier(NSTableColumn::alloc(mtm), &NSString::from_str(&s.id));
         c.setTitle(&NSString::from_str(&s.title));
-        c.setWidth(s.width);
+        // never narrower than its title: a translated header ("Vorhandene Teile") is often
+        // longer than the English the default width was made for; room for the sort arrow too
+        let title_w = c.headerCell().cellSize().width.ceil() + if s.sortable { 16.0 } else { 6.0 };
+        c.setWidth(s.width.max(title_w));
         c.setMinWidth(s.min_width);
         c.setHidden(!s.visible);
         if s.align == Align::Right {

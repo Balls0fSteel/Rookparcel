@@ -720,6 +720,12 @@
       el.classList.add("st-" + c.state);
       el._state = c.state;
     }
+    // the Done bar's colour: seeding apart from finished (issue #21)
+    if (el._bar !== c.bar) {
+      if (el._bar) el.classList.remove("b-" + el._bar);
+      if (c.bar) el.classList.add("b-" + c.bar);
+      el._bar = c.bar;
+    }
     if (phone) {
       const at = (id) => c.c[cols.indexOf(id)] || "";
       const [name, bar, info] = el.children;
@@ -3050,7 +3056,7 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const css = getComputedStyle(document.documentElement);
       const bg = css.getPropertyValue("--bar-bg").trim() || "#e6e6e6";
-      const have = css.getPropertyValue("--bar-dl").trim() || "#3c86e0";
+      const have = css.getPropertyValue("--bar-dl").trim() || "#3984e0";
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
       const n = data.n;
@@ -3085,7 +3091,7 @@
             ctx.globalAlpha = 1;
           }
         }
-        ctx.fillStyle = css.getPropertyValue("--blk-req").trim() || "#e8a000";
+        ctx.fillStyle = css.getPropertyValue("--blk-req").trim() || "#b07900";
         for (const p of data.downloading || []) {
           const x = Math.floor((p * cols) / n);
           ctx.fillRect(x * pw, h - 6, Math.max(2, Math.ceil(pw)), 6);

@@ -49,7 +49,7 @@ use rookparcel_frontend::rss::{AddRequest, Download, FeedId, RssDownloader, Work
 use rookparcel_frontend::scheduler::{Mode, Schedule, Scheduler};
 use rookparcel_frontend::search::{Source as SearchSource, load_sources, store_sources};
 use rookparcel_frontend::seeding::{SeedGoal, SeedingGoal};
-use rookparcel_frontend::status::{self, status_icon};
+use rookparcel_frontend::status::{self, done_bar, status_icon};
 use rookparcel_frontend::tags::{self, TagState};
 use rookparcel_frontend::torrent_folders::{self, TorrentFiles, TorrentFolders, Watcher};
 use rookparcel_frontend::tracker_list::{self, TrackerList};
@@ -284,6 +284,12 @@ fn suspicion() -> Option<(String, String)> {
         let why = a.checks.verdict(id).map(|v| v.summary()).unwrap_or_default();
         Some((status::row_status_text(st, x), why))
     })
+}
+
+/// The General tab's Comment line for the shown torrent (`detail::Comment`): read from the
+/// engine once per selection, so it needs the state mutably.
+fn comment_line() -> Option<(&'static str, String)> {
+    with_app(|a| a.detail.comment(&a.handle)).flatten()
 }
 
 /// The reasons naming the file in Files tab row `row` (D93, `detail::FileMark`).
@@ -1458,7 +1464,11 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
             let st = a.list.get(id)?;
             let text = column.text(st, a.list.extra(id));
             Some(match column {
-                Column::Done => Content::Progress(f64::from(st.progress_ppm) / 1e6, text),
+                Column::Done => Content::Progress(
+                    f64::from(st.progress_ppm) / 1e6,
+                    done_bar(st, a.list.extra(id).user_paused),
+                    text,
+                ),
                 Column::Name => Content::Named(status_icon(st, a.list.extra(id).user_paused), text),
                 _ => Content::Text(text),
             })
@@ -1476,6 +1486,7 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
     let details = Details::new(
         peek,
         suspicion,
+        comment_line,
         file_mark,
         prefs.get("ui.tab").and_then(Tab::from_key).unwrap_or(Tab::General),
         |_| {
@@ -1619,9 +1630,7 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
     // the search box at the toolbar's end, as 2.2.1's: names containing the text (the entry
     // waits for a pause in the typing before `search-changed`)
     let search = gtk::SearchEntry::new();
-    search.set_placeholder_text(Some(tr!(SearchCue)));
-    search.set_width_chars(1);
-    search.set_size_request(200, -1);
+    fit_cue(&search, tr!(SearchCue));
     search.set_valign(gtk::Align::Center);
     search.connect_search_changed(|e| {
         // with a search source picked the text is a query, not a filter
@@ -1686,7 +1695,8 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
     paned.set_end_child(Some(&split));
     paned.set_shrink_start_child(false);
     paned.set_resize_start_child(false);
-    paned.set_position(prefs.get_i32("gtk.sidebar").unwrap_or(180));
+    // wide enough for "En téléchargement (12)" and its like (the rows ellipsize below that)
+    paned.set_position(prefs.get_i32("gtk.sidebar").unwrap_or(200));
     let statusbar = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     let update_link = gtk::LinkButton::new(update::WEBSITE_URL);
     update_link.set_visible(false);
@@ -5565,7 +5575,7 @@ fn set_search_mode(mode: crate::search::Mode) {
         }
     }
     let filter = mode == crate::search::Mode::Filter;
-    ui.search.set_placeholder_text(Some(if filter { tr!(SearchCue) } else { tr!(SearchQueryCue) }));
+    fit_cue(&ui.search, if filter { tr!(SearchCue) } else { tr!(SearchQueryCue) });
     let text = if filter { ui.search.text().to_string() } else { String::new() };
     with_app(|a| a.list.set_search(&text));
     refresh();
@@ -5663,6 +5673,16 @@ fn about() {
         .website("https://github.com/Balls0fSteel/Rookparcel")
         .build()
         .present();
+}
+
+/// A search box's placeholder `cue`, and a width that shows it whole: 200 px, or the cue's
+/// width and the box's icons and padding where a translation is longer ("Rechercher dans les
+/// noms des torrents"), up to 360 px.
+pub fn fit_cue(entry: &gtk::SearchEntry, cue: &str) {
+    entry.set_placeholder_text(Some(cue));
+    entry.set_width_chars(1);
+    let text = entry.create_pango_layout(Some(cue)).pixel_size().0;
+    entry.set_size_request((text + 40).clamp(200, 360), -1);
 }
 
 #[cfg(test)]

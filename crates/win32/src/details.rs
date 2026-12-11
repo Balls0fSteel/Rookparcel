@@ -145,6 +145,10 @@ pub struct PaintCtx<'a> {
     /// The fake download check's reasons for the torrent shown, when it held or marked it
     /// (D93): a line under Status.
     pub suspicious: Option<String>,
+    /// The General tab's Comment line (issue #21), for a torrent whose `.torrent` has one.
+    pub comment: Option<(&'static str, String)>,
+    /// How far the General tab is scrolled down, in pixels ([`general_height`]).
+    pub scroll: i32,
 }
 
 impl PaintCtx<'_> {
@@ -161,7 +165,9 @@ pub unsafe fn paint(page: Page, c: &PaintCtx<'_>) {
         SetTextColor(c.hdc, theme::sys().window_text);
         let old = SelectObject(c.hdc, c.font);
         match page {
-            Page::General => general(c),
+            Page::General => {
+                general(c);
+            }
             Page::Pieces => pieces(c),
             Page::Speed => speed(c),
             _ => {}
@@ -170,18 +176,36 @@ pub unsafe fn paint(page: Page, c: &PaintCtx<'_>) {
     }
 }
 
-unsafe fn general(c: &PaintCtx<'_>) {
+/// The height of the General tab's content at `dpi`, with the fake download check's line
+/// (`suspicious`) and the Comment line (`comment`) or without: where it does not fit, the page
+/// scrolls. [`general`] paints exactly this much (a test checks).
+pub fn general_height(dpi: u32, suspicious: bool, comment: bool) -> i32 {
+    let s = |v| scale(v, dpi);
+    let (pad, line) = (s(8), s(18));
+    // the two bars, the Transfer section (heading, four rows, Status, maybe Suspicious), the
+    // General section (heading, three rows, Hash, maybe Comment, the address)
+    let bars = 2 * (line + s(2)) + s(6);
+    let transfer = line + 5 * line + if suspicious { line } else { 0 } + s(6);
+    let general = line + 4 * line + if comment { line } else { 0 } + line;
+    pad + bars + transfer + general + pad
+}
+
+/// Paints the General tab, scrolled up by `c.scroll`; the height painted (0 for the hint).
+unsafe fn general(c: &PaintCtx<'_>) -> i32 {
     let Some((st, x)) = c.status else {
         unsafe { hint(c, tr!(GenSelectTorrent)) };
-        return;
+        return 0;
     };
     let g = detail::general(st, x.user_paused);
     let pad = c.s(8);
     let line = c.s(18);
-    let label_w = c.s(110);
+    // each label column is as wide as its widest label plus a gap, so a long translation
+    // ("Downloadsnelheid:") never touches its value (issue #25)
+    let label_w = unsafe { labels_w(c, c.s(110), g.bars.iter().map(|b| b.0)) };
     let left = c.rc.left + pad;
     let right = c.rc.right - pad;
-    let mut y = c.rc.top + pad;
+    let top = c.rc.top - c.scroll;
+    let mut y = top + pad;
     unsafe {
         // Downloaded and availability bars.
         let pieces = c.detail.have.as_ref().map_or(st.pieces_total as usize, |h| h.len());
@@ -223,38 +247,49 @@ unsafe fn general(c: &PaintCtx<'_>) {
         y += c.s(6);
         y = section(c, tr!(GenTransfer), y);
         let col_w = (right - left) / 3;
+        let cols: [i32; 3] = std::array::from_fn(|i| {
+            let status = (i == 0).then_some(g.status.0);
+            labels_w(c, c.s(105), g.transfer.iter().map(|row| row[i].0).chain(status))
+        });
         for row in &g.transfer {
             for (i, (label, value)) in row.iter().enumerate() {
                 let x0 = left + col_w * i as i32;
-                pair(c, x0, y, col_w, label, value);
+                pair_at(c, x0, y, col_w, cols[i], label, value);
             }
             y += line;
         }
         // held or marked by the fake download check: the Status column's text, and why (D93)
         if x.fake.is_some() {
             let status = rookparcel_frontend::status::row_status_text(st, x);
-            wide_pair(c, left, y, right - left, g.status.0, &status);
+            wide_pair(c, left, y, right - left, cols[0], g.status.0, &status);
         } else {
-            wide_pair(c, left, y, right - left, g.status.0, &g.status.1);
+            wide_pair(c, left, y, right - left, cols[0], g.status.0, &g.status.1);
         }
         if let Some(why) = c.suspicious.as_deref().filter(|w| !w.is_empty()) {
             y += line;
-            wide_pair(c, left, y, right - left, tr!(GenSuspicious), why);
+            wide_pair(c, left, y, right - left, cols[0], tr!(GenSuspicious), why);
         }
         y += line + c.s(6);
 
         y = section(c, tr!(GenGeneral), y);
         let half = (right - left) * 2 / 3;
+        let first = labels_w(c, c.s(105), g.general.iter().map(|r| r[0].0).chain([g.hash.0]));
+        let second = labels_w(c, c.s(105), g.general.iter().map(|r| r[1].0));
         for [(l1, v1), (l2, v2)] in &g.general {
-            pair(c, left, y, half, l1, v1);
-            pair(c, left + half, y, right - left - half, l2, v2);
+            pair_at(c, left, y, half, first, l1, v1);
+            pair_at(c, left + half, y, right - left - half, second, l2, v2);
             y += line;
         }
-        wide_pair(c, left, y, right - left, g.hash.0, &g.hash.1);
+        wide_pair(c, left, y, right - left, first, g.hash.0, &g.hash.1);
         y += line;
+        if let Some((label, comment)) = &c.comment {
+            wide_pair(c, left, y, right - left, first, label, comment);
+            y += line;
+        }
         // the session's address as trackers see it (D54)
         let (label, value) = rookparcel_frontend::network::general_row();
-        wide_pair(c, left, y, right - left, label, &value);
+        wide_pair(c, left, y, right - left, first, label, &value);
+        y + line + pad - top
     }
 }
 
@@ -277,21 +312,28 @@ unsafe fn section(c: &PaintCtx<'_>, title: &str, y: i32) -> i32 {
     y + line
 }
 
-unsafe fn pair(c: &PaintCtx<'_>, x: i32, y: i32, w: i32, label: &str, value: &str) {
-    unsafe { pair_at(c, x, y, w, c.s(105), label, value) }
-}
-
-/// A [`pair`] on a row of its own: a label longer than the others' column ("Your address as
-/// trackers see it:", a long translation) gets the room it needs, up to half the row.
-unsafe fn wide_pair(c: &PaintCtx<'_>, x: i32, y: i32, w: i32, label: &str, value: &str) {
+/// Width of the bold label `s`.
+unsafe fn bold_w(c: &PaintCtx<'_>, s: &str) -> i32 {
     unsafe {
         let old = SelectObject(c.hdc, c.bold);
-        let s = wide(label);
+        let s = wide(s);
         let mut r = RECT { left: 0, top: 0, right: 0, bottom: 0 };
         DrawTextW(c.hdc, s.as_ptr(), -1, &mut r, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
         SelectObject(c.hdc, old);
-        pair_at(c, x, y, w, c.s(105).max(r.right - r.left + c.s(8)), label, value)
+        r.right - r.left
     }
+}
+
+/// A label column's width: the widest of `labels` plus a gap before the values, at least `min`.
+unsafe fn labels_w<'s>(c: &PaintCtx<'_>, min: i32, labels: impl Iterator<Item = &'s str>) -> i32 {
+    labels.map(|l| unsafe { bold_w(c, l) } + c.s(8)).fold(min, i32::max)
+}
+
+/// A label and value on a row of their own, the value lined up with the column above
+/// (`label_w`) unless the label is longer ("Your address as trackers see it:", a long
+/// translation): then it gets the room it needs, up to half the row.
+unsafe fn wide_pair(c: &PaintCtx<'_>, x: i32, y: i32, w: i32, label_w: i32, label: &str, value: &str) {
+    unsafe { pair_at(c, x, y, w, labels_w(c, label_w, [label].into_iter()), label, value) }
 }
 
 unsafe fn pair_at(c: &PaintCtx<'_>, x: i32, y: i32, w: i32, label_w: i32, label: &str, value: &str) {
@@ -534,5 +576,53 @@ mod tests {
         // twice the size at 192 DPI
         d.have = Some(Bitfield::new(10, false));
         assert_eq!(piece_map_height(&d, 1000, 600, 192), 80);
+    }
+    /// The General tab scrolls by [`general_height`]: it is what [`general`] paints, with and
+    /// without the optional lines, at 100 % and 200 %, scrolled or not.
+    #[test]
+    fn the_general_tab_paints_its_computed_height() {
+        use windows_sys::Win32::Graphics::Gdi::{
+            CreateCompatibleBitmap, CreateCompatibleDC, DEFAULT_GUI_FONT, DeleteDC, DeleteObject, GetDC,
+            GetStockObject, ReleaseDC,
+        };
+        let st = rookparcel_core::TorrentStatus::default();
+        let extra = RowExtra { user_paused: false, label: "", tags: &[], fake: None };
+        let detail = Detail::default();
+        unsafe {
+            let screen = GetDC(std::ptr::null_mut());
+            let dc = CreateCompatibleDC(screen);
+            let bmp = CreateCompatibleBitmap(screen, 900, 900);
+            ReleaseDC(std::ptr::null_mut(), screen);
+            let old = SelectObject(dc, bmp);
+            let font = GetStockObject(DEFAULT_GUI_FONT) as HFONT;
+            for dpi in [96, 192] {
+                for (suspicious, comment) in [(false, false), (true, false), (false, true), (true, true)] {
+                    for scroll in [0, 40] {
+                        let c = PaintCtx {
+                            hdc: dc,
+                            rc: RECT { left: 0, top: 0, right: 900, bottom: 200 },
+                            dpi,
+                            font,
+                            bold: font,
+                            status: Some((&st, extra)),
+                            detail: &detail,
+                            suspicious: suspicious.then(|| "why".to_owned()),
+                            comment: comment.then(|| ("Comment:", "a comment".to_owned())),
+                            scroll,
+                        };
+                        assert_eq!(
+                            general(&c),
+                            general_height(dpi, suspicious, comment),
+                            "dpi {dpi}, suspicious {suspicious}, comment {comment}, scroll {scroll}"
+                        );
+                    }
+                }
+            }
+            SelectObject(dc, old);
+            DeleteObject(bmp);
+            DeleteDC(dc);
+        }
+        // the optional lines add a line each
+        assert_eq!(general_height(96, true, true), general_height(96, false, false) + 2 * 18);
     }
 }

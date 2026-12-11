@@ -18,9 +18,10 @@ use rookparcel_frontend::app::drawn;
 use rookparcel_frontend::status::row_status_text;
 use rookparcel_frontend::{detail, tr};
 
-use crate::app::peek;
-use crate::canvas::{self, Kind, Painter, RPCanvas, rect};
+use crate::app::{peek, with_core};
+use crate::canvas::{self, Kind, Painter, RPCanvas, rect, srgb};
 use crate::ui::{self, controls::auto, layout};
+use rookparcel_frontend::palette::DrawPalette;
 
 /// A piece bar's value: each piece's strength (0..=1) and its colour.
 pub struct PieceBar {
@@ -30,16 +31,17 @@ pub struct PieceBar {
 }
 
 /// One step a piece: the empty bar, its frame, then each run of columns of one strength in the
-/// bar's colour at that strength (the Win32 client's `piece_bar`).
+/// bar's colour at that strength (the Win32 client's `piece_bar`), in the shared palette's
+/// colours as every GUI draws them.
 pub fn draw_piece_bar(p: &Painter, value: &dyn Any) {
     let Some(bar) = value.downcast_ref::<PieceBar>() else { return };
+    let pal = DrawPalette::for_dark(p.dark);
     let r = rect(0.0, 0.0, p.width(), p.height());
-    p.fill(r, &NSColor::textBackgroundColor());
-    let color = if bar.green { NSColor::systemGreenColor() } else { NSColor::systemBlueColor() };
+    p.fill(r, &srgb(pal.bar_bg));
+    let color = if bar.green { pal.bar_green } else { pal.bar_blue };
     let inner = (p.width() - 2.0).max(0.0) as usize;
     for (col, len, v) in drawn::piece_bar_runs(bar.pieces.len(), inner, |i| bar.pieces[i]) {
-        let c = color.colorWithAlphaComponent(f64::from(v));
-        p.fill(rect(1.0 + col as f64, 1.0, len as f64, p.height() - 2.0), &c);
+        p.fill(rect(1.0 + col as f64, 1.0, len as f64, p.height() - 2.0), &srgb(pal.blend(color, v)));
     }
     p.frame(r, &NSColor::tertiaryLabelColor());
 }
@@ -57,8 +59,12 @@ pub struct General {
     /// "Suspicious:" and the reasons (D93), in their own grid row under Status, hidden until
     /// the check has some.
     suspicious: (Retained<NSTextField>, Retained<NSTextField>),
+    /// "Comment:" and the `.torrent`'s comment (issue #21), in their own row under the hash,
+    /// hidden for a torrent without one.
+    comment: (Retained<NSTextField>, Retained<NSTextField>),
     grid: Retained<NSGridView>,
     suspicious_row: isize,
+    comment_row: isize,
 }
 
 fn small(bold: bool) -> Retained<NSFont> {
@@ -160,10 +166,15 @@ impl General {
             rows.push(vec![view(&l), view(&v), None, None, view(&l2), view(&v2)]);
         }
         let general_rows = (heading + 1)..rows.len();
-        // the hash, then "Your address as trackers see it" (D54)
+        // the hash, the comment (not one of `pairs`), then "Your address as trackers see it"
+        // (D54)
         wide(&mut rows, &mut pairs);
+        let comment = (label(true, mtm), label(false, mtm));
+        rows.push(vec![view(&comment.0), view(&comment.1), None, None, None, None]);
+        let comment_row = rows.len() - 1;
         wide(&mut rows, &mut pairs);
         merges.push((suspicious_row, 1, 5));
+        merges.push((comment_row, 1, 5));
         merges.push((heading, 0, 6));
         for r in general_rows {
             merges.push((r, 1, 3));
@@ -181,6 +192,7 @@ impl General {
             grid.columnAtIndex(i).setXPlacement(NSGridCellPlacement::Fill);
         }
         grid.rowAtIndex(suspicious_row as isize).setHidden(true);
+        grid.rowAtIndex(comment_row as isize).setHidden(true);
         let first = &pairs[0].1;
         layout::activate(&[
             pairs[1].1.widthAnchor().constraintEqualToAnchor(&first.widthAnchor()),
@@ -222,13 +234,17 @@ impl General {
             titles,
             pairs,
             suspicious,
+            comment,
             grid,
             suspicious_row: suspicious_row as isize,
+            comment_row: comment_row as isize,
         }
     }
 
     /// Shows the selected torrent (or the hint).
     pub fn refresh(&self) {
+        // read from the engine once per selection, so a mutable borrow
+        let comment = with_core(|c| c.detail_comment()).flatten();
         let data = peek(|c| {
             let (st, paused) = c.detail_torrent()?;
             let d = c.detail();
@@ -297,6 +313,16 @@ impl General {
             set(l, &ui::text(tr!(GenSuspicious)));
             set(v, &why);
             ui::tooltip(v, &why);
+        }
+        let row = self.grid.rowAtIndex(self.comment_row);
+        if row.isHidden() != comment.is_none() {
+            row.setHidden(comment.is_none());
+        }
+        if let Some((label, text)) = comment {
+            let (l, v) = &self.comment;
+            set(l, &ui::text(label));
+            set(v, &text);
+            ui::tooltip(v, &text);
         }
     }
 }

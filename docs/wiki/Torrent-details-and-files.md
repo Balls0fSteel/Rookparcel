@@ -37,6 +37,7 @@ The overview of one torrent.
 | **Added On:**, **Completed On:** | dates |
 | **Pieces:** | "1200 x 1.00 MB (have 800)": the number of pieces, their size, and how many you have |
 | **Hash:** | the torrent's info-hash |
+| **Comment:** | the comment written into the `.torrent` file, on one line; not shown when it has none. *New in 1.3.6.* |
 | **Your address as trackers see it:** | your public address, so you can tell whether your VPN is in use. *New in 1.1.58.* |
 
 ## Trackers
@@ -252,7 +253,7 @@ Select several torrents and open Properties to change them together. A field who
 
 ## In the Web UI
 
-- The same seven tabs. The General tab also shows **Created On:**, **Created By:**, **Trackers:** and **Comment:**.
+- The same seven tabs. The General tab also shows **Created On:**, **Created By:** and **Trackers:**.
 - Click a column header in a tab's table to sort by it.
 - The Files tab has the **Filter files** box too. Its right-click menu has the four priorities: **High Priority**, **Normal Priority**, **Low Priority** and **Don't Download**. Opening files and Relocate are not available from a browser.
 - **Properties** in the torrent menu opens the same Torrent Properties window.

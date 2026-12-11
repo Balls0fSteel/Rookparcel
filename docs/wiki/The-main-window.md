@@ -89,7 +89,7 @@ Right-click the column headers, or choose **Options > Columns** (in the macOS ap
 | **Name** | the torrent's name | yes |
 | **#** | its place in the queue; `*` when it has none | yes |
 | **Size** | the size of the files you chose to download | yes |
-| **Done** | how much is downloaded, in percent | yes |
+| **Done** | how much is downloaded, in percent, on a bar whose colour shows the state: blue downloading, teal seeding, green finished (complete and not seeding), grey stopped or queued before it is complete, amber checking or moving, red an error. *Seeding and finished told apart in 1.3.6.* | yes |
 | **Status** | what the torrent is doing (see below) | yes |
 | **Seeds** | seeds connected, and in brackets the seeds in the whole swarm when the tracker reports it | yes |
 | **Peers** | peers connected, and in brackets the peers in the swarm | yes |

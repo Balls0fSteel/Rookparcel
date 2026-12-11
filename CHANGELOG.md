@@ -4,6 +4,74 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-11_012139_1796948499: 1.3.6, colours and cut-off text on every GUI (D100)
+
+- **Asked (the owner, after issue #21):** "So colors and text overflow are all fixed on all
+  platforms, right?" They were not; four pieces followed
+  ([work file](docs/work/done/colours-and-overflow.md)).
+- **Colours (D100):** the Mac's General bars, Pieces map, block bars and Speed graph now take
+  `DrawPalette`'s colours as Win32 and GTK do (they were system colours). New tests hold text
+  tokens at 4.5:1 and drawn graphics at 3:1, in the palette and in `style.css` and every Web UI
+  theme. They caught: the palette's light green bar (2.6:1 on white) and orange requested blocks
+  (2.2:1); the Web UI's light bars and blocks (orange blocks 1.8:1); the muted text of
+  postal-rook and both Solarized themes (down to 2.2:1), the Solarized themes' error and accent
+  text, and bar colours in high-contrast, postal-rook and the Solarized themes. Each now differs
+  in lightness only. Win32's dark system colours already passed (lowest 4.9:1).
+- **Win32 General tab scrolls** where the detail pane is lower than its content
+  (`details::general_height`; a test paints into a memory DC and checks the two agree at 96 and
+  192 DPI). Seen on the Windows VM with a 150 px pane. GTK and the Mac already scrolled.
+- **Cut-off text audits in all 35 languages:** Win32 (`capture.ps1 -Audit`, now run by
+  `tools/win32-shots/audit-all.ps1`) found nothing of ours. A new aid in GTK's and the Mac's
+  `snapshots.rs` (an `audit` file in `ROOKPARCEL_SNAPSHOTS` tours every window and writes
+  `cut.txt`; `tools/gui-audit/`) found 17 Mac list headers narrower than their translations and
+  14 GTK texts. Fixes: Mac columns open at least as wide as their title; GTK's search boxes
+  widen to their placeholder (up to 360 px), General captions wrap instead of ending in "…", the
+  sidebar starts at 200 px, the Add dialog's Priority column at 100 px, and the Properties page
+  scrolls on a low screen (Arabic and Persian made it 836 px on an 800 px screen).
+- **Checked:** after the fixes, the Mac re-audit in all 35 languages found nothing and GTK's in
+  the 16 affected languages only three left as they are (BACKLOG "Colours and cut-off text");
+  Win32 220 tests on the Windows VM, GTK 41 on UbuntuARM, frontend, nox and mac here; fmt and
+  clippy (also the Win32 cross-target) clean.
+
+## 2026-12-10_224140_1796938900: 1.3.6, the Done bar's colours by state and the General tab's Comment (issue #21)
+
+- **Asked (issue #21, and Nemo-qB on it):** a Comment line in the General tab, as µTorrent has;
+  the Done column's bar coloured by state, and seeding apart from finished ("when you start the
+  seeding it stays the same color green"). The owner: look over the colours on every OS.
+- **Done bar (D99):** `status::done_bar` gives six states from `status_class`'s branches:
+  downloading blue, seeding teal, finished green (complete and not uploading, however it
+  stopped), stopped grey (incomplete and not downloading), checking or moving amber, error red.
+  Their colours are in `palette::DrawPalette` (light and dark) and every GUI takes them from
+  there: Win32 and GTK knew only blue and green or the theme's accent, the Mac only
+  `systemBlue`/`systemGreen` with `labelColor` text (about 1.6:1 over green in the dark
+  appearance). GTK styles its bars with a CSS provider swapped when the theme flips. The Web UI
+  gets a `bar` field per row (`b-*` classes) and a `--bar-up` token in every theme.
+- **Colours looked over:** a test now checks the bar text at 3:1 or better over every fill in
+  the palette and in every Web UI theme. It caught five that failed: the checking amber with
+  white text in the default dark set, `dark`, `midnight` and `slate` (2.0-2.4:1, now darker),
+  solarized-dark's green and amber (2.97, 2.98) and solarized-light's red (2.8).
+- **Comment:** `Detail::comment` reads the `.torrent`'s comment from the engine once per
+  selection (again while a magnet has no metadata), on one line; Win32, GTK and the Mac show it
+  under Hash when there is one (the Web UI already did). A GUI in remote mode shows none:
+  `TorrentHandle::metadata` does not cross the network.
+- **Checked:** frontend, nox and mac tests here; GTK with frontend 617 on UbuntuARM; Win32 219 on
+  the Windows 11 ARM64 VM. Pictures: Win32 light and dark, the Mac light and dark (tahoe VM),
+  GTK under Xvfb (the bars); the Comment line on Win32. Not seen: GTK's and the Mac's Comment
+  line in a window (no torrent with a comment selected there).
+
+## 2026-12-10_221328_1796937208: 1.3.5, General tab label gaps (issue #25)
+
+- **Problem (issue #25, Dutch, Win32):** in the General tab's Transfer section "Downloadsnelheid:"
+  touched its value ("0.0 kB/s"). Every label column was a fixed 105 px (the bars 110 px), and a
+  bold translation that long fills it.
+- **Fix (`crates/win32/src/details.rs`):** each label column (the bars, the Transfer section's
+  three, the General section's two) is now as wide as its widest bold label plus 8 px, at least
+  the old width, so English is unchanged. Status, Hash and the trackers' address line up with
+  the column above unless their own label is longer. GTK and the Mac use grids sized to their
+  content and had no such problem.
+- **Checked:** before/after captures in Dutch on the Windows 11 ARM64 VM
+  (`tools/win32-shots/capture.ps1 -Language nl`); Win32 tests 219 passed there; clippy x64.
+
 ## 2026-12-10_215715_1796936235: 1.3.4, speed limits from the status bar
 
 - **Why (the owner):** the global limits were only in Preferences > Bandwidth; the status bar's
@@ -128,46 +196,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
   x86_64, the held-line reader in it); published without the "latest" mark. Its notes are
   copied to main (`docs/releases/1.2.153.md`).
 - Site news for 1.3.0; the wiki pushed (version texts, the 1.2 line on the install page).
-
-## 2026-12-09_224755_1796852875: 1.3.0 instead of 1.2.152; kept lines for dropped platforms (D98)
-
-- **The owner:** "come up with a way for dropping unsupported platforms ... we could still give
-  them security release for example, until its totally end of life", then "Yes, make it 1.3.0".
-  The release prepared as 1.2.152 (not tagged) is 1.3.0: dropping a platform bumps the minor
-  version, and macOS 11-15 keep the 1.2 line for `Rookparcel.app` (1.2.153 from
-  `release/1.2`, cut at `v1.2.147`).
-- **Update check:** `update.txt`'s `stable-<program>-below-<floor>=` (`update::Manifest::parse_for`,
-  `update::set_platform`; the Mac app reports `macos-app` and its macOS version). The site build
-  writes the line from its `HELD` table once the main line is past it, and the home and download
-  pages point macOS 11-15 to it (four translations). Copies older than 1.3.0 and 1.2.153 read
-  only `stable=`.
-- Docs: D98, WEBSITE.md's contract, RELEASING.md "Dropping a platform", the notes
-  (docs/releases/1.3.0.md), the wiki's install page (five languages), the site news.
-- **Validation:** frontend update tests (12, one new), site tests (43, two new), a strict site
-  build against the real releases plus simulated 1.3.0 and 1.2.153 (`stable-macos-app-below-26=1.2.153`,
-  the pages' links in every language).
-
-## 2026-12-09_223645_1796852205: 1.2.152, the release: Port and Peer dl. columns, the Trackers tab's peer sources, the Mac in the system look
-
-- **Release text:** docs/releases/1.2.152.md (1.2.148-1.2.152; macOS 15 and older keep 1.2.147,
-  as D95 chose), the Flatpak metainfo, the version lines of the README and the wiki;
-  docs/SECURITY-REVIEW.md "Release 1.2.152". The wiki's icon-pack pages no longer say 1.2.100
-  is unpublished (in all five languages).
-
-## 2026-12-09_211944_1796847584: 1.2.152, no trail of Tags buttons when the side panel is widened (issue #15)
-
-- **Reported:** Nemo-qB, Windows: widening the side panel smeared copies of the Tags icon
-  along the Tags row until Tags was expanded. The owner had seen the same with the Tree View
-  box on the Files strip (fixed in 1.2.103).
-- **Cause:** the + (New Tag) and a selected tag's delete button are drawn by us at the
-  category list's right edge. A tree view keeps its pixels when it is resized and paints only
-  the strip it uncovers, so each step of a drag drew the button further right and left the
-  old one: no Rust quirk, the same as the strip's copied bits.
-- **Fixed:** the list's subclass paints the buttons' column again, at the old edge and the new,
-  whenever its width changes (the splitter, the window's edge, a DPI change). Narrowing had
-  the opposite fault, no button until the next repaint; fixed by the same.
-- **Test:** `the_tree_buttons_leave_no_trail_when_the_panel_is_resized` widens and narrows the
-  real list and reads its update region: both buttons' old and new places are covered.
-- **Validation:** Windows (cx43, the desktop session): Win32 218 passed with the new test,
-  clippy clean; with the repaint taken out, the test failed with the old buttons unpainted.
-  Mac: clippy for the Windows target.

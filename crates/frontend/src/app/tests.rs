@@ -1260,3 +1260,27 @@ fn the_scheduler_greys_the_limit_menu_and_shows_its_limit() {
     assert_eq!(core.limit_in_force(true), 300 * 1024);
     assert!(core.status_bar().down.contains("(limit 300 kB/s)"));
 }
+
+/// The General tab's Comment line (issue #21): the `.torrent`'s comment on one line, read once
+/// the torrent is selected; none for a torrent without one.
+#[test]
+fn the_general_tab_shows_the_torrent_comment() {
+    let mut core = Setup::new().start("general-comment");
+    let mut with_comment = torrent("Commented");
+    // the comment sits outside the info dictionary: before its closing `e`
+    with_comment.pop();
+    with_comment.extend(b"7:comment21:first line\r\n  second e");
+    for bytes in [with_comment, torrent("Plain")] {
+        let AddStep::Dialog(r) = core.add_file(bytes) else { panic!("no dialog") };
+        core.finish_add(r, Some(choice()));
+    }
+    pump(&mut core, "the torrents", |c| c.list().len() == 2);
+    let by_name =
+        |c: &Core, name: &str| c.list().ids().find(|&id| c.list().get(id).unwrap().name == name).unwrap();
+    let (commented, plain) = (by_name(&core, "Commented"), by_name(&core, "Plain"));
+    assert_eq!(core.detail_comment(), None, "nothing selected");
+    core.select(&[commented]);
+    assert_eq!(core.detail_comment(), Some((tr!(GenComment), "first line second".to_owned())));
+    core.select(&[plain]);
+    assert_eq!(core.detail_comment(), None);
+}

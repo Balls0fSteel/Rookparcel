@@ -48,6 +48,10 @@ pub type Visit<'a> = dyn FnMut(&Detail, Option<(&TorrentStatus, bool)>) + 'a;
 /// held or marked it (D93): the General tab shows them, unless the application state is busy.
 pub type Suspicion = fn() -> Option<(String, String)>;
 
+/// The General tab's Comment line for the selected torrent (issue #21,
+/// `frontend::detail::Detail::comment`), unless the application state is busy.
+pub type Comment = fn() -> Option<(&'static str, String)>;
+
 /// The reasons naming the file in a Files tab row, while the fake download check held or
 /// marked the selected torrent (D93): the row's name gets ⚠ and they are its tooltip.
 pub type FileMark = fn(usize) -> Option<String>;
@@ -107,6 +111,9 @@ struct General {
     /// marked the torrent (D93).
     suspicious: (gtk::Label, gtk::Label),
     suspicion: Suspicion,
+    /// "Comment:" and the `.torrent`'s comment under the hash, hidden for a torrent without one.
+    comment: (gtk::Label, gtk::Label),
+    comment_line: Comment,
 }
 
 /// Opens (`Some(true)`), closes (`Some(false)`) or toggles (`None`) the folder in a Files tab
@@ -117,11 +124,12 @@ impl Details {
     /// `on_switch` gets the tab the user picks; `peers_menu` and `files_menu` open the Peers
     /// and the Files tab's menus; `expand` opens and closes the Files tab's folders (their
     /// arrows, Right and Left); `suspicion` gives the General tab's fake download check line,
-    /// `file_mark` the Files tab's marks.
+    /// `comment` its Comment line, `file_mark` the Files tab's marks.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         peek: Peek,
         suspicion: Suspicion,
+        comment: Comment,
         file_mark: FileMark,
         tab: Tab,
         on_switch: impl Fn(Tab) + 'static,
@@ -132,7 +140,7 @@ impl Details {
         let notebook = gtk::Notebook::new();
         notebook.set_scrollable(true);
 
-        let general = General::new(peek, suspicion);
+        let general = General::new(peek, suspicion, comment);
         let text = |tab: Tab| -> crate::table::CellText {
             Rc::new(move |row, col| with(peek, |d, _| d.cell(tab, row, col)).unwrap_or_default())
         };
@@ -284,9 +292,7 @@ impl Details {
         // the Files tab: a strip over the list, View ▾ (Tree View, Show Piece Bars) at its left,
         // the filter box and its count at its right
         let files_filter = gtk::SearchEntry::new();
-        files_filter.set_placeholder_text(Some(tr!(FilesFilterCue)));
-        files_filter.set_width_chars(1);
-        files_filter.set_size_request(200, -1);
+        crate::app::fit_cue(&files_filter, tr!(FilesFilterCue));
         // every keystroke filters, as the torrent filter does (no debounce)
         files_filter.set_search_delay(0);
         let files_count = gtk::Label::new(None);
@@ -668,6 +674,19 @@ fn label(bold_text: bool) -> gtk::Label {
     l
 }
 
+/// A value's bold caption: wrapped onto a second line rather than cut where a translation is
+/// longer than its column ("Η διεύθυνσή σας όπως τη βλέπουν οι trackers:"), so the columns need
+/// not grow with the longest caption.
+fn caption() -> gtk::Label {
+    let l = label(true);
+    l.set_ellipsize(gtk::pango::EllipsizeMode::None);
+    l.set_single_line_mode(false);
+    l.set_wrap(true);
+    l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+    l.set_yalign(0.0);
+    l
+}
+
 /// A section heading: its bold title and a line to the right.
 fn section(title: &gtk::Label) -> gtk::Box {
     title.set_ellipsize(gtk::pango::EllipsizeMode::None);
@@ -682,7 +701,7 @@ fn section(title: &gtk::Label) -> gtk::Box {
 }
 
 impl General {
-    fn new(peek: Peek, suspicion: Suspicion) -> General {
+    fn new(peek: Peek, suspicion: Suspicion, comment_line: Comment) -> General {
         let hint = gtk::Label::new(Some(tr!(GenSelectTorrent)));
         hint.set_xalign(0.0);
         hint.set_yalign(0.0);
@@ -722,7 +741,7 @@ impl General {
         }
         let mut pairs = Vec::new();
         let mut pair = |grid: &gtk::Grid, col: i32, row: i32, span: i32| {
-            let (l, v) = (label(true), label(false));
+            let (l, v) = (caption(), label(false));
             v.set_hexpand(true);
             v.set_selectable(true);
             v.set_can_focus(false);
@@ -739,7 +758,7 @@ impl General {
         }
         pair(&grid, 0, 7, 5);
         // under Status, the fake download check's reasons (D93), hidden until it has some
-        let suspicious = (label(true), label(false));
+        let suspicious = (caption(), label(false));
         suspicious.1.set_hexpand(true);
         suspicious.1.set_selectable(true);
         suspicious.1.set_can_focus(false);
@@ -754,8 +773,17 @@ impl General {
             pair(&grid, 4, 10 + row, 1);
         }
         pair(&grid, 0, 13, 5);
+        // the `.torrent`'s comment (issue #21): not one of `pairs`, hidden for none
+        let comment = (caption(), label(false));
+        comment.1.set_hexpand(true);
+        comment.1.set_selectable(true);
+        comment.1.set_can_focus(false);
+        grid.attach(&comment.0, 0, 14, 1, 1);
+        grid.attach(&comment.1, 1, 14, 5, 1);
+        comment.0.set_visible(false);
+        comment.1.set_visible(false);
         // "Your address as trackers see it" (D54)
-        pair(&grid, 0, 14, 5);
+        pair(&grid, 0, 15, 5);
 
         let info =
             gtk::ScrolledWindow::builder().child(&grid).hscrollbar_policy(gtk::PolicyType::Never).build();
@@ -763,7 +791,17 @@ impl General {
         stack.add_named(&hint, Some("hint"));
         stack.add_named(&info, Some("info"));
         stack.set_visible_child_name("hint");
-        General { stack, bars, transfer_title, general_title, pairs, suspicious, suspicion }
+        General {
+            stack,
+            bars,
+            transfer_title,
+            general_title,
+            pairs,
+            suspicious,
+            suspicion,
+            comment,
+            comment_line,
+        }
     }
 
     fn refresh(&self, peek: Peek) {
@@ -800,6 +838,15 @@ impl General {
         if let Some(why) = why {
             set_text(l, tr!(GenSuspicious));
             set_text(v, &why);
+        }
+        let comment = (self.comment_line)();
+        let (l, v) = &self.comment;
+        l.set_visible(comment.is_some());
+        v.set_visible(comment.is_some());
+        if let Some((label, text)) = comment {
+            set_text(l, label);
+            set_text(v, &text);
+            v.set_tooltip_text(Some(&text));
         }
     }
 }
