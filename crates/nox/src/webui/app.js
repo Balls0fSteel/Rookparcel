@@ -80,6 +80,13 @@
         /* private mode or full: the layout just does not persist */
       }
     },
+    remove(key) {
+      try {
+        localStorage.removeItem(key);
+      } catch (e) {
+        /* nothing kept, nothing to remove */
+      }
+    },
   };
 
   // ---- theme (D63) ----------------------------------------------------------------------
@@ -1942,7 +1949,11 @@
       }
       const mi = document.createElement("div");
       mi.className = "mi" + (it.dis ? " dis" : "") + (it.chk ? " chk" : "") + (it.sub ? " sub" : "") + (it.back ? " back" : "");
-      mi.setAttribute("role", "menuitem");
+      // a ticked or unticked item is a checkbox of the menu; the others plain items
+      const check = typeof it.chk === "boolean";
+      mi.setAttribute("role", check ? "menuitemcheckbox" : "menuitem");
+      if (check) mi.setAttribute("aria-checked", String(it.chk));
+      if (it.dis) mi.setAttribute("aria-disabled", "true");
       mi.textContent = it.label;
       if (it.hint) mi.title = it.hint;
       it.el = mi;
@@ -2113,34 +2124,120 @@
   function setFilesBars(on) {
     filesBars = on;
     store.set("pa.filesPieceBars", on);
+    dropHiddenSort("files");
     if (detailTab !== "files") return;
-    const last = detailView && detailView.tab === "files" ? detailView.last : null;
+    rebuildDetail("files");
+    if (detailId) sendDetail();
+  }
+  /// The detail table's view built again at once from its last rows (a column shown or hidden).
+  function rebuildDetail(tab) {
+    if (detailTab !== tab) return;
+    const last = detailView && detailView.tab === tab ? detailView.last : null;
     clearDetail();
     if (last) onDetail(last);
-    if (detailId) sendDetail();
   }
   /// Show Port Column (issue #18) and Show Peer Download Speed (issue #17): the Peers tab is
   /// built again at once from its last rows, with or without the column; a sort by a column
   /// that goes goes back to the first column's, another sort stays.
   function setPeersColumns(port, dl) {
-    const before = peerCols();
     peersPort = port;
     peersDl = dl;
     store.set("pa.peersPort", port);
     store.set("pa.peersDl", dl);
-    const at = peerCols().indexOf(before[tabSort.peers[0]]);
-    tabSort.peers = at < 0 ? [0, false] : [at, tabSort.peers[1]];
-    if (detailTab !== "peers") return;
-    const last = detailView && detailView.tab === "peers" ? detailView.last : null;
-    clearDetail();
-    if (last) onDetail(last);
+    dropHiddenSort("peers");
+    rebuildDetail("peers");
   }
-  /// The Peers tab's columns shown, by the server's index (frontend::detail::peer_columns): all
-  /// but the Port column (`peers_port`) and the Peer dl. column (`peers_dl`) while they are off.
-  /// The tab's sort and its rows' cells are by place in this list.
-  function peerCols() {
-    const d = (hello && hello.detail) || {};
-    return (d.peers || []).map((_, i) => i).filter((i) => (peersPort || i !== d.peers_port) && (peersDl || i !== d.peers_dl));
+
+  // The detail tables' column menu and order (issue #24), as frontend::detail::columns keeps
+  // them: a column keeps its index in the server's list (`hello.detail[tab]`) whatever is shown
+  // or where it was dragged; the first column always shows. Per tab, per browser: the hidden
+  // columns (`pa.colsHidden.<tab>`: indexes) and the order (`pa.colsOrder.<tab>`: indexes of all
+  // the columns, the Files tab's formerly `pa.filesOrder`). The Peers tab's Port and Peer dl.
+  // columns and the Files tab's piece bars keep their own switches (`peersPort`, `peersDl`,
+  // `filesBars`), the same columns in the menu.
+  const detailInfo = () => (hello && hello.detail) || {};
+  const hiddenOf = (tab) => {
+    const saved = store.get("pa.colsHidden." + tab, []);
+    return new Set((Array.isArray(saved) ? saved : []).filter((c) => Number.isInteger(c) && c > 0));
+  };
+  /// Whether the tab shows its model column `col`.
+  function colShown(tab, col) {
+    const d = detailInfo();
+    if (col === 0) return true;
+    if (tab === "peers" && col === d.peers_port) return peersPort;
+    if (tab === "peers" && col === d.peers_dl) return peersDl;
+    if (tab === "files" && col === d.files_bar) return filesBars;
+    return !hiddenOf(tab).has(col);
+  }
+  /// The columns of a tab left to right when nothing was dragged: the Peers tab has its Port
+  /// column after the IP column (frontend::detail::default_column_order).
+  function defaultOrder(tab, n) {
+    const all = [...Array(n).keys()];
+    const port = detailInfo().peers_port;
+    if (tab === "peers" && Number.isInteger(port) && port > 0 && port < n) {
+      return [0, port, ...all.filter((c) => c !== 0 && c !== port)];
+    }
+    return all;
+  }
+  const savedOrder = (tab) => {
+    const own = store.get("pa.colsOrder." + tab, null);
+    return Array.isArray(own) ? own : tab === "files" ? store.get("pa.filesOrder", null) : null;
+  };
+  /// frontend::detail::full_column_order: all `n` columns left to right as saved.
+  function fullOrder(tab, n) {
+    const saved = savedOrder(tab);
+    if (!Array.isArray(saved) || !saved.some((c) => Number.isInteger(c))) return defaultOrder(tab, n);
+    return columnOrder(saved, n);
+  }
+  /// frontend::detail::column_order_pref_of: keeps the order the shown columns were dragged
+  /// into; the others stay after the column they followed.
+  function saveOrder(tab, shown, n) {
+    const base = fullOrder(tab, n);
+    const out = shown.slice();
+    base.forEach((c, pos) => {
+      if (out.includes(c)) return;
+      let at = 0;
+      for (let p = pos - 1; p >= 0; p--) {
+        const i = out.indexOf(base[p]);
+        if (i >= 0) {
+          at = i + 1;
+          break;
+        }
+      }
+      out.splice(at, 0, c);
+    });
+    const def = defaultOrder(tab, n);
+    const key = "pa.colsOrder." + tab;
+    if (out.length === def.length && out.every((c, i) => c === def[i])) store.remove(key);
+    else store.set(key, out);
+    if (tab === "files") store.remove("pa.filesOrder"); // read once, kept under the new key
+  }
+  /// A sort by a column that is not shown goes back to the first column's.
+  function dropHiddenSort(tab) {
+    if (!colShown(tab, tabSort[tab][0])) tabSort[tab] = [0, false];
+  }
+  /// Shows or hides a column of a detail table, built again at once.
+  function setColumnShown(tab, col, on) {
+    const d = detailInfo();
+    if (col === 0) return;
+    if (tab === "peers" && col === d.peers_port) return setPeersColumns(on, peersDl);
+    if (tab === "peers" && col === d.peers_dl) return setPeersColumns(peersPort, on);
+    if (tab === "files" && col === d.files_bar) return setFilesBars(on);
+    const h = hiddenOf(tab);
+    if (on) h.delete(col);
+    else h.add(col);
+    if (h.size) store.set("pa.colsHidden." + tab, [...h].sort((a, b) => a - b));
+    else store.remove("pa.colsHidden." + tab);
+    dropHiddenSort(tab);
+    rebuildDetail(tab);
+  }
+  /// The column menu's items: every column in its place, ticked while shown, the first fixed.
+  function columnMenu(tab) {
+    const cols = detailInfo()[tab] || [];
+    return fullOrder(tab, cols.length).map((i) => {
+      const on = colShown(tab, i);
+      return { label: cols[i].title, chk: on, dis: i === 0, run: () => setColumnShown(tab, i, !on) };
+    });
   }
   function buildTab(tab, id) {
     switch (tab) {
@@ -2233,14 +2330,11 @@
     // Files: the piece bars' column (D84, `files_bar`) only while Show Piece Bars is on
     const barAt = tab === "files" && hello && hello.detail ? hello.detail.files_bar : undefined;
     const hasBarCol = typeof barAt === "number" && barAt < allCols.length;
-    // Peers: the Port column (issue #18) shown after the IP column while Show Port Column is
-    // on; off, it is left out and the IP column shows the ports. Peer dl. (issue #17) last
-    // while it is on. Their rows' cells are taken in `peerCols`' order (`update`).
-    const peerAt = tab === "peers" ? peerCols() : null;
-    const portJoined = !!peerAt && !peersPort;
-    let cols = hasBarCol && !filesBars ? allCols.filter((_, i) => i !== barAt) : allCols;
-    if (peerAt) cols = peerAt.map((i) => allCols[i]);
-    const portAt = peerAt && peersPort ? peerAt.indexOf(hello.detail.peers_port) : -1;
+    // Peers: off, the Port column (issue #18) is left out and the IP column shows the ports.
+    const portJoined = tab === "peers" && !peersPort;
+    // every column of the model is built; the ones not shown are only left out of the page
+    // (`ord`), so cells and sorting go by the model's index (issue #24)
+    const cols = allCols;
     const barCol = hasBarCol && filesBars ? barAt : -1;
     let have = null; // our pieces for the bars, from the last message that carried them
     // Files: the fake download check's reasons (D93), each text once; a flagged row's `fake`
@@ -2250,18 +2344,9 @@
       (row.fake_name || path) + "\n" + (fakeWhy[row.fake] || "");
     // a peer by its address and port (`a`), as the IP column alone may repeat
     const keyOf = tab === "files" ? (r) => String(r.i) : tab === "peers" ? (r) => r.a || r.c[0] : (r) => r.c[0];
-    // Files: the columns in the order they were dragged into (`pa.filesOrder`: indexes of all
-    // the columns, as frontend::detail::FILES_ORDER_KEY keeps them); cells and sorting go by
-    // the column's index, whatever its place
-    const colIndex = cols.map((c) => allCols.indexOf(c));
-    let ord =
-      tab === "files"
-        ? columnOrder(store.get("pa.filesOrder", null), allCols.length)
-            .map((a) => colIndex.indexOf(a))
-            .filter((j) => j >= 0)
-        : portAt > 0
-          ? [0, portAt, ...cols.map((_, j) => j).filter((j) => j !== 0 && j !== portAt)]
-          : cols.map((_, j) => j);
+    // the shown columns left to right, as dragged (`pa.colsOrder.<tab>`); cells and sorting go
+    // by the column's index, whatever its place
+    let ord = fullOrder(tab, allCols.length).filter((j) => colShown(tab, j));
     const el = document.createElement("table");
     el.className = "dt";
     const colgroup = document.createElement("colgroup");
@@ -2313,12 +2398,12 @@
     // View ▾ at the left of the bar over the Files and Peers tabs: the tab's display options,
     // as in its right-click menu (`viewItems`, set below)
     let viewItems = () => [];
-    const viewButton = () => {
+    const viewButton = (label = "DetailView", tip = "DetailViewTip") => {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "view-btn";
-      b.textContent = T("DetailView") + " ▾";
-      b.title = T("DetailViewTip");
+      b.textContent = T(label) + " ▾";
+      b.title = T(tip);
       b.setAttribute("aria-haspopup", "menu");
       b.addEventListener("click", () => {
         const r = b.getBoundingClientRect();
@@ -2326,6 +2411,15 @@
       });
       return b;
     };
+    if (!peers && !files) {
+      // Trackers and Pieces: a Columns button over the table on a phone, where a header has no
+      // right-click (hidden elsewhere, the header's menu does it)
+      root = document.createElement("div");
+      const bar = document.createElement("div");
+      bar.className = "tab-bar phone-only";
+      bar.appendChild(viewButton("MenuColumns", "MenuColumns"));
+      root.append(bar, el);
+    }
     if (peers) {
       root = document.createElement("div");
       root.className = "peers-tab";
@@ -2685,9 +2779,10 @@
         }
       }
     };
-    // Files: a header dragged past a few pixels moves its column, as the torrent list's do
+    // A header dragged past a few pixels moves its column, as the torrent list's do (issue #24);
+    // a right-click on it opens the column menu
     let dragged = false;
-    if (files) {
+    {
       thead.addEventListener("pointerdown", (ev) => {
         dragged = false;
         if (ev.button !== 0) return;
@@ -2743,14 +2838,18 @@
           next.splice(next.indexOf(to) + (after ? 1 : 0), 0, from);
           ord = next;
           placeColumns();
-          const shown = ord.map((j) => colIndex[j]);
-          store.set("pa.filesOrder", columnOrderPref(shown, store.get("pa.filesOrder", null)));
+          saveOrder(tab, ord, allCols.length);
         };
         thead.addEventListener("pointermove", move);
         thead.addEventListener("pointerup", up);
         thead.addEventListener("pointercancel", up);
       });
     }
+    thead.addEventListener("contextmenu", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation(); // not the list's menu below
+      openMenu(columnMenu(tab), ev.clientX, ev.clientY);
+    });
     thead.addEventListener("click", (ev) => {
       if (dragged) {
         dragged = false;
@@ -2796,10 +2895,13 @@
       } else return moveCur(key, ev.button === 0 && ev.shiftKey);
       markSel();
     });
+    if (!peers && !files) viewItems = () => columnMenu(tab);
     if (files) {
       viewItems = () => [
         { label: T("MenuFilesTree"), hint: T("FilesTreeTip"), chk: filesTree, run: () => setTree(!filesTree) },
         { label: T("MenuFilesPieceBars"), chk: filesBars, run: () => setFilesBars(!filesBars) },
+        "-",
+        { label: T("MenuColumns"), sub: columnMenu(tab) },
       ];
       // the priorities for the selected files (a folder: its shown files), then View's items
       scroller.addEventListener("contextmenu", (ev) => {
@@ -2841,6 +2943,8 @@
           },
           { label: T("PeersPortColumn"), chk: peersPort, run: () => setPeersColumns(!peersPort, peersDl) },
           { label: T("PeersDlColumn"), chk: peersDl, run: () => setPeersColumns(peersPort, !peersDl) },
+          "-",
+          { label: T("MenuColumns"), sub: columnMenu(tab) },
         ];
       };
       scroller.addEventListener("contextmenu", (ev) => {
@@ -2856,11 +2960,6 @@
       el: root,
       update(m) {
         rows = m.rows || [];
-        // the Peers tab's cells and sort keys in the order of its columns shown
-        if (peerAt && peerAt.length < allCols.length) {
-          const pick = (v) => v && peerAt.map((i) => v[i]);
-          rows = rows.map((r) => ({ ...r, c: pick(r.c), k: pick(r.k) }));
-        }
         fakeWhy = m.fake_why || [];
         if (peers) showCountries(!!m.countries);
         if (barCol >= 0 && Array.isArray(m.rle)) have = haveRuns(m.n, m.rle);
@@ -2881,27 +2980,6 @@
     for (let c = 0; c < n; c++) if (!out.includes(c)) out.push(c);
     return out;
   }
-  /// frontend::detail::column_order_pref: the order `shown`, with a saved column not shown
-  /// now (the piece bars' while off) kept after the column it followed; null for the table's
-  /// own order.
-  function columnOrderPref(shown, saved) {
-    const old = (Array.isArray(saved) ? saved : []).filter((c) => Number.isInteger(c));
-    const out = shown.slice();
-    old.forEach((c, pos) => {
-      if (out.includes(c)) return;
-      let at = 0;
-      for (let p = pos - 1; p >= 0; p--) {
-        const i = out.indexOf(old[p]);
-        if (i >= 0) {
-          at = i + 1;
-          break;
-        }
-      }
-      out.splice(at, 0, c);
-    });
-    return out.every((c, i) => c === i) ? null : out;
-  }
-
   function cmpCells(a, b, si) {
     const ka = a.k && a.k[si];
     const kb = b.k && b.k[si];

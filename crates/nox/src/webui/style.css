@@ -388,6 +388,8 @@ body.drag-size { cursor: col-resize; user-select: none; }
    filter box at its end */
 .tab-bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 3px 4px; border-bottom: 1px solid var(--line); background: var(--bg2); }
 .tab-bar .view-btn { flex: none; white-space: nowrap; margin-inline-end: auto; }
+/* the Columns button over the Trackers and Pieces tables: on a phone only (issue #24) */
+.tab-bar.phone-only { display: none; }
 .files-bar span { color: var(--muted); white-space: nowrap; }
 .files-bar input { width: 14em; max-width: 60%; background: var(--bg); }
 .files-list { flex: 1 1 0; min-height: 0; overflow: auto; }
@@ -1016,6 +1018,7 @@ div.pg { border: 0; padding: 0 8px; }
   .tab-bar { padding: 4px 8px; }
   .files-bar input { flex: 1 1 auto; width: auto; min-width: 6em; max-width: none; min-height: 34px; }
   .tab-bar .view-btn { min-height: 34px; padding: 4px 10px; }
+  .tab-bar.phone-only { display: flex; }
   .files-tab td.n .tg { width: 22px; text-align: center; }
 
   /* the dialogs take the whole screen */
