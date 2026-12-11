@@ -4,6 +4,14 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-11_110923_1796983763: 1.3.10, movable and resizable WebUI dialogs
+
+- Drag the title or resize from any edge or corner in Add New Torrent, Preferences, Torrent
+  Properties, RSS Downloader and Search Torrents. Dialogs stay within the browser window
+  and reopen centered. Narrow screens retain full-screen dialogs.
+- Headless Chrome checked all five frames, including a nested RSS dialog, right-to-left layout
+  and a long Add Torrent file list. All 190 nox library and WebUI integration tests passed.
+
 ## 2026-12-11_103128_1796981488: 1.3.9, the Web UI password from outside the Web UI (D101)
 
 - **Asked:** an easier way to set or change nox's Web UI password without the Web UI, "as user
