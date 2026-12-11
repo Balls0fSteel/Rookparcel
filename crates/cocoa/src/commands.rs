@@ -88,6 +88,8 @@ pub enum Command {
     Notices,
     Donate,
     Statistics,
+    /// Help > What's New (D105).
+    WhatsNew,
     // ---- the Dock menu and the status item
     ToggleWindow,
     StartAll,
@@ -206,7 +208,7 @@ pub const FILES: [Command; 8] = [
 ];
 
 /// Every command: those without a value, then those with one (at index 0).
-pub const ALL: [Command; 87] = [
+pub const ALL: [Command; 88] = [
     Command::About,
     Command::CheckUpdates,
     Command::Preferences,
@@ -252,6 +254,7 @@ pub const ALL: [Command; 87] = [
     Command::Notices,
     Command::Donate,
     Command::Statistics,
+    Command::WhatsNew,
     Command::ToggleWindow,
     Command::StartAll,
     Command::StopAll,
@@ -383,6 +386,8 @@ impl Command {
             Donate => (66, 0),
             // Help > Statistics (kind 67)
             Statistics => (67, 0),
+            // Help > What's New (D105: kind 109, after the global limits')
+            WhatsNew => (109, 0),
             // slice F (kind 59: 53-58 are slice D's)
             Dialog(i) => (59, i),
             // slice E (kind 60: 100-101 are slice C's)
@@ -503,6 +508,7 @@ impl Command {
             108 => plain(LimitNote),
             66 => plain(Donate),
             67 => plain(Statistics),
+            109 => plain(WhatsNew),
             // slice F
             59 => Some(Dialog(v)),
             // slice E

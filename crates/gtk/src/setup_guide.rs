@@ -3,6 +3,7 @@
 //! [`rookparcel_frontend::setup_guide`]; the controls are drawn as Preferences draws its fields
 //! ([`crate::preferences::Builder`]), a question with two or three answers as option buttons.
 //! Skip (or closing the window) keeps everything as it is; Finish applies what was changed.
+//! The same window shows What's New (D105, [`show_guide`] with [`Guide::whats_new`]).
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -12,7 +13,7 @@ use gtk::glib;
 use gtk::prelude::*;
 use rookparcel_frontend::lang::{self, gtk_mnemonic};
 use rookparcel_frontend::options::Options;
-use rookparcel_frontend::pref_pages::{self, Features, Item, Page};
+use rookparcel_frontend::pref_pages::{self, Features, Item};
 use rookparcel_frontend::setup_guide::{self, Answers, Guide};
 use rookparcel_frontend::tr;
 
@@ -141,13 +142,13 @@ impl State {
 fn page_widget(
     b: &mut Builder,
     controls: &mut HashMap<&'static str, Control>,
-    page: &Page,
+    guide: &Guide,
     index: usize,
-    count: usize,
     o: &Options,
 ) -> gtk::Widget {
+    let page = &guide.pages[index];
     let content = gtk::Box::new(gtk::Orientation::Vertical, 8);
-    let step = gtk::Label::new(Some(&setup_guide::step_text(index, count)));
+    let step = gtk::Label::new(Some(&guide.step(index)));
     step.set_xalign(0.0);
     step.add_css_class("dim-label");
     content.append(&step);
@@ -158,7 +159,7 @@ fn page_widget(
     attrs.insert(gtk::pango::AttrInt::new_weight(gtk::pango::Weight::Bold));
     title.set_attributes(Some(&attrs));
     content.append(&title);
-    let text = gtk::Label::new(Some(lang::text(setup_guide::page_text(page))));
+    let text = gtk::Label::new(Some(guide.text(index)));
     text.set_xalign(0.0);
     text.set_wrap(true);
     text.set_margin_bottom(8);
@@ -229,8 +230,19 @@ pub fn show(
     options: Options,
     done: impl FnOnce(Option<Options>) + 'static,
 ) {
+    show_guide(app, parent, options, Guide::new(features()), done);
+}
+
+/// [`show`] for any guide: What's New's pages ([`Guide::whats_new`]).
+pub fn show_guide(
+    app: &gtk::Application,
+    parent: Option<&gtk::Window>,
+    options: Options,
+    mut guide: Guide,
+    done: impl FnOnce(Option<Options>) + 'static,
+) {
     let window = gtk::Window::builder()
-        .title(tr!(GuideTitle))
+        .title(guide.title())
         .application(app)
         .modal(parent.is_some())
         .default_width(600)
@@ -238,15 +250,13 @@ pub fn show(
         .build();
     crate::app::lock_key(&window);
     window.set_transient_for(parent);
-    let mut guide = Guide::new(features());
-    let count = guide.pages.len();
     let stack = gtk::Stack::new();
     stack.set_vexpand(true);
     stack.set_hexpand(true);
     let mut b = Builder::default();
     let mut controls = HashMap::new();
-    for (i, page) in guide.pages.iter().enumerate() {
-        let w = page_widget(&mut b, &mut controls, page, i, count, &options);
+    for i in 0..guide.pages.len() {
+        let w = page_widget(&mut b, &mut controls, &guide, i, &options);
         stack.add_named(&w, Some(&i.to_string()));
     }
     let values = guide.write(&options);

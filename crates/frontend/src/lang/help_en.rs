@@ -670,6 +670,8 @@ helps! {
     MenuDonate = "Says how to support Rookparcel and offers to open its donation page in your web browser.";
     /// win32 app.rs cmd::STATISTICS -> statistics::show; frontend statistics::rows
     MenuStatistics = "Shows how much Rookparcel uploaded and downloaded in all its sessions and in this one, the share ratio, the data thrown away, and the disk queue and read cache. The all-time totals stay when torrents are removed.";
+    /// win32 app.rs cmd::WHATS_NEW -> show_whats_new -> setup_guide::show(Guide::whats_new); frontend whats_new.rs
+    MenuWhatsNew = "Shows what the latest versions added, with the settings that go with it. It opens by itself once after an update that brought something new.";
     /// win32 app.rs cmd::LOCK -> lock_command (lock::hide_windows; no PIN: pin_dialog(Form::Set) first; gone while ui_lock::enabled is false); frontend ui_lock
     MenuLock = "Hides every Rookparcel window in the tray; showing them again asks for the lock PIN. The torrents keep running. Without a PIN, asks for one first. Preferences > Advanced > UI Lock changes the PIN or turns the lock off.";
 

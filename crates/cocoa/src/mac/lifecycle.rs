@@ -92,6 +92,8 @@ pub fn started(mtm: MainThreadMarker) {
     if check && super::assoc::settable() {
         super::assoc::check(mtm);
     }
+    // What's New after an update (D105), now that the window is on screen
+    crate::mainq::on_main(crate::setup_guide::held_whats_new);
 }
 
 /// Brings the application forward (`activate` from macOS 14, the older call before).
@@ -130,6 +132,8 @@ pub fn show_window() {
         }
     }
     activate(mtm);
+    // What's New held while the window was away (D105: a `--minimized` or locked start)
+    crate::mainq::on_main(crate::setup_guide::held_whats_new);
 }
 
 /// Our ordinary windows in front of `main` on this space, front to back (all of them while

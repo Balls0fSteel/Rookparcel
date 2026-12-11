@@ -160,6 +160,18 @@ the dialog asks again each second while it is open. The qBittorrent API's `sync/
 `server_state` carries `alltime_dl`, `alltime_ul`, `global_ratio`, `total_wasted_session` and
 `read_cache_hits`.
 
+What's New (D105, `frontend::whats_new`): `hello` carries `"whats_new":true` while an update
+brought features the user has not seen (`ui.whats_new_seen` in `webui.json`, hosted the
+window's `rookparcel.ini`; without it the version that last wrote the file, `check.version`).
+The page then asks `GET /pa/whats-new`, `{"title","version","entries":[{"since","title",
+"text","fields":["disk_in_order"]}]}` (the fields as `GET /pa/prefs` names them; a setting
+already on is left out), and shows a page per entry with those fields drawn as Preferences
+draws them. Finish sends the changed ones through `POST /pa/prefs`; Finish or Skip (Esc) posts
+`POST /pa/whats-new` (no body read), which stores this version as seen, so neither the Web UI
+nor the windows on these settings ask again. The toolbar's **What's New** (the phone's More
+menu too) asks `GET /pa/whats-new?all=1` for every entry. A first start (no state file, or
+`--no-state`) has seen this version already.
+
 When nox's update check (D43, [DAEMON.md](DAEMON.md#the-update-check)) found a newer Rookparcel,
 `hello` and every `tick` carry `"update":{"version":"1.2.0","url":"<its release page>"}`; the
 page shows it as a link in the status bar (the `UpdateNotice` text) and hides the link when a
@@ -778,8 +790,10 @@ unchanged on top.
 - **Frames.** A 4-byte big-endian length and one bencoded list: the message name, then the
   fields in declaration order (positional, so both ends must speak the same version; structs
   are lists, options are lists of zero or one, flags integers, addresses text). The server's
-  first frame is `hello`: version, the server's Rookparcel version, its default save path and
-  its engine settings.
+  first frame is `hello`: version, the server's Rookparcel version, its default save path, its
+  engine settings and (protocol 28) the version whose new features its user has seen (What's
+  New, D105). A remote window that showed What's New sends `whats_new_seen` with its version;
+  the server stores it as the Web UI's answer would (never lowering it).
 - **Client to server**: the engine commands (add with the `.torrent` bytes or the magnet, remove,
   pause, flags, queue, limits, trackers, priorities, move storage, rename, the `post_*` detail
   requests, settings, session pause). A session's IP and port filter tables stay on the client

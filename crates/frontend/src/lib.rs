@@ -33,6 +33,7 @@
 //! * [`profile`]: profiles and portable mode: which folder this process keeps its files in.
 //! * [`network`]: "Use only this network" (D54): the adapters, the rule's controls, the status.
 //! * [`setup_guide`]: the Setup Guide (D53): the first start's questions and what they set.
+//! * [`whats_new`]: What's New (D105): after an update, the new features worth a look, once.
 //! * [`app`]: the toolkit-free controller a GUI drives (D61): the alert loop, the timer and
 //!   the torrent commands of GTK's `App`, without widgets.
 
@@ -96,3 +97,4 @@ pub mod tracker_list;
 pub mod typeahead;
 pub mod ui_lock;
 pub mod update;
+pub mod whats_new;

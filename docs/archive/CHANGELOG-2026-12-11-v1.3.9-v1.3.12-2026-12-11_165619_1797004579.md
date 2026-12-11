@@ -1,0 +1,99 @@
+# Changelog archive: 1.3.9 to 1.3.12
+
+Moved verbatim from the root changelog on 2026-12-11_165619_1797004579. Links keep their repository-root context.
+
+## 2026-12-11_120141_1796986901: 1.3.12, issue #22 checked on screen
+
+- **Seen:** the Add window and its setting on the Mac (tart VM), Win32 (Windows VM; en, de, hu,
+  Preferences too), GTK (UbuntuARM, Xvfb; en, de, hu) and the Web UI (browser): the buttons fit,
+  Collapse All and Expand All, the collapsed start, and the filter keeping its folders open.
+- **Fixed:** the Web UI's centred Add dialog shrank when folders closed, moving Collapse All and
+  the folder toggles from under the pointer; the list now keeps its height while the dialog is
+  open (`--add-files-min`, capped at 50vh; a dragged or resized dialog is unchanged).
+- **Translations:** Gemini's review of the three new strings; corrected da, nb, id, it ("compresse"
+  meant zipped) and pt-PT.
+- **Test aids:** an `addscript` file in the GTK and Mac snapshot folders drives the Add dialog
+  (`shot`, `click` / `op`, `quit`). Mac, frontend, nox and Win32 tests pass.
+
+## 2026-12-11_112047_1796984447: 1.3.11, Expand All / Collapse All in the Add window (issue #22, D102)
+
+- **Asked:** a "Collapse All" or a default folder state for the Add New Torrent window, where
+  every folder opens expanded.
+- **Both:** Expand All and Collapse All buttons under the file tree (Win32: a row of their own
+  over the filter, the window 16 units taller; GTK and Mac: beside Select All / None; Web UI: the
+  same row) and in the tree's right-click menu on all four. Preferences > UI Settings > When
+  Adding Torrents: "Show the folders collapsed in the Add New Torrent window" (`files.add_collapsed`,
+  off by default, so nothing changes for anyone; an older settings file simply lacks the key).
+  While the filter is on its folders stay open; the state set meanwhile applies once it is cleared. No remote-protocol change: the Web UI page gets
+  `collapsed` in `/pa/torrent-info`.
+- **Code:** `FileTree::{expand_all, collapse_all, set_all_expanded}`, `Setup::add_collapsed`;
+  the Mac outline needs its own `set_folders_open` as AppKit keeps the open folders itself, and
+  tells the tree its folders before a filter starts (`FileTree::remember_expanded`), so folders
+  opened by hand come back as they were.
+- **Checked:** frontend, nox and Mac crates pass (new: the tree's expand/collapse and the
+  setting, `torrent_info`'s `collapsed`; settings fixture 1.3.11). Windows VM (ARM64, desktop
+  session, nextest): 225 pass, including two new tests that build the Add window and the
+  Preferences "When Adding Torrents" group in all 35 languages and check that Expand All /
+  Collapse All do not touch, stay in the box and are not cut off (`fit_texts` copes; `capture.ps1
+  -Audit` does not open the Add window). UbuntuARM: GTK builds, clippy clean, 42 tests pass under
+  xvfb. Mac: with the filter on Collapse All changes only the tree's remembered state, restored
+  to the outline when the filter is cleared. Not seen on a screen: any of the windows.
+
+## 2026-12-11_110923_1796983763: 1.3.10, movable and resizable WebUI dialogs
+
+- Drag the title or resize from any edge or corner in Add New Torrent, Preferences, Torrent
+  Properties, RSS Downloader and Search Torrents. Dialogs stay within the browser window
+  and reopen centered. Narrow screens retain full-screen dialogs.
+- Headless Chrome checked all five frames, including a nested RSS dialog, right-to-left layout
+  and a long Add Torrent file list. All 190 nox library and WebUI integration tests passed.
+
+## 2026-12-11_103128_1796981488: 1.3.9, the Web UI password from outside the Web UI (D101)
+
+- **Asked:** an easier way to set or change nox's Web UI password without the Web UI, "as user
+  friendly as possible, as long as we don't compromise on security".
+- **A password typed into `webui.json`** (top-level `"password"`, nox stopped) is hashed at the
+  start, written over at once and logged as "stored as its hash now"; the stored user name stays.
+  Before, it counted as no password: a temporary one, the name reset to `admin`. A value starting
+  with `pbkdf2-sha256:` that does not parse is never the password (it is readable in the file): a
+  temporary one and a "damaged" line. Empty is no password. The GUIs' hosted Web UI is unchanged.
+- **`--webui-pass-file FILE`** (`run`, `add`, `service install`): the password from a one-line
+  file (final line break and a BOM left out), so it is not in the process list. Empty, two lines,
+  over 4 KiB, not UTF-8 or given with `--webui-pass` too: refused. On Unix a file others can read
+  is a warning. `service install` reads it at install; neither it nor its name reaches the image
+  path. Docker: `ROOKPARCEL_WEBUI_PASS_FILE` (a secret), refused together with
+  `ROOKPARCEL_WEBUI_PASS`. contrib/rookery's `password` uses it when nox has it.
+- **Checked:** 4 new Web UI tests (typed, damaged, empty, command line over typed) and the file
+  parser's cases; nox and core 1522 tests, clippy, fmt; the Windows service tests (51) in the Windows
+  VM; the real binary end to end (both messages, logins, the warning); rookery `password` in the
+  Ubuntu VM with a 1.3.9 build, no nox process with the password in its arguments across 250
+  snapshots, the login working, and a typed password picked up under systemd. Version-change copies
+  already leave the password out (D70). BACKLOG "Web UI login outside the Web UI" keeps the rest.
+
+## 2026-12-11_100945_1796980185: contrib/rookery, a service controller for nox on a server; AppImages under systemd
+
+- **Asked:** check the owner's `rookery.sh` (a whiptail controller for the nox AppImage as a systemd
+  service on their server, tied to an encrypted RAID mount), add it as an official helper with
+  comments, and look into setting the Web UI password from outside the Web UI.
+- **Found on the server:** the last service stop ended in `SIGBUS` before nox had saved. An AppImage
+  runs nox from a FUSE mount served by a second process; systemd's stop sends SIGTERM to both, and the
+  mount can vanish under nox while it saves. `KillMode=mixed` (tried in the Ubuntu VM) leaves a dead
+  FUSE mount behind at every stop.
+- **Fixed in `contrib/rookery/rookery.sh`:** the AppImage is unpacked once per version into
+  `~/.cache/rookery/` and nox runs from there as the unit's only process (`NotifyAccess=main`, and
+  `reload` now reaches nox). `password` ran nox for 2 s on the real state, loading every torrent, even
+  with the RAID unmounted; it now uses an empty scratch state with the real config directory (labels
+  and paused lists kept, checked), and checks that the hash changed instead of that one exists.
+  `--config-dir` is given to both runs. IPv6 Web UI addresses get brackets; `logs` checks the journal
+  groups; a bad `DATA_MOUNT` line stops it.
+- **Generalized:** the RAID became optional `DATA_MOUNT` / `DATA_DEVICE` (mount unit by
+  `systemd-escape`), `APP` takes an AppImage folder or a binary, `raid-hook` is now `mount-hook` (old
+  name kept), installing as root is refused. A `rookery.conf` with no `DATA_MOUNT` line (the old
+  script's) is refused rather than guessed, so the old setup cannot start with the RAID locked.
+- **Checked** in the Ubuntu VM with the 1.3.3 aarch64 AppImage and a loop-mounted disk: install, 5 of
+  5 stops saved cleanly, one process, reload, `password` with the service running (the new login works
+  over the API, a wrong one is refused, the state untouched), short passwords refused, unmounting stops
+  the service and `start` refuses, remounting starts it (`WantedBy=` the mount), `mount-hook`;
+  ShellCheck clean at warning level. The owner's server still runs the old script.
+- **Docs:** `contrib/rookery/README.md`; DAEMON.md and the wiki's systemd section (5 languages) warn
+  against starting the AppImage itself from a unit. The login findings are in BACKLOG "Web UI login
+  outside the Web UI". Older entries moved to `docs/archive/CHANGELOG-2026-12-09-v1.3.0-v1.3.3-2026-12-11_100945_1796980185.md`.

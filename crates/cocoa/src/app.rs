@@ -266,7 +266,8 @@ fn open(mtm: MainThreadMarker, args: Args, remote: Option<crate::remote::Connect
             let (dirs, prefs, opts) = crate::remote::prepare(&c);
             // the server checks its own settings (D70)
             let check = rookparcel_frontend::guard::StartCheck::default();
-            (dirs, prefs, opts, Some(fapp::Remote { label: c.label }), Some(c.session), check)
+            let remote = fapp::Remote { label: c.label, whats_new_seen: c.hello.whats_new_seen.clone() };
+            (dirs, prefs, opts, Some(remote), Some(c.session), check)
         }
         None => {
             let dirs = paths::dirs();
@@ -616,6 +617,7 @@ pub fn run(cmd: Command) {
         Notices => crate::mac::about::notices(),
         Donate => crate::mac::about::donate(),
         Statistics => crate::mac::statistics::open(),
+        WhatsNew => crate::setup_guide::whats_new(None),
         Preferences => crate::prefs::open(),
         Pref(i) => crate::prefs::run(i),
         SetupGuide => crate::setup_guide::open(),

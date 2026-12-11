@@ -2,7 +2,8 @@
 //! a profile before the main window and the engine: one page at a time, each a question with a
 //! short text, the controls of [`rookparcel_frontend::setup_guide`] and their help texts (D55)
 //! under them and as tooltips. Skip (or Esc) keeps everything as it is; Finish hands back the
-//! options with the answers the user changed.
+//! options with the answers the user changed. The same window shows What's New (D105,
+//! [`Guide::whats_new`]): a page per new feature.
 //!
 //! Every page's controls are in the template, hidden but the shown page's; the texts' heights
 //! are measured once the dialog has its font, the pages laid out from them, and the dialog made
@@ -135,7 +136,12 @@ struct State {
 /// `features.desktop` giving the page about this computer (`opts.integration` as the system
 /// has it). The options with the answers on Finish, `None` on Skip.
 pub fn show(owner: HWND, opts: Options, features: Features) -> Option<Options> {
-    let mut st = State::new(opts, features);
+    show_guide(owner, opts, Guide::new(features))
+}
+
+/// [`show`] for any guide: What's New's pages ([`Guide::whats_new`]).
+pub fn show_guide(owner: HWND, opts: Options, guide: Guide) -> Option<Options> {
+    let mut st = State::new(opts, guide);
     let template = template(&mut st);
     unsafe {
         DialogBoxIndirectParamW(
@@ -150,9 +156,9 @@ pub fn show(owner: HWND, opts: Options, features: Features) -> Option<Options> {
 }
 
 impl State {
-    fn new(opts: Options, features: Features) -> State {
+    fn new(opts: Options, guide: Guide) -> State {
         State {
-            guide: Guide::new(features),
+            guide,
             opts,
             ctls: Vec::new(),
             rows: Vec::new(),
@@ -181,7 +187,7 @@ fn template(st: &mut State) -> Vec<u16> {
         let base = page_base(p);
         let mut page_rows = Vec::new();
         t.item(STATIC, base, C, r, lang::text(page.title));
-        t.item(STATIC, base + 1, C, r, lang::text(setup_guide::page_text(page)));
+        t.item(STATIC, base + 1, C, r, st.guide.text(p));
         page_rows.push(Row::Text { id: base, indent: 0, help: false });
         page_rows.push(Row::Text { id: base + 1, indent: 0, help: false });
         page_rows.push(Row::Gap);
@@ -442,7 +448,7 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
 
 unsafe fn init(dlg: HWND, st: &mut State) {
     unsafe {
-        set_text(dlg, tr!(GuideTitle));
+        set_text(dlg, st.guide.title());
         // the page titles in bold
         let font = send(dlg, WM_GETFONT, 0, 0) as HFONT;
         let mut lf: LOGFONTW = zeroed();
@@ -606,7 +612,7 @@ unsafe fn show_page(dlg: HWND, st: &mut State, page: usize) {
             }
         }
         st.page = page;
-        set_text(item(dlg, ID_STEP), &setup_guide::step_text(page, count));
+        set_text(item(dlg, ID_STEP), &st.guide.step(page));
         EnableWindow(item(dlg, ID_BACK), (page > 0) as i32);
         let last = page + 1 == count;
         EnableWindow(item(dlg, ID_NEXT), !last as i32);
@@ -722,7 +728,11 @@ mod tests {
 
     impl Fixture {
         fn new(opts: Options, features: Features) -> Fixture {
-            let mut st = Box::new(State::new(opts, features));
+            Fixture::with(opts, Guide::new(features))
+        }
+
+        fn with(opts: Options, guide: Guide) -> Fixture {
+            let mut st = Box::new(State::new(opts, guide));
             let template = template(&mut st);
             let dlg = unsafe {
                 CreateDialogIndirectParamW(
@@ -904,6 +914,31 @@ mod tests {
         assert_eq!(f.st.error.as_ref().map(|e| e.0), Some("dir.completed"));
         assert_eq!(f.st.page, 0);
         let _ = &mut f;
+    }
+
+    /// What's New (D105) in the same window: its title, a page per feature with its version
+    /// above, and Finish writing only what was changed.
+    #[test]
+    fn whats_new_in_the_guides_window() {
+        let all = rookparcel_frontend::whats_new::all();
+        let f = Fixture::with(defaults(), Guide::whats_new(&all));
+        assert_eq!(f.st.rows.len(), all.len());
+        assert_eq!(unsafe { window_text(f.dlg) }, "What's New");
+        let step = unsafe { window_text(item(f.dlg, ID_STEP)) };
+        assert!(step.starts_with(&format!("New in version {}", all[0].since)), "{step}");
+        assert_eq!(unsafe { window_text(item(f.dlg, page_base(0) + 1)) }, lang::text(all[0].text));
+        let keys: Vec<&str> = f.st.ctls.iter().map(|c| c.key).collect();
+        assert_eq!(keys, ["disk_in_order", "disk_slow_downloads", "files.add_collapsed"]);
+        for c in &f.st.ctls {
+            assert!(c.help.is_some(), "{} has no help", c.key);
+            assert!(shown(&f, c.id) == (c.key == "disk_in_order"), "{}", c.key);
+        }
+        f.check("disk_in_order", true);
+        f.click(ID_FINISH);
+        let o = f.st.result.clone().expect("Finish gives the options");
+        let mut want = defaults();
+        want.settings.disk_in_order = true;
+        assert_eq!(o, want);
     }
 
     #[test]

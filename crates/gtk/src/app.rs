@@ -56,6 +56,7 @@ use rookparcel_frontend::torrent_folders::{self, TorrentFiles, TorrentFolders, W
 use rookparcel_frontend::tracker_list::{self, TrackerList};
 use rookparcel_frontend::ui_lock::{self, Form};
 use rookparcel_frontend::update::{self, Checker, Kind, Manifest, Version};
+use rookparcel_frontend::whats_new;
 use rookparcel_frontend::{actions, add, create, fmt, help, profile, settings, setup_guide, tr};
 
 use crate::detail::{Details, Visit, files_header_changed, header_changed};
@@ -204,6 +205,9 @@ thread_local! {
     /// A newer version's question, held while the window was in the tray (a `--minimized`
     /// start at login): asked when the window is shown.
     static HELD_UPDATE: RefCell<Option<(Version, Version)>> = const { RefCell::new(None) };
+    /// What's New after an update (D105), held until the window is shown: the version seen
+    /// before this start, whose later features it shows.
+    static HELD_WHATS_NEW: RefCell<Option<String>> = const { RefCell::new(None) };
     /// That reset removed the PIN before the Logger was there: it says so once it is.
     static PIN_RESET: Cell<bool> = const { Cell::new(false) };
 }
@@ -654,6 +658,7 @@ fn startup(app: &gtk::Application) {
         item(&web, tr!(MenuCheckUpdates), "win.check-updates");
     }
     item(&web, tr!(MenuStatistics), "win.statistics");
+    item(&web, tr!(MenuWhatsNew), "win.whats-new");
     item(&web, tr!(MenuDonate), "win.donate");
     help.append_section(None, &web);
     let about = gio::Menu::new();
@@ -1534,6 +1539,13 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
         first_start_guide(app, opts, prefs, entry_written);
         return;
     }
+    // What's New after an update (D105), once the window is shown: a remote window asks what
+    // the server's user has seen
+    let whats_new_seen = match remote {
+        Some(r) => Some(r.hello.whats_new_seen.clone()),
+        None => whats_new::seen_at_start(&prefs),
+    };
+    HELD_WHATS_NEW.with(|h| *h.borrow_mut() = whats_new_seen);
     // the server keeps its own port
     if opts.gui.random_port && remote.is_none() {
         // µTorrent's "Randomize port each start" keeps the new port as the configured one
@@ -2159,10 +2171,14 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
             // (not over a lock taken meanwhile, from the tray)
             if !locked() {
                 w.present();
+                glib::idle_add_local_once(show_held_whats_new);
             }
         });
     } else {
         window.present();
+        if !START_MINIMIZED.with(Cell::get) {
+            glib::idle_add_local_once(show_held_whats_new);
+        }
     }
     start_tray(&window);
     if START_MINIMIZED.with(|m| m.get()) {
@@ -2304,6 +2320,64 @@ fn show_window() {
     if let Some((v, current)) = HELD_UPDATE.with(|h| h.borrow_mut().take()) {
         glib::idle_add_local_once(move || ask_open_release(&v, &current));
     }
+    glib::idle_add_local_once(show_held_whats_new);
+}
+
+/// What's New held since the start (D105), now that the window is shown.
+fn show_held_whats_new() {
+    if locked() || with_app(|a| a.window.is_visible()) != Some(true) {
+        return;
+    }
+    if let Some(seen) = HELD_WHATS_NEW.with(|h| h.borrow_mut().take()) {
+        show_whats_new(Some(seen));
+    }
+}
+
+/// What's New (D105): after an update the features newer than `seen` worth a look; Help >
+/// What's New (`None`) every one. Finish applies the answers as Preferences' OK does; either
+/// way this version's features are seen from now on, here or, in a remote window, on the
+/// server (where the Web UI and other windows ask no more).
+fn show_whats_new(seen: Option<String>) {
+    let Some((window, mut options)) = with_app(|a| (a.window.clone(), Options::load(&a.prefs, &a.save_path)))
+    else {
+        return;
+    };
+    let entries = match &seen {
+        Some(seen) => whats_new::pending(seen, &options),
+        None => whats_new::all(),
+    };
+    let Some(app) = window.application().filter(|_| !entries.is_empty()) else {
+        mark_whats_new_seen();
+        return;
+    };
+    options.integration = crate::integration::read();
+    let guide = setup_guide::Guide::whats_new(&entries);
+    crate::setup_guide::show_guide(
+        &app,
+        Some(window.upcast_ref::<gtk::Window>()),
+        options,
+        guide,
+        |answer| {
+            if let Some(o) = answer {
+                with_app(|a| apply_options(a, &o));
+                apply_integration(&o);
+            }
+            mark_whats_new_seen();
+        },
+    );
+}
+
+/// This version's features as seen (D105): in a remote window the server keeps it, else the
+/// window's own settings.
+fn mark_whats_new_seen() {
+    with_app(|a| match crate::remote::get() {
+        Some(r) => a.handle.whats_new_seen(&whats_new::seen_now(&r.hello.whats_new_seen)),
+        None => {
+            if whats_new::mark_seen(&mut a.prefs) {
+                save_prefs(a);
+            }
+        }
+    });
 }
 
 fn tray_command(c: TrayCommand) {
@@ -3410,6 +3484,7 @@ fn add_actions(window: &gtk::ApplicationWindow, list: &List) {
             crate::donate::show(&window);
         }
     });
+    simple("whats-new", || show_whats_new(None));
     simple("check-updates", || {
         if with_app(|a| a.updates.start_manual()) == Some(true) {
             start_update_check();

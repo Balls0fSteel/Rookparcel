@@ -58,6 +58,16 @@ A GTK-s változatban és a macOS-es alkalmazásban a kérdés a kiadási oldalt 
 - **macOS:** lépjen ki a Rookparcelből (**Rookparcel > Kilépés a Rookparcel alkalmazásból**), majd húzza az új `Rookparcel.app`-ot a `Rookparcel-<version>-macos.dmg` lemezképről az Alkalmazások mappába, és cserélje le a régit. Ha a Gatekeeper elutasítja az új példányt, nyissa meg úgy, ahogy itt: [A Rookparcel telepítése](A-Rookparcel-telepítése#macos). Ugyanaz a `Rookparcel.app` fut Apple silicon és Intel Macen.
 - **macOS, a GTK-s változatról:** a korábbi kiadásokban volt egy GTK-s `Rookparcel.app` Apple silicon számára. Cserélje le ugyanígy; az új alkalmazás az első indításkor átveszi a régi beállításait és torrentjeit. Lásd: [A Rookparcel telepítése](A-Rookparcel-telepítése#frissítés-a-gtk-s-változatról).
 
+## Újdonságok frissítés után
+
+Amikor egy új verzió először indul, az **Újdonságok** ablak megmutatja, mit hozott ez és a kihagyott verziók, funkciónként egy oldalon. *Új az 1.3.17-ben.* Ha egy funkciónak van beállítása, az oldalon az is ott van a súgószövegével: jelölje be vagy törölje ott a jelölését, és kattintson a **Befejezés** gombra, vagy kattintson a **Kihagyás** gombra (vagy nyomja meg az <kbd>Esc</kbd> billentyűt), hogy minden úgy maradjon, ahogy van. A már bekapcsolt beállításra nem kérdez rá újra.
+
+- Egyszer jelenik meg. Akár a **Befejezés**, akár a **Kihagyás** gombra kattint, arra a verzióra nem jön vissza.
+- Megvárja az ablakot: a tálcán, kis méretben vagy zárolva induló Rookparcel akkor mutatja meg, amikor megnyitja az ablakot.
+- Első indításkor helyette a [beállítási útmutató](Első-indítás) jelenik meg, így egy új telepítés nem mutat Újdonságokat.
+- A **Súgó > Újdonságok** bármikor újra megmutatja az összes oldalt (macOS-en szintén a **Súgó** menüben).
+- A [webes felületen](Webes-felület) a lap betöltésekor nyílik meg; az eszköztár **Újdonságok** gombja (telefonon a **...** menü) újra megmutatja. A `rookparcel-nox` webes felülete és a hozzá [távoli módban](Távvezérlés) kapcsolódó asztali ablak közösen tárolja a választ: ha az egyikben megválaszolja, a másik nem kérdez. Ugyanez érvényes arra a webes felületre is, amelyet egy asztali Rookparcel maga szolgál ki.
+
 ## Béta verziók
 
 A Rookparcel időnként kiad egy előzetes kiadást (kiadásjelöltet) egy verzió előtt. Ha ezeket is fel szeretné ajánlani magának, jelölje be a **Frissítés bétaverziókra** beállítást a **Beállítások > Tulajdonságok > Általános** oldalon, az **Adatvédelem** alatt. Alapból ki van kapcsolva.

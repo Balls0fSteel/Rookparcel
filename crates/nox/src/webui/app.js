@@ -569,6 +569,8 @@
     // a fresh socket: the server sends the tab whole again, into a fresh view
     clearDetail();
     if (detailId) sendDetail();
+    // after an update, what it brought (D105); once answered the server says no more
+    if (m.whats_new) openWhatsNew(false);
   }
 
   /// The view subscription for what the list shows right now. `window` follows the scroll
@@ -1145,6 +1147,7 @@
         { label: T("MenuRss"), run: () => openRss(0) },
         { label: T("SearchTitle"), run: openFind },
         { label: T("MenuStatistics"), run: openStats },
+        { label: T("WhatsNewTitle"), run: () => openWhatsNew(true) },
         { label: T("MenuDonate"), run: openDonate },
         { label: T("WebLogOut"), run: () => $("logout").click() },
       ],
@@ -6569,6 +6572,117 @@
   });
   $("stats-close").addEventListener("click", closeStats);
   $("tb-stats").addEventListener("click", openStats);
+  // ---- What's New (D105): after an update the new features and their settings, a page at a
+  // time, as the GUIs show them in the Setup Guide's window. The hello says when there is
+  // something new (`whats_new`); GET pa/whats-new gives the pages (?all=1 every one, for the
+  // toolbar's and the phone menu's What's New), GET pa/prefs their fields, drawn as Preferences
+  // draws them. Finish sends the changed ones (POST pa/prefs); Finish or Skip tells the server
+  // they were seen (POST pa/whats-new), so neither this page nor the windows on its settings
+  // ask again.
+  const wnDlg = $("whatsnew");
+  let wnPages = [];
+  let wnAt = 0;
+  let wnBusy = false;
+  async function openWhatsNew(all) {
+    if (wnBusy || wnDlg.open || prefsDlg.open || $("app").hidden) return;
+    wnBusy = true;
+    let news, model;
+    try {
+      [news, model] = await Promise.all([pa("whats-new" + (all ? "?all=1" : "")), pa("prefs")]);
+    } catch (e) {
+      return;
+    } finally {
+      wnBusy = false;
+    }
+    // Preferences opened meanwhile: asked again at the next hello
+    if (wnDlg.open || prefsDlg.open || $("app").hidden) return;
+    if (!news.entries.length) return;
+    prefsModel = model;
+    prefsEdits = new Map();
+    prefsRanges = new Map();
+    wnPages = news.entries;
+    setText("wn-head", news.title);
+    // (set here: the page's own text cannot carry a bare "<")
+    setText("wn-back", T("GuideBack"));
+    setText("wn-next", T("GuideNext"));
+    setWnMsg("");
+    wnShow(0);
+    wnDlg.showModal();
+    layerOpened(closeWhatsNew);
+    $(wnPages.length > 1 ? "wn-next" : "wn-finish").focus();
+  }
+  function setWnMsg(text, bad) {
+    const el = $("wn-msg");
+    el.textContent = text;
+    el.classList.toggle("bad", !!bad);
+  }
+  function wnShow(i) {
+    wnAt = i;
+    const e = wnPages[i];
+    const n = wnPages.length;
+    let step = T("WhatsNewVersion", { version: e.since });
+    if (n > 1) step += " \u00b7 " + T("GuideStep", { step: i + 1, count: n });
+    setText("wn-step", step);
+    setText("wn-title", e.title);
+    setText("wn-text", e.text);
+    const box = $("wn-fields");
+    box.textContent = "";
+    for (const id of e.fields) {
+      if (!prefField(id)) continue;
+      box.appendChild(renderItem({ f: id }));
+      const help = prefField(id).help;
+      if (help) {
+        const p = document.createElement("p");
+        p.className = "pf-note";
+        p.textContent = help;
+        box.appendChild(p);
+      }
+    }
+    $("wn-back").disabled = i === 0;
+    $("wn-next").disabled = i + 1 === n;
+  }
+  $("wn-fields").addEventListener("input", (ev) => {
+    const inp = ev.target;
+    if (!inp.dataset.id) return;
+    prefSet(inp.dataset.id, readControl(inp));
+    updateEnabled($("wn-fields"));
+  });
+  function closeWhatsNew() {
+    if (wnDlg.open) wnDlg.close();
+  }
+  wnDlg.addEventListener("close", () => {
+    prefsEdits = new Map();
+    layerClosed(closeWhatsNew);
+    body.focus();
+  });
+  /// Finish (`apply`) or Skip: the changed settings first; seen either way.
+  async function wnDone(apply) {
+    if (apply && prefsEdits.size) {
+      try {
+        await pa("prefs", Object.fromEntries(prefsEdits));
+      } catch (e) {
+        setWnMsg(e.msg || T("WebPrefsNotApplied"), true);
+        return;
+      }
+    }
+    try {
+      await pa("whats-new", {});
+    } catch (e) {
+      /* asked again at the next start: nothing lost */
+    }
+    closeWhatsNew();
+  }
+  $("wn-back").addEventListener("click", () => wnShow(Math.max(0, wnAt - 1)));
+  $("wn-next").addEventListener("click", () => wnShow(Math.min(wnPages.length - 1, wnAt + 1)));
+  $("wn-finish").addEventListener("click", () => wnDone(true));
+  $("wn-skip").addEventListener("click", () => wnDone(false));
+  // Esc skips, as in the GUIs
+  wnDlg.addEventListener("cancel", (ev) => {
+    ev.preventDefault();
+    wnDone(false);
+  });
+  $("tb-whatsnew").addEventListener("click", () => openWhatsNew(true));
+
   $("logout").addEventListener("click", () => {
     api("auth/logout", {}).then(showLogin, showLogin);
   });

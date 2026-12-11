@@ -382,6 +382,7 @@ fn commands_round_trip() {
         Command::ReopenNetworkSockets,
         Command::HoldTransfers(true),
         Command::HoldTransfers(false),
+        Command::WhatsNewSeen("1.3.17".into()),
     ];
     for c in commands {
         let mut e = wire::Enc::default();
@@ -405,6 +406,7 @@ fn the_hello_carries_the_settings() {
         server_version: "0.1.0".into(),
         save_path: "/srv/torrents".into(),
         settings: crate::settings::Settings { active_downloads: 9, ..Default::default() },
+        whats_new_seen: "1.3.16".into(),
     };
     let mut out = Vec::new();
     hello_frame(&hello, &mut out);
@@ -617,7 +619,12 @@ fn serve(
             format!("HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: {UPGRADE}\r\n\r\n")
                 .into_bytes();
         hello_frame(
-            &Hello { server_version: "test".into(), save_path: "/srv".into(), settings: Default::default() },
+            &Hello {
+                server_version: "test".into(),
+                save_path: "/srv".into(),
+                settings: Default::default(),
+                whats_new_seen: String::new(),
+            },
             &mut out,
         );
         s.write_all(&out).unwrap();
@@ -641,6 +648,7 @@ fn serve(
                     Request::PostSessionStats => engine.post_session_stats(),
                     Request::ApplySettings(st) => engine.apply_settings(*st),
                     Request::HoldTransfers(held) => engine.hold_transfers(held),
+                    Request::WhatsNewSeen(_) => {}
                     Request::Refused(a) => panic!("refused with every path allowed: {a:?}"),
                 }
             }
@@ -849,7 +857,12 @@ fn refusals_say_why() {
 #[cfg(feature = "fuzzing")]
 #[test]
 fn the_fuzz_entry_decodes_real_frames() {
-    let hello = Hello { server_version: "1".into(), save_path: "/s".into(), settings: Default::default() };
+    let hello = Hello {
+        server_version: "1".into(),
+        save_path: "/s".into(),
+        settings: Default::default(),
+        whats_new_seen: String::new(),
+    };
     let mut out = Vec::new();
     hello_frame(&hello, &mut out);
     alert_frame(&Alert::TorrentPaused { id: TorrentId::from_raw(1) }, &mut out);

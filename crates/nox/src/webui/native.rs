@@ -284,7 +284,9 @@ impl Client {
             // CC BY 4.0 licence)
             .with("geoip_url", super::GEOIP_ATTRIBUTION_URL)
             // a desktop client hosts the Web UI (docs/WEBUI.md)
-            .with("hosted", st.hosted);
+            .with("hosted", st.hosted)
+            // What's New (D105): the page asks `GET /pa/whats-new` and shows it once
+            .with("whats_new", super::whats_new_pending(st));
         // a newer Rookparcel nox's update check found (never hosted)
         if let Some(u) = super::update::json(st) {
             hello.set("update", u);

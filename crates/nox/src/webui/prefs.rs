@@ -1003,6 +1003,11 @@ fn all() -> impl Iterator<Item = Def> {
     TABLE.iter().map(Def::Setting).chain(FIELDS.iter().map(Def::Own))
 }
 
+/// Whether `id` is a field of `GET /pa/prefs` (What's New names its fields so, D105).
+pub(crate) fn has_field(id: &str) -> bool {
+    all().any(|d| d.id() == id)
+}
+
 fn json_of(v: &Value) -> Json {
     match v {
         Value::Bool(b) => Json::Bool(*b),
