@@ -4,6 +4,25 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-11_090015_1796976015: 1.3.7, column menu and order on every detail table (issue #24)
+
+- **Asked (issue #24, Windows):** show or hide the Details Pane's columns from a right-click on the
+  header (as uTorrent) and reorder them by dragging.
+- **Built:** `frontend::detail::columns` (hidden masks, `ui.cols_hidden.<tab>`, `ui.cols_order.<tab>`,
+  `Detail::set_column_shown`, `column_order_pref_of`) is the shared model: a column keeps its model
+  index whatever is shown, the first column stays, a sort by a hidden column is dropped, and the Peers
+  Port / Peer dl. and Files piece-bars switches are the same columns (their own prefs). Win32 rebuilds
+  each list from `Detail::shown_columns` (`rebuild_detail_columns`, replacing the Peers-only mapping),
+  GTK hides with `set_visible`, the Mac with `isHidden`, the Web UI keeps `pa.colsHidden.*` and
+  `pa.colsOrder.*` (old `pa.filesOrder` still read). Trackers, Peers and Pieces now drag too.
+- **Checked:** Win32 802 tests on the Windows VM (new `the_detail_tables_hide_and_reorder_their_columns`);
+  GTK 42 on UbuntuARM under Xvfb with menus screenshotted; frontend, nox and Mac 871 here, the Mac's
+  headers rendered offscreen with seeded prefs; Web UI driven in the browser (dark, light, phone).
+  fmt and clippy clean.
+- **Follow-up:** `Core::set_column_shown` now keeps the hidden lists for the Mac (it had its own bookkeeping),
+  and the model ignores switch columns in `ui.cols_hidden.*`, so GTK's Port toggle cannot be overridden by
+  an edited file. Mac, frontend 621 and GTK 42 re-run.
+
 ## 2026-12-11_012139_1796948499: 1.3.6, colours and cut-off text on every GUI (D100)
 
 - **Asked (the owner, after issue #21):** "So colors and text overflow are all fixed on all

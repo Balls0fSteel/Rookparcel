@@ -126,6 +126,8 @@ Una fila de carpeta suma el **Tamaño** y lo **Hecho** de sus archivos; no tiene
 
 Arrastre el encabezado de una columna hacia un lado para moverla, en las ventanas y en la interfaz web. Rookparcel recuerda el orden (la interfaz web en cada navegador), también el de la columna **Piezas** mientras se muestran las barras de piezas. *Nuevo en 1.2.98.*
 
+Lo mismo vale para las pestañas **Trackers**, **Peers** y **Piezas**, y al **hacer clic derecho en el encabezado de una columna** de cualquiera de las cuatro tablas aparece la lista de sus columnas con una marca en cada una visible: un clic oculta una columna o la vuelve a mostrar (la primera columna se queda). Rookparcel recuerda las columnas ocultas y el orden de cada pestaña (la interfaz web en cada navegador); los interruptores de Puerto, Descarga del peer y Barras de piezas son las mismas columnas. Una pestaña ordenada por una columna que oculte vuelve a su propio orden. *Nuevo en 1.3.7, issue #24.*
+
 **Ver ▾**, a la izquierda de la franja sobre la pestaña Archivos, tiene las opciones de visualización de la pestaña: **Vista de árbol** y **Mostrar barras de piezas**. Sobre la pestaña Pares tiene **Resolver países**, **Mostrar columna Puerto** y **Mostrar velocidad de bajada del par**. Los menús contextuales también las conservan. *Nuevo en 1.2.103 en la ventana de Windows, y en 1.2.105 en la ventana GTK, la aplicación de macOS y la interfaz web; sustituye al botón Vista de árbol que estaba junto al cuadro de filtro.*
 
 ### Ordenar la lista de archivos

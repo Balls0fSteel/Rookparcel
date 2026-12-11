@@ -126,6 +126,8 @@ Une ligne de dossier additionne la **Taille** et le **Fait** de ses fichiers ; e
 
 Faites glisser un en-tête de colonne sur le côté pour déplacer sa colonne, dans les fenêtres et dans l'interface Web. Rookparcel retient l'ordre (l'interface Web dans chaque navigateur), y compris celui de la colonne **Pièces** quand les barres de pièces sont affichées. *Nouveau dans la 1.2.98.*
 
+Il en va de même pour les onglets **Trackers**, **Pairs** et **Pièces**, et un **clic droit sur l'en-tête d'une colonne** de l'un des quatre tableaux affiche la liste de ses colonnes, avec une coche sur chacune de celles qui sont affichées : un clic masque une colonne ou la réaffiche (la première colonne reste). Rookparcel retient les colonnes masquées et l'ordre de chaque onglet (l'interface Web dans chaque navigateur) ; les commandes Port, Débit du pair et Barres de pièces sont les mêmes colonnes. Un onglet trié par une colonne que vous masquez revient à son propre ordre. *Nouveau dans la 1.3.7, ticket #24.*
+
 **Affichage ▾**, à gauche de la bande au-dessus de l'onglet Fichiers, regroupe les options d'affichage de l'onglet : **Arborescence** et **Afficher les barres de pièces**. Au-dessus de l'onglet Pairs, il propose **Résoudre les pays**, **Afficher la colonne Port** et **Afficher la vitesse de réception du pair**. Les menus contextuels les gardent aussi. *Nouveau dans la 1.2.103 dans la fenêtre Windows, et dans la 1.2.105 dans la fenêtre GTK, l'app macOS et l'interface Web ; il remplace le bouton Arborescence qui se trouvait à côté de la zone de filtre.*
 
 ### Trier la liste des fichiers
