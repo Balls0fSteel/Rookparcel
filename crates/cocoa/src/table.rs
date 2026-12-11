@@ -87,6 +87,9 @@ pub struct ColumnSpec {
     pub visible: bool,
     /// Whether the header's menu may hide it (the Name column stays).
     pub hideable: bool,
+    /// Listed in the header's menu, checked and disabled: a column that always stays (a
+    /// detail table's first column), which the menu still names.
+    pub pinned: bool,
     pub sortable: bool,
     /// The first click on its header sorts descending ("more is interesting" columns).
     pub descending_first: bool,
@@ -103,6 +106,7 @@ impl ColumnSpec {
             kind: CellKind::Text,
             visible: true,
             hideable: true,
+            pinned: false,
             sortable: false,
             descending_first: false,
         }
@@ -309,10 +313,14 @@ define_class!(
         #[unsafe(method(validateMenuItem:))]
         fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
             if item.action() == Some(sel!(toggleColumn:)) {
-                let shown = self.ivars().columns.borrow().get(item.tag() as usize).is_some_and(|c| !c.isHidden());
+                let i = item.tag() as usize;
+                let shown = self.ivars().columns.borrow().get(i).is_some_and(|c| !c.isHidden());
                 item.setState(if shown { NSControlStateValueOn } else { NSControlStateValueOff });
+                // a column that always stays is listed, checked, and cannot be switched
+                !self.ivars().specs.get(i).is_some_and(|s| s.pinned)
+            } else {
+                true
             }
-            true
         }
     }
 
@@ -803,7 +811,7 @@ impl RPTableSource {
     pub fn fill_column_menu(&self, menu: &NSMenu) {
         let mtm = MainThreadMarker::from(self);
         menu.removeAllItems();
-        for (i, s) in self.ivars().specs.iter().enumerate().filter(|(_, s)| s.hideable) {
+        for (i, s) in self.ivars().specs.iter().enumerate().filter(|(_, s)| s.hideable || s.pinned) {
             // SAFETY: `toggleColumn:` is RPTableSource's action; the source is the target and
             // outlives the menu (both live as long as the table's owner keeps them).
             let item = unsafe {

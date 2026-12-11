@@ -5,6 +5,10 @@
 //! attribution under the table, the View pull-down over it ([`PeersPage`]); the Logger is one
 //! column, scrolled to its newest line while it was at the end.
 //!
+//! Every table but the Logger's has the header's menu (issue #24): each column of the tab ticked
+//! on or off (the first checked and disabled) and the columns dragged into another order; both
+//! are kept (`detail::hidden_key`, `order_key`; [`prepare`], [`on_layout`]).
+//!
 //! A click on a Trackers or Peers column's header sorts by it (D78, `Core::toggle_sort_of`):
 //! the column's natural direction, reversed, then the engine's order (no indicator); the sort
 //! is kept (`detail::sort_key`) and the header's indicator is always the model's. The
@@ -23,16 +27,19 @@ use objc2_app_kit::{
 };
 use rookparcel_core::TorrentId;
 use rookparcel_frontend::detail::{
-    ColumnDef, FileSort, PEER_DL_COLUMN, PEER_PORT_COLUMN, Tab, file_sort_pref, peer_columns_shown, sort_key,
+    ColumnDef, FileSort, PEER_DL_COLUMN, PEER_PORT_COLUMN, Tab, column_defs, column_is_required,
+    column_order_pref_of, configurable, file_sort_pref, full_column_order, order_key, sort_key,
 };
 use rookparcel_frontend::{lang, tr};
+
+use rookparcel_frontend::app::Core;
 
 use crate::app::{apply, peek, with_core};
 use crate::commands::Command;
 use crate::images;
 use crate::menu;
 use crate::table::{
-    self, Align, CellKind, CellValue, ColumnSpec, Hooks, RPTableSource, RPTableView, TableKind,
+    self, Align, CellKind, CellValue, ColumnSpec, ColumnState, Hooks, RPTableSource, RPTableView, TableKind,
 };
 use crate::ui::{self, layout};
 
@@ -76,8 +83,12 @@ pub fn hooks(tab: Tab) -> Hooks {
 }
 
 impl Table {
-    pub fn new(tab: Tab, specs: Vec<ColumnSpec>, hooks: Hooks, mtm: MainThreadMarker) -> Table {
+    pub fn new(tab: Tab, mut specs: Vec<ColumnSpec>, mut hooks: Hooks, mtm: MainThreadMarker) -> Table {
+        let ready = configurable(tab).then(|| prepare(tab, &mut specs, &mut hooks));
         let (scroll, view, source) = table::table(TableKind(tab.key()), specs, hooks, None, mtm);
+        if let Some(ready) = ready {
+            ready.finish(&source);
+        }
         Table { scroll, view, source, tab, rows: Cell::new(0), shown: Cell::new(None), keys: None }
     }
 
@@ -131,11 +142,6 @@ impl Table {
     pub fn peers(mtm: MainThreadMarker) -> Table {
         let mut specs = specs(Tab::Peers.columns());
         specs[0].kind = CellKind::OptionalIcon;
-        // Show Port Column turns it on and off, not the header's menu: off, the IP column
-        // shows the ports
-        specs[PEER_PORT_COLUMN].hideable = false;
-        // and Show Peer Download Speed this one, so the menus and the column agree
-        specs[PEER_DL_COLUMN].hideable = false;
         let mut hooks = hooks(Tab::Peers);
         hooks.cell = Box::new(|row, col, _dark| {
             peek(|c| {
@@ -151,11 +157,9 @@ impl Table {
         });
         hooks.menu =
             Some(Box::new(|_rows| Some(menu::build("", &menu::peer_items(), MainThreadMarker::new()?))));
-        let t = Table::sortable(Tab::Peers, specs, hooks, mtm);
-        t.source.set_column_order(&peer_columns_shown(true, true));
-        t.show_port_column(peek(|c| c.detail().peer_port_column()).unwrap_or(true));
-        t.show_dl_column(peek(|c| c.detail().peer_dl_column()).unwrap_or(true));
-        t
+        // the Port and Peer dl. columns are in the header's menu as the others; it and Show
+        // Port Column and Show Peer Download Speed switch the same ([`on_layout`])
+        Table::sortable(Tab::Peers, specs, hooks, mtm)
     }
 
     /// Shows or hides the Peers tab's Peer dl. column (issue #17); the header's indicator shows
@@ -254,6 +258,16 @@ impl Table {
             sort
         });
         let Some(sort) = sort else { return };
+        self.sorted(sort);
+        // the rest of what the change asks for; this tab's refresh finds nothing moved
+        apply(with_core(|c| c.events()));
+    }
+
+    /// The tab's sort is now `sort` (a header click, or the sorted column went): the header
+    /// shows it, every row reloads with the selection on the same trackers or peers, its first
+    /// row scrolled into view.
+    fn sorted(&self, sort: Option<FileSort>) {
+        let tab = self.tab;
         // AppKit's own change of the descriptors (the clicked column reversed, or put first)
         // gives way to the model's
         self.show_sort(sort);
@@ -269,8 +283,6 @@ impl Table {
         if let Some(&first) = rows.first() {
             self.view.scrollRowToVisible(first as isize);
         }
-        // the rest of what the change asks for; this tab's refresh finds nothing moved
-        apply(with_core(|c| c.events()));
     }
 }
 
@@ -395,5 +407,224 @@ fn sort_clicked(tab: Tab, col: usize) {
         Tab::Trackers => t.trackers.sort_clicked(col),
         Tab::Peers => t.peers.sort_clicked(col),
         _ => {}
+    }
+}
+
+// ---- the column menu and the column order (issue #24) ----
+
+/// Whether tab `tab`'s table shows model column `col` now: the Peers tab's Port and Peer dl.
+/// columns and the Files tab's piece bars by their own switches (`Detail::column_shown`), the
+/// others unless the tab's list of hidden columns (`hidden_key`) names them.
+pub fn column_shown(c: &Core, tab: Tab, col: usize) -> bool {
+    c.detail().column_shown(tab, col)
+}
+
+/// Whether the kept sort `sort` of `tab` is by a column the tab hides: it is not restored.
+pub fn sort_is_hidden(c: &Core, tab: Tab, sort: Option<FileSort>) -> bool {
+    sort.is_some_and(|(col, _)| configurable(tab) && !column_shown(c, tab, col))
+}
+
+/// What a change of a table's layout (a column shown, hidden or dragged) changes in what is kept.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct LayoutChange {
+    /// The same for the columns' order.
+    pub order: Option<Option<String>>,
+    /// The columns the header's menu turned on or off (`Core::set_column_shown` keeps them).
+    pub toggles: Vec<(usize, bool)>,
+}
+
+/// What `layout` (the table's columns left to right with their visibility) changes against the
+/// kept `order_saved`; `shown_now(col)` says whether the model shows a column now.
+pub fn layout_change(
+    tab: Tab,
+    layout: &[ColumnState],
+    order_saved: Option<&str>,
+    shown_now: &dyn Fn(usize) -> bool,
+) -> LayoutChange {
+    let n = column_defs(tab, true).len();
+    let mut out = LayoutChange::default();
+    for &(i, _, visible) in layout.iter().filter(|&&(i, _, _)| i < n && !column_is_required(tab, i)) {
+        if visible != shown_now(i) {
+            out.toggles.push((i, visible));
+        }
+    }
+    let shown: Vec<usize> = layout.iter().filter(|&&(i, _, v)| v && i < n).map(|&(i, _, _)| i).collect();
+    let order = column_order_pref_of(tab, &shown, order_saved);
+    if order.as_deref() != order_saved {
+        out.order = Some(order);
+    }
+    out
+}
+
+/// A detail table being built: its layout hook ignores what the building does until
+/// [`Ready::finish`] has put the columns in their kept order.
+pub struct Ready {
+    tab: Tab,
+    done: Rc<Cell<bool>>,
+}
+
+impl Ready {
+    /// Puts the table's columns in the order kept for the tab and lets its layout hook work.
+    pub fn finish(self, source: &RPTableSource) {
+        let tab = self.tab;
+        let order = peek(|c| full_column_order(tab, true, order_key(tab).and_then(|k| c.prefs().get(k))))
+            .unwrap_or_default();
+        source.set_column_order(&order);
+        self.done.set(true);
+    }
+}
+
+/// Makes `specs` the tab's configurable columns: each shown or hidden as kept, all but the first
+/// in the header's menu (the first listed, checked and disabled), and `hooks.layout` keeping
+/// what the menu and dragging change. [`Ready::finish`] follows once the table exists.
+pub fn prepare(tab: Tab, specs: &mut [ColumnSpec], hooks: &mut Hooks) -> Ready {
+    let shown: Vec<bool> =
+        (0..specs.len()).map(|i| peek(|c| column_shown(c, tab, i)).unwrap_or(true)).collect();
+    for (i, s) in specs.iter_mut().enumerate() {
+        s.visible = shown[i];
+        s.hideable = !column_is_required(tab, i);
+        s.pinned = column_is_required(tab, i);
+    }
+    let done = Rc::new(Cell::new(false));
+    let d = done.clone();
+    hooks.layout = Some(Box::new(move |layout| {
+        if d.get() {
+            on_layout(tab, &layout);
+        }
+    }));
+    Ready { tab, done }
+}
+
+/// A column of tab `tab`'s table was shown, hidden or moved (or resized: nothing changes then):
+/// the new lists are kept, the switches of the columns that have their own are turned, and a sort
+/// by a column that went is dropped (the header and the rows show it).
+fn on_layout(tab: Tab, layout: &[ColumnState]) {
+    let Some(change) = peek(|c| {
+        layout_change(tab, layout, order_key(tab).and_then(|k| c.prefs().get(k)), &|i| {
+            c.detail().column_shown(tab, i)
+        })
+    }) else {
+        return;
+    };
+    if change == LayoutChange::default() {
+        return;
+    }
+    let sort_before = peek(|c| c.detail().sort_of(tab)).flatten();
+    let sort_dropped = with_core(|c| {
+        let set = |key: Option<&str>, v: Option<String>, c: &mut Core| {
+            let Some(key) = key else { return };
+            match v {
+                Some(v) => c.prefs_mut().set(key, v),
+                None => c.prefs_mut().remove(key),
+            }
+        };
+        if let Some(v) = change.order {
+            set(order_key(tab), v, c);
+        }
+        for &(col, on) in &change.toggles {
+            c.set_column_shown(tab, col, on);
+        }
+        // a sort by a column that is hidden now goes back to the rows' own order
+        let mut dropped = false;
+        if let (Some(key), Some(sort)) = (sort_key(tab), c.detail().sort_of(tab)) {
+            if !column_shown(c, tab, sort.0) {
+                c.set_sort_of(tab, None);
+                c.prefs_mut().remove(key);
+                dropped = true;
+            }
+        }
+        c.save_prefs();
+        dropped || c.detail().sort_of(tab) != sort_before
+    })
+    .unwrap_or(false);
+    if let Some(t) = super::tabs() {
+        let sort = peek(|c| c.detail().sort_of(tab)).flatten();
+        match tab {
+            Tab::Trackers if sort_dropped => t.trackers.sorted(sort),
+            Tab::Peers => {
+                if sort_dropped {
+                    t.peers.sorted(sort);
+                }
+                // the IP column shows the ports while the Port column is off
+                t.peers.source.reload_visible();
+            }
+            Tab::Files if sort_dropped => t.files.show_sort(sort),
+            _ => {}
+        }
+    }
+    apply(with_core(|c| c.events()));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rookparcel_frontend::detail::FILE_PIECE_BAR_COLUMN;
+
+    fn layout(order: &[usize], hidden: &[usize]) -> Vec<ColumnState> {
+        order.iter().map(|&i| (i, 80.0, !hidden.contains(&i))).collect()
+    }
+
+    /// The change for `layout`, the model showing every column but `model_hidden`.
+    fn change(
+        tab: Tab,
+        order: &[usize],
+        hidden: &[usize],
+        order_saved: Option<&str>,
+        model_hidden: &[usize],
+    ) -> LayoutChange {
+        layout_change(tab, &layout(order, hidden), order_saved, &|i| !model_hidden.contains(&i))
+    }
+
+    #[test]
+    fn nothing_changed_keeps_nothing() {
+        // the Trackers tab as it starts, and a resize of it
+        let all = [0, 1, 2, 3, 4, 5];
+        assert_eq!(change(Tab::Trackers, &all, &[], None, &[]), LayoutChange::default());
+        // the Peers tab starts with its Port column after the IP column and Peer dl. last
+        let peers = [0, 9, 1, 2, 3, 4, 5, 6, 7, 8, 10];
+        assert_eq!(change(Tab::Peers, &peers, &[], None, &[]), LayoutChange::default());
+    }
+
+    #[test]
+    fn the_menu_toggles_a_column_and_the_drag_orders_the_rest() {
+        let c = change(Tab::Trackers, &[0, 1, 2, 3, 4, 5], &[3], None, &[]);
+        assert_eq!(c.toggles, [(3, false)]);
+        assert_eq!(c.order, None, "the shown ones are in the default order");
+        // back on
+        let c = change(Tab::Trackers, &[0, 1, 2, 3, 4, 5], &[], None, &[3]);
+        assert_eq!(c.toggles, [(3, true)]);
+        // a drag while column 3 is hidden: it keeps its place after the column it followed
+        let c = change(Tab::Trackers, &[0, 2, 1, 3, 4, 5], &[3], None, &[3]);
+        assert!(c.toggles.is_empty());
+        assert_eq!(c.order.as_ref().and_then(|o| o.as_deref()), Some("0,2,3,1,4,5"));
+        // dragged back into the default order: the key goes
+        let c = change(Tab::Trackers, &[0, 1, 2, 3, 4, 5], &[], Some("0,2,1,3,4,5"), &[]);
+        assert_eq!(c.order, Some(None));
+    }
+
+    #[test]
+    fn the_first_column_cannot_go_and_the_switches_are_toggles_too() {
+        // a layout that says the first column is hidden changes nothing
+        assert_eq!(change(Tab::Pieces, &[0, 1, 2, 3, 4], &[0], None, &[]), LayoutChange::default());
+        // the Peers tab's Port column off in the menu
+        let peers = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+        assert_eq!(
+            change(Tab::Peers, &peers, &[PEER_PORT_COLUMN], None, &[]).toggles,
+            [(PEER_PORT_COLUMN, false)]
+        );
+        // the piece bars on in the Files tab's menu
+        let files = [0, 1, 2, 3, 4, 5, 6, 7];
+        let c = change(Tab::Files, &files, &[], None, &[FILE_PIECE_BAR_COLUMN]);
+        assert_eq!(c.toggles, [(FILE_PIECE_BAR_COLUMN, true)]);
+        // and nothing when the model already says so
+        let c = change(Tab::Files, &files, &[7], None, &[FILE_PIECE_BAR_COLUMN]);
+        assert!(c.toggles.is_empty());
+    }
+
+    #[test]
+    fn a_saved_list_is_normalised_by_the_first_change() {
+        // an order naming a stray column or the default order written out is rewritten
+        let c = change(Tab::Trackers, &[0, 1, 2, 3, 4, 5], &[], Some("0,1,2,3,4,5"), &[]);
+        assert_eq!(c.order, Some(None));
     }
 }
