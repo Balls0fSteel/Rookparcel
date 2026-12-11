@@ -322,8 +322,8 @@ helps! {
     PrefActiveChecking = "How many drives are checked at the same time, one torrent per drive; torrents on the same drive wait their turn. At most eight; on the Advanced page, -1 also means eight.";
     /// engine: docs/DISKIO.md (part 3, implementation status), crates/core/src/settings.rs (tune_for_drive, drive_overrides)
     PrefTuneForDrive = "Detects whether each save folder is on an SSD, a hard disk, a removable drive or a network share, and lets a hard disk or removable drive do two disk jobs at once, a network server four. drive_overrides on the Advanced page corrects a wrong guess.";
-    /// engine: docs/DISKIO.md (part 4, implementation status), crates/core/src/engine/disk_limit.rs
-    PrefDiskSlowDownloads = "While a drive answers writes clearly slower than usual, halves the download rate step by step, never below 50 kB/s, and lets it grow again once the disk is quiet. It never raises your own limits.";
+    /// engine: docs/DISKIO.md ("Writing at the disk's pace", D103), crates/core/src/disk/pace.rs, engine/disk_limit.rs
+    PrefDiskSlowDownloads = "Downloads follow what each drive really writes: the data goes to the drive in batches instead of piling up in memory, and while a drive falls behind (a memory card, a USB stick, a busy hard disk) the download is limited a little under the rate the drive takes. A drive that keeps up is never limited. It never raises your own limits. On by default since 1.3.15.";
     /// engine: docs/DISKIO.md (part 4, implementation status), crates/core/src/engine/disk_limit.rs
     PrefDiskSlowUploads = "While a drive answers reads clearly slower than usual, halves the upload rate step by step, never below 50 kB/s, and lets it grow again once the disk is quiet. Seeding then uploads less.";
 
@@ -343,7 +343,7 @@ helps! {
     /// frontend setup_guide.rs (connection: Settings enable_outgoing_utp, enable_incoming_utp), the Enable uTP box on Preferences > BitTorrent
     GuideConnection = "uTP and TCP connects to and accepts peers over both, as before; TCP only turns uTP off both ways, as unticking Enable uTP on Preferences > BitTorrent does. Nothing else changes.";
     /// frontend setup_guide.rs (smart_disk: check_gently, tune_for_drive, disk_slow_downloads, disk_slow_uploads), docs/DISKIO.md
-    GuideSmartDisk = "Turns on gentle checks, per-drive tuning and the slow-down of downloads and uploads while a disk answers slowly. It shows ticked only while all four are on; unticking it then turns them off.";
+    GuideSmartDisk = "Turns on gentle checks, per-drive tuning, downloads at the disk's pace and the slow-down of uploads while a disk answers slowly. It shows ticked only while all four are on; unticking it then turns them off.";
 
     // ======== The Advanced table: network, queue, DHT, transports
 

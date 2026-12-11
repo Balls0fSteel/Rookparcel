@@ -63,7 +63,7 @@ USAGE:
                         [--load THREADS] [--rounds N] [--seed N]
     lt-swarm download-disk --dir DIR [--mb N] [--piece-kib N] [--seeds N] [--rate MB/S]
                            [--load THREADS] [--rounds N] [--write-cache off|on|both]
-                           [--slow-downloads] [--sequential] [--trace]
+                           [--no-pace] [--sequential] [--trace]
 ";
 
 fn main() -> ExitCode {
@@ -263,7 +263,7 @@ fn main() -> ExitCode {
                 load: 0,
                 rounds: 1,
                 write_cache: vec![true],
-                slow_downloads: false,
+                pace: true,
                 trace: false,
                 sequential: false,
             };
@@ -274,8 +274,8 @@ fn main() -> ExitCode {
                         opts.trace = true;
                         continue;
                     }
-                    "--slow-downloads" => {
-                        opts.slow_downloads = true;
+                    "--no-pace" => {
+                        opts.pace = false;
                         continue;
                     }
                     "--sequential" => {

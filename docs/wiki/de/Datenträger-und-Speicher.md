@@ -84,7 +84,7 @@ Um sie herunterzuladen, wählen Sie einen Ordner auf einem anderen Laufwerk, ste
 
 Die intelligente Festplatten-E/A hält den Computer reaktionsschnell, während Rookparcel liest und schreibt. Ihre Einstellungen finden Sie unter **Optionen > Einstellungen > Gaming** (eine Seite direkt über „Erweitert“ in der Seitenliste).
 
-Das Kästchen **Intelligente Festplatten-E/A verwenden** im Einrichtungsassistenten schaltet alle vier Teile gemeinsam ein oder aus. Die Abstimmung je Laufwerk ist von Anfang an an; das Kästchen fügt schonende Prüfungen und das Abbremsen hinzu, solange eine Festplatte ausgelastet ist. *Der Einrichtungsassistent ist neu in 1.1.62. Die Einstellungen gibt es seit 1.1.40; seit 1.2.79 stehen sie auf der Seite „Gaming“, und schonende Prüfungen sind zunächst aus.*
+Das Kästchen **Intelligente Festplatten-E/A verwenden** im Einrichtungsassistenten schaltet alle vier Teile gemeinsam ein oder aus. Die Abstimmung je Laufwerk und seit 1.3.15 Downloads im Tempo des Laufwerks sind von Anfang an an; das Kästchen fügt schonende Prüfungen und das Abbremsen der Uploads hinzu, solange eine Festplatte ausgelastet ist. *Der Einrichtungsassistent ist neu in 1.1.62. Die Einstellungen gibt es seit 1.1.40; seit 1.2.79 stehen sie auf der Seite „Gaming“, und schonende Prüfungen sind zunächst aus.*
 
 ### Prüfung
 
@@ -118,12 +118,12 @@ Das Protokoll listet die beim Start gefundenen Laufwerke auf, etwa „Disk I/O: 
 
 ### Wenn die Festplatte ausgelastet ist
 
-Unter **Wenn die Festplatte ausgelastet ist**, beide standardmäßig aus:
+Unter **Wenn die Festplatte ausgelastet ist**:
 
 | Einstellung | Bedeutung |
 |---|---|
-| **Downloads verlangsamen (Schreibzugriffe)** | Solange ein Laufwerk Schreibzugriffe deutlich langsamer als gewöhnlich beantwortet, wird die Download-Rate schrittweise halbiert, nie unter 50 kB/s, und darf wieder wachsen, sobald die Festplatte ruhig ist. |
-| **Uploads verlangsamen (Lesezugriffe)** | Dasselbe für Uploads, solange ein Laufwerk Lesezugriffe langsam beantwortet. Das Seeding lädt dann weniger hoch, was bei Trackern wichtig ist, die Ihr Verhältnis zählen. |
+| **Downloads verlangsamen (Schreibzugriffe)** | *Seit 1.3.15 standardmäßig an, und es arbeitet anders.* Downloads richten sich danach, was jedes Laufwerk wirklich schreibt. Rookparcel übergibt dem Laufwerk seine Daten in Paketen von etwa einer Sekunde Schreibarbeit und wartet jedes ab, statt Gigabytes im Speicher anzuhäufen. Solange ein Laufwerk zurückfällt (eine Speicherkarte, ein USB-Stick, eine ausgelastete Festplatte), wird der Download etwas unter der Rate begrenzt, die das Laufwerk schafft. Ein Laufwerk, das mithält, wird nie begrenzt. Vor 1.3.15 (standardmäßig aus) richtete es sich nach der Dauer einzelner Schreibzugriffe, was eine Speicherkarte erst zeigt, wenn sie minutenlang stehen bleibt. |
+| **Uploads verlangsamen (Lesezugriffe)** | Standardmäßig aus. Solange ein Laufwerk Lesezugriffe deutlich langsamer als gewöhnlich beantwortet, wird die Upload-Rate schrittweise halbiert, nie unter 50 kB/s, und darf wieder wachsen, sobald die Festplatte ruhig ist. Das Seeding lädt dann weniger hoch, was bei Trackern wichtig ist, die Ihr Verhältnis zählen. |
 
 Sie heben Ihre eigenen Limits nie an. Das Abbremsen ist eine Obergrenze je Richtung, die mit [Niedrigen Ping halten](Niedrigen-Ping-halten) geteilt wird: Die niedrigere Obergrenze gilt. Solange sie eine Richtung zurückhält, zeigt die Statusleiste sie als „(auto ...)“ an, und das Protokoll hat eine Zeile dazu.
 

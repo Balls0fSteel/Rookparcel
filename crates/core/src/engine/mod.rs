@@ -173,8 +173,18 @@ enum SendNames {
 /// Hands the smart disk I/O settings (D48) to the disk threads.
 fn set_smart_disk(disk: &DiskIo, s: &Settings) {
     let rate = s.check_rate_limit.then_some(s.check_rate_mb.max(1) as u32);
-    let measure = s.disk_slow_downloads || s.disk_slow_uploads;
-    disk.set_smart(s.check_gently, rate, s.active_checking, s.tune_for_drive, &s.drive_overrides, measure);
+    // D103: downloads follow the drives' pace (`disk_slow_downloads`); only uploads still go by
+    // read times
+    let (measure, pace) = (s.disk_slow_uploads, s.disk_slow_downloads);
+    disk.set_smart(
+        s.check_gently,
+        rate,
+        s.active_checking,
+        s.tune_for_drive,
+        &s.drive_overrides,
+        measure,
+        pace,
+    );
 }
 
 /// Whether a REJECT may still be queued: past the upload watermark the peer is not reading,

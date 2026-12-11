@@ -1766,15 +1766,15 @@ mod tests {
         let o = opts();
         let mut form = Form::default();
         let shown: HashMap<_, _> = form.write(&pages, &o).into_iter().collect();
-        // the defaults: drive tuning on; gentle checks (D80), the cap, the busy-disk throttle and
-        // keep ping low off
+        // the defaults: drive tuning and downloads at the disk's pace (D103) on; gentle checks
+        // (D80), the cap, the busy-disk throttle for uploads and keep ping low off
         assert_eq!((shown["check_gently"].as_str(), shown["tune_for_drive"].as_str()), ("false", "true"));
         assert_eq!(shown["auto_rate_limit"], "false");
         assert_eq!((shown["check_rate_limit"].as_str(), shown["check_rate_mb"].as_str()), ("false", "100"));
         assert_eq!(shown["active_checking"], "4");
         assert_eq!(
             (shown["disk_slow_downloads"].as_str(), shown["disk_slow_uploads"].as_str()),
-            ("false", "false")
+            ("true", "false")
         );
         // the MB/s number follows its box
         let mb = fields(&pages).find(|f| f.key == "check_rate_mb").unwrap();
@@ -1786,14 +1786,14 @@ mod tests {
             "check_rate_mb" => "250".to_owned(),
             "active_checking" => "2".to_owned(),
             "tune_for_drive" => "false".to_owned(),
-            "disk_slow_downloads" => "true".to_owned(),
+            "disk_slow_downloads" => "false".to_owned(),
             "disk_slow_uploads" => "true".to_owned(),
             _ => shown[k].clone(),
         };
         let s = form.read(&pages, &o, edited).unwrap().settings;
         assert!(s.check_gently && s.check_rate_limit && !s.tune_for_drive);
         assert_eq!((s.check_rate_mb, s.active_checking), (250, 2));
-        assert!(s.disk_slow_downloads && s.disk_slow_uploads);
+        assert!(!s.disk_slow_downloads && s.disk_slow_uploads);
         // up to 8 drives on the page; a value set on Advanced (-1: no limit) survives untouched
         let too_many = |k: &str| if k == "active_checking" { "9".to_owned() } else { shown[k].clone() };
         assert_eq!(form.read(&pages, &o, too_many).unwrap_err().0, "active_checking");

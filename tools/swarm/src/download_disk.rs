@@ -33,8 +33,8 @@ pub struct Options {
     pub rounds: usize,
     /// The downloader's `use_write_cache`, one run each per round.
     pub write_cache: Vec<bool>,
-    /// The downloader's `disk_slow_downloads` (the busy-disk throttle).
-    pub slow_downloads: bool,
+    /// The downloader's `disk_slow_downloads` (D103, writing at the disk's pace; on by default).
+    pub pace: bool,
     /// A line a second: the download rate, the bytes done and how long the engine took to
     /// answer a status request.
     pub trace: bool,
@@ -110,7 +110,7 @@ fn run_once(o: &Options, src: &Path, torrent: &[u8], round: usize, hold: bool) -
 
     let mut ls = settings();
     ls.use_write_cache = hold;
-    ls.disk_slow_downloads = o.slow_downloads;
+    ls.disk_slow_downloads = o.pace;
     if o.rate > 0 {
         ls.download_rate_limit = (o.rate * 1_000_000).min(u64::from(u32::MAX)) as u32;
     }
