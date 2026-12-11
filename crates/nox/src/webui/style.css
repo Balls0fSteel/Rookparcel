@@ -1026,3 +1026,67 @@ div.pg { border: 0; padding: 0 8px; }
   #add form { max-height: calc(100dvh - 20px); }
   .add-left label, .pf { line-height: 32px; }
 }
+
+/* Desktop modal frames. Border handles sit in the existing dialog padding. */
+.dialog-edge { display: none; }
+@media (min-width: 768px) {
+  dialog.dialog-frame { padding-bottom: 14px; }
+  :is(#add, #prefs, #props, #rss, #find).dialog-positioned {
+    position: fixed;
+    inset: var(--dialog-top) auto auto var(--dialog-left);
+    margin: 0;
+    width: var(--dialog-width);
+    height: var(--dialog-height);
+    max-width: none;
+    max-height: none;
+  }
+  .dialog-title { cursor: move; user-select: none; touch-action: none; }
+  .dialog-edge {
+    display: block;
+    position: absolute;
+    touch-action: none;
+    z-index: 1;
+  }
+  .dialog-edge[data-edge="n"], .dialog-edge[data-edge="s"] {
+    left: 12px;
+    right: 12px;
+    height: 7px;
+    cursor: ns-resize;
+  }
+  .dialog-edge[data-edge="w"], .dialog-edge[data-edge="e"] {
+    top: 12px;
+    bottom: 12px;
+    width: 7px;
+    cursor: ew-resize;
+  }
+  .dialog-edge[data-edge$="w"] { left: 0; }
+  .dialog-edge[data-edge$="e"] { right: 0; }
+  .dialog-edge[data-edge^="n"] { top: 0; }
+  .dialog-edge[data-edge^="s"] { bottom: 0; }
+  .dialog-edge[data-edge="nw"], .dialog-edge[data-edge="se"] {
+    width: 12px;
+    height: 12px;
+    cursor: nwse-resize;
+  }
+  .dialog-edge[data-edge="ne"], .dialog-edge[data-edge="sw"] {
+    width: 12px;
+    height: 12px;
+    cursor: nesw-resize;
+  }
+  .dialog-edge[data-edge="se"]::after {
+    content: "";
+    position: absolute;
+    inset: 3px 2px 2px 3px;
+    border-right: 1px solid var(--muted);
+    border-bottom: 1px solid var(--muted);
+  }
+  #add.dialog-positioned form, #props.dialog-positioned form {
+    height: 100%;
+    max-height: none;
+  }
+  #add.dialog-positioned .add-left { overflow: auto; }
+  #add.dialog-positioned .add-right { overflow: auto; }
+  #add.dialog-positioned #add-files { min-height: 60px; max-height: none; }
+  #rss.dialog-positioned .rss-left, #rss.dialog-positioned .rss-fl { overflow: auto; }
+  #find.dialog-positioned .find-btns { flex-wrap: wrap; }
+}

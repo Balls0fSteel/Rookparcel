@@ -3724,7 +3724,7 @@
     setText("add-t-comment", info.comment || "");
     setText("add-t-date", info.date_text || "");
     renderAddFiles();
-    addDlg.showModal();
+    showAddFrame();
     layerOpened(closeAddDialog);
     $("add-ok").focus();
   }
@@ -4176,7 +4176,7 @@
     if (rssDlg.open || $("app").hidden) return;
     rssFeed = feed || 0;
     if (tab) rssTab = tab;
-    rssDlg.showModal();
+    showRssFrame();
     layerOpened(closeRss);
     rssShowTab(rssTab);
     await rssLoad();
@@ -4550,7 +4550,7 @@
     const typed = $("search").value.trim();
     if (typed && !$("find-q").value) $("find-q").value = typed;
     $("find-msg").textContent = "";
-    findDlg.showModal();
+    showFindFrame();
     layerOpened(closeFind);
     await findLoad();
     $("find-q").focus();
@@ -5108,7 +5108,7 @@
     setPrefsMsg("");
     buildPrefsTree();
     showPrefsPage(prefsPageId);
-    prefsDlg.showModal();
+    showPrefsFrame();
     layerOpened(closePrefs);
     $("prefs-tree").querySelector(".on").focus();
   }
@@ -5952,7 +5952,7 @@
     }
     showPropsError(null, "");
     propsGrey();
-    propsDlg.showModal();
+    showPropsFrame();
     layerOpened(closeProps);
     const tr = $("props-trackers");
     tr.scrollTop = 0;
@@ -6056,6 +6056,108 @@
   body.addEventListener("dblclick", (ev) => {
     if (!phone && rowOf(ev.target)) openProps(true);
   });
+
+  // ---- desktop dialog frames ------------------------------------------------------------
+  function dialogFrame(dialog, minWidth, minHeight) {
+    const title = $(dialog.getAttribute("aria-labelledby"));
+    title.classList.add("dialog-title");
+    dialog.classList.add("dialog-frame");
+    let bounds;
+    let gesture;
+
+    function stop() {
+      if (!gesture) return;
+      const { handle, pointerId } = gesture;
+      gesture = null;
+      if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
+    }
+
+    function reset() {
+      stop();
+      bounds = null;
+      dialog.classList.remove("dialog-positioned");
+      for (const prop of ["left", "top", "width", "height"]) {
+        dialog.style.removeProperty("--dialog-" + prop);
+      }
+    }
+
+    const gutter = 8;
+    const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
+    function paint(left, top, width, height) {
+      width = Math.min(width, innerWidth - 2 * gutter);
+      height = Math.min(height, innerHeight - 2 * gutter);
+      left = clamp(left, gutter, innerWidth - gutter - width);
+      top = clamp(top, gutter, innerHeight - gutter - height);
+      bounds = { left, top, width, height };
+      for (const [prop, value] of Object.entries(bounds)) {
+        dialog.style.setProperty("--dialog-" + prop, value + "px");
+      }
+      dialog.classList.add("dialog-positioned");
+    }
+
+    function bind(handle, edge) {
+      handle.addEventListener("pointerdown", (ev) => {
+        if (PHONE.matches || gesture || !ev.isPrimary || ev.button !== 0) return;
+        ev.preventDefault();
+        closeMenu();
+        handle.setPointerCapture(ev.pointerId);
+        gesture = {
+          handle, pointerId: ev.pointerId, x: ev.clientX, y: ev.clientY,
+          rect: dialog.getBoundingClientRect(),
+        };
+      });
+      handle.addEventListener("pointermove", (ev) => {
+        if (!gesture || ev.pointerId !== gesture.pointerId || gesture.handle !== handle) return;
+        const { rect } = gesture;
+        const dx = ev.clientX - gesture.x;
+        const dy = ev.clientY - gesture.y;
+        if (!edge) {
+          paint(rect.left + dx, rect.top + dy, rect.width, rect.height);
+          return;
+        }
+        let { left, top, right, bottom } = rect;
+        const w = Math.min(minWidth, rect.width);
+        const h = Math.min(minHeight, rect.height);
+        if (edge.includes("w")) left = clamp(left + dx, gutter, right - w);
+        if (edge.includes("e")) right = clamp(right + dx, left + w, innerWidth - gutter);
+        if (edge.includes("n")) top = clamp(top + dy, gutter, bottom - h);
+        if (edge.includes("s")) bottom = clamp(bottom + dy, top + h, innerHeight - gutter);
+        paint(left, top, right - left, bottom - top);
+      });
+      for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+        handle.addEventListener(type, (ev) => {
+          if (gesture && gesture.handle === handle && ev.pointerId === gesture.pointerId) stop();
+        });
+      }
+    }
+
+    bind(title, "");
+    for (const edge of ["n", "s", "e", "w", "ne", "nw", "se", "sw"]) {
+      const handle = document.createElement("span");
+      handle.className = "dialog-edge";
+      handle.dataset.edge = edge;
+      handle.setAttribute("aria-hidden", "true");
+      dialog.appendChild(handle);
+      bind(handle, edge);
+    }
+    dialog.addEventListener("close", () => { if (!dialog.open) reset(); });
+    PHONE.addEventListener("change", reset);
+    window.addEventListener("resize", () => {
+      stop();
+      if (bounds && dialog.open && !PHONE.matches) {
+        paint(bounds.left, bounds.top, bounds.width, bounds.height);
+      }
+    });
+    return () => {
+      if (!dialog.open) reset();
+      dialog.showModal();
+    };
+  }
+  const showAddFrame = dialogFrame(addDlg, 640, 340);
+  const showPrefsFrame = dialogFrame(prefsDlg, 540, 320);
+  const showPropsFrame = dialogFrame(propsDlg, 420, 300);
+  const showRssFrame = dialogFrame(rssDlg, 740, 410);
+  const showFindFrame = dialogFrame(findDlg, 620, 320);
 
   // ---- splitters -----------------------------------------------------------------------
   const saved = store.get("pa.layout", {});
