@@ -25,8 +25,9 @@ use rookparcel_frontend::auto_shutdown::{self, AutoShutdown, Mode as AutoMode, S
 use rookparcel_frontend::columns::Column;
 use rookparcel_frontend::detail::{
     Detail, FILES_PIECE_BARS_KEY, FILES_SORT_KEY, FILES_TREE_KEY, FileMarks, FileSort, PEERS_DL_KEY,
-    PEERS_PORT_KEY, PRIORITIES, Tab, file_sort_from_pref, file_sort_pref, on_disk_path, sort_from_pref_of,
-    sort_key,
+    PEERS_PORT_KEY, PRIORITIES, Tab, column_defs, column_is_required, column_order_pref_of, configurable,
+    default_column_order, file_sort_from_pref, file_sort_pref, full_column_order, hidden_key, on_disk_path,
+    order_key, sort_from_pref_of, sort_key,
 };
 use rookparcel_frontend::exclude::Pending;
 use rookparcel_frontend::export::{self, ExportTarget, Exports};
@@ -882,6 +883,136 @@ fn show_files_piece_bars(on: bool) {
     if let Some(ui) = ui() {
         ui.details.files_piece_bars_changed(on);
     }
+}
+
+/// The window action of the check item that shows or hides model column `col` of `tab`'s table
+/// (issue #24). The Peers tab's Port and Peer dl. columns and the Files tab's piece bars keep
+/// their own actions ([`detail_column_menu_action`]).
+fn detail_column_action(tab: Tab, col: usize) -> String {
+    format!("dcol-{}-{col}", tab.index())
+}
+
+/// The action a column's check item in the header menu of `tab`'s table runs, with its `win.`.
+fn detail_column_menu_action(tab: Tab, col: usize) -> String {
+    match Detail::column_uses_own_pref(tab, col) {
+        Some(PEERS_PORT_KEY) => "win.peers-port".to_owned(),
+        Some(PEERS_DL_KEY) => "win.peers-dl".to_owned(),
+        Some(_) => "win.files-piece-bars".to_owned(),
+        None => format!("win.{}", detail_column_action(tab, col)),
+    }
+}
+
+/// The right-click menu of a detail tab's headers (issue #24): every column of the table, in the
+/// order the tab starts with, as a check item (checked = shown).
+fn detail_columns_menu(tab: Tab) -> gio::Menu {
+    let menu = gio::Menu::new();
+    let defs = column_defs(tab, true);
+    for col in default_column_order(tab, true) {
+        menu.append(
+            Some(&lang::text(defs[col].0).replace('_', "__")),
+            Some(&detail_column_menu_action(tab, col)),
+        );
+    }
+    menu
+}
+
+/// Shows or hides column `col` of `tab`'s table from its header menu (issue #24); kept as
+/// [`hidden_key`]'s list. Hidden while the tab was sorted by it, the rows' own order comes back
+/// (and the kept sort goes), the selection staying on the same rows.
+fn set_detail_column(tab: Tab, col: usize, on: bool) {
+    let Some(ui) = ui() else { return };
+    let (list_rows, file_rows) = (ui.details.selected_list_rows(tab), ui.details.selected_files());
+    let (list_focus, file_focus) = (ui.details.focused_list_row(tab), ui.details.focused_file());
+    let moved = with_app(|a| {
+        let keys = a.detail.row_keys(tab, &list_rows);
+        let focus_keys = list_focus.map(|f| a.detail.row_keys(tab, &[f]));
+        let marks = a.detail.file_marks(&file_rows);
+        let focus_marks = file_focus.map(|f| a.detail.file_marks(&[f]));
+        let before = a.detail.sort_of(tab);
+        if !a.detail.set_column_shown(tab, col, on) {
+            return None;
+        }
+        if let Some(key) = hidden_key(tab) {
+            match a.detail.hidden_pref(tab) {
+                Some(v) => a.prefs.set(key, v),
+                None => a.prefs.remove(key),
+            }
+        }
+        let sort = a.detail.sort_of(tab);
+        if sort == before {
+            return Some(None);
+        }
+        if let Some(key) = sort_key(tab) {
+            match file_sort_pref(sort) {
+                Some(v) => a.prefs.set(key, v),
+                None => a.prefs.remove(key),
+            }
+        }
+        let (rows, show) = if tab == Tab::Files {
+            let rows = a.detail.file_rows_of(&marks);
+            let focus = focus_marks.and_then(|m| a.detail.file_rows_of(&m).first().copied());
+            (rows, focus)
+        } else {
+            let rows = a.detail.rows_of_keys(tab, &keys);
+            (rows, focus_keys.and_then(|k| a.detail.rows_of_keys(tab, &k).first().copied()))
+        };
+        let show = match show {
+            Some(f) => Some((f, true)),
+            None => rows.first().map(|&r| (r, false)),
+        };
+        Some(Some((sort, rows, show)))
+    })
+    .flatten();
+    let Some(moved) = moved else { return };
+    sync_detail_columns();
+    if let Some((sort, rows, show)) = moved {
+        // outside `with_app`: the headers signal their sort again (and change nothing)
+        if tab == Tab::Files {
+            ui.details.show_files_sort(sort);
+            ui.details.files_reordered(&rows, show);
+        } else {
+            ui.details.show_list_sort(tab, sort);
+            ui.details.list_reordered(tab, &rows, show);
+        }
+    }
+}
+
+/// The detail tables' columns and the check items of their header menus follow the state:
+/// shown or hidden as `Detail::column_shown` says.
+fn sync_detail_columns() {
+    let Some(ui) = ui() else { return };
+    let Some(window) = with_app(|a| a.window.clone()) else { return };
+    let shown = with_app(|a| {
+        let mut out = Vec::new();
+        for tab in Tab::ALL.into_iter().filter(|&t| configurable(t)) {
+            for col in 0..column_defs(tab, true).len() {
+                out.push((tab, col, a.detail.column_shown(tab, col)));
+            }
+        }
+        out
+    })
+    .unwrap_or_default();
+    for (tab, col, on) in shown {
+        ui.details.column_shown_changed(tab, col, on);
+        if Detail::column_uses_own_pref(tab, col).is_none() {
+            if let Some(a) = window.lookup_action(&detail_column_action(tab, col)) {
+                a.change_state(&on.to_variant());
+            }
+        }
+    }
+}
+
+/// The columns of a detail tab's table were dragged into `order` (all of them, left to right):
+/// kept as [`order_key`] (issue #24).
+fn detail_columns_dragged(tab: Tab, order: &[usize]) {
+    with_app(|a| {
+        let Some(key) = order_key(tab) else { return };
+        let shown: Vec<usize> = order.iter().copied().filter(|&c| a.detail.column_shown(tab, c)).collect();
+        match column_order_pref_of(tab, &shown, a.prefs.get(key)) {
+            Some(v) => a.prefs.set(key, v),
+            None => a.prefs.remove(key),
+        }
+    });
 }
 
 /// The Files tab's filter box got `text` (D50): the rows it lets through, the count beside it.
@@ -1806,6 +1937,13 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
     // and its Peer dl. column (issue #17)
     let peers_dl = prefs.get_bool(PEERS_DL_KEY, true);
     detail.set_peer_dl_column(peers_dl);
+    // the columns the detail tabs hide (issue #24); before the sorts, as a sort by a hidden
+    // column is none
+    for tab in Tab::ALL.into_iter().filter(|&t| configurable(t)) {
+        if let Some(key) = hidden_key(tab) {
+            detail.set_hidden_pref(tab, prefs.get(key));
+        }
+    }
     // the Files tab's sort as last left (D78); its headers show it once the state is there
     detail.set_file_sort(prefs.get(FILES_SORT_KEY).and_then(file_sort_from_pref));
     let files_sort = detail.file_sort();
@@ -1923,19 +2061,17 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
     // the Files tab's sort (D78): the headers show the stored one (the model has it, so the
     // signal this gives is no click)
     if let Some(ui) = self::ui() {
-        // the order the Files tab's columns were dragged into (the bars' column is always
-        // there, hidden while off, so it keeps its place)
-        use rookparcel_frontend::detail::{
-            FILE_COLUMNS_WITH_BARS, FILES_ORDER_KEY, column_order, column_order_pref,
-        };
-        let n = FILE_COLUMNS_WITH_BARS.len();
-        let order = with_app(|a| column_order(a.prefs.get(FILES_ORDER_KEY), n));
-        ui.details.connect_files_order(&order.unwrap_or_default(), |order| {
-            with_app(|a| match column_order_pref(&order, None) {
-                Some(v) => a.prefs.set(FILES_ORDER_KEY, v),
-                None => a.prefs.remove(FILES_ORDER_KEY),
+        // the order each tab's columns were dragged into (issue #24; the columns that are not
+        // shown keep their place), and the header menus that show and hide them
+        for tab in Tab::ALL.into_iter().filter(|&t| configurable(t)) {
+            let order =
+                with_app(|a| full_column_order(tab, true, order_key(tab).and_then(|k| a.prefs.get(k))));
+            ui.details.connect_column_order(tab, &order.unwrap_or_default(), move |order| {
+                detail_columns_dragged(tab, &order);
             });
-        });
+            ui.details.set_column_menu(tab, detail_columns_menu(tab).upcast_ref());
+        }
+        sync_detail_columns();
         ui.details.connect_files_sort(files_sort_changed);
         ui.details.show_files_sort(files_sort);
         for (tab, sort) in list_sorts {
@@ -3468,6 +3604,24 @@ fn add_actions(window: &gtk::ApplicationWindow, list: &List) {
         set_peers_column(true, !on);
     });
     window.add_action(&peers_dl);
+    // the detail tables' header menus (issue #24): one check item per column; the first column
+    // stays (ticked and greyed), and the Port, Peer dl. and piece bars columns use the actions
+    // above
+    for tab in Tab::ALL.into_iter().filter(|&t| configurable(t)) {
+        for col in 0..column_defs(tab, true).len() {
+            if Detail::column_uses_own_pref(tab, col).is_some() {
+                continue;
+            }
+            let required = column_is_required(tab, col);
+            let a = stateful_action(&detail_column_action(tab, col), None, &true.to_variant());
+            a.set_enabled(!required);
+            a.connect_activate(move |a, _| {
+                let on = a.state().and_then(|s| s.get::<bool>()).unwrap_or(true);
+                set_detail_column(tab, col, !on);
+            });
+            window.add_action(&a);
+        }
+    }
     let relocate = action("file-relocate", None);
     relocate.connect_activate(|_, _| {
         if let Some(row) = ui().and_then(|ui| ui.details.selected_files().first().copied()) {
@@ -5894,6 +6048,39 @@ mod tests {
         // filled again (a second window) it holds each column once
         fill_columns(&columns, Column::ALL);
         assert_eq!(columns.n_items() as usize, Column::ALL.len());
+    }
+
+    /// (action, label) of a menu's items, in order.
+    fn items(menu: &gio::Menu) -> Vec<(String, String)> {
+        let attr = |i, name: &str| {
+            menu.item_attribute_value(i, name, None).and_then(|v| v.get::<String>()).unwrap_or_default()
+        };
+        (0..menu.n_items()).map(|i| (attr(i, "action"), attr(i, "label"))).collect()
+    }
+
+    #[test]
+    fn the_detail_tabs_header_menus_list_every_column_of_the_table() {
+        // issue #24: every tab with a column menu lists all its columns, titled as the headers
+        for tab in [Tab::Trackers, Tab::Peers, Tab::Pieces, Tab::Files] {
+            let items = items(&detail_columns_menu(tab));
+            let defs = column_defs(tab, true);
+            assert_eq!(items.len(), defs.len(), "{tab:?}");
+            for (col, def) in defs.iter().enumerate() {
+                let action = detail_column_menu_action(tab, col);
+                let found = items.iter().find(|(a, _)| *a == action);
+                assert_eq!(found.map(|(_, l)| l.as_str()), Some(lang::text(def.0)), "{tab:?} {col}");
+            }
+        }
+        // the columns with a switch of their own use its action, so the two menus agree
+        let peers = items(&detail_columns_menu(Tab::Peers));
+        assert!(peers.iter().any(|(a, _)| a == "win.peers-port"));
+        assert!(peers.iter().any(|(a, _)| a == "win.peers-dl"));
+        assert!(items(&detail_columns_menu(Tab::Files)).iter().any(|(a, _)| a == "win.files-piece-bars"));
+        // the Peers menu lists the Port column where the table has it, after the IP column
+        assert_eq!(peers[1].0, "win.peers-port");
+        // the other columns have an action each
+        assert_eq!(detail_column_action(Tab::Pieces, 2), format!("dcol-{}-2", Tab::Pieces.index()));
+        assert!(column_is_required(Tab::Trackers, 0) && !column_is_required(Tab::Trackers, 1));
     }
 
     /// The Tags submenu of the torrent menu.

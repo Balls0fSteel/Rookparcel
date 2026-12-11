@@ -386,6 +386,14 @@ impl Table {
         fit_last(&self.view);
     }
 
+    /// The right-click menu of every header (issue #24): `menu`'s check items are the window's
+    /// actions, which show and hide the columns.
+    pub fn set_header_menu(&self, menu: &gio::MenuModel) {
+        for col in self.cols.iter() {
+            col.set_header_menu(Some(menu));
+        }
+    }
+
     /// Sets the row count and redraws the cells on screen.
     pub fn update(&self, rows: usize) {
         self.model.set_len(rows);
