@@ -4,6 +4,16 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-11_120758_1796987278: 1.3.13, Win32 General tab shows a long comment in full
+
+- **Gap:** the Comment line ends in "..." when it is too long; Win32 was the one version with no
+  way to read the rest (GTK, Mac and the Web UI have a tooltip).
+- **Done:** `general` reports the Comment value's rectangle when it is cut (`PaintCtx::comment_cut`);
+  the panel keeps a tooltip over it with the whole comment, wrapped at 360 px, and touches it only
+  when the rectangle or text changes (`sync_comment_tip`), so a repaint does not close it.
+- **Checked:** `cargo check --tests` for the Windows target and a new unit test (long comment cut,
+  short one not). Not run in a Windows window.
+
 ## 2026-12-11_120141_1796986901: 1.3.12, issue #22 checked on screen
 
 - **Seen:** the Add window and its setting on the Mac (tart VM), Win32 (Windows VM; en, de, hu,

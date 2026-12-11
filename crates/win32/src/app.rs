@@ -1277,6 +1277,9 @@ thread_local! {
     /// The category list's row buttons' tooltip, and the button it is on now, moved by
     /// [`tree_proc`].
     static TREE_TIP: std::cell::Cell<(HWND, Option<TreeTipAt>)> = const { std::cell::Cell::new((null_mut(), None)) };
+    /// The General tab's tooltip with the whole comment, and what it was last set to
+    /// ([`sync_comment_tip`]).
+    static COMMENT_TIP: RefCell<(HWND, Option<(RECT, String)>)> = const { RefCell::new((null_mut(), None)) };
     /// The category list's client width at its last `WM_SIZE` ([`tree_proc`]).
     static TREE_WIDTH: std::cell::Cell<i32> = const { std::cell::Cell::new(0) };
 }
@@ -10593,6 +10596,39 @@ unsafe fn scroll_general(hwnd: HWND, pos: impl FnOnce(i32, i32) -> i32) {
     }
 }
 
+/// Gives the General tab's panel a tooltip with the whole comment over the Comment line while
+/// it shows "..." (`cut`: its rectangle and text), or none. The tooltip is touched only when
+/// that changes, as a repaint would close it under the pointer.
+unsafe fn sync_comment_tip(panel: HWND, cut: Option<(RECT, String)>) {
+    unsafe {
+        let tip = COMMENT_TIP.with(|t| {
+            let mut t = t.borrow_mut();
+            if t.0.is_null() && cut.is_some() {
+                t.0 = crate::help::part_tip(panel, panel);
+                // a long comment wraps rather than running off the screen
+                let width = scale(360, GetDpiForWindow(panel).max(96));
+                SendMessageW(t.0, TTM_SETMAXTIPWIDTH, 0, width as LPARAM);
+            }
+            t.0
+        });
+        let same = COMMENT_TIP.with(|t| {
+            let t = t.borrow();
+            match (&t.1, &cut) {
+                (None, None) => true,
+                (Some((a, x)), Some((b, y))) => {
+                    x == y && (a.left, a.top, a.right, a.bottom) == (b.left, b.top, b.right, b.bottom)
+                }
+                _ => false,
+            }
+        });
+        if same || tip.is_null() {
+            return;
+        }
+        crate::help::place_part_tip(tip, panel, cut.as_ref().map(|(r, t)| (*r, t.as_str())));
+        COMMENT_TIP.with(|t| t.borrow_mut().1 = cut);
+    }
+}
+
 unsafe extern "system" fn panel_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     unsafe {
         match msg {
@@ -10650,6 +10686,7 @@ unsafe extern "system" fn panel_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpara
                     // the content may have grown or shrunk (another torrent, a Comment line)
                     sync_general_scroll(hwnd);
                 }
+                let mut cut = None;
                 with_app(|a| {
                     // read from the engine once per selection (`Detail::comment`)
                     let comment =
@@ -10666,11 +10703,18 @@ unsafe extern "system" fn panel_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpara
                         suspicious: a.detail.id.and_then(|id| a.checks.verdict(id)).map(|v| v.summary()),
                         comment,
                         scroll: if page == Some(Page::General) { a.general_scroll } else { 0 },
+                        comment_cut: Default::default(),
                     };
                     if let Some(p) = page {
                         crate::details::paint(p, &ctx);
                     }
+                    if page == Some(Page::General) {
+                        cut = ctx.comment_cut.get().zip(ctx.comment.as_ref().map(|(_, t)| t.clone()));
+                    }
                 });
+                if page == Some(Page::General) {
+                    sync_comment_tip(hwnd, cut);
+                }
                 BitBlt(hdc, 0, 0, rc.right, rc.bottom, mem, 0, 0, SRCCOPY);
                 SelectObject(mem, old);
                 DeleteObject(bmp);
