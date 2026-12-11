@@ -41,9 +41,8 @@ use objc2_app_kit::{
 use objc2_foundation::{NSArray, NSNotFound, NSNumber, NSString, NSURL};
 use rookparcel_core::TorrentId;
 use rookparcel_frontend::detail::{
-    Detail, FILE_PIECE_BAR_COLUMN, FILES_ORDER_KEY, FILES_SORT_KEY, FILES_TREE_KEY, FileMarks, FileSort,
-    PRIORITIES, Tab, column_order, column_order_pref, file_columns, file_piece_range, file_sort_pref,
-    priority_text,
+    Detail, FILE_PIECE_BAR_COLUMN, FILES_SORT_KEY, FILES_TREE_KEY, FileMarks, FileSort, PRIORITIES, Tab,
+    file_columns, file_piece_range, file_sort_pref, priority_text,
 };
 use rookparcel_frontend::tr;
 
@@ -185,15 +184,14 @@ fn local() -> bool {
     peek(|c| !c.is_remote()).unwrap_or(false)
 }
 
-/// The Files tab's columns, each sortable by a click on its header; while the piece bars are
-/// on (D84), the drawn bar column last, which neither sorts nor hides (the menu turns it off).
+/// The Files tab's columns, each sortable by a click on its header; the drawn piece bar column
+/// (D84) last, which does not sort. It is in the header's menu with the others, hidden while the
+/// bars are off (`tables::prepare`; Show Piece Bars in the menu switches the same).
 fn specs() -> Vec<ColumnSpec> {
-    let bars = peek(|c| c.detail().piece_bars()).unwrap_or(false);
-    let mut specs = tables::specs(file_columns(bars));
+    let mut specs = tables::specs(file_columns(true));
     for (i, s) in specs.iter_mut().enumerate() {
         if i == FILE_PIECE_BAR_COLUMN {
             s.kind = CellKind::Drawn(Kind::PieceBar);
-            s.hideable = false;
         } else {
             s.sortable = true;
         }
@@ -219,34 +217,6 @@ fn bar_cell(d: &Detail, file: Option<usize>) -> CellValue {
         format!("{} / {}", pieces.iter().filter(|&&v| v > 0.0).count(), pieces.len())
     };
     CellValue::Drawn(Box::new(PieceBar { pieces, green: false }), text)
-}
-
-thread_local! {
-    /// The columns' display order since [`List::new`] put them in the saved one; `None` while a
-    /// list is being built (its columns resize before they are put in order, which is no drag).
-    static SHOWN_ORDER: RefCell<Option<Vec<usize>>> = const { RefCell::new(None) };
-}
-
-/// Keeps the order the columns were dragged into (`FILES_ORDER_KEY`, either view); the piece
-/// bars' column keeps its place in it while it is off. A resize, which leaves the order, and
-/// the list's own building change nothing.
-fn keep_order(layout: Vec<table::ColumnState>) {
-    let shown: Vec<usize> = layout.iter().map(|&(i, _, _)| i).collect();
-    let moved = SHOWN_ORDER.with(|o| {
-        let mut o = o.borrow_mut();
-        let moved = o.as_ref().is_some_and(|o| *o != shown);
-        if moved {
-            *o = Some(shown.clone());
-        }
-        moved
-    });
-    if !moved {
-        return;
-    }
-    with_core(|c| match column_order_pref(&shown, c.prefs().get(FILES_ORDER_KEY)) {
-        Some(v) => c.prefs_mut().set(FILES_ORDER_KEY, v),
-        None => c.prefs_mut().remove(FILES_ORDER_KEY),
-    });
 }
 
 /// A click on the header of column `col` (either view): the next sort of its cycle.
@@ -283,7 +253,6 @@ fn flat_list(mtm: MainThreadMarker) -> Flat {
         }
     });
     hooks.sort_click = Some(Box::new(sort_clicked));
-    hooks.layout = Some(Box::new(keep_order));
     let m = moves.clone();
     hooks.selection = Some(Box::new(move |ids| {
         let rows: Vec<usize> = ids.iter().map(|&r| r as usize).collect();
@@ -363,7 +332,6 @@ impl Tree {
             },
         );
         hooks.sort_click = Some(Box::new(sort_clicked));
-        hooks.layout = Some(Box::new(keep_order));
         hooks.children = Some(Box::new(|parent| {
             let parent = match parent {
                 None => None,
@@ -396,7 +364,10 @@ impl Tree {
                 None => {}
             }
         }));
-        let (scroll, outline, source) = table::tree_table(TableKind("files-tree"), specs(), hooks, mtm);
+        let mut specs = specs();
+        let ready = tables::prepare(Tab::Files, &mut specs, &mut hooks);
+        let (scroll, outline, source) = table::tree_table(TableKind("files-tree"), specs, hooks, mtm);
+        ready.finish(&source);
         // the outline has no menu hook: its menu is set once (it acts on the clicked or the
         // selected rows, `Tree::targets`)
         // SAFETY: the outline keeps its menu; the items' target is the shared RPTarget.
@@ -465,15 +436,10 @@ fn shape() -> Shape {
 
 impl List {
     /// The list or the tree, its header showing the model's sort and its columns in the order
-    /// they were dragged into (`FILES_ORDER_KEY`).
+    /// they were dragged into (`FILES_ORDER_KEY`, `tables::Ready::finish`).
     fn new(tree: bool, mtm: MainThreadMarker) -> List {
-        SHOWN_ORDER.with(|o| *o.borrow_mut() = None);
         let list = if tree { List::Tree(Tree::new(mtm)) } else { List::Flat(flat_list(mtm)) };
         list.show_sort(peek(|c| c.detail().file_sort()).flatten());
-        let n = specs().len();
-        let order = peek(|c| column_order(c.prefs().get(FILES_ORDER_KEY), n)).unwrap_or_default();
-        list.source().set_column_order(&order);
-        SHOWN_ORDER.with(|o| *o.borrow_mut() = Some(order));
         list
     }
 
@@ -610,15 +576,19 @@ impl Files {
         }
     }
 
-    /// Show Piece Bars (the menu, D84): the list or tree again with or without the bar column;
-    /// the choice is kept (`Core::set_piece_bars`, which asks for the pieces when on).
+    /// Show Piece Bars (the menu, D84): the bar column shows or hides, as the header's menu
+    /// does it; the choice is kept (`Core::set_piece_bars`, which asks for the pieces when on).
     fn toggle_piece_bars(&self) {
-        let Some(mtm) = MainThreadMarker::new() else { return };
         let on = !peek(|c| c.detail().piece_bars()).unwrap_or(false);
         if with_core(|c| c.set_piece_bars(on)) == Some(true) {
-            let tree = peek(|c| c.detail().files_tree()).unwrap_or(true);
-            self.replace_list(tree, mtm);
+            self.list.borrow().source().set_column_visible(FILE_PIECE_BAR_COLUMN, on);
+            apply(with_core(|c| c.events()));
         }
+    }
+
+    /// The header's sort indicator for `sort` (the sorted column went: `None`).
+    pub fn show_sort(&self, sort: Option<FileSort>) {
+        self.list.borrow().show_sort(sort);
     }
 
     /// A new list or tree (`tree`) in place of the one shown, with the columns of now (the

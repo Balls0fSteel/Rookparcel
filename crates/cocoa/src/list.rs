@@ -142,6 +142,7 @@ fn spec(c: Column, w: i32) -> ColumnSpec {
         },
         visible: w > 0,
         hideable: c != Column::Name,
+        pinned: false,
         sortable: true,
         descending_first: c.default_descending(),
     }

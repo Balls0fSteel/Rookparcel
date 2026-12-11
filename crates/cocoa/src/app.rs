@@ -344,11 +344,15 @@ fn open(mtm: MainThreadMarker, args: Args, remote: Option<crate::remote::Connect
     // the Files tab's folder tree or plain list (D62), before the tab is built
     core.set_files_tree(layout.files_tree);
     // and its sort (D78), whose indicator the tab shows when it is built
+    // (a sort by a column the tab hides is not restored: issue #24)
     let files_sort = core.prefs().get(FILES_SORT_KEY).and_then(file_sort_from_pref);
+    let files_sort =
+        files_sort.filter(|_| !crate::detail::tables::sort_is_hidden(&core, Tab::Files, files_sort));
     core.set_file_sort(files_sort);
     // the Trackers and the Peers tab's too
     for tab in [Tab::Trackers, Tab::Peers] {
         let kept = sort_key(tab).and_then(|k| core.prefs().get(k)).and_then(|v| sort_from_pref_of(tab, v));
+        let kept = kept.filter(|_| !crate::detail::tables::sort_is_hidden(&core, tab, kept));
         core.set_sort_of(tab, kept);
     }
     let sort = core.list().sort();
