@@ -120,7 +120,11 @@ pub fn take() {
             w.title(),
             f.size.width,
             f.size.height,
-            if w.styleMask().contains(objc2_app_kit::NSWindowStyleMask::Resizable) { "" } else { " fixed-size" }
+            if w.styleMask().contains(objc2_app_kit::NSWindowStyleMask::Resizable) {
+                ""
+            } else {
+                " fixed-size"
+            }
         );
         let mut texts = Vec::new();
         if let Some(frame_view) = frame_view(w) {
