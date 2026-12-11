@@ -63,6 +63,7 @@ USAGE:
                         [--load THREADS] [--rounds N] [--seed N]
     lt-swarm download-disk --dir DIR [--mb N] [--piece-kib N] [--seeds N] [--rate MB/S]
                            [--load THREADS] [--rounds N] [--write-cache off|on|both]
+                           [--slow-downloads] [--sequential] [--trace]
 ";
 
 fn main() -> ExitCode {
@@ -262,9 +263,27 @@ fn main() -> ExitCode {
                 load: 0,
                 rounds: 1,
                 write_cache: vec![true],
+                slow_downloads: false,
+                trace: false,
+                sequential: false,
             };
             let mut it = args[1..].iter();
             while let Some(a) = it.next() {
+                match a.as_str() {
+                    "--trace" => {
+                        opts.trace = true;
+                        continue;
+                    }
+                    "--slow-downloads" => {
+                        opts.slow_downloads = true;
+                        continue;
+                    }
+                    "--sequential" => {
+                        opts.sequential = true;
+                        continue;
+                    }
+                    _ => {}
+                }
                 let Some(v) = it.next() else { return usage(&format!("{a} needs a value")) };
                 let num = |v: &str| v.parse::<u64>().ok();
                 match (a.as_str(), num(v)) {
