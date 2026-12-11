@@ -193,6 +193,66 @@ Known costs, as in libtorrent's allocate mode: a recheck, or a full check after 
 
 A Linux mount unmounted under a running torrent leaves its mount point as an empty folder of the file system above, so the files the torrent makes next would go there. `disk/save_device.rs` notes the device of the save path (or of its nearest folder that exists) and the other devices of the folders above it when the storage's check starts and after every move. Before a file is made (a block for a file not on disk, an empty file of the check, the part file, an export from it) the save path is looked at again: on one of the file systems above, the file is not made and the write fails with a plain error, so the torrent stops (not D79's hold, whose probe would find the empty folder and start it again). Existing files open without the look, so only creates pay a few `stat`s. Another device is followed, not refused: a network or FUSE file system mounted again gets a new id, and an automount point shows the automounter's until it is used. Left open: a torrent started while the mount is already gone (it notes the root), and a Start after the error before the mount is back, which D79's resume check holds only when the torrent has pieces. Windows has no stable volume id in `std` and is not checked; a pulled drive's path fails there by itself.
 
+## Writing at the disk's pace (proposed D103)
+
+Written 2026-12-11_133330_1796992410, not yet approved. The owner: "if I download to an SD card, it chokes up as soon as it starts to download faster. Maybe some smart throttle?" They also asked that it be storage agnostic: no guessing what kind of drive it is, and no tuning for each kind.
+
+### What happens on a memory card (measured 2026-12-11)
+
+The owner's Mac Studio (macOS 26), a 512 GB SD card in a USB reader ("Generic MassStorageClass"), FAT32 with 32 KiB clusters, through macOS 26's FSKit `msdos`. Rookparcel detects it as "removable, USB". `dd` writes 30 MB/s in order. `lt-swarm download-disk --trace` (four local seeds, 1 MiB pieces, the write hold on):
+
+| Run | Download | On the card | Stalls |
+|---|---|---|---|
+| 2 GiB, random order, no limit | bursts up to 170 MB/s | 291 s (7.4 MB/s) | 0 MB/s from 56 s to 233 s; all four peers timed out at 173 s |
+| 1 GiB, random order, busy-disk throttle on | | 85 s (12.6 MB/s) | 25 s at the start; no cap was set before the stall |
+| 1 GiB, random order, 20 MB/s cap | 9.8 MB/s on average | 132 s | about 25 s at the start, at 331 MB and at 591 MB |
+| 1 GiB, random order, 10 MB/s cap | 5.6 MB/s on average | 192 s | about 25 s at the start, at 311 MB and at 661 MB |
+| 1 GiB, **in order** (sequential), no limit | 109 MB/s (into memory) | **55 s (19.5 MB/s)** | none |
+
+The engine stayed responsive throughout: a status request was answered in at most 30 ms. The stalls are in the disk threads. A sample showed one thread blocked in `pwrite` and another in `open` on the same file for the full three seconds sampled.
+
+The same thing happens without Rookparcel. A Python script writing 1 MiB chunks of a new 1 GiB file in random order, paced at about 100 MB/s, had one `pwrite` blocked for 14 s, and its `fsync` took 357 s. Written as fast as possible (all into the cache first), 512 MiB in random order took 13-20 s to reach the card, because the system then writes it out sorted. So the cost is the system writing pieces back in the order they arrive, while the download keeps running. On a memory card that order is random, and FAT also fills each new gap in a file with zeros.
+
+The busy-disk throttle (part 4) cannot see this. A write returns from the system's cache in microseconds until the cache is full. Then one write blocks for 14-25 s, before the throttle has its 8 timings and its baseline. A fixed cap does not help either: at 10 MB/s, a third of the card's speed, it still stalls every 300 MB.
+
+### Can the system tell us it is a memory card?
+
+Partly, and never in a way to rely on:
+
+| Platform | What it says |
+|---|---|
+| macOS | A built-in reader: `Physical Interconnect` "Secure Digital" (the Studio's "Built In SDXC Reader"). A USB reader or stick: only "USB", `Removable`/`Ejectable`, and "Generic MassStorageClass"; `Medium Type` (Solid State or Rotational) is missing, as for this card. |
+| Windows | `BusTypeSd` / `BusTypeMmc` for a built-in reader; a USB reader or stick says `BusTypeUsb` and its removable-media bit; the seek-penalty query often fails over USB. |
+| Linux | `mmcblk*` for a built-in reader; a USB reader or stick is an `sdX` with `removable` 1 and often `rotational` 1, which is wrong. |
+| Every platform | FAT32 or exFAT (how cards and sticks come) is a hint, not proof. |
+
+Even a correct answer says little about speed. Cards differ more than tenfold (A1/A2, V30, cheap ones), a fast USB SSD needs none of this, and our detection already calls every USB drive "removable" (`disk/drive.rs`). So the drive type stays a hint for where to start. Each part below works from measurements.
+
+### A. Downloads follow what reaches the disk
+
+- **Measure what reaches the disk, not what the system's cache accepts.** On each drive, after every few MB written (to start, 4 MiB or one second's worth), the disk thread asks the system to write that file's data to the disk and waits: `fdatasync` on Linux, `fsync` on macOS (not `F_FULLFSYNC`; the drive's own cache does not matter here), `FlushFileBuffers` on Windows. Bytes written divided by the time that took is the drive's real rate. Linux could instead use `sync_file_range` to start the writeback early and in file order.
+- **Control:** the download is capped at the measured rate plus a margin, and the cap grows about 5% a second while syncs stay short. When a sync takes longer than about a second the cap is halved, as in uTP. This keeps a few seconds of unwritten data in memory instead of gigabytes, so a write never blocks for minutes and peers never time out. The cap goes away when the drive is clearly faster than the download. It shares the global class with keep ping low and the busy-disk throttle (the lowest cap wins) and never changes a limit the user set.
+- **Fast drives pay nothing:** once a drive has been measured at several times the download rate for a minute, syncs become rare (every 256 MiB or so). On an SSD the throttle never sets a cap, so no detection is needed.
+- **Also:** less is lost when a card or stick is pulled out, and "Completed" means the data is on the drive.
+- **Risks to measure:** a sync on a busy hard disk or a network share is slower, so it must not block peers' reads. Syncs would run on their own thread per drive, not in the two job slots a removable drive has. On Windows, `FlushFileBuffers` also empties the drive's own cache, which costs more than on Unix.
+
+### B. In order when the disk is too slow
+
+- **Trigger:** part A's cap is in force on the drive, so the disk is what limits the download. The drive type plays no part. An SSD almost never triggers it, while a hard disk, a card, a stick or a slow share does when it falls behind.
+- **Picking:** while it holds, each torrent on that drive picks pieces from a window just ahead of the first missing piece of each file (for example 128 MiB), rarest first inside the window. It takes pieces outside the window only when no peer has any inside it. Writes then mostly extend the file in order: no zero-filled gaps on FAT and exFAT, and no seeks on a hard disk. For 1 GiB on the card: 55 s to disk, against 85-192 s in random order.
+- **Swarm cost:** the torrent shares rare pieces a little later, but only while the disk limits it anyway. libtorrent has no such mode; this is ours.
+
+### Detection's remaining job
+
+Removable, SD, MMC, USB and FAT/exFAT drives start part A with a sync from the first byte and a modest starting cap, instead of finding out with a stall. The Logger names the drive and when its cap changes ("Disk I/O: /dev/disk8 takes 18 MB/s; downloads follow it"). `drive_overrides` still applies.
+
+### Questions for the owner
+
+- **Q1.** Build A first, then B?
+- **Q2.** On by default? A only caps a drive that cannot keep up, so it could be on, as drive tuning is. B changes the piece order and could be its own box on the Gaming page ("Download in order when the disk is too slow").
+- **Q3.** A replaces "Slow downloads down (disk writes)" (same aim, a signal that works), or sits beside it?
+- **Q4.** Related, not part of this: warn when a torrent has a file over 4 GiB and its save path is on FAT32. Today such a file stops with "File too large" partway through.
+
 ## Sources
 
 - [SetThreadPriority, THREAD_MODE_BACKGROUND_BEGIN](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-setthreadpriority)

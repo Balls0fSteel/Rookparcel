@@ -1,6 +1,6 @@
 # Planning and changelog history
 
-Last updated: 2026-12-10_000427_1796857467
+Last updated: 2026-12-11_133330_1796992410
 
 Start with [PLAN.md](../../PLAN.md) and [CHANGELOG.md](../../CHANGELOG.md). Active decision rationale is in [DECISIONS.md](../DECISIONS.md); detailed unfinished work is in [BACKLOG.md](../BACKLOG.md).
 
@@ -146,3 +146,4 @@ Keep archives as plain Markdown so Git diffs, repository browsing and targeted s
 | [Changelog, 1.2.152 and 1.3.0](CHANGELOG-2026-12-09-v1.3.0-2026-12-11_012139_1796948499.md) | `2026-12-09_223645_1796852205`, `2026-12-09_224755_1796852875` | 2 entries moved verbatim from the root changelog on 2026-12-11_012139_1796948499: the 1.2.152 release (Port and Peer dl. columns, the Trackers tab's peer sources, the Mac in the system look) and 1.3.0 instead of 1.2.152 (D98).
 | [Changelog, 1.2.152](CHANGELOG-2026-12-09-v1.2.152-2026-12-10_224140_1796938900.md) | `2026-12-09_211944_1796847584` | 1 entry moved verbatim from the root changelog on 2026-12-10_224140_1796938900: no trail of Tags buttons when the side panel is widened (issue #15, 1.2.152). |
 | [Changelog, 1.3.0 published to 1.3.3](CHANGELOG-2026-12-09-v1.3.0-v1.3.3-2026-12-11_100945_1796980185.md) | `2026-12-09_232952_1796855392` through `2026-12-10_141639_1796908599` | 8 entries moved verbatim from the root changelog on 2026-12-11_100945_1796980185: 1.3.0 and 1.2.153 published, no Mac App Store version, the DHT fix on Windows (issue #19, 1.3.1), the Seeding Time column (issue #20, 1.3.2-1.3.3), 1.3.3 released, and the site's Download page. |
+| [Changelog, 1.3.4 to 1.3.8](CHANGELOG-2026-12-10-v1.3.4-v1.3.8-2026-12-11_133330_1796992410.md) | `2026-12-10_215715_1796936235` through `2026-12-11_094222_1796978542` | 6 entries moved verbatim from the root changelog on 2026-12-11_133330_1796992410: speed limits from the status bar (1.3.4), General tab label gaps (issue #25, 1.3.5), the Done bar's colours and the Comment line (issue #21, 1.3.6), colours and cut-off text (D100, 1.3.6), detail table columns (issue #24, 1.3.7) and the resizable Add window on Windows (issue #23, 1.3.8). |
