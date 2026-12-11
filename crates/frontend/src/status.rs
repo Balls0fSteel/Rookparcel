@@ -187,6 +187,53 @@ pub fn status_class(st: &TorrentStatus, user_paused: bool) -> &'static str {
     }
 }
 
+/// What the torrent list's Done bar shows by its colour (issue #21), the same on every GUI
+/// ([`crate::palette::DrawPalette::done_bar`]; the Web UI's `b-*` classes).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DoneBar {
+    /// Downloading, or a magnet fetching its metadata: blue.
+    #[default]
+    Downloading,
+    /// Complete and uploading: teal, so it stands apart from a finished one.
+    Seeding,
+    /// Complete and not uploading (stopped, paused or queued): green.
+    Finished,
+    /// Not complete and not downloading (stopped, paused, queued, waiting for the network):
+    /// grey.
+    Stopped,
+    /// Checking or moving files: amber.
+    Checking,
+    /// An error: red.
+    Error,
+}
+
+impl DoneBar {
+    /// The Web UI's class suffix.
+    pub fn class(self) -> &'static str {
+        match self {
+            DoneBar::Downloading => "downloading",
+            DoneBar::Seeding => "seeding",
+            DoneBar::Finished => "finished",
+            DoneBar::Stopped => "stopped",
+            DoneBar::Checking => "checking",
+            DoneBar::Error => "error",
+        }
+    }
+}
+
+/// The Done bar's state, from the same branches as [`status_class`]: a complete torrent that
+/// is not uploading is [`DoneBar::Finished`] whether it was stopped, paused or queued.
+pub fn done_bar(st: &TorrentStatus, user_paused: bool) -> DoneBar {
+    match status_class(st, user_paused) {
+        "error" => DoneBar::Error,
+        "moving" | "checking" => DoneBar::Checking,
+        "seeding" => DoneBar::Seeding,
+        "downloading" | "metadata" => DoneBar::Downloading,
+        _ if st.is_finished => DoneBar::Finished,
+        _ => DoneBar::Stopped,
+    }
+}
+
 /// The row's state icon, with the same branches as [`status_text`]
 /// (`assets/patina-icons/states/manifest.json` gives each state's condition; the artwork is
 /// the bold set's, `assets/ui-icon-explorations`). Unlike the text,
@@ -391,6 +438,43 @@ mod tests {
         err.error.clear();
         err.moving_storage = true;
         assert_eq!(status_class(&err, false), "moving");
+    }
+
+    #[test]
+    fn done_bar_colours_seeding_apart_from_finished() {
+        let am = TorrentFlags::AUTO_MANAGED;
+        let p = TorrentFlags::PAUSED;
+        let e = TorrentFlags::empty();
+        use TorrentState::*;
+        assert_eq!(done_bar(&st(am, Downloading, false), false), DoneBar::Downloading);
+        assert_eq!(done_bar(&st(am, DownloadingMetadata, false), false), DoneBar::Downloading);
+        assert_eq!(done_bar(&st(e, Seeding, true), false), DoneBar::Seeding);
+        // complete but not uploading: green however it stopped
+        assert_eq!(done_bar(&st(p, Seeding, true), false), DoneBar::Finished);
+        assert_eq!(done_bar(&st(p, Seeding, true), true), DoneBar::Finished);
+        assert_eq!(done_bar(&st(am | p, Seeding, true), false), DoneBar::Finished);
+        // not complete and not downloading: grey
+        assert_eq!(done_bar(&st(p, Downloading, false), false), DoneBar::Stopped);
+        assert_eq!(done_bar(&st(p, Downloading, false), true), DoneBar::Stopped);
+        assert_eq!(done_bar(&st(am | p, Downloading, false), false), DoneBar::Stopped);
+        assert_eq!(done_bar(&st(e, CheckingFiles, false), false), DoneBar::Checking);
+        let mut err = st(am, Seeding, true);
+        err.error = "disk full".into();
+        assert_eq!(done_bar(&err, false), DoneBar::Error);
+        err.error.clear();
+        err.moving_storage = true;
+        assert_eq!(done_bar(&err, false), DoneBar::Checking);
+        let classes: Vec<_> = [
+            DoneBar::Downloading,
+            DoneBar::Seeding,
+            DoneBar::Finished,
+            DoneBar::Stopped,
+            DoneBar::Checking,
+            DoneBar::Error,
+        ]
+        .map(DoneBar::class)
+        .into();
+        assert_eq!(classes, ["downloading", "seeding", "finished", "stopped", "checking", "error"]);
     }
 
     #[test]

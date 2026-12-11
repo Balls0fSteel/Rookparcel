@@ -39,6 +39,7 @@ La vue d'ensemble d'un torrent.
 | **Ajouté le :**, **Terminé le :** | dates |
 | **Pièces :** | « 1200 x 1.00 MB (have 800) » : le nombre de pièces, leur taille, et combien vous en avez |
 | **Hash :** | le hash d'information (info-hash) du torrent |
+| **Commentaire :** | le commentaire écrit dans le fichier `.torrent`, sur une ligne ; absent quand il n'y en a pas. *Nouveau dans 1.3.6.* |
 | **Votre adresse vue par les trackers :** | votre adresse publique, pour que vous puissiez savoir si votre VPN est utilisé. *Nouveau dans la 1.1.58.* |
 
 ## Trackers
@@ -254,7 +255,7 @@ Sélectionnez plusieurs torrents et ouvrez les Propriétés pour les modifier en
 
 ## Dans l'interface web
 
-- Les mêmes sept onglets. L'onglet Général affiche aussi **Créé le :**, **Créé par :**, **Trackers :** et **Commentaire :**.
+- Les mêmes sept onglets. L'onglet Général affiche aussi **Créé le :**, **Créé par :** et **Trackers :**.
 - Cliquez sur l'en-tête d'une colonne dans le tableau d'un onglet pour trier selon celle-ci.
 - L'onglet Fichiers a aussi la zone **Filtrer les fichiers**. Son menu contextuel propose les quatre priorités : **Priorité haute**, **Priorité normale**, **Priorité basse** et **Ne pas télécharger**. L'ouverture des fichiers et Déplacer ne sont pas disponibles depuis un navigateur.
 - **Propriétés** dans le menu du torrent ouvre la même fenêtre Propriétés du torrent.

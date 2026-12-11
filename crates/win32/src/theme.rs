@@ -1604,7 +1604,10 @@ pub unsafe fn theme_by_class(hwnd: HWND) {
             "systreeview32" => tree(hwnd),
             "systabcontrol32" => tab_control(hwnd),
             "msctls_progress32" => progress(hwnd),
-            "msctls_updown32" | "scrollbar" | "tooltips_class32" => theme_control(hwnd, Kind::Explorer),
+            // the detail panels too: the General tab's scroll bar ([`crate::app`])
+            "msctls_updown32" | "scrollbar" | "tooltips_class32" | "rookparcelpanel" => {
+                theme_control(hwnd, Kind::Explorer)
+            }
             _ => {}
         }
     }

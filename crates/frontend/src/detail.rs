@@ -9,7 +9,8 @@ use std::sync::Arc;
 
 use rookparcel_core::{
     AnnounceEntry, Bitfield, BlockState, DownloadPriority, FileEntry, PartialPiece, PeerFlags, PeerInfo,
-    PeerSource, PeerSourceEntry, PeerSourceKind, PeerSourceState, TorrentId, TorrentStatus, TrackerStatus,
+    PeerSource, PeerSourceEntry, PeerSourceKind, PeerSourceState, SessionHandle, TorrentId, TorrentStatus,
+    TrackerStatus,
 };
 
 use crate::add::{FileTree, Row};
@@ -299,6 +300,8 @@ pub struct Detail {
     pub log: VecDeque<String>,
     /// (download, upload) payload bytes per second, oldest first.
     pub speed: VecDeque<(u32, u32)>,
+    /// The selected torrent's comment from its `.torrent`, once read ([`Detail::comment`]).
+    comment: Option<String>,
 }
 
 impl Detail {
@@ -306,6 +309,7 @@ impl Detail {
     pub fn select(&mut self, id: Option<TorrentId>) {
         if self.id != id {
             self.id = id;
+            self.comment = None;
             self.peers.clear();
             self.trackers.clear();
             self.sources.clear();
@@ -319,6 +323,18 @@ impl Detail {
             self.availability.clear();
             self.partial.clear();
         }
+    }
+
+    /// The General tab's Comment line for the selected torrent (issue #21): its `.torrent`'s
+    /// comment, read from the engine once per selection. A magnet still fetching its metadata
+    /// (and a remote session, where the call does not cross the network) has none yet, and is
+    /// asked again at the next refresh.
+    pub fn comment(&mut self, session: &SessionHandle) -> Option<(&'static str, String)> {
+        let id = self.id?;
+        if self.comment.is_none() {
+            self.comment = session.torrent(id).metadata().map(|m| m.comment);
+        }
+        comment_row(self.comment.as_deref()?)
     }
 
     /// The engine's file list of the selected torrent. A list of the same files again (after a
@@ -1186,6 +1202,13 @@ pub fn general(st: &TorrentStatus, user_paused: bool) -> General {
     }
 }
 
+/// The General tab's Comment line: none for an empty comment, and the text on one line (a
+/// comment's line breaks and runs of spaces as single spaces), as the Add dialog shows it.
+pub fn comment_row(comment: &str) -> Option<(&'static str, String)> {
+    let text = comment.split_whitespace().collect::<Vec<_>>().join(" ");
+    (!text.is_empty()).then(|| (tr!(GenComment), text))
+}
+
 /// A rate limit: `∞` for none.
 pub fn limit(v: u32) -> String {
     if v == 0 { "∞".to_owned() } else { fmt::speed_always(v) }
@@ -1749,6 +1772,16 @@ mod tests {
             is_web_seed: false,
             url: None,
         }
+    }
+
+    #[test]
+    fn the_comment_row_is_one_line_and_absent_when_empty() {
+        assert_eq!(comment_row(""), None);
+        assert_eq!(comment_row(" \r\n\t "), None);
+        assert_eq!(
+            comment_row("Ripped by X\r\nhttps://example.org  "),
+            Some((tr!(GenComment), "Ripped by X https://example.org".to_owned()))
+        );
     }
 
     #[test]

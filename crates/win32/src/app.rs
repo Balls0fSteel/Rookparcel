@@ -541,6 +541,9 @@ struct App {
 
     page: Page,
     detail: Detail,
+    /// How far the General tab is scrolled down, in pixels (it scrolls where the pane is lower
+    /// than [`crate::details::general_height`]).
+    general_scroll: i32,
     /// The torrent whose file list the Files tab has requested.
     files_requested: Option<TorrentId>,
     /// The category tree's rows by item parameter: the fixed ones ([`TREE_FIXED`]), then one
@@ -1665,6 +1668,7 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
             shown: Vec::new(),
             page,
             detail,
+            general_scroll: 0,
             files_requested: None,
             tree_items: Vec::new(),
             tree_texts: Vec::new(),
@@ -10241,9 +10245,11 @@ unsafe fn list_custom_draw(cd: &mut NMLVCUSTOMDRAW) -> LRESULT {
             ITEM_SUB_POST => {
                 let row = cd.nmcd.dwItemSpec;
                 let sub = cd.iSubItem as usize;
-                let Some((lv, ppm, finished, dpi, font)) = with_app(|a| {
-                    let st = a.list.get(*a.list.view().get(row)?)?;
-                    Some((a.lv, st.progress_ppm, st.is_finished, a.dpi, a.font))
+                let Some((lv, ppm, state, dpi, font)) = with_app(|a| {
+                    let id = *a.list.view().get(row)?;
+                    let st = a.list.get(id)?;
+                    let state = rookparcel_frontend::status::done_bar(st, a.list.extra(id).user_paused);
+                    Some((a.lv, st.progress_ppm, state, a.dpi, a.font))
                 })
                 .flatten() else {
                     return CDRF_DODEFAULT as LRESULT;
@@ -10262,12 +10268,9 @@ unsafe fn list_custom_draw(cd: &mut NMLVCUSTOMDRAW) -> LRESULT {
                 }
                 let frame = CreateSolidBrush(details::rgb(crate::theme::draw().bar_frame));
                 let back = CreateSolidBrush(details::rgb(crate::theme::draw().bar_bg));
-                // µTorrent: blue while downloading, green once complete.
-                let fill = CreateSolidBrush(details::rgb(if finished {
-                    crate::theme::draw().bar_green
-                } else {
-                    crate::theme::draw().bar_blue
-                }));
+                // µTorrent: blue while downloading, green once complete; seeding, stopped,
+                // checking and errors in their own colours, as on every GUI (issue #21)
+                let fill = CreateSolidBrush(details::rgb(crate::theme::draw().done_bar(state)));
                 FillRect(hdc, &bar, back);
                 let w = ((bar.right - bar.left - 2) as i64 * ppm as i64 / 1_000_000) as i32;
                 let done = RECT {
@@ -10394,16 +10397,107 @@ unsafe fn pieces_custom_draw(cd: &mut NMLVCUSTOMDRAW) -> LRESULT {
     }
 }
 
+/// Whether `hwnd` is the General tab's panel.
+fn is_general_panel(hwnd: HWND) -> bool {
+    with_app(|a| a.pages[Page::General.index()] == hwnd) == Some(true)
+}
+
+/// Fits the General tab's scroll bar to its content ([`crate::details::general_height`]) and
+/// the panel's height: shown only where the content is taller, the offset kept in range.
+/// Called outside any borrow of the state: showing or hiding the bar sends `WM_SIZE` at once.
+unsafe fn sync_general_scroll(hwnd: HWND) {
+    unsafe {
+        let mut rc: RECT = zeroed();
+        GetClientRect(hwnd, &mut rc);
+        let view = rc.bottom - rc.top;
+        let Some((content, pos)) = with_app(|a| {
+            let content = match a.detail.id.filter(|&id| a.list.get(id).is_some()) {
+                None => 0,
+                Some(id) => {
+                    let suspicious = a.checks.verdict(id).is_some_and(|v| !v.summary().is_empty());
+                    let comment = a.detail.comment(&a.handle).is_some();
+                    crate::details::general_height(a.dpi, suspicious, comment)
+                }
+            };
+            a.general_scroll = a.general_scroll.clamp(0, (content - view).max(0));
+            (content, a.general_scroll)
+        }) else {
+            return;
+        };
+        let mut old: SCROLLINFO = zeroed();
+        old.cbSize = size_of::<SCROLLINFO>() as u32;
+        old.fMask = SIF_ALL;
+        let had = GetScrollInfo(hwnd, SB_VERT, &mut old) != 0;
+        let (max, page) = (content.max(1) - 1, view.max(0) as u32);
+        if had && old.nMax == max && old.nPage == page && old.nPos == pos {
+            return;
+        }
+        let si = SCROLLINFO {
+            cbSize: size_of::<SCROLLINFO>() as u32,
+            fMask: SIF_RANGE | SIF_PAGE | SIF_POS,
+            nMin: 0,
+            nMax: max,
+            nPage: page,
+            nPos: pos,
+            nTrackPos: 0,
+        };
+        SetScrollInfo(hwnd, SB_VERT, &si, 1);
+    }
+}
+
+/// Scrolls the General tab to `pos` (clamped by [`sync_general_scroll`]) and repaints it.
+unsafe fn scroll_general(hwnd: HWND, pos: impl FnOnce(i32, i32) -> i32) {
+    unsafe {
+        let mut si: SCROLLINFO = zeroed();
+        si.cbSize = size_of::<SCROLLINFO>() as u32;
+        si.fMask = SIF_ALL;
+        GetScrollInfo(hwnd, SB_VERT, &mut si);
+        let line = with_app(|a| scale(18, a.dpi)).unwrap_or(18);
+        let to = pos(si.nPos, line).clamp(0, (si.nMax + 1 - si.nPage as i32).max(0));
+        if with_app(|a| std::mem::replace(&mut a.general_scroll, to)) != Some(to) {
+            sync_general_scroll(hwnd);
+            InvalidateRect(hwnd, std::ptr::null(), 0);
+        }
+    }
+}
+
 unsafe extern "system" fn panel_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     unsafe {
         match msg {
             WM_ERASEBKGND => 1,
             // the Pieces panel's list: placed under the map, its notifications handled with the
-            // main window's
+            // main window's; the General tab's scroll bar fitted to the new height
             WM_SIZE => {
                 if with_app(|a| a.pages[Page::Pieces.index()] == hwnd) == Some(true) {
                     place_piece_list();
+                } else if is_general_panel(hwnd) {
+                    sync_general_scroll(hwnd);
                 }
+                0
+            }
+            WM_VSCROLL if is_general_panel(hwnd) => {
+                let code = (wparam & 0xffff) as i32;
+                scroll_general(hwnd, |pos, line| {
+                    let mut si: SCROLLINFO = zeroed();
+                    si.cbSize = size_of::<SCROLLINFO>() as u32;
+                    si.fMask = SIF_ALL;
+                    GetScrollInfo(hwnd, SB_VERT, &mut si);
+                    match code {
+                        SB_LINEUP => pos - line,
+                        SB_LINEDOWN => pos + line,
+                        SB_PAGEUP => pos - si.nPage as i32,
+                        SB_PAGEDOWN => pos + si.nPage as i32,
+                        SB_THUMBTRACK | SB_THUMBPOSITION => si.nTrackPos,
+                        SB_TOP => 0,
+                        SB_BOTTOM => i32::MAX,
+                        _ => pos,
+                    }
+                });
+                0
+            }
+            WM_MOUSEWHEEL if is_general_panel(hwnd) => {
+                let delta = ((wparam >> 16) & 0xffff) as u16 as i16 as i32;
+                scroll_general(hwnd, |pos, line| pos - delta * 3 * line / WHEEL_DELTA as i32);
                 0
             }
             WM_NOTIFY => match with_app(|a| a.hwnd) {
@@ -10420,7 +10514,14 @@ unsafe extern "system" fn panel_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpara
                 let bmp = CreateCompatibleBitmap(hdc, rc.right.max(1), rc.bottom.max(1));
                 let old = SelectObject(mem, bmp);
                 let page = Page::ALL.get(GetWindowLongPtrW(hwnd, GWLP_USERDATA) as usize).copied();
+                if page == Some(Page::General) {
+                    // the content may have grown or shrunk (another torrent, a Comment line)
+                    sync_general_scroll(hwnd);
+                }
                 with_app(|a| {
+                    // read from the engine once per selection (`Detail::comment`)
+                    let comment =
+                        if page == Some(Page::General) { a.detail.comment(&a.handle) } else { None };
                     let status = a.detail.id.and_then(|id| a.list.get(id).map(|st| (st, a.list.extra(id))));
                     let ctx = PaintCtx {
                         hdc: mem,
@@ -10431,6 +10532,8 @@ unsafe extern "system" fn panel_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpara
                         status,
                         detail: &a.detail,
                         suspicious: a.detail.id.and_then(|id| a.checks.verdict(id)).map(|v| v.summary()),
+                        comment,
+                        scroll: if page == Some(Page::General) { a.general_scroll } else { 0 },
                     };
                     if let Some(p) = page {
                         crate::details::paint(p, &ctx);

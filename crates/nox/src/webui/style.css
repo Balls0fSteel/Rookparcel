@@ -14,12 +14,13 @@
   --focus: #3d7fd6;
   --hdr: #fafafa;
   --bar-bg: #e6e6e6;
-  --bar-dl: #3c86e0;
-  --bar-seed: #44a35a;
+  --bar-dl: #3984e0;
+  --bar-seed: #3e9452;
+  --bar-up: #26a69a;
   --bar-stop: #a8a8a8;
   --bar-err: #d14b4b;
   --bar-check: #d6a400;
-  --blk-req: #e8a000;
+  --blk-req: #b07900;
   --err: #c0392b;
   --menu-bg: #ffffff;
   --shadow: rgba(0, 0, 0, 0.2);
@@ -52,9 +53,10 @@
     --bar-bg: #3a3d42;
     --bar-dl: #4b8fe0;
     --bar-seed: #3f9e55;
+    --bar-up: #2a9089;
     --bar-stop: #6b6b6b;
     --bar-err: #d9605f;
-    --bar-check: #d7b141;
+    --bar-check: #a07a10;
     --blk-req: #d99a1e;
     --err: #ff7b72;
     --menu-bg: #2a2c30;
@@ -287,10 +289,12 @@ body.drag-size { cursor: col-resize; user-select: none; }
   overflow: hidden;
 }
 .row .bar i { display: block; height: 100%; width: 0; background: var(--bar-dl); }
-.row.st-seeding .bar i, .row.st-finished .bar i { background: var(--bar-seed); }
-.row.st-paused .bar i, .row.st-stopped .bar i, .row.st-queued .bar i { background: var(--bar-stop); }
-.row.st-error .bar i { background: var(--bar-err); }
-.row.st-checking .bar i, .row.st-metadata .bar i, .row.st-moving .bar i { background: var(--bar-check); }
+/* the Done bar by frontend::status::DoneBar, the same states as the desktop GUIs (issue #21) */
+.row.b-seeding .bar i { background: var(--bar-up, var(--bar-seed)); } /* a third-party theme may lack it */
+.row.b-finished .bar i { background: var(--bar-seed); }
+.row.b-stopped .bar i { background: var(--bar-stop); }
+.row.b-error .bar i { background: var(--bar-err); }
+.row.b-checking .bar i { background: var(--bar-check); }
 .row .cell.done span { position: relative; display: block; text-align: center; font-size: 11px; color: var(--bar-fg); }
 .body .empty { position: absolute; left: 0; right: 0; top: 24px; text-align: center; color: var(--muted); }
 

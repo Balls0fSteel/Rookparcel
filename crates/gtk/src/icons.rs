@@ -260,6 +260,8 @@ pub fn dark() -> bool {
 /// each refresh or on its next show.
 fn follow_theme(settings: &gtk::Settings) {
     let dark = is_dark(settings);
+    // the Done bars' colours: on the first call too, where `DARK` may already match
+    crate::list::set_bar_colours(dark);
     if DARK.replace(dark) == dark {
         return;
     }

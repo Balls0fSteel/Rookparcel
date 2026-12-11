@@ -175,8 +175,20 @@ pub fn show(
         frame.set_child(Some(child));
         page.append(&frame);
     }
+    // the page scrolls rather than the window outgrowing a low screen (Arabic and Persian
+    // text is taller: 836 px on an 800 px screen); room left for the tabs, buttons and title
+    let screen_h = gtk::gdk::Display::default()
+        .and_then(|d| d.monitors().item(0))
+        .and_downcast::<gtk::gdk::Monitor>()
+        .map_or(900, |m| m.geometry().height());
+    let page_scroll = gtk::ScrolledWindow::builder()
+        .child(&page)
+        .hscrollbar_policy(gtk::PolicyType::Never)
+        .propagate_natural_height(true)
+        .max_content_height((screen_h - 220).max(320))
+        .build();
     let notebook = gtk::Notebook::new();
-    notebook.append_page(&page, Some(&gtk::Label::new(Some(tr!(TabGeneral)))));
+    notebook.append_page(&page_scroll, Some(&gtk::Label::new(Some(tr!(TabGeneral)))));
     notebook.set_vexpand(true);
 
     let ok = gtk::Button::with_label(tr!(BtnOk));

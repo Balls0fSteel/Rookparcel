@@ -561,6 +561,11 @@ impl Core {
         &self.detail
     }
 
+    /// The General tab's Comment line for the selected torrent ([`Detail::comment`]).
+    pub fn detail_comment(&mut self) -> Option<(&'static str, String)> {
+        self.detail.comment(&self.handle)
+    }
+
     /// The detail tab on screen.
     pub fn tab(&self) -> Tab {
         self.tab

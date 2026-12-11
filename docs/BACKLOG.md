@@ -488,6 +488,27 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
   icon with a symbolic variant for dark panels; the macOS status item as a template image (today the
   coloured mark, D60).
 
+## Done bar and Comment (issue #21, D99; built 2026-12-10, 1.3.6)
+
+- **Not seen:** the GTK and Mac Comment lines in a window (code and tests shared with Win32,
+  which was pictured); GTK's coloured bars under a real dark theme (pictured light under Xvfb);
+  the Web UI's new bar classes in a browser (the theme test checks the colours).
+- **Remote mode:** a GUI connected to a remote session shows no Comment line, since
+  `TorrentHandle::metadata` does not cross the network; carrying it would need a remote command.
+
+## Colours and cut-off text (D100; 2026-12-11, 1.3.6)
+
+- **Audits do not see:** menus, tooltips, the toolbar, list headers on Win32 and GTK, tab
+  labels on Win32, drawn text (General, Pieces, Speed, the Scheduler's day names), file
+  choosers, Why Suspicious?, Connect to Remote, the closing and shutdown windows, error
+  messages. zh-Hant's Win32 file picker opened after `capture.ps1`'s 4 s wait (raise it).
+- **Left as they are:** GTK's Status cell in French (102 px text in a 97 px default column; the
+  user widens it); the Add dialog's size and free-space line in Greek and French (a composed
+  line, a few px; ellipsized with the frame); GTK's DHT cell in Persian and Arabic (reported 77
+  px in 69 and 87 in 79, but an unellipsized label cannot get less than it needs: likely the aid
+  measuring RTL text apart from GTK's layout). Wrapping the Add dialog's size line instead made
+  the Greek window 812 px tall on an 800 px screen, so it stays one line.
+
 ## Localisation
 
 - Native speakers should review the 34 machine-translated tables; automated

@@ -91,7 +91,7 @@ Haga clic derecho en los encabezados de columna, o elija **Opciones > Columnas**
 | **Nombre** | el nombre del torrent | sí |
 | **#** | su lugar en la cola; `*` cuando no tiene | sí |
 | **Tamaño** | el tamaño de los archivos que eligió descargar | sí |
-| **Hecho** | cuánto está descargado, en porcentaje | sí |
+| **Hecho** | cuánto está descargado, en porcentaje, en una barra cuyo color indica el estado: azul descargando, verde azulado compartiendo, verde terminado (completo y sin compartir), gris detenido o en cola antes de completarse, ámbar comprobando o moviendo, rojo un error. *Compartiendo y terminado se distinguen desde 1.3.6.* | sí |
 | **Estado** | qué está haciendo el torrent (consulte más abajo) | sí |
 | **Semillas** | semillas conectadas y, entre paréntesis, las semillas de todo el enjambre cuando el tracker lo informa | sí |
 | **Pares** | pares conectados y, entre paréntesis, los pares del enjambre | sí |

@@ -39,6 +39,7 @@ Egy torrent áttekintése.
 | **Hozzáadva:**, **Befejezve:** | dátumok |
 | **Részek:** | „1200 x 1,00 MB (megvan 800)”: a részek száma, a méretük, és hogy hány van meg |
 | **Hash:** | a torrent info-hash-e |
+| **Megjegyzés:** | a `.torrent` fájlba írt megjegyzés, egy sorban; nem látszik, ha nincs. *Új az 1.3.6-ban.* |
 | **A címed a trackerek szerint:** | az Ön nyilvános címe, így megállapíthatja, használatban van-e a VPN-je. *Új az 1.1.58-ban.* |
 
 ## Trackerek
@@ -254,7 +255,7 @@ Jelöljön ki több torrentet, és nyissa meg a Jellemzőket, hogy együtt módo
 
 ## A webes felületen
 
-- Ugyanaz a hét lap. Az Általános lap a **Létrehozva:**, a **Létrehozta:**, a **Trackerek:** és a **Megjegyzés:** mezőt is mutatja.
+- Ugyanaz a hét lap. Az Általános lap a **Létrehozva:**, a **Létrehozta:** és a **Trackerek:** mezőt is mutatja.
 - Kattintson egy lap táblázatának oszlopfejlécére, hogy eszerint rendezzen.
 - A Fájlok lapon is van **Fájlok szűrése** mező. A jobb gombos menüjében a négy prioritás található: **Magas prioritás**, **Normál prioritás**, **Alacsony prioritás** és **Ne töltse le**. A fájlok megnyitása és az Áthelyezés böngészőből nem érhető el.
 - A torrentmenü **Jellemzők** parancsa ugyanazt a Torrent jellemzői ablakot nyitja meg.

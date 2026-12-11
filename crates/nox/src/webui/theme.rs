@@ -212,7 +212,7 @@ mod tests {
             .filter_map(|l| l.trim().strip_suffix(';').and_then(|l| l.split_once(':')).map(|(k, _)| k.trim()))
             .filter(|k| k.starts_with("--") && !matches!(*k, "--row-h" | "--tree-w" | "--detail-h"))
             .collect();
-        assert_eq!(tokens.len(), 29, "{tokens:?}");
+        assert_eq!(tokens.len(), 30, "{tokens:?}");
         for f in FILES.iter() {
             let css = std::str::from_utf8(f.body).unwrap();
             assert!(css.len() < 4 * 1024, "{}: {} bytes", f.path, css.len());
@@ -225,6 +225,136 @@ mod tests {
                 assert!(!css.contains(refused), "{}: {refused}", f.path);
             }
         }
+    }
+
+    /// The Done bar's percentage (`--bar-fg`) reads over every bar fill and the empty part at
+    /// 3:1 or better (WCAG's floor for large text and graphics), in `style.css`'s light and
+    /// dark sets and in every built-in theme (issue #21 looked the colours over).
+    #[test]
+    fn bar_text_reads_over_every_bar_in_every_theme() {
+        fn hex(s: &str) -> u32 {
+            u32::from_str_radix(s.trim().trim_start_matches('#'), 16).unwrap()
+        }
+        fn luminance(c: u32) -> f64 {
+            let lin = |shift: u32| {
+                let x = f64::from((c >> shift) & 0xff) / 255.0;
+                if x <= 0.03928 { x / 12.92 } else { ((x + 0.055) / 1.055).powf(2.4) }
+            };
+            0.2126 * lin(16) + 0.7152 * lin(8) + 0.0722 * lin(0)
+        }
+        fn contrast(a: u32, b: u32) -> f64 {
+            let (la, lb) = (luminance(a), luminance(b));
+            (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+        }
+        // each `{ ... }` block that sets --bar-fg: style.css's :root and its dark media query,
+        // and each theme's :root
+        let mut sets = Vec::new();
+        let style = include_str!("style.css");
+        for (name, css) in std::iter::once(("style.css", style))
+            .chain(FILES.iter().map(|f| (f.path, std::str::from_utf8(f.body).unwrap())))
+        {
+            for block in css.split('{').skip(1) {
+                let block = &block[..block.find('}').unwrap_or(block.len())];
+                let var = |k: &str| {
+                    block.lines().find_map(|l| {
+                        l.trim()
+                            .strip_prefix(k)
+                            .and_then(|v| v.strip_prefix(':'))
+                            .map(|v| v.trim_end_matches(';'))
+                    })
+                };
+                if let Some(fg) = var("--bar-fg") {
+                    let fills = [
+                        "--bar-bg",
+                        "--bar-dl",
+                        "--bar-up",
+                        "--bar-seed",
+                        "--bar-stop",
+                        "--bar-err",
+                        "--bar-check",
+                    ]
+                    .map(|k| (k, var(k).unwrap_or_else(|| panic!("{name}: {k} next to --bar-fg"))));
+                    sets.push((name, hex(fg), fills));
+                }
+            }
+        }
+        assert_eq!(sets.len(), FILES.len() + 2, "style.css's two sets and one per theme");
+        for (name, fg, fills) in sets {
+            for (k, v) in fills {
+                let c = contrast(fg, hex(v));
+                assert!(c >= 3.0, "{name}: --bar-fg over {k} ({v}): {c:.2}");
+            }
+        }
+    }
+
+    /// Text tokens against the backgrounds they are drawn on, at 4.5:1 or better (WCAG AA for
+    /// body text), in `style.css`'s light and dark sets and every built-in theme; the speed
+    /// graph's lines against the page at 3:1.
+    #[test]
+    fn text_reads_on_its_background_in_every_theme() {
+        fn hex(s: &str) -> u32 {
+            u32::from_str_radix(s.trim().trim_start_matches('#'), 16).unwrap()
+        }
+        fn luminance(c: u32) -> f64 {
+            let lin = |shift: u32| {
+                let x = f64::from((c >> shift) & 0xff) / 255.0;
+                if x <= 0.03928 { x / 12.92 } else { ((x + 0.055) / 1.055).powf(2.4) }
+            };
+            0.2126 * lin(16) + 0.7152 * lin(8) + 0.0722 * lin(0)
+        }
+        fn contrast(a: u32, b: u32) -> f64 {
+            let (la, lb) = (luminance(a), luminance(b));
+            (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+        }
+        // and the piece bars' and the Blocks cells' fills against the empty bar (graphics, 3:1;
+        // the Done bar's fills need not, its percentage is written on it)
+        const PAIRS: [(&str, &str, f64); 15] = [
+            ("--bar-dl", "--bar-bg", 3.0),
+            ("--bar-seed", "--bar-bg", 3.0),
+            ("--blk-req", "--bar-bg", 3.0),
+            ("--fg", "--bg", 4.5),
+            ("--fg", "--bg2", 4.5),
+            ("--fg", "--hdr", 4.5),
+            ("--fg", "--menu-bg", 4.5),
+            ("--fg", "--sel-blur", 4.5),
+            ("--muted", "--bg", 4.5),
+            ("--muted", "--bg2", 4.5),
+            ("--err", "--bg", 4.5),
+            ("--accent", "--bg", 4.5),
+            ("--sel-fg", "--sel", 4.5),
+            ("--graph-dl", "--bg", 3.0),
+            ("--graph-ul", "--bg", 3.0),
+        ];
+        let style = include_str!("style.css");
+        let mut checked = 0;
+        for (name, css) in std::iter::once(("style.css", style))
+            .chain(FILES.iter().map(|f| (f.path, std::str::from_utf8(f.body).unwrap())))
+        {
+            for block in css.split('{').skip(1) {
+                let block = &block[..block.find('}').unwrap_or(block.len())];
+                let var = |k: &str| {
+                    block.lines().find_map(|l| {
+                        l.trim()
+                            .strip_prefix(k)
+                            .and_then(|v| v.strip_prefix(':'))
+                            .map(|v| v.trim_end_matches(';'))
+                    })
+                };
+                if var("--fg").is_none() || var("--bg").is_none() {
+                    continue;
+                }
+                checked += 1;
+                for (fg, bg, need) in PAIRS {
+                    let (Some(f), Some(b)) = (var(fg), var(bg)) else { continue };
+                    if !f.trim().starts_with('#') || !b.trim().starts_with('#') {
+                        continue;
+                    }
+                    let c = contrast(hex(f), hex(b));
+                    assert!(c >= need, "{name}: {fg} ({f}) on {bg} ({b}): {c:.2}");
+                }
+            }
+        }
+        assert_eq!(checked, FILES.len() + 2, "style.css's two sets and one per theme");
     }
 
     #[test]

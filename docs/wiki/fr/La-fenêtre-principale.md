@@ -91,7 +91,7 @@ Faites un clic droit sur les en-têtes de colonnes, ou choisissez **Options > Co
 | **Nom** | le nom du torrent | oui |
 | **#** | sa place dans la file ; `*` quand il n'en a pas | oui |
 | **Taille** | la taille des fichiers que vous avez choisi de télécharger | oui |
-| **Fait** | la part téléchargée, en pourcentage | oui |
+| **Fait** | la part téléchargée, en pourcentage, sur une barre dont la couleur montre l'état : bleu en téléchargement, bleu-vert en partage, vert terminé (complet et sans partage), gris arrêté ou en file avant d'être complet, ambre en vérification ou en déplacement, rouge une erreur. *Partage et terminé distingués depuis 1.3.6.* | oui |
 | **État** | ce que fait le torrent (voir plus bas) | oui |
 | **Sources** | les sources connectées, et entre parenthèses les sources de tout l'essaim quand le tracker les indique | oui |
 | **Pairs** | les pairs connectés, et entre parenthèses les pairs de l'essaim | oui |

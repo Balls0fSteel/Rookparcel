@@ -18,6 +18,8 @@ use gtk::{gio, glib};
 use rookparcel_core::TorrentId;
 use rookparcel_frontend::columns::{Align, Column};
 use rookparcel_frontend::icons::StateIcon;
+use rookparcel_frontend::palette::DrawPalette;
+use rookparcel_frontend::status::DoneBar;
 
 mod imp {
     use std::cell::RefCell;
@@ -94,8 +96,74 @@ pub enum Content {
     Text(String),
     /// The Name column: the state icon and the text.
     Named(StateIcon, String),
-    /// The Done column: a bar with its text.
-    Progress(f64, String),
+    /// The Done column: a bar, its colour's state (issue #21) and its text.
+    Progress(f64, DoneBar, String),
+}
+
+/// Every [`DoneBar`] state, for the style rules.
+const BARS: [DoneBar; 6] = [
+    DoneBar::Downloading,
+    DoneBar::Seeding,
+    DoneBar::Finished,
+    DoneBar::Stopped,
+    DoneBar::Checking,
+    DoneBar::Error,
+];
+
+/// The Done bar's style class for `bar`.
+fn bar_class(bar: DoneBar) -> String {
+    format!("pa-bar-{}", bar.class())
+}
+
+/// The Done bars' colours from the shared palette (the Win32 and Mac lists' and the Web UI's):
+/// the empty part, the frame, the fill by state and the text over it. The theme's accent colour
+/// could not tell seeding from finished, and its text colour need not read over our fills.
+pub fn bar_css(dark: bool) -> String {
+    let pal = DrawPalette::for_dark(dark);
+    let mut css = format!(
+        "progressbar.pa-done > trough {{ background-color: #{:06x}; background-image: none; border: 1px solid #{:06x}; }}\n\
+         .pa-done-text {{ color: #{:06x}; }}\n",
+        pal.bar_bg, pal.bar_frame, pal.bar_fg
+    );
+    for bar in BARS {
+        let c = pal.done_bar(bar);
+        css += &format!(
+            "progressbar.pa-done.{} > trough > progress {{ background-color: #{c:06x}; background-image: none; border-color: #{c:06x}; }}\n",
+            bar_class(bar)
+        );
+    }
+    css
+}
+
+thread_local! {
+    /// [`bar_css`] on the display, and whether it is the dark set.
+    static BAR_CSS: RefCell<Option<(bool, gtk::CssProvider)>> = const { RefCell::new(None) };
+}
+
+/// Puts the Done bars' colours for a dark (`true`) or light theme on the default display, once
+/// at the start and again when the theme flips (`icons::follow_theme`).
+pub fn set_bar_colours(dark: bool) {
+    BAR_CSS.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        match &mut *slot {
+            Some((was, _)) if *was == dark => {}
+            Some((was, css)) => {
+                *was = dark;
+                css.load_from_string(&bar_css(dark));
+            }
+            None => {
+                let Some(display) = gtk::gdk::Display::default() else { return };
+                let css = gtk::CssProvider::new();
+                css.load_from_string(&bar_css(dark));
+                gtk::style_context_add_provider_for_display(
+                    &display,
+                    &css,
+                    gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+                );
+                *slot = Some((dark, css));
+            }
+        }
+    });
 }
 
 /// Draws a cell: the torrent and the column. `None` when the torrent is gone.
@@ -331,14 +399,45 @@ fn draw(widget: &gtk::Widget, content: Content) {
                 set_text(&l, &t);
             }
         }
-        Content::Progress(fraction, t) => {
+        Content::Progress(fraction, bar, t) => {
             let Some(overlay) = widget.downcast_ref::<gtk::Overlay>() else { return };
             if let Some(p) = overlay.child().and_downcast::<gtk::ProgressBar>() {
                 p.set_fraction(fraction.clamp(0.0, 1.0));
+                let class = bar_class(bar);
+                if !p.has_css_class(&class) {
+                    for other in BARS {
+                        p.remove_css_class(&bar_class(other));
+                    }
+                    p.add_css_class(&class);
+                }
             }
             if let Some(l) = overlay.last_child().and_downcast::<gtk::Label>() {
                 set_text(&l, &t);
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bar_css_colours_every_state_from_the_palette() {
+        for dark in [false, true] {
+            let pal = DrawPalette::for_dark(dark);
+            let css = bar_css(dark);
+            for bar in BARS {
+                let rule = format!(
+                    "progressbar.pa-done.pa-bar-{} > trough > progress {{ background-color: #{:06x};",
+                    bar.class(),
+                    pal.done_bar(bar)
+                );
+                assert!(css.contains(&rule), "{rule}\n{css}");
+            }
+            assert!(css.contains(&format!(".pa-done-text {{ color: #{:06x}; }}", pal.bar_fg)), "{css}");
+            assert!(!css.contains("\\"), "{css}");
+            assert_eq!(css.matches('{').count(), css.matches('}').count());
         }
     }
 }
