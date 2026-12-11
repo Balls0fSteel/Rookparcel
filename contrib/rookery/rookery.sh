@@ -371,14 +371,17 @@ cmd_mount_hook() {
 }
 
 # Sets the Web UI login. nox has no command that only stores a login, so this runs it for two
-# seconds with --webui-pass, which stores the password as a salted PBKDF2 hash in webui.json:
+# seconds with the password, which it stores as a salted PBKDF2 hash in webui.json:
 #  - the service is stopped first (it rewrites webui.json while it runs) and started again;
 #  - the run gets an empty scratch state directory, so no torrent is loaded or touched, and
 #    the real config directory, whose labels and preferences are kept;
 #  - its Web UI listens on 127.0.0.1 only;
-#  - the password is on that run's command line for those two seconds, where other accounts
-#    on this computer could see it in the process list.
-# Later starts run without --webui-pass, so a password changed in the Web UI stays.
+#  - nox 1.3.9 and later get the password through --webui-pass-file, a file only this account
+#    can read, deleted afterwards. Older ones get --webui-pass, where other accounts on this
+#    computer could see it in the process list for those two seconds.
+# Later starts run without a password option, so a password changed in the Web UI stays.
+# (Another way, with nox stopped: type the password as "password" into webui.json; nox 1.3.9
+# and later store it as its hash at the next start.)
 cmd_password() {
   local user="${1:-}" pass="${2:-}"
   load_conf
@@ -398,7 +401,13 @@ cmd_password() {
   local before scratch ok=0
   before="$(password_field)"
   scratch="$(as_user mktemp -d)"
-  if (cd "$scratch" && as_user "$app" run --webui-user "$user" --webui-pass "$pass" \
+  local pass_opt=(--webui-pass "$pass")
+  if as_user "$app" --help 2>/dev/null | grep -q -- '--webui-pass-file'; then
+    # printf is bash's own, so the password is in no process's arguments
+    printf '%s' "$pass" | as_user sh -c 'umask 077 && cat > "$1"' sh "$scratch/pass"
+    pass_opt=(--webui-pass-file "$scratch/pass")
+  fi
+  if (cd "$scratch" && as_user "$app" run --webui-user "$user" "${pass_opt[@]}" \
         --state-dir "$scratch/state" --config-dir "$RP_CONFIG_DIR" \
         --webui "127.0.0.1:$WEBUI_PORT" --port "$TORRENT_PORT" --save "$scratch" \
         --seconds 2 --no-update-check </dev/null >/dev/null 2>&1); then
@@ -407,7 +416,7 @@ cmd_password() {
     [[ -n "$after" && "$after" != "$before" ]] && ok=1
   fi
   as_user rm -rf -- "$scratch"
-  unset pass
+  unset pass pass_opt
   if (( ok )); then echo "Web UI login saved (user: $user)."; else echo "Failed to save the login." >&2; fi
   if (( was_active )); then as_root systemctl start "$UNIT"; echo "Service started again."; fi
   (( ok ))

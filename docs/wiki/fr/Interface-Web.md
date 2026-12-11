@@ -60,10 +60,12 @@ rookparcel-nox run --save ~/Downloads --webui 8080
 Le nom de connexion est `admin`, sauf si vous donnez `--webui-user`. Au premier démarrage, sans mot de passe enregistré, un mot de passe temporaire est affiché :
 
 ```text
-* Web UI: no password set; temporary password for this run: ... (set one with --webui-pass)
+* Web UI: no password set; temporary password for this run: ... (set one with --webui-pass, --webui-pass-file or in the Web UI's Preferences)
 ```
 
 Connectez-vous avec lui, puis définissez le vôtre dans **Préférences > Interface web** de la page (le champ **Mot de passe :**, avec le mot de passe temporaire comme **Mot de passe actuel :**). `--webui-pass` le définit aussi, mais un mot de passe sur la ligne de commande peut être vu par les autres utilisateurs de l'ordinateur.
+
+**Sans la page**, par exemple quand le mot de passe est oublié : arrêtez nox, ouvrez `webui.json` dans son dossier de configuration et tapez le nouveau mot de passe entre les guillemets de `"password"`. Le démarrage suivant le conserve sous forme de hachage et affiche `the password typed into ... is stored as its hash now`. Supprimez toute copie de sauvegarde que votre éditeur a laissée à côté du fichier, car elle contient encore le mot de passe en clair. Une valeur qui commence par `pbkdf2-sha256:` mais qui est endommagée n'est jamais utilisée comme mot de passe : le démarrage affiche un mot de passe temporaire à la place. *Nouveau en 1.3.9.*
 
 Un nox qui fonctionne comme service écrit le mot de passe temporaire dans son journal ou dans le journal systemd : voir [Utiliser rookparcel-nox](Utiliser-rookparcel-nox#interface-web).
 

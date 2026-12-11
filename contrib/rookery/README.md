@@ -61,10 +61,15 @@ tells everyone logged in:
 ## The Web UI login
 
 nox keeps the login in `~/.config/rookparcel/nox/webui.json`, with the password as a salted
-PBKDF2 hash. `rookery.sh password` stops the service and runs nox for two seconds with
-`--webui-pass` on an empty scratch state (no torrent is loaded), which stores the new hash. Then
-it starts the service again. For those two seconds the password is on that run's command line,
-where other accounts on the computer could see it.
+PBKDF2 hash. `rookery.sh password` stops the service and runs nox for two seconds on an empty
+scratch state (no torrent is loaded), which stores the new hash. Then it starts the service
+again. nox 1.3.9 and later get the password in a file only your account can read
+(`--webui-pass-file`), deleted afterwards. Older ones get `--webui-pass`, where other accounts on
+the computer could see it in the process list for those two seconds.
+
+Without the script: stop the service, type the new password between the quotes of `"password"`
+in `webui.json`, and start it. nox 1.3.9 and later store it as its hash at that start. Delete
+any backup copy your editor left beside the file.
 
 The service itself never gets `--webui-pass`, so a password changed in the Web UI
 (**Preferences > Web UI**) stays the one in force. A password given on nox's command line would

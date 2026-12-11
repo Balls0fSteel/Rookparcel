@@ -65,6 +65,7 @@ Map the listening port to the same number outside and inside (`-p 6881:6881`): n
 | Variable | Meaning |
 |---|---|
 | `ROOKPARCEL_WEBUI_PASS` | Sets the Web UI password at every start. It is stored hashed in `/config`, so it stays after you remove the variable. |
+| `ROOKPARCEL_WEBUI_PASS_FILE` | Instead of `ROOKPARCEL_WEBUI_PASS`: a file inside the container that holds the password, such as a Docker secret (`/run/secrets/...`). *New in 1.3.9.* |
 | `ROOKPARCEL_WEBUI_USER` | The login name that goes with it (default `admin`). Used only together with `ROOKPARCEL_WEBUI_PASS`. |
 
 ```sh

@@ -67,6 +67,7 @@ Associez le port d'écoute au même numéro à l'extérieur et à l'intérieur (
 | Variable | Signification |
 |---|---|
 | `ROOKPARCEL_WEBUI_PASS` | Définit le mot de passe de l'interface Web à chaque démarrage. Il est conservé haché dans `/config`, si bien qu'il reste après que vous avez supprimé la variable. |
+| `ROOKPARCEL_WEBUI_PASS_FILE` | À la place de `ROOKPARCEL_WEBUI_PASS` : un fichier dans le conteneur qui contient le mot de passe, comme un secret Docker (`/run/secrets/...`). *Nouveau en 1.3.9.* |
 | `ROOKPARCEL_WEBUI_USER` | Le nom de connexion qui va avec (`admin` par défaut). Utilisé uniquement avec `ROOKPARCEL_WEBUI_PASS`. |
 
 ```sh

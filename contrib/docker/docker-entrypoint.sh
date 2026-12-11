@@ -4,7 +4,9 @@
 #
 # - ROOKPARCEL_WEBUI_PASS (and ROOKPARCEL_WEBUI_USER) set the Web UI login of a `run`: nox
 #   stores the password hashed in /config/webui.json at every start. Unset, nox keeps the stored
-#   one, or prints a temporary password when none is stored yet.
+#   one, or prints a temporary password when none is stored yet. ROOKPARCEL_WEBUI_PASS_FILE
+#   names a file holding the password instead (a Docker secret: /run/secrets/NAME), which keeps
+#   it out of the container's environment and of nox's command line.
 # - UMASK (default 0002): new downloads are group-writable and readable by others, so Sonarr
 #   and Radarr in other containers can import and remove them.
 # - Arguments that start with an option are added to the default `run` (the Dockerfile's CMD,
@@ -28,13 +30,21 @@ case "$1" in
         ;;
 esac
 
-if [ "$1" = run ] && [ -n "${ROOKPARCEL_WEBUI_PASS:-}" ]; then
+if [ "$1" = run ] && [ -n "${ROOKPARCEL_WEBUI_PASS:-}${ROOKPARCEL_WEBUI_PASS_FILE:-}" ]; then
+    if [ -n "${ROOKPARCEL_WEBUI_PASS:-}" ] && [ -n "${ROOKPARCEL_WEBUI_PASS_FILE:-}" ]; then
+        echo "error: set ROOKPARCEL_WEBUI_PASS or ROOKPARCEL_WEBUI_PASS_FILE, not both" >&2
+        exit 2
+    fi
     shift
-    # before the given options, so a --webui-pass on the command line still wins
+    # before the given options; a password option on the command line too is refused by nox
     if [ -n "${ROOKPARCEL_WEBUI_USER:-}" ]; then
         set -- --webui-user "$ROOKPARCEL_WEBUI_USER" "$@"
     fi
-    set -- run --webui-pass "$ROOKPARCEL_WEBUI_PASS" "$@"
+    if [ -n "${ROOKPARCEL_WEBUI_PASS_FILE:-}" ]; then
+        set -- run --webui-pass-file "$ROOKPARCEL_WEBUI_PASS_FILE" "$@"
+    else
+        set -- run --webui-pass "$ROOKPARCEL_WEBUI_PASS" "$@"
+    fi
 fi
 
 exec rookparcel-nox "$@"

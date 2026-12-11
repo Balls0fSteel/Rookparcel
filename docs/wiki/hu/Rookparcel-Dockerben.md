@@ -67,6 +67,7 @@ A figyelő portot kívül és belül ugyanarra a számra képezze le (`-p 6881:6
 | Változó | Jelentés |
 |---|---|
 | `ROOKPARCEL_WEBUI_PASS` | Minden indításkor beállítja a webes felület jelszavát. Hash formájában tárolódik a `/config` mappában, ezért a változó eltávolítása után is megmarad. |
+| `ROOKPARCEL_WEBUI_PASS_FILE` | A `ROOKPARCEL_WEBUI_PASS` helyett: a konténeren belüli fájl, amely a jelszót tartalmazza, például egy Docker-titok (`/run/secrets/...`). *Újdonság az 1.3.9-es verzióban.* |
 | `ROOKPARCEL_WEBUI_USER` | A hozzá tartozó bejelentkezési név (alapérték: `admin`). Csak a `ROOKPARCEL_WEBUI_PASS` változóval együtt használatos. |
 
 ```sh

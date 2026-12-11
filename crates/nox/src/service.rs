@@ -317,7 +317,15 @@ fn parse_install(args: &[String], program_data: Option<PathBuf>) -> Result<Insta
             "--start" => start = StartType::parse(&value()?)?,
             "--replace" => replace = true,
             "--now" => now = true,
-            "--webui-pass" => webui_pass = Some(value()?),
+            // read here and stored hashed: neither the password nor the file's name goes into
+            // the service's command line, and the service's account need not read the file
+            "--webui-pass" | "--webui-pass-file" => {
+                if webui_pass.is_some() {
+                    return Err("give the password once: --webui-pass or --webui-pass-file".into());
+                }
+                let v = value()?;
+                webui_pass = Some(if a == "--webui-pass" { v } else { crate::read_pass_file(&v)? });
+            }
             _ if takes_value(a) => {
                 let v = value()?;
                 has_save |= a == "--save";
@@ -1859,6 +1867,28 @@ mod tests {
         assert!(i.webui && i.replace && i.now);
         let e = parse_install(&args(&["--state-dir", r"D:\s", "--webui-pass", ""]), None).unwrap_err();
         assert!(e.contains("needs a password"), "{e}");
+
+        // --webui-pass-file (D101) is read at install: its password is stored like
+        // --webui-pass, and neither it nor the file's name reaches the image path
+        let dir = std::env::temp_dir().join(format!("nox-service-passfile-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("pass.txt");
+        std::fs::write(&file, "from a file\r\n").unwrap();
+        let f = file.to_string_lossy().into_owned();
+        let from_file =
+            parse_install(&args(&["--state-dir", r"D:\s", "--webui-pass-file", &f]), None).unwrap();
+        assert_eq!(from_file.webui_pass.as_deref(), Some("from a file"));
+        assert!(!from_file.args.iter().any(|a| a.contains("pass")), "{:?}", from_file.args);
+        let e = parse_install(
+            &args(&["--state-dir", r"D:\s", "--webui-pass", "x", "--webui-pass-file", &f]),
+            None,
+        )
+        .unwrap_err();
+        assert!(e.contains("give the password once"), "{e}");
+        std::fs::write(&file, "").unwrap();
+        let e = parse_install(&args(&["--state-dir", r"D:\s", "--webui-pass-file", &f]), None).unwrap_err();
+        assert!(e.contains("empty"), "{e}");
+        let _ = std::fs::remove_dir_all(&dir);
 
         // the image path gives `run` the same options back
         let exe = Path::new(r"C:\pa\rookparcel-nox.exe");

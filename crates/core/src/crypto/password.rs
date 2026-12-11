@@ -10,6 +10,9 @@ use crate::util::random::crypto_random_bytes;
 /// this is what a small NAS answers in well under a second).
 pub const DEFAULT_ITERATIONS: u32 = 100_000;
 
+/// How a stored hash starts (`pbkdf2-sha256:ITERATIONS:SALT:HASH`).
+pub const HASH_PREFIX: &str = "pbkdf2-sha256:";
+
 const BLOCK: usize = 64;
 
 /// HMAC-SHA256 (RFC 2104).
@@ -98,10 +101,7 @@ impl PasswordHash {
     }
 
     pub fn parse(s: &str) -> Option<PasswordHash> {
-        let mut it = s.split(':');
-        if it.next()? != "pbkdf2-sha256" {
-            return None;
-        }
+        let mut it = s.strip_prefix(HASH_PREFIX)?.split(':');
         let iterations = it.next()?.parse().ok().filter(|&n| n > 0)?;
         let salt = unhex(it.next()?)?;
         let hash = unhex(it.next()?)?;
@@ -115,7 +115,7 @@ impl PasswordHash {
 
 impl std::fmt::Display for PasswordHash {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "pbkdf2-sha256:{}:{}:{}", self.iterations, hex(&self.salt), hex(&self.hash))
+        write!(f, "{HASH_PREFIX}{}:{}:{}", self.iterations, hex(&self.salt), hex(&self.hash))
     }
 }
 

@@ -67,6 +67,7 @@ Asigne el puerto de escucha al mismo número fuera y dentro (`-p 6881:6881`): no
 | Variable | Significado |
 |---|---|
 | `ROOKPARCEL_WEBUI_PASS` | Define la contraseña de la interfaz web en cada inicio. Se guarda con hash en `/config`, así que permanece después de que quite la variable. |
+| `ROOKPARCEL_WEBUI_PASS_FILE` | En lugar de `ROOKPARCEL_WEBUI_PASS`: un archivo dentro del contenedor que guarda la contraseña, como un secreto de Docker (`/run/secrets/...`). *Nuevo en 1.3.9.* |
 | `ROOKPARCEL_WEBUI_USER` | El nombre de usuario que la acompaña (`admin` de forma predeterminada). Se usa solo junto con `ROOKPARCEL_WEBUI_PASS`. |
 
 ```sh
