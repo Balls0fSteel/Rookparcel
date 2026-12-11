@@ -4824,8 +4824,9 @@ mod tests {
     #[test]
     fn when_adding_group_fits_in_every_language() {
         use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowRect;
+        // (this thread's language only: the other tests run beside it)
         for l in rookparcel_frontend::lang::LANGUAGES {
-            rookparcel_frontend::lang::init(l.code);
+            rookparcel_frontend::lang::for_this_thread(l.code);
             let mut f = Fixture::new(defaults());
             f.page(1);
             let rect = |id| unsafe {
@@ -4844,7 +4845,7 @@ mod tests {
             }
             assert!(rect(ID_EXCLUDE_LIST).bottom < rect(ID_HELP_FRAME).top, "{}", l.code);
         }
-        rookparcel_frontend::lang::init("en");
+        rookparcel_frontend::lang::for_this_thread("en");
     }
 
     /// BitTorrent > IP Filter (D75): the file's controls grey while the list comes from an

@@ -95,7 +95,7 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
-    <release version="1.3.20" date="2026-12-11" type="stable">
+    <release version="1.3.21" date="2026-12-11" type="stable">
       <description>
         <p>Downloads are written at the pace of the disk they go to, so a memory card or USB stick no longer stalls, and can come in order while the disk is too slow. A What's New window shows once what an update brought. The detail tabs' columns can be hidden and moved, and the status bar sets the speed limits in one click.</p>
       </description>
