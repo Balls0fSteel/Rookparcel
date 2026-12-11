@@ -172,10 +172,11 @@ impl Pace {
     /// Whether the drive fell behind since the last call, and its rate.
     pub fn poll(&self) -> PaceState {
         let mut st = lock(&self.state);
-        // behind: a writer waited, a batch was waiting, or writers would wait now (a sync that
-        // runs while the next batch fills is the drive keeping up)
-        let backlog = st.pending + st.syncing > BACKLOG_BATCHES * st.batch.max(1);
-        let behind = std::mem::take(&mut st.behind) || backlog;
+        // behind: a writer waited, a batch was waiting, or more than a batch is unsynced. The
+        // last holds while a sync runs and the next batch fills, which is a drive that keeps
+        // up only because the download is capped for it: letting the cap go then brought the
+        // stalls back on a memory card (measured 2026-12-11, 1.3.19)
+        let behind = std::mem::take(&mut st.behind) || st.pending + st.syncing > st.batch.max(1);
         PaceState { behind, rate: st.rate.map(|r| r as u64) }
     }
 
