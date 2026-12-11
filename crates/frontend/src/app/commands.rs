@@ -537,6 +537,43 @@ impl Core {
         changed
     }
 
+    /// Shows or hides a column of a detail tab's table (issue #24; [`Detail::set_column_shown`]),
+    /// kept in the tab's [`crate::detail::hidden_key`] list or, for the Peers tab's Port and
+    /// Peer dl. columns and the Files tab's piece bars, their own switches. True when it
+    /// changed (the view adds or removes the column). A sort by a column that goes is dropped
+    /// with its kept key.
+    pub fn set_column_shown(&mut self, tab: crate::detail::Tab, col: usize, on: bool) -> bool {
+        use crate::detail::{FILE_PIECE_BAR_COLUMN, PEER_DL_COLUMN, PEER_PORT_COLUMN, Tab};
+        match (tab, col) {
+            (Tab::Peers, PEER_PORT_COLUMN) => return self.set_peer_port_column(on),
+            (Tab::Peers, PEER_DL_COLUMN) => return self.set_peer_dl_column(on),
+            (Tab::Files, FILE_PIECE_BAR_COLUMN) => return self.set_piece_bars(on),
+            _ => {}
+        }
+        let sort_before = self.detail.sort_of(tab);
+        if !self.detail.set_column_shown(tab, col, on) {
+            return false;
+        }
+        if let Some(key) = crate::detail::hidden_key(tab) {
+            match self.detail.hidden_pref(tab) {
+                Some(v) => self.prefs.set(key, v),
+                None => self.prefs.remove(key),
+            }
+        }
+        let sort = self.detail.sort_of(tab);
+        if sort != sort_before {
+            if let Some(key) = crate::detail::sort_key(tab) {
+                match crate::detail::file_sort_pref(sort) {
+                    Some(v) => self.prefs.set(key, v),
+                    None => self.prefs.remove(key),
+                }
+            }
+        }
+        self.save_prefs();
+        self.ev.detail = true;
+        true
+    }
+
     /// The Files tab's sort (D78; `None`: the torrent's order); true when it changed (the rows
     /// moved). The GUI keeps it as [`crate::detail::FILES_SORT_KEY`].
     pub fn set_file_sort(&mut self, sort: Option<crate::detail::FileSort>) -> bool {

@@ -445,6 +445,12 @@ impl Core {
         detail.set_piece_bars(prefs.get_bool(crate::detail::FILES_PIECE_BARS_KEY, false));
         detail.set_peer_port_column(prefs.get_bool(crate::detail::PEERS_PORT_KEY, true));
         detail.set_peer_dl_column(prefs.get_bool(crate::detail::PEERS_DL_KEY, true));
+        // the columns the detail tabs hide (issue #24)
+        for tab in Tab::ALL {
+            if let Some(key) = crate::detail::hidden_key(tab) {
+                detail.set_hidden_pref(tab, prefs.get(key));
+            }
+        }
         let mut core = Core {
             session: Some(session),
             handle: handle.clone(),

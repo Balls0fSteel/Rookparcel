@@ -18,6 +18,9 @@ use crate::lang::S;
 use crate::status::status_text;
 use crate::{fmt, tr};
 
+mod columns;
+pub use columns::*;
+
 /// Title, width at 96 DPI, right-aligned.
 pub type ColumnDef = (S, i32, bool);
 
@@ -283,6 +286,9 @@ pub struct Detail {
     port_joined: bool,
     /// The Peers tab's Peer dl. column is off ([`PEERS_DL_KEY`]; issue #17).
     dl_hidden: bool,
+    /// The columns each tab hides, by [`Tab::index`], as bit masks of model column indexes
+    /// ([`columns::hidden_key`]; issue #24).
+    hidden: [u64; 7],
     /// Ticks since the piece bars last asked for the pieces ([`Detail::piece_have_due`]).
     have_ticks: u64,
     /// The Files tab's sort; `None` is the torrent's order.
@@ -437,12 +443,8 @@ impl Detail {
     /// changed, so the rows moved. A column the tab does not have is no sort.
     pub fn set_sort_of(&mut self, tab: Tab, sort: Option<FileSort>) -> bool {
         let sort = sort.filter(|&(col, _)| col < tab.columns().len());
-        // the Port and Peer dl. columns sort only while they are shown
-        let sort = sort.filter(|&(col, _)| {
-            !(tab == Tab::Peers
-                && ((col == PEER_PORT_COLUMN && self.port_joined)
-                    || (col == PEER_DL_COLUMN && self.dl_hidden)))
-        });
+        // a column sorts only while it is shown
+        let sort = sort.filter(|&(col, _)| !columns::configurable(tab) || self.column_shown(tab, col));
         match tab {
             Tab::Files => self.set_file_sort(sort),
             Tab::Trackers if self.tracker_sort != sort => {
