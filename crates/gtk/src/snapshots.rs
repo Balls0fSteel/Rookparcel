@@ -81,7 +81,14 @@ fn take(dir: &Path) {
     let mut list = String::new();
     for (i, window) in windows.iter().enumerate() {
         let title = window.title().map(|t| t.to_string()).unwrap_or_default();
-        let _ = writeln!(list, "== window-{}: \"{title}\" {}x{}", i + 1, window.width(), window.height());
+        let _ = writeln!(
+            list,
+            "== window-{}: \"{title}\" {}x{}{}",
+            i + 1,
+            window.width(),
+            window.height(),
+            if window.is_resizable() { "" } else { " fixed-size" }
+        );
         let mut texts = Vec::new();
         label_texts(window.upcast_ref(), &mut texts);
         for t in texts {
