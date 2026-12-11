@@ -113,7 +113,15 @@ pub fn take() {
     let mut list = String::new();
     for (i, w) in windows.iter().enumerate() {
         let f = w.frame();
-        let _ = writeln!(list, "== window-{}: \"{}\" {}x{}", i + 1, w.title(), f.size.width, f.size.height);
+        let _ = writeln!(
+            list,
+            "== window-{}: \"{}\" {}x{}{}",
+            i + 1,
+            w.title(),
+            f.size.width,
+            f.size.height,
+            if w.styleMask().contains(objc2_app_kit::NSWindowStyleMask::Resizable) { "" } else { " fixed-size" }
+        );
         let mut texts = Vec::new();
         if let Some(frame_view) = frame_view(w) {
             texts_of(&frame_view, &mut texts);

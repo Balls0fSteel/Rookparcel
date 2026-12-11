@@ -66,8 +66,9 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
   (no `DS_MODALFRAME`).
 - **Checked:** new ignored test `a_dragged_border_resizes_the_window` drives the real mouse (failed
   before, passes after; run it by hand, it takes the mouse) on the Windows VM; its 221 Win32 tests pass.
-  Mac: the Add window is made `Resizable` (`dialogs::window`); GTK: default resizable window, no
-  `set_resizable(false)`; the Web UI's dialog has no frame to drag. Only Win32 was affected.
+  Mac and GTK, run in their VMs (tahoe-base, UbuntuARM under Xvfb): the snapshot lists (`windows.txt`) now
+  mark a window that cannot be resized as `fixed-size`; "Add New Torrent" has no mark on either (the Mac
+  binary built on the Studio). The Web UI's dialog has no frame to drag. Only Win32 was affected.
 
 ## 2026-12-11_090015_1796976015: 1.3.7, column menu and order on every detail table (issue #24)
 
