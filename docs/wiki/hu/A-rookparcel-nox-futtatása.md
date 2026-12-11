@@ -278,6 +278,8 @@ A **profilok** a `rookparcel-nox@.service` sablonegységeket használják: a `sy
 
 A `systemctl reload rookparcel-nox` újratölti az IP-szűrőt. A kimenet a journalba kerül.
 
+**Az AppImage szolgáltatásként:** ne magát az AppImage-et indítsa egységből. Az a nox-ot egy FUSE-csatolásból futtatja, amelyet a systemd a nox-szal egy pillanatban állít le, és a nox ilyenkor mentés közben összeomolhat. Használja a Linux-archívum egyszerű programját, vagy bontsa ki egyszer az AppImage-et a `--appimage-extract` kapcsolóval, és a `squashfs-root/AppRun` fájlt indítsa. A tároló [`contrib/rookery`](https://github.com/Balls0fSteel/Rookparcel/tree/main/contrib/rookery) szkriptje ezt elvégzi, és menüt ad egy SSH-n át elért szerverhez: indítás és leállítás, a webes felület bejelentkezése, a naplók és a portok, valamint egy szolgáltatás, amely csak addig fut, amíg egy adott lemez csatolva van.
+
 ## FreeBSD
 
 Az rc.d szkript a tároló [`contrib/freebsd`](https://github.com/Balls0fSteel/Rookparcel/tree/main/contrib/freebsd) mappájában van:

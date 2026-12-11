@@ -701,6 +701,37 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
   revisit if surprising. The native page's 100k per-client model still needs
   measurement independently from the older whole-page gate.
 
+## Web UI login outside the Web UI (investigated 2026-12-11_100945_1796980185)
+
+The owner asked how to change nox's stored Web UI password without the Web UI. Today's behaviour,
+checked with a debug build:
+
+- `run --webui-pass P` hashes P into `webui.json` at start (`WebUi::start` saves at once); later
+  starts without it keep that hash, so a password changed in Preferences > Web UI stays in force.
+  With `--webui-pass` at every start (a script, or the Docker image's `ROOKPARCEL_WEBUI_PASS`), the
+  command line wins and replaces a password changed in the Web UI at each start.
+- No command only stores a login (`service install` does, on Windows only). contrib/rookery's
+  `password` runs nox for 2 s on a scratch state instead; the password is in its argv meanwhile.
+- A plaintext `"password"` in `webui.json` is taken as no password: a temporary one is printed
+  ("no password set"), the user name falls back to `admin`, and the file is overwritten with the
+  temporary hash. The message is misleading for a stored value that does not parse.
+- A running nox rewrites the whole `webui.json` on its saves, so any hand edit made while it runs is
+  lost; edits must be made while it is stopped.
+
+Options, none chosen (the owner's call):
+
+- **Plaintext pickup** (as Transmission's `rpc-password`): a stored `"password"` not starting with
+  `pbkdf2-sha256:` is hashed at start, logged, and the user name kept. Small (the match in
+  `WebUi::start`); only while nox is stopped; the plaintext sits in the 0600 file until the next
+  start.
+- **`--webui-pass-file FILE` or a `ROOKPARCEL_WEBUI_PASS` read by nox itself:** keeps the password
+  out of the process list; the same "command line wins at every start" rule unless it is one-shot.
+- **A `login` command** that stores a hash and exits, refusing while the state lock is held (needs
+  the config directory resolved without the state lock, `store_login` in service.rs made portable).
+- **Live change** in a running nox: a pending-login file picked up by SIGHUP or polling; no control
+  channel exists today. Discussed 2026-12-11 and set aside by the owner.
+- Either way: say "the stored password could not be read" instead of "no password set".
+
 ## Automation, RSS and daemon operations
 
 - Scheduler: click the Win32 grid and verify a real hour boundary for Turn off,

@@ -278,6 +278,8 @@ loginctl enable-linger "$USER"
 
 `systemctl reload rookparcel-nox` lädt den IP-Filter neu. Die Ausgabe geht ins Journal.
 
+**Das AppImage in einem Dienst:** Starten Sie nicht das AppImage selbst aus einer Unit. Es führt nox aus einem FUSE-Mount aus, den systemd im selben Moment wie nox beendet, und nox kann dann beim Speichern abstürzen. Verwenden Sie das einfache Programm aus dem Linux-Archiv, oder entpacken Sie das AppImage einmal mit `--appimage-extract` und starten Sie `squashfs-root/AppRun`. Das Skript [`contrib/rookery`](https://github.com/Balls0fSteel/Rookparcel/tree/main/contrib/rookery) im Repository erledigt das für Sie und bietet ein Menü für einen Server, den Sie per SSH erreichen: Starten und Beenden, die Web-UI-Anmeldung, die Protokolle und Ports sowie einen Dienst, der nur läuft, solange ein bestimmtes Laufwerk eingehängt ist.
+
 ## FreeBSD
 
 Das rc.d-Skript liegt im Ordner [`contrib/freebsd`](https://github.com/Balls0fSteel/Rookparcel/tree/main/contrib/freebsd) des Repositorys:

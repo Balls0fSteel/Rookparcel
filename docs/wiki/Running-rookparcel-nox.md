@@ -276,6 +276,8 @@ loginctl enable-linger "$USER"
 
 `systemctl reload rookparcel-nox` reloads the IP filter. Output goes to the journal.
 
+**The AppImage in a service:** don't start the AppImage itself from a unit. It runs nox from a FUSE mount that systemd stops at the same moment as nox, and nox can then crash while saving. Use the plain binary from the Linux archive, or unpack the AppImage once with `--appimage-extract` and start `squashfs-root/AppRun`. The repository's [`contrib/rookery`](https://github.com/Balls0fSteel/Rookparcel/tree/main/contrib/rookery) script does that for you, and adds a menu for a server reached over SSH: start and stop, the Web UI login, the logs and ports, and a service that runs only while a given disk is mounted.
+
 ## FreeBSD
 
 The rc.d script is in the repository's [`contrib/freebsd`](https://github.com/Balls0fSteel/Rookparcel/tree/main/contrib/freebsd) folder:

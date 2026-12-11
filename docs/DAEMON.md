@@ -209,6 +209,14 @@ SIGHUP, and `STOPPING=1` when it shuts down, over `$NOTIFY_SOCKET` (the protocol
 253 or newer `Type=notify-reload` does the same without `ExecReload=`. Output goes to the
 journal; no `--log` is needed.
 
+**The AppImage under systemd:** started as it is, an AppImage runs nox from a FUSE mount served
+by a second process, and systemd's stop sends SIGTERM to both at once. The mount can vanish while
+nox is still saving, and nox dies of SIGBUS (seen on a server, 2026-12-11). `KillMode=mixed`
+leaves a dead FUSE mount behind at every stop instead. Unpack it with `--appimage-extract` and
+run `squashfs-root/AppRun` (the nox binary; its libraries are in `usr/lib` beside it), or use the
+plain binary from the Linux archive. [`contrib/rookery`](../contrib/rookery/README.md), a
+menu-driven controller for a service on a server, unpacks it this way.
+
 ## FreeBSD
 
 `contrib/freebsd/rookparcel_nox` is an rc.d script: it starts `rookparcel-nox run --daemon` as the
