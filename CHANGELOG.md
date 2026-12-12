@@ -4,6 +4,11 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-12_163341_1797089621 — Mac test DMG submitted to Apple
+
+- Verified the approved image checksum and submitted it for notarization.
+  Apple reported In Progress after 15 minutes. [Resume the submission](docs/work/macos-homebrew.md).
+
 ## 2026-12-12_161605_1797088565 — Mac Developer ID signing
 
 - Verified the certificate against the original key and request. Signed the universal

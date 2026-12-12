@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-12_161605_1797088565
+Updated: 2026-12-12_163341_1797089621
 
 Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D98](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
@@ -43,7 +43,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - **Test time** ([measurements](docs/work/done/test-time.md)). Six early starts helped on Mac and Ubuntu. Before narrowing Windows CI, repeat on hosted Windows and guard the ignored-test inventory. Watch for another nextest `LEAK` on `piece_size2` (once in four default runs, none in 50 focused repeats).
 - **1.3.22** (unreleased). Check Simple setup and Advanced in native windows, refresh the wiki screenshot, and verify Auto during an SD card download.
 
-- **Mac signing and Homebrew** ([resume here](docs/work/macos-homebrew.md)). Developer ID signing passed locally. Awaiting explicit approval to upload the signed test DMG to Apple for notarization.
+- **Mac signing and Homebrew** ([resume here](docs/work/macos-homebrew.md)). Developer ID signing passed locally. Apple is processing the approved test DMG. Check the existing submission before stapling.
 
 **After 1.2.96:** step 5 done on every platform (CHANGELOG); answer issues #8 and libtorrent 9031 with the figures, and #4-#6; then BACKLOG "Column menu and peer countries", "Check progress kept", "uTP and seeding".
 

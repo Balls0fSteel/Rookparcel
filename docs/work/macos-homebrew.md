@@ -1,14 +1,19 @@
 # Rookparcel for Homebrew and direct Mac downloads
 
-Updated: 2026-12-12_161605_1797088565
+Updated: 2026-12-12_163341_1797089621
 
 ## Resume here
 
 The signed local test image is at `target/sign-test/Rookparcel-1.3.21-test.dmg`.
 It contains the development build `1.3.21-dev.d8f6ad5`. Keep the published
 1.3.21 release intact. No publishing or pushing authorized.
-The original plan included test notarization. Automatic approval review
-requires explicit consent to send this specific development build to Apple.
+
+The owner approved this image for Apple notarization. Submitted 2026-12-12
+15:18 UTC. After the 15-minute local wait expired, Apple still reported
+`In Progress`. Resume with the local App Store Connect credentials and
+`xcrun notarytool info <submission-id>`. Do not resubmit.
+The SHA-256 before stapling was
+`8d9ec0044abb9179b9b80c30c4f27e155882fbae089d88b62890adba26e3f04a`.
 
 The Developer ID Application certificate matches the original request and key.
 Keep signing material outside the repository and confirm a secure backup before release.
@@ -33,8 +38,7 @@ Keep signing material outside the repository and confirm a secure backup before 
 - [ ] Automate the tested local signing steps for a reviewed release revision.
   Keep credentials off GitHub runners and out of logs, process arguments,
   artifacts and Git. Preserve keychain settings on failure.
-- [ ] Submit the test image
-  with xcrun notarytool, require Accepted, staple and validate the ticket.
+- [ ] Once Apple reports Accepted, staple and validate the ticket.
   Check Gatekeeper on the image and the app copied from it, including offline
   first launch on a clean Mac. Record results without account details.
 - [ ] Integrate with the draft release process in docs/RELEASING.md. Require the
