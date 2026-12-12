@@ -4,6 +4,12 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-12_161605_1797088565 — Mac Developer ID signing
+
+- Verified the certificate against the original key and request. Signed the universal
+  1.3.21 development app and [test DMG](docs/work/macos-homebrew.md). Verified the
+  mounted copy and restored keychain settings. Notarization awaits upload approval.
+
 ## 2026-12-12_113600_1797071760 — Test timing validation
 
 - [Ubuntu and Windows measurements](docs/work/done/test-time.md). Ubuntu median fell from 60.46 to 53.99 s with the same six tests started early. All six valid runs passed the same 2,208 tests.
