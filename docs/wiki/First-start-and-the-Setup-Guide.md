@@ -1,6 +1,6 @@
 # First start and the Setup Guide
 
-This page covers what happens the first time you start Rookparcel: the Setup Guide, a short window with five questions, what each answer sets, and how to open the guide again later.
+Choose the folder for new downloads and click **Finish** to keep everything else as it is.
 
 *New in 1.1.62.* Up to 1.1.40 there is no guide: Rookparcel opens with its default settings, and everything below is set in **Options > Preferences** instead.
 
@@ -10,16 +10,14 @@ The Setup Guide opens by itself at the first start of Rookparcel: when its setti
 
 It does not open by itself for someone who already used an older version: the settings are there. Open it from the menu instead (below).
 
-![The Setup Guide's first page](images/setup-guide.png)
-
 ## Moving through it
 
-Each page has a title, "Step 1 of 5" above it, a short text and its settings. The buttons:
+From 1.3.22, **Simple setup** asks only for the folder. **Advanced** opens the remaining pages.
 
 | Button | What it does |
 |---|---|
 | **< Back** | the page before |
-| **Next >** | the next page |
+| **Advanced** / **Next >** | the next page |
 | **Finish** | saves your answers and closes the guide |
 | **Skip** | closes the guide and keeps the settings as they are. <kbd>Esc</kbd> and the window's close box do the same |
 
@@ -34,7 +32,6 @@ Pick the folder new downloads are saved in.
 | Setting | Meaning |
 |---|---|
 | **Put new downloads in:** | the folder for new downloads. The default is your Downloads folder; in a portable folder it is the `Downloads` folder inside it |
-| **Move completed downloads to:** | when ticked, finished downloads move to the folder beside it by themselves, from a fast disk to a big one, for example |
 
 **Options > Preferences > Directories** has more folder settings. See [Disk and storage](Disk-and-storage).
 
@@ -77,6 +74,10 @@ What each choice gives up:
 **Options > Preferences > BitTorrent > Enable uTP** changes this later: unticked is TCP only.
 
 ## Page 4: Your disks
+
+| Setting | Meaning |
+|---|---|
+| **Move completed downloads to:** | when ticked, finished downloads move to the folder beside it by themselves, from a fast disk to a big one, for example |
 
 **Use smart disk I/O** keeps the computer responsive while Rookparcel reads and writes:
 

@@ -2,7 +2,7 @@
 
 # Premier démarrage et assistant de configuration
 
-Cette page décrit ce qui se passe la première fois que vous lancez Rookparcel : l'assistant de configuration, une courte fenêtre de cinq questions, ce que fixe chaque réponse, et comment rouvrir l'assistant plus tard.
+Choisissez le dossier des nouveaux téléchargements et cliquez sur **Terminer** pour conserver les autres réglages.
 
 *Nouveau dans la 1.1.62.* Jusqu'à la 1.1.40, il n'y a pas d'assistant : Rookparcel s'ouvre avec ses réglages par défaut, et tout ce qui suit se règle dans **Options > Préférences**.
 
@@ -12,16 +12,14 @@ L'assistant de configuration s'ouvre tout seul au premier démarrage de Rookparc
 
 Il ne s'ouvre pas tout seul pour quelqu'un qui a déjà utilisé une version plus ancienne : les réglages existent. Ouvrez-le alors depuis le menu (voir plus bas).
 
-![La première page de l'assistant de configuration](images/setup-guide.png)
-
 ## Se déplacer dans l'assistant
 
-Chaque page a un titre, « Étape 1 sur 5 » au-dessus, un court texte et ses réglages. Les boutons :
+Depuis la version 1.3.22, la **Configuration simple** demande uniquement le dossier. **Avancé** ouvre les pages suivantes.
 
 | Bouton | Ce qu'il fait |
 |---|---|
 | **< Précédent** | la page d'avant |
-| **Suivant >** | la page suivante |
+| **Avancé** / **Suivant >** | la page suivante |
 | **Terminer** | enregistre vos réponses et ferme l'assistant |
 | **Ignorer** | ferme l'assistant et garde les réglages tels qu'ils sont. <kbd>Esc</kbd> et la case de fermeture de la fenêtre font de même |
 
@@ -36,7 +34,6 @@ Choisissez le dossier où les nouveaux téléchargements sont enregistrés.
 | Réglage | Signification |
 |---|---|
 | **Placer les nouveaux téléchargements dans :** | le dossier des nouveaux téléchargements. Par défaut, c'est votre dossier Téléchargements ; dans un dossier portable, c'est le dossier `Downloads` qu'il contient |
-| **Déplacer les téléchargements terminés vers :** | quand elle est cochée, les téléchargements terminés passent d'eux-mêmes dans le dossier voisin, d'un disque rapide vers un grand disque, par exemple |
 
 **Options > Préférences > Dossiers** propose d'autres réglages de dossiers. Voir [Disque et stockage](Disque-et-stockage).
 
@@ -79,6 +76,10 @@ Ce à quoi chaque choix renonce :
 **Options > Préférences > BitTorrent > Activer uTP** change cela plus tard : décochée, c'est TCP seul.
 
 ## Page 4 : vos disques
+
+| Réglage | Signification |
+|---|---|
+| **Déplacer les téléchargements terminés vers :** | quand elle est cochée, les téléchargements terminés passent d'eux-mêmes dans le dossier voisin, d'un disque rapide vers un grand disque, par exemple |
 
 **Utiliser les E/S disque intelligentes** garde l'ordinateur réactif pendant que Rookparcel lit et écrit :
 

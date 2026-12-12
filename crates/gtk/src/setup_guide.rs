@@ -96,6 +96,7 @@ impl State {
         self.stack.set_visible_child_name(&page.to_string());
         let (back, next) = nav(page, count);
         self.back.set_sensitive(back);
+        self.next.set_label(&gtk_mnemonic(self.guide.next_label(page)));
         self.next.set_sensitive(next);
     }
 

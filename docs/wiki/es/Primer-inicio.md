@@ -2,7 +2,7 @@
 
 # Primer inicio y la Guía de configuración
 
-Esta página explica qué ocurre la primera vez que inicia Rookparcel: la Guía de configuración, una ventana breve con cinco preguntas, qué ajusta cada respuesta y cómo abrir la guía de nuevo más adelante.
+Elija la carpeta de las nuevas descargas y pulse **Finalizar** para conservar los demás ajustes.
 
 *Nuevo en la 1.1.62.* Hasta la 1.1.40 no hay guía: Rookparcel se abre con sus ajustes predeterminados, y todo lo que sigue se ajusta en cambio en **Opciones > Preferencias**.
 
@@ -12,16 +12,14 @@ La Guía de configuración se abre sola en el primer inicio de Rookparcel: cuand
 
 No se abre sola para quien ya usó una versión anterior: los ajustes ya existen. Ábrala desde el menú (más abajo).
 
-![La primera página de la Guía de configuración](images/setup-guide.png)
-
 ## Moverse por la guía
 
-Cada página tiene un título, «Paso 1 de 5» encima, un texto breve y sus ajustes. Los botones:
+Desde la versión 1.3.22, la **Configuración sencilla** solo pide la carpeta. **Avanzado** abre las demás páginas.
 
 | Botón | Qué hace |
 |---|---|
 | **< Atrás** | la página anterior |
-| **Siguiente >** | la página siguiente |
+| **Avanzado** / **Siguiente >** | la página siguiente |
 | **Finalizar** | guarda sus respuestas y cierra la guía |
 | **Omitir** | cierra la guía y deja los ajustes como están. <kbd>Esc</kbd> y el botón de cierre de la ventana hacen lo mismo |
 
@@ -36,7 +34,6 @@ Elija la carpeta donde se guardan las descargas nuevas.
 | Ajuste | Significado |
 |---|---|
 | **Poner las nuevas descargas en:** | la carpeta de las descargas nuevas. La predeterminada es su carpeta Descargas; en una carpeta portátil es la carpeta `Downloads` que hay dentro de ella |
-| **Mover las descargas completadas a:** | si está marcada, las descargas terminadas se mueven solas a la carpeta que hay junto a ella, de un disco rápido a uno grande, por ejemplo |
 
 **Opciones > Preferencias > Carpetas** tiene más ajustes de carpetas. Consulte [Disco y almacenamiento](Disco-y-almacenamiento).
 
@@ -79,6 +76,10 @@ A qué renuncia cada opción:
 **Opciones > Preferencias > BitTorrent > Activar uTP** lo cambia más adelante: desmarcada, es solo TCP.
 
 ## Página 4: Sus discos
+
+| Ajuste | Significado |
+|---|---|
+| **Mover las descargas completadas a:** | si está marcada, las descargas terminadas se mueven solas a la carpeta que hay junto a ella, de un disco rápido a uno grande, por ejemplo |
 
 **Usar E/S de disco inteligente** mantiene el equipo ágil mientras Rookparcel lee y escribe:
 

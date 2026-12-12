@@ -20,7 +20,7 @@ Para comprobar al instante, elija **Ayuda > Buscar actualizaciones** (en macOS *
 
 Un Rookparcel instalado con el instalador de Windows puede instalar la versión nueva por sí mismo. *Nuevo en la 1.1.40.*
 
-1. La pregunta dice «Rookparcel 1.3.21 está disponible. Tiene la versión 1.2.81. ¿Descargarlo e instalarlo ahora?». Haga clic en **Descargar e instalar**. (**Abrir la página de descarga** abre en cambio la página de la versión en su navegador; **Cancelar** no hace nada.)
+1. La pregunta dice «Rookparcel 1.3.21 está disponible. Tiene la versión 1.2.81. ¿Descargarlo e instalarlo ahora?». Haga clic en **Descargar e instalar**. (**Abrir la página de descarga** abre en cambio [la página de descarga](https://balls0fsteel.github.io/Rookparcel/download.html) en su navegador; **Cancelar** no hace nada.)
 2. Una ventana pequeña muestra el progreso de la descarga. Rookparcel comprueba el instalador descargado con el `SHA256SUMS` de la versión antes de usarlo.
 3. Rookparcel pregunta: «Para instalarlo, Rookparcel se cierra ahora y se inicia de nuevo cuando termine el instalador. ¿Cerrar e instalar ahora?». Haga clic en **Sí**.
 4. Rookparcel guarda todo y se cierra. El instalador instala la versión nueva en silencio en la misma carpeta y vuelve a iniciar Rookparcel.
@@ -50,7 +50,7 @@ Conserve `rookparcel.ini` en la carpeta si la copia es portátil. Los ajustes y 
 
 ### Linux y macOS
 
-En la versión GTK y en la aplicación de macOS, la pregunta abre la página de la versión.
+En la versión GTK y en la aplicación de macOS, la pregunta abre [la página de descarga](https://balls0fsteel.github.io/Rookparcel/download.html).
 
 - **AppImage:** descargue el nuevo `.AppImage`, hágalo ejecutable (`chmod +x`) e inícielo en lugar del antiguo. Borre el archivo antiguo. Los ajustes y los torrents no están dentro del AppImage, así que se conservan. Para un AppImage portátil, ponga el archivo nuevo junto a `rookparcel.ini`.
 - **tar.gz:** cierre Rookparcel y descomprima los nuevos binarios sobre los antiguos.
@@ -84,7 +84,7 @@ Algunas compilaciones no tienen ninguna comprobación de actualizaciones: el Fla
 
 `rookparcel-nox` comprueba de la misma manera, diez segundos después de que empiece `run` y cada 12 horas. *Nuevo en la 1.1.17.* Nunca descarga ni instala nada. Cuando hay una versión más reciente:
 
-- imprime una línea, por ejemplo `* Rookparcel 1.2.0 is available: https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.2.0`;
+- imprime una línea, por ejemplo `* Rookparcel 1.2.0 is available: https://balls0fsteel.github.io/Rookparcel/download.html`;
 - su interfaz web muestra la línea en su Registro y un enlace en la barra de estado de la página.
 
 Para desactivarlo, inícielo con `--no-update-check`, o desmarque **Buscar actualizaciones automáticamente** en **General > Privacidad** de la interfaz web. **Actualizar a versiones beta** está ahí también.

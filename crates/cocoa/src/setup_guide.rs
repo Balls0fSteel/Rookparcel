@@ -571,6 +571,7 @@ impl Guide {
         self.tabs.selectTabViewItemAtIndex(page as isize);
         let (back, next) = setup_guide::nav(page, count);
         self.back.setEnabled(back);
+        self.next.setTitle(&ns(&ui::text(self.guide.next_label(page))));
         self.next.setEnabled(next);
     }
 

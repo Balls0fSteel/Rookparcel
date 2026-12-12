@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-12_005111_1797033071
+Updated: 2026-12-12_090637_1797062797
 
 Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D98](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
@@ -39,6 +39,9 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - Scale baselines: [plan snapshot](docs/archive/PLAN-2026-11-13.md); the low-end gate (item 5) is open.
 
 ## Next steps
+
+- **Test time** ([investigation plan](docs/work/test-time.md)). Measure repeat runs and GUI costs before changing coverage or CI.
+- **1.3.22** (unreleased). Check Simple setup and Advanced in native windows, refresh the wiki screenshot, and verify Auto during an SD card download.
 
 - **Mac signing and Homebrew** ([resume here](docs/work/macos-homebrew.md)). Waiting for the Account Holder to upload the existing certificate request to Apple and download the Developer ID Application certificate. Then sign and notarize a test DMG locally.
 

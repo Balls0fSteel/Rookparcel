@@ -1,7 +1,7 @@
 //! The update check (D32, D44): Rookparcel asks the project website which releases exist and,
 //! when a newer one is out, asks once in a message box whether to open its download page, and
-//! says so in the status bar until that notice is clicked, linking to the release's page on
-//! GitHub. Nothing is downloaded or installed here: the user fetches the new version (the
+//! says so in the status bar until that notice is clicked, linking to the project download
+//! page. Nothing is downloaded or installed here: the user fetches the new version (the
 //! installer upgrades in place, the zip is replaced by hand).
 //!
 //! * The website's `update.txt` ([`MANIFEST_URL`], written from the GitHub releases by
@@ -119,9 +119,9 @@ impl Version {
         !self.pre.is_empty()
     }
 
-    /// The release's page on GitHub, where its files are.
+    /// The public download page for update notices. Installer files use file_url.
     pub fn release_url(&self) -> String {
-        format!("{RELEASES_URL}/tag/v{}", self.text)
+        "https://balls0fsteel.github.io/Rookparcel/download.html".to_owned()
     }
 
     /// The release's Windows setup, as `.github/workflows/release.yml` names it (D31).
@@ -594,10 +594,7 @@ mod tests {
         assert_eq!(Manifest::parse(&format!("prerelease={long}a\n")), Manifest::default());
         let current = Version::current();
         assert_eq!(current.to_string(), rookparcel_core::VERSION);
-        assert_eq!(
-            v("1.0.0-rc.1").release_url(),
-            "https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.0.0-rc.1"
-        );
+        assert_eq!(v("1.0.0-rc.1").release_url(), "https://balls0fsteel.github.io/Rookparcel/download.html");
     }
 
     #[test]

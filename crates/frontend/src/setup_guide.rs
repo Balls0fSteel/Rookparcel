@@ -3,13 +3,13 @@
 //! 2.2.1's entry). Each page is a question, a short text of its own and controls built from the
 //! Preferences fields ([`pref_pages`]) where one exists, so their help texts (D55) come along:
 //!
-//! 1. where downloads go: the download folder and moving finished downloads;
+//! 1. where downloads go: the download folder alone, then Finish or Advanced;
 //! 2. the router: modern or not sure, or older or the internet provider's basic box, whose
 //!    small connection table wants fewer connections ([`OLDER_CONNECTIONS`] and the rest);
 //!    Keep ping low (D49) beside it for games;
 //! 3. the connection (D88): uTP and TCP, or TCP only for lines of 1 Gbit/s or more, with what
 //!    each gives up (the Enable uTP box on Preferences > BitTorrent);
-//! 4. the disks: smart disk I/O (D48: `check_gently`, `tune_for_drive`, the busy-disk
+//! 4. the disks: moving finished downloads and smart disk I/O (D48: `check_gently`, `tune_for_drive`, the busy-disk
 //!    throttles) in one box; Preferences > Gaming (D80) sets each one;
 //! 5. this computer: starting with the system and the `.torrent` and `magnet:` associations,
 //!    only where the toolkit offers them ([`Features::desktop`]; a package's associations are
@@ -122,8 +122,18 @@ impl Guide {
                 format!("{} \u{b7} {}", crate::tr!(WhatsNewVersion, version), step_text(index, count))
             }
             Some((_, version)) => crate::tr!(WhatsNewVersion, version),
-            None => step_text(index, count),
+            None if index == 0 => crate::tr!(GuideSimple).to_owned(),
+            None => step_text(index - 1, count - 1),
         }
+    }
+
+    /// Only setup starts with a single question and optional advanced pages.
+    pub fn simple(&self, index: usize) -> bool {
+        index == 0 && !self.is_whats_new()
+    }
+
+    pub fn next_label(&self, index: usize) -> &'static str {
+        if self.simple(index) { crate::tr!(PageAdvanced) } else { crate::tr!(GuideNext) }
     }
 
     /// The values to write into the controls for `o`, remembered so Finish applies only what
@@ -308,7 +318,7 @@ pub fn pages(features: Features) -> Vec<Page> {
             key: "guide.downloads",
             title: S::GuidePageDownloads,
             parent: None,
-            items: vec![field("dir.download"), field("dir.move_completed"), field("dir.completed")],
+            items: vec![field("dir.download")],
         },
         Page {
             key: "guide.router",
@@ -372,6 +382,8 @@ pub fn pages(features: Features) -> Vec<Page> {
                 // D103 part B, offered here too (the owner): on its own, not inside the box above
                 Item::Field(Field { indent: false, needs: &[], ..pref_field("disk_in_order") }),
                 Item::Note(disks_note),
+                field("dir.move_completed"),
+                field("dir.completed"),
             ],
         },
     ];
@@ -507,6 +519,9 @@ mod tests {
     #[test]
     fn where_downloads_go() {
         let o = opts();
+        let mut expected = o.clone();
+        expected.gui.download_dir = "/downloads".into();
+        assert_eq!(finish(&o, &[("dir.download", "/downloads")]).unwrap(), expected);
         let new = finish(
             &o,
             &[("dir.download", r"D:\dl"), ("dir.move_completed", "true"), ("dir.completed", r"E:\done")],
@@ -519,7 +534,7 @@ mod tests {
         // moving without a folder is refused, naming the field
         let e = finish(&o, &[("dir.move_completed", "true")]).unwrap_err();
         assert_eq!(e.0, "dir.completed");
-        assert_eq!(Guide::new(ALL).page_of(e.0), Some(0));
+        assert_eq!(Guide::new(ALL).page_of(e.0), Some(3));
         assert_eq!(finish(&o, &[("dir.download", " ")]).unwrap_err().0, "dir.download");
     }
 
@@ -635,7 +650,14 @@ mod tests {
     fn the_whats_new_window() {
         let setup = Guide::new(ALL);
         assert!(!setup.is_whats_new());
-        assert_eq!((setup.title(), setup.step(1)), ("Setup Guide", "Step 2 of 5".to_owned()));
+        assert_eq!((setup.title(), setup.step(1)), ("Setup Guide", "Step 1 of 4".to_owned()));
+        assert_eq!(setup.step(0), "Simple setup");
+        assert_eq!(setup.next_label(0), "Advanced");
+        assert_eq!(setup.next_label(1), crate::tr!(GuideNext));
+        assert_eq!(
+            pref_pages::fields(&setup.pages[..1]).map(|f| f.key).collect::<Vec<_>>(),
+            ["dir.download"]
+        );
         assert_eq!(setup.text(0), lang_text(S::GuideDownloadsText));
         let all = crate::whats_new::all();
         let news = Guide::whats_new(&all);
@@ -643,6 +665,7 @@ mod tests {
         assert_eq!(news.title(), "What's New");
         assert_eq!(news.pages.len(), all.len());
         assert_eq!(news.text(0), lang_text(all[0].text));
+        assert_eq!(news.next_label(0), crate::tr!(GuideNext));
         assert_eq!(news.step(0), format!("New in version {} \u{b7} Step 1 of {}", all[0].since, all.len()));
         let one = Guide::whats_new(&all[..1]);
         assert_eq!(one.step(0), format!("New in version {}", all[0].since));

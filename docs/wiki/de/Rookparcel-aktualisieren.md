@@ -20,7 +20,7 @@ Um sofort zu prüfen, wählen Sie **Hilfe > Nach Updates suchen** (unter macOS *
 
 Ein Rookparcel, das mit dem Windows-Setup installiert wurde, kann die neue Version selbst installieren. *Neu in 1.1.40.*
 
-1. Die Frage lautet „Rookparcel 1.3.21 ist verfügbar. Sie haben 1.2.81. Jetzt herunterladen und installieren?“. Klicken Sie auf **Herunterladen und installieren**. (**Downloadseite öffnen** öffnet stattdessen die Release-Seite in Ihrem Browser; **Abbrechen** tut nichts.)
+1. Die Frage lautet „Rookparcel 1.3.21 ist verfügbar. Sie haben 1.2.81. Jetzt herunterladen und installieren?“. Klicken Sie auf **Herunterladen und installieren**. (**Downloadseite öffnen** öffnet stattdessen [die Downloadseite](https://balls0fsteel.github.io/Rookparcel/download.html) in Ihrem Browser; **Abbrechen** tut nichts.)
 2. Ein kleines Fenster zeigt den Fortschritt des Downloads. Rookparcel prüft das heruntergeladene Setup gegen die `SHA256SUMS` der Version, bevor es es verwendet.
 3. Rookparcel fragt: „Zum Installieren wird Rookparcel jetzt beendet und nach dem Setup neu gestartet. Jetzt beenden und installieren?“. Klicken Sie auf **Ja**.
 4. Rookparcel speichert alles und schließt sich. Das Setup installiert die neue Version still in denselben Ordner und startet Rookparcel erneut.
@@ -50,7 +50,7 @@ Lassen Sie `rookparcel.ini` im Ordner, wenn die Kopie portabel ist. Die Einstell
 
 ### Linux und macOS
 
-In der GTK-Version und der macOS-App öffnet die Frage die Release-Seite.
+In der GTK-Version und der macOS-App öffnet die Frage [die Downloadseite](https://balls0fsteel.github.io/Rookparcel/download.html).
 
 - **AppImage:** Laden Sie das neue `.AppImage` herunter, machen Sie es ausführbar (`chmod +x`) und starten Sie es anstelle des alten. Löschen Sie die alte Datei. Einstellungen und Torrents sind nicht im AppImage, sie bleiben also erhalten. Für ein portables AppImage legen Sie die neue Datei neben `rookparcel.ini`.
 - **tar.gz:** Beenden Sie Rookparcel und entpacken Sie die neuen Programme über die alten.
@@ -84,7 +84,7 @@ Einige Builds haben gar keine Update-Prüfung: das Flatpak und Pakete, die für 
 
 `rookparcel-nox` prüft auf dieselbe Weise, zehn Sekunden nachdem `run` gestartet ist, und alle 12 Stunden. *Neu in 1.1.17.* Es lädt nie etwas herunter oder installiert etwas. Ist eine neuere Version erschienen:
 
-- gibt es eine Zeile aus, zum Beispiel `* Rookparcel 1.2.0 is available: https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.2.0`;
+- gibt es eine Zeile aus, zum Beispiel `* Rookparcel 1.2.0 is available: https://balls0fsteel.github.io/Rookparcel/download.html`;
 - zeigt seine Weboberfläche die Zeile in ihrem Protokoll und einen Link in der Statusleiste der Seite.
 
 Zum Ausschalten starten Sie es mit `--no-update-check` oder nehmen den Haken bei **Automatisch nach Updates suchen** in **Allgemein > Privatsphäre** der Weboberfläche heraus. **Auf Beta-Versionen aktualisieren** ist dort ebenfalls.

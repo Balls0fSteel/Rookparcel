@@ -18,7 +18,7 @@ To check at once, choose **Help > Check for Updates** (on macOS **Rookparcel > C
 
 A Rookparcel installed by the Windows setup can install the new version itself. *New in 1.1.40.*
 
-1. The question reads "Rookparcel 1.3.21 is available. You have 1.2.81. Download and install it now?". Click **Download and install**. (**Open download page** opens the release page in your browser instead; **Cancel** does nothing.)
+1. The question reads "Rookparcel 1.3.21 is available. You have 1.2.81. Download and install it now?". Click **Download and install**. (**Open download page** opens [the download page](https://balls0fsteel.github.io/Rookparcel/download.html) in your browser instead; **Cancel** does nothing.)
 2. A small window shows the download's progress. Rookparcel checks the downloaded setup against the release's `SHA256SUMS` before it uses it.
 3. Rookparcel asks: "To install it, Rookparcel closes now and starts again when Setup is done. Close and install now?". Click **Yes**.
 4. Rookparcel saves everything and closes. The setup installs the new version silently into the same folder and starts Rookparcel again.
@@ -48,7 +48,7 @@ Keep `rookparcel.ini` in the folder if the copy is portable. The settings and to
 
 ### Linux and macOS
 
-In the GTK version and the macOS app, the question opens the release page.
+In the GTK version and the macOS app, the question opens [the download page](https://balls0fsteel.github.io/Rookparcel/download.html).
 
 - **AppImage:** download the new `.AppImage`, make it executable (`chmod +x`), and start it in place of the old one. Delete the old file. Settings and torrents are not inside the AppImage, so they carry over. For a portable AppImage, put the new file beside `rookparcel.ini`.
 - **tar.gz:** exit Rookparcel and unpack the new binaries over the old ones.
@@ -82,7 +82,7 @@ Some builds have no update check at all: the Flatpak, and packages built for a p
 
 `rookparcel-nox` checks the same way, ten seconds after `run` starts and every 12 hours. *New in 1.1.17.* It never downloads or installs anything. When a newer version is out:
 
-- it prints a line, for example `* Rookparcel 1.2.0 is available: https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.2.0`;
+- it prints a line, for example `* Rookparcel 1.2.0 is available: https://balls0fsteel.github.io/Rookparcel/download.html`;
 - its Web UI shows the line in its Logger and a link in the page's status bar.
 
 To turn it off, start it with `--no-update-check`, or untick **Check for updates automatically** in the Web UI's **General > Privacy**. **Update to beta versions** is there too.

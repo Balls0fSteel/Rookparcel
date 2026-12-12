@@ -20,7 +20,7 @@ Az azonnali ellenőrzéshez válassza a **Súgó > Frissítések keresése** par
 
 A Windows-telepítővel telepített Rookparcel maga is telepítheti az új verziót. *Új az 1.1.40-ben.*
 
-1. A kérdés így szól: „Elérhető a Rookparcel 1.3.21. Az Ön verziója: 1.2.81. Letölti és telepíti most?”. Kattintson a **Letöltés és telepítés** gombra. (A **Letöltési oldal megnyitása** a kiadási oldalt nyitja meg a böngészőben; a **Mégse** nem csinál semmit.)
+1. A kérdés így szól: „Elérhető a Rookparcel 1.3.21. Az Ön verziója: 1.2.81. Letölti és telepíti most?”. Kattintson a **Letöltés és telepítés** gombra. (A **Letöltési oldal megnyitása** [a letöltési oldalt](https://balls0fsteel.github.io/Rookparcel/download.html) nyitja meg a böngészőben; a **Mégse** nem csinál semmit.)
 2. Egy kis ablak mutatja a letöltés előrehaladását. A Rookparcel a letöltött telepítőt a használat előtt ellenőrzi a kiadás `SHA256SUMS` fájlja alapján.
 3. A Rookparcel megkérdezi: „A telepítéshez a Rookparcel most bezárul, és a telepítő végeztével újraindul. Bezárja és telepíti most?”. Kattintson az **Igen** gombra.
 4. A Rookparcel elmenti az összes adatot, és bezárul. A telepítő csendben telepíti az új verziót ugyanabba a mappába, és újra elindítja a Rookparcelt.
@@ -50,7 +50,7 @@ Hagyja a `rookparcel.ini` fájlt a mappában, ha a példány hordozható. A beá
 
 ### Linux és macOS
 
-A GTK-s változatban és a macOS-es alkalmazásban a kérdés a kiadási oldalt nyitja meg.
+A GTK-s változatban és a macOS-es alkalmazásban a kérdés [a letöltési oldalt](https://balls0fsteel.github.io/Rookparcel/download.html) nyitja meg.
 
 - **AppImage:** töltse le az új `.AppImage` fájlt, tegye futtathatóvá (`chmod +x`), és indítsa el a régi helyett. Törölje a régi fájlt. A beállítások és a torrentek nincsenek az AppImage-ben, ezért átkerülnek. Hordozható AppImage esetén az új fájlt a `rookparcel.ini` mellé tegye.
 - **tar.gz:** lépjen ki a Rookparcelből, és csomagolja ki az új bináris fájlokat a régiek fölé.
@@ -84,7 +84,7 @@ Néhány összeállításnak egyáltalán nincs frissítésellenőrzése: a Flat
 
 A `rookparcel-nox` ugyanígy ellenőriz, tíz másodperccel a `run` indítása után és 12 óránként. *Új az 1.1.17-ben.* Soha nem tölt le és nem telepít semmit. Ha megjelent egy újabb verzió:
 
-- kiír egy sort, például `* Rookparcel 1.2.0 is available: https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.2.0`;
+- kiír egy sort, például `* Rookparcel 1.2.0 is available: https://balls0fsteel.github.io/Rookparcel/download.html`;
 - a webes felülete a sort a Naplójában, a hivatkozást pedig az oldal állapotsorában mutatja.
 
 A kikapcsolásához indítsa a `--no-update-check` kapcsolóval, vagy vegye ki a jelölést a **Frissítések automatikus keresése** beállításból a webes felület **Általános > Adatvédelem** oldalán. A **Frissítés bétaverziókra** is ott van.

@@ -275,7 +275,7 @@ fn template(st: &mut State) -> Vec<u16> {
     t.item(STATIC, ID_LINE, C | WS_VISIBLE | 0x10 /* SS_ETCHEDHORZ */, r, "");
     t.item(BUTTON, ID_SKIP, push, r, tr!(GuideSkip));
     t.item(BUTTON, ID_BACK, push, r, tr!(GuideBack));
-    t.item(BUTTON, ID_NEXT, TAB | WS_VISIBLE | BS_DEFPUSHBUTTON as u32, r, tr!(GuideNext));
+    t.item(BUTTON, ID_NEXT, TAB | WS_VISIBLE | BS_DEFPUSHBUTTON as u32, r, st.guide.next_label(0));
     t.item(BUTTON, ID_FINISH, push, r, tr!(GuideFinish));
     t.finish()
 }
@@ -380,8 +380,10 @@ unsafe fn layout(dlg: HWND, st: &State) {
         place(dlg, ID_SKIP, x0, by, bw, bh);
         let right = x0 + width;
         place(dlg, ID_FINISH, right - bw, by, bw, bh);
-        place(dlg, ID_NEXT, right - 2 * bw - dx(dlg, 6), by, bw, bh);
-        place(dlg, ID_BACK, right - 3 * bw - dx(dlg, 6), by, bw, bh);
+        let next_width = dx(dlg, 92);
+        let next_x = right - bw - dx(dlg, 6) - next_width;
+        place(dlg, ID_NEXT, next_x, by, next_width, bh);
+        place(dlg, ID_BACK, next_x - bw, by, bw, bh);
         // the client area down to under the buttons
         let mut client: RECT = zeroed();
         GetClientRect(dlg, &mut client);
@@ -616,8 +618,8 @@ unsafe fn show_page(dlg: HWND, st: &mut State, page: usize) {
         EnableWindow(item(dlg, ID_BACK), (page > 0) as i32);
         let last = page + 1 == count;
         EnableWindow(item(dlg, ID_NEXT), !last as i32);
-        // Enter goes on, and finishes on the last page
-        let default = if last { ID_FINISH } else { ID_NEXT };
+        set_text(item(dlg, ID_NEXT), st.guide.next_label(page));
+        let default = if last || st.guide.simple(page) { ID_FINISH } else { ID_NEXT };
         send(dlg, DM_SETDEFID, default as usize, 0);
     }
 }
@@ -829,13 +831,13 @@ mod tests {
             keys,
             [
                 "dir.download",
-                "dir.move_completed",
-                "dir.completed",
                 ROUTER,
                 "auto_rate_limit",
                 CONNECTION,
                 SMART_DISK,
                 "disk_in_order",
+                "dir.move_completed",
+                "dir.completed",
                 "assoc.autostart",
                 "assoc.torrent",
                 "assoc.magnet"
@@ -862,7 +864,9 @@ mod tests {
         let mut f = Fixture::new(defaults(), ALL);
         assert_eq!(f.st.page, 0);
         assert!(!f.enabled(ID_BACK) && f.enabled(ID_NEXT));
-        assert_eq!(unsafe { window_text(item(f.dlg, ID_STEP)) }, "Step 1 of 5");
+        assert_eq!(unsafe { window_text(item(f.dlg, ID_STEP)) }, "Simple setup");
+        assert_eq!(unsafe { window_text(item(f.dlg, ID_NEXT)) }, "Advanced");
+        assert!(!shown(&f, f.ctl("dir.move_completed")));
         assert!(shown(&f, f.ctl("dir.download")) && !shown(&f, f.ctl(SMART_DISK)));
         for page in 1..5 {
             f.click(ID_NEXT);
@@ -912,7 +916,7 @@ mod tests {
         f.click(ID_FINISH);
         assert!(f.st.result.is_none());
         assert_eq!(f.st.error.as_ref().map(|e| e.0), Some("dir.completed"));
-        assert_eq!(f.st.page, 0);
+        assert_eq!(f.st.page, 3);
         let _ = &mut f;
     }
 

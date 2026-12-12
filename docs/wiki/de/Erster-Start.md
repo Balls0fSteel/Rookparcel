@@ -2,7 +2,7 @@
 
 # Erster Start und der Einrichtungsassistent
 
-Diese Seite behandelt, was beim ersten Start von Rookparcel geschieht: der Einrichtungsassistent, ein kurzes Fenster mit fünf Fragen, was jede Antwort einstellt und wie Sie den Assistenten später wieder öffnen.
+Wählen Sie den Ordner für neue Downloads und klicken Sie auf **Fertig stellen**, um alle anderen Einstellungen beizubehalten.
 
 *Neu in 1.1.62.* Bis 1.1.40 gibt es keinen Assistenten: Rookparcel öffnet sich mit seinen Standardeinstellungen, und alles unten Genannte stellen Sie stattdessen unter **Optionen > Einstellungen** ein.
 
@@ -12,16 +12,14 @@ Der Einrichtungsassistent öffnet sich von selbst beim ersten Start von Rookparc
 
 Für jemanden, der schon eine ältere Version benutzt hat, öffnet er sich nicht von selbst: Die Einstellungen sind ja da. Öffnen Sie ihn stattdessen über das Menü (unten).
 
-![Die erste Seite des Einrichtungsassistenten](images/setup-guide.png)
-
 ## So geht es weiter
 
-Jede Seite hat einen Titel, darüber „Schritt 1 von 5“, einen kurzen Text und ihre Einstellungen. Die Schaltflächen:
+Ab 1.3.22 fragt die **Einfache Einrichtung** nur nach dem Ordner. **Erweitert** öffnet die übrigen Seiten.
 
 | Schaltfläche | Was sie tut |
 |---|---|
 | **< Zurück** | die Seite davor |
-| **Weiter >** | die nächste Seite |
+| **Erweitert** / **Weiter >** | die nächste Seite |
 | **Fertig stellen** | speichert Ihre Antworten und schließt den Assistenten |
 | **Überspringen** | schließt den Assistenten und lässt die Einstellungen, wie sie sind. <kbd>Esc</kbd> und das Schließen-Kästchen des Fensters tun dasselbe |
 
@@ -36,7 +34,6 @@ Wählen Sie den Ordner, in dem neue Downloads gespeichert werden.
 | Einstellung | Bedeutung |
 |---|---|
 | **Neue Downloads speichern in:** | der Ordner für neue Downloads. Standard ist Ihr Ordner „Downloads“; in einem portablen Ordner ist es der Ordner `Downloads` darin |
-| **Abgeschlossene Downloads verschieben nach:** | wenn angehakt, werden fertige Downloads von selbst in den Ordner daneben verschoben, zum Beispiel von einer schnellen Festplatte auf eine große |
 
 Unter **Optionen > Einstellungen > Ordner** gibt es weitere Ordnereinstellungen. Siehe [Datenträger und Speicher](Datenträger-und-Speicher).
 
@@ -79,6 +76,10 @@ Was jede Wahl aufgibt:
 Unter **Optionen > Einstellungen > BitTorrent > uTP aktivieren** ändern Sie das später: nicht angehakt heißt nur TCP.
 
 ## Seite 4: Ihre Festplatten
+
+| Einstellung | Bedeutung |
+|---|---|
+| **Abgeschlossene Downloads verschieben nach:** | wenn angehakt, werden fertige Downloads von selbst in den Ordner daneben verschoben, zum Beispiel von einer schnellen Festplatte auf eine große |
 
 **Intelligente Festplatten-E/A verwenden** hält den Computer reaktionsfähig, während Rookparcel liest und schreibt:
 

@@ -2,7 +2,7 @@
 
 # Első indítás és a beállítási útmutató
 
-Ez az oldal azt írja le, mi történik a Rookparcel első indításakor: a beállítási útmutatót, egy rövid, öt kérdéses ablakot, azt, hogy az egyes válaszok mit állítanak be, és hogyan nyithatja meg újra az útmutatót később.
+Válassza ki az új letöltések mappáját, majd kattintson a **Befejezés** gombra. A többi beállítás változatlan marad.
 
 *Új az 1.1.62-ben.* Az 1.1.40-ig nincs útmutató: a Rookparcel az alapértelmezett beállításaival nyílik meg, és minden, amit alább leírunk, a **Beállítások > Tulajdonságok** oldalon állítható.
 
@@ -12,16 +12,14 @@ A beállítási útmutató a Rookparcel első indításakor magától megnyílik
 
 Magától nem nyílik meg annak, aki már használt egy régebbi verziót: a beállítások megvannak. Ilyenkor a menüből nyissa meg (lásd alább).
 
-![A beállítási útmutató első oldala](images/setup-guide.png)
-
 ## Mozgás az útmutatóban
 
-Minden oldalon van egy cím, fölötte az „1/5. lépés” felirat, egy rövid szöveg és a hozzá tartozó beállítások. A gombok:
+Az 1.3.22-es verziótól az **Egyszerű beállítás** csak a mappát kéri. A **Haladó** gombbal érheti el a többi oldalt.
 
 | Gomb | Mit csinál |
 |---|---|
 | **< Vissza** | az előző oldal |
-| **Tovább >** | a következő oldal |
+| **Haladó** / **Tovább >** | a következő oldal |
 | **Befejezés** | elmenti a válaszait, és bezárja az útmutatót |
 | **Kihagyás** | bezárja az útmutatót, és a beállításokat úgy hagyja, ahogy vannak. Az <kbd>Esc</kbd> és az ablak bezárás gombja ugyanezt teszi |
 
@@ -36,7 +34,6 @@ Válassza ki azt a mappát, ahová az új letöltések mentődnek.
 | Beállítás | Jelentése |
 |---|---|
 | **Új letöltések helye:** | az új letöltések mappája. Alapértelmezés szerint a Letöltések mappa; hordozható mappában a benne lévő `Downloads` mappa |
-| **Kész letöltések áthelyezése ide:** | ha be van jelölve, a befejezett letöltések maguktól átkerülnek a mellette megadott mappába, például egy gyors lemezről egy nagyra |
 
 A **Beállítások > Tulajdonságok > Mappák** oldalon további mappabeállítások vannak. Lásd: [Lemez és tárolás](Lemez-és-tárolás).
 
@@ -79,6 +76,10 @@ Amiről az egyes választások lemondanak:
 A **Beállítások > Tulajdonságok > BitTorrent > uTP bekapcsolása** később módosítja ezt: kikapcsolva csak TCP.
 
 ## 4. oldal: Az Ön lemezei
+
+| Beállítás | Jelentése |
+|---|---|
+| **Kész letöltések áthelyezése ide:** | ha be van jelölve, a befejezett letöltések maguktól átkerülnek a mellette megadott mappába, például egy gyors lemezről egy nagyra |
 
 Az **Okos lemez I/O használata** reszponzívan tartja a számítógépet, miközben a Rookparcel olvas és ír:
 

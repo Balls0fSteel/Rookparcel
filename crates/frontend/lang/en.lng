@@ -1907,8 +1907,9 @@ GuideFinish=&Finish
 GuideSkip=&Skip
 
 # Page 1: the download folder.
+GuideSimple=Simple setup
 GuidePageDownloads=Where downloads go
-GuideDownloadsText=Pick the folder new downloads are saved in. Finished downloads can also move to another folder by themselves, from a fast disk to a big one, for example. Preferences > Directories has more.
+GuideDownloadsText=Choose a download folder and select Finish to keep the other settings. Select Advanced for more options.
 
 # Page 2: the router's connection table.
 GuidePageRouter=Your router

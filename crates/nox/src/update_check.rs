@@ -159,7 +159,7 @@ mod tests {
         assert_eq!(out, Outcome::Newer(v("1.0.1")));
         assert_eq!(
             out.line().unwrap(),
-            "Rookparcel 1.0.1 is available: https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.0.1"
+            "Rookparcel 1.0.1 is available: https://balls0fsteel.github.io/Rookparcel/download.html"
         );
         assert_eq!(out.shown(), Some(Some(&v("1.0.1"))));
         // quiet until the interval is over, then again (beta on: the release candidate)

@@ -1668,8 +1668,9 @@ strings! {
     GuideFinish = "&Finish";
     GuideSkip = "&Skip";
     /// Page 1: the download folder.
+    GuideSimple = "Simple setup";
     GuidePageDownloads = "Where downloads go";
-    GuideDownloadsText = "Pick the folder new downloads are saved in. Finished downloads can also move to another folder by themselves, from a fast disk to a big one, for example. Preferences > Directories has more.";
+    GuideDownloadsText = "Choose a download folder and select Finish to keep the other settings. Select Advanced for more options.";
     /// Page 2: the router's connection table.
     GuidePageRouter = "Your router";
     GuideRouterText = "Every connection to a peer takes a place in your router's connection table, and DHT and uTP add many short ones. When a small table fills up, the router drops connections, slows down the whole house or restarts. Older routers and the basic boxes of internet providers have small tables.";

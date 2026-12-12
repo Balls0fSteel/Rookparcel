@@ -1076,6 +1076,7 @@ fn limit_text(bytes: u32) -> String {
 
 fn status_bar(st: &State) -> Json {
     let s = &st.stats;
+    let down_limit = limit_in_force(st, true);
     Json::obj()
         // "Waiting for the network" (D54; empty otherwise) and where trackers see us
         .with("net", rookparcel_frontend::network::status_text(s).unwrap_or_default())
@@ -1087,7 +1088,7 @@ fn status_bar(st: &State) -> Json {
         .with("up_total", fmt::size(s.sent_payload_bytes))
         // the global limits in force (empty when unlimited; the scheduler's in its Limited
         // hours), shown after the speeds
-        .with("down_limit", limit_text(limit_in_force(st, true)))
+        .with("down_limit", limit_text(down_limit))
         .with("up_limit", limit_text(limit_in_force(st, false)))
         // the status bar's limit menus: the limits the Bandwidth page edits (bytes), greyed
         // while the scheduler limits
@@ -1096,7 +1097,7 @@ fn status_bar(st: &State) -> Json {
         .with("up_conf", if st.prefs.alt_enabled { st.prefs.alt_up_limit } else { st.prefs.up_limit })
         .with("sched_limited", st.scheduler.mode() == rookparcel_frontend::scheduler::Mode::Limited)
         // keep ping low's caps while they are below those limits (empty: none)
-        .with("down_auto", fmt::speed(s.auto_download_limit))
+        .with("down_auto", fmt::speed(rookparcel_frontend::status::visible_download_cap(s, down_limit)))
         .with("up_auto", fmt::speed(s.auto_upload_limit))
 }
 
@@ -1681,7 +1682,7 @@ mod tests {
         assert_eq!(u.get("version"), Some(&Json::from("99.1.0")));
         assert_eq!(
             u.get("url").and_then(Json::as_str),
-            Some("https://github.com/Balls0fSteel/Rookparcel/releases/tag/v99.1.0")
+            Some("https://balls0fsteel.github.io/Rookparcel/download.html")
         );
         assert_eq!(c.tick_message(&st).get("update"), Some(&u));
         // a desktop client hosting the Web UI checks for itself

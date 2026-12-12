@@ -20,7 +20,7 @@ Pour rechercher tout de suite, choisissez **Aide > Rechercher des mises à jour*
 
 Un Rookparcel installé par l'installeur Windows peut installer lui-même la nouvelle version. *Nouveau dans la 1.1.40.*
 
-1. La question indique « Rookparcel 1.3.21 est disponible. Vous avez la version 1.2.81. Le télécharger et l'installer maintenant ? ». Cliquez sur **Télécharger et installer**. (**Ouvrir la page de téléchargement** ouvre à la place la page de la version dans votre navigateur ; **Annuler** ne fait rien.)
+1. La question indique « Rookparcel 1.3.21 est disponible. Vous avez la version 1.2.81. Le télécharger et l'installer maintenant ? ». Cliquez sur **Télécharger et installer**. (**Ouvrir la page de téléchargement** ouvre à la place [la page de téléchargement](https://balls0fsteel.github.io/Rookparcel/download.html) dans votre navigateur ; **Annuler** ne fait rien.)
 2. Une petite fenêtre montre la progression du téléchargement. Rookparcel vérifie l'installeur téléchargé avec le `SHA256SUMS` de la version avant de l'utiliser.
 3. Rookparcel demande : « Pour l'installer, Rookparcel se ferme maintenant et redémarre une fois l'installation terminée. Fermer et installer maintenant ? ». Cliquez sur **Oui**.
 4. Rookparcel enregistre tout et se ferme. L'installeur installe la nouvelle version en silence dans le même dossier et relance Rookparcel.
@@ -50,7 +50,7 @@ Gardez `rookparcel.ini` dans le dossier si la copie est portable. Les réglages 
 
 ### Linux et macOS
 
-Dans la version GTK et l'application macOS, la question ouvre la page de la version.
+Dans la version GTK et l'application macOS, la question ouvre [la page de téléchargement](https://balls0fsteel.github.io/Rookparcel/download.html).
 
 - **AppImage :** téléchargez le nouveau `.AppImage`, rendez-le exécutable (`chmod +x`) et lancez-le à la place de l'ancien. Supprimez l'ancien fichier. Les réglages et les torrents ne sont pas dans l'AppImage, donc ils sont conservés. Pour une AppImage portable, placez le nouveau fichier à côté de `rookparcel.ini`.
 - **tar.gz :** quittez Rookparcel et décompressez les nouveaux binaires par-dessus les anciens.
@@ -84,7 +84,7 @@ Certaines versions n'ont aucune recherche de mises à jour : le Flatpak, et les
 
 `rookparcel-nox` recherche de la même façon, dix secondes après le démarrage de `run` et toutes les 12 heures. *Nouveau dans la 1.1.17.* Il ne télécharge ni n'installe jamais rien. Quand une version plus récente est sortie :
 
-- il affiche une ligne, par exemple `* Rookparcel 1.2.0 is available: https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.2.0` ;
+- il affiche une ligne, par exemple `* Rookparcel 1.2.0 is available: https://balls0fsteel.github.io/Rookparcel/download.html` ;
 - son interface web montre la ligne dans son Journal et un lien dans la barre d'état de la page.
 
 Pour la désactiver, lancez-le avec `--no-update-check`, ou décochez **Rechercher automatiquement les mises à jour** dans **Général > Confidentialité** de l'interface web. **Mettre à jour vers les versions bêta** s'y trouve aussi.

@@ -932,7 +932,10 @@ fn update_check_preferences_and_the_hello() {
     let (_, hello) = Ws::connect(&t, &sid);
     let u = hello.get("update").expect("the newer version");
     assert_eq!(u.get("version").and_then(Json::as_str), Some("99.0.0"));
-    assert!(u.get("url").and_then(Json::as_str).unwrap().ends_with("/releases/tag/v99.0.0"));
+    assert_eq!(
+        u.get("url").and_then(Json::as_str),
+        Some("https://balls0fsteel.github.io/Rookparcel/download.html")
+    );
     t.web.set_update(None);
     let (_, hello) = Ws::connect(&t, &sid);
     assert!(hello.get("update").is_none());

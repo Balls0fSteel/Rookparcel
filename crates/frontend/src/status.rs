@@ -16,14 +16,27 @@ fn checking(st: &TorrentStatus) -> bool {
         && (!st.flags.contains(TorrentFlags::PAUSED) || st.flags.contains(TorrentFlags::AUTO_MANAGED))
 }
 
-/// The status bar's download and upload parts, with Keep ping low's cap while it limits a
+/// A disk cap can be orders of magnitude above current traffic after a cached
+/// flush or a write beyond EOF. Show it only within a factor of two of demand.
+/// Keep the actual limit intact for pacing, diagnostics and remote clients.
+pub fn visible_download_cap(s: &SessionStats, limit: u32) -> u32 {
+    if (limit == 0 || s.auto_download_limit < limit)
+        && s.auto_download_limit <= s.download_rate.saturating_mul(2)
+    {
+        s.auto_download_limit
+    } else {
+        0
+    }
+}
+
+/// The status bar's download and upload parts, with the automatic cap while it limits a
 /// direction (D49), else the global limit in force (`caps`, bytes per second, 0 for none:
 /// [`crate::limits::in_force`]).
 pub fn bar_rates(s: &SessionStats, caps: [u32; 2]) -> [String; 2] {
     let down = (fmt::speed_always(s.download_rate), fmt::size(s.recv_payload_bytes));
     let up = (fmt::speed_always(s.upload_rate), fmt::size(s.sent_payload_bytes));
     [
-        match (s.auto_download_limit, caps[0]) {
+        match (visible_download_cap(s, caps[0]), caps[0]) {
             (0, 0) => tr!(BarDown, rate = down.0, total = down.1),
             (0, cap) => tr!(BarDownCap, rate = down.0, cap = fmt::limit(cap), total = down.1),
             (cap, _) => tr!(BarDownAuto, rate = down.0, cap = fmt::speed_always(cap), total = down.1),
@@ -325,6 +338,21 @@ impl Category {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn download_bar_omits_distant_caps_but_keeps_real_limits() {
+        let mut s = SessionStats { download_rate: 10_000_000, ..Default::default() };
+        let normal = bar_rates(&s, [0; 2]);
+        let limited = bar_rates(&s, [15_000_000, 0]);
+        s.auto_download_limit = 2_000_000_000;
+        assert_eq!(bar_rates(&s, [0; 2]), normal);
+        assert_eq!(bar_rates(&s, [15_000_000, 0]), limited);
+        s.auto_download_limit = 12_000_000;
+        assert_ne!(bar_rates(&s, [0; 2]), normal);
+        s.download_rate = u32::MAX;
+        assert_eq!(visible_download_cap(&s, 8_000_000), 0);
+        assert_eq!(visible_download_cap(&s, 0), 12_000_000);
+    }
 
     fn st(flags: TorrentFlags, state: TorrentState, finished: bool) -> TorrentStatus {
         TorrentStatus { flags, state, is_finished: finished, ..TorrentStatus::default() }

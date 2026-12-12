@@ -531,6 +531,7 @@ class WholeBuild(unittest.TestCase):
                 text = (out / page).read_text(encoding="utf-8")
                 self.assertNotIn("<!-- build:", text, page)
                 nav = text.split("</nav>")[0]
+                self.assertIn(f'href="https://github.com/{REPO}/discussions">Forum</a>', nav, page)
                 self.assertIn('href="news.html"', nav, page)  # every page links the news
 
             # the feed: well-formed Atom, an entry per news entry, newest first
