@@ -1,6 +1,6 @@
 # Rookparcel for Homebrew and direct Mac downloads
 
-Updated: 2026-12-12_163341_1797089621
+Updated: 2026-12-12_182156_1797096116
 
 ## Resume here
 
@@ -9,9 +9,12 @@ It contains the development build `1.3.21-dev.d8f6ad5`. Keep the published
 1.3.21 release intact. No publishing or pushing authorized.
 
 The owner approved this image for Apple notarization. Submitted 2026-12-12
-15:18 UTC. After the 15-minute local wait expired, Apple still reported
-`In Progress`. Resume with the local App Store Connect credentials and
-`xcrun notarytool info <submission-id>`. Do not resubmit.
+15:18 UTC. Apple rejected submission `<submission-id>`
+with code 7000 because the team is not yet configured for notarization.
+The log listed no artifact issues and matched the submitted SHA-256 below.
+Contact [Apple Developer Support](https://developer.apple.com/support/) under
+**Development and Technical → Other Development or Technical Questions**.
+Include the submission ID and code 7000. Wait for team setup before retrying.
 The SHA-256 before stapling was
 `8d9ec0044abb9179b9b80c30c4f27e155882fbae089d88b62890adba26e3f04a`.
 
@@ -38,7 +41,8 @@ Keep signing material outside the repository and confirm a secure backup before 
 - [ ] Automate the tested local signing steps for a reviewed release revision.
   Keep credentials off GitHub runners and out of logs, process arguments,
   artifacts and Git. Preserve keychain settings on failure.
-- [ ] Once Apple reports Accepted, staple and validate the ticket.
+- [ ] After Apple confirms team setup, resubmit the verified test image.
+  Once Apple reports Accepted, staple and validate the ticket.
   Check Gatekeeper on the image and the app copied from it, including offline
   first launch on a clean Mac. Record results without account details.
 - [ ] Integrate with the draft release process in docs/RELEASING.md. Require the
