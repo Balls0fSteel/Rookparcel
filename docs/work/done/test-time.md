@@ -71,7 +71,7 @@ The 25 s idle request and 17 s folder test finished last in the first default ru
 With priority they finished around positions 1,227 and 1,168, overlapping other work.
 
 The median fell 19%. Even excluding the slowest control, the difference was 9.47 s.
-Recheck on other machines before making the priority list a repository default.
+The [Ubuntu repeat](#ubuntu-repeat) also found a reduction with the six names frozen.
 The fourth default run reported one passing test as `LEAK`, `metainfo::file_storage::tests::piece_size2`.
 Its body builds in-memory file metadata. No warning recurred in 50 focused iterations
 (`--stress-count 50`). Cause unknown. All seven timings and the separate CPU run
@@ -91,6 +91,31 @@ Summed durations count simultaneous waits many times. For CPU, a temporary
 recorded `wait4` user plus system time by executable. Excluded 78 discovery calls.
 Tests consumed 76.93 CPU seconds. The five highest were core unit, swarm, frontend
 unit, Web UI and v2. The wrapper and runner add their own costs.
+
+## Ubuntu repeat
+
+The same six priorities saved **6.47 s (10.7%)** on Ubuntu 26.04.1 arm64 in a
+12-vCPU UTM guest on the same Mac. This varies the OS, toolkit and CPU count while
+keeping the physical host. Source `7fdc3443`, rustc 1.100.1, nextest 0.9.152,
+warm test binaries, commands as above. No retuning from Linux results.
+
+| Dispatch | Wall seconds in run order | Median | Failed runs |
+|---|---|---:|---:|
+| Default | 60.46, 60.26, 60.67 | 60.46 | 0/3 |
+| Six early | 54.25, 53.99, 53.20 | 53.99 | 0/3 |
+
+The first temporary archive omitted `contrib/linux`. Both initial runs failed only
+the packaged desktop entry check. Restored that directory from the same commit and
+excluded the two incomplete runs. Valid order was default, early, early, default,
+then early, default after a guest restart. All six logs had identical sets of 2,208
+passing binary/test pairs across 39 binaries, 16 skipped and no leak warnings.
+
+The idle-request and folder tests finished last in every control, at positions
+2,207 and 2,208. With priority they finished between 1,137 and 1,185. Each still
+took about 25 and 17 seconds respectively. The gain came from overlapping those
+waits with other work. Recommend the six-test override for local nextest runs.
+Recheck the list when tests are renamed or the longest waits change. Cargo-based
+CI would see no effect from this override.
 
 ## What the UI time buys
 
@@ -163,10 +188,8 @@ and cache states. No workflow runs were triggered. No PR runs were returned by
   The release workspace build alone took 197 [174–247] s. Then
   `cargo test --release -p rookparcel-core -- --ignored` built the test targets.
   Libtest reported 21.03 [20.94–21.26] s summed across binaries.
-  **Investigate this build first** with Cargo timings on Windows. The logs cannot
-  separate compiler work from the linker. The workspace uses fat LTO. Check whether
-  building only targets containing ignored tests would still include every ignored
-  case and doctest, with a guard for future additions, before considering any restriction.
+  The [Windows release profile](#windows-release-profile) below breaks down this
+  build by target and checks which executables actually run ignored tests.
   Saving five seconds on Web UI alone would have saved zero on these CI critical paths.
 - Across the latest 12 CI runs at sampling, six ended green, three failed and three
   were cancelled. One green run ([48413668366](https://github.com/Balls0fSteel/Rookparcel/actions/runs/48413668366))
@@ -194,3 +217,63 @@ and cache states. No workflow runs were triggered. No PR runs were returned by
   33 [33–34] s including 20 s before capture and 5 s after termination. The latest
   log confirmed a Setup Guide PNG. Preserve first-run evidence and the liveness check.
   A faster demo screenshot alone would give neither guarantee.
+
+## Windows release profile
+
+One Windows Server 2025 x64 guest from `winlab-image` on a Hetzner CX33
+(4 shared AMD EPYC Rome vCPUs), source `7fdc3443`, rustc 1.100.1, static CRT,
+unchanged fat LTO release profile, idle process priority, `CARGO_INCREMENTAL=0`.
+PowerShell Stopwatch around each Cargo command, Cargo HTML timings for target
+durations. These are diagnostic samples on shared CPUs. Compare the work done
+with the hosted runs above. The absolute times vary with machine load.
+
+1. `cargo build --workspace --release --locked --timings` took 426.2 s from a
+   fresh target including downloads. The core library (features `mock`, `fuzzing`)
+   finished at 143 s. The longest remaining target was the Windows GUI at 282 s.
+2. `cargo test --release --locked -p rookparcel-core --timings -- --ignored`
+   took 1,151.9 s in the same target directory. Cargo finished the build at
+   1,123 s. Libtest reported 2.87 s for eight unit tests, 1.68 s for two
+   `peer_classes` cases and 0.00 s for `bloated_line`. All passed. Without
+   `LINE_ROLE` the latter only prints instructions. The actual network simulation
+   still needs `tools/bloated-line/line.sh`. Rustdoc took 13.88 s including
+   compiling two doctests that the ignored filter excluded. The balance includes
+   launching all the executables and rustdoc.
+3. The second build compiled core without features in 99.27 s. The unit test
+   binary took 655.06 s, starting just after 10 s and overlapping the library.
+   The 19 integration binaries started at 108.81 s or later. Of those, 17 ran
+   zero selected cases, including `swarm` (308.80 s), `rename_file` (297.99 s)
+   and the last to finish, `torrent_properties` (110.17 s). Those 17 consumed
+   2,882.65 of 4,011.97 summed test target seconds (72%). Parallel target
+   durations overlap. This fraction measures neither CPU share nor wall time
+   saved. Cargo did not split linker time from the test executable builds.
+
+### Windows comparison
+
+With the registry cache warm and a fresh target directory for the comparison,
+run these instead of step 2 in a disposable checkout. Keep step 1 for the shipped
+binaries, scale checks and installer.
+
+```powershell
+$env:CARGO_TARGET_DIR = Join-Path $HOME 'subset-target'
+cargo test --release --offline --locked -p rookparcel-core --lib --test peer_classes --test bloated_line --timings -- --ignored
+cargo test --release --offline --locked -p rookparcel-core --doc -- --ignored
+```
+
+| Windows ignored tests | Wall seconds | Selected | Failed |
+|---|---:|---:|---:|
+| All core targets after workspace build | 1,151.9 | 11 | 0 |
+| Three targets plus separate doctests | 414.0 + 26.3 = 440.3 | 11 | 0 |
+
+Appending `--list` after `--ignored` confirmed identical (binary, test name) pairs.
+Both execution logs also matched the inventory. Both doctest runs filtered out two
+examples. The comparison saved 711.6 s (62%) in one pair. This includes different
+cache conditions and shared CPU contention. The unit test build alone took 655 s
+in the first run, longer than the entire second build. Do not extrapolate the
+percentage to GitHub runners.
+
+**Keep CI unchanged for now.** Explicit target selection loses optimized compilation
+of the other 17 integration binaries and could silently miss new ignored tests.
+Before adopting it, repeat on hosted Windows, check the selected inventory against a
+full release inventory on the same revision and retain a full release run for
+release-only cases. A debug-only inventory can miss conditional tests. If maintaining
+that guard and full run costs more than the saving, keep the current command.
