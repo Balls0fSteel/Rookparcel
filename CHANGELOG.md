@@ -4,6 +4,11 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-12_104126_1797068486 — Test timing investigation
+
+- [Measurements and reproduction](docs/work/done/test-time.md). Starting six long tests early cut local median wall time from 53.26 to 43.14 s. All 2,176 enabled tests passed in both orders. One default-run leak warning did not repeat in 50 focused runs.
+- A Web UI fixture experiment saved 4.92 s in isolation. Timed three headless Mac VM launches and checked regression detection in temporary copies. Windows release test compilation dominated CI. No test, runner or workflow changes.
+
 ## 2026-12-12_090637_1797062797 — 1.3.22, simpler setup, update links and Auto
 
 - The opening page asks only for the download folder. Finish keeps other settings. Advanced opens the remaining pages, including moving completed downloads on the disk page.
