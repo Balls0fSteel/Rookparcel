@@ -1118,8 +1118,8 @@ pub fn table(
     (scroll, tv, source)
 }
 
-/// An outline (a source-list sidebar when `source_list`) of `specs` with tree `hooks`
-/// (`hooks.children` set).
+/// An outline of `specs` with tree `hooks` (`hooks.children` set). Source lists start
+/// expanded. The Add dialog chooses its own initial expansion from Preferences.
 pub fn outline(
     kind: TableKind,
     specs: Vec<ColumnSpec>,
@@ -1142,15 +1142,7 @@ pub fn outline(
         // is taller on macOS 26), not the lists' 18 points (D95)
         ov.setRowSizeStyle(objc2_app_kit::NSTableViewRowSizeStyle::Default);
     }
-    // SAFETY: the source is the outline's data source and delegate; the caller keeps it.
-    unsafe {
-        ov.setDataSource(Some(ProtocolObject::from_ref(&*source)));
-        ov.setDelegate(Some(ProtocolObject::from_ref(&*source)));
-    }
-    ov.reloadData();
-    // SAFETY: nil expands every top-level item.
-    unsafe { ov.expandItem_expandChildren(None, true) };
-    let scroll = scroll(&ov, mtm);
+    let scroll = load_outline(&ov, &source, source_list, mtm);
     scroll.setHasHorizontalScroller(false);
     ov.setColumnAutoresizingStyle(
         objc2_app_kit::NSTableViewColumnAutoresizingStyle::FirstColumnOnlyAutoresizingStyle,
@@ -1183,16 +1175,31 @@ pub fn tree_table(
     ov.setStyle(NSTableViewStyle::FullWidth);
     ov.setAllowsMultipleSelection(true);
     ov.setUsesAlternatingRowBackgroundColors(true);
+    let scroll = load_outline(&ov, &source, true, mtm);
+    (scroll, ov, source)
+}
+
+/// Attach the clip view before AppKit can ask for rows. A standalone outline can treat
+/// its entire document as visible on expansion, building every cell and then spending
+/// minutes tearing down the offscreen rows' constraints when it finally gets a scroller.
+fn load_outline(
+    ov: &NSOutlineView,
+    source: &RPTableSource,
+    expand: bool,
+    mtm: MainThreadMarker,
+) -> Retained<objc2_app_kit::NSScrollView> {
+    let scroll = scroll(ov, mtm);
     // SAFETY: the source is the outline's data source and delegate; the caller keeps it.
     unsafe {
-        ov.setDataSource(Some(ProtocolObject::from_ref(&*source)));
-        ov.setDelegate(Some(ProtocolObject::from_ref(&*source)));
+        ov.setDataSource(Some(ProtocolObject::from_ref(source)));
+        ov.setDelegate(Some(ProtocolObject::from_ref(source)));
     }
     ov.reloadData();
-    // SAFETY: nil expands every top-level item and, with true, everything below.
-    unsafe { ov.expandItem_expandChildren(None, true) };
-    let scroll = scroll(&ov, mtm);
-    (scroll, ov, source)
+    if expand {
+        // SAFETY: nil expands every top-level item and, with true, everything below.
+        unsafe { ov.expandItem_expandChildren(None, true) };
+    }
+    scroll
 }
 
 /// Lets go of a table or outline that is being thrown away: its data source, delegate and

@@ -8,6 +8,7 @@ slices share). Type-check on Windows first; one VM build or run at a time.
 
 | Script | Where | What |
 |---|---|---|
+| `bash add-tree.sh EXE` | VM | Runs the Mac executable twice in demo mode with temporary homes. Checks that a 5,000-file Add window responds to filtering and expansion, respects the initial folder state and omits free space for a missing volume. |
 | `push.sh SLICE` | Windows (Git Bash) | copies the checkout (tracked and new files, including uncommitted changes) into `~/rp/SLICE/src`, excluding `docs/`, `site/`, `third_party/`, `.claude/`, and `.codegraph/`. The VM's scripts get LF line endings. |
 | `build.sh SLICE [--release]` | VM | under the lock, `cargo build -j 1 -p rookparcel-mac` (at `nice 19`), then `macos_bundle.py native` makes `~/rp/SLICE/out/Rookparcel.app`, checked with `codesign --verify` and `plutil -lint` |
 | `run.sh SLICE [SECONDS] [SCRIPT] [-- ARGS]` | VM | under the lock, starts a portable copy with `ROOKPARCEL_SNAPSHOTS=~/rp/SLICE/shots`, runs the AppleScript half way, prints CPU and memory, quits the app |
@@ -24,6 +25,7 @@ Configure an SSH alias locally with the VM address, user and identity file. For 
 with an alias named `mac-test`, run the following from the checkout.
 
 ```bash
+export RP_VM=mac-test
 tools/mac-vm/push.sh B
 ssh "$RP_VM" 'bash ~/rp/B/src/tools/mac-vm/build.sh B'
 ssh "$RP_VM" \

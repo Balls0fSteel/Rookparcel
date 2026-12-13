@@ -195,14 +195,17 @@ pub fn script(op: &str) -> String {
         }
         _ => {}
     }
+    // Take one snapshot. Walking the entire outline for every row makes the script
+    // itself stall on the large trees it is meant to check.
+    let folders: std::collections::HashMap<_, _> = d.outline_folders().into_iter().collect();
     let mut out = String::new();
     for row in 0..d.outline.numberOfRows() {
         let Some(node) = d.node_at(row) else { continue };
         let tree = d.tree.borrow();
         let Some(r) = tree.node(node) else { continue };
-        let mark = match d.outline_folders().iter().find(|(n, _)| *n == node) {
-            Some((_, true)) => "+",
-            Some((_, false)) => "-",
+        let mark = match folders.get(&node) {
+            Some(true) => "+",
+            Some(false) => "-",
             None => " ",
         };
         out.push_str(&format!("{}{mark} {}\n", "  ".repeat(usize::from(r.depth)), r.name));
@@ -369,11 +372,10 @@ fn show(req: AddRequest, mtm: MainThreadMarker) {
     }
     let tree = Rc::new(RefCell::new(files));
     let (scroll, outline, source) = files_outline(&tree, id, mtm);
-    // Preferences' "Show the folders collapsed" (issue #22); the outline opens every folder
-    if setup.add_collapsed {
-        set_folders_open(&outline, false);
+    // Match FileTree::for_add without expanding a collapsed tree just to close it again.
+    if !setup.add_collapsed {
+        set_folders_open(&outline, true);
     }
-    // (the tree has them closed too, from `FileTree::for_add`)
     layout::activate(&[scroll.heightAnchor().constraintGreaterThanOrEqualToConstant(160.0)]);
     // the filter field and its count, between the torrent's facts and the tree
     let filter = ui::search_field(&ui::text(tr!(FilesFilterCue)), cmd(id, FILTER), mtm);
@@ -925,19 +927,30 @@ fn warning_banner(w: &fake_hold::AddWarning, width: f64, mtm: MainThreadMarker) 
 
 /// Free bytes on the volume of `dir` (or of its nearest existing parent).
 fn free_space(dir: &str) -> Option<u64> {
-    let mut p = Path::new(dir.trim());
-    loop {
-        if p.as_os_str().is_empty() {
-            return None;
-        }
-        if p.is_dir() {
-            let attrs = NSFileManager::defaultManager()
-                .attributesOfFileSystemForPath_error(&ns(&p.to_string_lossy()))
-                .ok()?;
-            // SAFETY: the attribute key constant.
-            let free = attrs.objectForKey(unsafe { NSFileSystemFreeSize })?;
-            return free.downcast_ref::<NSNumber>().map(|n| n.as_u64());
-        }
-        p = p.parent()?;
+    // If a volume has been ejected, walking up to /Volumes would report the system
+    // disk's free space instead. Still allow new subfolders on a connected volume.
+    let p = Path::new(dir.trim().trim_matches('"').trim())
+        .ancestors()
+        .take_while(|p| !p.as_os_str().eq_ignore_ascii_case("/Volumes"))
+        .find(|p| p.is_dir())?;
+    let attrs = NSFileManager::defaultManager()
+        .attributesOfFileSystemForPath_error(&ns(&p.to_string_lossy()))
+        .ok()?;
+    // SAFETY: the attribute key constant.
+    let free = attrs.objectForKey(unsafe { NSFileSystemFreeSize })?;
+    free.downcast_ref::<NSNumber>().map(|n| n.as_u64())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::free_space;
+
+    #[test]
+    fn free_space_stays_on_the_destination_volume() {
+        assert_eq!(free_space(" "), None);
+        assert_eq!(free_space("/Volumes/rookparcel-missing-test-volume/Downloads"), None);
+        assert_eq!(free_space("\"/volumes/rookparcel-missing-test-volume\""), None);
+        let new_folder = std::env::temp_dir().join("rookparcel-new-folder/subfolder");
+        assert!(free_space(&new_folder.to_string_lossy()).is_some());
     }
 }
