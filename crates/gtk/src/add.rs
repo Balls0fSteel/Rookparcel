@@ -912,17 +912,37 @@ fn set_text(l: &gtk::Label, text: &str) {
 
 /// Free bytes on the file system of `dir` (or of its nearest existing parent).
 fn free_space(dir: &str) -> Option<u64> {
-    let mut p = Path::new(dir.trim());
-    loop {
-        if p.as_os_str().is_empty() {
+    let dir = Path::new(dir.trim().trim_matches('"').trim());
+    let p = dir.ancestors().find(|p| p.is_dir())?;
+    // An ejected drive may leave an empty mount directory, or just its parent.
+    // Under the usual mount roots, don't quote space on / or /run in its place.
+    // New folders on a mounted drive still use the nearest existing parent.
+    if let Some(root) = ["/media", "/run/media", "/mnt"].into_iter().find(|root| dir.starts_with(root)) {
+        let mount = gio::UnixMountEntry::for_file_path(p).0?;
+        if !mount.mount_path().starts_with(root) {
             return None;
         }
-        if p.is_dir() {
-            let info = gio::File::for_path(p)
-                .query_filesystem_info(gio::FILE_ATTRIBUTE_FILESYSTEM_FREE, None::<&gio::Cancellable>)
-                .ok()?;
-            return Some(info.attribute_uint64(gio::FILE_ATTRIBUTE_FILESYSTEM_FREE));
+    }
+    let free = gio::FILE_ATTRIBUTE_FILESYSTEM_FREE;
+    let info = gio::File::for_path(p).query_filesystem_info(free, None::<&gio::Cancellable>).ok()?;
+    info.has_attribute(free).then(|| info.attribute_uint64(free))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_drives_do_not_report_the_parent_disk() {
+        for root in ["/media", "/run/media", "/mnt"] {
+            // Some installations mount a separate filesystem directly at /mnt.
+            if gio::UnixMountEntry::for_mount_path(root).0.is_none() {
+                let dir = format!("{root}/rookparcel-missing-test-volume/Downloads");
+                assert_eq!(free_space(&dir), None, "{dir}");
+            }
         }
-        p = p.parent()?;
+        let dir = std::env::temp_dir().join("rookparcel-new-folder/subfolder");
+        assert!(free_space(&dir.to_string_lossy()).is_some());
+        assert_eq!(free_space(" "), None);
     }
 }

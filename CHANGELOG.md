@@ -4,6 +4,15 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-13_170429_1797177869 — 1.3.26, GTK free space on missing drives
+
+- Add checks the mount under `/media`, `/run/media` and `/mnt` before showing free space.
+  An ejected drive could leave the host disk's capacity in the dialog.
+- [Desktop checks](docs/work/done/mac-add-tree.md) passed with 50,000 synthetic files
+  on Windows x64 and GTK, including a missing drive letter and three temporary Linux
+  mounts before and after unmounting. All 2,209 enabled Ubuntu tests passed, as did
+  GTK and Windows x64 Clippy and formatting.
+
 ## 2026-12-13_165852_1797177532 — Homebrew release stopped
 
 - Apple rejected the [verified test DMG](docs/work/macos-homebrew.md) again with code 7000.

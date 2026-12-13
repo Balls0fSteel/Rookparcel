@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-13_165852_1797177532
+Updated: 2026-12-13_170429_1797177869
 
 Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D98](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
@@ -20,7 +20,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 ## Current status
 
 - **[Mac signing and Homebrew](docs/work/macos-homebrew.md)** stopped at the owner's request after Apple returned code 7000 twice. Developer ID signing passed locally. The team lacks notarization access. No further retries planned.
-- **1.3.25 (unreleased).** [Mac Add window](docs/work/done/mac-add-tree.md) handles large trees and omits the free-space estimate for a missing volume.
+- **1.3.25-1.3.26 (unreleased).** [Add window](docs/work/done/mac-add-tree.md) handles large trees on Mac. Mac and GTK omit the free-space estimate for absent drives under common mount directories.
 - **1.3.0 (2026-12-09), the release of 1.2.148-1.2.152 (D98: a minor version, as it drops macOS 11-15 for the Mac app):** issue #18's Port column (D94), issue #17's Peer dl. column (D96), issue #16's DHT, LSD and PeX rows in the Trackers tab (D97; remote protocol 26), issue #15's Tags button trail (Win32), and the Mac app in the system look on macOS 26 or later (D95). Open: answer issues #15-#18; BACKLOG "Peer dl. column" (the Win32 and Mac windows on a screen), "Trackers tab peer sources", issue #18's Hebrew string; the owner's two Mac choices (row height, status bar), [docs/work/macos-liquid-glass.md](docs/work/macos-liquid-glass.md). Tests: `cargo nextest run` (`.config/nextest.toml`); Windows servers from the `winlab-image` snapshot (`tools/hetzner-windows`).
 - **1.3.3 (2026-12-10; 1.3.1 and 1.3.2 not tagged):** issue #20's Seeding Time column in the torrent list; issue #19, the DHT node count falling to zero on Windows: a UDP read that stopped at an ICMP error (WSAENETRESET) left the socket unread for good (`net::udp_recv`). Open: answer #19 and #20.
 - **1.3.4-1.3.12 (released in 1.3.21; CHANGELOG and its archive):** status-bar limits (1.3.4), issue #25's label columns (1.3.5), issue #21's Done bar colours and contrast tests (D99, D100; 1.3.6), issue #24's detail columns (1.3.7), issue #23's resizable Add window (1.3.8), D101's Web UI password (1.3.9), movable WebUI dialogs (1.3.10), issue #22's Expand / Collapse All (D102; 1.3.11-1.3.12). Open: answer #21-#25; BACKLOG "GTK desktop checks", "Done bar and Comment", "Colours and cut-off text", "Detail table columns (issue #24)", "Web UI login outside the Web UI".

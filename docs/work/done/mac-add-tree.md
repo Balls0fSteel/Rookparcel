@@ -21,3 +21,23 @@ the preferred download volume is absent.
 - [x] Check a newly created disk image in the VM. The dialog showed its free
   space for a new subdirectory while mounted and omitted it after ejection.
   The parent search now stops at `/Volumes`. Save and download behavior is unchanged.
+
+## Checks on other desktops
+
+- [x] GTK 4.22.4 under Xvfb on Ubuntu 26.04.1 ARM64. A temporary test opened
+  the Add window with 50,000 synthetic files in one folder and counted 210
+  check buttons across the entire window. It filtered to the last row, cleared
+  the filter, collapsed and expanded the folder with both initial states.
+- [x] GTK reported space on `/` or `/run` for missing drives. In 1.3.26 the
+  estimate under `/media`, `/run/media` and `/mnt` requires a mount at or below
+  the corresponding root. Each passed with a private 32 MiB tmpfs, after
+  unmounting it and after deleting its empty mount directory. A new subfolder
+  on the mounted volume still showed the correct space. Custom mount locations
+  keep the usual nearest-parent estimate.
+- [x] Windows 11 ARM64 VM, x64 debug build of 1.3.25 under emulation. The
+  5,000-file lazy list test passed. A temporary hidden Add dialog test opened
+  50,000 synthetic files on a local path and an unused drive letter. The size
+  line showed free space only for the local path. Both initial folder states
+  worked. Preparing the input and opening took 6.0–7.2 s. Filtering for the
+  last file, clearing, collapsing, expanding and toggling the last row took
+  under 0.3 s combined per run. Timings include VM overhead and debug checks.
