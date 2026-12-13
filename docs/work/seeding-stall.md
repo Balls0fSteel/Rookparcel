@@ -18,8 +18,25 @@ Logger levels and debug capture.
   [Ubuntu Server](https://releases.ubuntu.com/24.04/) 24.04.5 amd64 torrents.
   DHT enabled, automatic port mapping and LAN discovery off. Limits of 8 MiB/s down
   and 256 KiB/s up. Both ISOs found peers. Both sessions passed the first local check.
-- [ ] Confirm full ISO downloads and actual public upload demand. Check both logs
+- [x] Arch completed and matched the SHA-256 on its official download page.
+- [ ] Confirm Ubuntu completion and actual public upload demand. Check both logs
   through 2026-12-15 13:17 UTC, including gaps or early exits.
+
+## Early handshake failures
+
+The public session served four complete checks, then rejected nine consecutive
+handshakes at 132–252 s while both ISOs were downloading. The first rejection
+coincided with 200 active peers. After Arch finished the count dropped to 128
+at 264 s. The next check verified all 64 blocks without a restart. The isolated
+control passed its first 15 checks. Neither ISO had recorded a public upload yet.
+
+`Engine::incoming_over_limit_with` counts all peer slots against the default
+200, including connections in progress. The session line counts only active
+peers. A reading just under 200 can still mean there is no room. In three
+loopback trials on macOS with `connections_limit=2`, two peers received data,
+a third handshake failed, and after one peer left a fresh connection verified
+16 KiB in the same process. This explains a possible transient refusal during
+downloads. It does not establish a sustained failure while seeding.
 
 ## Interpreting the run
 
