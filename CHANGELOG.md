@@ -4,6 +4,17 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-13_175804_1797181084 — [1.3.26 published](https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.26)
+
+- [Release checks](docs/work/done/release-1.3.26.md) passed on the tagged commit, including
+  all 32 fuzz targets after one package-feed retry. Verified all 15 downloads, the public
+  checksum list, both container tags, the wiki in five languages and `stable=1.3.26`.
+- The packaged Mac app passed both large-tree cases. Tested Linux ARM64 builds and the
+  extracted Flatpak and container programs. Hosted Windows installation, update and
+  removal passed. The local Windows guest was unreachable for a full upgrade check.
+- Build output was below the cleanup threshold (3.7 GiB plus 1.0 GiB for fuzzing).
+  No stale worktrees or build artifacts removed.
+
 ## 2026-12-13_171406_1797178446 — Rookparcel 1.3.26
 
 - [Release notes](docs/releases/1.3.26.md) for 1.3.22–1.3.26. The Setup Guide now needs
