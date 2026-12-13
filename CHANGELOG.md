@@ -4,6 +4,12 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-13_165852_1797177532 — Homebrew release stopped
+
+- Apple rejected the [verified test DMG](docs/work/macos-homebrew.md) again with code 7000.
+  The team still lacks notarization access. Both logs matched the checksum and listed
+  zero artifact issues. Stopped after the approved retry without publishing.
+
 ## 2026-12-13_164535_1797176735 — 1.3.25, Mac Add window freeze
 
 - Add and Files now put the outline in its scroll view before loading rows. AppKit could

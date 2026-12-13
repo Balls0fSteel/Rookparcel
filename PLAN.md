@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-13_164535_1797176735
+Updated: 2026-12-13_165852_1797177532
 
 Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D98](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
@@ -19,6 +19,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Current status
 
+- **[Mac signing and Homebrew](docs/work/macos-homebrew.md)** stopped at the owner's request after Apple returned code 7000 twice. Developer ID signing passed locally. The team lacks notarization access. No further retries planned.
 - **1.3.25 (unreleased).** [Mac Add window](docs/work/done/mac-add-tree.md) handles large trees and omits the free-space estimate for a missing volume.
 - **1.3.0 (2026-12-09), the release of 1.2.148-1.2.152 (D98: a minor version, as it drops macOS 11-15 for the Mac app):** issue #18's Port column (D94), issue #17's Peer dl. column (D96), issue #16's DHT, LSD and PeX rows in the Trackers tab (D97; remote protocol 26), issue #15's Tags button trail (Win32), and the Mac app in the system look on macOS 26 or later (D95). Open: answer issues #15-#18; BACKLOG "Peer dl. column" (the Win32 and Mac windows on a screen), "Trackers tab peer sources", issue #18's Hebrew string; the owner's two Mac choices (row height, status bar), [docs/work/macos-liquid-glass.md](docs/work/macos-liquid-glass.md). Tests: `cargo nextest run` (`.config/nextest.toml`); Windows servers from the `winlab-image` snapshot (`tools/hetzner-windows`).
 - **1.3.3 (2026-12-10; 1.3.1 and 1.3.2 not tagged):** issue #20's Seeding Time column in the torrent list; issue #19, the DHT node count falling to zero on Windows: a UDP read that stopped at an ICMP error (WSAENETRESET) left the socket unread for good (`net::udp_recv`). Open: answer #19 and #20.
@@ -46,8 +47,6 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - **1.3.23** (unreleased). Answer [#29](https://github.com/Balls0fSteel/Rookparcel/issues/29) when the Windows resize fix ships.
 - **Test time** ([measurements](docs/work/done/test-time.md)). Six early starts helped on Mac and Ubuntu. Before narrowing Windows CI, repeat on hosted Windows and guard the ignored-test inventory. Watch for another nextest `LEAK` on `piece_size2` (once in four default runs, none in 50 focused repeats).
 - **1.3.22** (unreleased). Check Simple setup and Advanced in native windows, refresh the wiki screenshot, and verify Auto during an SD card download.
-
-- **Mac signing and Homebrew** ([resume here](docs/work/macos-homebrew.md)). Developer ID signing passed locally. Apple rejected the test DMG with code 7000. Contact Apple Developer Support about team notarization setup before retrying.
 
 **After 1.2.96:** step 5 done on every platform (CHANGELOG); answer issues #8 and libtorrent 9031 with the figures, and #4-#6; then BACKLOG "Column menu and peer countries", "Check progress kept", "uTP and seeding".
 
