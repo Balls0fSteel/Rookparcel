@@ -263,6 +263,37 @@ service holding the uninstall, a portable target refused):
 - **Downgrade:** a portable folder written by 1.1.49 or later needs 1.1.49 or later (older
   versions read `./Downloads` against their working directory); the release notes say so.
 
+## Snap
+
+The [GTK Snap](work/snap.md) is a separate manual build. Use a native amd64 or
+arm64 Ubuntu 24.04 builder with Rust 1.85+, GTK 4 development files, OpenSSL 3,
+pkg-config, binutils, desktop-file-utils and snapd. Run from the checkout root.
+
+```sh
+nice -n 19 packaging/snap/build.sh
+```
+
+The script packages the GTK client with the core24 GNOME runtime. snapd manages
+updates and exports the desktop entry. The app omits the Jackett download,
+association controls, profile shortcuts and autostart in this build. Mounted
+drive access requires connecting `rookparcel:removable-media`.
+
+Test a single matching artifact in a disposable Ubuntu desktop VM with snapd,
+Xvfb and a running user session bus. Use an empty test account without an
+existing Rookparcel snap. The test creates a new profile and synthetic torrent.
+
+```sh
+snap_file="./dist/rookparcel_1.3.30_arm64.snap"  # substitute the exact file just built
+sudo snap install --dangerous "$snap_file"
+nice -n 19 packaging/snap/smoke.sh
+```
+
+For an approved private upload, check the registered name and account, confirm
+the file checksum against the tested package and use
+[`snapcraft upload`](https://documentation.ubuntu.com/snapcraft/9.0/reference/commands/upload/)
+with the exact filename and **no `--release`**. Check `snapcraft revisions rookparcel`.
+Releasing to any channel and making the snap public need separate authorisation.
+
 ## Flatpak
 
 `packaging/flatpak/` holds what the `flatpak` job builds and what a Flathub submission would

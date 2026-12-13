@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-13_232610_1797200770
+Updated: 2026-12-14_001327_1797203607
 
 For details, see [open follow-ups](docs/BACKLOG.md) and [decisions](docs/DECISIONS.md). The [history index](docs/archive/README.md) covers completed work and old reports.
 
@@ -20,7 +20,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 ## Current status
 
 - **Privacy.** Coordinate publication of the rewritten history before fetching old branches or tags. Existing clones and release downloads may retain older files.
-- **Unreleased.** [1.3.29](docs/work/done/donation-links.md) adds direct donation links. [1.3.28](docs/work/done/selected-size.md) adds Selected Size (remote protocol 29). [1.3.27](docs/work/done/peer-rate.md) fixes Peer dl. for fast peers. Answer #32 and #33 after release.
+- **Unreleased.** [1.3.30 GTK Snap](docs/work/snap.md) awaits CLI sign-in. [1.3.29 donations](docs/work/done/donation-links.md), [1.3.28 Selected Size](docs/work/done/selected-size.md) (protocol 29), [1.3.27 Peer dl.](docs/work/done/peer-rate.md). Answer #32 and #33 after release.
 - **[Mac signing and Homebrew](docs/work/macos-homebrew.md)** stopped at the owner's request after Apple returned code 7000 twice. Developer ID signing passed locally. The team lacks notarization access. No further retries planned.
 - **[1.3.26 published](docs/work/done/release-1.3.26.md) (1.3.22–1.3.26).** Simpler setup, clearer Auto limits, update links, Windows tree and resize fixes, [large Mac file lists and missing drives](docs/work/done/mac-add-tree.md).
 - **1.3.0 (2026-12-09), the release of 1.2.148-1.2.152 (D98: a minor version, as it drops macOS 11-15 for the Mac app):** issue #18's Port column (D94), issue #17's Peer dl. column (D96), issue #16's DHT, LSD and PeX rows in the Trackers tab (D97; remote protocol 26), issue #15's Tags button trail (Win32), and the Mac app in the system look on macOS 26 or later (D95). Open: answer issues #15-#18; BACKLOG "Peer dl. column" (the Win32 and Mac windows on a screen), "Trackers tab peer sources", issue #18's Hebrew string; the owner's two Mac choices (row height, status bar), [docs/work/macos-liquid-glass.md](docs/work/macos-liquid-glass.md). Tests: `cargo nextest run` (`.config/nextest.toml`); Windows servers from the `winlab-image` snapshot (`tools/hetzner-windows`).

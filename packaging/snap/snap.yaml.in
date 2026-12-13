@@ -1,0 +1,60 @@
+name: rookparcel
+title: Rookparcel
+version: '@VERSION@'
+architectures: [@ARCH@]
+base: core24
+confinement: strict
+grade: stable
+license: PolyForm-Noncommercial-1.0.0
+summary: Download and share torrents with a lightweight GTK desktop client
+description: |
+  Rookparcel supports magnet links, selective downloads, seeding goals,
+  RSS feeds and remote connections to rookparcel-nox.
+
+  Free for noncommercial use under the PolyForm Noncommercial License 1.0.0.
+  To use mounted drives under /media, /run/media or /mnt, connect the
+  removable-media interface with sudo snap connect rookparcel:removable-media.
+apps:
+  rookparcel:
+    command: bin/launch
+    plugs: [desktop, desktop-legacy, gsettings, opengl, wayland, x11, network, network-bind, home, removable-media]
+environment:
+  SNAP_DESKTOP_RUNTIME: $SNAP/gnome-platform
+  GTK_USE_PORTAL: '1'
+  GIO_LAUNCH_DESKTOP: $SNAP/gnome-platform/usr/libexec/gio-launch-desktop
+plugs:
+  desktop:
+    mount-host-font-cache: false
+  gnome-46-2404:
+    interface: content
+    target: $SNAP/gnome-platform
+    default-provider: gnome-46-2404
+  gpu-2404:
+    interface: content
+    target: $SNAP/gpu-2404
+    default-provider: mesa-2404
+  gtk-3-themes:
+    interface: content
+    target: $SNAP/data-dir/themes
+    default-provider: gtk-common-themes
+  icon-themes:
+    interface: content
+    target: $SNAP/data-dir/icons
+    default-provider: gtk-common-themes
+slots:
+  # GtkApplication owns this name and forwards subsequent opens per profile.
+  application:
+    interface: dbus
+    bus: session
+    name: io.github.balls0fsteel.Rookparcel
+layout:
+  /usr/lib/@TRIPLET@/libproxy:
+    bind: $SNAP/gnome-platform/usr/lib/@TRIPLET@/libproxy
+  /usr/share/libdrm:
+    bind: $SNAP/gpu-2404/libdrm
+  /usr/share/drirc.d:
+    symlink: $SNAP/gpu-2404/drirc.d
+  /usr/share/X11/XErrorDB:
+    symlink: $SNAP/gpu-2404/X11/XErrorDB
+  /usr/share/xml/iso-codes:
+    bind: $SNAP/gnome-platform/usr/share/xml/iso-codes

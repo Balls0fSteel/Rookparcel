@@ -594,7 +594,7 @@ fn startup(app: &gtk::Application) {
         a.connect_activate(move |_, _| f());
         // a menu item is for a named profile's entry (the default one has the package's)
         if name == "profile-shortcut" {
-            a.set_enabled(!profile::current().is_default());
+            a.set_enabled(crate::integration::AVAILABLE && !profile::current().is_default());
         }
         app.add_action(&a);
     }
@@ -1517,13 +1517,14 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
     // `first_run_settings` writes the first keys
     let first_start = remote.is_none() && setup_guide::should_show(&prefs);
     // PaTorrent's desktop and autostart entries become ours (D59)
-    if remote.is_none() {
+    if remote.is_none() && crate::integration::AVAILABLE {
         if let Err(e) = crate::integration::adopt_patorrent() {
             eprintln!("PaTorrent's desktop entries: {e}");
         }
     }
     // a named profile's desktop entry, which the desktop matches to its windows (D42)
     let entry_written = remote.is_none()
+        && crate::integration::AVAILABLE
         && crate::integration::profile_entry().unwrap_or_else(|e| {
             eprintln!("the profile's desktop entry: {e}");
             false

@@ -1,6 +1,6 @@
 # Detailed backlog
 
-Last updated: 2026-12-13_200309_1797188589.
+Last updated: 2026-12-14_001327_1797203607.
 
 Start with [PLAN.md](../PLAN.md) for priorities and release gates. Load only the
 topic needed here. These are open checks, known limitations and conditional
@@ -645,10 +645,11 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
   1.2.80 passed its lint but exited with "GLIBC_2.38 not found" (2026-11-25); 1.2.81
   builds them in 22.04 with GTK 4.14 built for them (D81). Open: the aarch64 AppImage on
   a real arm64 desktop, and a Wayland session on 22.04.
-- [Additional Linux packages](work/done/distribution-channels.md) under PolyForm
-  Noncommercial. Test a strict GTK Snap, especially downloads and desktop
-  integration. Public OBS needs a NonFree exception and a PPA needs Canonical
-  approval. Debian and RPM packages can be built independently.
+- [GTK Snap](work/snap.md). Before public release, build and test amd64, a real
+  transfer, removable drives, updates and rollback, tray, notifications and
+  desktop integration including autostart. The strict build omits its host
+  shortcut and autostart controls. [Public OBS and Launchpad](work/done/distribution-channels.md)
+  need licence exceptions. Debian and RPM packages can be built independently.
 - Flatpak: install/run both architectures on real desktops; check tray,
   notifications, associations and Background-portal autostart. Portal Apply is
   asynchronous, stores grants in `background.ini` and has no parent-window

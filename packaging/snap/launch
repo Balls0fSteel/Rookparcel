@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+# The content snaps supply their matching launchers, libraries and XDG setup.
+exec "$SNAP/gpu-2404/bin/gpu-2404-provider-wrapper" \
+    "$SNAP_DESKTOP_RUNTIME/command-chain/desktop-launch" \
+    "$SNAP/bin/rookparcel-gtk" "$@"

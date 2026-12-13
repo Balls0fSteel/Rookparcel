@@ -44,13 +44,14 @@
 //! profile at a time opens the types and each starts at login apart. In a Flatpak only the
 //! default profile can start at login (the portal keeps one autostart per application).
 
-/// Whether this desktop has the integration (every one the GUI runs on now; see above).
-pub const AVAILABLE: bool = true;
+/// The strict snap exports a desktop file through snapd. Its private XDG
+/// directories cannot change the host's defaults, shortcuts or autostart.
+pub const AVAILABLE: bool = option_env!("ROOKPARCEL_SNAP").is_none();
 
 /// Whether the `.torrent` and `magnet:` associations can be changed from here: not in a
 /// Flatpak.
 pub fn associations_settable() -> bool {
-    !packaged()
+    AVAILABLE && !packaged()
 }
 
 /// Whether the integration is the package's, not ours: running in a Flatpak (see above).
@@ -202,6 +203,9 @@ mod imp {
     /// What is set for this program now. In a Flatpak: no association (the desktop's settings
     /// hold them, out of the sandbox's sight) and autostart as the portal last granted it.
     pub fn read() -> Integration {
+        if !super::AVAILABLE {
+            return Integration::default();
+        }
         if super::packaged() {
             return flatpak::read();
         }
@@ -234,6 +238,9 @@ mod imp {
 
     /// Changes what differs between `old` (as [`read`] gave it) and `want`; what is set afterwards.
     pub fn write(old: &Integration, want: &Integration) -> Result<Integration, String> {
+        if !super::AVAILABLE {
+            return Ok(Integration::default());
+        }
         let (old, want) = (old.normalized(), want.normalized());
         if super::packaged() {
             return flatpak::write(&old, &want);

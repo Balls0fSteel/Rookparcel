@@ -1,0 +1,30 @@
+# First private Snap upload
+
+The owner needs a tested GTK revision of `rookparcel` in the Snap Store
+without releasing to a channel. Verify the uploaded revision and its status
+with the dashboard or `snapcraft revisions rookparcel`.
+
+- [x] Confirmed the registered name under [My snaps](https://snapcraft.io/snaps).
+  The [registration form](https://snapcraft.io/register-snap) allows uploads
+  while the name awaits manual review. Its target for review is 30 days.
+- [x] Built 1.3.30 for ARM64 with the [native packaging script](../../packaging/snap/build.sh).
+  Used the installed `snap pack` tool with a small staging directory so the
+  VM needs no system-wide Snapcraft installation. GNOME 46 and Mesa supply
+  the launchers and libraries. Checked that no local build paths remain.
+- [x] Sideloaded into an Ubuntu 26.04 ARM64 VM under strict confinement with
+  core24. Fixed the missing libproxy path and denied GTK session bus name.
+  Verified the installed command, desktop file and MIME types, first-run guide
+  with the host Downloads folder, named profile, second-instance magnet handoff
+  and restart with the synthetic torrent. All 43 GTK tests passed in both
+  configurations. GTK Clippy with Snap settings and workspace formatting passed.
+- [ ] Upload `dist/rookparcel_1.3.30_arm64.snap` with [no channel](../RELEASING.md#snap).
+  SHA-256 `b4a0a7083831dc437ecd46632c8bd6a96d1ae2e1dbc4e66df71937981d6e47f3`.
+  The first attempt stopped at CLI authentication. The browser sign-in is
+  separate. Use the owner's short-lived, snap-specific login.
+- [ ] Record the Store revision and check for review requests. The session
+  [D-Bus slot](https://snapcraft.io/docs/reference/interfaces/dbus-interface/)
+  may require a separate declaration review. GTK owns the application name
+  to forward files and magnet links to the existing window for each profile.
+
+The [initial investigation](done/distribution-channels.md) covers the other
+distribution channels. Public release and account changes are outside this task.

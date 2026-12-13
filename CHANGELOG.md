@@ -4,6 +4,10 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-14_001327_1797203607 — 1.3.30, GTK Snap
+
+- [ARM64 snap](docs/work/snap.md) passed strict confinement startup, magnet forwarding and restart. Both GTK builds passed 43 tests. Private upload stopped at CLI authentication.
+
 ## 2026-12-13_232610_1797200770 — Linux distribution options and Microsoft Store readiness
 
 - [Snap, openSUSE and Ubuntu](docs/work/done/distribution-channels.md). Snap supports
