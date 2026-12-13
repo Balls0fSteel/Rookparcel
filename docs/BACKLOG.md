@@ -645,14 +645,14 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
   1.2.80 passed its lint but exited with "GLIBC_2.38 not found" (2026-11-25); 1.2.81
   builds them in 22.04 with GTK 4.14 built for them (D81). Open: the aarch64 AppImage on
   a real arm64 desktop, and a Wayland session on 22.04.
-- [Headless Snap](work/done/snap-nox.md). Before public release, build and test
-  on native amd64 Ubuntu and verify a Store install and refresh. The ARM64 tests
-  used two sideloaded revisions and a private loopback swarm.
-- [GTK Snap](work/snap.md). Ubuntu denied the desktop client's login1
-  `CanSuspend` query during the 1.3.31 test. Check the completion action UI on
-  a desktop under confinement. Before public release, build and test amd64, a real
-  transfer, removable drives, updates and rollback, tray, notifications and
-  desktop integration including autostart. The strict build omits its host
+- [Headless Snap](work/done/snap-nox.md). Verify a Store install and refresh.
+  ARM64 and [AMD64](work/done/snap-amd64.md) passed local revision changes
+  and a loopback transfer. Ubuntu 24.04 blocked reads of parent cgroup CPU
+  quotas during torrent creation. Hashes matched the unconfined build.
+- [GTK Snap](work/snap.md). Before public release, test a real transfer,
+  removable drives, Store updates and rollback, tray, notifications and
+  desktop integration including autostart. System power actions correctly
+  stay disabled when login1 is inaccessible. The strict build omits its host
   shortcut and autostart controls. [Public OBS and Launchpad](work/done/distribution-channels.md)
   need licence exceptions. Debian and RPM packages can be built independently.
 - Flatpak: install/run both architectures on real desktops; check tray,

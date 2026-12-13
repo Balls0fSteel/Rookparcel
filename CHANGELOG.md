@@ -4,6 +4,11 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-14_005710_1797206230 — AMD64 Snaps
+
+- Both [1.3.31 packages](docs/work/done/snap-amd64.md) passed native Ubuntu 24.04 checks including local revision changes and rollback. 303 nextest cases and the standalone search helper passed.
+- Restored executable modes for all six Snap scripts in clean checkouts.
+
 ## 2026-12-14_003919_1797205159 — 1.3.31, headless Snap
 
 - [ARM64 nox](docs/work/done/snap-nox.md) ships a CLI and an opt-in service.

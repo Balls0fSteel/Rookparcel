@@ -287,7 +287,7 @@ Xvfb and a running user session bus. Use an empty test account without an
 existing Rookparcel snap. The test creates a new profile and synthetic torrent.
 
 ```sh
-snap_file="./dist/rookparcel_1.3.31_arm64.snap"  # substitute the exact file just built
+snap_file="./dist/rookparcel_1.3.31_$(dpkg --print-architecture).snap"  # match the build version
 sudo snap install --dangerous "$snap_file"
 nice -n 19 packaging/snap/smoke.sh
 ```
@@ -299,7 +299,7 @@ restarts the service and deliberately kills its main process to check recovery.
 It disables the service on exit and leaves a synthetic library for further checks.
 
 ```sh
-sudo snap install --dangerous ./dist/rookparcel-nox_1.3.31_arm64.snap
+sudo snap install --dangerous "./dist/rookparcel-nox_1.3.31_$(dpkg --print-architecture).snap"
 nice -n 19 packaging/snap/nox/smoke.sh
 ```
 

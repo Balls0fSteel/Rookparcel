@@ -19,11 +19,15 @@ with the dashboard or `snapcraft revisions rookparcel`.
   configurations. GTK Clippy with Snap settings and workspace formatting passed.
 - [x] Repeated the GTK startup, magnet and restart tests with the shared
   [1.3.31 nox builder](done/snap-nox.md). GTK's separate login1 `CanSuspend`
-  query was denied. Track the desktop completion action in [BACKLOG](../BACKLOG.md).
-- [ ] Upload `dist/rookparcel_1.3.30_arm64.snap` with [no channel](../RELEASING.md#snap).
-  SHA-256 `b4a0a7083831dc437ecd46632c8bd6a96d1ae2e1dbc4e66df71937981d6e47f3`.
-  The first attempt stopped at CLI authentication. The browser sign-in is
-  separate. Use the owner's short-lived, snap-specific login.
+  query was denied. SHA-256 of `rookparcel_1.3.31_arm64.snap` is
+  `b051c5250d6db588bff6f9b8dcfc0b8b32fd42168698cbb062ef81908c0b0f90`.
+- [x] [Native AMD64 checks](done/snap-amd64.md) passed on Ubuntu 24.04.
+  Confirmed that GTK disables denied power actions and leaves Quit enabled.
+  Local revision changes and rollback preserved the profile.
+- [ ] Upload the GTK build privately with
+  [no channel](../RELEASING.md#snap). The original ARM64 1.3.30 attempt
+  stopped at CLI authentication. Browser sign-in is separate. Use the owner's
+  short-lived, snap-specific login.
 - [ ] Record the Store revision and check for review requests. The session
   [D-Bus slot](https://snapcraft.io/docs/reference/interfaces/dbus-interface/)
   may require a separate declaration review. GTK owns the application name
