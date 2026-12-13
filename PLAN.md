@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-13_190614_1797185174
+Updated: 2026-12-13_192447_1797186287
 
 Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D98](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
@@ -19,6 +19,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Current status
 
+- **Privacy.** Dated snapshots contain identifying details pending permission to redact them. Git history retains earlier versions.
 - **[1.3.27](docs/work/done/peer-rate.md)** fixes the Peer dl. estimate for fast peers. Answer #32 after release.
 - **[Mac signing and Homebrew](docs/work/macos-homebrew.md)** stopped at the owner's request after Apple returned code 7000 twice. Developer ID signing passed locally. The team lacks notarization access. No further retries planned.
 - **[1.3.26 published](docs/work/done/release-1.3.26.md) (1.3.22–1.3.26).** Simpler setup, clearer Auto limits, update links, Windows tree and resize fixes, [large Mac file lists and missing drives](docs/work/done/mac-add-tree.md).
@@ -28,7 +29,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - **Memory cards (D103, 2026-12-11; [work file](docs/work/done/disk-pace.md)):** downloads onto the test SD card stalled for minutes. **1.3.15-1.3.16 (released in 1.3.21):** downloads at the disk's pace (on by default) and in order while the disk is too slow (opt-in box, also in the Setup Guide). Open: a hard disk, a share and a real swarm, never measured.
 - **1.3.17 (released in 1.3.21): What's New after an update (D105, every GUI and the Web UI; [work file](docs/work/done/whats-new.md)).** A new feature gets an entry in `frontend::whats_new::ENTRIES` (version, title, text, Preferences fields, strings in 34 languages). Open: the Win32 window by eye; the hu/tr version line and hr/sr address form by native speakers.
 - **1.3.18-1.3.19 (released in 1.3.21): release review of 1.3.4-1.3.17 and its open items** (CHANGELOG): engine pacing, What's New, Web UI, Win32, GTK and Mac fixes, menu letters in every language. Measured on the test SD card in 1.3.20 (CHANGELOG).
-- **contrib/rookery (2026-12-11):** a service controller for nox on a server, from a service script; fixes the AppImage SIGBUS on stop (CHANGELOG). Open: installed on the test server 2026-12-11 (nox 1.2.147 there: its `password` falls back to `--webui-pass` until nox is updated).
+- **contrib/rookery (2026-12-11)** controls the nox service and fixes the AppImage SIGBUS on stop. On nox 1.2.147, `password` falls back to `--webui-pass` until the server is updated.
 - **Kept lines (D98, [RELEASING](docs/RELEASING.md#dropping-a-platform-d98)):** `release/1.2` (from `v1.2.147`) for `Rookparcel.app` on macOS 11-15, security and serious fixes only, until Apple stops updating macOS 15 (about autumn 2027). A fix to the parsers, the Web UI or the update check goes there too.
 - **Earlier:** 1.2.147, 1.2.146 and 1.2.145 (D93; open: BACKLOG "Fake download check"), 1.2.141 (issue #13, D92; open: answer #13, BACKLOG "Release review 1.2.140"), 1.2.137, 1.2.134 (issue #12), 1.2.127, 1.2.96 (D82-D89), 1.2.70-1.2.81; see CHANGELOG and the archive.
 - **Settings guard (D70, 1.2.55-1.2.57):** hand checks in BACKLOG "Settings guard".

@@ -1,6 +1,6 @@
 # Planning and changelog history
 
-Last updated: 2026-12-13_164535_1797176735
+Last updated: 2026-12-13_192447_1797186287
 
 Start with [PLAN.md](../../PLAN.md) and [CHANGELOG.md](../../CHANGELOG.md). Active decision rationale is in [DECISIONS.md](../DECISIONS.md); detailed unfinished work is in [BACKLOG.md](../BACKLOG.md).
 
@@ -152,3 +152,4 @@ Keep archives as plain Markdown so Git diffs, repository browsing and targeted s
 | [Changelog, 1.3.15 to 1.3.16](CHANGELOG-2026-12-11-v1.3.15-v1.3.16-2026-12-12_090637_1797062797.md) | `2026-12-11_151401_1796998441` through `2026-12-11_160540_1797001540` | Two entries on disk pacing and in-order downloads moved verbatim on 2026-12-12_090637_1797062797. |
 | [Changelog, 1.3.17](CHANGELOG-2026-12-11-v1.3.17-2026-12-13_132039_1797164439.md) | `2026-12-11_165619_1797004579` | What's New (D105), moved verbatim on 2026-12-13_132039_1797164439. |
 | [Changelog, 1.3.18](CHANGELOG-2026-12-11-v1.3.18-2026-12-13_164535_1797176735.md) | `2026-12-11_173031_1797006631` | Release review of 1.3.4 to 1.3.17, moved verbatim on 2026-12-13_164535_1797176735. |
+| [Changelog, 1.3.19](CHANGELOG-2026-12-11-v1.3.19-2026-12-13_192447_1797186287.md) | `2026-12-11_192203_1797013323` | Release review fixes, moved verbatim on 2026-12-13_192447_1797186287. |

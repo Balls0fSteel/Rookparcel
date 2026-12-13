@@ -24,7 +24,12 @@ __pycache__/
 *.swp
 Thumbs.db
 Desktop.ini
+.DS_Store
 .claude/settings.local.json
+.claude/launch.json
+
+# Stray local copies from remote transfers addressed to user@host
+/*@*.*.*/
 
 # The owner's portable µTorrent 2.2.1, the reference for the Win32 dialogs (not ours to ship)
 /z_exclude_uTorrent
