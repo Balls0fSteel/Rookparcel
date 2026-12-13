@@ -4097,11 +4097,11 @@ pub(crate) mod tests {
                 }
             }
         };
-        let counters = |blocks_read, read_ops, cache_hits| DiskCounters {
-            blocks_read,
-            read_ops,
-            cache_hits,
-            cache_bytes: r.disk.counters().cache_bytes,
+        // The worker publishes cache_bytes after sending the read completion. Check it
+        // separately below: it can change even between two consecutive snapshots.
+        let read_counts = || {
+            let c = r.disk.counters();
+            (c.blocks_read, c.read_ops, c.cache_hits)
         };
 
         // Lines of two blocks: the whole piece is read at the first request.
@@ -4109,7 +4109,7 @@ pub(crate) mod tests {
         assert_eq!(read(1, BLOCK_SIZE), block(1, 1));
         assert_eq!(read(1, 0), block(1, 0));
         assert_eq!(read(0, 0), block(0, 0));
-        assert_eq!(r.disk.counters(), counters(3, 2, 1));
+        assert_eq!(read_counts(), (3, 2, 1));
         let deadline = Instant::now() + Duration::from_secs(5);
         while r.disk.counters().cache_bytes != 2 * 32768 {
             assert!(Instant::now() < deadline, "the threads report their lines");
@@ -4122,9 +4122,9 @@ pub(crate) mod tests {
         r.disk.async_write(&r.storage, 1, 0, changed.clone());
         assert!(matches!(next(&r.rx), Completion::Write { error: None, .. }));
         assert_eq!(read(1, 0), changed);
-        assert_eq!(r.disk.counters(), counters(4, 3, 1));
+        assert_eq!(read_counts(), (4, 3, 1));
         assert_eq!(read(1, BLOCK_SIZE), block(1, 1));
-        assert_eq!(r.disk.counters(), counters(5, 3, 2));
+        assert_eq!(read_counts(), (5, 3, 2));
 
         // A fence clears the storage's lines.
         r.disk.async_fence(&r.storage, FenceAction::Release);
@@ -4134,13 +4134,13 @@ pub(crate) mod tests {
             }
         }
         assert_eq!(read(0, BLOCK_SIZE), block(0, 1));
-        assert_eq!(r.disk.counters(), counters(6, 4, 2));
+        assert_eq!(read_counts(), (6, 4, 2));
 
         // Off: every request is a read of its own.
         r.disk.set_read_cache(false, 2048, 2, 300);
         assert_eq!(read(0, 0), block(0, 0));
         assert_eq!(read(0, 0), block(0, 0));
-        assert_eq!(r.disk.counters(), counters(8, 6, 2));
+        assert_eq!(read_counts(), (8, 6, 2));
         let _ = std::fs::remove_dir_all(&r.dir);
     }
 
