@@ -4,3 +4,8 @@ rustflags = ["-C", "target-feature=+crt-static"]
 
 [target.aarch64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]
+
+# No incremental cache: it grew target/ by tens of GB and builds here are mostly
+# one-off agent runs. Overridden by CARGO_INCREMENTAL=1 when wanted.
+[build]
+incremental = false

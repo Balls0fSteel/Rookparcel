@@ -4,6 +4,13 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-13_102858_1797154138 — Build output cleanup
+
+- `target/` had reached 233 GB, about 200 GB of it Windows `.pdb`/`.exe` build output
+  from the old PC. Ran `cargo clean` and removed 23 stale agent worktrees.
+- `.cargo/config.toml` now turns off incremental builds. AGENTS.md "Disk space" adds a
+  junk check after each release.
+
 ## 2026-12-12_182156_1797096116 — Apple notarization blocked by team setup
 
 - Apple rejected the test DMG with code 7000. The log matched the uploaded checksum

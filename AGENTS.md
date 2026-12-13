@@ -16,3 +16,14 @@
 - Keep each root file around 16 KiB / 200 lines or less. Before it grows beyond that, move complete older changelog entries to a uniquely named dated Markdown archive under `docs/archive/` and update its index. Summarize completed plan work; preserve unfinished work in the active plan or backlog.
 - `docs/archive/README.md` indexes historical snapshots. Do not load archived files during routine startup or implementation. Search for a specific date, timestamp or topic there only when history is needed, then read the relevant entry. Snapshot links and paths retain their original repository-root context.
 - Do not rewrite dated snapshots. Keep historical records intact and correct superseded claims in the active documents instead.
+
+## Disk space
+
+- Build output piles up: cargo keeps a copy of every build per feature set, flag set,
+  toolchain and target, and never deletes old ones. `target/` reached 233 GB in December
+  2026 (mostly Windows `.pdb`/`.exe` files carried over from the old PC).
+- After each release, and when a task ends that used its own worktree, look for junk:
+  `du -sh target fuzz/target .claude/worktrees/*/`. Run `cargo clean` (and
+  `cargo clean --manifest-path fuzz/Cargo.toml`) when `target/` is past ~30 GB. Remove
+  finished agent worktrees with `git worktree remove`, after checking that their changes are
+  committed, and `git worktree prune`. Note the space freed in `CHANGELOG.md`.
