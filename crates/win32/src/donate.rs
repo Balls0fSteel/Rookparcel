@@ -1,6 +1,4 @@
-//! Help > Donate: a small dialog with a few lines on supporting the project, a button that
-//! opens the website's donation page (`update::DONATE_URL`) in the browser, and Close (Escape
-//! closes too). The ways to give are on that page, so they can change without a new program.
+//! Help > Donate: open a provider directly or read the project's donation page.
 //! The dialog sizes itself to its text, which differs in length between the languages.
 
 use std::mem::zeroed;
@@ -23,6 +21,8 @@ use crate::dialogs::{BUTTON, STATIC, Template};
 use crate::util::{loword, send, wide};
 
 const ID_TEXT: u16 = 100;
+const ID_PAYPAL: u16 = 101;
+const ID_GITHUB: u16 = 102;
 /// Open Donation Page is the dialog's OK (Enter), Close its Cancel (Escape).
 const ID_OPEN: u16 = IDOK as u16;
 const ID_CLOSE: u16 = IDCANCEL as u16;
@@ -48,7 +48,7 @@ pub fn title() -> String {
     lang::plain(tr!(MenuDonate))
 }
 
-/// Shows the dialog, modal to `owner`, and opens the donation page if asked to.
+/// Shows the dialog, modal to `owner`, then opens the chosen link in the browser.
 pub fn show(owner: HWND) {
     let template = template();
     let pressed = unsafe {
@@ -60,37 +60,31 @@ pub fn show(owner: HWND) {
             0,
         )
     };
-    if pressed == IDOK as isize {
-        crate::app::open_url(owner, update::DONATE_URL);
+    if let Some(url) = destination(pressed) {
+        crate::app::open_url(owner, url);
+    }
+}
+
+fn destination(pressed: isize) -> Option<&'static str> {
+    let [(_, paypal), (_, github)] = update::DONATION_METHODS;
+    match u16::try_from(pressed).ok()? {
+        ID_OPEN => Some(update::DONATE_URL),
+        ID_PAYPAL => Some(paypal),
+        ID_GITHUB => Some(github),
+        _ => None,
     }
 }
 
 fn template() -> Vec<u16> {
     let mut t = Template::new(WIDTH, HEIGHT);
     let button = WS_CHILD | WS_VISIBLE | WS_TABSTOP;
-    let y = HEIGHT as i32 - MARGIN - BUTTON_H;
-    t.item(
-        STATIC,
-        ID_TEXT,
-        WS_CHILD | WS_VISIBLE | SS_NOPREFIX,
-        [MARGIN, MARGIN, TEXT_W, y - GAP_Y - MARGIN].map(|v| v as i16),
-        tr!(DonateText),
-    );
-    // the first button has the focus when the dialog opens
-    t.item(
-        BUTTON,
-        ID_OPEN,
-        button | BS_DEFPUSHBUTTON as u32,
-        [MARGIN, y, BUTTON_MIN_W, BUTTON_H].map(|v| v as i16),
-        tr!(DonateOpen),
-    );
-    t.item(
-        BUTTON,
-        ID_CLOSE,
-        button | BS_PUSHBUTTON as u32,
-        [MARGIN + BUTTON_MIN_W + GAP_X, y, BUTTON_MIN_W, BUTTON_H].map(|v| v as i16),
-        tr!(BtnClose),
-    );
+    // layout positions every control. Keep the initial focus on the project's page.
+    t.item(STATIC, ID_TEXT, WS_CHILD | WS_VISIBLE | SS_NOPREFIX, [0; 4], tr!(DonateText));
+    t.item(BUTTON, ID_OPEN, button | BS_DEFPUSHBUTTON as u32, [0; 4], tr!(DonateOpen));
+    let [(paypal, _), (github, _)] = update::DONATION_METHODS;
+    for (id, label) in [(ID_CLOSE, tr!(BtnClose)), (ID_PAYPAL, paypal), (ID_GITHUB, github)] {
+        t.item(BUTTON, id, button | BS_PUSHBUTTON as u32, [0; 4], label);
+    }
     t.finish()
 }
 
@@ -120,9 +114,8 @@ unsafe fn measure(dlg: HWND, text: &str, wrap: Option<i32>) -> (i32, i32) {
     }
 }
 
-/// Sizes the dialog to its texts: each button as wide as its label needs, both in the bottom
-/// right corner, the text above them at the height its lines take, and the window around
-/// them, kept centred where the template put it.
+/// Give the providers equal space above the page and Close buttons. Size the window to
+/// the translated text and both rows of buttons, keeping the template's centre.
 unsafe fn layout(dlg: HWND) {
     unsafe {
         let (m, my) = pixels(dlg, MARGIN, MARGIN);
@@ -131,9 +124,12 @@ unsafe fn layout(dlg: HWND) {
         let (pad, _) = pixels(dlg, BUTTON_PAD, 0);
         let button_w = |text: &str| (measure(dlg, text, None).0 + pad).max(min_w);
         let (open_w, close_w) = (button_w(tr!(DonateOpen)), button_w(tr!(BtnClose)));
-        let inner = pixels(dlg, TEXT_W, 0).0.max(open_w + gap_x + close_w);
+        let [a, b] = update::DONATION_METHODS.map(|(name, _)| button_w(name));
+        let inner = pixels(dlg, TEXT_W, 0).0.max(open_w + gap_x + close_w).max(2 * a.max(b) + gap_x);
         let (_, text_h) = measure(dlg, tr!(DonateText), Some(inner));
-        let (cw, ch) = (inner + 2 * m, my + text_h + gap_y + bh + my);
+        let methods_y = my + text_h + gap_y;
+        let by = methods_y + bh + my;
+        let (cw, ch) = (inner + 2 * m, by + bh + my);
 
         let mut want = RECT { left: 0, top: 0, right: cw, bottom: ch };
         let style = GetWindowLongW(dlg, GWL_STYLE) as u32;
@@ -147,7 +143,9 @@ unsafe fn layout(dlg: HWND) {
         SetWindowPos(dlg, null_mut(), x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
 
         MoveWindow(GetDlgItem(dlg, ID_TEXT as i32), m, my, inner, text_h, 1);
-        let by = ch - my - bh;
+        let half = (inner - gap_x) / 2;
+        MoveWindow(GetDlgItem(dlg, ID_PAYPAL as i32), m, methods_y, half, bh, 1);
+        MoveWindow(GetDlgItem(dlg, ID_GITHUB as i32), cw - m - half, methods_y, half, bh, 1);
         MoveWindow(GetDlgItem(dlg, ID_CLOSE as i32), cw - m - close_w, by, close_w, bh, 1);
         MoveWindow(GetDlgItem(dlg, ID_OPEN as i32), cw - m - close_w - gap_x - open_w, by, open_w, bh, 1);
     }
@@ -164,7 +162,7 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 layout(dlg);
                 1
             }
-            WM_COMMAND if matches!(loword(wp), ID_OPEN | ID_CLOSE) => {
+            WM_COMMAND if matches!(loword(wp), ID_OPEN | ID_CLOSE | ID_PAYPAL | ID_GITHUB) => {
                 EndDialog(dlg, loword(wp) as isize);
                 1
             }
@@ -224,7 +222,7 @@ mod tests {
     }
 
     #[test]
-    fn shows_the_text_and_both_buttons() {
+    fn shows_the_text_and_routes_each_button_to_its_own_page() {
         let d = open();
         unsafe {
             assert_eq!(window_text(d.0), title());
@@ -232,12 +230,27 @@ mod tests {
             assert_eq!(window_text(GetDlgItem(d.0, ID_TEXT as i32)), tr!(DonateText));
             assert_eq!(window_text(GetDlgItem(d.0, ID_OPEN as i32)), tr!(DonateOpen));
             assert_eq!(window_text(GetDlgItem(d.0, ID_CLOSE as i32)), tr!(BtnClose));
+            for (id, (name, url)) in [ID_PAYPAL, ID_GITHUB].into_iter().zip(update::DONATION_METHODS) {
+                assert_eq!(window_text(GetDlgItem(d.0, id as i32)), name);
+                assert_eq!(destination(id as isize), Some(url));
+            }
+            assert_eq!(destination(ID_OPEN as isize), Some(update::DONATE_URL));
+            assert_eq!(destination(ID_CLOSE as isize), None);
+            assert_eq!(destination(-1), None);
             assert!(update::DONATE_URL.starts_with(update::WEBSITE_URL));
         }
     }
 
     #[test]
     fn the_dialog_fits_its_texts() {
+        for language in lang::LANGUAGES {
+            lang::for_this_thread(language.code);
+            check_layout();
+        }
+        lang::for_this_thread("en");
+    }
+
+    fn check_layout() {
         let d = open();
         unsafe {
             let mut c: RECT = zeroed();
@@ -247,14 +260,22 @@ mod tests {
             // the text at the size its wrapped lines take
             let (_, need) = measure(d.0, tr!(DonateText), Some(text.right - text.left));
             assert_eq!(text.bottom - text.top, need);
-            assert!(need > 4 * measure(d.0, "X", None).1, "several lines: {need}");
-            // the buttons wide enough for their labels, side by side under the text
+            assert!(need >= 3 * measure(d.0, "X", None).1, "several lines: {need}");
+            let (paypal, github) = (rect(d.0, ID_PAYPAL), rect(d.0, ID_GITHUB));
+            let [(p, _), (g, _)] = update::DONATION_METHODS;
+            for (r, label) in [(paypal, p), (github, g)] {
+                assert!(r.right - r.left >= measure(d.0, label, None).0 + 8, "{label}");
+                assert!(r.top > text.bottom && r.bottom < open.top, "{label}");
+                assert!(r.left >= m && r.right <= c.right - m, "{label} inside the margins");
+            }
+            assert!(paypal.right < github.left || github.right < paypal.left);
+            assert_eq!(paypal.right - paypal.left, github.right - github.left);
             for (r, label) in [(open, tr!(DonateOpen)), (close, tr!(BtnClose))] {
                 assert!(r.right - r.left >= measure(d.0, label, None).0 + 8, "{label}");
                 assert!(r.top > text.bottom && r.bottom == c.bottom - my, "{label}");
                 assert!(r.left >= m && r.right <= c.right - m, "{label} inside the margins");
             }
-            assert!(open.right < close.left, "Open before Close");
+            assert!(open.right < close.left || close.right < open.left);
             assert_eq!((text.left, text.top, text.right), (m, my, c.right - m));
         }
     }

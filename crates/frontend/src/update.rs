@@ -50,6 +50,11 @@ pub const MANIFEST_URL: &str = "https://balls0fsteel.github.io/Rookparcel/update
 pub const WEBSITE_URL: &str = "https://balls0fsteel.github.io/Rookparcel/";
 /// The website's donation page, for Help > Donate (`site/donate.html`).
 pub const DONATE_URL: &str = "https://balls0fsteel.github.io/Rookparcel/donate.html";
+/// Provider names and public links shared by the desktop and Web UI Donate dialogs.
+pub const DONATION_METHODS: [(&str, &str); 2] = [
+    ("PayPal", "https://www.paypal.com/ncp/payment/2UDQNM8TGRUA4"),
+    ("GitHub Sponsors", "https://github.com/sponsors/Balls0fSteel"),
+];
 const RELEASES_URL: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/releases");
 
 /// Whether this build checks for updates at all.

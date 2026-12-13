@@ -148,10 +148,10 @@ torrent search's results, status lines or sources changed (the page asks `GET /p
 `GET /pa/search` again) and `"adds": n` when a magnet's Add dialog can open; each is sent
 when it moved since the client's last tick.
 
-`hello` carries `"donate_url"`, the website's donation page (`frontend::update::DONATE_URL`): the
-toolbar's **Donate** button (the phone's More menu too) opens a small dialog with the GUIs'
-Help > Donate text, whose button opens that address in a new tab. The page itself names no
-other site, so the address comes from the server.
+The toolbar's **Donate** button (**More > Donate** on a phone) offers the same choices as
+**Help > Donate** on the desktop. The server sends `donation_methods` as `[[name, url], ...]`
+in `hello` for PayPal and GitHub Sponsors, alongside `donate_url` for the project page.
+Only the selected address opens in a new tab. Older servers still offer the project page.
 
 The toolbar's **Statistics** button (the phone's More menu too) opens the GUIs' Help >
 Statistics (D65): `GET /pa/session/stats` answers `{"rows":[{"h":"All Time"},{"l":"Uploaded:",

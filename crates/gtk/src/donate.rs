@@ -1,7 +1,4 @@
-//! Help > Donate: a small window with a few lines on supporting the project, a button that
-//! opens the website's donation page (`update::DONATE_URL`) in the browser, and Close (Escape
-//! closes too), as in the Win32 client. The ways to give are on that page, so they can change
-//! without a new program.
+//! Help > Donate: open a provider directly or read the project's donation page.
 
 use gtk::gio;
 use gtk::prelude::*;
@@ -24,24 +21,12 @@ pub fn show(parent: &impl IsA<gtk::Window>) {
         .xalign(0.0)
         .selectable(false)
         .build();
-    let open = gtk::Button::with_mnemonic(&gtk_mnemonic(tr!(DonateOpen)));
-    open.add_css_class("suggested-action");
-    open.connect_clicked({
-        let window = window.downgrade();
-        move |_| {
-            let Some(w) = window.upgrade() else { return };
-            gtk::UriLauncher::new(update::DONATE_URL).launch(
-                w.transient_for().as_ref(),
-                None::<&gio::Cancellable>,
-                |r| {
-                    if let Err(e) = r {
-                        eprintln!("cannot open the link: {e}");
-                    }
-                },
-            );
-            w.close();
-        }
-    });
+    let methods = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    methods.set_homogeneous(true);
+    for (name, url) in update::DONATION_METHODS {
+        methods.append(&link_button(&window, name, url));
+    }
+    let open = link_button(&window, tr!(DonateOpen), update::DONATE_URL);
     let close = gtk::Button::with_mnemonic(&gtk_mnemonic(tr!(BtnClose)));
     close.connect_clicked({
         let window = window.downgrade();
@@ -61,6 +46,7 @@ pub fn show(parent: &impl IsA<gtk::Window>) {
     body.set_margin_start(12);
     body.set_margin_end(12);
     body.append(&text);
+    body.append(&methods);
     body.append(&buttons);
     window.set_child(Some(&body));
     window.set_default_widget(Some(&open));
@@ -72,4 +58,19 @@ pub fn show(parent: &impl IsA<gtk::Window>) {
     window.add_controller(keys);
     window.present();
     open.grab_focus();
+}
+
+fn link_button(window: &gtk::Window, label: &str, url: &'static str) -> gtk::Button {
+    let button = gtk::Button::with_mnemonic(&gtk_mnemonic(label));
+    let window = window.downgrade();
+    button.connect_clicked(move |_| {
+        let Some(w) = window.upgrade() else { return };
+        gtk::UriLauncher::new(url).launch(w.transient_for().as_ref(), None::<&gio::Cancellable>, |r| {
+            if let Err(e) = r {
+                eprintln!("cannot open the link: {e}");
+            }
+        });
+        w.close();
+    });
+    button
 }

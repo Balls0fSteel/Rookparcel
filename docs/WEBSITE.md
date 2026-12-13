@@ -14,7 +14,7 @@ only) copies them to `_site/` and fills in the newest release from the GitHub re
 
 | Path | What |
 |---|---|
-| `site/index.html` | Home: what Rookparcel is, the download button, screenshots, features (keep the list complete when a feature ships), platforms, a Support section linking the donation page |
+| `site/index.html` | Home page with PayPal and GitHub Sponsors beside the title, the download button, screenshots, features (keep the list complete when a feature ships), platforms and a Support section linking the donation page |
 | `site/news.html` | News: a short entry per release, newest first (below) |
 | `news.atom` (built) | The Atom feed of the news entries, written by the build from `news.html`; linked from `news.html` and the home page |
 | `site/download.html` | Every file of the release on offer, how to start each, SmartScreen and Gatekeeper, the daemon, checksums, updating |
@@ -23,7 +23,7 @@ only) copies them to `_site/` and fills in the newest release from the GitHub re
 | `site/faq.html` | The license in plain words, settings and portable mode, languages, the Web UI and remote mode, torrent search, Sonarr and Radarr, privacy and the update check, private trackers |
 | `site/benchmarks.html` | Measurements beside other clients ([BENCHMARKS.md](BENCHMARKS.md)); its charts and tables between `<!-- bench:NAME -->` markers are written by `tools/bench/summarize.py RESULTS --fill site/benchmarks.html` |
 | `site/docs.html` | The user guide (the wiki, in five languages), links to the documents in the repository, a command-line summary |
-| `site/donate.html` | The donation page Help > Donate opens (`frontend::update::DONATE_URL`; the Web UI's button too). The ways to give are listed here only, so they change without a release; PayPal and GitHub Sponsors, each as a button and as its address. In every page's toolbar (Donate) and linked from the home page |
+| `site/donate.html` | Every page's Donate link leads here. PayPal and GitHub Sponsors each have a button and a copyable address. Keep both links in sync with the home pages, README and `frontend::update::DONATION_METHODS`. The app's Open Donation Page button uses `frontend::update::DONATE_URL`. |
 | `site/404.html` | Served by Pages for any missing path; its `<base>` makes its links start at the site's root |
 | `site/css/style.css` | All styles: colour tokens for light and dark (`prefers-color-scheme`), layout down to 360 px |
 | `site/js/site.js` | The script of the home and Download pages (about 20 lines): shows the visitor's own system's download line and marks its section; the pages work without it |

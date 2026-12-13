@@ -23,7 +23,9 @@ Cada parte, salvo los menús y la lista de torrents, puede ocultarse desde el me
 
 - **Archivo:** **Añadir torrent...**, **Añadir torrent desde URL...**, **Crear nuevo torrent...**, **Importar de qBittorrent...**, **Importar de µTorrent...**, **Perfiles**, **Conectar en remoto...**, **Bloquear Rookparcel** (<kbd>Ctrl</kbd>+<kbd>L</kbd>; consulte [Bloquear Rookparcel](Bloquear-Rookparcel)) y **Salir**.
 - **Opciones:** **Preferencias**, **Guía de configuración**, **Descargador RSS...**, los cuatro elementos **Mostrar** de arriba, **Columnas** (consulte [Columnas](#columnas)), **Apagado automático**, **Cerrar a la bandeja** y **Minimizar a la bandeja**.
-- **Ayuda:** **Sitio web de Rookparcel**, **Buscar actualizaciones**, **Estadísticas**, **Donar**, **Acerca de Rookparcel** y **Avisos de terceros**. **Estadísticas** (nuevo en la 1.2.39) muestra lo que Rookparcel subió y descargó en todas sus sesiones y en esta, la proporción de compartición, los datos descartados, los pares conectados y la cola de disco y la caché de lectura; los totales de todas las sesiones se conservan cuando se quitan torrents. **Donar** (nuevo en la 1.2.34) muestra una nota breve y un botón que abre en su navegador la página de donaciones del sitio web.
+- **Ayuda:** **Sitio web de Rookparcel**, **Buscar actualizaciones**, **Estadísticas**, **Donar**, **Acerca de Rookparcel** y **Avisos de terceros**. **Estadísticas** (nuevo en la 1.2.39) muestra lo que Rookparcel subió y descargó en todas sus sesiones y en esta, la proporción de compartición, los datos descartados, los pares conectados y la cola de disco y la caché de lectura; los totales de todas las sesiones se conservan cuando se quitan torrents. **Donar** (nuevo en la 1.2.34) permite abrir la página de donaciones del proyecto en su navegador.
+
+*Novedad de 1.3.29, aún no disponible en ninguna versión publicada.* Elija **PayPal** o **GitHub Sponsors** directamente en **Ayuda > Donar**. En la interfaz web, elija **Donar** en la barra de herramientas o **Más > Donar** en un teléfono.
 
 *Archivo > Perfiles es nuevo en la 1.1.48 y Opciones > Guía de configuración en la 1.1.62.*
 

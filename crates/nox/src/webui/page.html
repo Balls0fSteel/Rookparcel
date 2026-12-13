@@ -363,7 +363,6 @@
     </form>
   </dialog>
 </dialog>
-<!-- Donate (the GUIs' Help > Donate): the ways to give are on the website's page, whose address the server's hello carries (donate_url) -->
 <!-- Why Suspicious? (D93): the reasons a torrent was held or marked, and the choices GET pa/suspicious gives -->
 <dialog id="suspicious" aria-labelledby="suspicious-title">
   <h2 id="suspicious-title" data-t="FcTitle">Suspicious Download</h2>
@@ -373,10 +372,12 @@
   <p id="suspicious-note" class="find-pre"></p>
   <div class="rss-ok" id="suspicious-btns"></div>
 </dialog>
+<!-- Donate (Help > Donate): the server's hello supplies the links. -->
 <dialog id="donate" aria-labelledby="donate-title">
   <h2 id="donate-title" data-t="MenuDonate">Donate</h2>
   <p id="donate-text" class="find-pre"></p>
-  <div class="rss-ok"><button type="button" id="donate-open" data-t="DonateOpen">Open Donation Page</button><button type="button" id="donate-close" data-t="BtnClose">Close</button></div>
+  <div id="donate-methods"></div>
+  <div class="rss-ok"><button type="button" id="donate-open" autofocus data-t="DonateOpen">Open Donation Page</button><button type="button" id="donate-close" data-t="BtnClose">Close</button></div>
 </dialog>
 <!-- Copy Magnet Link where the browser gives the page no clipboard (plain HTTP on a LAN): the links, selected, to copy by hand -->
 <dialog id="magnets" aria-labelledby="magnets-title">
