@@ -7,7 +7,8 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
 ## 2026-12-13_102858_1797154138 — Build output cleanup
 
 - `target/` had reached 233 GB, about 200 GB of it Windows `.pdb`/`.exe` build output
-  from the old PC. Ran `cargo clean` and removed 23 stale agent worktrees.
+  from the old PC. Ran `cargo clean` and removed 26 stale agent worktrees
+  (their fuzz corpus and the fake-check trial package moved to `fuzz/corpus` and `dist/`).
 - `.cargo/config.toml` now turns off incremental builds. AGENTS.md "Disk space" adds a
   junk check after each release.
 
