@@ -4,6 +4,13 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-13_141809_1797167889 — Windows seeding investigation (#30)
+
+- Started two [48-hour tests](docs/work/seeding-stall.md) on Windows 11 with the released
+  1.3.21 nox. Both served repeated, byte-checked local downloads. One also joined the
+  Arch Linux and Ubuntu Server swarms and records peer interest and upload totals per ISO.
+  The reported stall remains unconfirmed.
+
 ## 2026-12-13_134627_1797165987 — 1.3.24, Win32 file tree clicks (#28)
 
 - Add New Torrent now lets Windows query the row indent during hit testing. Clicking a nested

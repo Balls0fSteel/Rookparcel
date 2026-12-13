@@ -1,0 +1,41 @@
+# Seeding stops after hours ([#30](https://github.com/Balls0fSteel/Rookparcel/issues/30))
+
+All uploads can fall to zero after several hours. Restarting restores traffic.
+Find the first failing step while peers still want data, preserve evidence before a
+restart and verify any fix under the same conditions. The reporter also asked for
+Logger levels and debug capture.
+
+## Windows baseline, 2026-12-13
+
+- [x] Verify the released 1.3.21 Windows x64 zip against its published SHA-256.
+  The engine is unchanged through 1.3.24. Both runs use nox, force-started torrents,
+  isolated state, verbose logs, loopback Web UI and a 172800 s deadline.
+- [x] Start a control at 13:14 UTC. Only one private synthetic torrent
+  on loopback. A fresh TCP peer requests 64 blocks of 16 KiB, checks every byte
+  against the 1 MiB source, disconnects and waits 15 s before reconnecting.
+- [x] Start a separate session at 13:16 UTC with the same check plus the official
+  [Arch Linux](https://archlinux.org/download/) 2026.12.01 and
+  [Ubuntu Server](https://releases.ubuntu.com/24.04/) 24.04.5 amd64 torrents.
+  DHT enabled, automatic port mapping and LAN discovery off. Limits of 8 MiB/s down
+  and 256 KiB/s up. Both ISOs found peers. Both sessions passed the first local check.
+- [ ] Confirm full ISO downloads and actual public upload demand. Check both logs
+  through 2026-12-15 13:17 UTC, including gaps or early exits.
+
+## Interpreting the run
+
+The test account's `rook30` folder holds the scripts and the two run directories
+(`test-20261213-141428`, `swarm-20261213-141645`). In each, `checks.log` records UTC,
+resource use and transfer failures by phase. Match these against elapsed seconds
+in `seed.log` and check `errors.log`. Keep peer addresses and credentials out of Git.
+The tasks run once in the signed-in session and have no automatic restart.
+
+Use the **per-ISO** uploaded byte counters, not session totals, which include the
+test peer. Compare interested peers allowed to download (`U`) and choked (`u`)
+with actual send rates. Zero upload with no interested peers is inconclusive.
+If the test peer also stalls, compare TCP connect, handshake, unchoke and block
+delivery with the control. Check for sleep, process exit or a blocked API before
+attributing a gap to the engine.
+
+A pass leaves the Win32 GUI, ordinary queue and goal settings, inbound reachability
+and long idle periods untested. The periodic local peer itself keeps the session
+active. If needed, repeat without that traffic and probe only after a stall.
