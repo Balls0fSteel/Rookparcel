@@ -19,8 +19,20 @@ Logger levels and debug capture.
   DHT enabled, automatic port mapping and LAN discovery off. Limits of 8 MiB/s down
   and 256 KiB/s up. Both ISOs found peers. Both sessions passed the first local check.
 - [x] Arch completed and matched the SHA-256 on its official download page.
-- [ ] Confirm Ubuntu completion and actual public upload demand. Check both logs
-  through 2026-12-15 13:17 UTC, including gaps or early exits.
+- [x] Ubuntu completed. Both ISOs uploaded to public peers. The last of 19 failed
+  local handshakes occurred before both ISOs were seeding at 13:27:44 UTC.
+- [ ] Check both logs through 2026-12-15 13:17 UTC. Separate the runs
+  before and after the sleep gap and check for renewed public uploads after wake.
+
+## Sleep interruption, 2026-12-13
+
+Both logs have an 83-minute gap from about 16:23 to 17:46 UTC.
+Exclude it from stall measurements. Both original processes
+resumed and verified local transfers. One Web API sample returned HTTP 403
+after wake. The next sample succeeded. Before the gap, Arch had uploaded
+21,512,192 bytes and Ubuntu 161,476,692 bytes. A public Ubuntu peer connected
+after wake. The owner disabled the AC sleep timer. Both AC sleep and hibernate
+timers now read zero. The original deadlines stand.
 
 ## Early handshake failures
 
