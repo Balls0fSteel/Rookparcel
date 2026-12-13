@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-13_192447_1797186287
+Updated: 2026-12-13_200309_1797188589
 
 Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D98](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
@@ -19,7 +19,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Current status
 
-- **Privacy.** Dated snapshots contain identifying details pending permission to redact them. Git history retains earlier versions.
+- **Privacy.** Coordinate publication of the rewritten history before fetching old branches or tags. Existing clones and release downloads may retain older files.
 - **[1.3.27](docs/work/done/peer-rate.md)** fixes the Peer dl. estimate for fast peers. Answer #32 after release.
 - **[Mac signing and Homebrew](docs/work/macos-homebrew.md)** stopped at the owner's request after Apple returned code 7000 twice. Developer ID signing passed locally. The team lacks notarization access. No further retries planned.
 - **[1.3.26 published](docs/work/done/release-1.3.26.md) (1.3.22–1.3.26).** Simpler setup, clearer Auto limits, update links, Windows tree and resize fixes, [large Mac file lists and missing drives](docs/work/done/mac-add-tree.md).

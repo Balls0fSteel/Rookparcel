@@ -1,10 +1,10 @@
 # Planning and changelog history
 
-Last updated: 2026-12-13_192447_1797186287
+Last updated: 2026-12-13_200309_1797188589
 
 Start with [PLAN.md](../../PLAN.md) and [CHANGELOG.md](../../CHANGELOG.md). Active decision rationale is in [DECISIONS.md](../DECISIONS.md); detailed unfinished work is in [BACKLOG.md](../BACKLOG.md).
 
-These are historical snapshots, not current instructions or task lists. Load them only when a task needs older evidence. Links and paths inside the snapshots keep their original repository-root context; they have not been rewritten.
+These are historical snapshots, not current instructions or task lists. Load them only when a task needs older evidence. Links and paths use their original repository-root context. A privacy pass on 2026-12-13 removed identifying details, used documentation addresses and SSH aliases for private hosts, and converted named local times to UTC. The test results and event order are unchanged.
 
 | Archive | Coverage | Contents |
 |---|---|---|

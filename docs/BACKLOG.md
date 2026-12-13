@@ -1,6 +1,6 @@
 # Detailed backlog
 
-Last updated: 2026-12-13_192447_1797186287.
+Last updated: 2026-12-13_200309_1797188589.
 
 Start with [PLAN.md](../PLAN.md) for priorities and release gates. Load only the
 topic needed here. These are open checks, known limitations and conditional

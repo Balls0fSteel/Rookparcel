@@ -4,6 +4,11 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-13_200309_1797188589 — Privacy cleanup in archived snapshots
+
+- Redacted private hosts, accounts, machine details and location references. Preserved historical measurements and release times.
+- Pinned the four Flatpak captures to `v1.2.102`. They match the original images byte for byte and remain accessible when commit IDs change.
+
 ## 2026-12-13_192447_1797186287 — Privacy cleanup in documentation and test tools
 
 - Removed account and signing identifiers, private paths and VM details from active notes. Event times in prose use UTC. VM tools now use local SSH settings and the current test account.
