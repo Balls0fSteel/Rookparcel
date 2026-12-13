@@ -645,6 +645,10 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
   1.2.80 passed its lint but exited with "GLIBC_2.38 not found" (2026-11-25); 1.2.81
   builds them in 22.04 with GTK 4.14 built for them (D81). Open: the aarch64 AppImage on
   a real arm64 desktop, and a Wayland session on 22.04.
+- [Additional Linux packages](work/done/distribution-channels.md) under PolyForm
+  Noncommercial. Test a strict GTK Snap, especially downloads and desktop
+  integration. Public OBS needs a NonFree exception and a PPA needs Canonical
+  approval. Debian and RPM packages can be built independently.
 - Flatpak: install/run both architectures on real desktops; check tray,
   notifications, associations and Background-portal autostart. Portal Apply is
   asynchronous, stores grants in `background.ini` and has no parent-window
@@ -1118,10 +1122,10 @@ What was ported is listed in PORTING.md "Upstream fixes after 2.0.11".
   install are per user (HKLM or first-run handling?); `--unregister` leaves `.torrent`'s `Content Type` and an empty
   `OpenWithProgids`, as Preferences does; Authenticode signing of the exes and
   the setup; a winget manifest.
-- Microsoft Store (proposed D46, [STORE.md](STORE.md)): nothing built. The MSIX
-  flavour's open checks are listed there (AppData virtualisation, associations
-  from the manifest, the startup task, the firewall prompt, moves to NAS shares).
-  Signing the setup would also serve an EXE Store listing.
+- Microsoft Store (approved D46, [STORE.md](STORE.md)). Only the search helper
+  honours the Store flag. Test two-way profile sharing and uninstall on Windows
+  10 and 11 before relying on an AppData exclusion. The MSIX package, desktop
+  integration, release workflow and submission are pending.
 - Website (D33): live since 2026-10-27_090124_1793088084 (Pages source: GitHub Actions; the
   `github-pages` environment takes `main` and `v*` tags). The first release
   published after this will be the first release-event run. Its screenshots

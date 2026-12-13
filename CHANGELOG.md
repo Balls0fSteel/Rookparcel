@@ -4,6 +4,15 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-13_232610_1797200770 — Linux distribution options and Microsoft Store readiness
+
+- [Snap, openSUSE and Ubuntu](docs/work/done/distribution-channels.md). Snap supports
+  our licence. Public OBS and Launchpad PPAs need exceptions. Cargo 1.85 resolved
+  both Linux targets offline with 77 vendored crates. No packages built or uploaded.
+- [MSIX](docs/STORE.md) is approved under D46. Only the search helper checks the
+  Store flag. Documented how to test shared profiles before relying on an AppData
+  exclusion. Archived the 1.3.20 pacing test.
+
 ## 2026-12-13_223013_1797197413 — 1.3.29, PayPal and GitHub Sponsors
 
 - All five home pages show both links near the title. Help > Donate and the Web UI now offer both providers directly and keep the project page as the default.
@@ -185,16 +194,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
   `-RP1016-`: no change of what goes over the wire (the pacing only changes how fast, the
   in-order picking is opt-in and within the rarest-first rules).
 - **Changelog:** 1.3.13-1.3.14's entries archived.
-
-## 2026-12-11_212635_1797020795: 1.3.20, the pacing run on the test SD card
-
-- **Ran:** `lt-swarm download-disk --trace` on the owner's 512 GB SD card (FAT32, USB reader),
-  1 GiB, four local seeds, 21 runs, 1.3.19 against 1.3.17 (built from `52c67c34`) in turns,
-  and the internal SSD. Figures in DISKIO.md "Part B as built".
-- **Found and fixed:** 1.3.18's change to when a drive counts as behind (two batches unsynced
-  instead of more than one) let the cap go while a sync ran; the card then stalled again (at
-  20 MB/s: 128 s, and 104 s with the old test restored). Taken back, with why in the code.
-- **Result:** in order 57 s at 40 MB/s and 82-86 s at 20 MB/s (best so far); part A alone the
-  same as 1.3.17 within the card's spread (the start's zero-filling, 14-56 s, decides the
-  totals); unpaced runs still sat up to 46 s at 0 MB/s, paced at most 12 s; no peer ever
-  dropped; the SSD unchanged. The card holds only what it held before (the bench folder went).

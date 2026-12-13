@@ -25,7 +25,7 @@ Also: `random_port()` exists (`crates/frontend/src/options.rs`, 10000-65000); th
 | U5 | A server with several daemons (per purpose or per person), each with its own Web UI | nox `--profile`, per-profile services (SCM, systemd template, rc.d profiles), separate state and config | 4 |
 | U6 | Two copies started by accident, or one folder opened from two PCs over a share | The window class keyed by folder; `rookparcel.lock` in every profile | 0 |
 | U7 | Finding and starting profiles without a command line | File > Profiles: list, New profile, Create shortcut, Open folder | 5 |
-| U8 | The Store build (proposed D46) | Profiles work (`%APPDATA%` is virtualised per package); portable mode is ignored there, as STORE.md says | 1 |
+| U8 | The Store build (approved D46) | Share profiles with the setup build and disable portable mode. [AppData sharing needs a package test](STORE.md). | 1 |
 
 Non-goals as in PROFILES.md: no sharing between profiles, no switching inside a running window, no multi-user access to one profile.
 
