@@ -49,6 +49,21 @@
     <!-- Newest first. site/build.py makes news.atom and the home page's latest-news line from
          these articles: keep the id, data-date, news-title and news-lede (docs/WEBSITE.md). -->
 
+    <article class="news-entry" id="v1.3.26" data-date="2026-12-13" aria-labelledby="v1.3.26-h">
+      <h2 id="v1.3.26-h"><a href="#v1.3.26"><time datetime="2026-12-13">Sun 13 Dec 2026</time> — <span class="news-title">Rookparcel 1.3.26</span></a></h2>
+      <p class="news-lede">Large file lists open without freezing on macOS, and nested checkboxes work reliably on Windows. You can now finish setup by choosing just a download folder.</p>
+      <ul class="changes">
+        <li><span class="tag tag-plat">macOS</span><span class="vh">:</span> <span>Add New Torrent and the Files tab load large trees more quickly. Add keeps folders closed from the start when you choose that setting.</span></li>
+        <li><span class="tag tag-plat">Windows</span><span class="vh">:</span> <span>Clicking a nested checkbox in Add selects or clears the item. Arrows mark folders you can expand or collapse in Add and Files (<a href="https://github.com/Balls0fSteel/Rookparcel/issues/28">#28</a>).</span></li>
+        <li><span class="tag tag-plat">Windows</span><span class="vh">:</span> <span>Dragging a divider or resizing the window no longer leaves trails of scrollbars or tab borders (<a href="https://github.com/Balls0fSteel/Rookparcel/issues/29">#29</a>).</span></li>
+        <li><span class="tag tag-fix">Fix</span><span class="vh">:</span> <span>On macOS and GTK, Add leaves out the free-space estimate when a removable drive is missing from its usual location.</span></li>
+        <li><span class="tag tag-area">Setup Guide</span><span class="vh">:</span> <span>Click Finish after choosing a download folder to keep your other settings, or Advanced to review them.</span></li>
+        <li><span class="tag tag-area">Status bar</span><span class="vh">:</span> <span>Desktop apps and the Web UI hide automatic limits above twice the current download speed or at least as high as your own limit. Disk pacing is unchanged.</span></li>
+        <li><span class="tag tag-area">Updates</span><span class="vh">:</span> <span>Update notices now open the website’s download page. The Windows installer still downloads and verifies updates directly.</span></li>
+      </ul>
+      <p class="news-links"><a href="https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.26">Download 1.3.26 on GitHub</a> · <a href="https://github.com/Balls0fSteel/Rookparcel/blob/main/docs/releases/1.3.26.md">Full release notes</a></p>
+    </article>
+
     <article class="news-entry" id="v1.3.21" data-date="2026-12-11" aria-labelledby="v1.3.21-h">
       <h2 id="v1.3.21-h"><a href="#v1.3.21"><time datetime="2026-12-11">Fri 11 Dec 2026</time> — <span class="news-title">Rookparcel 1.3.21</span></a></h2>
       <p class="news-lede">Downloads now follow the pace of the disk they go to, so memory cards and USB sticks no longer stall, and a What's New window shows once what an update brought.</p>
