@@ -711,7 +711,12 @@ mod imp {
             .max_by_key(|m| if real.starts_with(&m.point) { m.point.len() + 1 } else { 0 })
     }
 
-    fn read_trim(path: &Path) -> Option<String> {
+    fn block_attribute(path: &Path) -> Option<String> {
+        // Strict snaps can identify the disk but cannot read its hardware attributes.
+        // Keep the disk key and use the normal unknown-kind fallback without audit denials.
+        if option_env!("ROOKPARCEL_SNAP").is_some() {
+            return None;
+        }
         fs::read_to_string(path).ok().map(|s| s.trim().to_string())
     }
 
@@ -752,9 +757,10 @@ mod imp {
         let mut disks = Vec::new();
         leaves(top.clone(), 0, &mut disks);
         let rotational: Vec<Option<bool>> =
-            disks.iter().map(|d| read_trim(&d.join("queue/rotational")).map(|r| r == "1")).collect();
+            disks.iter().map(|d| block_attribute(&d.join("queue/rotational")).map(|r| r == "1")).collect();
         let removable = disks.iter().any(|d| {
-            read_trim(&d.join("removable")).as_deref() == Some("1") || d.to_string_lossy().contains("/usb")
+            block_attribute(&d.join("removable")).as_deref() == Some("1")
+                || d.to_string_lossy().contains("/usb")
         });
         let kind = if removable {
             DriveKind::Removable

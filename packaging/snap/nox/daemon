@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+umask 077
+# Keep absolute paths stable across revisions. Leave SNAP_COMMON itself root-owned.
+export HOME="$SNAP_COMMON/state"
+downloads="$SNAP_COMMON/downloads"
+exec setpriv --clear-groups --reuid _daemon_ --regid _daemon_ --no-new-privs -- \
+    "$SNAP/bin/rookparcel-nox" run --state-dir "$HOME" --save "$downloads" \
+    --webui-save-root "$downloads" --webui 127.0.0.1:8080

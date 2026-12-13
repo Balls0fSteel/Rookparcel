@@ -1,0 +1,30 @@
+name: rookparcel-nox
+title: Rookparcel nox
+version: '@VERSION@'
+architectures: [@ARCH@]
+base: core24
+confinement: strict
+grade: stable
+license: PolyForm-Noncommercial-1.0.0
+summary: Headless BitTorrent client with a Web UI and a command line
+description: |
+  Run rookparcel-nox --help for the CLI. To start the optional system service
+  and enable it at boot, run sudo snap start --enable rookparcel-nox.daemon.
+  Open http://127.0.0.1:8080 and sign in as admin with the temporary password
+  from sudo snap logs -n=100 rookparcel-nox.daemon. Set one in Preferences.
+  The service saves files under /var/snap/rookparcel-nox/common/downloads.
+
+  Free for noncommercial use under the PolyForm Noncommercial License 1.0.0.
+system-usernames:
+  _daemon_: shared
+apps:
+  rookparcel-nox:
+    command: bin/rookparcel-nox
+    plugs: [network, network-bind, home, removable-media]
+  daemon:
+    command: bin/daemon
+    daemon: simple
+    restart-condition: on-failure
+    restart-delay: 5s
+    stop-timeout: 60s
+    plugs: [network, network-bind]

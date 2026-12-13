@@ -45,6 +45,34 @@ user 1000, everything in the `/config` volume (`--state-dir /config`), the Web U
 [Docker](https://github.com/Balls0fSteel/Rookparcel/wiki/Docker) page
 ([source](wiki/Docker.md)).
 
+## Headless Snap
+
+The [local `rookparcel-nox` snap](RELEASING.md#snap) includes the CLI and an
+optional system service. It has no desktop runtime. Installing it leaves the
+service disabled. To start it now and at boot, run
+
+```sh
+sudo snap start --enable rookparcel-nox.daemon
+sudo snap logs -n=100 rookparcel-nox.daemon
+```
+
+Open <http://127.0.0.1:8080/> and log in as `admin` with the temporary password
+from the startup log. Keep the log private. Set a password under Preferences >
+Web UI so it survives restarts. On a remote server, forward port 8080 over SSH.
+Use `sudo snap restart rookparcel-nox.daemon` to restart the service or
+`sudo snap stop --disable rookparcel-nox.daemon` to stop it and disable startup.
+
+The service drops privileges to `_daemon_` before starting nox. Its private
+folders live in `/var/snap/rookparcel-nox/common/`. The `state` directory holds
+the configuration and resume data. Web UI saves are restricted to `downloads`
+and its subfolders. Both directories persist across revisions. Back them up
+before removing the snap.
+
+Running `rookparcel-nox` from the shell uses your own profile. To manage the
+service's library, use its Web UI or API. The CLI can access non-hidden home
+files and, after `sudo snap connect rookparcel-nox:removable-media`, mounted
+drives. The service has neither permission.
+
 ## Through a proxy
 
 `--proxy TYPE://[USER:PASS@]HOST:PORT` (TYPE `socks4`, `socks5` or `http`; credentials pick the

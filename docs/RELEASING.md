@@ -265,33 +265,49 @@ service holding the uninstall, a portable target refused):
 
 ## Snap
 
-The [GTK Snap](work/snap.md) is a separate manual build. Use a native amd64 or
-arm64 Ubuntu 24.04 builder with Rust 1.85+, GTK 4 development files, OpenSSL 3,
-pkg-config, binutils, desktop-file-utils and snapd. Run from the checkout root.
+The [GTK client](work/snap.md) and [headless client](DAEMON.md#headless-snap)
+are separate manual builds. Use a native amd64 or arm64 Ubuntu 24.04 builder
+with Rust 1.85+, OpenSSL 3 development files, pkg-config, binutils and snapd.
+GTK also needs GTK 4 development files and desktop-file-utils. Run the desired
+build from the checkout root.
 
 ```sh
-nice -n 19 packaging/snap/build.sh
+nice -n 19 packaging/snap/build.sh       # rookparcel
+nice -n 19 packaging/snap/build.sh nox   # rookparcel-nox
 ```
 
-The script packages the GTK client with the core24 GNOME runtime. snapd manages
-updates and exports the desktop entry. The app omits the Jackett download,
-association controls, profile shortcuts and autostart in this build. Mounted
-drive access requires connecting `rookparcel:removable-media`.
+Both target core24 under strict confinement. snapd manages updates. Both builds
+omit the update check and Jackett download. GTK uses the GNOME runtime and
+exports a desktop entry through snapd. The app omits association controls,
+profile shortcuts and autostart. Mounted drive access requires connecting
+`rookparcel:removable-media`.
 
 Test a single matching artifact in a disposable Ubuntu desktop VM with snapd,
 Xvfb and a running user session bus. Use an empty test account without an
 existing Rookparcel snap. The test creates a new profile and synthetic torrent.
 
 ```sh
-snap_file="./dist/rookparcel_1.3.30_arm64.snap"  # substitute the exact file just built
+snap_file="./dist/rookparcel_1.3.31_arm64.snap"  # substitute the exact file just built
 sudo snap install --dangerous "$snap_file"
 nice -n 19 packaging/snap/smoke.sh
+```
+
+Test nox as a regular user with sudo in a disposable Ubuntu VM with curl, jq,
+OpenSSL and iproute2. Start with a fresh install and free ports 8080 and
+53658–53660. The test uses private loopback peers, changes the test login,
+restarts the service and deliberately kills its main process to check recovery.
+It disables the service on exit and leaves a synthetic library for further checks.
+
+```sh
+sudo snap install --dangerous ./dist/rookparcel-nox_1.3.31_arm64.snap
+nice -n 19 packaging/snap/nox/smoke.sh
 ```
 
 For an approved private upload, check the registered name and account, confirm
 the file checksum against the tested package and use
 [`snapcraft upload`](https://documentation.ubuntu.com/snapcraft/9.0/reference/commands/upload/)
-with the exact filename and **no `--release`**. Check `snapcraft revisions rookparcel`.
+with the exact filename and **no `--release`**. Check `snapcraft revisions rookparcel`
+or `snapcraft revisions rookparcel-nox` using credentials scoped to that name.
 Releasing to any channel and making the snap public need separate authorisation.
 
 ## Flatpak

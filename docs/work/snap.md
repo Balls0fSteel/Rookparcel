@@ -17,6 +17,9 @@ with the dashboard or `snapcraft revisions rookparcel`.
   with the host Downloads folder, named profile, second-instance magnet handoff
   and restart with the synthetic torrent. All 43 GTK tests passed in both
   configurations. GTK Clippy with Snap settings and workspace formatting passed.
+- [x] Repeated the GTK startup, magnet and restart tests with the shared
+  [1.3.31 nox builder](done/snap-nox.md). GTK's separate login1 `CanSuspend`
+  query was denied. Track the desktop completion action in [BACKLOG](../BACKLOG.md).
 - [ ] Upload `dist/rookparcel_1.3.30_arm64.snap` with [no channel](../RELEASING.md#snap).
   SHA-256 `b4a0a7083831dc437ecd46632c8bd6a96d1ae2e1dbc4e66df71937981d6e47f3`.
   The first attempt stopped at CLI authentication. The browser sign-in is

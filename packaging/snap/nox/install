@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+# Only on initial install. Preserve the administrator's choice across refreshes.
+snapctl stop --disable "$SNAP_INSTANCE_NAME.daemon"
+install -d -m 0700 -o _daemon_ -g _daemon_ "$SNAP_COMMON/state" "$SNAP_COMMON/downloads"
