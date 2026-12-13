@@ -3532,6 +3532,11 @@ fn set_piece_bars(on: bool) {
     set_detail_column(Page::Files, detail::FILE_PIECE_BAR_COLUMN, on);
 }
 
+/// Direction of the arrow beside a folder the user can fold.
+fn files_arrow(row: usize) -> Option<bool> {
+    with_app(|a| crate::add::folder_arrow(a.detail.file_tree()?, row)).flatten()
+}
+
 /// Expands (`Some(true)`), collapses (`Some(false)`) or toggles (`None`) the Files tab's folder
 /// in row `row`; when the rows changed, the list takes their new count with that row selected
 /// and focused. True when they changed.
@@ -8395,7 +8400,7 @@ mod search_tests {
     }
 
     /// The Files tab's folder tree (D62), through the window's own messages: the default view,
-    /// indents and icons, Left / Right, a click on a folder's icon and an activation (double
+    /// indents and icons, Left / Right, a click on an arrow or icon and an activation (double
     /// click, Enter) folding folders, Left on a file going to its folder, type-ahead by name,
     /// Tree View's box and menu item switching to the plain list and back. Everything is
     /// noted first and checked once the window is gone (a failed check must not leave it).
@@ -8495,6 +8500,12 @@ mod search_tests {
             let clicked = count();
             notify(NM_CLICK, 0, on_icon);
             let clicked_again = count();
+            let arrow = controls::tree_arrow_rect(lv, 0).unwrap();
+            let on_arrow = POINT { x: (arrow.left + arrow.right) / 2, y: on_icon.y };
+            notify(NM_CLICK, 0, on_arrow);
+            let folded = count();
+            notify(NM_CLICK, 0, on_arrow);
+            let unfolded = count();
             // Left on a file goes to its folder
             focus(2);
             key(VK_LEFT);
@@ -8533,9 +8544,10 @@ mod search_tests {
             );
             drop(window);
 
-            assert_eq!(start, (4, true, (0, true), (1, true), (0, true)));
+            assert_eq!(start, (4, true, (1, true), (2, true), (1, true)));
             assert_eq!((closed, opened), (2, 4));
             assert_eq!((clicked, clicked_again), (2, 4));
+            assert_eq!((folded, unfolded), (2, 4));
             assert_eq!(parent, Some(0));
             assert_eq!(activated, (2, Some("info.nfo".to_owned())));
             assert_eq!(typed, Some(1));
@@ -10253,18 +10265,14 @@ unsafe fn on_notify(hwnd: HWND, nm: *const NMHDR) -> LRESULT {
                 list_sort_click(page, (*(nm as *const NMLISTVIEW)).iSubItem.max(0) as usize);
                 0
             }
-            // a click on a folder's icon opens or closes it
+            // A click on a folder's arrow or icon opens or closes it.
             (i, NM_CLICK) if i == IDC_PAGE + Page::Files.index() => {
-                let ia = &*(nm as *const NMITEMACTIVATE);
-                let mut hit: LVHITTESTINFO = zeroed();
-                hit.pt = ia.ptAction;
-                let lv = (*nm).hwndFrom;
-                if send(lv, LVM_SUBITEMHITTEST, 0, &mut hit as *mut _ as LPARAM) >= 0
-                    && hit.iItem >= 0
-                    && hit.iSubItem == 0
-                    && hit.flags & LVHT_ONITEMICON != 0
+                if let Some((row, crate::add::TreePart::Expander)) =
+                    crate::add::tree_hit(&*(nm as *const NMITEMACTIVATE))
                 {
-                    files_folder(hit.iItem as usize, None);
+                    if files_arrow(row).is_some() {
+                        files_folder(row, None);
+                    }
                 }
                 0
             }
@@ -10307,12 +10315,14 @@ unsafe fn on_notify(hwnd: HWND, nm: *const NMHDR) -> LRESULT {
                 })
                 .unwrap_or(-1)
             }
-            // the Files tab's piece bars (D84), only while they are on
-            (i, NM_CUSTOMDRAW)
-                if i == IDC_PAGE + Page::Files.index()
-                    && with_app(|a| a.detail.piece_bars()) == Some(true) =>
-            {
-                files_custom_draw(&mut *(nm as *mut NMLVCUSTOMDRAW))
+            (i, NM_CUSTOMDRAW) if i == IDC_PAGE + Page::Files.index() => {
+                let cd = &mut *(nm as *mut NMLVCUSTOMDRAW);
+                let result = if with_app(|a| a.detail.piece_bars()) == Some(true) {
+                    files_custom_draw(cd)
+                } else {
+                    controls::selection_custom_draw(cd)
+                };
+                result | controls::tree_arrow(cd, files_arrow)
             }
             (i, NM_CUSTOMDRAW) if (IDC_PAGE..IDC_PAGE + Page::ALL.len()).contains(&i) => {
                 controls::selection_custom_draw(&mut *(nm as *mut NMLVCUSTOMDRAW))
@@ -10342,7 +10352,7 @@ unsafe fn on_notify(hwnd: HWND, nm: *const NMHDR) -> LRESULT {
                     with_app(|a| {
                         let Some(r) = a.detail.file_tree_row(di.item.iItem.max(0) as usize) else { return };
                         if di.item.mask & LVIF_INDENT != 0 {
-                            di.item.iIndent = r.depth as i32;
+                            di.item.iIndent = r.depth as i32 + 1; // leave a slot for the arrow
                         }
                         if di.item.mask & LVIF_IMAGE != 0 {
                             di.item.iImage = a.file_icons.row(r.folder, r.name);

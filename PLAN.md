@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-13_132652_1797164812
+Updated: 2026-12-13_134627_1797165987
 
 Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D98](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
@@ -40,6 +40,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Next steps
 
+- **1.3.24** (unreleased). Answer [#28](https://github.com/Balls0fSteel/Rookparcel/issues/28) when the Windows checkbox fix ships.
 - **1.3.23** (unreleased). Answer [#29](https://github.com/Balls0fSteel/Rookparcel/issues/29) when the Windows resize fix ships.
 - **Test time** ([measurements](docs/work/done/test-time.md)). Six early starts helped on Mac and Ubuntu. Before narrowing Windows CI, repeat on hosted Windows and guard the ignored-test inventory. Watch for another nextest `LEAK` on `piece_size2` (once in four default runs, none in 50 focused repeats).
 - **1.3.22** (unreleased). Check Simple setup and Advanced in native windows, refresh the wiki screenshot, and verify Auto during an SD card download.

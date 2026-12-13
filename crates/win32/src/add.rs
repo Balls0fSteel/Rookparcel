@@ -6,7 +6,7 @@
 //!
 //! The file tree is an owner-data list view over [`FileTree`]: only visible rows are asked for,
 //! so torrents with tens of thousands of files open at once. Folders are indented rows with the
-//! shell's folder icon; double-click, Enter, Left / Right or a click on the icon opens and closes
+//! shell's folder icon; double-click, Enter, Left / Right or a click on the arrow or icon toggles
 //! them. The check boxes are state images drawn with the theme at the list's DPI (on, off and
 //! mixed for folders whose files differ); a click on one, or Space, toggles the rows.
 
@@ -396,9 +396,31 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             return 0;
         }
         if msg == WM_NOTIFY && (*(lp as *const NMHDR)).idFrom == ID_FILES as usize {
-            // no state needed: also while the state is in use further up (a nested paint)
-            if (*(lp as *const NMHDR)).code == NM_CUSTOMDRAW {
-                let r = controls::selection_custom_draw(&mut *(lp as *mut NMLVCUSTOMDRAW));
+            let code = (*(lp as *const NMHDR)).code;
+            if matches!(code, NM_CLICK | NM_DBLCLK) {
+                // Hit testing asks this owner-data list for LVIF_INDENT. Do it before
+                // borrowing State so the nested LVN_GETDISPINFOW can answer (#28).
+                if let Some((row, part)) = tree_hit(&*(lp as *const NMITEMACTIVATE)) {
+                    dialogs::with_state(dlg, |st: &mut State| {
+                        if part == TreePart::Check {
+                            st.tree.toggle_checks(&[row]);
+                            changed(dlg, st);
+                        } else if (code == NM_DBLCLK || part == TreePart::Expander)
+                            && !st.tree.filter().is_on()
+                            && st.tree.toggle_expanded(row)
+                        {
+                            reshaped(dlg, st, row);
+                        }
+                    });
+                }
+                return 0;
+            }
+            if code == NM_CUSTOMDRAW {
+                let cd = &mut *(lp as *mut NMLVCUSTOMDRAW);
+                let r = controls::selection_custom_draw(cd)
+                    | controls::tree_arrow(cd, |row| {
+                        dialogs::with_state(dlg, |st: &mut State| folder_arrow(&st.tree, row)).flatten()
+                    });
                 SetWindowLongPtrW(dlg, DWLP_MSGRESULT, r);
                 return 1;
             }
@@ -743,6 +765,44 @@ unsafe fn tips(dlg: HWND, st: &mut State) {
     }
 }
 
+/// A filter pins matching folders open, so there is no expander to show.
+pub fn folder_arrow(tree: &FileTree, row: usize) -> Option<bool> {
+    if tree.filter().is_on() { None } else { tree.row(row)?.folder }
+}
+
+#[derive(PartialEq)]
+pub enum TreePart {
+    Check,
+    Expander,
+    Row,
+}
+
+/// Shared by Add and Files. Keep the list's own hit test for its state and shell
+/// images and include the arrow immediately before them in the folder target.
+pub unsafe fn tree_hit(ia: &NMITEMACTIVATE) -> Option<(usize, TreePart)> {
+    unsafe {
+        let lv = ia.hdr.hwndFrom;
+        let mut hit: LVHITTESTINFO = zeroed();
+        hit.pt = ia.ptAction;
+        if send(lv, LVM_SUBITEMHITTEST, 0, &mut hit as *mut _ as LPARAM) < 0 {
+            return None;
+        }
+        let row = usize::try_from(hit.iItem).ok()?;
+        let part = if hit.iSubItem != 0 {
+            TreePart::Row
+        } else if hit.flags & LVHT_ONITEMSTATEICON != 0 {
+            TreePart::Check
+        } else if hit.flags & LVHT_ONITEMICON != 0
+            || controls::tree_arrow_rect(lv, row).is_some_and(|r| (r.left..r.right).contains(&hit.pt.x))
+        {
+            TreePart::Expander
+        } else {
+            TreePart::Row
+        };
+        Some((row, part))
+    }
+}
+
 /// The shell's small icons for a folder tree's rows (this dialog's list and the main window's
 /// Files tab): closed and open folders, and one icon per file extension, looked up as rows are
 /// drawn. They index the shell's system image list, shared by every list that shows them
@@ -764,6 +824,13 @@ impl Default for ShellIcons {
 
 impl ShellIcons {
     pub(crate) unsafe fn load() -> ShellIcons {
+        // Production loads the system image list on one UI thread. In parallel
+        // window tests simultaneous first SHGetFileInfoW calls can return a null list.
+        #[cfg(test)]
+        let _guard = {
+            static LOAD: std::sync::Mutex<()> = std::sync::Mutex::new(());
+            LOAD.lock().unwrap()
+        };
         unsafe {
             let (list, closed) = shell_icon("folder", FILE_ATTRIBUTE_DIRECTORY, 0);
             let (_, open) = shell_icon("folder", FILE_ATTRIBUTE_DIRECTORY, SHGFI_OPENICON);
@@ -1042,23 +1109,6 @@ unsafe fn notify(dlg: HWND, st: &mut State, nm: *mut NMHDR) {
                 let di = &mut *(nm as *mut NMLVDISPINFOW);
                 display(st, &mut di.item);
             }
-            NM_CLICK | NM_DBLCLK => {
-                let ia = &*(nm as *const NMITEMACTIVATE);
-                let mut hit: LVHITTESTINFO = zeroed();
-                hit.pt = ia.ptAction;
-                if send(lv, LVM_SUBITEMHITTEST, 0, &mut hit as *mut _ as LPARAM) < 0 || hit.iItem < 0 {
-                    return;
-                }
-                let row = hit.iItem as usize;
-                if hit.flags & LVHT_ONITEMSTATEICON != 0 {
-                    st.tree.toggle_checks(&[row]);
-                    changed(dlg, st);
-                } else if (code == NM_DBLCLK || hit.flags & LVHT_ONITEMICON != 0)
-                    && st.tree.toggle_expanded(row)
-                {
-                    reshaped(dlg, st, row);
-                }
-            }
             NM_RETURN => {
                 if let Some(row) = controls::focused(lv) {
                     if st.tree.toggle_expanded(row) {
@@ -1121,7 +1171,7 @@ unsafe fn display(st: &mut State, it: &mut windows_sys::Win32::UI::Controls::LVI
     }
     if it.iSubItem == 0 {
         if it.mask & LVIF_INDENT != 0 {
-            it.iIndent = depth as i32;
+            it.iIndent = depth as i32 + 1; // leave a slot for the arrow
         }
         if it.mask & LVIF_IMAGE != 0 {
             it.iImage = st.icons.row(folder, &file_name);
@@ -1702,6 +1752,63 @@ mod tests {
         assert_eq!(f.prios(), [0, 0, 0, 0]);
         f.click(ID_ALL);
         assert_eq!(f.prios(), [4, 7, 4, 7], "priorities come back with the check marks");
+    }
+
+    /// Hit the check box immediately before each shell icon, at the list's actual
+    /// indentation and DPI. The list asks for the indent again during hit testing.
+    #[test]
+    fn clicks_on_nested_checkboxes_change_priorities_without_folding() {
+        use windows_sys::Win32::UI::Controls::{ImageList_GetIconSize, LVIR_ICON, LVM_GETITEMRECT};
+        let f = Fixture::new(&[("albums/live/a.bin", 1), ("albums/live/b", 2), ("other", 3)], setup());
+        enum Target {
+            Arrow,
+            Check,
+            Icon,
+        }
+        let click = |row: usize, target: Target| unsafe {
+            let mut icon: RECT = zeroed();
+            icon.left = LVIR_ICON as i32;
+            assert_ne!(send(f.lv(), LVM_GETITEMRECT, row, &mut icon as *mut _ as LPARAM), 0);
+            let (mut width, mut height) = (0, 0);
+            assert_ne!(ImageList_GetIconSize(f.st.checks, &mut width, &mut height), 0);
+            let mut ia: NMITEMACTIVATE = zeroed();
+            ia.hdr = NMHDR { hwndFrom: f.lv(), idFrom: ID_FILES as usize, code: NM_CLICK };
+            ia.iItem = row as i32;
+            ia.ptAction = POINT {
+                x: match target {
+                    Target::Check => icon.left - width / 2,
+                    Target::Icon => (icon.left + icon.right) / 2,
+                    Target::Arrow => {
+                        let r = controls::tree_arrow_rect(f.lv(), row).unwrap();
+                        (r.left + r.right) / 2
+                    }
+                },
+                y: (icon.top + icon.bottom) / 2,
+            };
+            SendMessageW(f.dlg, WM_NOTIFY, ia.hdr.idFrom, &ia as *const _ as LPARAM);
+        };
+        click(1, Target::Check);
+        assert_eq!(f.rows(), 5);
+        assert_eq!(f.prios(), [0, 0, 4]);
+        click(2, Target::Check);
+        assert_eq!(f.prios(), [4, 0, 4]);
+        assert_eq!(f.st.tree.row(0).unwrap().check, Check::Mixed);
+        click(1, Target::Icon);
+        assert_eq!(f.rows(), 3);
+        click(1, Target::Check);
+        assert_eq!(f.rows(), 3);
+        assert_eq!(f.prios(), [4, 4, 4]);
+        click(0, Target::Check);
+        assert_eq!(f.prios(), [0, 0, 4]);
+        click(1, Target::Arrow);
+        assert_eq!(f.rows(), 5);
+        assert_eq!(f.prios(), [0, 0, 4]);
+        f.filter("a.bin");
+        assert_eq!(folder_arrow(&f.st.tree, 1), None);
+        click(1, Target::Check);
+        assert_eq!(f.prios(), [4, 0, 4]);
+        f.filter("");
+        assert_eq!(f.rows(), 5);
     }
 
     #[test]

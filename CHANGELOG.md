@@ -4,6 +4,15 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-13_134627_1797165987 — 1.3.24, Win32 file tree clicks (#28)
+
+- Add New Torrent now lets Windows query the row indent during hit testing. Clicking a nested
+  check box could fold the folder or do nothing. Add and Files now show clickable arrows
+  next to folders unless a filter holds them open.
+- [Regression checks](docs/work/done/file-tree-clicks.md) passed on Windows 11 ARM64
+  (228 passed, 3 ignored) and x64 (both tree tests, light and dark Add dialog). Windows x64
+  Clippy and formatting passed. Verified direct clicks on macOS, GTK and the Web UI.
+
 ## 2026-12-13_132652_1797164812 — 1.3.23, Win32 resize trails (#29)
 
 - Dragging the Details divider could leave copies of the scrollbar and tab borders until the

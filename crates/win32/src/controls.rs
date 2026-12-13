@@ -443,6 +443,66 @@ pub unsafe fn selection_custom_draw(cd: &mut NMLVCUSTOMDRAW) -> LRESULT {
     }
 }
 
+/// The extra indent before the shell icon (and, in Add, the check box).
+/// Ask the list for the icon position so scrolling, column order and DPI carry
+/// through to both drawing and hit testing.
+pub unsafe fn tree_arrow_rect(lv: HWND, row: usize) -> Option<RECT> {
+    use windows_sys::Win32::UI::Controls::{LVIR_ICON, LVM_GETIMAGELIST, LVSIL_STATE};
+    unsafe {
+        let mut r: RECT = zeroed();
+        r.left = LVIR_ICON as i32;
+        if send(lv, LVM_GETITEMRECT, row, &mut r as *mut _ as LPARAM) == 0 {
+            return None;
+        }
+        let width = r.right - r.left;
+        let state = send(lv, LVM_GETIMAGELIST, LVSIL_STATE as usize, 0);
+        let (mut check, mut height) = (0, 0);
+        if state != 0 {
+            ImageList_GetIconSize(state, &mut check, &mut height);
+            // Leave a gap between the arrow and the check box.
+            check += width / 4;
+        }
+        r.right = r.left - check;
+        r.left = r.right - width;
+        (width > 0 && r.right <= cell_rect(lv, row, 0).right).then_some(r)
+    }
+}
+
+/// A disclosure triangle in the row's text colour, including on selected rows.
+/// Add this result to the list's usual custom drawing flags.
+pub unsafe fn tree_arrow(cd: &NMLVCUSTOMDRAW, folder: impl FnOnce(usize) -> Option<bool>) -> LRESULT {
+    let stage = cd.nmcd.dwDrawStage;
+    if !matches!(stage, CDDS_ITEMPREPAINT | CDDS_ITEMPOSTPAINT) || !is_paint(cd) {
+        return 0;
+    }
+    let row = cd.nmcd.dwItemSpec;
+    let Some(open) = folder(row) else { return 0 };
+    if stage == CDDS_ITEMPREPAINT {
+        return CDRF_NOTIFYPOSTPAINT as LRESULT;
+    }
+    unsafe {
+        let lv = cd.nmcd.hdr.hwndFrom;
+        let Some(r) = tree_arrow_rect(lv, row) else { return 0 };
+        let (x, y) = ((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+        let size = ((r.right - r.left) * 5 / 16).max(2);
+        let colour =
+            if is_selected(lv, row) { selection_colours(lv).1 } else { crate::theme::sys().window_text };
+        let brush = CreateSolidBrush(colour);
+        for i in 0..size {
+            let d = i - size / 2;
+            let half = size - i - 1;
+            let line = if open {
+                RECT { left: x - half, top: y + d, right: x + half + 1, bottom: y + d + 1 }
+            } else {
+                RECT { left: x + d, top: y - half, right: x + d + 1, bottom: y + half + 1 }
+            };
+            FillRect(cd.nmcd.hdc, &line, brush);
+        }
+        DeleteObject(brush);
+    }
+    0
+}
+
 /// Gives the tree view `tree` the image list `images` (its symbols at a new DPI), the indent
 /// following the images' width: a tree widens its indent for bigger images by itself but never
 /// narrows it for smaller ones, so a live change from 150 % back to 100 % kept the 150 % indent
