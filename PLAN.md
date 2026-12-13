@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-13_175804_1797181084
+Updated: 2026-12-13_190614_1797185174
 
 Read this file for current work. Load only the relevant sections of [detailed follow-ups](docs/BACKLOG.md) or [decisions D1-D98](docs/DECISIONS.md) when needed. Completed phase checklists and old reports are in the [history index](docs/archive/README.md); they are not the active plan.
 
@@ -19,6 +19,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Current status
 
+- **[1.3.27](docs/work/done/peer-rate.md)** fixes the Peer dl. estimate for fast peers. Answer #32 after release.
 - **[Mac signing and Homebrew](docs/work/macos-homebrew.md)** stopped at the owner's request after Apple returned code 7000 twice. Developer ID signing passed locally. The team lacks notarization access. No further retries planned.
 - **[1.3.26 published](docs/work/done/release-1.3.26.md) (1.3.22–1.3.26).** Simpler setup, clearer Auto limits, update links, Windows tree and resize fixes, [large Mac file lists and missing drives](docs/work/done/mac-add-tree.md).
 - **1.3.0 (2026-12-09), the release of 1.2.148-1.2.152 (D98: a minor version, as it drops macOS 11-15 for the Mac app):** issue #18's Port column (D94), issue #17's Peer dl. column (D96), issue #16's DHT, LSD and PeX rows in the Trackers tab (D97; remote protocol 26), issue #15's Tags button trail (Win32), and the Mac app in the system look on macOS 26 or later (D95). Open: answer issues #15-#18; BACKLOG "Peer dl. column" (the Win32 and Mac windows on a screen), "Trackers tab peer sources", issue #18's Hebrew string; the owner's two Mac choices (row height, status bar), [docs/work/macos-liquid-glass.md](docs/work/macos-liquid-glass.md). Tests: `cargo nextest run` (`.config/nextest.toml`); Windows servers from the `winlab-image` snapshot (`tools/hetzner-windows`).
@@ -104,5 +105,7 @@ Owner priorities recorded 2026-10-21 and reaffirmed 2026-10-23. Goals 1-3 are do
 - Theming (owner's wish: included and third-party themes, no extra resource use): the Web UI has them (D63) and the Windows program has dark mode (D64, [DARKMODE.md](docs/DARKMODE.md)); icon skins and the open checks are in [BACKLOG](docs/BACKLOG.md#themes-researched-2026-11-02_110639_1793613999-theme-pass-2026-11-09_152030_1794234030).
 
 ## Known TODOs
+
+- On macOS, Cargo warns about unused dependencies in the Win32 and GTK stubs (`rookparcel-nox` and `rookparcel-frontend` respectively).
 
 Use the topic headings in [BACKLOG.md](docs/BACKLOG.md) for unresolved implementation gaps, behavioral differences and specific unverified checks. Update the relevant topic when work lands; summarize its outcome in the changelog. Historical completed milestones belong in the [archive](docs/archive/README.md), not in this plan.

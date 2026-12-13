@@ -153,47 +153,51 @@ impl Stat {
 
 /// A peer's own download rate, estimated from the pieces it announces with HAVE (issue #17,
 /// D96; µTorrent's "Peer dl."). libtorrent 1.x kept a `remote_dl_rate` from the same messages;
-/// 2.0 reports 0, so this is our own: the newest [`HaveRate::MAX`] announcements of the last
-/// [`HaveRate::WINDOW`], and the bytes of all but the first of them over the time from the
-/// first to now. Pieces arrive whole, so a rate over one second would jump between 0 and a
-/// piece per second; over the window it settles, and it falls off once the HAVEs stop.
+/// 2.0 reports 0. Count every piece, sampling the running total at most five times a second.
+/// The oldest recent sample starts the clock, so its own piece is excluded. Measuring to
+/// now lets the rate fall once the HAVEs stop.
 #[derive(Clone, Debug, Default)]
 pub struct HaveRate {
-    /// When each counted piece was announced and its size, oldest first.
-    haves: VecDeque<(Instant, u32)>,
+    total: u64,
+    /// Time and total bytes through that HAVE, oldest first.
+    samples: VecDeque<(Instant, u64)>,
 }
 
 impl HaveRate {
     /// The time the estimate looks back over.
     pub const WINDOW: Duration = Duration::from_secs(60);
-    /// The most announcements kept: a fast peer of small pieces fills them in well under the
-    /// window, and the estimate is then over those.
+    /// The most samples kept per peer.
     pub const MAX: usize = 32;
+    /// A full history spans at least 31 × 200 ms, longer than MIN_SPAN. Keeping one sample
+    /// per HAVE capped the estimate at 31 pieces per five seconds on fast peers (#32).
+    const MIN_GAP: Duration = Duration::from_millis(200);
     /// The shortest time the bytes are divided by, so a batch of HAVEs sent at once does not
     /// read as a burst of speed.
     pub const MIN_SPAN: Duration = Duration::from_secs(5);
 
     /// A piece of `size` bytes the peer announced at `now`.
     pub fn add(&mut self, now: Instant, size: u32) {
-        self.forget_before(now);
-        if self.haves.len() == Self::MAX {
-            self.haves.pop_front();
+        self.total += u64::from(size);
+        if self.samples.back().is_some_and(|&(t, _)| now.saturating_duration_since(t) < Self::MIN_GAP) {
+            return;
         }
-        self.haves.push_back((now, size));
-    }
-
-    fn forget_before(&mut self, now: Instant) {
-        while self.haves.front().is_some_and(|&(t, _)| now.saturating_duration_since(t) > Self::WINDOW) {
-            self.haves.pop_front();
+        while self.samples.front().is_some_and(|&(t, _)| now.saturating_duration_since(t) > Self::WINDOW) {
+            self.samples.pop_front();
         }
+        if self.samples.len() == Self::MAX {
+            self.samples.pop_front();
+        }
+        self.samples.push_back((now, self.total));
     }
 
     /// Bytes per second at `now`; 0 with fewer than two announcements in the window.
     pub fn rate(&self, now: Instant) -> u32 {
-        let mut recent =
-            self.haves.iter().filter(|&&(t, _)| now.saturating_duration_since(t) <= Self::WINDOW);
-        let Some(&(first, _)) = recent.next() else { return 0 };
-        let bytes: u64 = recent.map(|&(_, s)| s as u64).sum();
+        let Some(&(first, baseline)) =
+            self.samples.iter().find(|&&(t, _)| now.saturating_duration_since(t) <= Self::WINDOW)
+        else {
+            return 0;
+        };
+        let bytes = self.total - baseline;
         let span = now.saturating_duration_since(first).max(Self::MIN_SPAN);
         (bytes as f64 / span.as_secs_f64()).min(u32::MAX as f64) as u32
     }
@@ -236,21 +240,45 @@ mod tests {
         assert!(r.rate(at(80)) < r.rate(at(40)));
         assert_eq!(r.rate(at(40) + HaveRate::WINDOW + Duration::from_secs(1)), 0);
 
-        // a batch of HAVEs sent at once is not a burst of speed
+        // A batch shares a sample but counts every byte after the first piece, including
+        // a short final piece and totals over 4 GiB. The five-second minimum still applies.
         let mut b = HaveRate::default();
-        for _ in 0..10 {
+        b.add(at(0), PIECE);
+        for _ in 0..4096 {
             b.add(at(0), PIECE);
         }
-        assert_eq!(b.rate(at(0)), 9 * PIECE / 5);
+        b.add(at(0), 1024);
+        assert_eq!(b.rate(at(0)), ((4096 * u64::from(PIECE) + 1024) / 5) as u32);
 
-        // only the newest MAX are kept, and the old ones go as new ones come
+        // only the newest MAX samples are kept, and the old ones go as new ones come
         let mut m = HaveRate::default();
         for i in 0..100 {
             m.add(at(i), PIECE);
         }
-        assert_eq!(m.haves.len(), HaveRate::MAX);
+        assert_eq!(m.samples.len(), HaveRate::MAX);
         m.add(at(500), PIECE);
-        assert_eq!(m.haves.len(), 1);
+        assert_eq!(m.samples.len(), 1);
+        assert_eq!(m.rate(at(500)), 0);
+    }
+
+    #[test]
+    fn fast_peer_rates_follow_the_announcement_rate() {
+        // #32: counting at most 31 pieces over at least 5 s pinned these at 3.1 and 12.4 MB/s.
+        let start = Instant::now();
+        for piece in [512 << 10, 2 << 20] {
+            let mut r = HaveRate::default();
+            let mut now = start;
+            r.add(now, piece);
+            for per_sec in [20, 10] {
+                for _ in 0..12 * per_sec {
+                    now += Duration::from_millis(1000 / per_sec);
+                    r.add(now, piece);
+                }
+                assert_eq!(r.rate(now), piece * per_sec as u32);
+            }
+            assert!(r.rate(now + Duration::from_secs(5)) < r.rate(now));
+            assert_eq!(r.rate(now + HaveRate::WINDOW + Duration::from_secs(1)), 0);
+        }
     }
 
     #[test]

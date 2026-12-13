@@ -50,13 +50,13 @@ and peer counts, in Win32, GTK, the Mac, the Web UI and the qBittorrent API
 
 The engine's estimate of each peer's own download rate and the **Peer dl.** column with **Show
 Peer Download Speed** in Win32, GTK, the Mac and the Web UI ([work file](work/done/peer-dl-column.md)).
+[Fast peer checks](work/done/peer-rate.md) compared the estimate with a measured local download in 1.3.27 (#32).
 Open:
 
 - **Answer issue #17** (the owner: posting is outward-facing) once 1.2.150 is released.
 - **Translations:** the two strings in the 34 tables are machine translations, unreviewed.
-- **Not seen on a screen:** the Win32 and Mac windows with the column (their tests, GTK under Xvfb and a
-  real swarm in the Web UI only). A swarm with fast leechers, to see the estimate against a
-  known rate; the Ubuntu swarm had four slow ones.
+- Check the column in the Win32 and Mac windows on screen. Previous checks covered their tests,
+  GTK under Xvfb and a real swarm in the Web UI.
 
 ## Peers tab Port column (D94; issue #18; built 2026-12-09, 1.2.148)
 

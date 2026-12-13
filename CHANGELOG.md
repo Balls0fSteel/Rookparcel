@@ -4,6 +4,11 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-13_190614_1797185174 — 1.3.27, Peer dl. on fast torrents (#32)
+
+- Sampling cumulative bytes removes the fixed ceiling of 31 pieces per five seconds. [Loopback tests](docs/work/done/peer-rate.md) reproduced both reported speeds and verified the fix on a 192 MiB download.
+- All 2,178 enabled macOS tests passed, along with macOS and Windows x64 Clippy, Rust 1.85 core checks and formatting.
+
 ## 2026-12-13_175804_1797181084 — [1.3.26 published](https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.26)
 
 - [Release checks](docs/work/done/release-1.3.26.md) passed on the tagged commit, including
