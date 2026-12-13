@@ -1,6 +1,6 @@
 # Planning and changelog history
 
-Last updated: 2026-12-12_090637_1797062797
+Last updated: 2026-12-13_132039_1797164439
 
 Start with [PLAN.md](../../PLAN.md) and [CHANGELOG.md](../../CHANGELOG.md). Active decision rationale is in [DECISIONS.md](../DECISIONS.md); detailed unfinished work is in [BACKLOG.md](../BACKLOG.md).
 
@@ -150,3 +150,4 @@ Keep archives as plain Markdown so Git diffs, repository browsing and targeted s
 | [Changelog, 1.3.9 to 1.3.12](CHANGELOG-2026-12-11-v1.3.9-v1.3.12-2026-12-11_165619_1797004579.md) | `2026-12-11_100945_1796980185` through `2026-12-11_120141_1796986901` | 5 entries moved verbatim from the root changelog on 2026-12-11_165619_1797004579: contrib/rookery, the Web UI password from outside the Web UI (D101, 1.3.9), movable WebUI dialogs (1.3.10), Expand All / Collapse All (issue #22, D102, 1.3.11) and its check on screen (1.3.12). |
 | [Changelog, 1.3.13 to 1.3.14](CHANGELOG-2026-12-11-v1.3.13-v1.3.14-2026-12-11_214321_1797021801.md) | `2026-12-11_120758_1796987278` through `2026-12-11_141836_1796995116` | 3 entries moved verbatim from the root changelog on 2026-12-11_214321_1797021801: the Win32 comment tooltip (1.3.13), the memory card proposal (D103) and FAT32's 4 GB refusal (D104, 1.3.14). |
 | [Changelog, 1.3.15 to 1.3.16](CHANGELOG-2026-12-11-v1.3.15-v1.3.16-2026-12-12_090637_1797062797.md) | `2026-12-11_151401_1796998441` through `2026-12-11_160540_1797001540` | Two entries on disk pacing and in-order downloads moved verbatim on 2026-12-12_090637_1797062797. |
+| [Changelog, 1.3.17](CHANGELOG-2026-12-11-v1.3.17-2026-12-13_132039_1797164439.md) | `2026-12-11_165619_1797004579` | What's New (D105), moved verbatim on 2026-12-13_132039_1797164439. |

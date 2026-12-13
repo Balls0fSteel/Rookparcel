@@ -882,6 +882,26 @@ fn lock_folder(dir: &Path) -> Result<Option<lockfile::Lock>, ()> {
     }
 }
 
+/// The panel class is shared process-wide. Every test window must register it
+/// with the same redraw styles as the app, whichever test creates it first.
+unsafe fn register_main_classes(instance: windows_sys::Win32::Foundation::HINSTANCE, class: PCWSTR) {
+    unsafe {
+        let mut wc: WNDCLASSEXW = zeroed();
+        wc.cbSize = size_of::<WNDCLASSEXW>() as u32;
+        wc.lpfnWndProc = Some(wndproc);
+        wc.hInstance = instance;
+        wc.hCursor = LoadCursorW(null_mut(), IDC_ARROW);
+        wc.hbrBackground = (COLOR_BTNFACE + 1) as usize as HBRUSH;
+        wc.lpszClassName = class;
+        RegisterClassExW(&wc);
+        wc.lpfnWndProc = Some(panel_proc);
+        wc.hbrBackground = null_mut();
+        wc.style = CS_HREDRAW | CS_VREDRAW;
+        wc.lpszClassName = PANEL_CLASS;
+        RegisterClassExW(&wc);
+    }
+}
+
 pub fn run(args: Args) -> i32 {
     // before any window or message box
     let lang_problems = init_language();
@@ -1045,20 +1065,8 @@ pub fn run(args: Args) -> i32 {
 
     unsafe {
         let instance = GetModuleHandleW(null());
-        let mut wc: WNDCLASSEXW = zeroed();
-        wc.cbSize = size_of::<WNDCLASSEXW>() as u32;
-        wc.lpfnWndProc = Some(wndproc);
-        wc.hInstance = instance;
-        wc.hCursor = LoadCursorW(null_mut(), IDC_ARROW);
-        wc.hbrBackground = (COLOR_BTNFACE + 1) as usize as HBRUSH;
         let class = if crate::remote_ui::is_remote() { REMOTE_CLASS } else { main_class() };
-        wc.lpszClassName = class;
-        RegisterClassExW(&wc);
-        wc.lpfnWndProc = Some(panel_proc);
-        wc.hbrBackground = null_mut();
-        wc.style = CS_HREDRAW | CS_VREDRAW;
-        wc.lpszClassName = PANEL_CLASS;
-        RegisterClassExW(&wc);
+        register_main_classes(instance, class);
 
         let title = wide(&profile::name_build());
         let hwnd = CreateWindowExW(
@@ -2257,6 +2265,17 @@ unsafe fn layout(hwnd: HWND) {
             // the tab control's body and every control on the strip
             RedrawWindow(hwnd, &r, null_mut(), RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
         }
+    }
+}
+
+/// Finish the pending paints before another resize can copy the previous frame's
+/// scrollbar or tab borders (#29). WM_PAINT can wait behind a stream of mouse
+/// moves. Include the children even with WS_CLIPCHILDREN, without invalidating
+/// the whole window and its lists on every step.
+unsafe fn resize(hwnd: HWND) {
+    unsafe {
+        layout(hwnd);
+        RedrawWindow(hwnd, null(), null_mut(), RDW_UPDATENOW | RDW_ALLCHILDREN);
     }
 }
 
@@ -4513,7 +4532,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                         hide_to_tray(hwnd);
                     }
                 } else {
-                    layout(hwnd);
+                    resize(hwnd);
                     // restored from the taskbar
                     if IsWindowVisible(hwnd) != 0 {
                         post_held_update(hwnd);
@@ -4646,7 +4665,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                     true
                 });
                 if moved == Some(true) {
-                    layout(hwnd);
+                    resize(hwnd);
                 }
                 0
             }
@@ -7541,15 +7560,7 @@ mod url_tests {
             };
             InitCommonControlsEx(&icc);
             let instance = GetModuleHandleW(null());
-            let mut wc: WNDCLASSEXW = zeroed();
-            wc.cbSize = size_of::<WNDCLASSEXW>() as u32;
-            wc.lpfnWndProc = Some(wndproc);
-            wc.hInstance = instance;
-            wc.lpszClassName = w!("RookparcelUrlTestWnd");
-            RegisterClassExW(&wc);
-            wc.lpfnWndProc = Some(panel_proc);
-            wc.lpszClassName = PANEL_CLASS;
-            RegisterClassExW(&wc);
+            register_main_classes(instance, w!("RookparcelUrlTestWnd"));
             let hwnd = CreateWindowExW(
                 0,
                 w!("RookparcelUrlTestWnd"),
@@ -7724,15 +7735,7 @@ mod search_tests {
             };
             InitCommonControlsEx(&icc);
             let instance = GetModuleHandleW(null());
-            let mut wc: WNDCLASSEXW = zeroed();
-            wc.cbSize = size_of::<WNDCLASSEXW>() as u32;
-            wc.lpfnWndProc = Some(wndproc);
-            wc.hInstance = instance;
-            wc.lpszClassName = w!("RookparcelSearchTestWnd");
-            RegisterClassExW(&wc);
-            wc.lpfnWndProc = Some(panel_proc);
-            wc.lpszClassName = PANEL_CLASS;
-            RegisterClassExW(&wc);
+            register_main_classes(instance, w!("RookparcelSearchTestWnd"));
             let hwnd = CreateWindowExW(
                 0,
                 w!("RookparcelSearchTestWnd"),
@@ -8004,15 +8007,7 @@ mod search_tests {
             };
             InitCommonControlsEx(&icc);
             let instance = GetModuleHandleW(null());
-            let mut wc: WNDCLASSEXW = zeroed();
-            wc.cbSize = size_of::<WNDCLASSEXW>() as u32;
-            wc.lpfnWndProc = Some(wndproc);
-            wc.hInstance = instance;
-            wc.lpszClassName = w!("RookparcelTypeAheadTestWnd");
-            RegisterClassExW(&wc);
-            wc.lpfnWndProc = Some(panel_proc);
-            wc.lpszClassName = PANEL_CLASS;
-            RegisterClassExW(&wc);
+            register_main_classes(instance, w!("RookparcelTypeAheadTestWnd"));
             let hwnd = CreateWindowExW(
                 0,
                 w!("RookparcelTypeAheadTestWnd"),
@@ -8094,15 +8089,7 @@ mod search_tests {
             };
             InitCommonControlsEx(&icc);
             let instance = GetModuleHandleW(null());
-            let mut wc: WNDCLASSEXW = zeroed();
-            wc.cbSize = size_of::<WNDCLASSEXW>() as u32;
-            wc.lpfnWndProc = Some(wndproc);
-            wc.hInstance = instance;
-            wc.lpszClassName = w!("RookparcelFilesFilterTestWnd");
-            RegisterClassExW(&wc);
-            wc.lpfnWndProc = Some(panel_proc);
-            wc.lpszClassName = PANEL_CLASS;
-            RegisterClassExW(&wc);
+            register_main_classes(instance, w!("RookparcelFilesFilterTestWnd"));
             let hwnd = CreateWindowExW(
                 0,
                 w!("RookparcelFilesFilterTestWnd"),
@@ -8216,15 +8203,7 @@ mod search_tests {
             };
             InitCommonControlsEx(&icc);
             let instance = GetModuleHandleW(null());
-            let mut wc: WNDCLASSEXW = zeroed();
-            wc.cbSize = size_of::<WNDCLASSEXW>() as u32;
-            wc.lpfnWndProc = Some(wndproc);
-            wc.hInstance = instance;
-            wc.lpszClassName = w!("RookparcelPieceBarsTestWnd");
-            RegisterClassExW(&wc);
-            wc.lpfnWndProc = Some(panel_proc);
-            wc.lpszClassName = PANEL_CLASS;
-            RegisterClassExW(&wc);
+            register_main_classes(instance, w!("RookparcelPieceBarsTestWnd"));
             let hwnd = CreateWindowExW(
                 0,
                 w!("RookparcelPieceBarsTestWnd"),
@@ -8328,15 +8307,7 @@ mod search_tests {
             };
             InitCommonControlsEx(&icc);
             let instance = GetModuleHandleW(null());
-            let mut wc: WNDCLASSEXW = zeroed();
-            wc.cbSize = size_of::<WNDCLASSEXW>() as u32;
-            wc.lpfnWndProc = Some(wndproc);
-            wc.hInstance = instance;
-            wc.lpszClassName = w!("RookparcelDetailColumnsTestWnd");
-            RegisterClassExW(&wc);
-            wc.lpfnWndProc = Some(panel_proc);
-            wc.lpszClassName = PANEL_CLASS;
-            RegisterClassExW(&wc);
+            register_main_classes(instance, w!("RookparcelDetailColumnsTestWnd"));
             let hwnd = CreateWindowExW(
                 0,
                 w!("RookparcelDetailColumnsTestWnd"),
@@ -8441,15 +8412,7 @@ mod search_tests {
             };
             InitCommonControlsEx(&icc);
             let instance = GetModuleHandleW(null());
-            let mut wc: WNDCLASSEXW = zeroed();
-            wc.cbSize = size_of::<WNDCLASSEXW>() as u32;
-            wc.lpfnWndProc = Some(wndproc);
-            wc.hInstance = instance;
-            wc.lpszClassName = w!("RookparcelFilesTreeTestWnd");
-            RegisterClassExW(&wc);
-            wc.lpfnWndProc = Some(panel_proc);
-            wc.lpszClassName = PANEL_CLASS;
-            RegisterClassExW(&wc);
+            register_main_classes(instance, w!("RookparcelFilesTreeTestWnd"));
             let hwnd = CreateWindowExW(
                 0,
                 w!("RookparcelFilesTreeTestWnd"),
@@ -8602,15 +8565,7 @@ mod search_tests {
             };
             InitCommonControlsEx(&icc);
             let instance = GetModuleHandleW(null());
-            let mut wc: WNDCLASSEXW = zeroed();
-            wc.cbSize = size_of::<WNDCLASSEXW>() as u32;
-            wc.lpfnWndProc = Some(wndproc);
-            wc.hInstance = instance;
-            wc.lpszClassName = w!("RookparcelFilesSortTestWnd");
-            RegisterClassExW(&wc);
-            wc.lpfnWndProc = Some(panel_proc);
-            wc.lpszClassName = PANEL_CLASS;
-            RegisterClassExW(&wc);
+            register_main_classes(instance, w!("RookparcelFilesSortTestWnd"));
             let hwnd = CreateWindowExW(
                 0,
                 w!("RookparcelFilesSortTestWnd"),
@@ -8733,15 +8688,7 @@ mod search_tests {
             };
             InitCommonControlsEx(&icc);
             let instance = GetModuleHandleW(null());
-            let mut wc: WNDCLASSEXW = zeroed();
-            wc.cbSize = size_of::<WNDCLASSEXW>() as u32;
-            wc.lpfnWndProc = Some(wndproc);
-            wc.hInstance = instance;
-            wc.lpszClassName = w!("RookparcelListSortTestWnd");
-            RegisterClassExW(&wc);
-            wc.lpfnWndProc = Some(panel_proc);
-            wc.lpszClassName = PANEL_CLASS;
-            RegisterClassExW(&wc);
+            register_main_classes(instance, w!("RookparcelListSortTestWnd"));
             let hwnd = CreateWindowExW(
                 0,
                 w!("RookparcelListSortTestWnd"),
@@ -11567,15 +11514,7 @@ mod tests {
             };
             InitCommonControlsEx(&icc);
             let instance = GetModuleHandleW(null());
-            let mut wc: WNDCLASSEXW = zeroed();
-            wc.cbSize = size_of::<WNDCLASSEXW>() as u32;
-            wc.lpfnWndProc = Some(wndproc);
-            wc.hInstance = instance;
-            wc.lpszClassName = w!("RookparcelPortColumnTestWnd");
-            RegisterClassExW(&wc);
-            wc.lpfnWndProc = Some(panel_proc);
-            wc.lpszClassName = PANEL_CLASS;
-            RegisterClassExW(&wc);
+            register_main_classes(instance, w!("RookparcelPortColumnTestWnd"));
             let hwnd = CreateWindowExW(
                 0,
                 w!("RookparcelPortColumnTestWnd"),
@@ -11870,25 +11809,7 @@ mod tests {
         assert_eq!(tree_target(&items, Some(TREE_FIXED), &Filter::Tag("gone".into())), None);
     }
 
-    /// What the header's and the tree's right-click menus held, without a right-click: Options >
-    /// Columns (the header's column menu, filled as it opens; its items show and hide columns),
-    /// the Tags group's New Tag button and the selected tag's Delete Tag button, whose click is
-    /// posted to the window and neither selects nor drags.
-    /// Issue #15: the Tags row's + and a selected tag's delete button sit at the category list's
-    /// right edge, painted by us; when the list gets wider or narrower, their column is painted
-    /// again at the old edge and the new, so no copy of a button stays behind.
-    #[test]
-    fn the_tree_buttons_leave_no_trail_when_the_panel_is_resized() {
-        use windows_sys::Win32::Graphics::Gdi::{
-            CreateRectRgn, DeleteObject, GetUpdateRgn, PtInRegion, ValidateRect,
-        };
-        let covers = |rgn, r: RECT| unsafe {
-            PtInRegion(rgn, r.left, r.top) != 0 && PtInRegion(rgn, r.right - 1, r.bottom - 1) != 0
-        };
-        let column = tree_button_column(300, 420, 20, 500);
-        assert_eq!((column.left, column.right, column.bottom), (260, 420, 500), "both edges, a button wide");
-        assert_eq!(tree_button_column(420, 300, 20, 500).left, 260, "narrower: the same column");
-        assert_eq!(tree_button_column(10, 200, 20, 500).left, 0, "not left of the list");
+    fn resize_window() -> TestWindow {
         unsafe {
             let icc = INITCOMMONCONTROLSEX {
                 dwSize: size_of::<INITCOMMONCONTROLSEX>() as u32,
@@ -11900,19 +11821,11 @@ mod tests {
             };
             InitCommonControlsEx(&icc);
             let instance = GetModuleHandleW(null());
-            let mut wc: WNDCLASSEXW = zeroed();
-            wc.cbSize = size_of::<WNDCLASSEXW>() as u32;
-            wc.lpfnWndProc = Some(wndproc);
-            wc.hInstance = instance;
-            wc.lpszClassName = w!("RookparcelTreeTrailTestWnd");
-            RegisterClassExW(&wc);
-            wc.lpfnWndProc = Some(panel_proc);
-            wc.lpszClassName = PANEL_CLASS;
-            RegisterClassExW(&wc);
+            register_main_classes(instance, w!("RookparcelResizeTestWnd"));
             let hwnd = CreateWindowExW(
                 WS_EX_NOACTIVATE,
-                w!("RookparcelTreeTrailTestWnd"),
-                w!("Rookparcel tree trail test"),
+                w!("RookparcelResizeTestWnd"),
+                w!("Rookparcel resize test"),
                 WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                 0,
                 0,
@@ -11932,9 +11845,146 @@ mod tests {
             let mut prefs = Prefs::default();
             prefs.set_bool("ui.show_add_dialog", false);
             init(hwnd, session, prefs);
-            // an update region is kept only for a window on screen
+            // Windows keeps an update region only for a visible window.
             ShowWindow(hwnd, SW_SHOWNOACTIVATE);
             layout(hwnd);
+            window
+        }
+    }
+
+    /// Read the window's client surface including its children (DCX_CACHE without
+    /// DCX_CLIPCHILDREN), independent of where other tests have their windows.
+    unsafe fn client_pixels(hwnd: HWND) -> (usize, Vec<u32>) {
+        unsafe {
+            let mut r: RECT = zeroed();
+            GetClientRect(hwnd, &mut r);
+            let (w, h) = (r.right, r.bottom);
+            assert!(w > 0 && h > 0);
+            let mut pixels = vec![0u32; (w * h) as usize];
+            let dc = GetDCEx(hwnd, null_mut(), DCX_CACHE);
+            assert!(!dc.is_null());
+            let mem = CreateCompatibleDC(dc);
+            let bmp = CreateCompatibleBitmap(dc, w, h);
+            let old = SelectObject(mem, bmp);
+            let copied = BitBlt(mem, 0, 0, w, h, dc, 0, 0, SRCCOPY);
+            SelectObject(mem, old);
+            let mut info: BITMAPINFO = zeroed();
+            info.bmiHeader.biSize = size_of::<BITMAPINFOHEADER>() as u32;
+            info.bmiHeader.biWidth = w;
+            info.bmiHeader.biHeight = -h;
+            info.bmiHeader.biPlanes = 1;
+            info.bmiHeader.biBitCount = 32;
+            let rows = GetDIBits(dc, bmp, 0, h as u32, pixels.as_mut_ptr().cast(), &mut info, DIB_RGB_COLORS);
+            DeleteObject(bmp);
+            DeleteDC(mem);
+            ReleaseDC(hwnd, dc);
+            assert_ne!(copied, 0);
+            assert_eq!(rows, h);
+            assert!(pixels.iter().any(|&p| p != pixels[0]), "blank capture");
+            (w as usize, pixels)
+        }
+    }
+
+    /// #29: a busy mouse queue can postpone WM_PAINT until the drag ends. Before
+    /// pumping any messages, each step should already look like a full repaint at
+    /// that size. This also catches pixels never invalidated at all (#15).
+    #[test]
+    fn resize_paints_each_step_before_the_next_mouse_move() {
+        unsafe {
+            let window = resize_window();
+            let hwnd = window.0;
+            let check = |page: Page, action: &str, step: i32| {
+                let (w, before) = client_pixels(hwnd);
+                let full = RDW_INVALIDATE | RDW_FRAME | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW;
+                assert_ne!(RedrawWindow(hwnd, null(), null_mut(), full), 0);
+                let (_, after) = client_pixels(hwnd);
+                // The fourth byte of a 32-bit BI_RGB pixel is unused.
+                if let Some(i) = before.iter().zip(after).position(|(a, b)| (a ^ b) & 0xffffff != 0) {
+                    panic!("{page:?} {action} {step}: stale pixel at ({}, {})", i % w, i / w);
+                }
+            };
+            let point = |x: i32, y: i32| ((y << 16) | x) as LPARAM;
+            let dpi = GetDpiForWindow(hwnd);
+            let lv = with_app(|a| a.lv).unwrap();
+            // The report showed Pieces, the side panel hidden and a horizontal
+            // scrollbar on the torrent list. Include long drags in a large window.
+            let cases = Page::ALL.map(|page| (page, false));
+            for (page, large) in cases.into_iter().chain([(Page::Files, true), (Page::Pieces, true)]) {
+                let show_tree = !(large && page == Page::Pieces);
+                let (w, h) = if large { (1600, 1000) } else { (900, 600) };
+                let (w, h) = (scale(w, dpi), scale(h, dpi));
+                let size = |step: i32| {
+                    assert_ne!(
+                        SetWindowPos(
+                            hwnd,
+                            null_mut(),
+                            0,
+                            0,
+                            w + step,
+                            h + step,
+                            SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE
+                        ),
+                        0
+                    );
+                };
+                size(0);
+                assert_ne!(send(lv, LVM_SETCOLUMNWIDTH, 0, (w + 200) as LPARAM), 0);
+                with_app(|a| a.show_tree = show_tree);
+                update_visibility(hwnd);
+                select_page(page);
+                RedrawWindow(hwnd, null(), null_mut(), RDW_UPDATENOW | RDW_ALLCHILDREN);
+                for split in [Split::Details, Split::Tree] {
+                    if split == Split::Tree && !show_tree {
+                        continue;
+                    }
+                    let vertical = split == Split::Details;
+                    let action = if vertical { "details" } else { "tree" };
+                    let edge =
+                        || with_app(|a| if vertical { a.split_details } else { a.split_tree }).unwrap();
+                    let r = edge();
+                    let (x, y) = (r.left + 1, r.top + 1);
+                    send(hwnd, WM_LBUTTONDOWN, 0, point(x, y));
+                    assert!(with_app(|a| a.drag == Some(split)).unwrap());
+                    let steps = if large { [96, -72, 4, 0] } else { [4, 8, -8, 0] };
+                    for step in steps {
+                        let pos = if vertical { point(x, r.bottom + step) } else { point(r.left + step, y) };
+                        send(hwnd, WM_MOUSEMOVE, 0, pos);
+                        let moved = edge();
+                        let delta = if vertical { moved.bottom - r.bottom } else { moved.left - r.left };
+                        assert!(
+                            (delta - step).abs() <= 2,
+                            "{page:?} {action} moved by {delta}, expected {step}"
+                        );
+                        check(page, action, step);
+                    }
+                    send(hwnd, WM_LBUTTONUP, 0, point(x, y));
+                }
+                let delta = if large { 120 } else { 12 };
+                for step in [delta, -delta, 0] {
+                    size(step);
+                    check(page, "window", step);
+                }
+            }
+        }
+    }
+
+    /// Issue #15: the Tags row's + and a selected tag's delete button sit at the category list's
+    /// right edge, painted by us; when the list gets wider or narrower, their column is painted
+    /// again at the old edge and the new, so no copy of a button stays behind.
+    #[test]
+    fn the_tree_buttons_leave_no_trail_when_the_panel_is_resized() {
+        use windows_sys::Win32::Graphics::Gdi::{
+            CreateRectRgn, DeleteObject, GetUpdateRgn, PtInRegion, ValidateRect,
+        };
+        let covers = |rgn, r: RECT| unsafe {
+            PtInRegion(rgn, r.left, r.top) != 0 && PtInRegion(rgn, r.right - 1, r.bottom - 1) != 0
+        };
+        let column = tree_button_column(300, 420, 20, 500);
+        assert_eq!((column.left, column.right, column.bottom), (260, 420, 500), "both edges, a button wide");
+        assert_eq!(tree_button_column(420, 300, 20, 500).left, 260, "narrower: the same column");
+        assert_eq!(tree_button_column(10, 200, 20, 500).left, 0, "not left of the list");
+        unsafe {
+            let window = resize_window();
             change_tags(|a| {
                 tags::create(&mut a.list, &mut a.prefs, "tv").unwrap();
             });
@@ -11980,6 +12030,10 @@ mod tests {
         }
     }
 
+    /// What the header's and the tree's right-click menus held, without a right-click: Options >
+    /// Columns (the header's column menu, filled as it opens; its items show and hide columns),
+    /// the Tags group's New Tag button and the selected tag's Delete Tag button, whose click is
+    /// posted to the window and neither selects nor drags.
     #[test]
     fn columns_and_tags_need_no_right_click() {
         unsafe {
@@ -11993,15 +12047,7 @@ mod tests {
             };
             InitCommonControlsEx(&icc);
             let instance = GetModuleHandleW(null());
-            let mut wc: WNDCLASSEXW = zeroed();
-            wc.cbSize = size_of::<WNDCLASSEXW>() as u32;
-            wc.lpfnWndProc = Some(wndproc);
-            wc.hInstance = instance;
-            wc.lpszClassName = w!("RookparcelNoRightClickTestWnd");
-            RegisterClassExW(&wc);
-            wc.lpfnWndProc = Some(panel_proc);
-            wc.lpszClassName = PANEL_CLASS;
-            RegisterClassExW(&wc);
+            register_main_classes(instance, w!("RookparcelNoRightClickTestWnd"));
             let hwnd = CreateWindowExW(
                 0,
                 w!("RookparcelNoRightClickTestWnd"),

@@ -4,6 +4,15 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-13_132652_1797164812 — 1.3.23, Win32 resize trails (#29)
+
+- Dragging the Details divider could leave copies of the scrollbar and tab borders until the
+  mouse stopped. Both dividers and window resizing now finish pending paints after layout.
+- The [resize test](docs/work/done/win32-resize.md) compares 95 frames with fresh repaints.
+  All test windows now use the app's panel redraw styles, fixing a test-order failure on Speed.
+- Windows 11 ARM64 VM, 227 passed and 3 ignored. The test also passed three times at
+  1920×1200. Windows x64 Clippy passed. Archived the 1.3.17 entry.
+
 ## 2026-12-13_102858_1797154138 — Build output cleanup
 
 - `target/` had reached 233 GB, about 200 GB of it Windows `.pdb`/`.exe` build output
@@ -170,29 +179,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
   handle lengths, stuck and dead syncing threads, the cap overflow, What's New surviving a save
   and a restart, `rebase`, foreign hashes and the GTK tray ids. Win32 What's New seen on screen.
 - **Left (BACKLOG "Release review 1.3.18"):** see there.
-
-## 2026-12-11_165619_1797004579: 1.3.17, What's New after an update (D105)
-
-- **Owner's request:** new features should be offered to users, not buried in Preferences; in
-  this version for every GUI and the Web UI; in remote mode answered wherever it shows first.
-- **Done:** `frontend::whats_new` lists the features worth a look (1.3.16 in-order downloads,
-  1.3.15 the disk's pace, 1.3.11 collapsed folders, 1.3.7 detail columns, 1.3.4 status-bar
-  limits) with their Preferences fields and an `offer` check (a box already on is not asked).
-  After an update the entries newer than `ui.whats_new_seen` (else `check.version`, D70) show
-  once in the Setup Guide's window (`Guide::whats_new`; only Finish writes, only what changed):
-  Win32, GTK and the Mac when the main window is first on screen (held through tray, minimized
-  and locked starts), the Web UI when the page connects (`hello.whats_new`, `GET`/`POST
-  /pa/whats-new`, a dialog drawn with the Preferences fields). Help > What's New (the Web UI's
-  toolbar and phone menu) shows every entry. Seen is kept in `rookparcel.ini`, nox's
-  `webui.json`, the window's own for its hosted Web UI, and the server's for a remote window
-  (`Hello::whats_new_seen`, `Command::WhatsNewSeen`; remote protocol 28). First starts,
-  `--no-state`, demos and unreadable settings ask nothing. 13 strings and a help text in 34
-  languages (a helper agent; unsure spots: hu/tr version line, hr/sr address form); wiki
-  "Updating Rookparcel" in five languages; WEBUI.md.
-- **Tests:** macOS workspace 2167 (nextest), Linux GTK/frontend/nox 891 (Ubuntu VM, xvfb),
-  Win32 226 (Windows ARM64 VM desktop, one thread); clippy macOS, Windows x64, Linux GTK, fuzz.
-  New: frontend entry/version/marking/`Core` holding, Win32 dialog, nox upgrade flow and remote
-  hello. **Seen on screen:** the Web UI (desktop and phone, headless Chrome: all five pages,
-  Finish stored the box and the version, no second showing), GTK (Xvfb, Ubuntu VM), the Mac
-  (tart VM). Not seen: the Win32 window by eye (its test builds and drives the real dialog).
-- **Changelog:** 1.3.9-1.3.12's entries archived.
