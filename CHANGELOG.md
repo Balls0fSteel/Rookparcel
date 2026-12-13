@@ -4,6 +4,14 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-13_171406_1797178446 — Rookparcel 1.3.26
+
+- [Release notes](docs/releases/1.3.26.md) for 1.3.22–1.3.26. The Setup Guide now needs
+  only a download folder. Update notices link to the website and the status bar hides
+  misleading Auto limits. Windows fixes cover nested checkboxes (#28) and resize trails
+  (#29). Large file trees open promptly on Mac. Mac and GTK omit space for absent drives.
+- Remote protocol 28 and peer ID prefix `-RP1016-` are unchanged from 1.3.21.
+
 ## 2026-12-13_170429_1797177869 — 1.3.26, GTK free space on missing drives
 
 - Add checks the mount under `/media`, `/run/media` and `/mnt` before showing free space.
