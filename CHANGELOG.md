@@ -4,6 +4,11 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-13_223013_1797197413 — 1.3.29, PayPal and GitHub Sponsors
+
+- All five home pages show both links near the title. Help > Donate and the Web UI now offer both providers directly and keep the project page as the default.
+- [Checks](docs/work/done/donation-links.md) passed on Windows, macOS, GTK and the desktop and phone Web UI, along with 45 website tests and 2,178 workspace tests.
+
 ## 2026-12-13_200309_1797188589 — Privacy cleanup in archived snapshots
 
 - Redacted private hosts, accounts, machine details and location references. Preserved historical measurements and release times.

@@ -672,8 +672,8 @@ UpdateInstallNow=Rookparcel {version} is downloaded. To install it, Rookparcel c
 # {version} is like 1.0.0, {path} the settings file. Keep the names and licences as they are.
 AboutText=Rookparcel {version}\n\nA re-creation of µTorrent 2.2.1, built on a Rust port of libtorrent-rasterbar 2.0.11.\n\nCopyright 2026 DukeCorp1996. Free for noncommercial use under the PolyForm Noncommercial License 1.0.0.\n\nPorted libtorrent code: Copyright (c) 2003-2020, Arvid Norberg and contributors, BSD-3-Clause. License texts: LICENSE.md, THIRD-PARTY-NOTICES.md, or run rookparcel-nox --license.\n\nNot affiliated with libtorrent, qBittorrent, µTorrent or BitTorrent, Inc.\n\nSettings: {path}
 
-# Help > Donate: the window's text, above the button below and Close.
-DonateText=Rookparcel is free and shows no ads. If you like it, a donation helps to keep the project going.\n\nPlease give only if you can comfortably afford it: your own financial well-being comes first.\n\nThe donation page on the Rookparcel website lists the ways to give.
+# Help > Donate: the text above the providers, donation page and Close.
+DonateText=Rookparcel is free and shows no ads. If you like it, a donation helps to keep the project going.\n\nPlease give only if you can comfortably afford it: your own financial well-being comes first.
 
 # Help > Donate: the button that opens the donation page in the web browser.
 DonateOpen=&Open Donation Page
@@ -2555,7 +2555,7 @@ help.MenuWebsite=Opens the Rookparcel website in your web browser.
 help.MenuCheckUpdates=Asks the Rookparcel website whether a newer version is out and tells you the answer.
 help.MenuAbout=Shows Rookparcel's version, copyright and licence, and where its settings file is.
 help.MenuNotices=Shows the licence texts of the third-party code Rookparcel is built on.
-help.MenuDonate=Says how to support Rookparcel and offers to open its donation page in your web browser.
+help.MenuDonate=Choose PayPal, GitHub Sponsors or the Rookparcel donation page to open in your browser.
 help.MenuStatistics=Shows how much Rookparcel uploaded and downloaded in all its sessions and in this one, the share ratio, the data thrown away, and the disk queue and read cache. The all-time totals stay when torrents are removed.
 help.MenuWhatsNew=Shows what the latest versions added, with the settings that go with it. It opens by itself once after an update that brought something new.
 help.MenuLock=Hides every Rookparcel window in the tray; showing them again asks for the lock PIN. The torrents keep running. Without a PIN, asks for one first. Preferences > Advanced > UI Lock changes the PIN or turns the lock off.

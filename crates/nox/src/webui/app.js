@@ -541,6 +541,7 @@
 
   function onHello(m) {
     hello = m;
+    setDonationMethods(m.donation_methods || []);
     // as µTorrent's window title did: the name and the version
     document.title = "Rookparcel " + m.version;
     backoff = 1000;
@@ -6372,8 +6373,19 @@
     if (susDlg.open) susDlg.close();
   }
   susDlg.addEventListener("close", () => layerClosed(closeSuspicious));
-  // ---- Donate: a few lines and the website's donation page, as the GUIs' Help > Donate ------
+  // ---- Donate: the same choices as Help > Donate on the desktop ------
   const donateDlg = $("donate");
+  function setDonationMethods(links) {
+    const methods = $("donate-methods");
+    methods.textContent = "";
+    for (const [name, url] of links) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = name;
+      button.addEventListener("click", () => openDonationLink(url));
+      methods.append(button);
+    }
+  }
   function openDonate() {
     if (donateDlg.open || $("app").hidden) return;
     setText("donate-text", T("DonateText"));
@@ -6384,10 +6396,11 @@
     if (donateDlg.open) donateDlg.close();
   }
   donateDlg.addEventListener("close", () => layerClosed(closeDonate));
-  $("donate-open").addEventListener("click", () => {
-    if (hello && hello.donate_url) window.open(hello.donate_url, "_blank", "noopener,noreferrer");
+  function openDonationLink(url) {
+    if (/^https:\/\//.test(url)) window.open(url, "_blank", "noopener,noreferrer");
     closeDonate();
-  });
+  }
+  $("donate-open").addEventListener("click", () => openDonationLink(hello && hello.donate_url));
   $("donate-close").addEventListener("click", closeDonate);
   $("tb-donate").addEventListener("click", openDonate);
   // ---- Copy Magnet Link and Export .torrent (D73), the torrent menu's items ----------------

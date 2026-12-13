@@ -519,6 +519,18 @@ class Languages(unittest.TestCase):
 
 
 class WholeBuild(unittest.TestCase):
+    def test_home_and_donate_offer_both_providers_in_all_languages(self):
+        links = ["https://www.paypal.com/ncp/payment/2UDQNM8TGRUA4",
+                 "https://github.com/sponsors/Balls0fSteel"]
+        for code in b.LANGS:
+            folder = HERE if code == "en" else HERE / code
+            home = (folder / "index.html").read_text(encoding="utf-8")
+            donate = (folder / "donate.html").read_text(encoding="utf-8")
+            self.assertIn('href="donate.html"', home.split("</nav>")[0], code)
+            for page, group in [(home, "hero-support"), (donate, "cta-buttons")]:
+                row = page.split(f'<p class="{group}">', 1)[1].split("</p>", 1)[0]
+                self.assertCountEqual(re.findall(r'href="([^"]+)"', row), links, code)
+
     def test_build_from_sample(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "_site"

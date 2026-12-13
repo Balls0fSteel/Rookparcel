@@ -775,8 +775,15 @@ div.pg { border: 0; padding: 0 8px; }
 #find-sources { width: min(560px, calc(100vw - 32px)); height: min(420px, calc(100vh - 32px)); }
 #find-edit { width: min(520px, calc(100vw - 32px)); }
 #find-helper { width: min(520px, calc(100vw - 32px)); }
-/* Donate: a few lines and the button to the website's donation page */
+/* Donate: equal space for each provider, with the project page and Close below. */
 #donate { width: min(460px, calc(100vw - 32px)); }
+#donate-text, #donate-methods:not(:empty) { margin-bottom: 12px; }
+#donate-methods { display: flex; gap: 6px; }
+#donate-methods button { flex: 1; font-weight: 600; min-height: 36px; }
+#donate .rss-ok { flex-wrap: wrap; }
+@media (max-width: 767px) {
+  #donate button { min-height: 44px; }
+}
 /* Why Suspicious? (D93): the heading, the reasons as a list, the note, the choices */
 #suspicious { width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
 #suspicious ul, .add-fake ul { margin: 6px 0; padding-inline-start: 20px; }
@@ -787,7 +794,6 @@ div.pg { border: 0; padding: 0 8px; }
 #suspicious-btns { flex-wrap: wrap; }
 /* the Add dialog's warning (D93) above the files */
 .add-fake { border: 1px solid var(--line); border-inline-start: 3px solid #c80; padding: 4px 8px; margin-bottom: 6px; }
-#donate-text { margin-bottom: 12px; }
 /* What's New (D105): the version line, the feature's title and text, its settings with their help */
 #whatsnew { width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
 #wn-step { margin: 0; color: var(--muted); }

@@ -10,10 +10,11 @@ use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2_app_kit::{
     NSAboutPanelOptionApplicationName, NSAboutPanelOptionApplicationVersion, NSAboutPanelOptionCredits,
-    NSAlertFirstButtonReturn, NSApplication, NSFont, NSTextView, NSWindow, NSWindowStyleMask, NSWorkspace,
+    NSAlertFirstButtonReturn, NSAlertSecondButtonReturn, NSAlertThirdButtonReturn, NSApplication, NSFont,
+    NSTextView, NSWindow, NSWindowStyleMask, NSWorkspace,
 };
 use objc2_foundation::{NSAttributedString, NSDictionary, NSSize, NSString, NSURL};
-use rookparcel_frontend::{lang, profile, tr};
+use rookparcel_frontend::{lang, profile, tr, update};
 
 use crate::ui::{self, layout};
 
@@ -78,27 +79,32 @@ pub fn notices() {
 
 /// Help > Rookparcel Website, in the default browser.
 pub fn website() {
-    open_url(rookparcel_frontend::update::WEBSITE_URL);
+    open_url(update::WEBSITE_URL);
 }
 
-/// Help > Donate: an alert with a few lines on supporting the project; its first button opens
-/// the website's donation page, Close (Escape too) only closes it.
+/// Help > Donate. Keep Return on the project's page and Escape on Close.
 pub fn donate() {
     let Some(mtm) = MainThreadMarker::new() else { return };
+    let [(paypal, paypal_url), (github, github_url)] = update::DONATION_METHODS;
     let alert = ui::make_alert(
         ui::Style::Info,
         &lang::plain(tr!(MenuDonate)),
         tr!(DonateText),
-        &[tr!(DonateOpen), tr!(BtnClose)],
+        &[tr!(DonateOpen), paypal, github, tr!(BtnClose)],
         mtm,
     );
     // only a button called Cancel gets Escape by itself
-    if let Some(close) = alert.buttons().iter().nth(1) {
+    if let Some(close) = alert.buttons().lastObject() {
         close.setKeyEquivalent(&ui::ns("\u{1b}"));
     }
     super::lifecycle::activate(mtm);
-    if alert.runModal() == NSAlertFirstButtonReturn {
-        open_url(rookparcel_frontend::update::DONATE_URL);
+    let response = alert.runModal();
+    if response == NSAlertFirstButtonReturn {
+        open_url(update::DONATE_URL);
+    } else if response == NSAlertSecondButtonReturn {
+        open_url(paypal_url);
+    } else if response == NSAlertThirdButtonReturn {
+        open_url(github_url);
     }
 }
 

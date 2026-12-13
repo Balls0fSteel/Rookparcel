@@ -19,7 +19,7 @@ use rookparcel_frontend::detail::{self, ColumnDef};
 use rookparcel_frontend::fake_check::Level;
 use rookparcel_frontend::model::{Filter, TorrentList};
 use rookparcel_frontend::status::{Category, done_bar, row_status_text, status_class};
-use rookparcel_frontend::{fmt, lang, tr};
+use rookparcel_frontend::{fmt, lang, tr, update};
 
 use super::json::{self, Json};
 use super::{Entry, Reply, ReplyKind, SPEED_SAMPLES, Shared, State, commands};
@@ -255,6 +255,7 @@ impl Client {
             .into_iter()
             .map(|(v, t)| Json::Arr(vec![v.into(), t.into()]))
             .collect();
+        let methods = update::DONATION_METHODS.map(|(name, url)| Json::Arr(vec![name.into(), url.into()]));
         let detail = Json::obj()
             .with("trackers", defs(&detail::TRACKER_COLUMNS))
             .with("peers", defs(&detail::PEER_COLUMNS))
@@ -278,8 +279,9 @@ impl Client {
             // the server's theme and the list to pick from (D63)
             .with("theme", st.prefs.theme.as_str())
             .with("themes", Json::Arr(themes))
-            // the page the Donate dialog opens (the page itself names no other site)
-            .with("donate_url", rookparcel_frontend::update::DONATE_URL)
+            // Help > Donate. Keep external addresses out of the static page and script.
+            .with("donate_url", update::DONATE_URL)
+            .with("donation_methods", Vec::from(methods))
             // the Peers tab's attribution link while peer countries are on (D82, DB-IP's
             // CC BY 4.0 licence)
             .with("geoip_url", super::GEOIP_ATTRIBUTION_URL)
@@ -1251,8 +1253,12 @@ mod tests {
         let Some(Json::Arr(themes)) = hello.get("themes") else { panic!("{hello:?}") };
         assert_eq!(themes.len(), super::super::theme::BUILT_IN.len());
         assert_eq!(themes[0], Json::Arr(vec!["system".into(), "System (light or dark)".into()]));
-        // the Donate dialog's button opens the page the GUIs' Help > Donate opens
-        assert_eq!(hello.get("donate_url"), Some(&Json::from(rookparcel_frontend::update::DONATE_URL)));
+        assert_eq!(hello.get("donate_url"), Some(&Json::from(update::DONATE_URL)));
+        let Some(Json::Arr(methods)) = hello.get("donation_methods") else { panic!("no donations") };
+        assert_eq!(methods.len(), update::DONATION_METHODS.len());
+        for (method, (name, url)) in methods.iter().zip(update::DONATION_METHODS) {
+            assert_eq!(method, &Json::Arr(vec![name.into(), url.into()]));
+        }
     }
 
     #[test]
