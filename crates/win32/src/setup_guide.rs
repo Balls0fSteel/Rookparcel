@@ -933,6 +933,8 @@ mod tests {
         assert_eq!(unsafe { window_text(item(f.dlg, page_base(0) + 1)) }, lang::text(all[0].text));
         let keys: Vec<&str> = f.st.ctls.iter().map(|c| c.key).collect();
         assert_eq!(keys, ["disk_in_order", "disk_slow_downloads", "files.add_collapsed"]);
+        assert!(f.st.ctls.iter().all(|c| !shown(&f, c.id)));
+        f.click(ID_NEXT);
         for c in &f.st.ctls {
             assert!(c.help.is_some(), "{} has no help", c.key);
             assert!(shown(&f, c.id) == (c.key == "disk_in_order"), "{}", c.key);

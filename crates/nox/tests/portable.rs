@@ -79,7 +79,14 @@ fn a_portable_folder_keeps_its_state_and_moves() {
 
     // the folder moved: the torrent's data is found where the folder is now
     let moved = base.join("Moved");
-    std::fs::rename(&root, &moved).unwrap();
+    // Under Windows x64 emulation the exited process can briefly hold the folder open.
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while let Err(e) = std::fs::rename(&root, &moved) {
+        if !cfg!(windows) || !matches!(e.raw_os_error(), Some(5 | 32)) || std::time::Instant::now() >= until {
+            panic!("moving the portable folder: {e}");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
     let exe = moved.join(exe.file_name().unwrap());
     // started elsewhere, so `./Downloads` is not found by the working directory's chance
     let out = run_in(&exe, &base, &["run", "--listen", "127.0.0.1:0", "--no-update-check", "--seconds", "5"]);

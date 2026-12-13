@@ -184,6 +184,34 @@ fn shim_get(addr: SocketAddr, path: &str) -> String {
     r.split("\r\n\r\n").nth(1).unwrap_or_default().to_owned()
 }
 
+/// Protocol 29 carries the file selection even if both files share the same piece.
+#[test]
+fn remote_selected_size_tracks_priorities() {
+    use rookparcel_core::{DownloadPriority, FileSizes};
+    let n = nox("selection", false);
+    let (client, hello) = remote::connect(&target(n.web.local_addr(), None, PASS), TIMEOUT).unwrap();
+    let h = Client::new(client.handle());
+    let bytes = b"d4:infod5:filesld6:lengthi8e4:pathl1:aeed6:lengthi3e4:pathl1:beee\
+                  4:name4:test12:piece lengthi16384e6:pieces20:abcdefghijklmnopqrstee";
+    let mut p = AddTorrentParams::new(TorrentSource::TorrentFile(bytes.to_vec()), hello.save_path);
+    p.flags = TorrentFlags::PAUSED;
+    p.file_priorities = vec![DownloadPriority::NORMAL, DownloadPriority::DONT_DOWNLOAD];
+    h.add_torrent(p);
+    let id = h.wait_for(|a| match a {
+        Alert::TorrentAdded { id, .. } => Some(*id),
+        Alert::AddTorrentFailed { error, .. } => panic!("{error}"),
+        _ => None,
+    });
+    let check = |selected| {
+        let st = h.status_of(id, |s| s.file_sizes == Some(FileSizes { total: 11, selected }));
+        assert_eq!(st.total_wanted, 11);
+    };
+    check(8);
+    h.torrent(id).set_file_priority(1, DownloadPriority::TOP);
+    check(11);
+    client.shutdown();
+}
+
 #[test]
 fn a_remote_session_drives_the_nox() {
     let n = nox("drive", false);

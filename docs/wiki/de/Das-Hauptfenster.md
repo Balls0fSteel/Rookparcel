@@ -90,7 +90,7 @@ Klicken Sie die Spaltenköpfe mit der rechten Maustaste an oder wählen Sie **Op
 |---|---|---|
 | **Name** | den Namen des Torrents | ja |
 | **#** | seinen Platz in der Warteschlange; `*`, wenn er keinen hat | ja |
-| **Größe** | die Größe der Dateien, die Sie herunterladen wollen | ja |
+| **Größe** | die Gesamtgröße aller Dateien im Torrent | ja |
 | **Fertig** | wie viel heruntergeladen ist, in Prozent, auf einem Balken, dessen Farbe den Zustand zeigt: blau lädt herunter, petrol seedet, grün fertig (vollständig, seedet nicht), grau gestoppt oder eingereiht vor dem Abschluss, bernsteinfarben prüft oder verschiebt, rot ein Fehler. *Seeden und Fertig getrennt seit 1.3.6.* | ja |
 | **Status** | was der Torrent gerade tut (siehe unten) | ja |
 | **Seeds** | verbundene Seeds und in Klammern die Seeds im ganzen Schwarm, wenn der Tracker sie meldet | ja |
@@ -111,6 +111,9 @@ Klicken Sie die Spaltenköpfe mit der rechten Maustaste an oder wählen Sie **Op
 | **Verworfen** | weggeworfene Daten (fehlgeschlagene Prüfungen, Duplikate) | nein |
 | **Tags** | seine Tags, durch Kommas getrennt (*neu in 1.2.63*) | nein |
 | **Seeding-Zeit** | wie lange er insgesamt geseedet hat, auch über Neustarts hinweg; der erste Klick sortiert die längste zuerst (*neu in 1.3.3*) | nein |
+| **Größe der Auswahl** | die Gesamtgröße der zum Herunterladen ausgewählten Dateien | nein |
+
+*Neu in 1.3.28, noch in keiner veröffentlichten Version enthalten.* Beide Größenangaben lassen Fülldaten aus. **Verbleibend** kann größer als die **Größe der Auswahl** sein, wenn ein Teilstück auch Daten einer übersprungenen Datei enthält. Auf dem Smartphone zeigt **Mehr > Sortieren nach > Größe der Auswahl** die Größe in jeder Zeile an.
 
 ### Sortieren
 

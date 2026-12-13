@@ -4,6 +4,13 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-13_220422_1797195862 — 1.3.28, Selected Size (#33)
+
+- The optional Selected Size column sums the files chosen for download. Size now counts all files. Both exclude padding. Progress and Remaining still count whole pieces.
+- Saved selections survive a restart. Remote protocol 29 carries the sizes, so upgrade the desktop client and nox together.
+- Windows x64 checks exposed a tree view alignment crash. Fixed both callers and made two tests wait briefly for Windows to release their temporary files.
+- [Platform checks](docs/work/done/selected-size.md) cover Windows, macOS, Linux, FreeBSD and the desktop and phone Web UI layouts.
+
 ## 2026-12-13_200309_1797188589 — Privacy cleanup in archived snapshots
 
 - Redacted private hosts, accounts, machine details and location references. Preserved historical measurements and release times.

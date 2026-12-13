@@ -333,10 +333,17 @@
     const hiddenSet = new Set(layout.hidden || []);
     return layout.order.filter((id) => colById.has(id) && !hiddenSet.has(id));
   }
-  /// The columns the view subscribes to: the header's on the desktop, a fixed set on a phone.
+  // The phone has no headers. Sorting by a size also shows it beside the status.
+  function phoneSize() {
+    return sort[0] === "size" || sort[0] === "selected_size" ? sort[0] : null;
+  }
   function viewColumns() {
     if (!hello) return [];
-    return phone ? PHONE_COLS.filter((id) => colById.has(id)) : visibleColumns();
+    if (!phone) return visibleColumns();
+    const cols = PHONE_COLS.filter((id) => colById.has(id));
+    const size = phoneSize();
+    if (size) cols.push(size);
+    return cols;
   }
   function widthOf(id) {
     const w = layout.widths[id];
@@ -749,6 +756,8 @@
       const up = at("up_speed");
       const eta = at("eta");
       const parts = [at("status")];
+      const size = phoneSize();
+      if (size && at(size)) parts.push(colById.get(size).title + " " + at(size));
       // speeds are empty at zero, like the desktop columns
       if (down) parts.push("↓ " + down);
       if (up) parts.push("↑ " + up);
@@ -1259,7 +1268,13 @@
     setSort(sort && sort[0] === id ? [id, !sort[1]] : [id, !!c.desc]);
   }
   function setSort(s) {
+    const oldSize = phoneSize();
     sort = s;
+    if (phone && phoneSize() !== oldSize) {
+      // The subscription changed even if the rows stay in the same order.
+      cells.clear();
+      colsGen++;
+    }
     store.set("pa.sort", sort);
     applyColumns(false);
     sentWindow = null;

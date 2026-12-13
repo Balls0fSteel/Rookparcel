@@ -758,11 +758,11 @@ x=1
         assert_eq!(p.sort(), None);
     }
 
-    /// A layout saved before newer columns existed (Tags, D76; Seeding Time, issue #20) keeps
+    /// A layout saved before newer columns existed keeps
     /// its order and widths; the missing ones are added at the end, hidden, in their order.
     #[test]
     fn a_layout_from_before_the_newer_columns() {
-        for missing in [&[Column::Tags, Column::SeedingTime][..], &[Column::SeedingTime]] {
+        for missing in [&Column::ALL[24..], &Column::ALL[25..], &Column::ALL[26..]] {
             let mut p = Prefs::default();
             let old: Vec<String> = Column::ALL
                 .iter()
@@ -779,8 +779,8 @@ x=1
             assert!(cols[..cols.len() - missing.len()].iter().all(|&(_, w)| w == 77));
             p.set_columns(&cols);
             assert_eq!(p.columns(), cols);
-            p.set_sort(Some((Column::SeedingTime, true)));
-            assert_eq!(p.sort(), Some((Column::SeedingTime, true)));
+            p.set_sort(Some((Column::SelectedSize, true)));
+            assert_eq!(p.sort(), Some((Column::SelectedSize, true)));
         }
     }
 

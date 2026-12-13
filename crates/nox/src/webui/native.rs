@@ -58,6 +58,7 @@ pub fn column_id(c: Column) -> &'static str {
         Column::Wasted => "wasted",
         Column::Tags => "tags",
         Column::SeedingTime => "seeding_time",
+        Column::SelectedSize => "selected_size",
     }
 }
 
@@ -1265,6 +1266,7 @@ mod tests {
                 info_hashes: rookparcel_core::InfoHashes::v1(rookparcel_core::Sha1Hash([i as u8 + 1; 20])),
                 name: format!("t{i}"),
                 total_wanted: 1000 * (i + 1),
+                file_sizes: Some(rookparcel_core::FileSizes { total: 1000 * (i + 1), selected: 500 }),
                 has_metadata: true,
                 download_payload_rate: 100 * (3 - i as u32),
                 flags: TorrentFlags::AUTO_MANAGED,

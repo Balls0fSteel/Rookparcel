@@ -225,7 +225,10 @@ impl Engine {
         if !t.user_named {
             t.name = ti.name().to_owned();
         }
-        let given = t.file_priority.len();
+        if t.flags.contains(TorrentFlags::DEFAULT_DONT_DOWNLOAD) {
+            t.file_priority.resize(ti.num_files(), 0);
+            t.flags.remove(TorrentFlags::DEFAULT_DONT_DOWNLOAD);
+        }
         t.set_metadata(Arc::new(ti));
         // the session's extra trackers waited for this: a private torrent gets none (D66)
         let extra = t.flags.contains(TorrentFlags::EXTRA_TRACKERS_PENDING) && t.private != Some(true);
@@ -237,12 +240,6 @@ impl Engine {
             }
         }
         let Some(t) = self.torrent(id) else { return };
-        if t.flags.contains(TorrentFlags::DEFAULT_DONT_DOWNLOAD) {
-            for p in t.file_priority.iter_mut().skip(given) {
-                *p = 0;
-            }
-            t.flags.remove(TorrentFlags::DEFAULT_DONT_DOWNLOAD);
-        }
         t.resume_dirty = true;
         t.status_dirty = true;
         if learned {

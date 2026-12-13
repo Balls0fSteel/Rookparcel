@@ -846,6 +846,9 @@ impl Mock {
                     if t.metadata_ticks == 0 {
                         let total = log_uniform(&mut rng, 50e6, 8e9) as u64;
                         set_metadata(&mut t.st, total);
+                        if t.file_prio.is_some() {
+                            recompute_wanted(t);
+                        }
                         t.st.state = TorrentState::Downloading;
                         self.out.push(Alert::MetadataReceived { id });
                         self.out.push(Alert::StateChanged {
@@ -1014,6 +1017,7 @@ fn set_metadata(st: &mut TorrentStatus, total: u64) {
     st.private = Some(false);
     st.total = total;
     st.total_wanted = total;
+    st.file_sizes = Some(crate::FileSizes { total, selected: total });
     st.piece_length = piece_length_for(total);
     st.pieces_total = total.div_ceil(st.piece_length as u64) as u32;
 }
@@ -1023,6 +1027,7 @@ fn set_metadata_from(st: &mut TorrentStatus, ti: &TorrentInfo) {
     st.private = Some(ti.is_private());
     st.total = ti.total_size();
     st.total_wanted = ti.total_size();
+    st.file_sizes = Some(crate::FileSizes::from_metadata(ti, &[]));
     st.piece_length = ti.piece_length();
     st.pieces_total = ti.num_pieces();
 }
@@ -1058,6 +1063,9 @@ fn settled_state(st: &TorrentStatus) -> TorrentState {
 fn recompute_wanted(t: &mut Torrent) {
     let files = files_for(t);
     t.st.total_wanted = files.iter().filter(|f| f.priority.0 > 0).map(|f| f.size).sum();
+    if let Some(sizes) = &mut t.st.file_sizes {
+        sizes.selected = files.iter().filter(|f| !f.pad_file && f.priority.0 > 0).map(|f| f.size).sum();
+    }
     t.done_bytes = t.done_bytes.min(t.st.total_wanted as f64);
     t.st.total_wanted_done = t.st.total_wanted_done.min(t.st.total_wanted);
     t.st.progress_ppm = ppm(t.st.total_wanted_done, t.st.total_wanted);

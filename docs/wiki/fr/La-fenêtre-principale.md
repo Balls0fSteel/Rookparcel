@@ -90,7 +90,7 @@ Faites un clic droit sur les en-têtes de colonnes, ou choisissez **Options > Co
 |---|---|---|
 | **Nom** | le nom du torrent | oui |
 | **#** | sa place dans la file ; `*` quand il n'en a pas | oui |
-| **Taille** | la taille des fichiers que vous avez choisi de télécharger | oui |
+| **Taille** | la taille totale de tous les fichiers du torrent | oui |
 | **Fait** | la part téléchargée, en pourcentage, sur une barre dont la couleur montre l'état : bleu en téléchargement, bleu-vert en partage, vert terminé (complet et sans partage), gris arrêté ou en file avant d'être complet, ambre en vérification ou en déplacement, rouge une erreur. *Partage et terminé distingués depuis 1.3.6.* | oui |
 | **État** | ce que fait le torrent (voir plus bas) | oui |
 | **Sources** | les sources connectées, et entre parenthèses les sources de tout l'essaim quand le tracker les indique | oui |
@@ -111,6 +111,9 @@ Faites un clic droit sur les en-têtes de colonnes, ou choisissez **Options > Co
 | **Gaspillé** | les données jetées (vérifications échouées, doublons) | non |
 | **Tags** | ses tags, séparés par des virgules (*nouveau dans la 1.2.63*) | non |
 | **Temps de partage** | combien de temps il a été partagé au total, redémarrages compris ; le premier clic met le plus long en premier (*nouveau dans la 1.3.3*) | non |
+| **Taille de la sélection** | la taille totale des fichiers que vous avez choisi de télécharger | non |
+
+*Nouveauté de la version 1.3.28, pas encore disponible dans une version publiée.* Les deux colonnes excluent les données de remplissage. **Restant** peut dépasser la **Taille de la sélection** si une pièce contient aussi des données d’un fichier ignoré. Sur un téléphone, choisissez **Plus > Trier par > Taille de la sélection** pour l’afficher sur chaque ligne.
 
 ### Tri
 

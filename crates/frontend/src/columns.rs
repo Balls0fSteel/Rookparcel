@@ -50,6 +50,8 @@ pub enum Column {
     Tags,
     /// How long the torrent has seeded, all told (issue #20): off by default.
     SeedingTime,
+    /// Sum of the files chosen for download (issue #33).
+    SelectedSize,
 }
 
 /// Cell alignment.
@@ -62,7 +64,7 @@ pub enum Align {
 impl Column {
     /// In µTorrent 2.2.1's default order. This is also the stable identity order used when
     /// saving the layout, so append new columns at the end.
-    pub const ALL: [Column; 26] = [
+    pub const ALL: [Column; 27] = [
         Column::Name,
         Column::QueuePosition,
         Column::Size,
@@ -89,6 +91,7 @@ impl Column {
         Column::Wasted,
         Column::Tags,
         Column::SeedingTime,
+        Column::SelectedSize,
     ];
 
     /// Short stable key for saved layouts.
@@ -120,6 +123,7 @@ impl Column {
             Column::Wasted => "wasted",
             Column::Tags => "tags",
             Column::SeedingTime => "seedtime",
+            Column::SelectedSize => "selectedsize",
         }
     }
 
@@ -155,6 +159,7 @@ impl Column {
             Column::Wasted => tr!(ColWasted),
             Column::Tags => tr!(ColTags),
             Column::SeedingTime => tr!(ColSeedingTime),
+            Column::SelectedSize => tr!(ColSelectedSize),
         }
     }
 
@@ -168,6 +173,7 @@ impl Column {
             Column::AddedOn | Column::CompletedOn => 125,
             Column::Tracker | Column::SaveAs => 180,
             Column::Tags | Column::SeedingTime => 120,
+            Column::SelectedSize => 150,
             _ => 70,
         }
     }
@@ -230,8 +236,9 @@ impl Column {
             }
             // a magnet still fetching its metadata: the size is unknown, an empty cell as in
             // µTorrent (not "0 B"), like the other unknown values
-            Column::Size | Column::Remaining if !st.has_metadata => String::new(),
-            Column::Size => fmt::size(st.total_wanted),
+            Column::Remaining if !st.has_metadata => String::new(),
+            Column::Size => st.file_sizes.map(|s| fmt::size(s.total)).unwrap_or_default(),
+            Column::SelectedSize => st.file_sizes.map(|s| fmt::size(s.selected)).unwrap_or_default(),
             Column::Done => fmt::percent(st.progress_ppm),
             Column::Status => row_status_text(st, x),
             Column::Seeds => swarm(st.num_seeds, st.num_complete),
@@ -282,7 +289,8 @@ impl Column {
             Column::QueuePosition => {
                 a.queue_position.unwrap_or(u32::MAX).cmp(&b.queue_position.unwrap_or(u32::MAX))
             }
-            Column::Size => a.total_wanted.cmp(&b.total_wanted),
+            Column::Size => a.file_sizes.map(|s| s.total).cmp(&b.file_sizes.map(|s| s.total)),
+            Column::SelectedSize => a.file_sizes.map(|s| s.selected).cmp(&b.file_sizes.map(|s| s.selected)),
             Column::Done => a.progress_ppm.cmp(&b.progress_ppm),
             Column::Status => row_status_text(a, xa).cmp(&row_status_text(b, xb)),
             Column::Seeds => (a.num_seeds, a.num_complete).cmp(&(b.num_seeds, b.num_complete)),
@@ -613,11 +621,11 @@ mod tests {
         assert_eq!(Column::UpSpeed.text(&st, x), "");
     }
 
-    /// Issue #20: the Seeding Time column is the last one, off by default, empty for a torrent
+    /// Issue #20: the Seeding Time column is off by default, empty for a torrent
     /// that never seeded, sorted by seconds and longest first.
     #[test]
     fn the_seeding_time_column() {
-        assert_eq!(Column::ALL.last(), Some(&Column::SeedingTime));
+        assert_eq!(Column::ALL[25], Column::SeedingTime);
         assert!(!Column::SeedingTime.default_visible());
         assert!(Column::SeedingTime.default_descending());
         assert_eq!((Column::SeedingTime.key(), Column::SeedingTime.align()), ("seedtime", Align::Right));
@@ -632,7 +640,7 @@ mod tests {
     /// D76: the Tags column comes after µTorrent 2.2.1's, off by default, its cell the sorted names.
     #[test]
     fn the_tags_column() {
-        assert_eq!(Column::ALL[Column::ALL.len() - 2], Column::Tags);
+        assert_eq!(Column::ALL[24], Column::Tags);
         assert!(!Column::Tags.default_visible());
         assert_eq!((Column::Tags.key(), Column::Tags.align()), ("tags", Align::Left));
         assert_eq!(Column::Tags.title(), crate::tr!(ColTags));
@@ -652,11 +660,36 @@ mod tests {
         let mut st = TorrentStatus::default();
         let x = RowExtra::default();
         assert_eq!(Column::Size.text(&st, x), "");
+        assert_eq!(Column::SelectedSize.text(&st, x), "");
         assert_eq!(Column::Remaining.text(&st, x), "");
         st.has_metadata = true;
-        assert_eq!(Column::Size.text(&st, x), "0 B");
-        st.total_wanted = 2048;
+        st.file_sizes = Some(rookparcel_core::FileSizes { total: 2048, selected: 0 });
         assert_eq!(Column::Size.text(&st, x), "2.00 kB");
-        assert_eq!(Column::Remaining.text(&st, x), "2.00 kB");
+        assert_eq!(Column::SelectedSize.text(&st, x), "0 B");
+    }
+
+    #[test]
+    fn selected_size_counts_files_and_sorts_by_bytes() {
+        let c = Column::SelectedSize;
+        assert_eq!(Column::ALL[26], c);
+        assert_eq!(c.title(), tr!(ColSelectedSize));
+        assert_eq!((c.key(), c.align()), ("selectedsize", Align::Right));
+        assert!(!c.default_visible() && !c.default_descending());
+        let row = |total, selected| TorrentStatus {
+            has_metadata: true,
+            file_sizes: Some(rookparcel_core::FileSizes { total, selected }),
+            total_wanted: 8192,
+            total_wanted_done: 2048,
+            ..Default::default()
+        };
+        let x = RowExtra::default();
+        let a = row(8192, 4096);
+        let b = row(16384, 4095);
+        assert_eq!(Column::Size.text(&a, x), "8.00 kB");
+        assert_eq!(c.text(&a, x), "4.00 kB");
+        assert_eq!(Column::Remaining.text(&a, x), "6.00 kB");
+        assert_eq!(c.text(&a, x), c.text(&b, x), "rounded alike");
+        assert_eq!(Column::Size.cmp(&a, &b, x, x), Ordering::Less);
+        assert_eq!(c.cmp(&a, &b, x, x), Ordering::Greater);
     }
 }

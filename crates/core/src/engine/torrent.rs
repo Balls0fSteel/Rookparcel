@@ -28,7 +28,7 @@ use crate::proto::ut_metadata::MetadataFetch;
 use crate::proto::ut_pex::TorrentPex;
 use crate::resume::ResumeData;
 use crate::settings::Settings;
-use crate::status::{FileEntry, TorrentState, TorrentStatus};
+use crate::status::{FileEntry, FileSizes, TorrentState, TorrentStatus};
 use crate::types::{InfoHashes, TorrentId};
 use crate::util::bitfield::Bitfield;
 use crate::util::stat::Stat;
@@ -117,6 +117,14 @@ impl SeedMode {
     }
 }
 
+/// Only needed for partial downloads, padded torrents or records pending upgrade.
+/// The common case (every byte selected) keeps no allocation per torrent.
+struct Selection {
+    sizes: Option<FileSizes>,
+    /// Wanted pieces while the metadata is unloaded. None if all pieces are wanted.
+    pieces: Option<Bitfield>,
+}
+
 pub(crate) struct Torrent {
     pub id: TorrentId,
     pub info_hashes: InfoHashes,
@@ -198,11 +206,7 @@ pub(crate) struct Torrent {
     /// a minute while it runs), dropped by a finished check and by the user's Recheck.
     pub check_point: Option<Box<Checkpoint>>,
     pub file_priority: Vec<u8>,
-    /// The pieces a downloaded file touches, kept while `ti` is not loaded and some piece is
-    /// not wanted (`None` otherwise, or when unknown): a stopped torrent's progress, size and
-    /// finished state then count only the selected files, as a running one's do. Saved as
-    /// `lt-wanted-pieces`.
-    pub wanted_pieces: Option<Box<Bitfield>>,
+    selection: Option<Box<Selection>>,
 
     pub peers: Vec<usize>,
     pub peer_list: PeerList,
@@ -324,7 +328,7 @@ impl Torrent {
             checked_pieces: 0,
             check_point: None,
             file_priority: Vec::new(),
-            wanted_pieces: None,
+            selection: None,
             peers: Vec::new(),
             peer_list: PeerList::default(),
             trackers: Vec::new(),
@@ -386,15 +390,69 @@ impl Torrent {
         self.private = Some(ti.is_private());
         self.ti = Some(ti);
         self.merkle_trees = None;
-        self.wanted_pieces = None;
+        self.refresh_selection();
         self.apply_renames();
+    }
+
+    /// Cache file lengths when metadata or priorities change, never on a status tick.
+    pub fn refresh_selection(&mut self) {
+        if let Some(ti) = &self.ti {
+            self.set_selection(Some(FileSizes::from_metadata(ti, &self.file_priority)), None);
+        }
+    }
+
+    fn set_selection(&mut self, sizes: Option<FileSizes>, pieces: Option<Bitfield>) {
+        self.selection = if pieces.is_none() && sizes.is_some_and(|s| s.selected == self.total_size) {
+            None
+        } else {
+            Some(Box::new(Selection { sizes, pieces }))
+        };
+    }
+
+    pub fn restore_selection(&mut self, r: &ResumeData) {
+        if self.ti.is_some() {
+            // Imported resume data can override priorities. Trust the file list for sizes.
+            self.refresh_selection();
+        } else if self.has_metadata() {
+            let pieces = r.wanted_pieces.as_ref().filter(|w| w.len() == self.num_pieces as usize).cloned();
+            // Old single-file records need no metadata read.
+            let sizes = r.file_sizes.or_else(|| {
+                (self.file_priority.len() == 1).then(|| FileSizes {
+                    total: self.total_size,
+                    selected: if self.file_priority[0] == 0 { 0 } else { self.total_size },
+                })
+            });
+            self.set_selection(sizes, pieces);
+        }
+    }
+
+    pub fn upgrade_file_sizes(&mut self, ti: &TorrentInfo) {
+        let sizes = FileSizes::from_metadata(ti, &self.file_priority);
+        let pieces = self.selection.take().and_then(|s| s.pieces);
+        self.set_selection(Some(sizes), pieces);
+        self.status_dirty = true;
+        self.resume_dirty = true;
+    }
+
+    pub fn file_sizes(&self) -> Option<FileSizes> {
+        match &self.selection {
+            Some(s) => s.sizes,
+            None if self.has_metadata() => {
+                Some(FileSizes { total: self.total_size, selected: self.total_size })
+            }
+            None => None,
+        }
+    }
+
+    pub fn wanted_pieces(&self) -> Option<&Bitfield> {
+        self.selection.as_ref()?.pieces.as_ref()
     }
 
     /// Drops the metadata of a torrent that is not running (it stays in the session store),
     /// keeping which pieces are wanted.
     pub fn drop_metadata(&mut self) {
         if let Some(ti) = self.ti.take() {
-            self.wanted_pieces = wanted_mask(&ti, &self.file_priority).map(Box::new);
+            self.set_selection(self.file_sizes(), wanted_mask(&ti, &self.file_priority));
         }
         self.merkle_trees = None;
     }
@@ -756,8 +814,8 @@ impl Torrent {
                 let prio = piece_priorities(ti, &self.file_priority, false);
                 (0..have.len()).all(|i| prio[i] == 0 || have.get(i))
             }
-            (None, Some(have), None) if self.wanted_pieces.is_some() => {
-                let w = self.wanted_pieces.as_deref().expect("checked");
+            (None, Some(have), None) if self.wanted_pieces().is_some() => {
+                let w = self.wanted_pieces().expect("checked");
                 (0..have.len()).all(|i| !w.get(i) || have.get(i))
             }
             (None, Some(have), None) => {
@@ -826,7 +884,7 @@ impl Torrent {
 
     /// (wanted bytes, wanted bytes done) with `have`, at piece granularity.
     fn wanted_of(&self, have: Option<HaveRef<'_>>) -> (u64, u64) {
-        let prio: Vec<bool> = match (&self.picker, &self.ti, &self.wanted_pieces) {
+        let prio: Vec<bool> = match (&self.picker, &self.ti, self.wanted_pieces()) {
             (Some(p), _, _) => (0..self.num_pieces).map(|i| p.piece_priority(i) > 0).collect(),
             (None, Some(ti), _) => {
                 piece_priorities(ti, &self.file_priority, false).iter().map(|&p| p > 0).collect()
@@ -949,6 +1007,7 @@ impl Torrent {
             total_done,
             total_wanted: wanted,
             total_wanted_done: wanted_done,
+            file_sizes: self.file_sizes(),
             num_pieces: shown.map_or(0, |h| h.count() as u32),
             pieces_total: self.num_pieces,
             piece_length: self.piece_length,
@@ -1063,7 +1122,7 @@ impl Torrent {
             file_priority: self.file_priority.clone(),
             wanted_pieces: match &self.ti {
                 Some(ti) => wanted_mask(ti, &self.file_priority),
-                None => self.wanted_pieces.as_deref().cloned(),
+                None => self.wanted_pieces().cloned(),
             },
             mapped_files: self.renamed_files.clone(),
             trackers,
@@ -1076,6 +1135,7 @@ impl Torrent {
             max_uploads: self.max_uploads,
             queue_position: self.queue_position,
             total_size: self.total_size,
+            file_sizes: self.file_sizes(),
             num_pieces: self.num_pieces,
             piece_length: self.piece_length,
             comment: self.created.as_ref().map(|c| c.comment.clone()).unwrap_or_default(),
@@ -1424,6 +1484,59 @@ mod tests {
         assert_eq!(t.inactive_change_at, None);
     }
 
+    /// Legacy stopped records have the piece mask but no file sizes. The first
+    /// status update after the upgrade and the next saved record both need the exact sum.
+    #[test]
+    fn old_selection_is_upgraded_from_the_store() {
+        use crate::{Alert, Session, SessionParams, store::Store};
+        let dir = crate::disk::tests::temp_dir("upgrade-selection");
+        let (bytes, _) = make_torrent(&[("a", 20_000), ("b", 30_000)], 16 * 1024);
+        let ti = TorrentInfo::from_bytes(&bytes).unwrap();
+        let rec = ResumeData {
+            info_hashes: ti.info_hashes(),
+            total_size: ti.total_size(),
+            num_pieces: ti.num_pieces(),
+            piece_length: ti.piece_length(),
+            paused: true,
+            file_priority: vec![4, 0],
+            wanted_pieces: wanted_mask(&ti, &[4, 0]),
+            ..Default::default()
+        };
+        let (mut store, _, _) = Store::open(&dir).unwrap();
+        store.put(&rec.info_hashes.key_hex(), &rec, Some(ti.info_section())).unwrap();
+        store.flush().unwrap();
+        drop(store);
+        let session = Session::start(SessionParams {
+            state_dir: Some(dir.clone()),
+            hold_transfers: true,
+            ..Default::default()
+        })
+        .unwrap();
+        let h = session.handle();
+        let sizes = Some(FileSizes { total: 50_000, selected: 20_000 });
+        let mut alerts = Vec::new();
+        let deadline = Instant::now() + std::time::Duration::from_secs(10);
+        loop {
+            h.post_torrent_updates();
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            h.pop_alerts(&mut alerts);
+            if alerts.drain(..).any(|a| match a {
+                Alert::StateUpdate(rows) => {
+                    rows.iter().any(|st| st.file_sizes == sizes && st.total_wanted == 32_768)
+                }
+                _ => false,
+            }) {
+                break;
+            }
+            assert!(Instant::now() < deadline, "file sizes not upgraded");
+        }
+        session.shutdown();
+        let (_, saved, _) = Store::open(&dir).unwrap();
+        assert_eq!(saved[0].file_sizes, sizes);
+        assert_eq!(saved[0].wanted_pieces, rec.wanted_pieces);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     /// A torrent without its metadata (stopped, or restored from the store) still counts only
     /// the pieces its downloaded files touch, from `wanted_pieces`, which resume data carries.
     #[test]
@@ -1443,11 +1556,14 @@ mod tests {
         t.set_metadata(ti.clone());
         // only c, which is piece 3 (49152..60000)
         t.file_priority = vec![0, 0, 4];
+        t.refresh_selection();
         let mut have = Bitfield::new(4, false);
         have.set(3, true);
         t.have = Some(have);
         let loaded = (t.wanted(), t.is_finished());
         assert_eq!(loaded, ((10_848, 10_848), true));
+        let c_only = Some(FileSizes { total: 60_000, selected: 10_000 });
+        assert_eq!(t.file_sizes(), c_only);
         t.drop_metadata();
         assert!(t.ti.is_none());
         assert_eq!((t.wanted(), t.is_finished()), loaded);
@@ -1458,19 +1574,24 @@ mod tests {
             (r.total_size, r.num_pieces, r.piece_length);
         super::super::apply_resume(&mut restored, &r);
         assert_eq!((restored.wanted(), restored.is_finished()), loaded, "restored without metadata");
+        assert_eq!(restored.file_sizes(), c_only);
 
         // b wanted too: piece 1 is missing, so not finished
         t.set_metadata(ti.clone());
-        assert!(t.wanted_pieces.is_none(), "the metadata says it while loaded");
+        assert!(t.wanted_pieces().is_none(), "the metadata says it while loaded");
         t.file_priority = vec![0, 4, 4];
+        t.refresh_selection();
         t.drop_metadata();
         assert_eq!((t.wanted(), t.is_finished()), ((60_000 - 16_384, 10_848), false));
         // every piece wanted: nothing kept or saved
         t.set_metadata(ti.clone());
         t.file_priority = vec![4, 1, 7];
+        t.refresh_selection();
         t.drop_metadata();
-        assert!(t.wanted_pieces.is_none());
+        assert!(t.wanted_pieces().is_none());
         assert_eq!(t.resume_data().wanted_pieces, None);
+        assert!(t.selection.is_none());
+        assert_eq!(t.file_sizes(), Some(FileSizes { total: 60_000, selected: 60_000 }));
     }
 
     /// Whether a torrent is private is known from its metadata on, stays known without it, and
@@ -1588,8 +1709,10 @@ mod tests {
         assert_eq!(t.total_done(), 16384 + (60_000 - 3 * 16384));
         assert!(!t.is_finished());
         t.file_priority = vec![4, 0, 0];
+        t.refresh_selection();
         assert!(!t.is_finished(), "piece 1 is still wanted");
         t.file_priority = vec![0, 0, 4];
+        t.refresh_selection();
         assert!(t.is_finished());
         assert_eq!(t.settled_state(), TorrentState::Finished);
         // Piece 3 (49152..60000) holds the last 848 bytes of b and all of c.
@@ -1706,8 +1829,8 @@ mod tests {
     fn a_stopped_torrent_stays_compact() {
         let size = std::mem::size_of::<Torrent>();
         // 704: 664 plus the boxed `.torrent` text (`created`), which a stopped torrent keeps, the
-        // boxed seed-mode state (SEC-20), the boxed `wanted_pieces`, which only a stopped one
-        // uses, the boxed progress of an unfinished check (D83), which a stopped one keeps, and
+        // boxed seed-mode state (SEC-20), the boxed file selection and wanted pieces,
+        // the boxed progress of an unfinished check (D83), which a stopped one keeps, and
         // the boxed list of pre-allocated files (D92), `None` unless the torrent made any
         assert!(size <= 704, "Torrent grew to {size} bytes: box what a stopped torrent does not use");
         let mut t = Torrent::new(

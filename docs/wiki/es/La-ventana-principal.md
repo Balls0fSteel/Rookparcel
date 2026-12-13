@@ -90,7 +90,7 @@ Haga clic derecho en los encabezados de columna, o elija **Opciones > Columnas**
 |---|---|---|
 | **Nombre** | el nombre del torrent | sí |
 | **#** | su lugar en la cola; `*` cuando no tiene | sí |
-| **Tamaño** | el tamaño de los archivos que eligió descargar | sí |
+| **Tamaño** | el tamaño total de todos los archivos del torrent | sí |
 | **Hecho** | cuánto está descargado, en porcentaje, en una barra cuyo color indica el estado: azul descargando, verde azulado compartiendo, verde terminado (completo y sin compartir), gris detenido o en cola antes de completarse, ámbar comprobando o moviendo, rojo un error. *Compartiendo y terminado se distinguen desde 1.3.6.* | sí |
 | **Estado** | qué está haciendo el torrent (consulte más abajo) | sí |
 | **Semillas** | semillas conectadas y, entre paréntesis, las semillas de todo el enjambre cuando el tracker lo informa | sí |
@@ -111,6 +111,9 @@ Haga clic derecho en los encabezados de columna, o elija **Opciones > Columnas**
 | **Desperdiciado** | datos descartados (comprobaciones fallidas, duplicados) | no |
 | **Marcas** | sus marcas, separadas por comas (*nuevo en la 1.2.63*) | no |
 | **Tiempo sembrando** | cuánto tiempo ha sembrado en total, también entre reinicios; el primer clic pone primero el más largo (*nuevo en la 1.3.3*) | no |
+| **Tamaño seleccionado** | el tamaño total de los archivos que eligió descargar | no |
+
+*Novedad de 1.3.28, aún no disponible en ninguna versión publicada.* Ambas columnas excluyen los datos de relleno. **Restante** puede superar el **Tamaño seleccionado** si una pieza contiene también datos de un archivo omitido. En el móvil, elija **Más > Ordenar por > Tamaño seleccionado** para verlo en cada fila.
 
 ### Ordenar
 

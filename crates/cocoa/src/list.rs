@@ -1,4 +1,4 @@
-//! The torrent list over `Core`'s `TorrentList` (GTK `list.rs`): the 25 columns of
+//! The torrent list over `Core`'s `TorrentList` (GTK `list.rs`): the columns of
 //! `frontend::columns` in the prefs' order, widths and visibility (`prefs.columns()`, written
 //! back as they change), the state icon before the name, the Done bar, sorting kept in prefs,
 //! the selection driving the detail tabs, double-click, Return, ⌫, the context menu (the Torrent

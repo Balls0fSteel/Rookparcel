@@ -27,7 +27,7 @@ What it is not: a copy of qBittorrent's Web UI or of µTorrent's `/gui/?list=1` 
 ## Goals, in priority order
 
 1. **The desktop client, in a browser.** Toolbar, category tree with counts, the torrent list
-   with the 24 columns, the detail tabs (General, Trackers, Peers, Pieces, Files, Speed, Logger),
+   with the same columns, the detail tabs (General, Trackers, Peers, Pieces, Files, Speed, Logger),
    the status bar, the context menu, the Add New Torrent dialog, Preferences with the 2.2.1
    pages. Same words, same order, same behaviour, because the same `frontend` code decides them.
 2. **Scale like the desktop.** The desktop gate is 10,000 torrents at 0.2–0.4 s startup and
@@ -61,7 +61,7 @@ client's filter, sort and visible window, formats the cells with `columns` and `
 state class). The page draws. Consequences:
 
 - Parity with the desktop for free, no JavaScript port of `fmt` or `status` to drift.
-- Bandwidth is bounded by the visible window (at most about 100 rows by 24 columns), not by the
+- Bandwidth is bounded by the visible window (about 100 rows by the visible columns), not by the
   torrent count.
 - Sorting and filtering are server-side on the slab, which the desktop already does at 10,000.
 
@@ -542,8 +542,9 @@ Phone (under 768 px): the category tree becomes a drawer behind a button, the de
 bottom sheet opened by a tap, the list collapses to Name over a progress bar with status, speeds
 and ETA, the context menu becomes a sheet behind a per-row actions button (a long press starts
 the multi-selection), the toolbar keeps Add, Start, Pause, Remove and a More menu with the
-rest and the sort. The drawer, the sheets and the dialogs each hold a `history` entry while
-open, so the Android Back button closes the topmost one.
+rest and the sort. Choosing Size (`size`) or Selected Size (`selected_size`) under More >
+Sort By also shows that value beside the status. The drawer, the sheets and the dialogs
+each hold a `history` entry while open, so the Android Back button closes the topmost one.
 
 Drag-and-drop of `.torrent` files and magnet text onto the window opens the Add dialog. The Add
 dialog is the 2.2.1 one: Save In, Name, the file tree with check boxes and priorities, Skip hash
@@ -782,7 +783,7 @@ unchanged on top.
 
 - **Transport.** An HTTP/1.1 upgrade on the Web UI's port (HTTPS too):
   `GET /pa/remote` with `Connection: Upgrade`, `Upgrade: rookparcel-remote`,
-  `X-Rookparcel-Remote: 7` (the protocol version) and the Web UI login as
+  `X-Rookparcel-Remote: 29` (the protocol version) and the Web UI login as
   `Authorization: Basic`. The checks are the WebSocket's: ban list, `Host`, `Origin` when there
   is one (only a browser sends it), then the login, whose failures count towards the ban like
   the login form's (a session cookie or the local-auth bypass also do). `101` switches; a wrong
@@ -812,6 +813,9 @@ unchanged on top.
   the nox's own status requests. A client's `post_torrent_updates` is answered from the cache:
   the torrents whose version passed what this client was last sent (all of them the first
   time), so each client has its own "changed since" as with a local engine.
+  Protocol 29 adds optional `file_sizes` to each torrent status. Size counts all files and
+  Selected Size counts the ones with nonzero priority. Both exclude padding and stay blank
+  until the lengths are known. Progress and Remaining still count whole pieces.
   `post_session_stats` gets the cache's statistics.
 - **Settings** sent by a client take the Preferences dialog's path (`prefs::commit`): checked,
   applied with the global limits of the mode in force, stored in `webui.json`.
@@ -927,7 +931,7 @@ engine, Firefox and Chromium:
 | What | Target |
 |---|---|
 | Login to first painted list | under 0.5 s |
-| First `rows` message, 60-row window, all 24 columns | under 30 KB |
+| First `rows` message, 60-row window, all columns | under 30 KB |
 | `tick` with an idle swarm | under 1 KB |
 | `tick` with 100 active torrents, 60 in view | under 20 KB |
 | Page idle CPU, window visible, idle swarm | not measurable above the browser's own idle |

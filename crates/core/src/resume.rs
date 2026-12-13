@@ -76,6 +76,9 @@ pub(crate) struct ResumeData {
     pub max_uploads: Option<u32>,
     pub queue_position: Option<u32>,
     pub total_size: u64,
+    /// Exact lengths for stopped torrents, including when every piece is wanted
+    /// but a file within one of them is skipped. Absent in older records.
+    pub file_sizes: Option<crate::FileSizes>,
     pub num_pieces: u32,
     pub piece_length: u32,
     /// The `.torrent` file's text outside the info dictionary (`comment`, `created by`,
@@ -177,6 +180,10 @@ impl ResumeData {
             *e.key("lt-queue-position") = int(q as i64);
         }
         *e.key("lt-total-size") = int(self.total_size as i64);
+        if let Some(sizes) = self.file_sizes {
+            *e.key("rp-file-size") = int(sizes.total as i64);
+            *e.key("rp-selected-size") = int(sizes.selected as i64);
+        }
         *e.key("lt-num-pieces") = int(self.num_pieces as i64);
         *e.key("lt-piece-length") = int(self.piece_length as i64);
         if let Some(w) = self.wanted_pieces.as_ref().filter(|w| !w.is_empty()) {
@@ -312,6 +319,13 @@ impl ResumeData {
             private: root.dict_find_int_value("lt-private").map(|v| v != 0),
             ..Default::default()
         };
+        if let (Some(total), Some(selected)) =
+            (root.dict_find_int_value("rp-file-size"), root.dict_find_int_value("rp-selected-size"))
+        {
+            if selected >= 0 && selected <= total && total as u64 <= r.total_size {
+                r.file_sizes = Some(crate::FileSizes { total: total as u64, selected: selected as u64 });
+            }
+        }
         if let Some(p) = root.dict_find_string_value("pieces") {
             let mut bf = if version == 1 {
                 // A byte per piece: bit 0 have, bit 1 verified (not carried).
@@ -645,6 +659,7 @@ mod tests {
             max_connections: Some(50),
             queue_position: Some(3),
             total_size: 12345,
+            file_sizes: Some(crate::FileSizes { total: 12000, selected: 0 }),
             num_pieces: 10,
             piece_length: 16384,
             comment: "a comment".into(),

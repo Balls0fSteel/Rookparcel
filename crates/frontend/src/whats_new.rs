@@ -47,6 +47,13 @@ fn always(_: &Options) -> bool {
 /// The features, newest first. A new one goes on top, with its strings in every language.
 pub const ENTRIES: &[Entry] = &[
     Entry {
+        since: "1.3.28",
+        title: S::ColSelectedSize,
+        text: S::NewSelectedSizeText,
+        fields: &[],
+        offer: always,
+    },
+    Entry {
         since: "1.3.16",
         title: S::NewDiskOrderTitle,
         text: S::NewDiskOrderText,
@@ -213,12 +220,16 @@ mod tests {
     #[test]
     fn only_what_came_after_the_version_seen() {
         let o = opts();
-        assert_eq!(versions(&pending("1.3.16", &o)), [] as [&str; 0]);
-        assert_eq!(versions(&pending("1.3.15", &o)), ["1.3.16"]);
-        assert_eq!(versions(&pending("1.3.14", &o)), ["1.3.16", "1.3.15"]);
-        assert_eq!(versions(&pending("1.3.3", &o)), ["1.3.16", "1.3.15", "1.3.11", "1.3.7", "1.3.4"]);
+        assert!(pending("1.3.28", &o).is_empty());
+        assert_eq!(versions(&pending("1.3.27", &o)), ["1.3.28"]);
+        assert_eq!(versions(&pending("1.3.15", &o)), ["1.3.28", "1.3.16"]);
+        assert_eq!(versions(&pending("1.3.14", &o)), ["1.3.28", "1.3.16", "1.3.15"]);
+        assert_eq!(
+            versions(&pending("1.3.3", &o)),
+            ["1.3.28", "1.3.16", "1.3.15", "1.3.11", "1.3.7", "1.3.4"]
+        );
         // a pre-release of a version has not seen that version's features
-        assert_eq!(versions(&pending("1.3.16-rc.1", &o)), ["1.3.16"]);
+        assert_eq!(versions(&pending("1.3.16-rc.1", &o)), ["1.3.28", "1.3.16"]);
         // nothing known, or nothing readable: everything
         assert_eq!(pending("", &o).len(), ENTRIES.len());
         assert_eq!(pending("x", &o).len(), ENTRIES.len());
@@ -232,11 +243,11 @@ mod tests {
         assert!(o.settings.disk_slow_downloads && !o.settings.disk_in_order, "the defaults");
         o.settings.disk_in_order = true;
         o.gui.add_collapsed = true;
-        assert_eq!(versions(&pending("1.3.3", &o)), ["1.3.15", "1.3.7", "1.3.4"]);
+        assert_eq!(versions(&pending("1.3.3", &o)), ["1.3.28", "1.3.15", "1.3.7", "1.3.4"]);
         // in order does nothing while downloads do not follow the disk
         let mut o = opts();
         o.settings.disk_slow_downloads = false;
-        assert_eq!(versions(&pending("1.3.14", &o)), ["1.3.15"]);
+        assert_eq!(versions(&pending("1.3.14", &o)), ["1.3.28", "1.3.15"]);
     }
 
     #[test]
@@ -271,7 +282,7 @@ mod tests {
         let mut again = Prefs::load(&path);
         guard::on_start_for(&mut again, None);
         assert_eq!(again.get(guard::VERSION_KEY), Some(current()), "stamped by the save");
-        assert_eq!(versions(&at_start(&again, &o)), ["1.3.16", "1.3.15"]);
+        assert_eq!(versions(&at_start(&again, &o)), ["1.3.28", "1.3.16", "1.3.15"]);
         // a file older than the stamp: everything, and still after a save
         std::fs::write(&path, "net.port=6881\n").unwrap();
         let mut prefs = Prefs::load(&path);
@@ -295,7 +306,7 @@ mod tests {
         prefs.set("net.port", 6881);
         assert_eq!(at_start(&prefs, &o).len(), ENTRIES.len(), "a file older than the stamp");
         prefs.set(guard::VERSION_KEY, "1.3.15");
-        assert_eq!(versions(&at_start(&prefs, &o)), ["1.3.16"]);
+        assert_eq!(versions(&at_start(&prefs, &o)), ["1.3.28", "1.3.16"]);
         mark_seen(&mut prefs);
         assert!(at_start(&prefs, &o).is_empty());
         let dir = std::env::temp_dir().join(format!("rp-whats-new-{}", std::process::id()));

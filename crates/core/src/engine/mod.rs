@@ -527,6 +527,8 @@ pub(crate) struct Engine {
     next_auto_scrape: Instant,
     next_scrape_torrent: usize,
     store_flush_due: Option<Instant>,
+    /// Pre-1.3.28 multi-file records whose exact file lengths are still unknown.
+    pending_sizes: Vec<TorrentId>,
     dht: dht::DhtSession,
     lsd: lsd::LsdSession,
     portmap: portmap::PortmapSession,
@@ -582,7 +584,6 @@ pub(crate) fn run(
     e.flush_alerts();
     let mut events = Events::with_capacity(1024);
     loop {
-        let now = Instant::now();
         let tick = Duration::from_millis(e.settings.tick_interval.max(10) as u64);
         let mut next = e.last_tick + tick;
         let bandwidth_tick = if e.auto_caps() != [0; 2] { BANDWIDTH_TICK_FINE } else { BANDWIDTH_TICK };
@@ -604,7 +605,11 @@ pub(crate) fn run(
         if let Some(d) = e.proxy.deadline() {
             next = next.min(d);
         }
-        let timeout = next.saturating_duration_since(now);
+        if !e.pending_sizes.is_empty() {
+            e.upgrade_file_sizes();
+            next = next.min(Instant::now() + Duration::from_millis(2));
+        }
+        let timeout = next.saturating_duration_since(Instant::now());
         if let Err(err) = e.poll.poll(&mut events, Some(timeout)) {
             if err.kind() != io::ErrorKind::Interrupted {
                 e.out.push(Alert::Log { id: None, message: format!("poll failed: {err}") });
@@ -770,6 +775,7 @@ impl Engine {
             next_auto_scrape: now + Duration::from_secs(180),
             next_scrape_torrent: 0,
             store_flush_due: None,
+            pending_sizes: Vec::new(),
             dht: dht::DhtSession::new(now),
             lsd: lsd::LsdSession::new(),
             portmap: portmap::PortmapSession::new(),
@@ -2182,13 +2188,13 @@ impl Engine {
         let piece_layers = ti.piece_layers_bencoded();
         let ti = Arc::new(ti);
         t.renamed_files = p.renamed_files.clone();
-        t.set_metadata(ti.clone());
-        if flags.contains(TorrentFlags::DEFAULT_DONT_DOWNLOAD) {
-            t.file_priority.fill(0);
-        }
+        let default =
+            if flags.contains(TorrentFlags::DEFAULT_DONT_DOWNLOAD) { 0 } else { DownloadPriority::NORMAL.0 };
+        t.file_priority.resize(ti.num_files(), default);
         for (i, prio) in p.file_priorities.iter().enumerate().take(t.file_priority.len()) {
             t.file_priority[i] = prio.0.min(7);
         }
+        t.set_metadata(ti.clone());
         for (url, tier) in trackers {
             t.add_tracker(&url, tier, &mut self.tracker_urls);
         }
@@ -2369,7 +2375,12 @@ impl Engine {
         // A record from before 1.1.41 does not say which pieces are wanted: worked out once from
         // the metadata and saved, so a stopped partial download does not count the whole torrent.
         let mut migrated = false;
-        if t.ti.is_none() && t.wanted_pieces.is_none() && t.file_priority.contains(&0) && has_meta {
+        if t.ti.is_none()
+            && r.file_sizes.is_none()
+            && t.wanted_pieces().is_none()
+            && t.file_priority.contains(&0)
+            && has_meta
+        {
             if let Some(ti) = self.load_info(&t.key()) {
                 t.set_metadata(ti);
                 t.drop_metadata();
@@ -2380,7 +2391,33 @@ impl Engine {
         t.resume_dirty = migrated;
         // no `TorrentAdded`: `TorrentsRestored` follows the lot, and `status_dirty` puts it in
         // the next status update
-        self.insert_torrent(t);
+        let needs_sizes = has_meta && t.has_metadata() && t.file_sizes().is_none();
+        let id = self.insert_torrent(t);
+        if needs_sizes {
+            self.pending_sizes.push(id);
+        }
+    }
+
+    /// Read old file lists once, in short batches after startup. Do not retain metadata,
+    /// read piece layers or hold up the initial listing of a large stopped library.
+    fn upgrade_file_sizes(&mut self) {
+        let until = Instant::now() + Duration::from_millis(2);
+        while let Some(id) = self.pending_sizes.pop() {
+            if let Some(t) = self.slots.torrent_mut(id).filter(|t| t.file_sizes().is_none()) {
+                let info = self.store.as_mut().and_then(|s| s.load_metadata(&t.key()).ok().flatten());
+                if let Some(ti) =
+                    info.and_then(|b| TorrentInfo::from_info_section(&b, LoadLimits::default()).ok())
+                {
+                    t.upgrade_file_sizes(&ti);
+                }
+            }
+            if Instant::now() >= until {
+                break;
+            }
+        }
+        if self.pending_sizes.is_empty() {
+            self.pending_sizes.shrink_to_fit();
+        }
     }
 
     /// The save path as an `Arc` shared by every torrent saved there (`StrPool`).
@@ -3220,6 +3257,7 @@ impl Engine {
         let Some(t) = self.torrent(id) else { return };
         let was_finished = t.is_finished();
         t.file_priority = prios;
+        t.refresh_selection();
         t.resume_dirty = true;
         t.status_dirty = true;
         t.interest_dirty = true;
@@ -4960,13 +4998,7 @@ fn apply_resume(t: &mut Torrent, r: &ResumeData) {
         t.file_priority = r.file_priority.clone();
         t.file_priority.resize(n, DownloadPriority::NORMAL.0);
     }
-    if t.ti.is_none() {
-        t.wanted_pieces = r
-            .wanted_pieces
-            .clone()
-            .filter(|w| t.num_pieces > 0 && w.len() == t.num_pieces as usize)
-            .map(Box::new);
-    }
+    t.restore_selection(r);
     // kept compact until the torrent starts (`PeerList::Saved`)
     t.peer_list.restore(r.peers.clone());
     t.download_limit.set_limit(r.download_rate_limit);

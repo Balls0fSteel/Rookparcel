@@ -26,9 +26,9 @@ use crate::params::{
 use crate::session::Command;
 use crate::settings::{EncLevel, EncPolicy, MixedModeAlgorithm, ProxyType, Settings};
 use crate::status::{
-    AnnounceEntry, BlockState, FileEntry, NetAdapter, NetworkStatus, PartialPiece, PeerFlags, PeerInfo,
-    PeerSource, PeerSourceEntry, PeerSourceKind, PeerSourceState, SessionStats, TorrentState, TorrentStatus,
-    TrackerStatus,
+    AnnounceEntry, BlockState, FileEntry, FileSizes, NetAdapter, NetworkStatus, PartialPiece, PeerFlags,
+    PeerInfo, PeerSource, PeerSourceEntry, PeerSourceKind, PeerSourceState, SessionStats, TorrentState,
+    TorrentStatus, TrackerStatus,
 };
 use crate::types::{InfoHashes, Sha1Hash, Sha256Hash, TorrentId};
 use crate::util::bitfield::Bitfield;
@@ -380,6 +380,7 @@ macro_rules! wire_struct {
 }
 
 wire_struct!(InfoHashes { v1, v2 });
+wire_struct!(FileSizes { total, selected });
 wire_struct!(TorrentStatus {
     id,
     info_hashes,
@@ -422,6 +423,7 @@ wire_struct!(TorrentStatus {
     total_done,
     total_wanted,
     total_wanted_done,
+    file_sizes,
     num_pieces,
     pieces_total,
     piece_length,

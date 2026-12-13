@@ -964,7 +964,9 @@ fn whats_new_after_an_update() {
         assert_eq!(entries(&all).len(), whats_new::ENTRIES.len());
         assert_eq!(s(all.get("title")), "What's New");
         let Some(Json::Arr(list)) = all.get("entries") else { panic!() };
-        assert_eq!(list[0].get("fields"), Some(&Json::Arr(vec![Json::Str("disk_in_order".into())])));
+        assert_eq!(s(list[0].get("title")), "Selected Size");
+        assert_eq!(list[0].get("fields"), Some(&Json::Arr(vec![])));
+        assert_eq!(list[1].get("fields"), Some(&Json::Arr(vec![Json::Str("disk_in_order".into())])));
         assert!(!s(list[0].get("title")).is_empty() && !s(list[0].get("text")).is_empty());
         // every field is one the Preferences model has
         let prefs = t.get(&sid, "/pa/prefs").json();
@@ -1001,10 +1003,10 @@ fn whats_new_after_an_update() {
     let sid = r.header("set-cookie").unwrap().split(';').next().unwrap().to_owned();
     let (_, hello) = Ws::connect(&t, &sid);
     assert_eq!(hello.get("whats_new"), Some(&Json::Bool(true)));
-    assert_eq!(entries(&t.get(&sid, "/pa/whats-new").json()), ["1.3.16", "1.3.15"]);
+    assert_eq!(entries(&t.get(&sid, "/pa/whats-new").json()), ["1.3.28", "1.3.16", "1.3.15"]);
     // a box already ticked is not asked about
     assert_eq!(t.pa(&sid, "/pa/prefs", r#"{"disk_in_order":true}"#).status, 204);
-    assert_eq!(entries(&t.get(&sid, "/pa/whats-new").json()), ["1.3.15"]);
+    assert_eq!(entries(&t.get(&sid, "/pa/whats-new").json()), ["1.3.28", "1.3.15"]);
     // answered: seen, stored, asked no more
     assert_eq!(t.req("GET", "/pa/whats-new", &[], Body::None).status, 403);
     assert_eq!(t.pa(&sid, "/pa/whats-new", "{}").status, 204);
@@ -2029,14 +2031,41 @@ fn cells_of(m: &Json) -> Vec<String> {
     m.get("cells").map(|c| c.entries().iter().map(|(k, _)| k.clone()).collect()).unwrap_or_default()
 }
 
+/// Both files share one piece. Changing priorities leaves the wanted piece count
+/// unchanged, but must update the selected bytes on the next Web UI tick.
+#[test]
+fn selected_size_follows_the_files_on_a_stopped_torrent() {
+    let t = Harness::start("selected-size");
+    let sid = t.login();
+    let (bytes, hash) = torrent_of_files("selection", &[("a.bin", 4096), ("b.bin", 1024)]);
+    let r = t.pa_upload(&sid, "/pa/add", r#"{"start":false,"priorities":{"0":4,"1":0}}"#, &bytes);
+    assert_eq!(r.status, 204, "{}", r.text());
+    let (mut ws, _) = Ws::connect(&t, &sid);
+    ws.send_text(r#"{"t":"view","columns":["size","selected_size"],"sort":["selected_size",false]}"#);
+    let mut seen = Default::default();
+    let mut check = |selected: &str| {
+        cells_until(&mut ws, &mut seen, &hash, selected, |c, _| c == ["5.00 kB", selected]);
+    };
+    check("4.00 kB");
+    for (id, priority, expected) in [(1, 7, "5.00 kB"), (0, 0, "1.00 kB"), (1, 0, "0 B")] {
+        let params = format!("hash={hash}&id={id}&priority={priority}");
+        assert_eq!(t.post(&sid, "/api/v2/torrents/filePrio", &params).status, 200);
+        check(expected);
+    }
+}
+
 #[test]
 fn websocket_handshake_and_frames() {
     let t = Harness::start("ws");
     let sid = t.login();
     let (mut ws, hello) = Ws::connect(&t, &sid);
-    // hello: the 26 columns with ids, titles and widths, the categories, no labels yet
+    // hello: the columns with ids, titles and widths, the categories, no labels yet
     let Some(Json::Arr(cols)) = hello.get("columns") else { panic!("{}", hello.to_json()) };
-    assert_eq!(cols.len(), 26);
+    assert_eq!(cols.len(), 27);
+    assert_eq!(s(cols[26].get("id")), "selected_size");
+    assert_eq!(s(cols[26].get("title")), "Selected Size");
+    assert_eq!(s(cols[26].get("align")), "right");
+    assert_eq!(cols[26].get("visible"), Some(&Json::Bool(false)));
     assert_eq!(s(cols[25].get("id")), "seeding_time");
     assert_eq!(s(cols[25].get("title")), "Seeding Time");
     assert_eq!(s(cols[0].get("id")), "name");

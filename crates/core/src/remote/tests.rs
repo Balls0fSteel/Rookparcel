@@ -97,6 +97,7 @@ fn status() -> TorrentStatus {
         total_done: 18,
         total_wanted: 19,
         total_wanted_done: 20,
+        file_sizes: Some(crate::FileSizes { total: 1 << 42, selected: 1 << 35 }),
         num_pieces: 21,
         pieces_total: 22,
         piece_length: 1 << 20,

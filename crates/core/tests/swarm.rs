@@ -2968,6 +2968,10 @@ fn a_created_torrent_seeds_and_downloads() {
     let st = wait_state(&mut sw, sid, TorrentState::Seeding, 20);
     assert_eq!(st.total_done, st.total);
 
+    let actual = f.files.iter().map(|(_, data)| data.len() as u64).sum::<u64>();
+    assert!(st.total > actual, "fixture includes padding");
+    assert_eq!(st.file_sizes, Some(rookparcel_core::FileSizes { total: actual, selected: actual }));
+
     let dir = temp_dir("create-leech");
     let leech = start(None);
     let mut w = Watch::new(leech.handle());
@@ -2998,6 +3002,9 @@ fn a_stopped_partial_download_counts_only_the_selected_files() {
     let check = |st: &TorrentStatus, wanted: u64, what: &str| {
         assert_eq!((st.total_wanted, st.total_wanted_done), (wanted, wanted), "{what}");
         assert!(wanted < st.total, "{what}: the skipped file is left out");
+        let sizes = st.file_sizes.unwrap();
+        assert_eq!((sizes.selected, sizes.total), (312_345, 1_312_345), "{what}");
+        assert!(sizes.selected < wanted, "shared pieces also contain skipped bytes");
         assert_eq!(st.progress_ppm, 1_000_000, "{what}");
         assert!(st.is_finished, "{what}");
         assert_eq!(st.state, TorrentState::Finished, "{what}");

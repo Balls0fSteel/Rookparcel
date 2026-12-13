@@ -9775,15 +9775,27 @@ unsafe fn selected_tree_tag() -> Option<String> {
     }
 }
 
+/// TVM_GETITEMRECT reads an HTREEITEM and writes the whole row's RECT in the same buffer.
+/// A RECT alone only guarantees 4-byte alignment, but a 64-bit item needs 8.
+unsafe fn tree_row_rect(tree: HWND, item: HTREEITEM) -> Option<RECT> {
+    #[repr(C)]
+    union Row {
+        item: HTREEITEM,
+        rect: RECT,
+    }
+    unsafe {
+        let mut row = Row { item };
+        if send(tree, TVM_GETITEMRECT, 0, &mut row as *mut Row as LPARAM) == 0 {
+            return None;
+        }
+        Some(row.rect)
+    }
+}
+
 /// Where `item`'s button goes: an icon at the end of its row, inside the visible width.
 unsafe fn tree_button_rect(tree: HWND, item: HTREEITEM) -> Option<RECT> {
     unsafe {
-        let mut row: RECT = zeroed();
-        // TVM_GETITEMRECT takes the item in the rectangle; FALSE: the whole row
-        *(&mut row as *mut RECT as *mut HTREEITEM) = item;
-        if send(tree, TVM_GETITEMRECT, 0, &mut row as *mut RECT as LPARAM) == 0 {
-            return None;
-        }
+        let row = tree_row_rect(tree, item)?;
         let images = send(tree, TVM_GETIMAGELIST, TVSIL_NORMAL as usize, 0) as HIMAGELIST;
         let (mut w, mut h) = (0, 0);
         if images == 0 || ImageList_GetIconSize(images, &mut w, &mut h) == 0 {
@@ -9813,9 +9825,7 @@ unsafe fn redraw_tree_row(tree: HWND, item: HTREEITEM) {
         if item == 0 {
             return;
         }
-        let mut row: RECT = zeroed();
-        *(&mut row as *mut RECT as *mut HTREEITEM) = item;
-        if send(tree, TVM_GETITEMRECT, 0, &mut row as *mut RECT as LPARAM) != 0 {
+        if let Some(row) = tree_row_rect(tree, item) {
             InvalidateRect(tree, &row, 1);
         }
     }
@@ -12266,23 +12276,27 @@ mod tests {
             assert_eq!(GetMenuItemCount(menu) as usize, Column::ALL.len());
             assert_eq!(GetMenuItemID(menu, pos(Column::Tags) as i32), tags as u32);
             assert_eq!(item_text(menu, tags), tr!(ColTags));
-            // issue #20: Seeding Time is the last item, after Tags
-            assert_eq!(GetMenuItemID(menu, Column::ALL.len() as i32 - 1), seeding as u32);
+            assert_eq!(GetMenuItemID(menu, pos(Column::SeedingTime) as i32), seeding as u32);
+            let selected = cmd::COLUMN_BASE + pos(Column::SelectedSize) as u16;
+            assert_eq!(GetMenuItemID(menu, pos(Column::SelectedSize) as i32), selected as u32);
+            assert_eq!(item_text(menu, selected), tr!(ColSelectedSize));
             assert_eq!(item_text(menu, seeding), tr!(ColSeedingTime));
-            for id in [tags, seeding] {
+            for id in [tags, seeding, selected] {
                 assert_eq!(GetMenuState(menu, id as u32, MF_BYCOMMAND) & MF_CHECKED, 0, "off by default");
             }
             DestroyMenu(menu);
             let shown: Vec<(Column, i32)> = cols
                 .iter()
-                .map(
-                    |&(c, w)| {
-                        if matches!(c, Column::Tags | Column::SeedingTime) { (c, w.abs()) } else { (c, w) }
-                    },
-                )
+                .map(|&(c, w)| {
+                    if matches!(c, Column::Tags | Column::SeedingTime | Column::SelectedSize) {
+                        (c, w.abs())
+                    } else {
+                        (c, w)
+                    }
+                })
                 .collect();
             let menu = build_column_menu(&shown);
-            for id in [tags, seeding] {
+            for id in [tags, seeding, selected] {
                 assert_eq!(GetMenuState(menu, id as u32, MF_BYCOMMAND) & MF_CHECKED, MF_CHECKED);
             }
             DestroyMenu(menu);

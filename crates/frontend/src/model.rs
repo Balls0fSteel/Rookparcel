@@ -816,7 +816,8 @@ mod tests {
         use rookparcel_core::TorrentFlags;
         let mut s =
             st(raw, &format!("t{} ep{}", r.next(5), r.next(30)), r.next(4) as u32 * 100, r.next(3) == 0);
-        s.total_wanted = r.next(6) * 1000;
+        let total = r.next(6) * 1000;
+        s.file_sizes = Some(rookparcel_core::FileSizes { total, selected: r.next(total + 1) });
         s.upload_payload_rate = r.next(3) as u32;
         if r.next(2) == 0 {
             s.flags = TorrentFlags::PAUSED;
@@ -837,6 +838,7 @@ mod tests {
             Some((Column::DownSpeed, true)),
             Some((Column::Status, false)),
             Some((Column::Size, true)),
+            Some((Column::SelectedSize, false)),
             Some((Column::Label, false)),
             Some((Column::Tags, true)),
         ];

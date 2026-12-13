@@ -383,7 +383,17 @@ mod tests {
         assert!(std::fs::remove_file(&path).is_err());
         drop(locked);
         // changed after the download's check: refused, nothing started
-        std::fs::OpenOptions::new().append(true).open(&path).unwrap().write_all(b"x").unwrap();
+        // Windows x64 emulation can keep the image mapped briefly after wait().
+        // Only retry opening the test copy after our lock has been dropped.
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        loop {
+            match std::fs::OpenOptions::new().append(true).open(&path) {
+                Err(e) if e.raw_os_error() == Some(32) && std::time::Instant::now() < until => {
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                }
+                file => break file.unwrap().write_all(b"x").unwrap(),
+            }
+        }
         let e = spawn_checked(&setup, &args).unwrap_err();
         assert_eq!(e.kind(), io::ErrorKind::InvalidData, "{e}");
         let _ = std::fs::remove_dir_all(&dir);

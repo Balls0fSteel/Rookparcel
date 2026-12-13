@@ -88,7 +88,7 @@ Right-click the column headers, or choose **Options > Columns** (in the macOS ap
 |---|---|---|
 | **Name** | the torrent's name | yes |
 | **#** | its place in the queue; `*` when it has none | yes |
-| **Size** | the size of the files you chose to download | yes |
+| **Size** | the total size of all files in the torrent | yes |
 | **Done** | how much is downloaded, in percent, on a bar whose colour shows the state: blue downloading, teal seeding, green finished (complete and not seeding), grey stopped or queued before it is complete, amber checking or moving, red an error. *Seeding and finished told apart in 1.3.6.* | yes |
 | **Status** | what the torrent is doing (see below) | yes |
 | **Seeds** | seeds connected, and in brackets the seeds in the whole swarm when the tracker reports it | yes |
@@ -109,6 +109,9 @@ Right-click the column headers, or choose **Options > Columns** (in the macOS ap
 | **Wasted** | data thrown away (failed checks, duplicates) | no |
 | **Tags** | its tags, separated by commas (*new in 1.2.63*) | no |
 | **Seeding Time** | how long it has seeded in all, kept across restarts; the first click sorts the longest first (*new in 1.3.3*) | no |
+| **Selected Size** | the total size of the files you chose to download | no |
+
+*New in 1.3.28, not in a published release yet.* Both size columns exclude padding. **Remaining** can be larger than **Selected Size** when a piece also contains data from a skipped file. On a phone, choose **More > Sort By > Selected Size** to see it in each row.
 
 ### Sorting
 

@@ -24,6 +24,30 @@ pub enum TorrentState {
     CheckingResumeData,
 }
 
+/// Exact file lengths for the torrent list, excluding padding. A piece can span
+/// multiple files, so the transfer counters cannot give these sizes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct FileSizes {
+    pub total: u64,
+    pub selected: u64,
+}
+
+impl FileSizes {
+    pub(crate) fn from_metadata(ti: &crate::metainfo::TorrentInfo, priorities: &[u8]) -> Self {
+        let fs = ti.files();
+        let mut sizes = Self::default();
+        for i in 0..fs.num_files() {
+            if !fs.pad_file_at(i) {
+                sizes.total += fs.file_size(i);
+                if priorities.get(i) != Some(&0) {
+                    sizes.selected += fs.file_size(i);
+                }
+            }
+        }
+        sizes
+    }
+}
+
 /// One torrent's state as of the last session tick (libtorrent `torrent_status`).
 #[derive(Clone, Debug, Default)]
 pub struct TorrentStatus {
@@ -88,11 +112,13 @@ pub struct TorrentStatus {
     pub total_redundant_bytes: u64,
     pub all_time_download: u64,
     pub all_time_upload: u64,
-    /// Size of all files / of wanted files, and how much of each is done.
+    /// Bytes in all pieces / wanted pieces, and how much of each is done.
     pub total: u64,
     pub total_done: u64,
     pub total_wanted: u64,
     pub total_wanted_done: u64,
+    /// Unknown before metadata arrives or while upgrading an old session record.
+    pub file_sizes: Option<FileSizes>,
 
     pub num_pieces: u32,
     pub pieces_total: u32,

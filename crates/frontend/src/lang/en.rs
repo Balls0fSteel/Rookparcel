@@ -124,6 +124,8 @@ strings! {
     ColTags = "Tags";
     /// The torrent list (issue #20): how long the torrent has seeded, all told, as "3d 4h".
     ColSeedingTime = "Seeding Time";
+    /// Sum of the sizes of the files chosen for download in this torrent.
+    ColSelectedSize = "Selected Size";
 
     // ---- Trackers tab: a tracker's status
 
@@ -1703,6 +1705,8 @@ strings! {
     WhatsNewTitle = "What's New";
     /// Above each page's title: the version that brought the feature ({version}: 1.3.16).
     WhatsNewVersion = "New in version {version}";
+    /// 1.3.28: the optional Selected Size column in the torrent list.
+    NewSelectedSizeText = "Size now counts all files in the torrent. To see the total for just the files you chose to download, right-click a column header and turn on Selected Size.";
     /// 1.3.16: downloads in order while the disk is too slow (Preferences > Gaming).
     NewDiskOrderTitle = "Slow disks can download in order";
     NewDiskOrderText = "While a drive cannot keep up with a download, its torrents can fetch their pieces mostly in order. A memory card or USB stick then writes much faster, and a hard disk seeks less. It stays off unless you tick the box below, here or in Preferences > Gaming.";
