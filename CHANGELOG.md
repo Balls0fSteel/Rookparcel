@@ -4,6 +4,10 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-14_154926_1797259766 — Build output cleanup
+
+- `cargo clean` freed 17.9 GiB after the 1.3.39 release: 16.5 GiB in `target`, 1.0 GiB in `fuzz/target`, 364 MiB in the `release/1.2` worktree. No stale agent worktrees.
+
 ## 2026-12-14_151536_1797257736 — [1.3.39 published](https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.39)
 
 - CI was green on `f546a573` (Windows, Linux, macOS, FreeBSD, MSRV, Docker, 32 fuzz targets; `import` passed on rerun after a runner mirror error). The Release workflow built all 16 files and both container images.
