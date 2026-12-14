@@ -28,6 +28,25 @@ without losing files or allowing concurrent writers (D46). See the
   with three skipped per run. Shared frontend passed 600 tests on macOS,
   three skipped. Windows cross-check and Store Clippy passed.
 
+## Windows 11 ARM64 desktop follow-up
+
+- [x] Tested the installed package's Windows shell handlers with a synthetic
+  default profile. Used `ShellExecuteEx` with `SEE_MASK_CLASSNAME` and the
+  two registered AppX ProgIDs. Opened a private torrent with a space in
+  its path and a unique magnet link in both orders. Each handler launched
+  the package from cold and forwarded to the running instance. Checked the
+  process identity and the new library entry after each request. Restored
+  the original profile and verified its settings hash. No default changes.
+- [x] The stricter transfer test passed with the published 1.3.26 ZIP.
+  TCP and uTP each reopened at 8.6% in the desktop client and completed
+  with matching SHA-256. Both orders retained all three torrents after
+  upgrade and removal. The peer stayed online throughout.
+- [x] Repeated with a fresh x64 release build of 1.3.32. TCP resumed at
+  5.5% and uTP at 7.8%. Both completed with verified hashes. Each run
+  excluded a second writer, passed minimized startup after upgrade and
+  retained all three torrents after uninstall. Removed the prototype
+  and temporary certificate trust.
+
 ## 1.3.32 on native x64 Windows Server 2025
 
 - [x] Tested the signed prototype with the published 1.3.26 per-user
@@ -47,8 +66,9 @@ without losing files or allowing concurrent writers (D46). See the
   starts other profiles. The [command validator](../../crates/core/src/run_program.rs)
   also names shells it checks. Review user-configured program execution
   before submission. The scan alone cannot establish what ran.
-- [ ] Direct `ActivateForFile` on Server returned an unsupported contract
-  error before the magnet test. Recheck both via the desktop shell.
+- Direct `ActivateForFile` on Server returned an unsupported contract
+  error before the magnet test. Both handlers passed via the Windows 11
+  shell as described above.
 - [ ] Repeat the stricter TCP and uTP checks on native x64. With 1.3.26
   setup the transfer was already complete when reopened. A separate
   1.3.32 run restored 8.6% over TCP but stalled after the test killed and
@@ -61,8 +81,8 @@ without losing files or allowing concurrent writers (D46). See the
   first run without seeded settings, journal compaction, settings replacements
   and setup installed after removing the only MSIX installation.
 - [ ] Open a file in Explorer and a magnet in a browser with the GUI closed
-  and running. Check real login startup and Windows settings. The automated
-  test uses explicit activation arguments and checks the installed manifest.
+  and running. The targeted shell tests bypassed the default app chooser.
+  Check real login startup and Windows settings.
 - [ ] Check the firewall prompt, inbound traffic, port mapping, other drives,
   network shares, remote mode, Auto Shutdown and keyboard and screen reader
   use. Repeat the Windows App Certification Kit on the final release build.

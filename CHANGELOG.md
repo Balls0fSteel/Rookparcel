@@ -4,6 +4,10 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-14_120257_1797246177 — MSIX shell and resume checks
+
+- [Windows 11 ARM64](docs/work/msix.md) passed cold and running shell activation for torrent files and magnets. TCP and uTP resumed in both 1.3.26 and 1.3.32 desktop clients with verified files after MSIX removal.
+
 ## 2026-12-14_104023_1797241223 — MSIX candidate and native x64 validation
 
 - Built the unsigned 1.3.32.0 Store candidate locally. The signed prototype shared profiles with 1.3.26 setup in both installation orders on Windows Server 2025. The certification kit passed overall with one optional failure. See [test details and open desktop checks](docs/work/msix.md). No upload.

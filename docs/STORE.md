@@ -77,7 +77,8 @@ to migration or separate storage.
   follows the executable with a zero revision for Store submissions.
 - [ ] **Finish desktop validation.** The manifest registers both handlers
   with `--shell` and an opt-in [startup task](https://learn.microsoft.com/en-us/uwp/schemas/appxpackage/uapmanifestschema/element-desktop-startuptask).
-  Preferences directs the user to Windows settings. Verify actual activation
+  Preferences directs the user to Windows settings. Both registered handlers
+  passed targeted Windows 11 shell activation. Verify default app selection
   from Explorer and a browser with the GUI closed and running. Check sign-in,
   disabling startup and named profiles. The version-specific desktop shortcut
   command is hidden in this build. Verify the provisional Windows 10 minimum.
