@@ -4,6 +4,14 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-14_144251_1797255771 — Rookparcel 1.3.39
+
+- [Release notes](docs/releases/1.3.39.md) for 1.3.27–1.3.39: seeding at the connection limit
+  and UPnP renewals (#30), the bulk-check stack overflow, Selected Size (#33), Peer dl. on
+  fast torrents (#32), both donation providers, GTK free space under `/mnt`.
+- Remote protocol 29 (from 28) and peer ID prefix `-RP1017-` (from `-RP1016-`). README,
+  wiki and Flatpak metainfo updated; website news and FAQ wait on a branch for publication.
+
 ## 2026-12-14_143529_1797255329 — 1.3.39, review of the #30, UPnP, disk and #33 changes
 
 - A bug and security sweep of everything since 1.3.23 confirmed three problems; six areas came back clean (peer turnover accounting, UPnP renewals, deferred file checks, Selected Size and Peer dl., the Win32 and Mac changes, Web UI and parsers).

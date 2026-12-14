@@ -12,7 +12,7 @@ What Rookparcel tells trackers and other peers about itself:
 
 | What | Value |
 |---|---|
-| Peer ID | `-RP1016-` and 12 random characters, new at every start. `RP` is Rookparcel's client code. The four digits are not the version: they are a counter that goes up only when the engine's behaviour on the wire changes. Before the rename to Rookparcel it was `-PA…` (PaTorrent). |
+| Peer ID | `-RP1017-` and 12 random characters, new at every start. `RP` is Rookparcel's client code. The four digits are not the version: they are a counter that goes up only when the engine's behaviour on the wire changes. Before the rename to Rookparcel it was `-PA…` (PaTorrent). |
 | User-Agent (trackers, web seeds) | `Rookparcel/<version>`, for example `Rookparcel/1.2.105` |
 | Client name in the peer handshake (BEP 10 `v`) | `Rookparcel <version>` |
 | DHT messages (BEP 5 `v`) | `RP` and the peer ID's counter as two bytes (1016 is `03 F8`) |
@@ -41,7 +41,7 @@ Please donate - if you can. Your support means the world to us, but only give if
 [Donate with PayPal](https://www.paypal.com/ncp/payment/2UDQNM8TGRUA4) or [sponsor on GitHub](https://github.com/sponsors/Balls0fSteel). You can also find both options on the [donation page](https://balls0fsteel.github.io/Rookparcel/donate.html), available from **Help > Donate** or **Donate** in the Web UI.
 
 > [!NOTE]
-> **Rookparcel 1.3.26 is the latest stable release.** It has been used mostly by its author so far, and nothing is code-signed. Do not use it on private trackers yet: its client ID is not whitelisted anywhere.
+> **Rookparcel 1.3.39 is the latest stable release.** It has been used mostly by its author so far, and nothing is code-signed. Do not use it on private trackers yet: its client ID is not whitelisted anywhere.
 >
 > Feedback and [bug reports](https://github.com/Balls0fSteel/Rookparcel/issues) are welcome.
 
@@ -86,7 +86,7 @@ For what changed release by release, see the [News](https://balls0fsteel.github.
 
 ## Download
 
-Release builds are on the [Releases page](https://github.com/Balls0fSteel/Rookparcel/releases); the newest is [1.3.26](https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.26). The archives need no installation: unpack and run. Windows also has an installer. Each release has `SHA256SUMS` and notes with the first-run steps for each platform.
+Release builds are on the [Releases page](https://github.com/Balls0fSteel/Rookparcel/releases); the newest is [1.3.39](https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.39). The archives need no installation: unpack and run. Windows also has an installer. Each release has `SHA256SUMS` and notes with the first-run steps for each platform.
 
 | Platform | File | What is inside |
 |---|---|---|

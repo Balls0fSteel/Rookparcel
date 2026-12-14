@@ -1805,7 +1805,7 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   OpenBSD lacks CI. Do not infer desktop coverage from these jobs.
 - The version is bumped with every change set and the peer ID is a separate
   counter (D37, `-PA1010-` with 1.0.1, `-PA1011-` with 1.1.0, `-PA1012-` with 1.1.18, `-PA1013-` with 1.2.0,
-  `-RP1014-` with the rename (D59), `-RP1015-` with 1.2.90, now `-RP1016-`; bump it only for a wire-behaviour
+  `-RP1014-` with the rename (D59), `-RP1015-` with 1.2.90, `-RP1016-` with 1.2.132, now `-RP1017-` (1.3.39); bump it only for a wire-behaviour
   change). Make release notes/tagged draft artifacts and request `RP`
   recognition from libtorrent, Transmission, webtorrent's peer-id parser and
   the BEP20 list. The DHT's `v` key follows the peer ID (`RP` and the counter,
