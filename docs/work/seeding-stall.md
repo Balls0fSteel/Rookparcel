@@ -79,6 +79,23 @@ not explain an established interested peer failing to get data. During a
 stall, record actual connection count and peer interest before changing
 anything. If saturated, try raising only the cap and observe new transfers.
 
+### 1.3.36 regression
+
+At the hard limit, count torrents other than the busiest that can dial now.
+Free at most one idle connection per waiting torrent, capped by the session
+turnover share (eight at 4% of 200). The normal scheduler assigns the slots.
+The cap and timing defaults are unchanged.
+
+- The original two-second simulation served all 11 waiting peers by the
+  third round in both layouts, before releasing connections or raising the
+  limit. The original 11 peers could still request data.
+- The checked-in test keeps the first 11 peers interested and checks each
+  file sequentially to isolate turnover from bulk checking. On 1.3.35 all
+  11 new peers timed out. On 1.3.36 all received verified blocks, and the
+  first 11 received another block. The two-torrent case runs by default.
+- For the full test allow over 400 sockets. Run
+  `CARGO_INCREMENTAL=0 nice -n 19 cargo test -p rookparcel-core --test peer_turnover -- --include-ignored`.
+
 ## Sleep interruption, 2026-12-13
 
 Both logs have an 83-minute gap from about 16:23 to 17:46 UTC.

@@ -4,6 +4,11 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-14_133217_1797251537 — 1.3.36, peer turnover at the global limit (#30)
+
+- When other torrents have peers ready to connect, release idle connections across the session. Preserve interested peers and pending transfers.
+- [233-seed regression](docs/work/seeding-stall.md) with a 200-connection limit went from 0/11 to 11/11 waiting seeds served. All 1,275 enabled core tests passed.
+
 ## 2026-12-14_123953_1797248393 — Published and verified the privacy page. Partner Center saved the x64 MSIX, English listing, properties and full-trust rationale as a draft. Verified the listing export.
 
 ## 2026-12-14_122121_1797247281 — 1.3.35, Microsoft Store listing and privacy
@@ -191,10 +196,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
 
 - [Measurements and reproduction](docs/work/done/test-time.md). Starting six long tests early cut local median wall time from 53.26 to 43.14 s. All 2,176 enabled tests passed in both orders. One default-run leak warning did not repeat in 50 focused runs.
 - A Web UI fixture experiment saved 4.92 s in isolation. Timed three headless Mac VM launches and checked regression detection in temporary copies. Windows release test compilation dominated CI. No test, runner or workflow changes.
-
-## 2026-12-12_090637_1797062797 — 1.3.22, simpler setup, update links and Auto
-
-- The opening page asks only for the download folder. Finish keeps other settings. Advanced opens the remaining pages, including moving completed downloads on the disk page.
-- Update links open the website download page. Windows installer downloads and verification are unchanged. Site navigation links to Discussions as Forum.
-- Desktop and Web UI omit Auto download caps above twice current traffic or at least as high as a configured limit. Cached writes and file gaps can produce large caps. Disk pacing and diagnostics are unchanged.
-- 48 frontend, six nox and 44 website tests passed. Checked macOS and nox builds and cross-checked Windows including test code. Native windows, GTK build and SD card untested. [Test timing investigation](docs/work/test-time.md) planned.

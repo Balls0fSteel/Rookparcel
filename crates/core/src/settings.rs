@@ -334,6 +334,8 @@ pub struct Settings {
     /// peers drops `peer_turnover` percent of them, the least useful first (at least one, at
     /// most as many as it has other peers to connect to). Below the session's cutoff, every
     /// torrent at the cutoff of its own connection limit does the same.
+    /// At the hard session limit, other torrents ready to connect can instead reclaim
+    /// one idle slot each, up to the turnover percentage of the session limit.
     pub peer_turnover: u32,
     pub peer_turnover_cutoff: u32,
     pub peer_turnover_interval: u32,

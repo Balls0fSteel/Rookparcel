@@ -4102,7 +4102,7 @@ impl Engine {
         if now >= self.next_turnover {
             self.next_turnover =
                 now + Duration::from_secs(self.settings.peer_turnover_interval.max(1) as u64);
-            self.peer_turnover();
+            self.peer_turnover(now);
         }
         self.auto_scrape(now);
         if self.needs_auto_manage
@@ -4423,15 +4423,85 @@ impl Engine {
         closed
     }
 
+    /// At the hard cap a torrent with no connections cannot replace a peer of its own.
+    /// Count one slot per other torrent ready to dial. The normal connection scheduler
+    /// assigns the freed slots on the next tick, respecting its budget and round robin.
+    fn make_room_for_other_torrents(
+        &mut self,
+        ids: &[TorrentId],
+        busiest: TorrentId,
+        budget: usize,
+        now: Instant,
+    ) -> bool {
+        let policy = Reconnect::from_settings(&self.settings);
+        let waiting = ids
+            .iter()
+            .copied()
+            .filter(|&id| {
+                if id == busiest {
+                    return false;
+                }
+                let Some(t) = self.torrent_ref(id) else { return false };
+                t.is_active()
+                    && !t.is_paused()
+                    && !t.checking
+                    && t.error.is_none()
+                    && t.max_connections.is_none_or(|max| t.peers.len() < max as usize)
+                    && t.peer_list.len() != 0
+                    && t.peer_list.has_ready_peer(now, policy, t.done_with_seeds())
+            })
+            .take(budget)
+            .count();
+        if waiting == 0 {
+            return false;
+        }
+
+        // Prefer idle connections on crowded torrents. Never interrupt a transfer,
+        // handshake or metadata fetch to serve another swarm.
+        let mut idle = Vec::new();
+        let mut closing = 0;
+        for (slot, p) in self.peers.iter() {
+            if p.closing.is_some() {
+                closing += 1;
+                continue;
+            }
+            if p.state != PeerState::Active
+                || p.am_interested
+                || p.peer_interested
+                || !p.requests.is_empty()
+                || !p.upload_queue.is_empty()
+                || !p.reads_in_flight.is_empty()
+                || p.send_buffer_len() != 0
+            {
+                continue;
+            }
+            let Some(t) = p.torrent.and_then(|id| self.torrent_ref(id)) else { continue };
+            if t.fetch.is_none() && t.layer_fetch.is_none() {
+                let exchanged_data = p.stat.upload_payload.total > 0 || p.stat.download_payload.total > 0;
+                idle.push((exchanged_data, std::cmp::Reverse(t.peers.len()), p.became_uninterested, slot));
+            }
+        }
+        idle.sort_unstable();
+        for (_, _, _, slot) in idle.into_iter().take(waiting.saturating_sub(closing)) {
+            if let Some(p) = self.peers.get_mut(slot) {
+                p.close("optimistic disconnect", false);
+            }
+        }
+        true
+    }
+
     /// Peer turnover (libtorrent `session_impl::second_tick`, "disconnect peers when we have too
     /// many", every `peer_turnover_interval`): at `peer_turnover_cutoff` percent of the
     /// session's connection limit, the torrent with the most peers drops `peer_turnover`
     /// percent of them (at least one, at most as many as it has peers to connect to instead);
     /// below it, so does every torrent at the cutoff of its own limit. A connection limit of 5
     /// or less turns it off, as too disruptive.
-    fn peer_turnover(&mut self) {
+    fn peer_turnover(&mut self, now: Instant) {
         let limit = self.settings.connections_limit;
-        if (0..=5).contains(&limit) {
+        if (0..=5).contains(&limit)
+            || self.settings.connection_speed <= 0
+            || (!self.settings.enable_outgoing_tcp && !self.settings.enable_outgoing_utp)
+        {
             return;
         }
         let cutoff = self.settings.peer_turnover_cutoff.min(100) as u64;
@@ -4445,6 +4515,11 @@ impl Engine {
                 .filter_map(|&id| self.torrent_ref(id).map(|t| (id, t.peers.len())))
                 .min_by_key(|&(_, n)| std::cmp::Reverse(n));
             if let Some((id, peers)) = most {
+                if self.peers.len() >= limit as usize
+                    && self.make_room_for_other_torrents(&ids, id, share(limit as usize), now)
+                {
+                    return;
+                }
                 let n = share(peers).min(self.num_connect_candidates(id));
                 self.disconnect_peers(id, n, "optimistic disconnect");
             }

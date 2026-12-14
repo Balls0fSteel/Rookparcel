@@ -261,6 +261,15 @@ impl PeerList {
         }
     }
 
+    /// Turnover needs a replacement now, not a peer still in its reconnect delay.
+    /// Avoid sorting every torrent's peer list just to check for one.
+    pub fn has_ready_peer(&self, now: Instant, policy: Reconnect, finished: bool) -> bool {
+        match self {
+            PeerList::Saved(s) => policy.max_failcount > 0 && !s.is_empty(),
+            PeerList::Live(l) => l.ready_peers(now, policy, finished).next().is_some(),
+        }
+    }
+
     /// libtorrent `find_connect_candidates`: up to `n` peers to connect to now. A peer waits
     /// `min_reconnect_time` times its fail count plus one after its last connection. A
     /// `finished` torrent passes over seeds (libtorrent `is_connect_candidate`) before taking
@@ -651,18 +660,23 @@ impl Peers {
         policy: Reconnect,
         finished: bool,
     ) -> Vec<SocketAddr> {
-        let mut c: Vec<&KnownPeer> = self
-            .peers
-            .iter()
-            .filter(|p| self.connect_candidate(p, finished, policy))
-            .filter(|p| {
-                p.last_connected.is_none_or(|t| {
-                    now.duration_since(t) >= policy.min_reconnect_time * (u32::from(p.failcount) + 1)
-                })
-            })
-            .collect();
+        let mut c: Vec<_> = self.ready_peers(now, policy, finished).collect();
         c.sort_by_key(|p| (p.failcount, std::cmp::Reverse(p.rank), p.last_connected));
         c.into_iter().take(n).map(|p| p.addr).collect()
+    }
+
+    fn ready_peers(
+        &self,
+        now: Instant,
+        policy: Reconnect,
+        finished: bool,
+    ) -> impl Iterator<Item = &KnownPeer> {
+        self.peers.iter().filter(move |p| {
+            self.connect_candidate(p, finished, policy)
+                && p.last_connected.is_none_or(|t| {
+                    now.duration_since(t) >= policy.min_reconnect_time * (u32::from(p.failcount) + 1)
+                })
+        })
     }
 
     /// See [`PeerList::incoming`].
@@ -1157,6 +1171,8 @@ mod tests {
         pl.connecting(a, 1, PeerSource::TRACKER, t0);
         let closed = t0 + Duration::from_secs(3600);
         pl.disconnected(&a, false, false, false, closed);
+        assert!(!pl.has_ready_peer(closed + Duration::from_secs(59), r, false));
+        assert!(pl.has_ready_peer(closed + Duration::from_secs(60), r, false));
         assert!(pl.connect_candidates(5, closed + Duration::from_secs(59), r, false).is_empty());
         assert_eq!(pl.connect_candidates(5, closed + Duration::from_secs(60), r, false), [a]);
         // the plaintext retry after an encrypted attempt goes at once
