@@ -4,6 +4,13 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-14_121710_1797247030 — 1.3.34, UPnP renewal recovery
+
+- One lost reply disabled renewals for both protocols. Each mapping now retries independently.
+  The Logger shows the protocol, port, failure and retry delay. [Investigation](docs/work/seeding-stall.md).
+- Loopback router recovery and cancellation passed. Core tests passed (1,274, 11 skipped).
+  The effect on the reported seeding stall remains unconfirmed.
+
 ## 2026-12-14_120257_1797246177 — MSIX shell and resume checks
 
 - [Windows 11 ARM64](docs/work/msix.md) passed cold and running shell activation for torrent files and magnets. TCP and uTP resumed in both 1.3.26 and 1.3.32 desktop clients with verified files after MSIX removal.

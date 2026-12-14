@@ -271,7 +271,7 @@ const ERROR_CODES: [(i32, &str); 11] = [
     (724, "Internal and External port values must be the same"),
     (725, "The NAT implementation only supports permanent lease times on port mappings"),
     (726, "RemoteHost must be a wildcard and cannot be a specific IP address or DNS name"),
-    (727, "ExternalPort must be a wildcard and cannot be a specific port "),
+    (ERR_EXTERNAL_PORT_MUST_BE_WILDCARD, "ExternalPort must be a wildcard and cannot be a specific port "),
 ];
 
 /// libtorrent `return_error`'s text: "UPnP mapping error <code>[: <message>]".

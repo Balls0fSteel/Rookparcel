@@ -19,10 +19,26 @@ Logger levels and debug capture.
   DHT enabled, automatic port mapping and LAN discovery off. Limits of 8 MiB/s down
   and 256 KiB/s up. Both ISOs found peers. Both sessions passed the first local check.
 - [x] Arch completed and matched the SHA-256 on its official download page.
-- [x] Ubuntu completed. Both ISOs uploaded to public peers. The last of 19 failed
-  local handshakes occurred before both ISOs were seeding at 13:27:44 UTC.
-- [ ] Check both logs through 2026-12-15 13:17 UTC. Separate the runs
-  before and after the sleep gap and check for renewed public uploads after wake.
+- [x] Ubuntu completed. Both ISOs uploaded to public peers before and after sleep.
+  The first 19 failed local handshakes preceded seeding both ISOs at 13:27:44 UTC.
+  One further handshake failed on Dec 14 at 10:46 UTC while Ubuntu was uploading.
+  The next check passed.
+- [ ] Check both logs through 2026-12-15 13:17 UTC, excluding the sleep gap.
+
+## UPnP renewal, 2026-12-14
+
+The reporter uses UPnP. The Windows baseline has automatic mapping off, so it
+cannot test this path. With the default one-hour lease the first renewal is due
+after 45 minutes. In 1.3.21 a single timeout disabled the device, preventing
+either protocol from renewing again. An expired mapping could reduce incoming
+connections. It does not explain an established peer stopping mid-transfer.
+
+- [x] Reproduce with the loopback router. Drop the first TCP renewal reply
+  after successful TCP and UDP mappings. Verify that UDP renews and TCP
+  retries the original port. Check the failure message, delay cap and deletion.
+- [ ] Compare TCP and UDP mapping entries, Logger timestamps, incoming peers
+  and peer interest during a real stall before restarting. Confirm whether
+  the router lost a mapping and whether renewal restores incoming connections.
 
 ## Sleep interruption, 2026-12-13
 

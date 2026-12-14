@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-14_120257_1797246177
+Updated: 2026-12-14_121710_1797247030
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -44,7 +44,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Next steps
 
-- **[Seeding stops after hours (#30)](docs/work/seeding-stall.md).** Two 48-hour Windows tests started on 2026-12-13. Compare public peer interest with verified local uploads before restarting either process. Review the logs on Dec 15 after 13:17 UTC.
+- **[Seeding stops after hours (#30)](docs/work/seeding-stall.md).** 1.3.34 retries failed UPnP renewals. Check real router mappings during a stall. Review the separate Windows runs (UPnP off) on Dec 15 after 13:17 UTC.
 - **1.3.26.** Answer [#28](https://github.com/Balls0fSteel/Rookparcel/issues/28) and [#29](https://github.com/Balls0fSteel/Rookparcel/issues/29) about the Windows fixes.
 - **Windows validation.** When the local test VM answers SSH again, run `tools/windows-clean` on the 1.3.26 zip and the upgrade from 1.3.21. Hosted installer checks passed.
 - **macOS 11–15 (D98).** Check whether 1.2.153 also freezes with a large file tree. It attaches the outline after loading the data source. Assess the 1.3.25 fix for that line if reproduced.

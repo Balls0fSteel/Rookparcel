@@ -42,9 +42,7 @@ const MAX_SEARCHES: u32 = 12;
 const SEARCHES_WITH_DEVICE: u32 = 4;
 const XML_TIMEOUT: Duration = Duration::from_secs(30);
 const SOAP_TIMEOUT: Duration = Duration::from_secs(10);
-/// A request in flight makes its mapping "expire" in 30 s, so a lost reply is retried.
-const PENDING_EXPIRY: Duration = Duration::from_secs(30);
-const MAX_FAILCOUNT: u32 = 5;
+const RETRY_DELAY: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Debug)]
 pub(super) struct UpnpSettings {
@@ -91,8 +89,11 @@ struct Mapping {
     external_port: u16,
     local_port: u16,
     act: Action,
-    /// `None`: never (libtorrent `max_time()`).
+    /// Next renewal or retry. In-flight requests have their own HTTP timeout.
     expires: Option<Instant>,
+    mapped: bool,
+    /// Number of consecutive delayed retries, capped at three (four minutes).
+    retries: u32,
     failcount: u32,
 }
 
@@ -335,11 +336,16 @@ impl Upnp {
                     local_port: 0,
                     act: Action::None,
                     expires: None,
+                    mapped: false,
+                    retries: 0,
                     failcount: 0,
                 });
             }
             let m = &mut d.mapping[index];
             m.act = Action::Add;
+            m.mapped = false;
+            m.retries = 0;
+            m.failcount = 0;
             m.protocol = Some(p);
             m.external_port = external_port;
             m.local_port = local_port;
@@ -365,6 +371,7 @@ impl Upnp {
             if d.disabled || index >= d.mapping.len() {
                 continue;
             }
+            d.mapping[index].expires = None;
             d.mapping[index].act = Action::Del;
             if !d.service_namespace.is_empty() {
                 self.update_map(di, index, registry, now);
@@ -573,6 +580,8 @@ impl Upnp {
                     local_port: g.local_port,
                     act: Action::Add,
                     expires: None,
+                    mapped: false,
+                    retries: 0,
                     failcount: 0,
                 })
                 .collect();
@@ -991,32 +1000,21 @@ impl Upnp {
         registry: &Registry,
         now: Instant,
     ) {
-        let resp = match result {
-            Err(HttpError::Failed(e)) => {
-                self.log.push(format!("error while adding port map: {e}"));
-                self.devices[di].disabled = true;
-                return;
-            }
-            Err(HttpError::Incomplete) => {
-                self.log.push("error while adding port map: incomplete http message".into());
-                self.next(di, mapping, registry, now);
-                return;
-            }
-            Ok(r) => r,
-        };
-        if self.closing {
-            // `close` marked this mapping Del while its Map was in flight: the slot is handed
-            // on, so the delete goes out and `pending` clears instead of waiting out shutdown
+        // A pending delete wins even if a renewal timed out or the router sent a fault.
+        if self.closing || self.mappings[mapping].deleting {
             self.next(di, mapping, registry, now);
             return;
         }
+        let resp = match result {
+            Err(HttpError::Failed(e)) => return self.retry_map(di, mapping, e, registry, now),
+            Err(HttpError::Incomplete) => {
+                return self.retry_map(di, mapping, "incomplete HTTP response".into(), registry, now);
+            }
+            Ok(r) => r,
+        };
         if !upnp::is_xml_content_type(resp.header("content-type")) {
-            self.log.push(format!(
-                "error while adding port map: invalid content-type, \"{}\". Expected text/xml or application/soap+xml",
-                resp.header("content-type").unwrap_or_default()
-            ));
-            self.next(di, mapping, registry, now);
-            return;
+            let reason = format!("HTTP {} with invalid content type", resp.status);
+            return self.retry_map(di, mapping, reason, registry, now);
         }
         // We don't want to ignore responses with return codes other than 200 since those
         // might contain valid UPnP error codes
@@ -1025,10 +1023,13 @@ impl Upnp {
         if code != -1 {
             self.log.push(format!("error while adding port map, code: {code}"));
         }
-        if mapping >= self.devices[di].mapping.len() {
-            return;
+        if code == -1 && resp.status != 200 {
+            return self.retry_map(di, mapping, format!("HTTP {}", resp.status), registry, now);
         }
-        if code == upnp::ERR_ONLY_PERMANENT_LEASES_SUPPORTED {
+        if code == upnp::ERR_ONLY_PERMANENT_LEASES_SUPPORTED
+            && self.devices[di].use_lease_duration
+            && self.settings.lease_duration != 0
+        {
             // The gateway only supports permanent leases
             let d = &mut self.devices[di];
             d.use_lease_duration = false;
@@ -1036,8 +1037,9 @@ impl Upnp {
             d.mapping[mapping].failcount += 1;
             self.update_map(di, mapping, registry, now);
             return;
-        } else if code == upnp::ERR_EXTERNAL_PORT_MUST_BE_WILDCARD {
-            self.return_error(mapping, code);
+        } else if code != -1 && self.devices[di].mapping[mapping].mapped {
+            // Keep the advertised port on renewal, even on a transient action failure (501).
+            return self.retry_map(di, mapping, upnp::mapping_error(code), registry, now);
         } else if (code == upnp::ERR_PORT_MAPPING_CONFLICT || code == upnp::ERR_ACTION_FAILED)
             && self.devices[di].mapping[mapping].failcount < 4
         {
@@ -1064,16 +1066,42 @@ impl Upnp {
                 error: None,
             });
             if d.use_lease_duration && self.settings.lease_duration != 0 {
-                let expires = now + Duration::from_secs(self.settings.lease_duration as u64 * 3 / 4);
+                let expires = now + Duration::from_millis(u64::from(self.settings.lease_duration) * 750);
                 m.expires = Some(expires);
-                if self.refresh_at.is_none_or(|r| r < now || r > expires) {
-                    self.refresh_at = Some(expires);
-                }
+                self.refresh_at = Some(self.refresh_at.map_or(expires, |t| t.min(expires)));
             } else {
                 m.expires = None;
             }
+            m.mapped = true;
+            m.retries = 0;
             m.failcount = 0;
         }
+        self.next(di, mapping, registry, now);
+    }
+
+    /// Keep a transient failure local to one mapping. The other protocol may be
+    /// waiting on the same router's single HTTP connection (#30).
+    fn retry_map(&mut self, di: usize, mapping: usize, reason: String, registry: &Registry, now: Instant) {
+        let m = &mut self.devices[di].mapping[mapping];
+        let Some(protocol) = m.protocol else { return };
+        let delay = RETRY_DELAY * (1 << m.retries);
+        m.retries = (m.retries + 1).min(3);
+        let retry = now + delay;
+        m.expires = Some(retry);
+        self.refresh_at = Some(self.refresh_at.map_or(retry, |t| t.min(retry)));
+        let operation = if m.mapped { "renewal" } else { "add" };
+        self.events.push(PortmapEvent {
+            mapping,
+            external_ip: None,
+            external_port: 0,
+            protocol,
+            error: Some(format!(
+                "{} port {} {operation}: {reason}, retry in {} s",
+                upnp::protocol_name(protocol),
+                m.external_port,
+                delay.as_secs()
+            )),
+        });
         self.next(di, mapping, registry, now);
     }
 
@@ -1163,23 +1191,13 @@ impl Upnp {
             return;
         }
         debug_assert!(!d.service_namespace.is_empty());
-        let act = m.act;
+        // A synchronous connect error can schedule a retry and start the next
+        // request inside start_request. Consume this action before calling it.
+        let request = if m.act == Action::Add { Request::Map(i) } else { Request::Unmap(i) };
+        m.act = Action::None;
+        m.expires = None;
         self.log.push(format!("connecting to {}", d.hostname));
-        if act == Action::Add {
-            if m.failcount > MAX_FAILCOUNT {
-                m.act = Action::None;
-                // giving up
-                self.next(di, i, registry, now);
-                return;
-            }
-            self.start_request(di, Request::Map(i), SOAP_TIMEOUT, registry, now);
-        } else if act == Action::Del {
-            self.start_request(di, Request::Unmap(i), SOAP_TIMEOUT, registry, now);
-        }
-        if let Some(m) = self.devices[di].mapping.get_mut(i) {
-            m.act = Action::None;
-            m.expires = Some(now + PENDING_EXPIRY);
-        }
+        self.start_request(di, request, SOAP_TIMEOUT, registry, now);
     }
 
     /// libtorrent `on_expire`: refreshes the mappings whose lease is running out.
@@ -1187,7 +1205,6 @@ impl Upnp {
         if self.closing {
             return;
         }
-        let mut next_expire: Option<Instant> = None;
         for di in 0..self.devices.len() {
             if self.devices[di].disabled {
                 continue;
@@ -1201,13 +1218,11 @@ impl Upnp {
                     self.devices[di].mapping[m].expires = None;
                     self.devices[di].mapping[m].act = Action::Add;
                     self.update_map(di, m, registry, now);
-                }
-                if let Some(e) = self.devices[di].mapping.get(m).and_then(|x| x.expires) {
-                    next_expire = Some(next_expire.map_or(e, |n| n.min(e)));
+                } else {
+                    self.refresh_at = Some(self.refresh_at.map_or(expires, |t| t.min(expires)));
                 }
             }
         }
-        self.refresh_at = next_expire;
     }
 
     fn disable(&mut self, error: String) {
@@ -1250,7 +1265,7 @@ impl Upnp {
                 if m.protocol.is_none() {
                     continue;
                 }
-                if m.act == Action::Add {
+                if m.act == Action::Add && !m.mapped {
                     m.act = Action::None;
                     continue;
                 }
@@ -1337,6 +1352,10 @@ s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>\
     /// on the standard port that points at it. `conflicts` makes the first AddPortMapping of
     /// each port fail with 718, as a router with the port taken does.
     fn fake_igd(conflicts: bool) -> (Seen, Stop) {
+        fake_igd_with_timeout(conflicts, false)
+    }
+
+    fn fake_igd_with_timeout(conflicts: bool, drop_first_renewal: bool) -> (Seen, Stop) {
         let seen: Seen = Arc::new(Mutex::new(Vec::new()));
         let http = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = http.local_addr().unwrap().port();
@@ -1345,6 +1364,7 @@ s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>\
         let stopped = stop.clone();
         let http_thread = std::thread::spawn(move || {
             let conflicted = Mutex::new(Vec::<u16>::new());
+            let mut unanswered = None;
             for stream in http.incoming() {
                 let Ok(mut stream) = stream else { break };
                 if stopped.load(std::sync::atomic::Ordering::Relaxed) {
@@ -1397,6 +1417,17 @@ s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>\
                 };
                 if !action.is_empty() {
                     seen2.lock().unwrap().push((action.clone(), ext_port));
+                }
+                // Hold the first TCP renewal open until the client times out. The
+                // router remains available for UDP and subsequent TCP requests.
+                if drop_first_renewal
+                    && action == "AddPortMapping"
+                    && ext_port == 500
+                    && unanswered.is_none()
+                    && seen_ports(&seen2, "AddPortMapping").len() == 3
+                {
+                    unanswered = Some(stream);
+                    continue;
                 }
                 let reply = format!(
                     "HTTP/1.1 {status}\r\nContent-Type: text/xml; charset=\"utf-8\"\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{resp}",
@@ -1543,6 +1574,91 @@ Cache-Control:max-age=180\r\nDATE: Fri, 02 Jan 1970 08:10:38 GMT\r\n\r\n"
     }
 
     #[test]
+    fn lost_renewal_keeps_udp_working_and_retries_tcp() {
+        let _lock = IGD_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let (seen, _stop) = fake_igd_with_timeout(false, true);
+        let mut h = Harness::new();
+        assert!(h.run_until(8, |h| !h.upnp.router_model().is_empty()));
+        for (protocol, port) in [(Protocol::Tcp, 500), (Protocol::Udp, 501)] {
+            h.upnp.add_mapping(protocol, port, port, h.poll.registry(), Instant::now()).unwrap();
+        }
+        assert!(h.run_until(5, |h| h.got.len() == 2));
+        assert!(h.got.iter().all(|e| e.error.is_none()));
+        h.got.clear();
+
+        // Make both renewals due, then advance only the TCP request to its timeout.
+        let due = Instant::now();
+        for m in &mut h.upnp.devices[0].mapping {
+            m.expires = Some(due);
+        }
+        h.upnp.refresh_at = Some(due);
+        h.upnp.service(h.poll.registry(), due);
+        assert!(h.run_until(5, |_| seen_ports(&seen, "AddPortMapping").len() == 3));
+        let timeout = due + SOAP_TIMEOUT;
+        h.upnp.service(h.poll.registry(), timeout);
+        assert!(!h.upnp.devices[0].disabled);
+        assert!(h.run_until(5, |h| h.got.len() == 2));
+        assert_eq!(h.got[0].error.as_deref(), Some("TCP port 500 renewal: timed out, retry in 30 s"));
+        assert_eq!(h.got[1].external_port, 501);
+        assert!(h.got[1].error.is_none());
+        assert_eq!(seen_ports(&seen, "AddPortMapping"), [500, 501, 500, 501]);
+
+        let retry = h.upnp.refresh_at.unwrap();
+        assert_eq!(retry, timeout + RETRY_DELAY);
+        h.upnp.service(h.poll.registry(), retry);
+        assert!(h.run_until(5, |h| h.got.len() == 3));
+        assert_eq!(h.got[2].external_port, 500);
+        assert!(h.got[2].error.is_none());
+        assert_eq!(seen_ports(&seen, "AddPortMapping"), [500, 501, 500, 501, 500]);
+        assert!(h.upnp.refresh_at.unwrap() > Instant::now() + Duration::from_secs(2600));
+        assert_eq!(h.upnp.devices[0].mapping[0].retries, 0);
+    }
+
+    #[test]
+    fn renewal_errors_back_off_and_deletion_cancels_the_retry() {
+        let _lock = IGD_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let (seen, _stop) = fake_igd(false);
+        let mut h = Harness::new();
+        assert!(h.run_until(8, |h| !h.upnp.router_model().is_empty()));
+        let index = h.upnp.add_mapping(Protocol::Udp, 501, 501, h.poll.registry(), Instant::now()).unwrap();
+        assert!(h.run_until(5, |h| !h.got.is_empty()));
+        assert!(h.got[0].error.is_none());
+        let mut now = h.upnp.refresh_at.unwrap();
+        // Inject successive responses at their deadlines without waiting for the leases.
+        let xml = |status, body: &str| {
+            Ok(http::Response {
+                status,
+                message: String::new(),
+                headers: vec![("Content-Type".into(), "text/xml".into())],
+                body: body.as_bytes().to_vec(),
+            })
+        };
+        for (result, seconds, reason) in [
+            (Err(HttpError::Incomplete), 30, "incomplete HTTP response"),
+            (xml(503, ""), 60, "HTTP 503"),
+            (xml(500, SOAP_CONFLICT), 120, "718"),
+            (Err(HttpError::Failed("timed out".into())), 240, "timed out"),
+            (Err(HttpError::Incomplete), 240, "incomplete HTTP response"),
+        ] {
+            h.upnp.refresh_at = None;
+            h.upnp.on_upnp_map_response(0, index, result, h.poll.registry(), now);
+            let event = h.upnp.events.pop().unwrap();
+            let error = event.error.unwrap();
+            assert!(error.contains("UDP port 501 renewal") && error.contains(reason), "{error}");
+            now += Duration::from_secs(seconds);
+            assert_eq!(h.upnp.refresh_at, Some(now));
+            assert_eq!(h.upnp.devices[0].mapping[index].expires, Some(now));
+        }
+        h.upnp.delete_mapping(index, h.poll.registry(), Instant::now());
+        assert!(h.run_until(5, |h| !h.upnp.pending()));
+        h.upnp.service(h.poll.registry(), now);
+        assert!(h.upnp.refresh_at.is_none());
+        assert!(!h.upnp.pending());
+        assert_eq!(seen_ports(&seen, "AddPortMapping"), [501]);
+        assert_eq!(seen_ports(&seen, "DeletePortMapping"), [501]);
+    }
+
+    #[test]
     fn a_port_conflict_moves_to_a_random_port() {
         run(true);
     }
@@ -1552,8 +1668,8 @@ Cache-Control:max-age=180\r\nDATE: Fri, 02 Jan 1970 08:10:38 GMT\r\n\r\n"
         seen.lock().unwrap().iter().filter(|(a, _)| a == action).map(|(_, p)| *p).collect()
     }
 
-    /// Bug hunt 10: a deleted slot keeps the pending expiry its DeletePortMapping set. When the
-    /// lease refresh fires, that past expiry must not re-arm the refresh timer in the past (the
+    /// Bug hunt 10: a deleted slot used to keep a pending expiry. When the
+    /// lease refresh fires, it must not re-arm the refresh timer in the past (the
     /// engine's poll deadline was zero: 100 % CPU and a log line per iteration until the slot
     /// was reused or the mapper closed).
     #[test]
@@ -1577,7 +1693,7 @@ Cache-Control:max-age=180\r\nDATE: Fri, 02 Jan 1970 08:10:38 GMT\r\n\r\n"
         // the lease refresh fires, long after the delete's pending expiry: the freed slot has
         // nothing to refresh
         let refresh = h.upnp.refresh_at.expect("the lease refresh is armed");
-        let later = refresh.max(Instant::now() + PENDING_EXPIRY) + Duration::from_secs(1);
+        let later = refresh + Duration::from_secs(1);
         h.upnp.service(h.poll.registry(), later);
         h.dump_log();
         assert!(
