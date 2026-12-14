@@ -96,6 +96,19 @@ The cap and timing defaults are unchanged.
 - For the full test allow over 400 sockets. Run
   `CARGO_INCREMENTAL=0 nice -n 19 cargo test -p rookparcel-core --test peer_turnover -- --include-ignored`.
 
+### Windows x64 laptop, 1.3.37
+
+On 2026-12-14 at 13:04 UTC the debug tests from `a9e5d4d7` passed with
+the default thread stack. The disk worker completed all 233 checks in order
+before shutdown. The checked-in turnover regression also passed.
+
+With 200 connections across either 11 or 200 seeds, both two-second
+simulations served 8/11 queued peers by the first sample and 11/11 by
+the second (about 5.1 s from startup). All 11 original transfers verified
+at the cap. Neither run accepted any of the 44 separate inbound probes.
+These results demonstrate recovery for known peers the client can dial.
+The three existing Windows runs continued throughout.
+
 ## Sleep interruption, 2026-12-13
 
 Both logs have an 83-minute gap from about 16:23 to 17:46 UTC.
