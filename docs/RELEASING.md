@@ -3,6 +3,18 @@
 How a version goes out (PLAN.md D22, Road to 1.0 items 6, 7 and 14). The files are built by
 `.github/workflows/release.yml` on GitHub's runners, never on a developer's machine.
 
+## MSIX
+
+The Microsoft Store submission is separate from the GitHub release. Follow the
+[Windows build instructions](../packaging/msix/README.md) on the intended
+revision. Test the signed prototype pair, then run `build.ps1 -StoreIdentity`
+with the protected JSON path. Inspect the unsigned x64 MSIX under
+`dist\msix\store` as a ZIP. Check the manifest name, publisher, publisher
+display name, app display name and version (revision zero). Verify the GUI
+contains the Store ID and the package excludes nox and test certificates.
+Keep the identity file, package and validation reports out of Git.
+Complete the [Store checklist](STORE.md) and obtain owner approval before upload.
+
 ## What a release has
 
 | File | What | Built on |

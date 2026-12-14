@@ -120,7 +120,7 @@ function Test-Transfer {
     & $nox create "$source\sample.bin" --private --v1 -o $torrent | Out-Null
     if ($LASTEXITCODE) { throw 'Fixture creation failed.' }
     $seed = Start-Process $nox -WindowStyle Hidden -PassThru -ArgumentList (
-        'add "{0}" --save "{1}" --state-dir "{1}\state" --seed --no-update-check --listen 127.0.0.1:38093 --seconds 100 --ul-limit 256' -f $torrent,$source)
+        'add "{0}" --save "{1}" --state-dir "{1}\state" --seed --no-update-check --listen 127.0.0.1:38093 --seconds 100 --ul-limit 128' -f $torrent,$source)
     try {
         $app = Get-AppxPackage -Name Rookparcel.Prototype
         $appId = "$($app.PackageFamilyName)!Rookparcel"
@@ -136,6 +136,7 @@ function Test-Transfer {
                 Read-Library 'Partial transfer reopened in plain client' @($row.hash)
                 $restored = Invoke-RestMethod -WebSession $session "$base/torrents/info" | ForEach-Object { $_ } | Where-Object name -eq 'sample.bin'
                 if ($restored.progress -lt $row.progress) { throw 'Partial progress lost.' }
+                if ($restored.progress -ge 1) { throw 'Transfer finished before resume could be tested.' }
                 Write-Host "Restored $Transport transfer at $($restored.progress)"
                 $resumed = $true
             }
@@ -205,7 +206,7 @@ try {
     Add-Magnet $b
     $expected = @($a,$b)
     if ($Transfer) { $expected += Test-Transfer }
-    Read-Library 'Package after add' $expected
+    Read-Library 'Library after add' $expected
     Stop-Client
     if ($Transfer) {
         if ((Get-FileHash "$save\sample.bin").Hash -ne $expectedHash) { throw 'Hash mismatch.' }

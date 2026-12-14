@@ -28,16 +28,43 @@ without losing files or allowing concurrent writers (D46). See the
   with three skipped per run. Shared frontend passed 600 tests on macOS,
   three skipped. Windows cross-check and Store Clippy passed.
 
+## 1.3.32 on native x64 Windows Server 2025
+
+- [x] Tested the signed prototype with the published 1.3.26 per-user
+  installer. With setup first, a named profile retained three torrents
+  and the verified download after package upgrade and removal.
+- [x] Reversed the order with a fresh default profile seeded with test
+  settings. The package created the resume journal outside its private
+  storage. Setup read the torrent, then the upgraded package still had it
+  after setup was removed. Both tests used the same disposable server.
+- [x] Separately built the unsigned x64 1.3.32.0 candidate locally with
+  the registered product identity. Checked the manifest and embedded Store
+  ID. Only development packages were installed. No upload.
+- [x] Windows App Certification Kit 10.0.26100.9457 reported **PASS** for
+  the signed 1.3.32.0 prototype by file path. Of 24 checks, 23 passed.
+  The optional Blocked executables check failed on process launch APIs and
+  strings including cmd, PowerShell and bash. The GUI opens folders and
+  starts other profiles. The [command validator](../../crates/core/src/run_program.rs)
+  also names shells it checks. Review user-configured program execution
+  before submission. The scan alone cannot establish what ran.
+- [ ] Direct `ActivateForFile` on Server returned an unsupported contract
+  error before the magnet test. Recheck both via the desktop shell.
+- [ ] Repeat the stricter TCP and uTP checks on native x64. With 1.3.26
+  setup the transfer was already complete when reopened. A separate
+  1.3.32 run restored 8.6% over TCP but stalled after the test killed and
+  restarted its only seed. The harness now leaves the seed running at
+  half the original rate and rejects a completed transfer at reopen.
+
 ## Still needed for release
 
-- [ ] Repeat on Windows 10 and native x64. Test a clean default profile,
-  actual setup installation and removal in both orders, new named profiles,
-  journal compaction, settings replacements and switching between releases.
+- [ ] Repeat as a standard user on Windows 10 and 11 x64 desktops. Include
+  first run without seeded settings, journal compaction, settings replacements
+  and setup installed after removing the only MSIX installation.
 - [ ] Open a file in Explorer and a magnet in a browser with the GUI closed
   and running. Check real login startup and Windows settings. The automated
   test uses explicit activation arguments and checks the installed manifest.
 - [ ] Check the firewall prompt, inbound traffic, port mapping, other drives,
   network shares, remote mode, Auto Shutdown and keyboard and screen reader
-  use. Run the Windows App Certification Kit on the release candidate.
-- [ ] Verify Store identity packaging, privacy, licensing, donations, localised
+  use. Repeat the Windows App Certification Kit on the final release build.
+- [ ] Verify privacy, licensing, donations, localised
   listings and reviewer instructions with the owner before submission.

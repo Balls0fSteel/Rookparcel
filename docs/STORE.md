@@ -1,6 +1,6 @@
 # Rookparcel for the Microsoft Store (MSIX)
 
-**1.3.32 has a [local MSIX prototype](../packaging/msix/README.md).**
+**1.3.32 has a signed test pair and an unsigned [Store candidate](../packaging/msix/README.md#store-candidate).**
 Rookparcel is registered as an MSIX or PWA app in Partner Center and remains
 in draft. [Windows test results and outstanding checks](work/msix.md).
 No package has been submitted.
@@ -86,11 +86,11 @@ to migration or separate storage.
   and Auto Shutdown. Check for zero update, setup and helper downloads.
   Retest normal ZIP and setup behaviour. Run the Windows App Certification Kit
   and the [clean machine, keyboard and screen reader checks](https://learn.microsoft.com/en-us/windows/apps/publish/store-readiness-checklist).
-- [ ] **Produce a separate submission artifact.** Rebuild with the real
-  product identity. Keep the unsigned x64 `.msix` separate from any locally
+- [x] **Produce a separate submission artifact.** Verified all five product
+  values in the local candidate. Keep the unsigned x64 `.msix` separate from any locally
   signed test copy. [Partner Center accepts the MSIX](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/upload-app-packages)
   and recommends `.msixupload`, which requires a separate packaging step.
-  Microsoft signs the Store release. Record verified steps in [RELEASING.md](RELEASING.md).
+  Microsoft signs the Store release. See [RELEASING.md](RELEASING.md#msix).
 
 ## Submission material to prepare
 

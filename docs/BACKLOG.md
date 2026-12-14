@@ -1129,8 +1129,8 @@ What was ported is listed in PORTING.md "Upstream fixes after 2.0.11".
   `OpenWithProgids`, as Preferences does; Authenticode signing of the exes and
   the setup; a winget manifest.
 - Microsoft Store (approved D46, [STORE.md](STORE.md)). [Prototype checks](work/msix.md)
-  cover named profiles on Windows 11 ARM64. Verify the default profile, native
-  x64, Windows 10, Windows shell and sign-in before the Store submission.
+  cover Windows 11 ARM64 and native x64 Windows Server. Verify Windows 10,
+  desktop shell integration, sign-in and certification before submission.
 - Website (D33): live since 2026-10-27_090124_1793088084 (Pages source: GitHub Actions; the
   `github-pages` environment takes `main` and `v*` tags). The first release
   published after this will be the first release-event run. Its screenshots

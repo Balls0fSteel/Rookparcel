@@ -4,6 +4,10 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-14_104023_1797241223 — MSIX candidate and native x64 validation
+
+- Built the unsigned 1.3.32.0 Store candidate locally. The signed prototype shared profiles with 1.3.26 setup in both installation orders on Windows Server 2025. The certification kit passed overall with one optional failure. See [test details and open desktop checks](docs/work/msix.md). No upload.
+
 ## 2026-12-14_101144_1797239504 — 1.3.32, Windows MSIX prototype
 
 - [Store GUI](docs/work/msix.md) passed signed install, upgrade, removal and shared named profile tests on Windows 11 ARM64. The ordinary GUI resumed TCP and uTP transfers. Both Win32 builds passed 229 tests each. No submission.
@@ -182,17 +186,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
 
 - Both 1.3.21 GUI architectures built. Created a private key and certificate request outside Git.
   Apple returned HTTP 403 on issuance. [Account Holder step and plan](docs/work/macos-homebrew.md).
-
-## 2026-12-11_230406_1797026646: 1.3.21 published
-
-- **Published:** <https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.21> (17 files,
-  `SHA256SUMS` checked), the container image `:1.3.21` and `:latest`, the website's news
-  entry, `update.txt` at `stable=1.3.21`, and the GitHub wiki (65 pages, five languages).
-- **Tried before publishing:** the macOS dmg (universal, signed ad hoc, `LSMinimumSystemVersion`
-  26.0, `--version` 1.3.21) and nox tarball here; the release job's Mac and AppImage start
-  pictures; the Linux aarch64 tarball and both AppImages (Ubuntu VM: `--version`, and the GTK
-  AppImage started over a 1.3.3 settings file showed What's New); the Windows zip on the ARM64
-  VM (nox `--version`, the GUI over a 1.3.3 settings file showed What's New). The installer was
-  checked by the release job only; Docker by its build and start in the job.
-- **Note:** What's New names the internal versions (New in version 1.3.16, 1.3.15, ...), which
-  were never released on their own, as the wiki's "New in" markers do (D37).

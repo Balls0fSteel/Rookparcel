@@ -41,10 +41,28 @@ powershell -NoProfile -File .\packaging\msix\test.ps1 -Unpackaged $plain -Transf
 The harness seeds a new named profile with settings and a random Web UI
 password. It checks package identity, activation arguments, a second launch,
 library contents in both builds, upgrade and removal. With `-Transfer` it
-starts a private download from the local nox peer in the package, resumes
-it in the unpackaged GUI and compares SHA-256 before and after uninstall. The tests use the desktop activation API
+starts a private download in the packaged GUI from a local nox peer. The
+test requires incomplete progress in the unpackaged GUI and compares
+SHA-256 before and after uninstall. To test
+an earlier setup release, pass its installed `rookparcel.exe` to
+`-Unpackaged`. The nox peer must be alongside that executable.
+
+The tests use the desktop activation API
 with explicit arguments. Explorer, browser defaults and sign-in still need
 interactive checks. No change to a user's default handlers is required.
+
+Run the [Windows App Certification Kit](https://learn.microsoft.com/en-us/windows/uwp/debug-test-perf/windows-app-certification-kit)
+in a dedicated elevated test session. With the kit directory on PATH,
+select the signed revision zero by file path. On Windows Server the
+installed-package mode could not find the manifest. Review the XML overall
+result and individual tests, including optional failures.
+
+```powershell
+$pkg = @(Get-ChildItem .\dist\msix\prototype\*.0-x64.msix)
+if ($pkg.Count -ne 1) { throw 'Expected one revision-zero prototype.' }
+appcert.exe reset
+appcert.exe test -appxpackagepath $pkg[0].FullName -reportoutputpath "$env:TEMP\rookparcel-wack.xml"
+```
 
 After testing, including on failure, remove the temporary trust in the
 original elevated window.
