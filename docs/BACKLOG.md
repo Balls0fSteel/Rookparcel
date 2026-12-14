@@ -1695,6 +1695,13 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
   - the setup guide was checked at 150 % on its first page only; the carry-over after the VM
     run (read-only edits skipped, the typed Advanced value) is unit-tested only.
 
+## Logger levels and debug capture (requested in issue #30, 2026-12-14)
+
+- The #30 reporter asked for logging levels in the Logger tab and a way to capture debug logs
+  to a file, to help track down long-run problems such as a seeding stall. Nothing designed yet:
+  decide the levels, what each GUI and nox shows, where a capture is written and how it is
+  rotated, and keep peer addresses out of anything users are asked to share.
+
 ## uTP and seeding (D85, D86, issue #8; 2026-12-01, 1.2.90-1.2.91)
 
 - **Built (D85):** 4 MiB UDP buffers, a 4 MiB uTP window, the selective ACK capped at 252 bytes.
