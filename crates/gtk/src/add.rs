@@ -919,7 +919,8 @@ fn free_space(dir: &str) -> Option<u64> {
     // New folders on a mounted drive still use the nearest existing parent.
     if let Some(root) = ["/media", "/run/media", "/mnt"].into_iter().find(|root| dir.starts_with(root)) {
         let mount = gio::UnixMountEntry::for_file_path(p).0?;
-        if !mount.mount_path().starts_with(root) {
+        let empty = p.read_dir().map_or(true, |mut d| d.next().is_none());
+        if !mount.mount_path().starts_with(root) && missing_drive(root, p, empty) {
             return None;
         }
     }
@@ -928,9 +929,32 @@ fn free_space(dir: &str) -> Option<u64> {
     info.has_attribute(free).then(|| info.attribute_uint64(free))
 }
 
+/// Whether `p`, the nearest existing folder under the mount `root` and not itself on a
+/// filesystem mounted there, stands in for a drive that is gone: the folder a drive would be
+/// mounted on (`/mnt/<label>`, `/media/<user>/<label>`) or above it, or an empty folder left
+/// behind by one. A folder with files in it, such as `/mnt/data` on the root filesystem, is
+/// an ordinary folder.
+fn missing_drive(root: &str, p: &Path, empty: bool) -> bool {
+    let depth = p.strip_prefix(root).map_or(0, |r| r.components().count());
+    let mount_depth = if root == "/mnt" { 1 } else { 2 };
+    depth < mount_depth || empty
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plain_folders_under_mount_roots_keep_their_free_space() {
+        let p = Path::new;
+        assert!(missing_drive("/mnt", p("/mnt"), false));
+        assert!(missing_drive("/mnt", p("/mnt/usb"), true));
+        assert!(!missing_drive("/mnt", p("/mnt/data"), false));
+        assert!(!missing_drive("/mnt", p("/mnt/data/Downloads"), false));
+        assert!(missing_drive("/media", p("/media/user"), false));
+        assert!(missing_drive("/media", p("/media/user/USB"), true));
+        assert!(!missing_drive("/run/media", p("/run/media/user/data"), false));
+    }
 
     #[test]
     fn missing_drives_do_not_report_the_parent_disk() {

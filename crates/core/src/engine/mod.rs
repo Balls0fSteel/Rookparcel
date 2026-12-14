@@ -474,6 +474,8 @@ pub(crate) struct Engine {
     peers: Slab<PeerConn>,
     /// One inbound handshake may prove it is a valid replacement at the limit.
     incoming_trial: Option<usize>,
+    /// Hosts whose trial handshake timed out, refused another trial until the cooldown ends.
+    trial_cooldown: HashMap<peer_class::HostKey, Instant>,
     next_peer_gen: u32,
     /// The bound listen sockets (libtorrent `m_listen_sockets`).
     listeners: Vec<listen::ListenSocket>,
@@ -736,6 +738,7 @@ impl Engine {
             rechecks: HashSet::new(),
             peers: Slab::default(),
             incoming_trial: None,
+            trial_cooldown: HashMap::new(),
             next_peer_gen: 1,
             listeners: Vec::new(),
             udp: Vec::new(),
@@ -4093,16 +4096,29 @@ impl Engine {
         self.retry_udp_reads(now);
 
         let running = self.active_ids();
-        for (_, p) in self.peers.iter_mut() {
+        let timeout = Duration::from_secs(self.settings.handshake_timeout.into());
+        let trial_timeout = timeout.min(peer_class::TRIAL_HANDSHAKE_TIMEOUT);
+        let trial = self.incoming_trial;
+        let mut stalled_trial = None;
+        for (slot, p) in self.peers.iter_mut() {
             p.stat.tick(dt);
-            // Before the info-hash arrives no torrent tick can expire this socket.
-            if p.torrent.is_none()
-                && p.state == PeerState::Handshake
-                && now.duration_since(p.connected_at)
-                    > Duration::from_secs(self.settings.handshake_timeout.into())
+            // Before the info-hash arrives no torrent tick can expire this socket. The one
+            // trial at the connection limit blocks every other incoming peer, so it gets less.
+            let is_trial = trial == Some(slot);
+            if p.state == PeerState::Handshake
+                && p.closing.is_none()
+                && (p.torrent.is_none() || is_trial)
+                && now.duration_since(p.connected_at) > if is_trial { trial_timeout } else { timeout }
             {
                 p.close("handshake timed out", true);
+                if is_trial {
+                    stalled_trial = peer_class::host_key(p.addr.ip());
+                }
             }
+        }
+        self.trial_cooldown.retain(|_, t| now.duration_since(*t) < peer_class::TRIAL_COOLDOWN);
+        if let Some(k) = stalled_trial {
+            self.trial_cooldown.insert(k, now);
         }
         for &id in &running {
             self.tick_torrent(id, now, dt);
@@ -4481,6 +4497,16 @@ impl Engine {
                 return false;
             }
             if used == cap {
+                // One host may displace at most one peer: otherwise it could open connections
+                // from many ports and push out every idle peer in turn.
+                let host = peer_class::host_key(p.addr.ip());
+                if host.is_some()
+                    && self.peers.iter().any(|(i, o)| {
+                        i != slot && o.closing.is_none() && peer_class::host_key(o.addr.ip()) == host
+                    })
+                {
+                    return false;
+                }
                 // A failed outgoing uTP connection may retry over TCP on removal,
                 // so only count an already closing *active* peer as free.
                 let closing = self

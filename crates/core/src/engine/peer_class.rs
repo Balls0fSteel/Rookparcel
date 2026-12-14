@@ -28,6 +28,32 @@ use crate::net::ip_filter::IpFilter;
 use crate::session::PeerClassCommand;
 use crate::settings::MixedModeAlgorithm;
 
+/// How long the trial handshake at the connection limit may take before it is dropped.
+pub(super) const TRIAL_HANDSHAKE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
+/// How long a host whose trial timed out is refused another trial at the limit.
+pub(super) const TRIAL_COOLDOWN: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// The addresses one host can cheaply hold: an IPv4 address or an IPv6 /64.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(super) enum HostKey {
+    V4(u32),
+    V6(u64),
+}
+
+/// The host an address belongs to for the limits on replacing peers at capacity. Loopback
+/// has none: a local process already controls the machine, and local tests run many peers
+/// from one address.
+pub(super) fn host_key(ip: IpAddr) -> Option<HostKey> {
+    let ip = ip.to_canonical();
+    if ip.is_loopback() {
+        return None;
+    }
+    Some(match ip {
+        IpAddr::V4(v4) => HostKey::V4(v4.to_bits()),
+        IpAddr::V6(v6) => HostKey::V6((v6.to_bits() >> 64) as u64),
+    })
+}
+
 /// libtorrent `peer_connection::upload_channel`.
 pub(crate) const UPLOAD: usize = 0;
 /// libtorrent `peer_connection::download_channel`.
@@ -465,7 +491,15 @@ impl Engine {
         let classes = (0..32).filter(|i| mask & (1 << i) != 0).map(PeerClassId);
         let limit = limit as u64 * 100 / self.connection_limit_factor(classes);
         let used = (self.peers.len() + pending) as u64;
-        used > limit || (used == limit && (limit == 0 || self.incoming_trial.is_some()))
+        used > limit
+            || (used == limit
+                && (limit == 0 || self.incoming_trial.is_some() || self.trial_cooling_down(addr.ip())))
+    }
+
+    /// A host whose last trial at the limit timed out waits [`TRIAL_COOLDOWN`] before it may
+    /// hold the single trial again, so one silent host cannot keep it busy.
+    fn trial_cooling_down(&self, ip: IpAddr) -> bool {
+        host_key(ip).and_then(|k| self.trial_cooldown.get(&k)).is_some_and(|t| t.elapsed() < TRIAL_COOLDOWN)
     }
 
     /// libtorrent `peer_connection::ignore_unchoke_slots`: a peer in no class, or in a class
@@ -944,5 +978,17 @@ mod tests {
         let mut f = PeerClassTypeFilter::new();
         f.add(SocketType::Tcp, PeerClassId(40));
         assert_eq!(f, PeerClassTypeFilter::new());
+    }
+
+    #[test]
+    fn replacement_hosts_group_ipv6_by_64_and_skip_loopback() {
+        let ip = |s: &str| s.parse::<IpAddr>().unwrap();
+        assert_eq!(host_key(ip("127.0.0.1")), None);
+        assert_eq!(host_key(ip("::1")), None);
+        assert_eq!(host_key(ip("::ffff:127.0.0.1")), None);
+        assert_eq!(host_key(ip("::ffff:203.0.113.7")), host_key(ip("203.0.113.7")));
+        assert_ne!(host_key(ip("203.0.113.7")), host_key(ip("203.0.113.8")));
+        assert_eq!(host_key(ip("2001:db8:1:2::1")), host_key(ip("2001:db8:1:2:ffff::9")));
+        assert_ne!(host_key(ip("2001:db8:1:2::1")), host_key(ip("2001:db8:1:3::1")));
     }
 }
