@@ -36,6 +36,16 @@ connections. It does not explain an established peer stopping mid-transfer.
 - [x] Reproduce with the loopback router. Drop the first TCP renewal reply
   after successful TCP and UDP mappings. Verify that UDP renews and TCP
   retries the original port. Check the failure message, delay cap and deletion.
+- [x] Start a third Windows x64 nox run at 11:22:53 UTC from 1.3.34
+  (`b8fbed6d`). Both 1.3.21 processes continued. Use independent copies of both
+  ISOs, separate state and ports, the same loopback probe and upload limit,
+  UPnP on and NAT-PMP off. Request a 120 s lease for renewal every 90 s.
+- [x] The router accepted both initial mappings and the first TCP and UDP
+  renewals. All four initial local checks passed, including one spanning
+  renewal. Ubuntu uploaded to a public peer.
+- [ ] Check the 48-hour run through 2026-12-16 11:23 UTC. Compare renewal
+  failures and retries with local checks and per-ISO uploads. Both public
+  sessions share the laptop and compete for peers.
 - [ ] Compare TCP and UDP mapping entries, Logger timestamps, incoming peers
   and peer interest during a real stall before restarting. Confirm whether
   the router lost a mapping and whether renewal restores incoming connections.
