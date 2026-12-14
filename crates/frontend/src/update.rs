@@ -58,8 +58,9 @@ pub const DONATION_METHODS: [(&str, &str); 2] = [
 const RELEASES_URL: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/releases");
 
 /// Whether this build checks for updates at all.
-pub const AVAILABLE: bool =
-    option_env!("ROOKPARCEL_NO_UPDATE_CHECK").is_none() && option_env!("PATORRENT_NO_UPDATE_CHECK").is_none();
+pub const AVAILABLE: bool = !crate::STORE
+    && option_env!("ROOKPARCEL_NO_UPDATE_CHECK").is_none()
+    && option_env!("PATORRENT_NO_UPDATE_CHECK").is_none();
 
 /// The first automatic check after the start, once the session is up.
 pub const FIRST_CHECK: Duration = Duration::from_secs(10);

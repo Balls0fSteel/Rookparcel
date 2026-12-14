@@ -1,38 +1,30 @@
 # Rookparcel for the Microsoft Store (MSIX)
 
-**Start with a local Windows test.** It needs no Partner Center account,
-reservation or purchased certificate. The first question is whether a torrent
-added in the Store build still appears in the setup build after removing the
-MSIX. Test that before reserving the name.
+**1.3.32 has a [local MSIX prototype](../packaging/msix/README.md).**
+Rookparcel is registered as an MSIX or PWA app in Partner Center and remains
+in draft. [Windows test results and outstanding checks](work/msix.md).
+No package has been submitted.
 
 [Decision D46](DECISIONS.md) approves a free x64 Win32 GUI, shared profiles,
 an individual publisher, all markets and the 34 listing languages agreed then.
 Use the Postal Rook (D60). Keep the standalone nox executable and Windows
-service in the existing distribution. As of 1.3.31 (2026-12-14), the
+service in the existing distribution. The
 [release job](../.github/workflows/release.yml) builds a ZIP and NSIS setup.
 The [executable manifest](../crates/win32/res/rookparcel.exe.manifest) sets
-process options. The MSIX manifest, build and Windows tests are still pending.
+process options. The separate [package manifest](../packaging/msix/AppxManifest.xml)
+and [build script](../packaging/msix/build.ps1) are local to the MSIX workflow.
 
 ## What the owner needs to do
 
-1. **Register or check the account.** For a new account, start at
-   [storedeveloper.microsoft.com](https://storedeveloper.microsoft.com/).
-   Microsoft's [free individual registration](https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-individual-developer)
-   uses a Microsoft account, ID and selfie. Complete verification and agreements
-   directly with Microsoft. Confirm [policy 10.14](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies)
-   fits first. Publishing on behalf of a business, in a professional capacity
-   or under a name that implies a business can require a company account.
-2. **Reserve Rookparcel when close to submission.** In Partner Center go to
-   **Apps & games → New product → MSIX or PWA app**. Enter `Rookparcel`,
-   choose **Check availability**, then **Reserve product name** if available.
-   [Unused reservations expire after three months](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/reserve-your-apps-name).
-   Account status and name availability have not been checked.
-3. **Provide the package details.** In **Product management**, open
+1. **Done.** Account verification and product registration. Before submission
+   recheck the publisher category against [policy 10.14](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies)
+   and the [three-month reservation period](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/reserve-your-apps-name).
+2. **Identity confirmed.** In **Product management**, open
    [Product identity](https://learn.microsoft.com/en-us/windows/apps/publish/view-app-identity-details).
-   Copy the values below exactly into local or protected CI configuration.
-   Keep the real values out of Git. No password, ID image, login code, API
-   token or private signing key is needed for the build.
-4. **Before submission**, approve the public privacy and support URLs, licence
+   Use the fields below for a Store candidate. Keep actual identifiers in
+   local or protected CI configuration. No password, ID image, login code,
+   API token or private signing key is needed for the build.
+3. **Before submission**, approve the public privacy and support URLs, licence
    terms, listing and screenshots. Complete the age rating questionnaire and
    review the permissions and release settings. Use Partner Center in the
    browser for the first submission. Leave automated publishing for later.
@@ -45,7 +37,7 @@ process options. The MSIX manifest, build and Windows tests are still pending.
 | `Package/Properties/PublisherDisplayName` | Publisher text shown to customers |
 | Store ID | Help link to the product page, distinct from the package family name |
 
-## First test — one library across both installations
+## Release checks for shared profiles
 
 [Windows can redirect newly created AppData files](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes)
 to a private location that disappears on uninstall. An existing profile can
@@ -61,7 +53,7 @@ Run Rookparcel as a standard user with synthetic data.
 | Test on each OS | Passing result |
 |---|---|
 | Install setup first, then MSIX. Repeat in reverse on a clean machine. | Each build can reopen profiles created by the other. The default uses `%APPDATA%\Rookparcel`. The named profile uses `profiles\work` below it. |
-| In each build change settings, add a torrent, download part of it, quit and resume in the other. | Settings, progress, save path and metadata agree both ways. Inspect `rookparcel.ini`, `resume.db`, `metadata.pack` and temporary file replacements from outside the package. |
+| In each build change settings, add a torrent, download part of it, quit and resume in the other. | Settings, progress, save path and metadata agree both ways. Inspect `rookparcel.ini`, `state/resume.log`, `state/resume.db` after compaction, `state/metadata.pack` and temporary file replacements from outside the package. |
 | Launch the other build while the same profile is open. | It forwards the request or refuses to open. Only one process writes to the profile. Check [the profile lock](../crates/core/src/util/lockfile.rs). |
 | Upgrade to a higher MSIX version, then uninstall it with setup still installed. | Setup opens both profiles, including torrents created by MSIX. Verify downloaded file hashes. Repeat removal with MSIX as the only installation, then install setup. |
 
@@ -76,33 +68,19 @@ to migration or separate storage.
 
 ## Engineering checklist
 
-- [ ] **Isolate the Store build.** Build `cargo build --release --locked -p rookparcel`
-  in its own target directory with `ROOKPARCEL_STORE=1` and
-  `ROOKPARCEL_NO_UPDATE_CHECK=1`. Today the first flag only disables the
-  downloadable [Jackett helper](../crates/frontend/src/search/helper/mod.rs).
-  The [update checker](../crates/frontend/src/update.rs) uses the second.
-  Disable [portable mode](../crates/frontend/src/profile.rs) and the
-  [setup updater](../crates/win32/src/updater.rs) in this build. The current
-  [Help menu](../crates/win32/src/app.rs) hides the update command when checks
-  are off. Add a [Store link](https://learn.microsoft.com/en-us/windows/apps/develop/launch/launch-store-app)
-  using `ms-windows-store://pdp/?ProductId=<Store ID>` and identify the build
-  in About and the title. Leave `update.txt` alone.
-- [ ] **Package the GUI.** Create `packaging/msix/AppxManifest.xml` for
-  `rookparcel.exe` with `runFullTrust` and the tested Windows desktop minimum.
-  Include the [Postal Rook assets](../assets/patina-icons/exports/app/04-postal-rook),
-  [licence](../LICENSE.md) and [third-party notices](../THIRD-PARTY-NOTICES.md).
-  Use a stable identity and application ID. Derive the [package version](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements)
-  from the workspace, e.g. `1.3.31.0`. Keep the fourth component zero and
-  increase the version for each update. Justify any additional capability.
-- [ ] **Replace [registry integration](../crates/win32/src/integration.rs).**
-  Declare `windows.fileTypeAssociation` for `.torrent`, `windows.protocol` for
-  `magnet` and an opt-in [startup task](https://learn.microsoft.com/en-us/uwp/schemas/appxpackage/uapmanifestschema/element-desktop-startuptask).
-  Let Windows handle defaults. Skip legacy registry repairs and installer
-  switches. Preserve the `--shell` rule in the [argument parser](../crates/win32/src/app.rs).
-  A file or URI must never supply options such as `--profile` or `--reset-lock`.
-  Test activation from Explorer and a browser with the GUI closed and running.
-  Verify named profiles, login minimised, disabling startup through Windows
-  and [shortcuts](../crates/win32/src/shortcut.rs) after the install path changes.
+- [x] **Isolated x64 package.** The script sets `ROOKPARCEL_STORE` and
+  `ROOKPARCEL_NO_UPDATE_CHECK`. The Store build bypasses the [setup updater](../crates/win32/src/updater.rs),
+  [portable mode](../crates/frontend/src/profile.rs) and [Jackett helper](../crates/win32/src/search_helper.rs).
+  Help opens the Store, using the product ID when supplied. ZIP and setup keep
+  their existing update channel. The prototype uses a test identity and
+  development certificate. The [package version](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements)
+  follows the executable with a zero revision for Store submissions.
+- [ ] **Finish desktop validation.** The manifest registers both handlers
+  with `--shell` and an opt-in [startup task](https://learn.microsoft.com/en-us/uwp/schemas/appxpackage/uapmanifestschema/element-desktop-startuptask).
+  Preferences directs the user to Windows settings. Verify actual activation
+  from Explorer and a browser with the GUI closed and running. Check sign-in,
+  disabling startup and named profiles. The version-specific desktop shortcut
+  command is hidden in this build. Verify the provisional Windows 10 minimum.
 - [ ] **Test the release package.** Verify tray, firewall prompt, inbound TCP
   and uTP, UPnP and NAT-PMP, other drives and NAS, remote mode, hosted Web UI
   and Auto Shutdown. Check for zero update, setup and helper downloads.

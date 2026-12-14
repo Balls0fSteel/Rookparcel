@@ -4,6 +4,10 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-14_101144_1797239504 — 1.3.32, Windows MSIX prototype
+
+- [Store GUI](docs/work/msix.md) passed signed install, upgrade, removal and shared named profile tests on Windows 11 ARM64. The ordinary GUI resumed TCP and uTP transfers. Both Win32 builds passed 229 tests each. No submission.
+
 ## 2026-12-14_010358_1797206638 — Microsoft Store checklist
 
 - [MSIX requirements](docs/STORE.md) cover the Partner Center handoff, Windows

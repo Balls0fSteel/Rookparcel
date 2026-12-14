@@ -88,8 +88,10 @@ fn main() {
             std::process::exit(2);
         }
     };
-    if let Some(task) = setup::parse(&args) {
-        std::process::exit(setup::run(task));
+    if !rookparcel_frontend::STORE {
+        if let Some(task) = setup::parse(&args) {
+            std::process::exit(setup::run(task));
+        }
     }
     // PaTorrent's folder becomes ours before anything reads it (D59); not in the setup's tasks
     if let Err(old) = rookparcel_frontend::legacy::migrate() {
@@ -414,6 +416,18 @@ mod tests {
 
     fn args(a: &[&str]) -> Vec<String> {
         a.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn store_build_leaves_updates_and_installation_to_windows() {
+        if rookparcel_frontend::STORE {
+            assert!(super::updater::installed().is_none());
+            assert!(rookparcel_frontend::profile::portable_root().is_none());
+            assert!(!rookparcel_frontend::search::helper::available());
+            let mut checker =
+                rookparcel_frontend::update::Checker::new(true, std::time::Instant::now(), None);
+            assert!(!checker.due(std::time::Instant::now() + rookparcel_frontend::update::INTERVAL));
+        }
     }
 
     /// A timeout is not a hand-over: the arguments are sent again, not dropped.

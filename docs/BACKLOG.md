@@ -1128,10 +1128,9 @@ What was ported is listed in PORTING.md "Upstream fixes after 2.0.11".
   install are per user (HKLM or first-run handling?); `--unregister` leaves `.torrent`'s `Content Type` and an empty
   `OpenWithProgids`, as Preferences does; Authenticode signing of the exes and
   the setup; a winget manifest.
-- Microsoft Store (approved D46, [STORE.md](STORE.md)). Only the search helper
-  honours the Store flag. Test two-way profile sharing and uninstall on Windows
-  10 and 11 before relying on an AppData exclusion. The MSIX package, desktop
-  integration, release workflow and submission are pending.
+- Microsoft Store (approved D46, [STORE.md](STORE.md)). [Prototype checks](work/msix.md)
+  cover named profiles on Windows 11 ARM64. Verify the default profile, native
+  x64, Windows 10, Windows shell and sign-in before the Store submission.
 - Website (D33): live since 2026-10-27_090124_1793088084 (Pages source: GitHub Actions; the
   `github-pages` environment takes `main` and `v*` tags). The first release
   published after this will be the first release-event run. Its screenshots

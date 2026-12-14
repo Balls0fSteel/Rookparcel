@@ -91,6 +91,7 @@ use crate::tray;
 use crate::updater;
 use crate::util::{child, copy_to, exe_path, point_from_lparam, rtl, scale, send, unscale, wide};
 use crate::webui_host::{self, Edit, Setup as WebSetup, Status as WebStatus, View as WebView, WindowHost};
+use rookparcel_frontend::STORE;
 
 #[path = "bench.rs"]
 mod bench;
@@ -1009,7 +1010,7 @@ pub fn run(args: Args) -> i32 {
         // before the main window and the engine, so nothing downloads before the answers;
         // the setup of an installed copy asked about associations and autostart already
         let (guide_opts, old) = guide_options(&prefs, &downloads_folder());
-        let features = Features { desktop: updater::installed().is_none(), ..Features::default() };
+        let features = Features { desktop: !STORE && updater::installed().is_none(), ..Features::default() };
         if let Some(new) = crate::setup_guide::show(null_mut(), guide_opts, features) {
             write_guide_integration(null_mut(), &old, &new.integration);
             new.store(&mut prefs);
@@ -1146,14 +1147,14 @@ pub fn run(args: Args) -> i32 {
         if let Some(seen) = whats_new_seen {
             with_app(|a| a.whats_new_held = Some(seen));
         }
-        if local {
+        if local && !STORE {
             // PaTorrent's associations and autostart entries become ours (D59)
             let _ = integration::adopt_patorrent(&Keys::user(), &exe_path());
             // an association from before `--shell` (SEC-18); failing leaves it as it was
             let _ = integration::upgrade(&Keys::user(), &exe_path(), profile::current().name.as_deref());
         }
         // not at a login's minimized start, where nobody asked for the window, nor while locked
-        if opts.gui.check_association && local && !args.minimized && !start_locked {
+        if !STORE && opts.gui.check_association && local && !args.minimized && !start_locked {
             check_association(hwnd);
         }
         // the main window takes second starts from now on
@@ -1285,7 +1286,7 @@ unsafe fn main_menu() -> HMENU {
         append(options, cmd::MIN_TO_TRAY, tr!(MenuMinimizeToTray));
         let help = CreatePopupMenu();
         append(help, cmd::WEBSITE, tr!(MenuWebsite));
-        if update::AVAILABLE {
+        if update::AVAILABLE || STORE {
             append(help, cmd::CHECK_UPDATES, tr!(MenuCheckUpdates));
         }
         append(help, cmd::STATISTICS, tr!(MenuStatistics));
@@ -1335,7 +1336,10 @@ unsafe fn fill_profiles(menu: HMENU) {
         }
         separator(menu);
         append(menu, cmd::PROFILE_NEW, tr!(MenuProfileNew));
-        append(menu, cmd::PROFILE_SHORTCUT, tr!(MenuProfileShortcut));
+        // An MSIX path includes its version. A shortcut to it breaks on update.
+        if !STORE {
+            append(menu, cmd::PROFILE_SHORTCUT, tr!(MenuProfileShortcut));
+        }
         append(menu, cmd::PROFILE_FOLDER, tr!(MenuProfileFolder));
         PROFILES.with(|p| *p.borrow_mut() = (menu, entries.into_iter().map(|(n, _)| n).collect()));
     }
@@ -5909,7 +5913,7 @@ unsafe fn on_command(hwnd: HWND, id: u16) {
             }
             cmd::CONNECT_REMOTE => crate::remote_ui::start_remote_window(hwnd),
             cmd::PROFILE_NEW => new_profile(hwnd),
-            cmd::PROFILE_SHORTCUT => profile_shortcut(hwnd),
+            cmd::PROFILE_SHORTCUT if !STORE => profile_shortcut(hwnd),
             cmd::PROFILE_FOLDER => open_url(hwnd, &base_data_dir().to_string_lossy()),
             id if (cmd::PROFILE_BASE..cmd::PROFILE_BASE + 256).contains(&id) => {
                 let name = PROFILES.with(|p| p.borrow().1.get((id - cmd::PROFILE_BASE) as usize).cloned());
@@ -5936,6 +5940,10 @@ unsafe fn on_command(hwnd: HWND, id: u16) {
                 let stats = with_app(|a| a.stats).unwrap_or_default();
                 crate::statistics::show(hwnd, &stats);
             }
+            cmd::CHECK_UPDATES if STORE => match option_env!("ROOKPARCEL_STORE_ID") {
+                Some(id) => open_url(hwnd, &format!("ms-windows-store://pdp/?ProductId={id}")),
+                None => open_url(hwnd, "ms-windows-store://downloadsandupdates"),
+            },
             cmd::CHECK_UPDATES => {
                 if with_app(|a| a.updates.start_manual()) == Some(true) {
                     start_update_check(hwnd);
@@ -6814,6 +6822,9 @@ unsafe fn show_preferences_at(hwnd: HWND, page: usize) {
             .unwrap_or_else(|| Err(tr!(ErrNotRunning).to_owned()))
         }),
         integration: Box::new(|change| {
+            if STORE {
+                return Ok(integration::Status::default());
+            }
             let (keys, exe) = (Keys::user(), exe_path());
             match change {
                 None => Ok(integration::read(&keys, &exe, profile::current().name.as_deref())),
@@ -6887,14 +6898,18 @@ fn ip_list_ask(l: &mut IpFilterList, ask: &crate::preferences::IpListAsk<'_>, de
 /// registry has them.
 fn guide_options(prefs: &Prefs, download_dir: &str) -> (Options, Integration) {
     let mut opts = Options::load(prefs, download_dir);
-    let set = integration::read(&Keys::user(), &exe_path(), profile::current().name.as_deref()).set;
+    let set = if STORE {
+        Integration::default()
+    } else {
+        integration::read(&Keys::user(), &exe_path(), profile::current().name.as_deref()).set
+    };
     opts.integration = set;
     (opts, set)
 }
 
 /// Writes the guide's associations and autostart where they changed; a failure is told.
 fn write_guide_integration(owner: HWND, old: &Integration, new: &Integration) {
-    if old.normalized() == new.normalized() {
+    if STORE || old.normalized() == new.normalized() {
         return;
     }
     let r = integration::write(&Keys::user(), &exe_path(), profile::current().name.as_deref(), old, new);
@@ -6948,7 +6963,7 @@ unsafe fn show_setup_guide(hwnd: HWND) {
     let Some((opts, old)) = with_app(|a| guide_options(&a.prefs, &a.save_path)) else {
         return;
     };
-    let features = Features { desktop: !crate::remote_ui::is_remote(), ..Features::default() };
+    let features = Features { desktop: !STORE && !crate::remote_ui::is_remote(), ..Features::default() };
     if let Some(new) = crate::setup_guide::show(hwnd, opts.clone(), features) {
         write_guide_integration(hwnd, &old, &new.integration);
         // what changed meanwhile (a limit from the tray, a browser) stays

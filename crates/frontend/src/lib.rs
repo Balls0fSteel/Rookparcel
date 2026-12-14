@@ -98,3 +98,7 @@ pub mod typeahead;
 pub mod ui_lock;
 pub mod update;
 pub mod whats_new;
+
+/// D46. This is a build choice, never read from the running user's environment.
+pub const STORE: bool =
+    cfg!(windows) && (option_env!("ROOKPARCEL_STORE").is_some() || option_env!("PATORRENT_STORE").is_some());

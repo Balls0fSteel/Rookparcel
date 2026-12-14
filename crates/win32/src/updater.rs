@@ -55,6 +55,9 @@ impl InstallMode {
 /// install folder (`rookparcel.ini` beside it, D42) is not: it is offered the release page, as
 /// the setup would refuse its folder.
 pub fn installed() -> Option<InstallMode> {
+    if rookparcel_frontend::STORE {
+        return None;
+    }
     let exe = exe_path();
     if rookparcel_frontend::profile::portable_root_in(exe.parent()?).is_some() {
         return None;

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+         xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+         xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap uap3 uap10 desktop rescap">
+  <Identity Name="Rookparcel.Prototype" Publisher="CN=Rookparcel Development"
+            Version="1.0.0.0" ProcessorArchitecture="x64"/>
+  <Properties>
+    <DisplayName>Rookparcel Prototype</DisplayName>
+    <PublisherDisplayName>Rookparcel Development</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0"/>
+  </Dependencies>
+  <Resources><Resource Language="en-US"/></Resources>
+  <Applications>
+    <Application Id="Rookparcel" Executable="rookparcel.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Rookparcel Prototype" Description="BitTorrent client"
+          BackgroundColor="transparent" Square150x150Logo="Assets\Tile.png" Square44x44Logo="Assets\App.png"/>
+      <Extensions>
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap3:FileTypeAssociation Name="rookparcel.torrent" Parameters="--shell &quot;%1&quot;">
+            <uap:SupportedFileTypes><uap:FileType>.torrent</uap:FileType></uap:SupportedFileTypes>
+          </uap3:FileTypeAssociation>
+        </uap:Extension>
+        <uap3:Extension Category="windows.protocol">
+          <uap3:Protocol Name="magnet" Parameters="--shell &quot;%1&quot;"/>
+        </uap3:Extension>
+        <desktop:Extension Category="windows.startupTask" Executable="rookparcel.exe"
+                           EntryPoint="Windows.FullTrustApplication" uap10:Parameters="--minimized">
+          <desktop:StartupTask TaskId="RookparcelStartup" Enabled="false" DisplayName="Rookparcel"/>
+        </desktop:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities><rescap:Capability Name="runFullTrust"/></Capabilities>
+</Package>

@@ -41,6 +41,9 @@ const STOP: &str = "--shell";
 /// The portable root: the folder [`portable_candidate`] names, when [`PORTABLE_MARKER`] is a
 /// file there.
 pub fn portable_root() -> Option<PathBuf> {
+    if crate::STORE {
+        return None;
+    }
     let env = |k: &str| std::env::var_os(k);
     portable_root_in(&portable_candidate(&env, std::env::current_exe().ok()?.parent()?)?)
 }

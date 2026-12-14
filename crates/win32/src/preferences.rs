@@ -1470,7 +1470,11 @@ fn build_at(points: Option<u16>) -> (Vec<u16>, Vec<(u16, u16)>) {
     b.ctl(BUTTON, ID_ASSOC_TORRENT, CHECK, [8, 53, 290, 10], tr!(PrefAssocTorrent));
     b.ctl(BUTTON, ID_ASSOC_MAGNET, CHECK, [8, 67, 290, 10], tr!(PrefAssocMagnet));
     b.ctl(BUTTON, ID_CHECK_ASSOC, CHECK, [8, 81, 290, 10], tr!(PrefCheckAssoc));
-    b.ctl(BUTTON, ID_AUTOSTART, CHECK, [8, 95, 290, 10], tr!(PrefAutostart));
+    if rookparcel_frontend::STORE {
+        b.ctl(BUTTON, ID_AUTOSTART, PUSH, [8, 94, 290, 14], tr!(PrefAutostart));
+    } else {
+        b.ctl(BUTTON, ID_AUTOSTART, CHECK, [8, 95, 290, 10], tr!(PrefAutostart));
+    }
     b.ctl(BUTTON, ID_START_MIN, CHECK, [20, 109, 278, 10], tr!(PrefStartMinimized));
     b.ctl(STATIC, ID_ASSOC_NOTE, C, [8, 126, 206, 18], "");
     b.ctl(BUTTON, ID_DEFAULT_APPS, PUSH, [218, 127, 84, 14], tr!(PrefDefaultApps));
@@ -2094,6 +2098,11 @@ unsafe fn init(dlg: HWND, st: &mut State<'_>) {
         st.integration = (st.hooks.integration)(None).unwrap_or_default();
         st.webui = (st.hooks.webui)(None);
         write_controls(dlg, st);
+        if rookparcel_frontend::STORE {
+            for id in [ID_ASSOC_TORRENT, ID_ASSOC_MAGNET, ID_CHECK_ASSOC, ID_START_MIN] {
+                EnableWindow(item(dlg, id), 0);
+            }
+        }
         if !rookparcel_frontend::update::AVAILABLE {
             EnableWindow(item(dlg, ID_CHECK_UPDATES), 0);
             EnableWindow(item(dlg, ID_UPDATE_BETA), 0);
@@ -3000,7 +3009,13 @@ unsafe fn command(dlg: HWND, st: &mut State<'_>, id: u16, code: u32) -> bool {
             ID_PROXY_TYPE if code == CBN_SELCHANGE => update_proxy_controls(dlg),
             ID_PROXY_AUTH if code == BN_CLICKED => update_proxy_controls(dlg),
             ID_NET_RULE if code == CBN_SELCHANGE => update_network_controls(dlg),
+            ID_AUTOSTART if code == BN_CLICKED && rookparcel_frontend::STORE => {
+                crate::app::open_url(dlg, "ms-settings:startupapps");
+            }
             ID_AUTOSTART if code == BN_CLICKED => update_autostart_controls(dlg),
+            ID_DEFAULT_APPS if code == BN_CLICKED && rookparcel_frontend::STORE => {
+                crate::app::open_url(dlg, "ms-settings:defaultapps");
+            }
             ID_DEFAULT_APPS if code == BN_CLICKED => crate::integration::open_default_apps(dlg),
             ID_MOVE_BROWSE if code == BN_CLICKED => {
                 let now = window_text(item(dlg, ID_MOVE_DIR));
@@ -4231,6 +4246,25 @@ mod tests {
 
     #[test]
     fn the_general_page_changes_the_windows_integration() {
+        if rookparcel_frontend::STORE {
+            let f = Fixture::with_registry(defaults(), Status::default());
+            for id in [
+                ID_ASSOC_TORRENT,
+                ID_ASSOC_MAGNET,
+                ID_CHECK_ASSOC,
+                ID_START_MIN,
+                ID_CHECK_UPDATES,
+                ID_UPDATE_BETA,
+            ] {
+                assert_eq!(unsafe { IsWindowEnabled(item(f.dlg, id)) }, 0);
+            }
+            for id in [ID_DEFAULT_APPS, ID_AUTOSTART] {
+                assert_ne!(unsafe { IsWindowEnabled(item(f.dlg, id)) }, 0);
+            }
+            f.click(ID_APPLY);
+            assert!(f.integrations.borrow().is_empty());
+            return;
+        }
         let registry = Status {
             set: Integration { magnet: true, ..Integration::default() },
             magnet_choice: Some("qBittorrent.Url.Magnet".into()),
@@ -4302,7 +4336,7 @@ mod tests {
         // the text gone (the other program no longer chosen), the page is as drawn again
         f.registry.borrow_mut().torrent_choice = None;
         f.registry.borrow_mut().magnet_choice = None;
-        f.check(ID_AUTOSTART, true);
+        f.check(ID_ASSOC_MAGNET, false);
         f.click(ID_APPLY);
         assert_eq!(f.text(ID_ASSOC_NOTE), "");
         assert_eq!(rect(&f, ID_ASSOC_NOTE).bottom - rect(&f, ID_ASSOC_NOTE).top, note0.bottom - note0.top);

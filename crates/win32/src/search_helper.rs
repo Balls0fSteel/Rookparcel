@@ -36,6 +36,11 @@ pub const ID_REMOVE: u16 = 210;
 /// Tells the frontend where the profile folder is and which proxy to give the helper; whether
 /// this window offers the helper at all.
 pub fn configure(host: &mut dyn Host) -> bool {
+    // A shared setup profile may contain a helper. Loading its state would let a
+    // search start that executable through helper::route even with the buttons hidden.
+    if rookparcel_frontend::STORE {
+        return false;
+    }
     match host.helper() {
         Some((dir, proxy)) => {
             helper::configure(&dir, proxy);
@@ -69,6 +74,9 @@ pub unsafe fn show_buttons(dlg: HWND, host: &mut dyn Host) {
 
 /// A helper button's click; false for any other id.
 pub unsafe fn command(dlg: HWND, st: &mut Sources<'_>, id: u16) -> bool {
+    if rookparcel_frontend::STORE {
+        return false;
+    }
     unsafe {
         match id {
             ID_GET => get(dlg, st, false),

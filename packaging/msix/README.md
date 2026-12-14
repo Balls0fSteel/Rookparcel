@@ -1,0 +1,62 @@
+# Local x64 MSIX prototype
+
+Use a disposable Windows desktop VM with the Windows SDK (MakeAppx and
+SignTool), Visual Studio C++ x64 tools, Windows PowerShell 5.1 and the
+Rust `x86_64-pc-windows-msvc` target. Run from the repository root.
+The default identity is for development only. No Microsoft account is needed.
+
+## Build
+
+```powershell
+$env:CARGO_INCREMENTAL = '0'
+cargo build --locked --release --target x86_64-pc-windows-msvc -p rookparcel -p rookparcel-nox
+.\packaging\msix\build.ps1 -UpgradePair
+```
+
+The first command after setting the environment builds an unpackaged comparison
+client and a test peer. Only the Store GUI is staged by the second command.
+It uses a separate Cargo target directory, signs two local revisions of the
+same binary, exports the public certificate and deletes the private test key.
+The files are under `dist\msix\prototype`. Without `-UpgradePair` only the
+first version is built. Keep only the matching pair in this folder for tests.
+
+## Check the prototype
+
+On the disposable VM, check the certificate came from your own build.
+In an elevated PowerShell window, temporarily trust that certificate alone.
+
+```powershell
+$cert = Import-Certificate -FilePath (Resolve-Path .\dist\msix\prototype\prototype.cer) -CertStoreLocation Cert:\LocalMachine\TrustedPeople
+```
+
+In a separate, non-elevated interactive PowerShell window, close existing
+Rookparcel processes and run both orders with loopback ports 38091–38093 free.
+
+```powershell
+$plain = '.\target\x86_64-pc-windows-msvc\release\rookparcel.exe'
+powershell -NoProfile -File .\packaging\msix\test.ps1 -Unpackaged $plain -PackageFirst -Transfer
+powershell -NoProfile -File .\packaging\msix\test.ps1 -Unpackaged $plain -Transfer -Transport utp
+```
+
+The harness seeds a new named profile with settings and a random Web UI
+password. It checks package identity, activation arguments, a second launch,
+library contents in both builds, upgrade and removal. With `-Transfer` it
+starts a private download from the local nox peer in the package, resumes
+it in the unpackaged GUI and compares SHA-256 before and after uninstall. The tests use the desktop activation API
+with explicit arguments. Explorer, browser defaults and sign-in still need
+interactive checks. No change to a user's default handlers is required.
+
+After testing, including on failure, remove the temporary trust in the
+original elevated window.
+
+```powershell
+Remove-Item -LiteralPath "Cert:\LocalMachine\TrustedPeople\$($cert.Thumbprint)"
+```
+
+## Store candidate
+
+Only for a separately reviewed release, pass `-StoreIdentity <local-json-path>`
+to `build.ps1`. The JSON object contains `DisplayName`, `Name`, `Publisher`,
+`PublisherDisplayName` and `StoreId` from [Partner Center](../../docs/STORE.md).
+Keep this file outside Git. The script writes an unsigned package to
+`dist\msix\store` and never submits it. Never distribute a test-signed file.
