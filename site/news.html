@@ -49,6 +49,22 @@
     <!-- Newest first. site/build.py makes news.atom and the home page's latest-news line from
          these articles: keep the id, data-date, news-title and news-lede (docs/WEBSITE.md). -->
 
+    <article class="news-entry" id="v1.3.39" data-date="2026-12-14" aria-labelledby="v1.3.39-h">
+      <h2 id="v1.3.39-h"><a href="#v1.3.39"><time datetime="2026-12-14">Mon 14 Dec 2026</time> — <span class="news-title">Rookparcel 1.3.39</span></a></h2>
+      <p class="news-lede">Seeding continues when every connection slot is full, and a new Selected Size column adds up the files you chose to download.</p>
+      <ul class="changes">
+        <li><span class="tag tag-fix">Fix</span><span class="vh">:</span> <span>At the connection limit, idle connections make room for torrents waiting for peers and for peers that connect to you. Active transfers keep their connections (<a href="https://github.com/Balls0fSteel/Rookparcel/issues/30">#30</a>).</span></li>
+        <li><span class="tag tag-fix">Fix</span><span class="vh">:</span> <span>One lost UPnP reply no longer stops port renewals. Each mapping retries separately, and the Logger shows failed attempts (<a href="https://github.com/Balls0fSteel/Rookparcel/issues/30">#30</a>).</span></li>
+        <li><span class="tag tag-fix">Fix</span><span class="vh">:</span> <span>Loading or adding thousands of torrents at once no longer crashes while their files are checked.</span></li>
+        <li><span class="tag tag-new">New</span><span class="vh">:</span> <span>An optional Selected Size column adds up the files you chose to download. Size now counts every file (<a href="https://github.com/Balls0fSteel/Rookparcel/issues/33">#33</a>).</span></li>
+        <li><span class="tag tag-fix">Fix</span><span class="vh">:</span> <span>Peer dl. no longer tops out on fast torrents with small pieces (<a href="https://github.com/Balls0fSteel/Rookparcel/issues/32">#32</a>).</span></li>
+        <li><span class="tag tag-area">Donate</span><span class="vh">:</span> <span>Help &gt; Donate and the Web UI link to PayPal and GitHub Sponsors directly.</span></li>
+        <li><span class="tag tag-plat">GTK</span><span class="vh">:</span> <span>Add New Torrent shows free space again for ordinary folders under /mnt.</span></li>
+        <li><span class="tag tag-area">Remote</span><span class="vh">:</span> <span>The remote protocol is now 29: update the desktop client and rookparcel-nox together. Peers see the client ID -RP1017-.</span></li>
+      </ul>
+      <p class="news-links"><a href="https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.39">Download 1.3.39 on GitHub</a> · <a href="https://github.com/Balls0fSteel/Rookparcel/blob/main/docs/releases/1.3.39.md">Full release notes</a></p>
+    </article>
+
     <article class="news-entry" id="v1.3.26" data-date="2026-12-13" aria-labelledby="v1.3.26-h">
       <h2 id="v1.3.26-h"><a href="#v1.3.26"><time datetime="2026-12-13">Sun 13 Dec 2026</time> — <span class="news-title">Rookparcel 1.3.26</span></a></h2>
       <p class="news-lede">Large file lists open without freezing on macOS, and nested checkboxes work reliably on Windows. You can now finish setup by choosing just a download folder.</p>
