@@ -19,9 +19,16 @@ without losing files or allowing concurrent writers (D46). See the
   server responses. The donation controls disappear for Store responses
   and return for regular ones. All 45 site tests and strict fixture build
   passed. The FAQ opens the policy at desktop and mobile widths.
+- [x] Published the [policy](https://balls0fsteel.github.io/Rookparcel/privacy.html)
+  and verified the live page and FAQ link. Partner Center marks Packages,
+  Store listings, Properties and Submission Options complete. The export
+  includes seven features, seven keywords and four captioned desktop images.
+  Only en-US is listed. The package requests runFullTrust pending review.
+- [ ] Complete pricing and availability and age ratings. Add the optional
+  reviewer steps under Additional Testing Information after checking sign-in.
+  Check release timing before certification. The draft has not been submitted.
 - [ ] Review the [privacy page](../../site/privacy.html), contact method,
   [listing](../../packaging/msix/listing/README.md), translations and screenshots.
-  Publish the policy and verify its live URL before Store submission.
   The earlier certification and transfer results below apply to 1.3.32.
 
 ## 1.3.32 prototype on Windows 11
