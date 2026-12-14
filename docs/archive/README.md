@@ -1,6 +1,6 @@
 # Planning and changelog history
 
-Last updated: 2026-12-14_003919_1797205159
+Last updated: 2026-12-14_010358_1797206638
 
 Start with [PLAN.md](../../PLAN.md) and [CHANGELOG.md](../../CHANGELOG.md). Active decision rationale is in [DECISIONS.md](../DECISIONS.md); detailed unfinished work is in [BACKLOG.md](../BACKLOG.md).
 
@@ -155,3 +155,4 @@ Keep archives as plain Markdown so Git diffs, repository browsing and targeted s
 | [Changelog, 1.3.19](CHANGELOG-2026-12-11-v1.3.19-2026-12-13_192447_1797186287.md) | `2026-12-11_192203_1797013323` | Release review fixes, moved verbatim on 2026-12-13_192447_1797186287. |
 | [Changelog, 1.3.20 pacing test](CHANGELOG-2026-12-11-v1.3.20-pacing-2026-12-13_232610_1797200770.md) | `2026-12-11_212635_1797020795` | SD card measurements and fix, moved verbatim on 2026-12-13_232610_1797200770. |
 | [Changelog, 1.3.20 release](CHANGELOG-2026-12-11-v1.3.20-release-2026-12-14_003919_1797205159.md) | `2026-12-11_214321_1797021801` | Release summary moved verbatim on 2026-12-14_003919_1797205159. |
+| [Changelog, 1.3.21 tests](CHANGELOG-2026-12-11-v1.3.21-tests-2026-12-14_010358_1797206638.md) | `2026-12-11_220225_1797022945` | Win32 language test fix and release version, moved verbatim on 2026-12-14_010358_1797206638. |
