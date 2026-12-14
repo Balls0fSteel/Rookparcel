@@ -151,7 +151,10 @@ when it moved since the client's last tick.
 The toolbar's **Donate** button (**More > Donate** on a phone) offers the same choices as
 **Help > Donate** on the desktop. The server sends `donation_methods` as `[[name, url], ...]`
 in `hello` for PayPal and GitHub Sponsors, alongside `donate_url` for the project page.
-Only the selected address opens in a new tab. Older servers still offer the project page.
+Only the selected address opens in a new tab. The Microsoft Store host omits both
+fields. Without `donate_url` the page hides the toolbar button, omits the mobile
+menu entry and clears old destinations on reconnect. A server sending only
+`donate_url` still offers the project page.
 
 The toolbar's **Statistics** button (the phone's More menu too) opens the GUIs' Help >
 Statistics (D65): `GET /pa/session/stats` answers `{"rows":[{"h":"All Time"},{"l":"Uploaded:",

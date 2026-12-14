@@ -1,6 +1,6 @@
 # Rookparcel for the Microsoft Store (MSIX)
 
-**1.3.32 has a signed test pair and an unsigned [Store candidate](../packaging/msix/README.md#store-candidate).**
+**1.3.35 has a signed test pair and an unsigned [Store candidate](../packaging/msix/README.md#store-candidate).**
 Rookparcel is registered as an MSIX or PWA app in Partner Center and remains
 in draft. [Windows test results and outstanding checks](work/msix.md).
 No package has been submitted.
@@ -93,29 +93,22 @@ to migration or separate storage.
   and recommends `.msixupload`, which requires a separate packaging step.
   Microsoft signs the Store release. See [RELEASING.md](RELEASING.md#msix).
 
-## Submission material to prepare
+## Submission materials and owner review
 
-- **Privacy and support.** Publish a public privacy policy URL for Win32.
-  Expand the [existing FAQ](../site/faq.html#privacy) to cover the Store build.
-  Explain what peers, trackers, DHT, feeds, search providers and remote clients
-  receive, retention and protection of local data, uninstall behaviour and
-  user controls. Review consent and withdrawal under [policies 10.5.1–2](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies).
-  The FAQ currently describes the regular updater. Provide a public support link.
-- **Licence and donations.** Put PolyForm Noncommercial 1.0.0 and the required
-  notice in the package. Use [Additional license terms](https://learn.microsoft.com/windows/apps/publish/publish-your-app/msix/add-additional-information)
-  for the licence text or a public link including the notice. Leaving this
-  blank selects Microsoft's standard terms. Review PayPal and GitHub Sponsors
-  in both Help and the hosted Web UI against policy 10.8.2 before including them.
-- **Listing.** Prepare the description, features, category, free pricing and
-  all available markets. The [language table](../crates/frontend/src/lang/mod.rs)
-  has English plus 34 translations. Plan for 35 listings including English.
-  Check the [Store languages](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements)
-  again when preparing the listings.
-  Use `sr-Cyrl` for [Serbian](../crates/frontend/lang/sr.lng) because the Store
-  groups `sr` with Latin. Keep both Portuguese and both Chinese variants.
-  Capture four current desktop views with `--demo 20` and synthetic data.
-  [Microsoft requires at least one PNG](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/screenshots-and-images)
-  at 1366 × 768 or larger. Check for private paths and unrelated branding.
+- **Privacy and support.** Review the [policy](../site/privacy.html) and
+  [FAQ](../site/faq.html#privacy) before publishing the site. Confirm a contact
+  route for privacy requests. Verify the public page and review consent and
+  withdrawal under [policies 10.5.1–2](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies).
+- **Licence and donations.** The package includes PolyForm Noncommercial 1.0.0
+  with its notice. Include the link in [Additional license terms](https://learn.microsoft.com/windows/apps/publish/publish-your-app/msix/add-additional-information).
+  The Store build omits donations from Help and the hosted Web UI. Other
+  distributions and the public website retain them.
+- **Listing.** Review the [copy, screenshots and certification notes](../packaging/msix/listing/README.md)
+  and [34 localized descriptions](../packaging/msix/listing/descriptions.csv).
+  Check [supported languages](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements)
+  against Partner Center before importing. Serbian uses `sr-Cyrl`.
+  [Screenshot requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/screenshots-and-images)
+  apply to every listing.
 - **Certification.** Supply a small lawful test torrent and magnet link,
   with steps to add, pause, reopen, resume and verify the download. Explain
   user-configured sources and the absent helper. Check policies 11.1, 11.8

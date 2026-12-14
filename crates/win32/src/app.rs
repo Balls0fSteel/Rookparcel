@@ -1291,7 +1291,9 @@ unsafe fn main_menu() -> HMENU {
         }
         append(help, cmd::STATISTICS, tr!(MenuStatistics));
         append(help, cmd::WHATS_NEW, tr!(MenuWhatsNew));
-        append(help, cmd::DONATE, tr!(MenuDonate));
+        if !STORE {
+            append(help, cmd::DONATE, tr!(MenuDonate));
+        }
         separator(help);
         append(help, cmd::ABOUT, tr!(MenuAbout));
         append(help, cmd::NOTICES, tr!(MenuNotices));
@@ -5933,7 +5935,7 @@ unsafe fn on_command(hwnd: HWND, id: u16) {
             ),
             cmd::NOTICES => crate::notices::show(hwnd),
             cmd::WEBSITE => open_url(hwnd, update::WEBSITE_URL),
-            cmd::DONATE => crate::donate::show(hwnd),
+            cmd::DONATE if !STORE => crate::donate::show(hwnd),
             cmd::WHATS_NEW => show_whats_new(hwnd, None),
             cmd::STATISTICS => {
                 // modeless; it follows the session through `Alert::SessionStats`
@@ -11004,6 +11006,8 @@ mod tests {
         let (mut missing, mut seen) = (Vec::new(), 0);
         unsafe {
             let bar = main_menu();
+            let help = GetSubMenu(bar, GetMenuItemCount(bar) - 1);
+            assert_eq!(GetMenuState(help, cmd::DONATE as u32, MF_BYCOMMAND) != u32::MAX, !STORE);
             walk(bar, &mut missing, &mut seen);
             DestroyMenu(bar);
         }

@@ -40,7 +40,7 @@ try {
     $env:ROOKPARCEL_STORE = '1'
     $env:ROOKPARCEL_NO_UPDATE_CHECK = '1'
     $env:ROOKPARCEL_STORE_ID = $storeId
-    $env:ROOKPARCEL_BUILD = ' Store'
+    $env:ROOKPARCEL_BUILD = '-store'
     $env:CARGO_INCREMENTAL = '0'
     $target = 'x86_64-pc-windows-msvc'
     cargo build --locked --release --target $target --target-dir target/msix -p rookparcel

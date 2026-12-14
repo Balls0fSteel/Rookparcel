@@ -256,7 +256,6 @@ impl Client {
             .into_iter()
             .map(|(v, t)| Json::Arr(vec![v.into(), t.into()]))
             .collect();
-        let methods = update::DONATION_METHODS.map(|(name, url)| Json::Arr(vec![name.into(), url.into()]));
         let detail = Json::obj()
             .with("trackers", defs(&detail::TRACKER_COLUMNS))
             .with("peers", defs(&detail::PEER_COLUMNS))
@@ -280,9 +279,6 @@ impl Client {
             // the server's theme and the list to pick from (D63)
             .with("theme", st.prefs.theme.as_str())
             .with("themes", Json::Arr(themes))
-            // Help > Donate. Keep external addresses out of the static page and script.
-            .with("donate_url", update::DONATE_URL)
-            .with("donation_methods", Vec::from(methods))
             // the Peers tab's attribution link while peer countries are on (D82, DB-IP's
             // CC BY 4.0 licence)
             .with("geoip_url", super::GEOIP_ATTRIBUTION_URL)
@@ -290,6 +286,12 @@ impl Client {
             .with("hosted", st.hosted)
             // What's New (D105): the page asks `GET /pa/whats-new` and shows it once
             .with("whats_new", super::whats_new_pending(st));
+        // Omit both fields so the Store Web UI has no donation destinations.
+        if !rookparcel_frontend::STORE {
+            let methods =
+                update::DONATION_METHODS.map(|(name, url)| Json::Arr(vec![name.into(), url.into()]));
+            hello = hello.with("donate_url", update::DONATE_URL).with("donation_methods", Vec::from(methods));
+        }
         // a newer Rookparcel nox's update check found (never hosted)
         if let Some(u) = super::update::json(st) {
             hello.set("update", u);
@@ -1254,6 +1256,18 @@ mod tests {
         let Some(Json::Arr(themes)) = hello.get("themes") else { panic!("{hello:?}") };
         assert_eq!(themes.len(), super::super::theme::BUILT_IN.len());
         assert_eq!(themes[0], Json::Arr(vec!["system".into(), "System (light or dark)".into()]));
+    }
+
+    #[test]
+    fn hosted_donations_follow_the_distribution() {
+        let mut st = crate::webui::State::for_tests();
+        st.hosted = true;
+        let hello = Client::new().hello(&st);
+        if rookparcel_frontend::STORE {
+            assert!(hello.get("donate_url").is_none());
+            assert!(hello.get("donation_methods").is_none());
+            return;
+        }
         assert_eq!(hello.get("donate_url"), Some(&Json::from(update::DONATE_URL)));
         let Some(Json::Arr(methods)) = hello.get("donation_methods") else { panic!("no donations") };
         assert_eq!(methods.len(), update::DONATION_METHODS.len());

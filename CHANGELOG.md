@@ -4,6 +4,10 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-14_122121_1797247281 — 1.3.35, Microsoft Store listing and privacy
+
+- Removed donation links from Store Help and the hosted Web UI only. Prepared the [privacy policy](site/privacy.html), [listing](packaging/msix/listing/README.md) and [unsigned candidate](docs/work/msix.md). Nothing published.
+
 ## 2026-12-14_121710_1797247030 — 1.3.34, UPnP renewal recovery
 
 - One lost reply disabled renewals for both protocols. Each mapping now retries independently.
@@ -192,8 +196,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
 - Update links open the website download page. Windows installer downloads and verification are unchanged. Site navigation links to Discussions as Forum.
 - Desktop and Web UI omit Auto download caps above twice current traffic or at least as high as a configured limit. Cached writes and file gaps can produce large caps. Disk pacing and diagnostics are unchanged.
 - 48 frontend, six nox and 44 website tests passed. Checked macOS and nox builds and cross-checked Windows including test code. Native windows, GTK build and SD card untested. [Test timing investigation](docs/work/test-time.md) planned.
-
-## 2026-12-12_005111_1797033071: Mac signing preparation
-
-- Both 1.3.21 GUI architectures built. Created a private key and certificate request outside Git.
-  Apple returned HTTP 403 on issuance. [Account Holder step and plan](docs/work/macos-homebrew.md).

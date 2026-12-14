@@ -548,7 +548,9 @@
 
   function onHello(m) {
     hello = m;
-    setDonationMethods(m.donation_methods || []);
+    $("tb-donate").hidden = !m.donate_url;
+    if (!m.donate_url) closeDonate();
+    setDonationMethods(m.donate_url ? m.donation_methods || [] : []);
     // as µTorrent's window title did: the name and the version
     document.title = "Rookparcel " + m.version;
     backoff = 1000;
@@ -1158,7 +1160,7 @@
         { label: T("SearchTitle"), run: openFind },
         { label: T("MenuStatistics"), run: openStats },
         { label: T("WhatsNewTitle"), run: () => openWhatsNew(true) },
-        { label: T("MenuDonate"), run: openDonate },
+        ...(hello && hello.donate_url ? [{ label: T("MenuDonate"), run: openDonate }] : []),
         { label: T("WebLogOut"), run: () => $("logout").click() },
       ],
       RTL ? r.right : r.left,
@@ -6402,7 +6404,7 @@
     }
   }
   function openDonate() {
-    if (donateDlg.open || $("app").hidden) return;
+    if (!hello || !hello.donate_url || donateDlg.open || $("app").hidden) return;
     setText("donate-text", T("DonateText"));
     donateDlg.showModal();
     layerOpened(closeDonate);

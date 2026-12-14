@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy for Rookparcel on the Microsoft Store</title>
+<meta name="description" content="Learn what Rookparcel for Windows stores on your PC, what other peers and services can see, and how to control sharing.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#14233d">
+<link rel="icon" type="image/png" sizes="32x32" href="img/icon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="img/icon-16.png">
+<link rel="apple-touch-icon" href="img/icon-256.png">
+<link rel="stylesheet" href="css/style.css">
+<!-- build:alternates --><!-- /build:alternates -->
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="./"><img src="img/icon-32.png" srcset="img/icon-64.png 2x" width="32" height="32" alt=""> Rookparcel</a>
+    <nav aria-label="Main">
+      <ul class="toolbar">
+        <li><a href="download.html"><svg class="ico ico-teal" aria-hidden="true" focusable="false"><use href="img/icons.svg#i-download"/></svg>Download</a></li>
+        <li><a href="news.html"><svg class="ico ico-purple" aria-hidden="true" focusable="false"><use href="img/icons.svg#i-rss"/></svg>News</a></li>
+        <li><a href="faq.html"><svg class="ico ico-blue" aria-hidden="true" focusable="false"><use href="img/icons.svg#i-help"/></svg>FAQ</a></li>
+        <li><a href="benchmarks.html"><svg class="ico ico-orange" aria-hidden="true" focusable="false"><use href="img/icons.svg#i-speed"/></svg>Benchmarks</a></li>
+        <li><a href="docs.html"><svg class="ico ico-amber" aria-hidden="true" focusable="false"><use href="img/icons.svg#i-files"/></svg>Docs</a></li>
+        <li><a class="ext" href="https://github.com/Balls0fSteel/Rookparcel/wiki"><svg class="ico ico-blue" aria-hidden="true" focusable="false"><use href="img/icons.svg#i-general"/></svg>Guide</a></li>
+        <li><a class="ext" href="https://github.com/Balls0fSteel/Rookparcel/discussions">Forum</a></li>
+        <li><a class="ext" href="https://github.com/Balls0fSteel/Rookparcel">GitHub</a></li>
+      </ul>
+    </nav>
+    <!-- build:langs --><!-- /build:langs -->
+  </div>
+</header>
+
+<main id="main">
+  <div class="page-head">
+    <div class="wrap narrow">
+      <h1>Rookparcel privacy policy</h1>
+      <p>Microsoft Store edition for Windows · Updated 14 December 2026</p>
+    </div>
+  </div>
+  <div class="wrap narrow">
+    <section class="qa">
+      <h2>Before you start a torrent</h2>
+      <p><strong>BitTorrent sharing is visible to others.</strong> When you join a swarm, other participants can associate your network address with a torrent. Your client can upload pieces to other people while you download and keep sharing after the download finishes. Stop a torrent to stop sharing it. Closing the window may leave Rookparcel running in the notification area. Use File &gt; Exit to quit.</p>
+      <p>This policy covers the Microsoft Store edition of Rookparcel, developed by DukeCorp1996. You can use it without a Rookparcel account. The app does not send us analytics, a copy of your library or a history of your searches. Microsoft handles Store installation and updates under the <a href="https://privacy.microsoft.com/privacystatement">Microsoft Privacy Statement</a>. This edition does not contact the project’s release checker.</p>
+    </section>
+    <section class="qa">
+      <h2>Who can see your activity?</h2>
+      <p><strong>Peers and trackers.</strong> To find participants and transfer data, the app exchanges information such as the IP address and port used for the connection, a torrent identifier (info hash), a peer ID, client information and transfer statistics. Peers can exchange file names, metadata and file pieces. A tracker may receive a passkey embedded in its address. Treat private torrent files and links as sensitive.</p>
+      <p><strong>Peer discovery.</strong> When enabled, the distributed hash table (DHT), peer exchange and local peer discovery help find other clients. The app can contact DHT bootstrap servers at startup, even before you add a torrent. They can reveal torrent identifiers or peer addresses to other participants, including devices on your local network. Automatic port mapping can ask your router to accept incoming connections. Review these options in Preferences before adding a torrent. A proxy changes how some connections are routed and cannot guarantee anonymity.</p>
+      <p><strong>Services you choose.</strong> Opening a URL, fetching a web seed, refreshing RSS feeds or downloading tracker and IP filter lists contacts the relevant servers. They can see your connection address, requested resource and any credentials included in the request. Scheduled refreshes may continue while the app runs. Search sends queries and configured credentials to your selected search services, which may query other providers. Disable refreshes or remove sources to stop future requests.</p>
+      <p>Showing peer countries downloads a database from DB-IP or a GitHub mirror. The app looks up addresses on your PC. It does not send individual peer addresses to the database provider for lookup. Turn this off in Preferences &gt; UI Settings.</p>
+    </section>
+    <section class="qa">
+      <h2>What stays on your device?</h2>
+      <p>To reopen your library and resume transfers, Rookparcel stores settings, torrent metadata, save paths, progress and statistics in <code>%APPDATA%&#92;Rookparcel</code>. Named profiles are in its <code>profiles</code> folder. Your settings can include feed URLs, search sources and server addresses. Files you download stay in the folders you choose. Windows, backup tools and other programs with access to those folders may also read or copy them.</p>
+      <p>Rookparcel uses Windows account protection for saved secrets such as proxy passwords and search API keys, and stores the Web UI password as a salted hash. This protection does not encrypt the whole profile or downloaded files. Keep profiles and diagnostic logs private. If you configure a program to run when a transfer finishes, it can receive the names and paths you include in its arguments.</p>
+    </section>
+    <section class="qa">
+      <h2>Remote access and browser storage</h2>
+      <p>If you enable the Web UI, authorized browsers and API clients can see and control transfers and change settings. The server processes network addresses and login attempts to manage access. The browser uses a session cookie to keep you signed in, a cookie to tell the server your time zone offset and local storage to remember display preferences. Sign out and clear site data on shared devices.</p>
+      <p>When you connect to a remote server, it receives your connection address, login information and commands. The server manages its own library and storage. Use HTTPS with a verified certificate for network access. Plain HTTP can expose credentials and activity. Limit which devices can connect, use a unique password and disable the Web UI when you no longer need it.</p>
+    </section>
+    <section class="qa">
+      <h2>Review, retention and deletion</h2>
+      <p>Review or change settings in Preferences and inspect transfers in the torrent list. Removing a torrent from the list can leave downloaded files on disk. Choose the removal option carefully. Old state may remain in journals or backups. Profiles and files can persist after uninstall so you can reopen them with another Rookparcel installation.</p>
+      <p>To erase a local profile, exit all copies of Rookparcel, back up anything you want to keep and delete only that profile’s data. The main folder includes all named profiles and may be shared with the standalone edition. Delete unwanted downloads and backups separately. For a remote library, manage the data on its server. Removing local data cannot recall pieces already shared or erase records kept by peers, trackers or other providers. Their retention practices vary.</p>
+    </section>
+    <section class="qa">
+      <h2>Contact and changes</h2>
+      <p>For privacy questions or requests about information you have shared with the project, contact the maintainer through <a href="https://github.com/Balls0fSteel/Rookparcel/discussions">Rookparcel Discussions</a>. Posts are public. Ask for a private follow-up before sharing personal information. Never post credentials, private links, full logs or unredacted screenshots. For security vulnerabilities, use <a href="https://github.com/Balls0fSteel/Rookparcel/security/advisories/new">private security reporting</a>.</p>
+      <p>GitHub hosts this page and those support services under the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</a>. We will post changes to this policy here and update the date above.</p>
+    </section>
+  </div>
+</main>
+
+<footer class="statusbar">
+  <div class="wrap">
+    <ul>
+      <li>Latest: <!-- build:latest-version --><a href="https://github.com/Balls0fSteel/Rookparcel/releases">Releases</a><!-- /build:latest-version --></li>
+      <li><a href="https://github.com/Balls0fSteel/Rookparcel/blob/main/LICENSE.md">PolyForm Noncommercial 1.0.0</a></li>
+      <li>© 2026 <a href="https://dukecorp1996.x35.in/">DukeCorp1996</a></li>
+      <li class="grow"><a href="https://github.com/Balls0fSteel/Rookparcel/issues">Report a problem</a></li>
+    </ul>
+    <p>Not affiliated with µTorrent, BitTorrent, Inc., libtorrent or qBittorrent. This site sets no cookies and loads nothing from other sites.</p>
+  </div>
+</footer>
+</body>
+</html>

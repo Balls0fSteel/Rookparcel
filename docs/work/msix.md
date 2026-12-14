@@ -4,6 +4,26 @@
 without losing files or allowing concurrent writers (D46). See the
 [release checklist](../STORE.md) and [build and test commands](../../packaging/msix/README.md).
 
+## 1.3.35 submission draft
+
+- [x] Built the unsigned Store candidate and a separate test pair. Verified
+  the product identity, licence and version. The Store executable contains
+  none of the project donation page, PayPal or GitHub Sponsors URLs present
+  in 1.3.32. The version suffix now displays as `-store`.
+- [x] Windows 11 ARM64 passed 230 selected tests per build (Win32 and the
+  hosted donation regression, 282 skipped per run). A window-size test
+  initially failed during a display change for screenshots. Both full
+  selections passed on a stable display. Verified both test signatures
+  under temporary trust, then removed that trust.
+- [x] Tested desktop and phone layouts in a headless browser using simulated
+  server responses. The donation controls disappear for Store responses
+  and return for regular ones. All 45 site tests and strict fixture build
+  passed. The FAQ opens the policy at desktop and mobile widths.
+- [ ] Review the [privacy page](../../site/privacy.html), contact method,
+  [listing](../../packaging/msix/listing/README.md), translations and screenshots.
+  Publish the policy and verify its live URL before Store submission.
+  The earlier certification and transfer results below apply to 1.3.32.
+
 ## 1.3.32 prototype on Windows 11
 
 - [x] Built the x64 GUI under Windows 11 ARM64 (build 26100), using Windows'
@@ -86,5 +106,5 @@ without losing files or allowing concurrent writers (D46). See the
 - [ ] Check the firewall prompt, inbound traffic, port mapping, other drives,
   network shares, remote mode, Auto Shutdown and keyboard and screen reader
   use. Repeat the Windows App Certification Kit on the final release build.
-- [ ] Verify privacy, licensing, donations, localised
-  listings and reviewer instructions with the owner before submission.
+- [ ] Confirm licensing, account type, age ratings and reviewer instructions
+  with the owner before submission.
