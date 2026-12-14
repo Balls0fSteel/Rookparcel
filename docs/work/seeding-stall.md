@@ -50,6 +50,35 @@ connections. It does not explain an established peer stopping mid-transfer.
   and peer interest during a real stall before restarting. Confirm whether
   the router lost a mapping and whether renewal restores incoming connections.
 
+## Connection saturation, 2026-12-14
+
+Local core simulation on 1.3.26 and 1.3.34. Check 233 distinct single-block
+seeds, use the global peer class on loopback TCP, disable discovery and port
+mapping, leave upload slots unlimited and cap connections at 200. Fill all
+slots across 11 torrents. Verify a 16 KiB upload from each and keep the peers
+connected but uninterested. Queue 11 listeners on 11 other torrents.
+
+- With turnover every 2 s for four rounds, both versions served 0/11 waiting
+  peers and accepted 0/44 new handshakes. All 11 established peers could
+  request another block. Releasing 11 connections let all 11 listeners
+  receive verified blocks without restarting. Starting with 189 connections
+  on 1.3.34 also let all 11 through.
+- Moving all listeners to the busiest torrent let four through in four
+  rounds on each version. At the global cutoff, `peer_turnover` considers
+  replacement candidates only on the busiest torrent.
+- With normal turnover timing on 1.3.26, after 101 s the busiest torrent
+  served one replacement in the control. Other torrents still served none
+  in the separate run until slots opened. That run used an 8 MiB Rust
+  thread stack after a debug file-check stack overflow during setup.
+- With 200 connections spread across 200 seeds on 1.3.26, 11 previously
+  active, the same wait ended when the live cap rose from 200 to 211.
+  All 11 queued transfers verified in under a second.
+
+This reproduces starvation of new demand when the cap stays full. It does
+not explain an established interested peer failing to get data. During a
+stall, record actual connection count and peer interest before changing
+anything. If saturated, try raising only the cap and observe new transfers.
+
 ## Sleep interruption, 2026-12-13
 
 Both logs have an 83-minute gap from about 16:23 to 17:46 UTC.
