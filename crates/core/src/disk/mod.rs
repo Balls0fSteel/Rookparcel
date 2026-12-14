@@ -32,7 +32,7 @@ pub(crate) mod save_device;
 pub(crate) mod smart;
 pub(crate) mod write_hold;
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering};
@@ -1845,9 +1845,7 @@ struct Worker {
     /// The thread's queue; a running check takes from it between pieces (`None` in tests).
     rx: Option<mpsc::Receiver<Job>>,
     /// Jobs taken during a check that wait for it to end, in arrival order.
-    deferred: Vec<Job>,
-    /// A shutdown was taken during a check: the thread ends after the check's job.
-    shutdown: bool,
+    deferred: VecDeque<Job>,
 }
 
 fn disk_thread(rx: mpsc::Receiver<Job>, ctx: Ctx) {
@@ -1862,13 +1860,16 @@ fn disk_thread(rx: mpsc::Receiver<Job>, ctx: Ctx) {
             (a, b) => a.or(b),
         };
         let rx = w.rx.as_ref().expect("the thread's queue");
-        let job = match check {
-            Some(at) => match rx.recv_timeout(at.saturating_duration_since(Instant::now())) {
+        // Jobs taken during a check precede anything still on the channel. Dispatch
+        // them here so a batch of checks never nests one check inside another.
+        let job = match (w.deferred.pop_front(), check) {
+            (Some(job), _) => Some(job),
+            (None, Some(at)) => match rx.recv_timeout(at.saturating_duration_since(Instant::now())) {
                 Ok(job) => Some(job),
                 Err(mpsc::RecvTimeoutError::Timeout) => None,
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
             },
-            None => match rx.recv() {
+            (None, None) => match rx.recv() {
                 Ok(job) => Some(job),
                 Err(_) => break,
             },
@@ -1887,9 +1888,6 @@ fn disk_thread(rx: mpsc::Receiver<Job>, ctx: Ctx) {
         }
         if let Some(b) = ctx.stats.cache_bytes.get(ctx.index) {
             b.store(w.cache.bytes(), Ordering::Relaxed);
-        }
-        if w.shutdown {
-            break;
         }
     }
     // nothing held is lost at a shutdown
@@ -2047,7 +2045,6 @@ impl Worker {
                     }
                     ctx.send(Completion::Checked { storage: storage.id, result });
                 }
-                self.run_deferred(ctx);
             }
             Job::Fence { storage, fence } => {
                 let id = storage.id;
@@ -2196,7 +2193,7 @@ impl Worker {
     /// and a fence or barrier whose storage already has a job waiting, so each storage's jobs
     /// still run in order.
     fn poll_during_check(&mut self, checking: &Storage, ctx: &Ctx) {
-        loop {
+        while !matches!(self.deferred.back(), Some(Job::Shutdown)) {
             let job = match self.rx.as_ref().map(|rx| rx.try_recv()) {
                 Some(Ok(job)) => job,
                 _ => return,
@@ -2208,18 +2205,7 @@ impl Worker {
             if now {
                 self.handle(job, ctx);
             } else {
-                self.deferred.push(job);
-            }
-        }
-    }
-
-    /// Runs the jobs a check held back, in order. A check among them may hold back more, which
-    /// go behind the rest. A shutdown ends the thread as it would have from the queue.
-    fn run_deferred(&mut self, ctx: &Ctx) {
-        while !self.shutdown && !self.deferred.is_empty() {
-            match self.deferred.remove(0) {
-                Job::Shutdown => self.shutdown = true,
-                job => self.handle(job, ctx),
+                self.deferred.push_back(job);
             }
         }
     }
@@ -4509,6 +4495,45 @@ pub(crate) mod tests {
         drop(disk);
         let _ = std::fs::remove_dir_all(&r.dir);
         let _ = std::fs::remove_dir_all(&dir_b);
+    }
+
+    #[test]
+    fn bulk_checks_finish_in_order_before_shutdown() {
+        let dir = temp_dir("bulk-check");
+        let (bytes, data) = make_torrent(&[("piece", 16384)], 16384);
+        let info = Arc::new(TorrentInfo::from_bytes(&bytes).unwrap());
+        std::fs::create_dir(dir.join("test")).unwrap();
+        std::fs::write(dir.join("test/piece"), &data[0]).unwrap();
+        let (tx, jobs) = mpsc::channel();
+        let (done, results) = mpsc::channel();
+        // Fill the queue before starting the worker so the first check defers the
+        // entire batch. Each storage checks the same read-only fixture independently.
+        let check = |id| Job::Check {
+            storage: Arc::new(Storage::new(
+                id,
+                dir.to_string_lossy().into_owned(),
+                info.clone(),
+                Vec::new(),
+                Arc::default(),
+            )),
+            mode: CheckMode::Full,
+        };
+        for id in 1..=233 {
+            tx.send(check(id)).unwrap();
+        }
+        tx.send(Job::Shutdown).unwrap();
+        tx.send(check(234)).unwrap();
+        drop(tx);
+        disk_thread(jobs, check_ctx_with(done));
+        let mut completed = Vec::new();
+        for event in results {
+            if let Completion::Checked { storage, result } = event {
+                assert!(result.unwrap().have.all_set());
+                completed.push(storage);
+            }
+        }
+        assert_eq!(completed, (1..=233).collect::<Vec<_>>());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

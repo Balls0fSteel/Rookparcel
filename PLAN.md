@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-14_133217_1797251537
+Updated: 2026-12-14_133701_1797251821
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -45,7 +45,6 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 ## Next steps
 
 - **[Seeding stops after hours (#30)](docs/work/seeding-stall.md).** 1.3.36 fixes cross-torrent starvation at the connection limit. Check peer interest, connection count and router mappings during a real stall. Review Windows runs after Dec 15 13:17 UTC (UPnP off) and Dec 16 11:23 UTC (UPnP on).
-- **File checking.** Investigate a separate 1.3.26 debug stack overflow adding 233 seeds at once. The check worker repeatedly nested `run_deferred` and `handle_job` before any peer connected. Check current release builds.
 - **1.3.26.** Answer [#28](https://github.com/Balls0fSteel/Rookparcel/issues/28) and [#29](https://github.com/Balls0fSteel/Rookparcel/issues/29) about the Windows fixes.
 - **Windows validation.** When the local test VM answers SSH again, run `tools/windows-clean` on the 1.3.26 zip and the upgrade from 1.3.21. Hosted installer checks passed.
 - **macOS 11–15 (D98).** Check whether 1.2.153 also freezes with a large file tree. It attaches the outline after loading the data source. Assess the 1.3.25 fix for that line if reproduced.

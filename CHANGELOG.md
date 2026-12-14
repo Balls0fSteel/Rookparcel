@@ -4,6 +4,8 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-14_133701_1797251821 — 1.3.37, fixed a stack overflow by processing deferred file checks in the disk worker loop. Verified 233 checks in debug and release, 2,330 in debug.
+
 ## 2026-12-14_133217_1797251537 — 1.3.36, peer turnover at the global limit (#30)
 
 - When other torrents have peers ready to connect, release idle connections across the session. Preserve interested peers and pending transfers.
