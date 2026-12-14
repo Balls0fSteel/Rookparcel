@@ -1,6 +1,6 @@
 # Planning and changelog history
 
-Last updated: 2026-12-14_133217_1797251537
+Last updated: 2026-12-14_141233_1797253953
 
 Start with [PLAN.md](../../PLAN.md) and [CHANGELOG.md](../../CHANGELOG.md). Active decision rationale is in [DECISIONS.md](../DECISIONS.md); detailed unfinished work is in [BACKLOG.md](../BACKLOG.md).
 
@@ -159,3 +159,4 @@ Keep archives as plain Markdown so Git diffs, repository browsing and targeted s
 | [Changelog, 1.3.21 release](CHANGELOG-2026-12-11-v1.3.21-release-2026-12-14_104023_1797241223.md) | `2026-12-11_230406_1797026646` | Release summary moved verbatim on 2026-12-14_104023_1797241223. |
 | [Changelog, Mac signing](CHANGELOG-2026-12-12-mac-signing-2026-12-14_122121_1797247281.md) | `2026-12-12_005111_1797033071` | Mac signing preparation moved verbatim on 2026-12-14_122121_1797247281. |
 | [Changelog, 1.3.22 setup](CHANGELOG-2026-12-12-setup-2026-12-14_133217_1797251537.md) | `2026-12-12_090637_1797062797` | Moved verbatim on 2026-12-14_133217_1797251537. |
+| [Changelog, test timing](CHANGELOG-2026-12-12-test-timing-2026-12-14_141233_1797253953.md) | `2026-12-12_104126_1797068486` through `2026-12-12_113600_1797071760` | Moved verbatim on 2026-12-14_141233_1797253953. |

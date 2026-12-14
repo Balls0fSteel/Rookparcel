@@ -214,15 +214,20 @@ fn without_a_peer_to_connect_instead_nobody_is_dropped() {
 fn handshake(mut s: TcpStream, hash: [u8; 20], index: usize) -> TcpStream {
     s.set_nonblocking(false).unwrap();
     s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    let mut hs = handshake_bytes(hash, index);
+    s.write_all(&hs).unwrap();
+    s.read_exact(&mut hs).unwrap();
+    assert_eq!(hs[28..48], hash);
+    s
+}
+
+fn handshake_bytes(hash: [u8; 20], index: usize) -> [u8; 68] {
     let mut hs = [0; 68];
     hs[0] = 19;
     hs[1..20].copy_from_slice(b"BitTorrent protocol");
     hs[28..48].copy_from_slice(&hash);
     hs[48..].copy_from_slice(format!("-XX0000-{index:012}").as_bytes());
-    s.write_all(&hs).unwrap();
-    s.read_exact(&mut hs).unwrap();
-    assert_eq!(hs[28..48], hash);
-    s
+    hs
 }
 
 fn verify_upload(s: &mut TcpStream, data: &[u8], already_unchoked: bool) {
@@ -247,15 +252,12 @@ fn verify_upload(s: &mut TcpStream, data: &[u8], already_unchoked: bool) {
     }
 }
 
-fn saturated_seeds(total: usize, limit: usize, active: usize) {
+fn start_seeds(
+    dir: &std::path::Path,
+    settings: Settings,
+    total: usize,
+) -> (Session, u16, Vec<(TorrentId, [u8; 20])>) {
     use rookparcel_core::{IpFilter, PeerClassId};
-    let dir = temp_dir("saturation");
-    let settings = Settings {
-        connections_limit: limit as i32,
-        unchoke_slots_limit: -1,
-        peer_turnover_interval: 1,
-        ..settings()
-    };
     let session = Session::start(SessionParams { settings, ..Default::default() }).unwrap();
     let h = session.handle();
     // Use the ordinary global limit, without the local peer class's 150% weighting.
@@ -285,6 +287,21 @@ fn saturated_seeds(total: usize, limit: usize, active: usize) {
         });
         seeds.push((id, hash));
     }
+    (session, port, seeds)
+}
+
+fn saturated_seeds(total: usize, limit: usize, active: usize) {
+    let dir = temp_dir("saturation");
+    let settings = Settings {
+        connections_limit: limit as i32,
+        unchoke_slots_limit: -1,
+        peer_turnover_interval: 1,
+        ..settings()
+    };
+    let (session, port, seeds) = start_seeds(&dir, settings, total);
+    let h = session.handle();
+    let mut backlog = VecDeque::new();
+    let data = fixture_data();
     let mut peers = Vec::new();
     for i in 0..limit {
         let stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
@@ -320,6 +337,20 @@ fn saturated_seeds(total: usize, limit: usize, active: usize) {
         );
         std::thread::sleep(Duration::from_millis(20));
     }
+    // At the cap, new peers may also find us first. Keep each one interested
+    // and connected so the next arrival must replace another idle peer.
+    for (i, &(_, hash)) in seeds[active..2 * active].iter().enumerate() {
+        let stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        let mut p = handshake(stream, hash, limit + active + i);
+        verify_upload(&mut p, &data, false);
+        peers.push(p);
+    }
+    h.post_session_stats();
+    let connected = wait(&h, &mut backlog, 5, |a| match a {
+        Alert::SessionStats(stats) => Some(stats.num_peers_connected),
+        _ => None,
+    });
+    assert_eq!(connected as usize, limit);
     for p in &mut peers[..active] {
         verify_upload(p, &data, true);
     }
@@ -336,4 +367,77 @@ fn full_session_makes_room_for_another_seed() {
 #[ignore = "opens over 400 sockets, requires a high file descriptor limit"]
 fn turnover_233_seeds_at_200_connections() {
     saturated_seeds(233, 200, 11);
+}
+
+fn expect_closed(mut stream: TcpStream) {
+    stream.set_read_timeout(Some(Duration::from_secs(4))).unwrap();
+    match stream.read(&mut [0; 1]) {
+        Ok(0) => {}
+        Err(e)
+            if matches!(
+                e.kind(),
+                std::io::ErrorKind::ConnectionReset | std::io::ErrorKind::ConnectionAborted
+            ) => {}
+        result => panic!("expected a closed connection, got {result:?}"),
+    }
+}
+
+#[test]
+fn incomplete_or_invalid_incoming_handshakes_cannot_evict_peers() {
+    let dir = temp_dir("incoming");
+    let (s, port, seeds) = start_seeds(&dir, Settings { handshake_timeout: 1, ..settings() }, 1);
+    let hash = seeds[0].1;
+    let connect = || TcpStream::connect(("127.0.0.1", port)).unwrap();
+    let mut peers: Vec<_> = (0..6).map(|i| handshake(connect(), hash, i)).collect();
+    // An unknown torrent must leave all six connections intact.
+    let mut unknown = connect();
+    unknown.write_all(&handshake_bytes([42; 20], 6)).unwrap();
+    expect_closed(unknown);
+    // Stop before the info-hash. Only one trial can wait, and it must time out.
+    let mut partial = connect();
+    partial.write_all(&[19]).unwrap();
+    expect_closed(connect());
+    expect_closed(partial);
+    let data = fixture_data();
+    for p in &mut peers {
+        verify_upload(p, &data, false);
+    }
+    // No idle slot remains even for a complete, otherwise valid handshake.
+    let mut extra = connect();
+    extra.write_all(&handshake_bytes(hash, 7)).unwrap();
+    expect_closed(extra);
+    for p in &mut peers {
+        verify_upload(p, &data, true);
+    }
+    s.shutdown();
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn incoming_utp_can_replace_an_idle_tcp_peer() {
+    let dir = temp_dir("utp-turnover");
+    let (seed, port, seeds) = start_seeds(&dir, Settings { enable_incoming_utp: true, ..settings() }, 1);
+    let mut peers: Vec<_> =
+        (0..6).map(|i| handshake(TcpStream::connect(("127.0.0.1", port)).unwrap(), seeds[0].1, i)).collect();
+    verify_upload(&mut peers[0], &fixture_data(), false);
+    let settings = Settings { enable_outgoing_tcp: false, enable_outgoing_utp: true, ..settings() };
+    let client = Session::start(SessionParams { settings, ..Default::default() }).unwrap();
+    let h = client.handle();
+    let mut p = AddTorrentParams::new(
+        TorrentSource::TorrentFile(fixture("0").0),
+        dir.join("client").to_string_lossy(),
+    );
+    p.flags = TorrentFlags::empty();
+    h.add_torrent(p);
+    let mut backlog = VecDeque::new();
+    let id = wait(&h, &mut backlog, 5, |a| match a {
+        Alert::TorrentChecked { id } => Some(*id),
+        _ => None,
+    });
+    h.torrent(id).connect_peer(([127, 0, 0, 1], port).into());
+    wait(&h, &mut backlog, 10, |a| matches!(a, Alert::TorrentFinished { .. }).then_some(()));
+    verify_upload(&mut peers[0], &fixture_data(), true);
+    client.shutdown();
+    seed.shutdown();
+    std::fs::remove_dir_all(dir).unwrap();
 }

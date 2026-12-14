@@ -472,6 +472,8 @@ pub(crate) struct Engine {
     rechecks: HashSet<TorrentId>,
 
     peers: Slab<PeerConn>,
+    /// One inbound handshake may prove it is a valid replacement at the limit.
+    incoming_trial: Option<usize>,
     next_peer_gen: u32,
     /// The bound listen sockets (libtorrent `m_listen_sockets`).
     listeners: Vec<listen::ListenSocket>,
@@ -733,6 +735,7 @@ impl Engine {
             names_pending: HashSet::new(),
             rechecks: HashSet::new(),
             peers: Slab::default(),
+            incoming_trial: None,
             next_peer_gen: 1,
             listeners: Vec::new(),
             udp: Vec::new(),
@@ -1124,7 +1127,7 @@ impl Engine {
                 });
                 continue;
             }
-            if self.incoming_blocked(addr) || self.incoming_over_limit(addr, false) {
+            if self.incoming_blocked(addr) || self.incoming_over_limit(addr, false, 0) {
                 continue;
             }
             self.add_peer_conn(Transport::Tcp(sock), addr, false, PeerSource::INCOMING, None);
@@ -1245,7 +1248,7 @@ impl Engine {
             Some(Some(BlockReason::UtpDisabled))
         } else if self.incoming_filtered(addr) {
             Some(Some(BlockReason::IpFilter))
-        } else if self.incoming_over_limit_with(addr, true, pending) {
+        } else if self.incoming_over_limit(addr, true, pending) {
             Some(None)
         } else {
             None
@@ -1301,6 +1304,9 @@ impl Engine {
             });
         // libtorrent `peer_connection::start`: `set_peer_classes` by address and socket type
         let classes = self.peer_classes_for(addr.ip(), sock.is_utp());
+        let limit = self.settings.connections_limit;
+        let trial =
+            !outgoing && limit >= 0 && self.peers.len() >= self.weighed_limit(&classes, limit as usize);
         let generation = self.next_peer_gen;
         // The top bit of a connection id stays clear: the disk read cookies of smart_ban use it.
         self.next_peer_gen = (self.next_peer_gen.wrapping_add(1) & 0x7fff_ffff).max(1);
@@ -1329,6 +1335,9 @@ impl Engine {
                 p.classes.clear(&mut self.peer_classes.pool);
             }
             return None;
+        }
+        if trial {
+            self.incoming_trial = Some(slot);
         }
         Some(slot)
     }
@@ -1667,6 +1676,9 @@ impl Engine {
 
     fn remove_peer(&mut self, slot: usize) {
         let Some(mut p) = self.peers.remove(slot) else { return };
+        if self.incoming_trial == Some(slot) {
+            self.incoming_trial = None;
+        }
         p.classes.clear(&mut self.peer_classes.pool);
         let now = Instant::now();
         match &mut p.sock {
@@ -4083,6 +4095,14 @@ impl Engine {
         let running = self.active_ids();
         for (_, p) in self.peers.iter_mut() {
             p.stat.tick(dt);
+            // Before the info-hash arrives no torrent tick can expire this socket.
+            if p.torrent.is_none()
+                && p.state == PeerState::Handshake
+                && now.duration_since(p.connected_at)
+                    > Duration::from_secs(self.settings.handshake_timeout.into())
+            {
+                p.close("handshake timed out", true);
+            }
         }
         for &id in &running {
             self.tick_torrent(id, now, dt);
@@ -4423,6 +4443,66 @@ impl Engine {
         closed
     }
 
+    /// Reclaim unused connections first, then prefer crowded torrents and
+    /// the oldest idle peers. Both kinds of turnover protect the same work.
+    fn idle_peer_rank(&self, p: &PeerConn) -> Option<(bool, std::cmp::Reverse<usize>, Instant)> {
+        if p.closing.is_some()
+            || p.state != PeerState::Active
+            || p.am_interested
+            || p.peer_interested
+            || !p.requests.is_empty()
+            || !p.upload_queue.is_empty()
+            || !p.reads_in_flight.is_empty()
+            || p.send_buffer_len() != 0
+        {
+            return None;
+        }
+        let t = self.torrent_ref(p.torrent?)?;
+        if t.fetch.is_some() || t.layer_fetch.is_some() {
+            return None;
+        }
+        let exchanged_data = p.stat.upload_payload.total > 0 || p.stat.download_payload.total > 0;
+        Some((exchanged_data, std::cmp::Reverse(t.peers.len()), p.became_uninterested))
+    }
+
+    /// Called only after validating the complete incoming handshake. A slot may
+    /// already have opened while we waited. Never evict on a bare TCP connect,
+    /// uTP SYN, unknown hash or incomplete handshake.
+    fn admit_incoming(&mut self, slot: usize) -> bool {
+        if self.incoming_trial != Some(slot) {
+            return true;
+        }
+        let limit = self.settings.connections_limit;
+        let p = self.peers.get(slot).expect("handshaking");
+        if limit >= 0 {
+            let cap = self.weighed_limit(&p.classes, limit as usize);
+            let used = self.peers.len() - 1;
+            if used > cap {
+                return false;
+            }
+            if used == cap {
+                // A failed outgoing uTP connection may retry over TCP on removal,
+                // so only count an already closing *active* peer as free.
+                let closing = self
+                    .peers
+                    .iter()
+                    .find_map(|(i, p)| (p.state == PeerState::Active && p.closing.is_some()).then_some(i));
+                let old = closing.or_else(|| {
+                    self.peers
+                        .iter()
+                        .filter_map(|(i, p)| self.idle_peer_rank(p).map(|rank| (rank, i)))
+                        .min()
+                        .map(|(_, i)| i)
+                });
+                let Some(old) = old else { return false };
+                self.peers.get_mut(old).expect("idle peer").close("incoming replacement", false);
+                self.remove_peer(old);
+            }
+        }
+        self.incoming_trial = None;
+        true
+    }
+
     /// At the hard cap a torrent with no connections cannot replace a peer of its own.
     /// Count one slot per other torrent ready to dial. The normal connection scheduler
     /// assigns the freed slots on the next tick, respecting its budget and round robin.
@@ -4465,24 +4545,12 @@ impl Engine {
                 closing += 1;
                 continue;
             }
-            if p.state != PeerState::Active
-                || p.am_interested
-                || p.peer_interested
-                || !p.requests.is_empty()
-                || !p.upload_queue.is_empty()
-                || !p.reads_in_flight.is_empty()
-                || p.send_buffer_len() != 0
-            {
-                continue;
-            }
-            let Some(t) = p.torrent.and_then(|id| self.torrent_ref(id)) else { continue };
-            if t.fetch.is_none() && t.layer_fetch.is_none() {
-                let exchanged_data = p.stat.upload_payload.total > 0 || p.stat.download_payload.total > 0;
-                idle.push((exchanged_data, std::cmp::Reverse(t.peers.len()), p.became_uninterested, slot));
+            if let Some(rank) = self.idle_peer_rank(p) {
+                idle.push((rank, slot));
             }
         }
         idle.sort_unstable();
-        for (_, _, _, slot) in idle.into_iter().take(waiting.saturating_sub(closing)) {
+        for (_, slot) in idle.into_iter().take(waiting.saturating_sub(closing)) {
             if let Some(p) = self.peers.get_mut(slot) {
                 p.close("optimistic disconnect", false);
             }

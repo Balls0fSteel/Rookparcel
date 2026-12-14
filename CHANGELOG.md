@@ -4,6 +4,11 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-14_141233_1797253953 — 1.3.38, incoming peers at the connection limit (#30)
+
+- Allow one pending TCP or uTP handshake at capacity. A valid peer can replace an idle connection. Unattached handshakes now time out. Peer ID counter advanced to RP1017.
+- [Windows simulation](docs/work/seeding-stall.md) accepted 44/44 inbound probes in each layout. All 1,278 enabled core tests passed on macOS.
+
 ## 2026-12-14_133701_1797251821 — 1.3.37, fixed a stack overflow by processing deferred file checks in the disk worker loop. Verified 233 checks in debug and release, 2,330 in debug.
 
 ## 2026-12-14_133217_1797251537 — 1.3.36, peer turnover at the global limit (#30)
@@ -188,13 +193,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
 - Verified the certificate against the original key and request. Signed the universal
   1.3.21 development app and [test DMG](docs/work/macos-homebrew.md). Verified the
   mounted copy and restored keychain settings. Notarization awaits upload approval.
-
-## 2026-12-12_113600_1797071760 — Test timing validation
-
-- [Ubuntu and Windows measurements](docs/work/done/test-time.md). Ubuntu median fell from 60.46 to 53.99 s with the same six tests started early. All six valid runs passed the same 2,208 tests.
-- On a shared Windows VM, 17 of 20 release test binaries ran no ignored cases. Building three targets plus doctests took 440 s versus 1,152 s once. Both passed the same 11 cases. Keep full CI coverage pending a guard for new tests.
-
-## 2026-12-12_104126_1797068486 — Test timing investigation
-
-- [Measurements and reproduction](docs/work/done/test-time.md). Starting six long tests early cut local median wall time from 53.26 to 43.14 s. All 2,176 enabled tests passed in both orders. One default-run leak warning did not repeat in 50 focused runs.
-- A Web UI fixture experiment saved 4.92 s in isolation. Timed three headless Mac VM launches and checked regression detection in temporary copies. Windows release test compilation dominated CI. No test, runner or workflow changes.

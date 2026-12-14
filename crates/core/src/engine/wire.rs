@@ -237,12 +237,16 @@ impl Engine {
                     .is_some_and(|o| o.state == PeerState::Active && o.closing.is_none() && o.peer_id == pid)
         });
         if let Some(other) = dup {
-            if (pid < our_id) == outgoing {
+            if (pid < our_id) == outgoing && self.incoming_trial != Some(slot) {
                 self.peers.get_mut(other).expect("exists").close("duplicate peer-id", false);
             } else {
                 self.peers.get_mut(slot).expect("exists").close("duplicate peer-id", false);
                 return false;
             }
+        }
+        if !outgoing && !self.admit_incoming(slot) {
+            self.peers.get_mut(slot).expect("exists").close("too many connections", false);
+            return false;
         }
         let (p, t) = self.peer_and_torrent(slot).expect("exists");
         let t = t.expect("checked");

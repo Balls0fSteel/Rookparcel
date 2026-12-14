@@ -109,6 +109,22 @@ at the cap. Neither run accepted any of the 44 separate inbound probes.
 These results demonstrate recovery for known peers the client can dial.
 The three existing Windows runs continued throughout.
 
+### Incoming connections at capacity, 1.3.38
+
+The new inbound transfer check reproduced a connection reset on 1.3.37.
+At capacity, one extra socket may now complete its handshake. Only a
+validated peer can replace an idle connection. A full session with no
+idle peer still refuses the newcomer. Per-torrent limits still apply.
+
+On 2026-12-14 at 13:11 UTC both Windows x64 loopback simulations accepted
+44/44 inbound handshakes, up from 0/44. Both served all 11 queued peers
+by the second sample (about 5.2 s with two-second turnover) and verified
+the original 11 transfers. The separate 233-seed regression verified
+blocks for 11 additional inbound peers and measured 200 connected peers.
+All six turnover tests passed on Windows and macOS, including uTP, invalid
+and stalled handshakes and a fully busy session. All three laptop runs
+continued. Internet reachability and the reporter's stall remain unverified.
+
 ## Sleep interruption, 2026-12-13
 
 Both logs have an 83-minute gap from about 16:23 to 17:46 UTC.
