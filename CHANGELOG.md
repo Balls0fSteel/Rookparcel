@@ -4,6 +4,13 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-15_085132_1797321092 — winget-pkgs fork and Scoop bucket
+
+- At the owner's request: forked microsoft/winget-pkgs to `Balls0fSteel/winget-pkgs`, and created
+  [Balls0fSteel/scoop-rookparcel](https://github.com/Balls0fSteel/scoop-rookparcel) from Scoop's
+  BucketTemplate with the 1.3.39 manifest. The bucket's CI (7 manifest tests, both PowerShells)
+  and a manual Excavator run passed. No install on Windows yet; no winget PR yet.
+
 ## 2026-12-15_084734_1797320854 — winget and Scoop packaging drafted
 
 - GitHub numbers (14 days to Dec 13): 112 unique visitors, views rising to 100-190 a day; 2,884

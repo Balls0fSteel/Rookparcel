@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-15_084734_1797320854
+Updated: 2026-12-15_085132_1797321092
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -48,7 +48,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - **Windows validation.** When the local test VM answers SSH again, run `tools/windows-clean` on the 1.3.39 zip and setup and the upgrade from 1.3.26; check the GTK AppImage and Flatpak on a Linux desktop. Hosted installer checks passed.
 - **macOS 11–15 (D98).** Check whether 1.2.153 also freezes with a large file tree. It attaches the outline after loading the data source. Assess the 1.3.25 fix for that line if reproduced.
 - **Test time** ([measurements](docs/work/done/test-time.md)). Six early starts helped on Mac and Ubuntu. Before narrowing Windows CI, repeat on hosted Windows and guard the ignored-test inventory. Watch for another nextest `LEAK` on `piece_size2` (once in four default runs, none in 50 focused repeats).
-- **[winget and Scoop](docs/work/winget-scoop.md).** Manifests and the winget workflow are drafted. Next: run them on Windows; the owner forks winget-pkgs for the first PR, sets `WINGET_TOKEN` and `WINGET_SUBMIT`, and creates the Scoop bucket repository.
+- **[winget and Scoop](docs/work/winget-scoop.md).** Manifests drafted; winget-pkgs forked; Scoop bucket [scoop-rookparcel](https://github.com/Balls0fSteel/scoop-rookparcel) live (CI and Excavator green). Next: a Windows run, the first winget-pkgs PR, then the owner sets `WINGET_TOKEN` and `WINGET_SUBMIT`.
 - **Setup and Auto.** Check Simple setup on Windows and Advanced on all desktops, refresh the wiki screenshot, and verify Auto during an SD card download.
 
 **After 1.2.96:** step 5 done on every platform (CHANGELOG); answer issues #8 and libtorrent 9031 with the figures, and #4-#6; then BACKLOG "Column menu and peer countries", "Check progress kept", "uTP and seeding".

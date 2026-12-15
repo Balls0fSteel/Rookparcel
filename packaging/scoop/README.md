@@ -6,7 +6,8 @@
 - **Where it goes:** the [Extras](https://github.com/ScoopInstaller/Extras) bucket asks for at
   least 100 stars and/or 50 forks (its package request form), so until then the manifest lives in
   a bucket of our own: a small repository with `bucket/rookparcel.json` (this repository is
-  ~90 MB, and Scoop clones a bucket whole). With the proposed name `scoop-rookparcel`, users run:
+  ~90 MB, and Scoop clones a bucket whole): [Balls0fSteel/scoop-rookparcel](https://github.com/Balls0fSteel/scoop-rookparcel).
+  Users run:
 
   ```powershell
   scoop bucket add rookparcel https://github.com/Balls0fSteel/scoop-rookparcel

@@ -36,12 +36,16 @@ the first version; the bucket repository exists and its excavator picks up a rel
   scopes, from the local manifest; `scoop install` from the file, start from the shortcut,
   associate, `scoop update` (fake an older version), uninstall. Needs the Windows VM or a
   Hetzner Windows server (`tools/hetzner-windows`).
-- [ ] **Owner:** fork microsoft/winget-pkgs and open the first PR (or allow it to be opened from
-  this machine). Reviewers may ask about the unsigned setup, Defender results or the publisher name.
+- [x] Forked microsoft/winget-pkgs to `Balls0fSteel/winget-pkgs` (2026-12-15, owner's go-ahead).
+- [ ] Open the first PR from that fork, after the Windows run. Reviewers may ask about the unsigned setup, Defender results or the publisher name.
 - [ ] **Owner:** after the merge, create a classic token (`public_repo`, `workflow`) as the secret
   `WINGET_TOKEN`, and set the variable `WINGET_SUBMIT` to `true`.
-- [ ] **Owner:** create the bucket repository (proposed `Balls0fSteel/scoop-rookparcel`, from
-  ScoopInstaller/BucketTemplate), add `bucket/rookparcel.json`, enable its excavator workflow.
+- [x] Created [Balls0fSteel/scoop-rookparcel](https://github.com/Balls0fSteel/scoop-rookparcel)
+  from ScoopInstaller/BucketTemplate (2026-12-15): `bucket/rookparcel.json` (1.3.39), README,
+  `auto-pr.ps1` pointed at it. Its CI (manifest tests, Windows PowerShell and pwsh) and a manual
+  Excavator run passed; Excavator runs every 4 hours. `packaging/scoop/bucket` here is the source
+  copy; the bucket repository is the live one once Excavator updates it.
+- [ ] Optional: the `scoop-bucket` topic on the bucket repository, so scoop.sh lists it.
 - [ ] Website download page, wiki "Installing Rookparcel" and "Updating Rookparcel" (five
   languages), README: the two commands, once they work.
 - [ ] Extras: request it once the repository passes 100 stars or 50 forks.
