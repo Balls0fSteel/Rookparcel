@@ -4,6 +4,18 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-15_084734_1797320854 — winget and Scoop packaging drafted
+
+- GitHub numbers (14 days to Dec 13): 112 unique visitors, views rising to 100-190 a day; 2,884
+  release downloads in all, mostly Windows; 13 stars, none since Dec 6; Neowin and iguru.gr
+  referrals. The owner chose winget and Scoop next, and does not want more MSIX work
+  (Windows 10 is out of support).
+- [Work file](docs/work/winget-scoop.md): winget manifests for 1.3.39 (`DukeCorp1996.Rookparcel`,
+  both scopes from the NSIS setup) and a Scoop manifest of the zip, both checked against their
+  JSON schemas; `.github/workflows/winget.yml` submits each published release once the owner
+  turns it on. Scoop Extras needs 100 stars or 50 forks, so a bucket of our own comes first.
+  Not yet run on Windows. No version bump: no program changed.
+
 ## 2026-12-14_154926_1797259766 — Build output cleanup
 
 - `cargo clean` freed 17.9 GiB after the 1.3.39 release: 16.5 GiB in `target`, 1.0 GiB in `fuzz/target`, 364 MiB in the `release/1.2` worktree. No stale agent worktrees.
@@ -196,26 +208,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
 - Windows 11 ARM64 VM, 227 passed and 3 ignored. The test also passed three times at
   1920×1200. Windows x64 Clippy passed. Archived the 1.3.17 entry.
 
-## 2026-12-13_102858_1797154138 — Build output cleanup
-
-- `target/` had reached 233 GB, about 200 GB of it Windows `.pdb`/`.exe` build output
-  from the old PC. Ran `cargo clean` and removed 26 stale agent worktrees
-  (their fuzz corpus and the fake-check trial package moved to `fuzz/corpus` and `dist/`).
-- `.cargo/config.toml` now turns off incremental builds. AGENTS.md "Disk space" adds a
-  junk check after each release.
-
-## 2026-12-12_182156_1797096116 — Apple notarization blocked by team setup
-
-- Apple rejected the test DMG with code 7000. The log matched the uploaded checksum
-  and listed no artifact issues. [Support steps](docs/work/macos-homebrew.md).
-
-## 2026-12-12_163341_1797089621 — Mac test DMG submitted to Apple
-
-- Verified the approved image checksum and submitted it for notarization.
-  Apple reported In Progress after 15 minutes. [Resume the submission](docs/work/macos-homebrew.md).
-
-## 2026-12-12_161605_1797088565 — Mac Developer ID signing
-
-- Verified the certificate against the original key and request. Signed the universal
-  1.3.21 development app and [test DMG](docs/work/macos-homebrew.md). Verified the
-  mounted copy and restored keychain settings. Notarization awaits upload approval.

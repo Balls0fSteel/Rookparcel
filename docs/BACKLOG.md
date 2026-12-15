@@ -1127,10 +1127,10 @@ What was ported is listed in PORTING.md "Upstream fixes after 2.0.11".
   `release.yml`'s steps: keep the two in step): associations of an all-users
   install are per user (HKLM or first-run handling?); `--unregister` leaves `.torrent`'s `Content Type` and an empty
   `OpenWithProgids`, as Preferences does; Authenticode signing of the exes and
-  the setup; a winget manifest.
+  the setup. winget and Scoop: [work file](work/winget-scoop.md).
 - Microsoft Store (approved D46, [STORE.md](STORE.md)). [Prototype checks](work/msix.md)
-  cover Windows 11 ARM64 and native x64 Windows Server. Verify Windows 10,
-  desktop shell integration, sign-in and certification before submission.
+  cover Windows 11 ARM64 and native x64 Windows Server. Low priority (owner,
+  2026-12-15): Windows 10 is out of support and not tested; only what certification asks for.
 - Website (D33): live since 2026-10-27_090124_1793088084 (Pages source: GitHub Actions; the
   `github-pages` environment takes `main` and `v*` tags). The first release
   published after this will be the first release-event run. Its screenshots
@@ -1267,7 +1267,7 @@ Implemented 2026-10-27_112013_1793096413 (D35); see the changelog. Open:
 - **Plugin hooks:** moved to V2.0 (D35) until a completion action, search source or column
   needs one.
 - **Other V1.1 candidates** (owner to choose): the installer built in
-  `ci.yml`; a winget manifest; the qBittorrent shim gaps Sonarr and Radarr need (now listed
+  `ci.yml`; the qBittorrent shim gaps Sonarr and Radarr need (now listed
   in INTEGRATIONS.md); remote-mode automation conflicts; BEP 44 / 51
   / 55.
 

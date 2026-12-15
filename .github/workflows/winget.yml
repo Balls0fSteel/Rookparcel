@@ -1,0 +1,44 @@
+# Opens the winget-pkgs pull request for each published release (packaging/winget/README.md).
+#
+# Off until the owner sets the repository variable WINGET_SUBMIT to "true", which needs:
+# - DukeCorp1996.Rookparcel already in microsoft/winget-pkgs (the first version goes in by hand),
+# - a fork of microsoft/winget-pkgs under this repository's owner,
+# - the secret WINGET_TOKEN: a classic personal access token with `public_repo` (and `workflow`,
+#   so the action can sync the fork); fine-grained tokens do not work with the action.
+#
+# A release without the Windows setup (the macOS 11-15 line, release/1.2, D98) is skipped.
+name: winget
+
+on:
+  release:
+    types: [released]
+
+permissions:
+  contents: read
+
+jobs:
+  winget:
+    if: vars.WINGET_SUBMIT == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Windows setup in the release?
+        id: setup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+              --jq '.assets[].name' | grep -q -- '-windows-x64-setup\.exe$'; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No Windows setup in $TAG: nothing for winget."
+          fi
+      - if: steps.setup.outputs.found == 'true'
+        # v2, pinned: the step gets a token that can open pull requests
+        uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54
+        with:
+          identifier: DukeCorp1996.Rookparcel
+          installers-regex: '-windows-x64-setup\.exe$'
+          max-versions-to-keep: 5
+          release-notes-url: https://github.com/${{ github.repository }}/releases/tag/${{ github.event.release.tag_name }}
+          token: ${{ secrets.WINGET_TOKEN }}

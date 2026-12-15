@@ -1,0 +1,43 @@
+{
+    "version": "1.3.39",
+    "description": "Lightweight BitTorrent client in the spirit of µTorrent 2.2.1",
+    "homepage": "https://balls0fsteel.github.io/Rookparcel/",
+    "license": {
+        "identifier": "PolyForm-Noncommercial-1.0.0",
+        "url": "https://github.com/Balls0fSteel/Rookparcel/blob/main/LICENSE.md"
+    },
+    "notes": [
+        "Settings and torrents are kept in %APPDATA%\\Rookparcel, as for the setup and the zip,",
+        "so they survive 'scoop update' and 'scoop uninstall'. Update with 'scoop update rookparcel';",
+        "the in-app update notice only opens the download page for this copy.",
+        "To open .torrent files and magnet links with it: Options > Preferences > General."
+    ],
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/Balls0fSteel/Rookparcel/releases/download/v1.3.39/rookparcel-1.3.39-windows-x64.zip",
+            "hash": "65538fff71f495996b5ea21570b0e840270cad1c43d9efb6e0bc939e84ab57b3",
+            "extract_dir": "rookparcel-1.3.39-windows-x64"
+        }
+    },
+    "bin": "rookparcel-nox.exe",
+    "shortcuts": [
+        [
+            "rookparcel.exe",
+            "Rookparcel"
+        ]
+    ],
+    "checkver": {
+        "github": "https://github.com/Balls0fSteel/Rookparcel"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/Balls0fSteel/Rookparcel/releases/download/v$version/rookparcel-$version-windows-x64.zip",
+                "hash": {
+                    "url": "$baseurl/SHA256SUMS"
+                },
+                "extract_dir": "rookparcel-$version-windows-x64"
+            }
+        }
+    }
+}

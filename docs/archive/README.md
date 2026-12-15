@@ -160,3 +160,4 @@ Keep archives as plain Markdown so Git diffs, repository browsing and targeted s
 | [Changelog, Mac signing](CHANGELOG-2026-12-12-mac-signing-2026-12-14_122121_1797247281.md) | `2026-12-12_005111_1797033071` | Mac signing preparation moved verbatim on 2026-12-14_122121_1797247281. |
 | [Changelog, 1.3.22 setup](CHANGELOG-2026-12-12-setup-2026-12-14_133217_1797251537.md) | `2026-12-12_090637_1797062797` | Moved verbatim on 2026-12-14_133217_1797251537. |
 | [Changelog, test timing](CHANGELOG-2026-12-12-test-timing-2026-12-14_141233_1797253953.md) | `2026-12-12_104126_1797068486` through `2026-12-12_113600_1797071760` | Moved verbatim on 2026-12-14_141233_1797253953. |
+| [Changelog, Mac notarization](CHANGELOG-2026-12-12-mac-notarization-2026-12-15_084734_1797320854.md) | `2026-12-12_161605_1797088565` through `2026-12-13_102858_1797154138` | Four entries (Mac signing and notarization, a build cleanup) moved verbatim on 2026-12-15_084734_1797320854. |

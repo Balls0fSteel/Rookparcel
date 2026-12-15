@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-14_151536_1797257736
+Updated: 2026-12-15_084734_1797320854
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -27,8 +27,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - **1.3.3 (2026-12-10; 1.3.1 and 1.3.2 not tagged):** issue #20's Seeding Time column in the torrent list; issue #19, the DHT node count falling to zero on Windows: a UDP read that stopped at an ICMP error (WSAENETRESET) left the socket unread for good (`net::udp_recv`). Open: answer #19 and #20.
 - **1.3.4-1.3.12 (released in 1.3.21; CHANGELOG and its archive):** status-bar limits (1.3.4), issue #25's label columns (1.3.5), issue #21's Done bar colours and contrast tests (D99, D100; 1.3.6), issue #24's detail columns (1.3.7), issue #23's resizable Add window (1.3.8), D101's Web UI password (1.3.9), movable WebUI dialogs (1.3.10), issue #22's Expand / Collapse All (D102; 1.3.11-1.3.12). Open: answer #21-#25; BACKLOG "GTK desktop checks", "Done bar and Comment", "Colours and cut-off text", "Detail table columns (issue #24)", "Web UI login outside the Web UI".
 - **Memory cards (D103, 2026-12-11; [work file](docs/work/done/disk-pace.md)):** downloads onto the test SD card stalled for minutes. **1.3.15-1.3.16 (released in 1.3.21):** downloads at the disk's pace (on by default) and in order while the disk is too slow (opt-in box, also in the Setup Guide). Open: a hard disk, a share and a real swarm, never measured.
-- **1.3.17 (released in 1.3.21): What's New after an update (D105, every GUI and the Web UI; [work file](docs/work/done/whats-new.md)).** A new feature gets an entry in `frontend::whats_new::ENTRIES` (version, title, text, Preferences fields, strings in 34 languages). Open: the Win32 window by eye; the hu/tr version line and hr/sr address form by native speakers.
-- **1.3.18-1.3.19 (released in 1.3.21): release review of 1.3.4-1.3.17 and its open items** (CHANGELOG): engine pacing, What's New, Web UI, Win32, GTK and Mac fixes, menu letters in every language. Measured on the test SD card in 1.3.20 (CHANGELOG).
+- **What's New after an update (D105, 1.3.17; [work file](docs/work/done/whats-new.md)):** each new feature gets an entry in `frontend::whats_new::ENTRIES`. Open: the Win32 window by eye; hu/tr and hr/sr strings by native speakers.
 - **contrib/rookery (2026-12-11)** controls the nox service and fixes the AppImage SIGBUS on stop. On nox 1.2.147, `password` falls back to `--webui-pass` until the server is updated.
 - **Kept lines (D98, [RELEASING](docs/RELEASING.md#dropping-a-platform-d98)):** `release/1.2` (from `v1.2.147`) for `Rookparcel.app` on macOS 11-15, security and serious fixes only, until Apple stops updating macOS 15 (about autumn 2027). A fix to the parsers, the Web UI or the update check goes there too.
 - **Earlier:** 1.2.147, 1.2.146 and 1.2.145 (D93; open: BACKLOG "Fake download check"), 1.2.141 (issue #13, D92; open: answer #13, BACKLOG "Release review 1.2.140"), 1.2.137, 1.2.134 (issue #12), 1.2.127, 1.2.96 (D82-D89), 1.2.70-1.2.81; see CHANGELOG and the archive.
@@ -49,6 +48,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - **Windows validation.** When the local test VM answers SSH again, run `tools/windows-clean` on the 1.3.39 zip and setup and the upgrade from 1.3.26; check the GTK AppImage and Flatpak on a Linux desktop. Hosted installer checks passed.
 - **macOS 11–15 (D98).** Check whether 1.2.153 also freezes with a large file tree. It attaches the outline after loading the data source. Assess the 1.3.25 fix for that line if reproduced.
 - **Test time** ([measurements](docs/work/done/test-time.md)). Six early starts helped on Mac and Ubuntu. Before narrowing Windows CI, repeat on hosted Windows and guard the ignored-test inventory. Watch for another nextest `LEAK` on `piece_size2` (once in four default runs, none in 50 focused repeats).
+- **[winget and Scoop](docs/work/winget-scoop.md).** Manifests and the winget workflow are drafted. Next: run them on Windows; the owner forks winget-pkgs for the first PR, sets `WINGET_TOKEN` and `WINGET_SUBMIT`, and creates the Scoop bucket repository.
 - **Setup and Auto.** Check Simple setup on Windows and Advanced on all desktops, refresh the wiki screenshot, and verify Auto during an SD card download.
 
 **After 1.2.96:** step 5 done on every platform (CHANGELOG); answer issues #8 and libtorrent 9031 with the figures, and #4-#6; then BACKLOG "Column menu and peer countries", "Check progress kept", "uTP and seeding".
@@ -58,7 +58,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 **Feature order chosen by the owner (2026-10-30_085652_1793347012):**
 
 - **C-E** done: RSS in hosted mode and Torznab search (D41), no alternative speed limits in Win32 (owner); profiles and portable mode (D42, 1.2.0). Hand checks in BACKLOG ([profiles](docs/BACKLOG.md#profiles-and-portable-mode-d42)).
-- **F.** [MSIX 1.3.35](docs/work/msix.md) (D46). Store draft saved. Review pricing and ratings. Test defaults, sign-in and Windows 10.
+- **F.** [MSIX 1.3.35](docs/work/msix.md) (D46). Low priority (owner, 2026-12-15): no Windows 10 testing (out of support), no further work unless certification asks. The owner believes it was submitted; the work file last recorded an unsubmitted draft.
 - **G.** Smart disk I/O (D48) and Keep ping low (D49) shipped in 1.1.29-1.1.40. Open: real-disk busy-throttle measurements (BACKLOG "Disk and storage"), a gaming connection, a Mac run, 2.2.1's "Stop transfers on user interaction".
 - **H.** D56: the theme pass (D63) and Win32 dark mode (D64) shipped by 1.2.29, hand checks in [BACKLOG "Themes"](docs/BACKLOG.md#themes-researched-2026-11-02_110639_1793613999-theme-pass-2026-11-09_152030_1794234030). Icon skins and web search engines remain, each designed before code.
 - **I.** The owner's six points (D50-D55, [PROPOSALS.md](docs/PROPOSALS.md)) shipped; the 2026-11-05 hunt's 38 closed. **Open:** a real VPN run, a real first start through the guide, the GUI looks; the Win32 test binary's rare heap fault under parallel load (BACKLOG "Validation"; run its tests on one thread).
