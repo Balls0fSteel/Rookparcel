@@ -11,6 +11,8 @@ Status and open steps: [docs/work/winget-scoop.md](../../docs/work/winget-scoop.
   `winget upgrade` find a copy installed from the website too. `DisplayVersion` is the release
   version, so Rookparcel's own updates (D45) keep winget's view current.
 - **`UpgradeBehavior: install`:** the setup installs over the old copy, keeping its folder and mode.
+- **SmartScreen:** winget marks the downloaded setup as from the internet, so the unsigned setup
+  shows "Windows protected your PC" and waits for More info > Run anyway (tested 2026-12-15).
 - **Rookparcel running:** a silent setup cancels when Rookparcel is running (exit code 2), so
   `winget upgrade` fails until it is closed. See the work file for a clearer exit code.
 

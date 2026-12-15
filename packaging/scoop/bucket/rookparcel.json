@@ -26,6 +26,14 @@
             "Rookparcel"
         ]
     ],
+    "uninstaller": {
+        "script": [
+            "# the associations and autostart name ...\\current\\rookparcel.exe, the path Scoop's shortcut starts",
+            "if ($cmd -eq 'uninstall') {",
+            "    Start-Process \"$(Split-Path $dir)\\current\\rookparcel.exe\" '--unregister' -Wait",
+            "}"
+        ]
+    },
     "checkver": {
         "github": "https://github.com/Balls0fSteel/Rookparcel"
     },

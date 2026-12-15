@@ -12,6 +12,19 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
   Author "DukeCorp1996"; no country, social links or package managers given (none is in an
   official catalogue yet). Add winget and Scoop there once they are in official catalogues.
 
+## 2026-12-15_093850_1797323930 — winget and Scoop tested on Windows; winget-pkgs PR
+
+- On a temporary Hetzner Windows Server 2025 (winget 1.30, Scoop 0.6; deleted after): both
+  scopes install, upgrade from 1.3.26 and uninstall; Scoop installs, updates from 1.3.26 (refused
+  while Rookparcel runs), keeps settings and associations. Details in the
+  [work file](docs/work/winget-scoop.md).
+- Problem: winget's install of the unsigned setup stops at SmartScreen ("Windows protected your
+  PC") until the user clicks through. Signing is the only fix.
+- Fix: `scoop uninstall` left `.torrent` and `magnet:` pointing at a deleted exe; the bucket
+  manifest now runs `rookparcel.exe --unregister` on uninstall (tested).
+- Opened [microsoft/winget-pkgs#506957](https://github.com/microsoft/winget-pkgs/pull/506957);
+  it waits for the owner to sign the Microsoft CLA.
+
 ## 2026-12-15_085132_1797321092 — winget-pkgs fork and Scoop bucket
 
 - At the owner's request: forked microsoft/winget-pkgs to `Balls0fSteel/winget-pkgs`, and created
@@ -181,45 +194,4 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
   on Windows x64 and GTK, including a missing drive letter and three temporary Linux
   mounts before and after unmounting. All 2,209 enabled Ubuntu tests passed, as did
   GTK and Windows x64 Clippy and formatting.
-
-## 2026-12-13_165852_1797177532 — Homebrew release stopped
-
-- Apple rejected the [verified test DMG](docs/work/macos-homebrew.md) again with code 7000.
-  The team still lacks notarization access. Both logs matched the checksum and listed
-  zero artifact issues. Stopped after the approved retry without publishing.
-
-## 2026-12-13_164535_1797176735 — 1.3.25, Mac Add window freeze
-
-- Add and Files now put the outline in its scroll view before loading rows. AppKit could
-  create cells for the entire tree and spend minutes removing them. Add also skips the
-  initial expansion when folders start closed and omits free space for a missing volume.
-- [Mac VM checks](docs/work/done/mac-add-tree.md) reproduced the freeze on local storage
-  in 1.3.21. The fix passed with 50,000 synthetic files and after ejecting a test volume.
-- All 2,177 enabled tests passed after fixing a race in the disk-cache test (50 repeats).
-  Mac Clippy on both architectures, Rust 1.85 check and formatting passed. Archived 1.3.18.
-
-## 2026-12-13_141809_1797167889 — Windows seeding investigation (#30)
-
-- Started two [48-hour tests](docs/work/seeding-stall.md) on Windows 11 with the released
-  1.3.21 nox. Both served repeated, byte-checked local downloads. One also joined the
-  Arch Linux and Ubuntu Server swarms and records peer interest and upload totals per ISO.
-  The reported stall remains unconfirmed.
-
-## 2026-12-13_134627_1797165987 — 1.3.24, Win32 file tree clicks (#28)
-
-- Add New Torrent now lets Windows query the row indent during hit testing. Clicking a nested
-  check box could fold the folder or do nothing. Add and Files now show clickable arrows
-  next to folders unless a filter holds them open.
-- [Regression checks](docs/work/done/file-tree-clicks.md) passed on Windows 11 ARM64
-  (228 passed, 3 ignored) and x64 (both tree tests, light and dark Add dialog). Windows x64
-  Clippy and formatting passed. Verified direct clicks on macOS, GTK and the Web UI.
-
-## 2026-12-13_132652_1797164812 — 1.3.23, Win32 resize trails (#29)
-
-- Dragging the Details divider could leave copies of the scrollbar and tab borders until the
-  mouse stopped. Both dividers and window resizing now finish pending paints after layout.
-- The [resize test](docs/work/done/win32-resize.md) compares 95 frames with fresh repaints.
-  All test windows now use the app's panel redraw styles, fixing a test-order failure on Speed.
-- Windows 11 ARM64 VM, 227 passed and 3 ignored. The test also passed three times at
-  1920×1200. Windows x64 Clippy passed. Archived the 1.3.17 entry.
 

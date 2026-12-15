@@ -20,6 +20,8 @@
 - **Programs:** a Start menu shortcut for `rookparcel.exe`; `rookparcel-nox` on `PATH`.
 - **Associations** are the app's (Preferences > General). They name the path Rookparcel was started
   from; Scoop's shortcut starts it from `apps\rookparcel\current`, which stays valid across updates.
+  The manifest's `uninstaller` runs `current\rookparcel.exe --unregister` on `scoop uninstall`, so
+  none is left pointing at a deleted exe.
 - **Updates:** `checkver` reads the latest GitHub release (the macOS 11-15 line is published
   without the "latest" mark), and `autoupdate` takes the hash from the release's `SHA256SUMS`.
   In the bucket repository, the [BucketTemplate](https://github.com/ScoopInstaller/BucketTemplate)

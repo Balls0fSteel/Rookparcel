@@ -32,12 +32,15 @@ the first version; the bucket repository exists and its excavator picks up a rel
 - [x] Scoop manifest for 1.3.39 ([packaging/scoop](../../packaging/scoop/README.md)), checked
   against Scoop's schema; zip layout and hash checked against the release.
 - [x] `.github/workflows/winget.yml`, off until `WINGET_SUBMIT` is `true`.
-- [ ] **Windows:** `winget validate`, then install, upgrade from 1.3.26, uninstall, in both
-  scopes, from the local manifest; `scoop install` from the file, start from the shortcut,
-  associate, `scoop update` (fake an older version), uninstall. Needs the Windows VM or a
-  Hetzner Windows server (`tools/hetzner-windows`).
+- [x] **Windows run (2026-12-15, Hetzner cx33 from `winlab-image`, Windows Server 2025, winget
+  1.30.320, Scoop 0.6.0; server and keys deleted after):** see "Windows results" below.
 - [x] Forked microsoft/winget-pkgs to `Balls0fSteel/winget-pkgs` (2026-12-15, owner's go-ahead).
-- [ ] Open the first PR from that fork, after the Windows run. Reviewers may ask about the unsigned setup, Defender results or the publisher name.
+- [x] Opened [microsoft/winget-pkgs#506957](https://github.com/microsoft/winget-pkgs/pull/506957)
+  (New package: DukeCorp1996.Rookparcel version 1.3.39), branch
+  `DukeCorp1996.Rookparcel-1.3.39` on the fork.
+- [ ] **Owner:** sign the Microsoft CLA on that PR (comment `@microsoft-github-policy-service agree`);
+  it is labelled `Needs-CLA` and the validation pipeline waits. Reviewers may then ask about the
+  unsigned setup, Defender results or the publisher name.
 - [ ] **Owner:** after the merge, create a classic token (`public_repo`, `workflow`) as the secret
   `WINGET_TOKEN`, and set the variable `WINGET_SUBMIT` to `true`.
 - [x] Created [Balls0fSteel/scoop-rookparcel](https://github.com/Balls0fSteel/scoop-rookparcel)
@@ -50,7 +53,36 @@ the first version; the bucket repository exists and its excavator picks up a rel
   languages), README: the two commands, once they work.
 - [ ] Extras: request it once the repository passes 100 stars or 50 forks.
 
+## Windows results (2026-12-15)
+
+- **winget:** `winget validate` passed (1.6 and 1.30). `winget install --manifest` downloaded the
+  setup and verified its hash, then **SmartScreen stopped it** ("Windows protected your PC",
+  "More info" > "Run anyway"): winget marks the download as from the internet (zone 3), and the
+  unsigned setup has no reputation. winget waits until the user answers; a user at the desktop
+  can click through, an unattended install hangs. Not bypassed in the test. Only Authenticode
+  signing (with reputation) removes it (BACKLOG "Installer follow-ups").
+- With winget's switches run directly: `/S /CURRENTUSER` over a running Rookparcel exits 2 and
+  changes nothing; after closing it, 1.3.26 → 1.3.39 in `%LOCALAPPDATA%\Programs\Rookparcel`,
+  Start menu entry, `winget list` shows `ARP\User\X64\Rookparcel 1.3.39`. `/S /ALLUSERS` installs
+  to `C:\Program Files\Rookparcel` (HKLM, all users' Start menu), and again over itself.
+  `winget uninstall --manifest` removed both scopes (`uninstall.exe /S`; winget reports success
+  before the uninstaller's copy in `%TEMP%` has finished, about 2 s later). Settings in
+  `%APPDATA%\Rookparcel` stay, as designed. One machine uninstall failed once with a YAML scanner
+  error on the unchanged manifest and passed on retry: not reproduced.
+- **Scoop:** clean install from the bucket (1.3.39), Start menu shortcut to
+  `apps\rookparcel\current\rookparcel.exe`, `rookparcel-nox` on `PATH`, settings in `%APPDATA%`,
+  no `rookparcel.ini`. `checkver -Update` turned a 1.3.26 manifest into 1.3.39 with the hash
+  from `SHA256SUMS`. From 1.3.26 (installed with `@1.3.26`, record pointed at the bucket):
+  `scoop update` refuses while Rookparcel runs, then updates to 1.3.39; associations made from the
+  shortcut's path name `current\` and stay valid. `scoop uninstall` left them pointing at a
+  deleted exe, so the manifest's `uninstaller` now runs `current\rookparcel.exe --unregister`;
+  rerun: associations gone after uninstall. Settings stay.
+
 ## Open choices and follow-ups
+
+- **SmartScreen in winget installs:** the same prompt as for a browser download, but a winget
+  user does not expect it and `--silent` cannot answer it. Signing is the fix; until then, say so
+  on the download page once winget is live.
 
 - **Release cadence:** each published release becomes a winget-pkgs PR (validation and a
   moderator); `max-versions-to-keep: 5` prunes old versions. Daily releases are allowed but noisy.
