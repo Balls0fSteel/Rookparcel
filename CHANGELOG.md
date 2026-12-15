@@ -4,6 +4,14 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-15_085844_1797321524 — AlternativeTo listing submitted
+
+- At the owner's request: submitted Rookparcel to AlternativeTo
+  (<https://alternativeto.net/software/rookparcel/>), now waiting in the free review queue (paid
+  review declined). Listed as an alternative to µTorrent, qBittorrent, Transmission and Deluge.
+  Author "DukeCorp1996"; no country, social links or package managers given (none is in an
+  official catalogue yet). Add winget and Scoop there once they are in official catalogues.
+
 ## 2026-12-15_085132_1797321092 — winget-pkgs fork and Scoop bucket
 
 - At the owner's request: forked microsoft/winget-pkgs to `Balls0fSteel/winget-pkgs`, and created
