@@ -98,6 +98,7 @@
  "Download for Linux": "Letöltés Linuxra",
  "Windows 10 or 11, 64-bit.": "Windows 10 vagy 11, 64 bites.",
  "Or the portable zip, which installs nothing: {link}.": "Vagy a hordozható zip, amely semmit sem telepít: {link}.",
+ "For Windows on Arm (Arm64), native: {links}.": "Windows on Arm (Arm64) gépekre, natívan: {links}.",
  "Windows warns once before the first start: {link}SmartScreen{end}.": "A Windows az első indítás előtt egyszer figyelmeztet: {link}SmartScreen{end}.",
  "For Apple silicon and Intel Macs with macOS 26 Tahoe or newer.": "Apple silicon és Intel Macre, macOS 26 Tahoe vagy újabb rendszerrel.",
  "macOS refuses it the first time: {link}how to open it{end}.": "A macOS elsőre nem engedi megnyitni: {link}így nyithatja meg{end}.",

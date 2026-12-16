@@ -6,9 +6,10 @@ name: Release
 # docs/releases/<version>.md, when it exists, is the release's text. Started by hand, it builds
 # the same files as an artifact and makes no release.
 #
-# - Windows x64: a zip of rookparcel.exe and rookparcel-nox.exe (static CRT, D7) with LICENSE.md
-#   and THIRD-PARTY-NOTICES.md, and an installer of the same files (NSIS, packaging/windows),
-#   which the job installs and uninstalls on the runner.
+# - Windows x64 and Arm64 (D106): a zip of rookparcel.exe and rookparcel-nox.exe (static CRT,
+#   D7) with LICENSE.md and THIRD-PARTY-NOTICES.md, and an installer of the same files (NSIS,
+#   packaging/windows), which the job installs and uninstalls on the runner. Each is built
+#   natively on a runner of its architecture.
 # - Linux x86_64 and aarch64: a tarball of rookparcel-nox, rookparcel-gtk, the desktop entry, the
 #   systemd units and the same two texts. They link the system's glibc, OpenSSL 3 and GTK 4 as
 #   Ubuntu 24.04 has them.
@@ -59,7 +60,16 @@ jobs:
 
   windows:
     needs: version
-    runs-on: windows-latest
+    # natively on each architecture (D106); NSIS is x86 and runs emulated on Arm64
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+          - arch: arm64
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
     env:
       # NSIS for the installer, pinned by version and checksum: windows-latest (Windows Server
       # 2025) has none (actions/runner-images, images/windows/Windows2025-VS2026-Readme.md; only
@@ -74,7 +84,14 @@ jobs:
       - name: Zip
         shell: pwsh
         run: |
-          $name = "rookparcel-${{ needs.version.outputs.version }}-windows-x64"
+          $name = "rookparcel-${{ needs.version.outputs.version }}-windows-${{ matrix.arch }}"
+          # each executable's PE machine must be the job's architecture
+          $want = @{ x64 = 0x8664; arm64 = 0xAA64 }['${{ matrix.arch }}']
+          foreach ($exe in 'rookparcel.exe', 'rookparcel-nox.exe') {
+            $b = [IO.File]::ReadAllBytes("target/release/$exe")
+            $machine = [BitConverter]::ToUInt16($b, [BitConverter]::ToInt32($b, 0x3C) + 4)
+            if ($machine -ne $want) { echo ("::error::$exe is for machine 0x{0:X4}" -f $machine); exit 1 }
+          }
           New-Item -ItemType Directory $name | Out-Null
           Copy-Item target/release/rookparcel.exe, target/release/rookparcel-nox.exe, LICENSE.md, THIRD-PARTY-NOTICES.md $name
           Compress-Archive -Path $name -DestinationPath "$name.zip"
@@ -113,10 +130,10 @@ jobs:
             echo "::error file=assets/patina-icons/app-icon.txt::names '$family', which has no $icon"
             exit 1
           }
-          & $env:MAKENSIS /NOCD /WX "/DVERSION=$version" "/DBINDIR=target\release" "/DICON=$icon" `
-            "/DOUTFILE=rookparcel-$version-windows-x64-setup.exe" packaging\windows\rookparcel.nsi
+          & $env:MAKENSIS /NOCD /WX "/DVERSION=$version" "/DBINDIR=target\release" "/DICON=$icon" "/DARCH=${{ matrix.arch }}" `
+            "/DOUTFILE=rookparcel-$version-windows-${{ matrix.arch }}-setup.exe" packaging\windows\rookparcel.nsi
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          Get-Item "rookparcel-$version-windows-x64-setup.exe" | Format-List Name, Length, VersionInfo
+          Get-Item "rookparcel-$version-windows-${{ matrix.arch }}-setup.exe" | Format-List Name, Length, VersionInfo
       # The installer on the runner, as a user would run it silently: for this user into a
       # temporary folder, with the desktop shortcut and both associations (a throwaway machine;
       # a test on a developer's PC leaves the associations alone), then the silent uninstall
@@ -134,7 +151,7 @@ jobs:
           $menu = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Rookparcel.lnk"
           $desktop = Join-Path ([Environment]::GetFolderPath('Desktop')) Rookparcel.lnk
           $classes = 'HKCU:\Software\Classes'
-          $p = Start-Process ".\rookparcel-$version-windows-x64-setup.exe" -Wait -PassThru `
+          $p = Start-Process ".\rookparcel-$version-windows-${{ matrix.arch }}-setup.exe" -Wait -PassThru `
             -ArgumentList '/S', '/DESKTOPSHORTCUT', '/ASSOCIATE=torrent,magnet', "/D=$dir"
           if ($p.ExitCode -ne 0) { Fail "Setup exited with $($p.ExitCode)" }
           foreach ($f in 'rookparcel.exe', 'rookparcel-nox.exe', 'LICENSE.md', 'THIRD-PARTY-NOTICES.md', 'uninstall.exe') {
@@ -157,7 +174,7 @@ jobs:
           # installation found and starts rookparcel.exe again
           $sleeper = Start-Process powershell -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', 'Start-Sleep 8'
           $clock = [Diagnostics.Stopwatch]::StartNew()
-          $p = Start-Process ".\rookparcel-$version-windows-x64-setup.exe" -Wait -PassThru `
+          $p = Start-Process ".\rookparcel-$version-windows-${{ matrix.arch }}-setup.exe" -Wait -PassThru `
             -ArgumentList '/S', '/CURRENTUSER', "/UPDATE=$($sleeper.Id)"
           if ($p.ExitCode -ne 0) { Fail "the update setup exited with $($p.ExitCode)" }
           if (-not $sleeper.HasExited -or $clock.Elapsed.TotalSeconds -lt 7) { Fail "the update setup did not wait for /UPDATE's process" }
@@ -185,7 +202,7 @@ jobs:
           echo "installed, associated, uninstalled: nothing left"
       - uses: actions/upload-artifact@v7
         with:
-          name: windows-x64
+          name: windows-${{ matrix.arch }}
           path: |
             rookparcel-*.zip
             rookparcel-*-setup.exe

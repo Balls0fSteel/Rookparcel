@@ -4,6 +4,22 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-16_143618_1797428178 — Native Arm64 Windows build (D106, 1.3.42)
+
+- The release builds `rookparcel-<version>-windows-arm64.zip` and `-windows-arm64-setup.exe`
+  natively on `windows-11-arm`, with the same install, update and uninstall test as x64, and a
+  check that each zip's executables are for the job's machine. CI tests the workspace on
+  `windows-11-arm` too. The NSIS script takes `/DARCH=arm64`: that setup refuses a PC that is not
+  Arm64. The in-app updater fetches its own architecture's setup. The website keeps x64 as the
+  Windows button and links the Arm64 files beside it. winget's PR takes both setups; Scoop's
+  autoupdate has an `arm64` entry (the bucket needs it added once by hand, RELEASING step 7).
+- Checked on the owner's Arm64 Windows 11 VM: native release build (both executables machine
+  0xAA64), all 2,439 workspace tests pass (desktop session), and the release job's setup test
+  passes for the Arm64 setup: install, associations, `/UPDATE` restart, clean uninstall. Over SSH
+  the restart step fails for lack of a desktop; in the desktop session it passes. NSIS 3.13
+  (pinned checksum) is now in the VM at `C:\Tools\NSIS`. Not checked: the Arm64 setup's refusal
+  on an x64 PC (no x64 Windows at hand).
+
 ## 2026-12-16_142129_1797427289 — Local Debian ARM64 build VM
 
 - Set up the owner's new Debian 13 ARM64 VM for builds: SSH, Rust 1.100 with nextest, GTK 4.18,

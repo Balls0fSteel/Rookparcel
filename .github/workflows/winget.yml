@@ -28,7 +28,7 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
-              --jq '.assets[].name' | grep -q -- '-windows-x64-setup\.exe$'; then
+              --jq '.assets[].name' | grep -qE -- '-windows-(x64|arm64)-setup\.exe$'; then
             echo "found=true" >> "$GITHUB_OUTPUT"
           else
             echo "No Windows setup in $TAG: nothing for winget."
@@ -38,7 +38,8 @@ jobs:
         uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54
         with:
           identifier: DukeCorp1996.Rookparcel
-          installers-regex: '-windows-x64-setup\.exe$'
+          # x64 and Arm64 (D106): the action reads the architecture from the file name
+          installers-regex: '-windows-(x64|arm64)-setup\.exe$'
           max-versions-to-keep: 5
           release-notes-url: https://github.com/${{ github.repository }}/releases/tag/${{ github.event.release.tag_name }}
           token: ${{ secrets.WINGET_TOKEN }}

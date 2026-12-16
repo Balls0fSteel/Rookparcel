@@ -237,9 +237,9 @@ class Kind:
 # D59: PaTorrent was renamed Rookparcel; releases up to 1.2.0 keep their old file names
 # (patorrent-..., PaTorrent-...), so each pattern takes both prefixes.
 KINDS = [
-    Kind("windows-setup", "windows", r"(?:rookparcel|patorrent)-VER-windows-(?P<arch>x64)-setup\.exe",
+    Kind("windows-setup", "windows", r"(?:rookparcel|patorrent)-VER-windows-(?P<arch>x64|arm64)-setup\.exe",
          "Installer", "Installs Rookparcel; a newer installer upgrades it in place."),
-    Kind("windows-zip", "windows", r"(?:rookparcel|patorrent)-VER-windows-(?P<arch>x64)\.zip",
+    Kind("windows-zip", "windows", r"(?:rookparcel|patorrent)-VER-windows-(?P<arch>x64|arm64)\.zip",
          "Portable zip", "<code>rookparcel.exe</code> (the GUI) and <code>rookparcel-nox.exe</code> "
          "(the headless daemon); statically linked, nothing to install."),
     Kind("appimage", "linux", r"(?:Rookparcel|PaTorrent)-VER-(?P<arch>x86_64|aarch64)\.AppImage",
@@ -280,11 +280,20 @@ PLATFORMS = {
 # x86 first on Windows and Linux, Apple silicon first on macOS (the older GTK dmg was arm64
 # only; the native app's dmg is universal and has no architecture).
 ARCH_RANK = {"x64": 0, "arm64": 0, "x86_64": 1, "aarch64": 2, "": 3}
+WINDOWS_ARCH_RANK = {"x64": 0, "arm64": 1}
+
+
+def arch_rank(platform: str, arch: str) -> int:
+    if platform == "windows":
+        return WINDOWS_ARCH_RANK.get(arch, 3)
+    return ARCH_RANK.get(arch, 3)
 
 
 def arch_label(platform: str, arch: str) -> str:
     if platform == "macos":
         return {"arm64": t("Apple silicon"), "x86_64": "Intel"}.get(arch, arch)
+    if platform == "windows":
+        return {"arm64": "Arm64"}.get(arch, arch)
     return {"x64": "x64", "x86_64": "x86_64", "aarch64": t("aarch64 (ARM)")}.get(arch, arch)
 
 
@@ -586,8 +595,8 @@ def group(release: Optional[Release]) -> dict:
     for a in release.assets:
         platform = KIND_BY_KEY[a.kind].platform if a.kind else "other"
         groups.setdefault(platform, []).append(a)
-    for assets in groups.values():
-        assets.sort(key=lambda a: (order.get(a.kind, 99), ARCH_RANK.get(a.arch, 3), a.name))
+    for platform, assets in groups.items():
+        assets.sort(key=lambda a: (order.get(a.kind, 99), arch_rank(platform, a.arch), a.name))
     return groups
 
 
@@ -724,11 +733,16 @@ def pick_block(release: Optional[Release], releases_url: str, held: list = ()) -
         return f'<a href="{esc(a.url)}">{esc(a.name)}</a>{size(a)}'
 
     cards = []
-    setup, zip_ = first("windows", "windows-setup"), first("windows", "windows-zip")
+    # x64 is the main button (it runs on Windows 11 on Arm too); the Arm64 files beside it
+    setup, zip_ = first("windows", "windows-setup", "x64"), first("windows", "windows-zip", "x64")
+    arm = [a for a in (first("windows", "windows-setup", "arm64"), first("windows", "windows-zip", "arm64")) if a]
     if setup or zip_:
         body = [button(setup or zip_, t("Download for Windows")), "<p>" + t("Windows 10 or 11, 64-bit.")]
         if setup and zip_:
             body.append(" " + t("Or the portable zip, which installs nothing: {link}.", link=link(zip_)))
+        if arm:
+            body.append(" " + t("For Windows on Arm (Arm64), native: {links}.",
+                                links=t(" and ").join(link(a) for a in arm)))
         body.append("</p><p>" + t("Windows warns once before the first start: {link}SmartScreen{end}.",
                                   link='<a href="#smartscreen">', end="</a>")
                     + " " + guide("windows-setup" if setup else "windows-zip") + "</p>")

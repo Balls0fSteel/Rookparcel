@@ -45,6 +45,13 @@
                     "url": "$baseurl/SHA256SUMS"
                 },
                 "extract_dir": "rookparcel-$version-windows-x64"
+            },
+            "arm64": {
+                "url": "https://github.com/Balls0fSteel/Rookparcel/releases/download/v$version/rookparcel-$version-windows-arm64.zip",
+                "hash": {
+                    "url": "$baseurl/SHA256SUMS"
+                },
+                "extract_dir": "rookparcel-$version-windows-arm64"
             }
         }
     }

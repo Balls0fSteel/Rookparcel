@@ -1,4 +1,5 @@
-; Rookparcel's Windows installer: NSIS 3, Unicode, Modern UI 2, x64 only, Windows 10 or later.
+; Rookparcel's Windows installer: NSIS 3, Unicode, Modern UI 2, x64 or Arm64 (/DARCH=arm64),
+; Windows 10 or later.
 ; How to build it and what it does: packaging/windows/README.md. The release workflow builds it
 ; from the release executables beside the portable zip (docs/RELEASING.md):
 ;
@@ -41,6 +42,15 @@ Unicode true
 !insertmacro REQUIRE BINDIR
 !insertmacro REQUIRE ICON
 !insertmacro REQUIRE OUTFILE
+; the executables' architecture: x64 (the default) or arm64 (the Arm64 build, D106)
+!ifndef ARCH
+  !define ARCH x64
+!endif
+!if "${ARCH}" != "x64"
+!if "${ARCH}" != "arm64"
+  !error "ARCH is ${ARCH}: x64 or arm64"
+!endif
+!endif
 
 ; makensis moves into the script's folder unless /NOCD, while __FILEDIR__ is the script's folder
 ; as the command line named it: with /NOCD (or an absolute script path) ROOT is the repository
@@ -384,18 +394,29 @@ SectionEnd
 
 Function .onInit
   SetRegView 64
-  ; x64 programs run on Arm64 from Windows 11 on
   StrCpy $0 0
   ${If} ${AtLeastWin10}
+!if "${ARCH}" == "arm64"
+    ; Arm64 programs need Arm64 Windows
+    ${If} ${IsNativeARM64}
+      StrCpy $0 1
+    ${EndIf}
+!else
+    ; x64 programs run on Arm64 from Windows 11 on
     ${If} ${IsNativeAMD64}
       StrCpy $0 1
     ${ElseIf} ${IsNativeARM64}
     ${AndIf} ${AtLeastWin11}
       StrCpy $0 1
     ${EndIf}
+!endif
   ${EndIf}
   ${If} $0 <> 1
+!if "${ARCH}" == "arm64"
+    MessageBox MB_ICONSTOP "$(PT_NEEDS) (Arm64)" /SD IDOK
+!else
     MessageBox MB_ICONSTOP "$(PT_NEEDS)" /SD IDOK
+!endif
     SetErrorLevel 1
     Quit
   ${EndIf}

@@ -130,9 +130,11 @@ impl Version {
         "https://balls0fsteel.github.io/Rookparcel/download.html".to_owned()
     }
 
-    /// The release's Windows setup, as `.github/workflows/release.yml` names it (D31).
+    /// The release's Windows setup for this build's architecture, as
+    /// `.github/workflows/release.yml` names it (D31): an Arm64 build updates to the Arm64
+    /// setup, an x64 build (also when emulated on Arm64) to the x64 one.
     pub fn setup_name(&self) -> String {
-        format!("rookparcel-{}-windows-x64-setup.exe", self.text)
+        format!("rookparcel-{}-windows-{WINDOWS_ARCH}-setup.exe", self.text)
     }
 
     /// Where the release's file `name` is: the release's files on GitHub, or the folder
@@ -144,6 +146,9 @@ impl Version {
         }
     }
 }
+
+/// The architecture in the Windows release files' names.
+const WINDOWS_ARCH: &str = if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" };
 
 /// A hand test's URL from the environment variable `var`, if it is set and allowed
 /// ([`override_allowed`]).
@@ -772,7 +777,8 @@ mod tests {
     #[test]
     fn setup_names_and_the_checksum_list() {
         let v = v("1.2.3");
-        assert_eq!(v.setup_name(), "rookparcel-1.2.3-windows-x64-setup.exe");
+        let arch = if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" };
+        assert_eq!(v.setup_name(), format!("rookparcel-1.2.3-windows-{arch}-setup.exe"));
         assert_eq!(
             v.file_url("SHA256SUMS"),
             "https://github.com/Balls0fSteel/Rookparcel/releases/download/v1.2.3/SHA256SUMS"

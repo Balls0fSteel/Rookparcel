@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-16_131300_1797423180
+Updated: 2026-12-16_142852_1797427732
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -10,7 +10,7 @@ A lean recreation of µTorrent 2.2.1: native look, small single-file binaries, a
 
 | Binary | Platform | Role |
 |---|---|---|
-| `rookparcel` | Windows 10+ x64 | Native Win32 GUI |
+| `rookparcel` | Windows 10+ x64 and Arm64 (D106) | Native Win32 GUI |
 | `rookparcel-nox` | All supported platforms, Docker | Daemon, native push API, Web UI, qBittorrent-compatible shim |
 | `rookparcel-gtk` | Linux / BSD | GTK 4 GUI on the shared frontend model |
 | `rookparcel-mac` | macOS 26+ (universal; D95) | Native AppKit GUI on `frontend::app` (D61), shipped as `Rookparcel.app` |
@@ -23,9 +23,9 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - **[1.3.39 published](docs/releases/1.3.39.md) (1.3.27–1.3.39, 2026-12-14).** #30 seeding at the limit and UPnP renewals, [Selected Size](docs/work/done/selected-size.md) (protocol 29), [Peer dl.](docs/work/done/peer-rate.md), [donations](docs/work/done/donation-links.md), peer ID `-RP1017-`. Answer #30, #32 and #33. Snaps: [GTK upload](docs/work/snap.md) needs CLI login.
 - **[Mac signing and Homebrew](docs/work/macos-homebrew.md)** stopped at the owner's request after Apple returned code 7000 twice. Developer ID signing passed locally. The team lacks notarization access. No further retries planned.
 - **[1.3.26](docs/work/done/release-1.3.26.md) (1.3.22–1.3.26).** Simpler setup, clearer Auto limits, update links, Windows tree and resize fixes, [large Mac file lists and missing drives](docs/work/done/mac-add-tree.md).
-- **1.3.0 (2026-12-09), the release of 1.2.148-1.2.152 (D98: a minor version, as it drops macOS 11-15 for the Mac app):** issue #18's Port column (D94), issue #17's Peer dl. column (D96), issue #16's DHT, LSD and PeX rows in the Trackers tab (D97; remote protocol 26), issue #15's Tags button trail (Win32), and the Mac app in the system look on macOS 26 or later (D95). Open: answer issues #15-#18; BACKLOG "Peer dl. column" (the Win32 and Mac windows on a screen), "Trackers tab peer sources", issue #18's Hebrew string; the owner's two Mac choices (row height, status bar), [docs/work/macos-liquid-glass.md](docs/work/macos-liquid-glass.md). Tests: `cargo nextest run` (`.config/nextest.toml`); Windows servers from the `winlab-image` snapshot (`tools/hetzner-windows`).
-- **1.3.3 (2026-12-10; 1.3.1 and 1.3.2 not tagged):** issue #20's Seeding Time column in the torrent list; issue #19, the DHT node count falling to zero on Windows: a UDP read that stopped at an ICMP error (WSAENETRESET) left the socket unread for good (`net::udp_recv`). Open: answer #19 and #20.
-- **1.3.4-1.3.12 (released in 1.3.21; CHANGELOG and its archive):** status-bar limits (1.3.4), issue #25's label columns (1.3.5), issue #21's Done bar colours and contrast tests (D99, D100; 1.3.6), issue #24's detail columns (1.3.7), issue #23's resizable Add window (1.3.8), D101's Web UI password (1.3.9), movable WebUI dialogs (1.3.10), issue #22's Expand / Collapse All (D102; 1.3.11-1.3.12). Open: answer #21-#25; BACKLOG "GTK desktop checks", "Done bar and Comment", "Colours and cut-off text", "Detail table columns (issue #24)", "Web UI login outside the Web UI".
+- **1.3.0 (2026-12-09; D98, drops macOS 11-15 for the Mac app):** Port column (D94), Peer dl. (D96), Trackers tab DHT/LSD/PeX rows (D97), Tags trail, Mac system look (D95). Open: answer #15-#18; BACKLOG "Peer dl. column", "Trackers tab peer sources"; the owner's two Mac choices ([macos-liquid-glass](docs/work/macos-liquid-glass.md)).
+- **1.3.3 (2026-12-10):** Seeding Time column (#20); DHT nodes falling to zero on Windows after an ICMP error (#19, `net::udp_recv`). Open: answer #19 and #20.
+- **1.3.4-1.3.12 (released in 1.3.21):** status-bar limits, label and detail columns, Done bar colours (D99, D100), resizable Add window, Web UI password (D101), Expand / Collapse All (D102). Open: answer #21-#25 and the matching BACKLOG hand checks.
 - **Memory cards (D103, 2026-12-11; [work file](docs/work/done/disk-pace.md)):** downloads onto the test SD card stalled for minutes. **1.3.15-1.3.16 (released in 1.3.21):** downloads at the disk's pace (on by default) and in order while the disk is too slow (opt-in box, also in the Setup Guide). Open: a hard disk, a share and a real swarm, never measured.
 - **What's New after an update (D105, 1.3.17; [work file](docs/work/done/whats-new.md)):** each new feature gets an entry in `frontend::whats_new::ENTRIES`. Open: the Win32 window by eye; hu/tr and hr/sr strings by native speakers.
 - **contrib/rookery (2026-12-11)** controls the nox service and fixes the AppImage SIGBUS on stop. On nox 1.2.147, `password` falls back to `--webui-pass` until the server is updated.
@@ -43,6 +43,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Next steps
 
+- **Windows Arm64 (D106, 1.3.42, not released).** Release and CI build and test `-windows-arm64.zip` and `-setup.exe` natively on `windows-11-arm`; build, tests and the Arm64 setup pass on the Arm64 VM. Untested: its refusal on an x64 PC. On the first such release: add the `arm64` entry to the Scoop bucket by hand and check winget's PR lists arm64 (RELEASING step 7).
 - **[#34](https://github.com/Balls0fSteel/Rookparcel/issues/34) copy from the General tab (1.3.40-1.3.41, not released).** Done on Win32, GTK and the Web UI (the Mac already could). Answer #34 after the release.
 - **[Seeding stops after hours (#30)](docs/work/seeding-stall.md).** 1.3.38 admits incoming peers at the connection limit by replacing idle peers; 1.3.39 limits each remote host to one replacement and shortens the trial handshake. Check peer interest, connection count and router mappings during a real stall. Review Windows runs after Dec 15 13:17 UTC (UPnP off) and Dec 16 11:23 UTC (UPnP on).
 - **1.3.26.** Answer [#28](https://github.com/Balls0fSteel/Rookparcel/issues/28) and [#29](https://github.com/Balls0fSteel/Rookparcel/issues/29) about the Windows fixes.

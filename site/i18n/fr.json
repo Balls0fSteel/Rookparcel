@@ -98,6 +98,7 @@
  "Download for Linux": "Télécharger pour Linux",
  "Windows 10 or 11, 64-bit.": "Windows 10 ou 11, 64 bits.",
  "Or the portable zip, which installs nothing: {link}.": "Ou le zip portable, qui n'installe rien : {link}.",
+ "For Windows on Arm (Arm64), native: {links}.": "Pour Windows on Arm (Arm64), en natif : {links}.",
  "Windows warns once before the first start: {link}SmartScreen{end}.": "Windows avertit une fois avant le premier lancement : {link}SmartScreen{end}.",
  "For Apple silicon and Intel Macs with macOS 26 Tahoe or newer.": "Pour les Mac Apple silicon et Intel sous macOS 26 Tahoe ou plus récent.",
  "macOS refuses it the first time: {link}how to open it{end}.": "macOS le refuse la première fois : {link}comment l'ouvrir{end}.",

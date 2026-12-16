@@ -1,6 +1,7 @@
 # Windows installer
 
-`rookparcel.nsi` builds `rookparcel-<version>-windows-x64-setup.exe`, the installer that each
+`rookparcel.nsi` builds `rookparcel-<version>-windows-x64-setup.exe` (and, with `/DARCH=arm64`,
+`-windows-arm64-setup.exe`), the installer that each
 release has beside the portable zip (which stays as it is: settings beside the exe when a
 `rookparcel.ini` is there, D7). It is an NSIS 3 Unicode installer with the Modern UI 2;
 `strings.nsh` holds its own few texts in the 34 languages Rookparcel has. The release workflow
@@ -15,6 +16,10 @@ cargo build --release --locked -p rookparcel -p rookparcel-nox
 $family = (Get-Content assets\patina-icons\app-icon.txt -Raw).Trim()
 makensis /NOCD /WX /DVERSION=1.0.0-rc.1 /DBINDIR=target\release "/DICON=assets\patina-icons\exports\app\$family.ico" /DOUTFILE=rookparcel-1.0.0-rc.1-windows-x64-setup.exe packaging\windows\rookparcel.nsi
 ```
+
+For the Arm64 setup, build on Arm64 Windows (or with `--target aarch64-pc-windows-msvc`, then
+`/DBINDIR=target\aarch64-pc-windows-msvc\release`) and add `/DARCH=arm64`, naming the file
+`...-windows-arm64-setup.exe`. makensis itself is x86 and runs emulated on Arm64.
 
 Run it from the repository's root. `/NOCD` keeps makensis there (it otherwise moves into the
 script's folder), so the paths above, `LICENSE.md` and `THIRD-PARTY-NOTICES.md` are found;
@@ -110,8 +115,11 @@ from an administrator prompt, `"%LOCALAPPDATA%\Programs\Rookparcel\uninstall.exe
 
 ## Limits
 
-- x64 only (and Windows 11 on Arm, which runs x64 programs); it refuses 32-bit Windows and
-  anything older than Windows 10.
+- The x64 setup runs on x64 Windows 10 or later and on Windows 11 on Arm (which runs x64
+  programs). The Arm64 setup (`/DARCH=arm64`, D106) installs the native Arm64 executables and
+  refuses any PC that is not Arm64. Both refuse 32-bit Windows and anything older than
+  Windows 10. Either one installs over the other's installation (same Uninstall key and
+  folder), so an x64 copy on an Arm PC moves to Arm64 by running the Arm64 setup.
 - Not signed: SmartScreen warns, and the UAC prompt says "Unknown publisher".
 - The associations, autostart and `%APPDATA%\Rookparcel` belong to one user: an uninstaller of
   an installation for everyone cleans them up for the user running it only.

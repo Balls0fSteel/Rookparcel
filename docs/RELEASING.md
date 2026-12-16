@@ -21,8 +21,8 @@ clicked: step 7 of [Steps](#steps).
 
 | File | What | Built on |
 |---|---|---|
-| `rookparcel-<version>-windows-x64.zip` | `rookparcel.exe`, `rookparcel-nox.exe` (static CRT, nothing to install, D7), `LICENSE.md`, `THIRD-PARTY-NOTICES.md` | `windows-latest` |
-| `rookparcel-<version>-windows-x64-setup.exe` | an installer of the same four files (NSIS, [`packaging/windows`](../packaging/windows/README.md)): for one user or all users, Start menu shortcut, optional desktop shortcut and associations, an uninstaller (see [Windows installer](#windows-installer)) | `windows-latest` |
+| `rookparcel-<version>-windows-x64.zip`, `-windows-arm64.zip` | `rookparcel.exe`, `rookparcel-nox.exe` (static CRT, nothing to install, D7), `LICENSE.md`, `THIRD-PARTY-NOTICES.md`; Arm64 built natively (D106) | `windows-latest`, `windows-11-arm` |
+| `rookparcel-<version>-windows-x64-setup.exe` | an installer of the same four files (NSIS, [`packaging/windows`](../packaging/windows/README.md)): for one user or all users, Start menu shortcut, optional desktop shortcut and associations, an uninstaller (see [Windows installer](#windows-installer)); the Arm64 one (`-windows-arm64-setup.exe`) installs the Arm64 executables and refuses other PCs | `windows-latest`, `windows-11-arm` |
 | `rookparcel-<version>-linux-x86_64.tar.gz`, `-linux-aarch64.tar.gz` | `rookparcel-nox`, `rookparcel-gtk`, the desktop entry, the systemd units (`systemd/system`, `systemd/user`), the same two texts | `ubuntu-24.04`, `ubuntu-24.04-arm` |
 | `Rookparcel-<version>-x86_64.AppImage`, `-aarch64.AppImage` | the GTK GUI with GTK 4.14 and every library it needs but glibc (linuxdeploy and its GTK plugin; GTK and GLib built for it, D81) | `ubuntu:22.04` container on `ubuntu-24.04`, `ubuntu-24.04-arm` ([`packaging/appimage`](../packaging/appimage/README.md)) |
 | `rookparcel-nox-<version>-x86_64.AppImage`, `-aarch64.AppImage` | `rookparcel-nox` with OpenSSL; a terminal program, kept out of the menus | `ubuntu:22.04` container, as above |
@@ -243,11 +243,16 @@ Once, before the first tag after the rename:
      until then submit by hand ([packaging/winget](../packaging/winget/README.md)). Check that
      the pull request was opened, passes validation and is merged (a community moderator
      approves it, often days later); `winget show DukeCorp1996.Rookparcel` then lists the version.
+     The pull request should list x64 and arm64 installers (D106), each for user and machine
+     scope; a hand submission adds the arm64 pair as the x64 pair is written.
    - **Scoop:** the bucket's Excavator ([scoop-rookparcel](https://github.com/Balls0fSteel/scoop-rookparcel))
      commits the new version within about four hours. GitHub runs scheduled workflows on a best
      effort, so if `bucket/rookparcel.json` there still names the old version the next day, run
      Excavator by hand (Actions > Excavator > Run workflow, or
-     `gh workflow run Excavator -R Balls0fSteel/scoop-rookparcel`).
+     `gh workflow run Excavator -R Balls0fSteel/scoop-rookparcel`). Excavator updates only the
+     architectures the manifest already has: once, for the first release with Arm64 files, add
+     an `arm64` entry beside `64bit` under `architecture` in the bucket's manifest by hand (its
+     `autoupdate` already has one, as in [`packaging/scoop`](../packaging/scoop/bucket/rookparcel.json)).
    - Flathub and the Snap Store: see [Flatpak](#flatpak) and [Snap](#snap).
 
 A dry run without a tag: Actions > Release > Run workflow builds the same files as one

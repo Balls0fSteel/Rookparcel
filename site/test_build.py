@@ -293,6 +293,21 @@ class Pages(unittest.TestCase):
         self.assertEqual(b.blocks_for(None, REPO)["pick"], "")
         self.assertEqual(b.blocks_for([rel("v1.2.0", assets=["patorrent-1.2.0-windows-x64.txt"])], REPO)["pick"], "")
 
+    def test_windows_arm64(self):
+        # D106: x64 stays the main button, the Arm64 files are named beside it and listed after x64
+        names = ["rookparcel-1.4.0-windows-arm64-setup.exe", "rookparcel-1.4.0-windows-arm64.zip",
+                 "rookparcel-1.4.0-windows-x64-setup.exe", "rookparcel-1.4.0-windows-x64.zip"]
+        self.assertEqual(b.classify(names[0]), ("windows-setup", "arm64"))
+        self.assertEqual(b.classify(names[1]), ("windows-zip", "arm64"))
+        blocks = b.blocks_for([rel("v1.4.0", assets=names)], REPO)
+        card = re.search(r'data-for="windows" hidden>(.*?)</div>', blocks["pick"]).group(1)
+        self.assertEqual(re.findall(r'dl-btn" href="[^"]*/([^"/]+)"', card), ["rookparcel-1.4.0-windows-x64-setup.exe"])
+        self.assertIn("For Windows on Arm (Arm64), native:", card)
+        self.assertIn("rookparcel-1.4.0-windows-arm64-setup.exe</a>", card)
+        self.assertIn("rookparcel-1.4.0-windows-arm64.zip</a>", card)
+        order = [a.name for a in b.group(b.parse_releases([rel("v1.4.0", assets=names)])[0])["windows"]]
+        self.assertEqual(order, [names[2], names[0], names[3], names[1]])
+
     def test_native_mac_dmg(self):
         # D52, D61: the native app is one universal dmg, offered to every Mac
         blocks = b.blocks_for([rel("v1.4.0", assets=[
