@@ -4,6 +4,19 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-16_160800_1797433680 — Store updates tested; libtorrent check before releases
+
+- **libtorrent check:** AGENTS.md and RELEASING step 0: before tagging, look for a libtorrent
+  release newer than the last one triaged in PORTING.md (2.0.16 and 2.1.3 now; none newer on
+  2026-12-16) and tell the owner before releasing, since parts may need porting.
+- **Store updates:** new `packaging/msix/upgrade-test.ps1`. From the 1.3.35 Store build (x64)
+  of a set-up profile to 1.3.42, all three ways Windows applies a Store update passed on the
+  Arm64 VM: forced shutdown mid-download (to Arm64), deferred while running (to Arm64, applied
+  at the next launch) and closed (to x64). Torrents, category, tags, preferences and settings
+  kept; the interrupted download resumed and both files matched. Details: [msix.md](docs/work/msix.md).
+- **Store update notice:** already as wanted, no change: Store builds have no update check or
+  notice, and Help > Check for Updates opens Rookparcel's Store page.
+
 ## 2026-12-16_145042_1797429042 — Arm64 for Scoop now, and for the Microsoft Store (D106)
 
 - **Scoop:** Excavator updates only the architectures a manifest already has, so the live
@@ -195,28 +208,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
 ## 2026-12-14_122121_1797247281 — 1.3.35, Microsoft Store listing and privacy
 
 - Removed donation links from Store Help and the hosted Web UI only. Prepared the [privacy policy](site/privacy.html), [listing](packaging/msix/listing/README.md) and [unsigned candidate](docs/work/msix.md). Nothing published.
-
-## 2026-12-14_121710_1797247030 — 1.3.34, UPnP renewal recovery
-
-- One lost reply disabled renewals for both protocols. Each mapping now retries independently.
-  The Logger shows the protocol, port, failure and retry delay. [Investigation](docs/work/seeding-stall.md).
-- Loopback router recovery and cancellation passed. Core tests passed (1,274, 11 skipped).
-  The effect on the reported seeding stall remains unconfirmed.
-
-## 2026-12-14_120257_1797246177 — MSIX shell and resume checks
-
-- [Windows 11 ARM64](docs/work/msix.md) passed cold and running shell activation for torrent files and magnets. TCP and uTP resumed in both 1.3.26 and 1.3.32 desktop clients with verified files after MSIX removal.
-
-## 2026-12-14_104023_1797241223 — MSIX candidate and native x64 validation
-
-- Built the unsigned 1.3.32.0 Store candidate locally. The signed prototype shared profiles with 1.3.26 setup in both installation orders on Windows Server 2025. The certification kit passed overall with one optional failure. See [test details and open desktop checks](docs/work/msix.md). No upload.
-
-## 2026-12-14_101144_1797239504 — 1.3.32, Windows MSIX prototype
-
-- [Store GUI](docs/work/msix.md) passed signed install, upgrade, removal and shared named profile tests on Windows 11 ARM64. The ordinary GUI resumed TCP and uTP transfers. Both Win32 builds passed 229 tests each. No submission.
-
-## 2026-12-14_010358_1797206638 — Microsoft Store checklist
-
-- [MSIX requirements](docs/STORE.md) cover the Partner Center handoff, Windows
-  tests, licence, privacy and listing materials. The first test needs no account.
-  Packaging and certification are pending.

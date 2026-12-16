@@ -52,6 +52,21 @@ SHA-256 before and after uninstall. To test
 an earlier setup release, pass its installed `rookparcel.exe` to
 `-Unpackaged`. The nox peer must be alongside that executable.
 
+### A Store update of a set-up copy
+
+`upgrade-test.ps1` checks what a Store update does to a copy in use: it installs `-Old`, sets
+it up through the app (preferences, a category and tags, a finished download and one in
+progress from local `-Nox` seeds), updates to `-New` and checks the torrents, their category,
+tags and save paths, the preferences, every settings key and both files' SHA-256. `-Mode`:
+`closed` (the app closed first), `deferred` (`-DeferRegistrationWhenPackagesAreInUse` while it
+runs: Windows applies it at the next launch, as the Store does for an app in use) or `forced`
+(`-ForceApplicationShutdown` mid-download). Build the old package from the commit that was
+released (each build signs with its own certificate: trust each one), for example:
+
+```powershell
+powershell -NoProfile -File .\packaging\msix\upgrade-test.ps1 -Old old-x64.msix -New new-arm64.msix -Nox .\target\release\rookparcel-nox.exe -Mode forced
+```
+
 The tests use the desktop activation API
 with explicit arguments. Explorer, browser defaults and sign-in still need
 interactive checks. No change to a user's default handlers is required.

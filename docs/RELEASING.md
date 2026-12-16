@@ -169,6 +169,10 @@ Once, before the first tag after the rename:
 
 ## Steps
 
+0. **libtorrent.** Check for a libtorrent release newer than the last one triaged in
+   [PORTING.md](PORTING.md#upstream-fixes-after-2011) (`gh release list -R arvidn/libtorrent
+   --limit 5`). If there is one, tell the owner before going on: parts of it may need porting
+   first (AGENTS.md).
 1. Pick the version. Since D37 the version is bumped with every change set (the patch number
    may run high), in `Cargo.toml` (`[workspace.package] version`) and the Windows manifest
    `crates/win32/res/rookparcel.exe.manifest` (`assemblyIdentity version`, four numbers), so a

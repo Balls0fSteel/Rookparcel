@@ -8,6 +8,14 @@
   need no bump. `PEER_ID_PREFIX` (`crates/core/src/version.rs`) is a separate counter, bumped
   only for an engine change that alters wire behaviour.
 
+## Before a release: new libtorrent versions
+
+- Before tagging a release, check whether libtorrent has released a version newer than the last
+  one triaged in `docs/PORTING.md` ("Upstream fixes after 2.0.11"; 2.0.16 and 2.1.3 as of
+  2026-12-16): `gh release list -R arvidn/libtorrent --limit 5`. If there is one, tell the owner
+  (the versions and the ChangeLog's headline fixes) and wait for their word before releasing:
+  parts may need porting first. Record the triage in PORTING.md when it is done.
+
 ## Privacy before commits and pushes
 
 - Never commit or push secrets or personal details. Keep local account names, locations, machine addresses, private paths, signing identifiers and unrelated projects out of tracked files and Git metadata. Use SSH aliases or environment variables for test hosts.

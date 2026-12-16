@@ -4,6 +4,21 @@
 without losing files or allowing concurrent writers (D46). See the
 [release checklist](../STORE.md) and [build and test commands](../../packaging/msix/README.md).
 
+## Store updates of a set-up copy (2026-12-16_160800_1797433680)
+
+- [x] `upgrade-test.ps1` on the Windows 11 ARM64 VM, from the 1.3.35 Store build (rebuilt from
+  `a5c001be`, x64, the version in the Store) to 1.3.42. Before each update the old app had
+  preferences set, a category, two tags, two magnets, a finished 2 MiB download and a 12 MiB one
+  at 15-16 %. All three passed: **forced** to Arm64 (shut down mid-download; reopened at 17 %),
+  **deferred** to Arm64 (applied at the next launch; the relaunched process ran from the new
+  package; reopened at 18 %), **closed** to x64 (reopened at 16 %). Every run kept all four
+  torrents with their category, tags and save path, the preferences and every settings key
+  (84-94 before, 94 after: new keys only), and both files matched their seeds. So the Store can
+  move an Arm64 PC from the x64 package to the Arm64 one in place.
+- Store builds and updates: no update check or notice, the Preferences boxes greyed out, and
+  Help > Check for Updates opens the product page (`ms-windows-store://pdp/?ProductId=`); no
+  change needed.
+
 ## Arm64 package (D106, 2026-12-16_145042_1797429042)
 
 - [x] `build.ps1 -Arch arm64` and `test.ps1 -Arch arm64`. On the Windows 11 ARM64 VM: a signed
