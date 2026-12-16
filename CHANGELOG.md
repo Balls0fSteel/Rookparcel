@@ -4,6 +4,14 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-16_140643_1797426403 — Snap 1.3.39 uploaded privately
+
+- At the owner's request, with their upload-only login: uploaded the four tested 1.3.39 snaps,
+  with no channel release. `rookparcel-nox` revisions 1 (amd64) and 2 (arm64) are ready to
+  release. `rookparcel` revision 1 (amd64) waits for Canonical's manual review of the session
+  D-Bus name; revision 2 (arm64) waits behind it. Both snaps stay private until released to a
+  channel and set to Public ([work/snap.md](docs/work/snap.md)).
+
 ## 2026-12-16_140352_1797426232 — Snap 1.3.39 ready for a private upload
 
 - The Snap Store lists `rookparcel` and `rookparcel-nox` as private because neither has a

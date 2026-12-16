@@ -46,18 +46,20 @@ with the dashboard or `snapcraft revisions rookparcel`.
   | `rookparcel-nox_1.3.39_amd64.snap` | 3,563,520 | `ad0b476e7db6c76cb07f0beaa0d687f70a2418f24cfb47586d63a2855b732050` |
   | `rookparcel-nox_1.3.39_arm64.snap` | 3,203,072 | `9e9c0480df1147dfa83138d54a055de5a773bc74538cb55ea324256205d6f804` |
 
-- [ ] **Owner:** make a short-lived upload login on the Mac (`brew install snapcraft`, then
-  `snapcraft export-login --snaps=rookparcel,rookparcel-nox --acls=package_access,package_push
-  --expires=<tomorrow, ISO 8601> <file>`; it asks for the Ubuntu One login). Without
-  `package_release` the login cannot release to a channel, so nothing goes public by mistake.
-- [ ] Upload the four files privately with
-  [no channel](../RELEASING.md#snap). The original ARM64 1.3.30 attempt
-  stopped at CLI authentication. Browser sign-in is separate. Use the owner's
-  short-lived, snap-specific login.
-- [ ] Record the Store revision and check for review requests. The session
-  [D-Bus slot](https://snapcraft.io/docs/reference/interfaces/dbus-interface/)
-  may require a separate declaration review. GTK owns the application name
-  to forward files and magnet links to the existing window for each profile.
+- [x] **Owner:** made a short-lived upload-only login (`package_access`, `package_push`, no
+  release right; expires 2026-12-17 22:59 UTC).
+- [x] **Uploaded 2026-12-16 13:05-13:06 UTC, no channel.** `rookparcel-nox` revisions 1 (amd64)
+  and 2 (arm64): "ready to release". `rookparcel` revision 1 (amd64): "will need manual review"
+  ("human review required due to 'deny-connection' constraint (interface attributes)", the session
+  D-Bus slot). `rookparcel` revision 2 (arm64) was created but stopped with "Waiting for previous
+  upload(s) to complete their review process"; if it is not reviewed with revision 1, upload it
+  again once revision 1 is approved.
+- [ ] **Store review of the D-Bus name:** wait for Canonical's reviewers (forum.snapcraft.io may
+  ask for a justification: GTK owns `io.github.balls0fsteel.Rookparcel` on the session bus to pass
+  files and magnet links to the running window of each profile). Then check revision 2.
+- [ ] **Going public (needs the owner's word, and a login with `package_release`):** release the
+  revisions to `stable` (nox now, GTK after review), then set each snap's Settings to Public on
+  snapcraft.io.
 
 The [initial investigation](done/distribution-channels.md) covers the other
 distribution channels. Public release and account changes are outside this task.
