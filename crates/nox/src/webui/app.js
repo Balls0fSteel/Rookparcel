@@ -2280,6 +2280,26 @@
         return { tab, id, el: document.createElement("div"), update() {} };
     }
   }
+  /// Puts `text` on the clipboard, from inside a click as browsers want: the copy command on a
+  /// hidden box first, which works at once and also on plain HTTP (a LAN address is no secure
+  /// context, without `navigator.clipboard`), then the Clipboard API where it is refused.
+  function copyText(text) {
+    const box = document.createElement("textarea");
+    box.value = text;
+    box.readOnly = true;
+    box.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+    menuHost().appendChild(box);
+    box.select();
+    let done = false;
+    try {
+      done = document.execCommand("copy");
+    } catch (e) {
+      done = false;
+    }
+    box.remove();
+    const clip = window.isSecureContext ? navigator.clipboard : null;
+    if (!done && clip && clip.writeText) clip.writeText(text).catch(() => {});
+  }
   function setTextIf(el, text) {
     if (el.textContent !== text) el.textContent = text;
   }
@@ -2291,6 +2311,35 @@
     el.className = "gen";
     const bars = [];
     const groups = [];
+    // issue #34: a right click offers Copy (the field under the pointer: the part of it
+    // selected, else all of it) and Copy All (every field as "Label: value" lines), as the
+    // desktop apps do. A touch's long press keeps the browser's own text selection.
+    el.addEventListener("contextmenu", (ev) => {
+      if (phone && lastPointer !== "mouse") return;
+      ev.preventDefault();
+      const fields = [...bars, ...groups.flatMap((g) => g.rows)];
+      const at = ev.target.closest(".pair, .bar-row");
+      const f = at && fields.find((x) => at.contains(x.v));
+      let value = "";
+      if (f) {
+        const sel = getSelection();
+        const part = sel && !sel.isCollapsed && f.v.contains(sel.anchorNode) ? sel.toString() : "";
+        value = (part || f.v.textContent).trim();
+      }
+      const all = fields
+        .map((x) => [x.l.textContent.trim(), x.v.textContent.trim()])
+        .filter(([, v]) => v)
+        .map(([l, v]) => l + " " + v)
+        .join("\n");
+      openMenu(
+        [
+          { label: T("GenCopy"), dis: !value, run: () => copyText(value) },
+          { label: T("GenCopyAll"), dis: !all, run: () => copyText(all) },
+        ],
+        ev.clientX,
+        ev.clientY,
+      );
+    });
     return {
       tab,
       id,

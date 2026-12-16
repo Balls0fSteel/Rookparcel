@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-16_131000_1797423000
+Updated: 2026-12-16_131300_1797423180
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -43,7 +43,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Next steps
 
-- **[#34](https://github.com/Balls0fSteel/Rookparcel/issues/34) copy from the General tab (1.3.40, not released).** Done on Win32 and GTK (the Mac already could). Answer #34 after the release.
+- **[#34](https://github.com/Balls0fSteel/Rookparcel/issues/34) copy from the General tab (1.3.40-1.3.41, not released).** Done on Win32, GTK and the Web UI (the Mac already could). Answer #34 after the release.
 - **[Seeding stops after hours (#30)](docs/work/seeding-stall.md).** 1.3.38 admits incoming peers at the connection limit by replacing idle peers; 1.3.39 limits each remote host to one replacement and shortens the trial handshake. Check peer interest, connection count and router mappings during a real stall. Review Windows runs after Dec 15 13:17 UTC (UPnP off) and Dec 16 11:23 UTC (UPnP on).
 - **1.3.26.** Answer [#28](https://github.com/Balls0fSteel/Rookparcel/issues/28) and [#29](https://github.com/Balls0fSteel/Rookparcel/issues/29) about the Windows fixes.
 - **Windows validation.** When the local test VM answers SSH again, run `tools/windows-clean` on the 1.3.39 zip and setup and the upgrade from 1.3.26; check the GTK AppImage and Flatpak on a Linux desktop. Hosted installer checks passed.

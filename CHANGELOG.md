@@ -4,6 +4,16 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-16_131300_1797423180 — 1.3.41: copy from the Web UI's General tab (#34)
+
+- The Web UI's General tab gets the same right-click Copy and Copy All. Before, its text could be
+  selected, but the browser's own menu offered Copy only after a drag. A touch's long press keeps
+  the browser's text selection. The copy runs the copy command on a hidden box inside the click,
+  so it also works on plain HTTP over a LAN, which has no `navigator.clipboard`. The Clipboard API
+  is the fallback.
+- Checked in the in-app browser against `--mock-library 20`: the menu opens at the pointer, Copy
+  gave the Uploaded value, and Copy All gave all 23 lines. The nox string tests pass.
+
 ## 2026-12-16_131000_1797423000 — 1.3.40: copy from the General tab (#34)
 
 - [#34](https://github.com/Balls0fSteel/Rookparcel/issues/34): a right click on the General tab
