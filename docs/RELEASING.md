@@ -14,6 +14,8 @@ display name, app display name and version (revision zero). Verify the GUI
 contains the Store ID and the package excludes nox and test certificates.
 Keep the identity file, package and validation reports out of Git.
 Complete the [Store checklist](STORE.md) and obtain owner approval before upload.
+After certification the submission waits at **Ready to publish** until **Publish now** is
+clicked: step 7 of [Steps](#steps).
 
 ## What a release has
 
@@ -227,6 +229,26 @@ Once, before the first tag after the rename:
    show it in their status bar. The file names above are the website's contract too:
    `site/build.py` sorts a release's files into sections by name, so a new or renamed file
    needs its pattern there.
+
+7. **Stores and package catalogues.** Each has its own pace; check them all once the GitHub
+   release is published, and note in `CHANGELOG.md` what went out where.
+   - **Microsoft Store (MSIX):** built and submitted separately ([MSIX](#msix)). Partner Center
+     holds a certified submission at **Ready to publish** until someone clicks **Publish now**
+     on the product's overview page (Store ID `9P2XGGT0T8D3`); only then does it reach the
+     Store. Look there a day or two after submitting, and again after publishing: the status
+     should read "In publishing", then "In the Store". Then open the Store listing and install
+     from the Store once.
+   - **winget:** [`winget.yml`](../.github/workflows/winget.yml) opens the winget-pkgs pull
+     request when the release is published, once `WINGET_SUBMIT` and `WINGET_TOKEN` are set;
+     until then submit by hand ([packaging/winget](../packaging/winget/README.md)). Check that
+     the pull request was opened, passes validation and is merged (a community moderator
+     approves it, often days later); `winget show DukeCorp1996.Rookparcel` then lists the version.
+   - **Scoop:** the bucket's Excavator ([scoop-rookparcel](https://github.com/Balls0fSteel/scoop-rookparcel))
+     commits the new version within about four hours. GitHub runs scheduled workflows on a best
+     effort, so if `bucket/rookparcel.json` there still names the old version the next day, run
+     Excavator by hand (Actions > Excavator > Run workflow, or
+     `gh workflow run Excavator -R Balls0fSteel/scoop-rookparcel`).
+   - Flathub and the Snap Store: see [Flatpak](#flatpak) and [Snap](#snap).
 
 A dry run without a tag: Actions > Release > Run workflow builds the same files as one
 artifact per platform, named `<version>-dev.<commit>`, and makes no release.

@@ -4,6 +4,16 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-16_135050_1797425450 — Release process: stores and catalogues; winget and Scoop checked
+
+- RELEASING.md step 7: after a GitHub release, check the Microsoft Store (a certified submission
+  waits at "Ready to publish" until Publish now is clicked), the winget-pkgs pull request and the
+  Scoop bucket's Excavator. The MSIX section points to it.
+- Checked: [winget-pkgs#506957](https://github.com/microsoft/winget-pkgs/pull/506957) passed all
+  validation and the CLA and waits for a community moderator. The Scoop bucket names 1.3.39, the
+  latest release; Excavator succeeded, though GitHub ran its 4-hourly schedule only once in its
+  first day.
+
 ## 2026-12-16_132422_1797423862 — Microsoft Store release started
 
 - At the owner's request: clicked Publish now on the certified MSIX submission in Partner Center
