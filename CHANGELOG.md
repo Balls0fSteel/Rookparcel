@@ -4,6 +4,12 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-16_220733_1797455253 — Security checkup
+
+- Reviewed Web UI authentication, request parsing, path policy, URL fetching and update trust;
+  no new exploitable issue confirmed. Focused Web UI tests (114) and URL fetch tests (27) passed.
+- Corrected SECURITY.md's stale 1.0.x support claim to match the current and maintained 1.2 lines.
+
 ## 2026-12-16_160800_1797433680 — Store updates tested; libtorrent check before releases
 
 - **libtorrent check:** AGENTS.md and RELEASING step 0: before tagging, look for a libtorrent
