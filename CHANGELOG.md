@@ -4,6 +4,12 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-16_132422_1797423862 — Microsoft Store release started
+
+- At the owner's request: clicked Publish now on the certified MSIX submission in Partner Center
+  (Store ID 9P2XGGT0T8D3) at 12:24 UTC. The status moved from "Ready to publish" to "In
+  publishing". Still to check: the live listing and an install from the Store.
+
 ## 2026-12-16_131300_1797423180 — 1.3.41: copy from the Web UI's General tab (#34)
 
 - The Web UI's General tab gets the same right-click Copy and Copy All. Before, its text could be

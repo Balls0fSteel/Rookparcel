@@ -24,9 +24,11 @@ without losing files or allowing concurrent writers (D46). See the
   Store listings, Properties and Submission Options complete. The export
   includes seven features, seven keywords and four captioned desktop images.
   Only en-US is listed. The package requests runFullTrust pending review.
-- [ ] Complete pricing and availability and age ratings. Add the optional
-  reviewer steps under Additional Testing Information after checking sign-in.
-  Check release timing before certification. The draft has not been submitted.
+- [x] Submitted in Partner Center as Submission 1 (last modified 2026-12-14). It
+  passed certification and waited for a manual release. The owner had
+  Publish now clicked on 2026-12-16 at 12:24 UTC; the status turned to
+  "In publishing" (Store ID 9P2XGGT0T8D3).
+- [ ] Once it is live, check the Store listing and an install from the Store.
 - [ ] Review the [privacy page](../../site/privacy.html), contact method,
   [listing](../../packaging/msix/listing/README.md), translations and screenshots.
   The earlier certification and transfer results below apply to 1.3.32.
