@@ -1,20 +1,24 @@
 # Windows PowerShell 5.1. No arguments builds a signed, local prototype.
 # -StoreIdentity reads local JSON and produces an unsigned Store candidate only.
+# -Arch arm64 packages the native Arm64 build (D106); the Store takes one package per
+# architecture in the same submission.
 [CmdletBinding()]
-param([string]$StoreIdentity, [switch]$UpgradePair)
+param([string]$StoreIdentity, [switch]$UpgradePair, [ValidateSet('x64','arm64')][string]$Arch = 'x64')
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 if ($UpgradePair -and $StoreIdentity) { throw 'Upgrade pairs are for local testing only.' }
 $root = (Resolve-Path "$PSScriptRoot\..\..").Path
-$arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }
+# the SDK tools for the machine running this script, whatever the package's architecture
+$hostArch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }
 $kits = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows Kits\Installed Roots').KitsRoot10
 $sdk = Get-ChildItem "$kits\bin" -Directory | Where-Object {
-    (Test-Path "$($_.FullName)\$arch\makeappx.exe") -and (Test-Path "$($_.FullName)\$arch\signtool.exe")
+    (Test-Path "$($_.FullName)\$hostArch\makeappx.exe") -and (Test-Path "$($_.FullName)\$hostArch\signtool.exe")
 } | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
 if (!$sdk) { throw 'Install Windows SDK packaging tools.' }
-$bin = "$($sdk.FullName)\$arch"
+$bin = "$($sdk.FullName)\$hostArch"
 [xml]$manifest = Get-Content -Raw "$PSScriptRoot\AppxManifest.xml"
 $pkg = $manifest.Package
+$pkg.Identity.ProcessorArchitecture = $Arch
 $flavour = 'prototype'
 $storeId = $null
 if ($StoreIdentity) {
@@ -42,7 +46,7 @@ try {
     $env:ROOKPARCEL_STORE_ID = $storeId
     $env:ROOKPARCEL_BUILD = '-store'
     $env:CARGO_INCREMENTAL = '0'
-    $target = 'x86_64-pc-windows-msvc'
+    $target = @{ x64 = 'x86_64-pc-windows-msvc'; arm64 = 'aarch64-pc-windows-msvc' }[$Arch]
     cargo build --locked --release --target $target --target-dir target/msix -p rookparcel
     if ($LASTEXITCODE) { throw 'Store build failed.' }
     New-Item -ItemType Directory -Force "$stage\Assets",$out | Out-Null
@@ -68,7 +72,7 @@ try {
     foreach ($v in $versions) {
         $pkg.Identity.Version = $v
         $manifest.Save("$stage\AppxManifest.xml")
-        $file = "$out\rookparcel-$v-x64.msix"
+        $file = "$out\rookparcel-$v-$Arch.msix"
         & "$bin\makeappx.exe" pack /o /d $stage /p $file
         if ($LASTEXITCODE) { throw 'MakeAppx failed.' }
         if ($cert) {

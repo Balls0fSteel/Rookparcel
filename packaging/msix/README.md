@@ -1,4 +1,4 @@
-# Local x64 MSIX prototype
+# Local MSIX prototype (x64 and Arm64)
 
 Use a disposable Windows desktop VM with the Windows SDK (MakeAppx and
 SignTool), Visual Studio C++ x64 tools, Windows PowerShell 5.1 and the
@@ -19,6 +19,11 @@ It uses a separate Cargo target directory, signs two local revisions of the
 same binary, exports the public certificate and deletes the private test key.
 The files are under `dist\msix\prototype`. Without `-UpgradePair` only the
 first version is built. Keep only the matching pair in this folder for tests.
+
+`-Arch arm64` (D106) packages the native Arm64 GUI (`aarch64-pc-windows-msvc`, built on the
+spot like x64) as `rookparcel-<version>-arm64.msix` with `ProcessorArchitecture="arm64"`;
+the SDK tools are picked for the machine running the script. Pass the same `-Arch arm64` to
+`test.ps1`, with an Arm64 `rookparcel.exe` as `-Unpackaged`, on an Arm64 machine.
 
 ## Check the prototype
 
@@ -78,3 +83,6 @@ to `build.ps1`. The JSON object contains `DisplayName`, `Name`, `Publisher`,
 `PublisherDisplayName` and `StoreId` from [Partner Center](../../docs/STORE.md).
 Keep this file outside Git. The script writes an unsigned package to
 `dist\msix\store` and never submits it. Never distribute a test-signed file.
+Build it twice, once with `-Arch arm64`, and upload both packages to the same submission's
+Packages page: the Store offers each PC its own architecture (an x64-only submission still
+reaches Arm64 PCs through emulation).

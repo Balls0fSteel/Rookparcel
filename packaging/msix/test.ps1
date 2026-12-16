@@ -1,11 +1,12 @@
 # Run in the disposable VM's signed-in desktop session after build.ps1 -UpgradePair.
 # Requires temporary trust of prototype.cer in LocalMachine\TrustedPeople.
 param([Parameter(Mandatory)][string]$Unpackaged, [switch]$PackageFirst,
-      [switch]$Transfer, [ValidateSet('tcp','utp')][string]$Transport='tcp')
+      [switch]$Transfer, [ValidateSet('tcp','utp')][string]$Transport='tcp',
+      [ValidateSet('x64','arm64')][string]$Arch='x64')
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot\..\..").Path
 $dir = "$root\dist\msix\prototype"
-$files = @(Get-ChildItem "$dir\rookparcel-*-x64.msix" | Sort-Object Name)
+$files = @(Get-ChildItem "$dir\rookparcel-*-$Arch.msix" | Sort-Object Name)
 if ($files.Count -ne 2) { throw 'Expected exactly two prototype packages.' }
 $plain = (Resolve-Path -LiteralPath $Unpackaged).Path
 if (Test-Path (Join-Path (Split-Path $plain) 'rookparcel.ini')) { throw 'Portable comparison copy.' }

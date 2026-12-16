@@ -8,11 +8,13 @@ How a version goes out (PLAN.md D22, Road to 1.0 items 6, 7 and 14). The files a
 The Microsoft Store submission is separate from the GitHub release. Follow the
 [Windows build instructions](../packaging/msix/README.md) on the intended
 revision. Test the signed prototype pair, then run `build.ps1 -StoreIdentity`
-with the protected JSON path. Inspect the unsigned x64 MSIX under
+with the protected JSON path, once per architecture (`-Arch x64`, `-Arch arm64`, D106).
+Inspect the unsigned x64 and arm64 MSIX packages under
 `dist\msix\store` as a ZIP. Check the manifest name, publisher, publisher
 display name, app display name and version (revision zero). Verify the GUI
 contains the Store ID and the package excludes nox and test certificates.
-Keep the identity file, package and validation reports out of Git.
+Upload both packages to the same submission. Keep the identity file, packages and validation
+reports out of Git.
 Complete the [Store checklist](STORE.md) and obtain owner approval before upload.
 After certification the submission waits at **Ready to publish** until **Publish now** is
 clicked: step 7 of [Steps](#steps).
@@ -250,9 +252,7 @@ Once, before the first tag after the rename:
      effort, so if `bucket/rookparcel.json` there still names the old version the next day, run
      Excavator by hand (Actions > Excavator > Run workflow, or
      `gh workflow run Excavator -R Balls0fSteel/scoop-rookparcel`). Excavator updates only the
-     architectures the manifest already has: once, for the first release with Arm64 files, add
-     an `arm64` entry beside `64bit` under `architecture` in the bucket's manifest by hand (its
-     `autoupdate` already has one, as in [`packaging/scoop`](../packaging/scoop/bucket/rookparcel.json)).
+     architectures the manifest already has; both `64bit` and `arm64` are there (D106).
    - Flathub and the Snap Store: see [Flatpak](#flatpak) and [Snap](#snap).
 
 A dry run without a tag: Actions > Release > Run workflow builds the same files as one

@@ -43,7 +43,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Next steps
 
-- **Windows Arm64 (D106, 1.3.42, not released).** Release and CI build and test `-windows-arm64.zip` and `-setup.exe` natively on `windows-11-arm`; build, tests and the Arm64 setup pass on the Arm64 VM. Untested: its refusal on an x64 PC. On the first such release: add the `arm64` entry to the Scoop bucket by hand and check winget's PR lists arm64 (RELEASING step 7).
+- **Windows Arm64 (D106, 1.3.42, not released).** Release and CI build and test `-windows-arm64.zip` and `-setup.exe` natively on `windows-11-arm`; build, tests and the Arm64 setup pass on the Arm64 VM. Untested: its refusal on an x64 PC. On the first such release: check winget's PR lists arm64; submit the x64 and arm64 MSIX together ([msix](docs/work/msix.md)). Scoop's bucket has arm64 already.
 - **[#34](https://github.com/Balls0fSteel/Rookparcel/issues/34) copy from the General tab (1.3.40-1.3.41, not released).** Done on Win32, GTK and the Web UI (the Mac already could). Answer #34 after the release.
 - **[Seeding stops after hours (#30)](docs/work/seeding-stall.md).** 1.3.38 admits incoming peers at the connection limit by replacing idle peers; 1.3.39 limits each remote host to one replacement and shortens the trial handshake. Check peer interest, connection count and router mappings during a real stall. Review Windows runs after Dec 15 13:17 UTC (UPnP off) and Dec 16 11:23 UTC (UPnP on).
 - **1.3.26.** Answer [#28](https://github.com/Balls0fSteel/Rookparcel/issues/28) and [#29](https://github.com/Balls0fSteel/Rookparcel/issues/29) about the Windows fixes.

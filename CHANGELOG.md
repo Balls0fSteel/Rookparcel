@@ -4,6 +4,18 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-16_145042_1797429042 — Arm64 for Scoop now, and for the Microsoft Store (D106)
+
+- **Scoop:** Excavator updates only the architectures a manifest already has, so the live
+  bucket (and `packaging/scoop`) got an `arm64` entry now, on 1.3.39's x64 zip (what Arm64 PCs
+  got through the fallback); autoupdate moves it to the Arm64 zip from the next release, with
+  no hand step. Bucket commit `456e1b1`.
+- **winget:** unchanged. The pending first PR (1.3.39) has no Arm64 setup to list, and editing
+  it would requeue the moderation; the release workflow's PRs carry arm64 from 1.3.42.
+- **Microsoft Store:** `packaging/msix/build.ps1` and `test.ps1` take `-Arch arm64`. The Arm64
+  prototype pair passed the full test in both orders on the Arm64 VM ([msix.md](docs/work/msix.md)).
+  The next submission should carry both packages; the Store gives each PC its own.
+
 ## 2026-12-16_143618_1797428178 — Native Arm64 Windows build (D106, 1.3.42)
 
 - The release builds `rookparcel-<version>-windows-arm64.zip` and `-windows-arm64-setup.exe`

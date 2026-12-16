@@ -17,6 +17,11 @@
             "url": "https://github.com/Balls0fSteel/Rookparcel/releases/download/v1.3.39/rookparcel-1.3.39-windows-x64.zip",
             "hash": "65538fff71f495996b5ea21570b0e840270cad1c43d9efb6e0bc939e84ab57b3",
             "extract_dir": "rookparcel-1.3.39-windows-x64"
+        },
+        "arm64": {
+            "url": "https://github.com/Balls0fSteel/Rookparcel/releases/download/v1.3.39/rookparcel-1.3.39-windows-x64.zip",
+            "hash": "65538fff71f495996b5ea21570b0e840270cad1c43d9efb6e0bc939e84ab57b3",
+            "extract_dir": "rookparcel-1.3.39-windows-x64"
         }
     },
     "bin": "rookparcel-nox.exe",

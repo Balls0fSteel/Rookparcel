@@ -4,6 +4,16 @@
 without losing files or allowing concurrent writers (D46). See the
 [release checklist](../STORE.md) and [build and test commands](../../packaging/msix/README.md).
 
+## Arm64 package (D106, 2026-12-16_145042_1797429042)
+
+- [x] `build.ps1 -Arch arm64` and `test.ps1 -Arch arm64`. On the Windows 11 ARM64 VM: a signed
+  1.3.42.0/1.3.42.1 prototype pair (manifest `arm64`, `rookparcel.exe` machine 0xAA64, no nox)
+  passed `test.ps1` in both orders with `-Transfer` (TCP and uTP): identity, Web UI login,
+  second writer excluded, 2 MiB transfer with matching SHA-256, minimized launch, upgrade and
+  uninstall keeping all three torrents. Test trust and package removed after.
+- [ ] **Owner:** in the next Store submission (after 1.3.42 is released), upload the x64 and
+  arm64 Store candidates together. Not yet run: the App Certification Kit on the arm64 package.
+
 ## 1.3.35 submission draft
 
 - [x] Built the unsigned Store candidate and a separate test pair. Verified
