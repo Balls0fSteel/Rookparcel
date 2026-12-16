@@ -4,6 +4,14 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-16_140853_1797426533 — Snap D-Bus review: wait, with a declaration request
+
+- The GTK snap's hold cannot be fixed cleanly: a strict snap owns its session bus name only
+  through a `dbus` slot, which the Store grants once by hand. Avoiding it would replace
+  GtkApplication's single instance with our own IPC for the Snap build. The owner chose to wait
+  for the review. The forum request text and the steps after the grant are in
+  [work/snap.md](docs/work/snap.md). No re-upload: it would be held the same way.
+
 ## 2026-12-16_140643_1797426403 — Snap 1.3.39 uploaded privately
 
 - At the owner's request, with their upload-only login: uploaded the four tested 1.3.39 snaps,

@@ -54,9 +54,39 @@ with the dashboard or `snapcraft revisions rookparcel`.
   D-Bus slot). `rookparcel` revision 2 (arm64) was created but stopped with "Waiting for previous
   upload(s) to complete their review process"; if it is not reviewed with revision 1, upload it
   again once revision 1 is approved.
-- [ ] **Store review of the D-Bus name:** wait for Canonical's reviewers (forum.snapcraft.io may
-  ask for a justification: GTK owns `io.github.balls0fsteel.Rookparcel` on the session bus to pass
-  files and magnet links to the running window of each profile). Then check revision 2.
+- [x] **Can the review be avoided? (2026-12-16) No, not cleanly.** Under strict confinement a
+  snap owns a session bus name only through a `dbus` slot, and the Store holds every slot for a
+  one-time human grant (a snap declaration). Once granted, later uploads pass automatically.
+  Dropping the slot would mean replacing GtkApplication's single instance (second-launch
+  handoff, one instance per profile) with our own IPC for the Snap build only, and
+  `GNotification` also needs the bus name. Owner's choice: wait for the review.
+- [ ] **Owner: post the declaration request** on <https://forum.snapcraft.io>, category
+  "store-requests" > "privileged-interfaces" (reviewers usually answer within about a day):
+
+  > **Title:** D-Bus slot declaration request: rookparcel (session bus)
+  >
+  > - **name:** rookparcel
+  > - **description:** Lightweight BitTorrent client with a GTK 4 desktop interface
+  > - **snapcraft:** <https://github.com/Balls0fSteel/Rookparcel/blob/main/packaging/snap/snap.yaml.in>
+  > - **upstream:** <https://github.com/Balls0fSteel/Rookparcel>
+  > - **upstream-relation:** I am the upstream developer
+  > - **interfaces:**
+  >   - **dbus** (slot `application`), `bus: session`, `name: io.github.balls0fsteel.Rookparcel`
+  >     - **request-type:** installation (slot declaration), plus connection/auto-connection
+  >       if needed
+  >     - **reasoning:** the app is a GtkApplication whose id is its reverse-DNS app id (the
+  >       same as its desktop file and Flatpak id). It owns that name on the session bus for
+  >       single-instance behaviour: a second launch, such as opening a `.torrent` file or a
+  >       `magnet:` link from the browser, is handed to the running window. Each named profile
+  >       (`--profile NAME`) runs as `io.github.balls0fsteel.Rookparcel.profile_NAME`. The name
+  >       is our own and impersonates no other service. Revision 1 (amd64) is held with
+  >       "human review required due to 'deny-connection' constraint (interface attributes)".
+
+- [ ] **After the grant:** revision 1 may pass with it; a revision held before the grant may
+  stay held and need "Reject and remove from review queue" on the dashboard and a fresh upload
+  (revision 2, arm64, certainly needs re-uploading: `dist/rookparcel_1.3.39_arm64.snap`, checksum
+  in the table above). The current upload login expires 2026-12-17 22:59 UTC; make a new one the
+  same way if needed.
 - [ ] **Going public (needs the owner's word, and a login with `package_release`):** release the
   revisions to `stable` (nox now, GTK after review), then set each snap's Settings to Public on
   snapcraft.io.
