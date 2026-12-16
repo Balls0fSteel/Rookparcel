@@ -4,6 +4,14 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-16_140352_1797426232 — Snap 1.3.39 ready for a private upload
+
+- The Snap Store lists `rookparcel` and `rookparcel-nox` as private because neither has a
+  revision yet. Built both snaps from `v1.3.39` for amd64 and arm64 on temporary Hetzner Ubuntu
+  24.04 servers (deleted after); all four passed the GTK and nox smoke tests under strict
+  confinement with only the known AppArmor denials. Checksums in [work/snap.md](docs/work/snap.md).
+  The upload waits for the owner's short-lived, upload-only Snap login; no channel release.
+
 ## 2026-12-16_135050_1797425450 — Release process: stores and catalogues; winget and Scoop checked
 
 - RELEASING.md step 7: after a GitHub release, check the Microsoft Store (a certified submission

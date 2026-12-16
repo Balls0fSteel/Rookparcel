@@ -30,7 +30,27 @@ with the dashboard or `snapcraft revisions rookparcel`.
   revision exists ("No published revision yet"). So nothing is wrong with the account; the
   upload below has simply not happened. After an upload, a revision is visible to the public
   only once it is released to a channel and the snap's Settings say Public.
-- [ ] Upload the GTK build privately with
+- [x] **1.3.39 built and tested for upload (2026-12-16):** from the `v1.3.39` tag (the latest
+  GitHub release) on two temporary Hetzner Ubuntu 24.04 servers (amd64 `cpx62`, arm64 `cax41`,
+  Rust 1.100.1, snapd 2.78; servers and key deleted after). Both architectures: GTK sideloaded
+  under strict confinement, desktop entry valid, named profile, second-launch magnet handoff and
+  restart passed (`smoke.sh`); nox passed the unprivileged service, loopback Web UI, password
+  change, save root, 256 KiB transfer, restart and crash recovery (`nox/smoke.sh`). The only
+  AppArmor denials were the known ones: GTK's login1 `Can*` probes and nox's four cgroup reads.
+  Files in `dist/` (ignored by Git):
+
+  | File | Bytes | SHA-256 |
+  |---|---:|---|
+  | `rookparcel_1.3.39_amd64.snap` | 3,919,872 | `ccab4bcffcec7b2a5e498dd4e34d30935917c67656bdfaf606c388553d45cf47` |
+  | `rookparcel_1.3.39_arm64.snap` | 3,547,136 | `06a601aabde4d720e1662e3f12fdb5a7195542c34320db66667a4f99906edbcf` |
+  | `rookparcel-nox_1.3.39_amd64.snap` | 3,563,520 | `ad0b476e7db6c76cb07f0beaa0d687f70a2418f24cfb47586d63a2855b732050` |
+  | `rookparcel-nox_1.3.39_arm64.snap` | 3,203,072 | `9e9c0480df1147dfa83138d54a055de5a773bc74538cb55ea324256205d6f804` |
+
+- [ ] **Owner:** make a short-lived upload login on the Mac (`brew install snapcraft`, then
+  `snapcraft export-login --snaps=rookparcel,rookparcel-nox --acls=package_access,package_push
+  --expires=<tomorrow, ISO 8601> <file>`; it asks for the Ubuntu One login). Without
+  `package_release` the login cannot release to a channel, so nothing goes public by mistake.
+- [ ] Upload the four files privately with
   [no channel](../RELEASING.md#snap). The original ARM64 1.3.30 attempt
   stopped at CLI authentication. Browser sign-in is separate. Use the owner's
   short-lived, snap-specific login.
