@@ -4,6 +4,22 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-16_131000_1797423000 — 1.3.40: copy from the General tab (#34)
+
+- [#34](https://github.com/Balls0fSteel/Rookparcel/issues/34): a right click on the General tab
+  now offers Copy (the field under the pointer) and Copy All (every field shown, one
+  `Label: value` line each). Win32 had no way to copy: the tab is painted, so it now records each
+  field's rectangle while painting. GTK's labels were selectable, but their own menu copied only a
+  selection, which needed a drag first; its new menu copies the selected part, or else the whole
+  value. The Mac already copies from its selectable fields and is unchanged.
+- Two new strings, `GenCopy` and `GenCopyAll`, translated into all 34 languages. No What's New
+  page for a menu this small.
+- Checked: frontend tests (594), Win32 tests on the Windows ARM64 VM (229, including a new check
+  that the fields don't overlap and that Copy All lists them in order), GTK clippy and tests on the
+  Ubuntu VM (44), clippy for Windows, Linux GTK and the Mac. Tried by hand in the running apps
+  (Windows VM desktop, GTK under Xvfb): the menu opens at the pointer, and Copy and Copy All put the
+  expected text on the clipboard.
+
 ## 2026-12-15_085844_1797321524 — AlternativeTo listing submitted
 
 - At the owner's request: submitted Rookparcel to AlternativeTo

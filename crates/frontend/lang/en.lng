@@ -398,6 +398,13 @@ GenHash=Hash:
 GenTrackers=Trackers:
 GenComment=Comment:
 
+# The General tab's right-click menu (issue #34): puts the value of the field under the
+# pointer on the clipboard.
+GenCopy=&Copy
+
+# The same menu: puts every field on the clipboard, one "Label: value" line each.
+GenCopyAll=Copy &All
+
 # {count} pieces of {size} each, {have} of them downloaded.
 GenPiecesValue={count} x {size} (have {have})
 PiecesWaiting=Waiting for piece information...

@@ -813,6 +813,15 @@ impl General {
         comment.1.set_visible(false);
         // "Your address as trackers see it" (D54)
         pair(&grid, 0, 15, 5);
+        // the fields in the order shown: the bars, Transfer (twelve and Status), Suspicious,
+        // General (six and Hash), Comment and the address, for the menu's Copy All (issue #34)
+        let mut fields: Vec<_> = bars.iter().map(|(l, _, v)| (l.clone(), v.clone())).collect();
+        fields.extend(pairs[..13].iter().cloned());
+        fields.push(suspicious.clone());
+        fields.extend(pairs[13..20].iter().cloned());
+        fields.push(comment.clone());
+        fields.extend(pairs[20..].iter().cloned());
+        copy_menu(&grid, fields);
 
         let info =
             gtk::ScrolledWindow::builder().child(&grid).hscrollbar_policy(gtk::PolicyType::Never).build();
@@ -877,6 +886,68 @@ impl General {
             set_text(v, &text);
             v.set_tooltip_text(Some(&text));
         }
+    }
+}
+
+/// The General tab's right-click menu (issue #34), as the Win32 client's: Copy puts the field
+/// under the pointer on the clipboard (the part of its value selected, if any; greyed between
+/// fields), Copy All every field shown as `Label: value` lines. It takes the place of the
+/// labels' own menu, whose Copy needed a selection first.
+fn copy_menu(grid: &gtk::Grid, fields: Vec<(gtk::Label, gtk::Label)>) {
+    // what Copy and Copy All put on the clipboard, set as the menu opens
+    let texts = Rc::new(std::cell::RefCell::new((None::<String>, String::new())));
+    let group = gio::SimpleActionGroup::new();
+    let copy = gio::SimpleAction::new("copy", None);
+    let copy_all = gio::SimpleAction::new("copy-all", None);
+    for (action, all) in [(&copy, false), (&copy_all, true)] {
+        let (texts, grid) = (texts.clone(), grid.downgrade());
+        action.connect_activate(move |_, _| {
+            let Some(grid) = grid.upgrade() else { return };
+            let t = texts.borrow();
+            let text = if all { Some(t.1.as_str()) } else { t.0.as_deref() };
+            if let Some(text) = text.filter(|t| !t.is_empty()) {
+                grid.clipboard().set_text(text);
+            }
+        });
+        group.add_action(action);
+    }
+    grid.insert_action_group("general", Some(&group));
+    let click = gtk::GestureClick::new();
+    click.set_button(3);
+    // before the labels, whose own menu would open otherwise
+    click.set_propagation_phase(gtk::PropagationPhase::Capture);
+    click.connect_pressed(move |g, _, x, y| {
+        let Some(w) = g.widget() else { return };
+        g.set_state(gtk::EventSequenceState::Claimed);
+        let shown: Vec<_> = fields.iter().filter(|(l, v)| l.is_visible() && v.is_visible()).collect();
+        let picked = w.pick(x, y, gtk::PickFlags::DEFAULT);
+        let inside = |p: &gtk::Widget, l: &gtk::Label| p == l.upcast_ref::<gtk::Widget>() || p.is_ancestor(l);
+        let value = picked
+            .and_then(|p| shown.iter().find(|(l, v)| inside(&p, l) || inside(&p, v)))
+            .map(|(_, v)| selected_or_all(v))
+            .filter(|v| !v.is_empty());
+        let pairs: Vec<_> = shown.iter().map(|(l, v)| (l.text(), v.text())).collect();
+        let all = detail::general_copy_all(pairs.iter().map(|(l, v)| (l.as_str(), v.as_str())));
+        copy.set_enabled(value.is_some());
+        copy_all.set_enabled(!all.is_empty());
+        *texts.borrow_mut() = (value, all);
+        let menu = gio::Menu::new();
+        menu.append(Some(&gtk_mnemonic(tr!(GenCopy))), Some("general.copy"));
+        menu.append(Some(&gtk_mnemonic(tr!(GenCopyAll))), Some("general.copy-all"));
+        crate::app::popup_menu(&menu, &w, &w, x, y);
+    });
+    grid.add_controller(click);
+}
+
+/// The part of `label`'s text selected, or all of it with nothing selected.
+fn selected_or_all(label: &gtk::Label) -> String {
+    let text = label.text();
+    match label.selection_bounds() {
+        Some((a, b)) if a != b => {
+            let (a, b) = (a.min(b).max(0) as usize, a.max(b).max(0) as usize);
+            text.chars().skip(a).take(b - a).collect()
+        }
+        _ => text.to_string(),
     }
 }
 

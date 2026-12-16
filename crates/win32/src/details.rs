@@ -152,6 +152,32 @@ pub struct PaintCtx<'a> {
     /// Set by [`general`] to the Comment value's rectangle (panel coordinates) when the line
     /// shows "..." for part of it: the panel puts a tooltip with the whole comment there.
     pub comment_cut: std::cell::Cell<Option<RECT>>,
+    /// Filled by [`general`] with each field it paints, for the tab's right-click menu's Copy
+    /// and Copy All (issue #34).
+    pub fields: std::cell::RefCell<Vec<Field>>,
+}
+
+/// A field [`general`] painted: its label and value, and the rectangle both take (panel
+/// coordinates, after the scroll).
+#[derive(Clone)]
+pub struct Field {
+    pub rect: RECT,
+    pub label: String,
+    pub value: String,
+}
+
+/// The field under `p` (panel coordinates).
+pub fn field_at(fields: &[Field], p: POINT) -> Option<&Field> {
+    fields
+        .iter()
+        .find(|f| p.x >= f.rect.left && p.x < f.rect.right && p.y >= f.rect.top && p.y < f.rect.bottom)
+}
+
+/// Every field as Copy All puts it on the clipboard: a `Label: value` line each, with Windows
+/// line breaks.
+pub fn copy_all(fields: &[Field]) -> String {
+    detail::general_copy_all(fields.iter().map(|f| (f.label.as_str(), f.value.as_str())))
+        .replace('\n', "\r\n")
 }
 
 impl PaintCtx<'_> {
@@ -244,6 +270,8 @@ unsafe fn general(c: &PaintCtx<'_>) -> i32 {
             }
             let vr = RECT { left: right - value_w, top: y, right, bottom: y + line };
             text(c.hdc, value, &vr, DT_RIGHT);
+            let rect = RECT { left, top: y, right, bottom: y + line };
+            c.fields.borrow_mut().push(Field { rect, label: (*label).into(), value: value.clone() });
             y += line + c.s(2);
         }
 
@@ -358,6 +386,8 @@ unsafe fn pair_at(c: &PaintCtx<'_>, x: i32, y: i32, w: i32, label_w: i32, label:
         SelectObject(c.hdc, old);
         let r = RECT { left: x + label_w, top: y, right: x + w - c.s(6), bottom: y + line };
         text(c.hdc, value, &r, DT_LEFT | DT_END_ELLIPSIS);
+        let rect = RECT { left: x, top: y, right: x + w, bottom: y + line };
+        c.fields.borrow_mut().push(Field { rect, label: label.into(), value: value.into() });
         r
     }
 }
@@ -636,12 +666,42 @@ mod tests {
                             comment: comment.then(|| ("Comment:", "a comment".to_owned())),
                             scroll,
                             comment_cut: Default::default(),
+                            fields: Default::default(),
                         };
                         assert_eq!(
                             general(&c),
                             general_height(dpi, suspicious, comment),
                             "dpi {dpi}, suspicious {suspicious}, comment {comment}, scroll {scroll}"
                         );
+                        // issue #34: every field painted is there for the menu, apart from
+                        // the others, where it shows (after the scroll)
+                        let fields = c.fields.borrow();
+                        let want = 2 + 12 + 1 + suspicious as usize + 6 + 1 + comment as usize + 1;
+                        assert_eq!(fields.len(), want);
+                        for (i, a) in fields.iter().enumerate() {
+                            for b in &fields[i + 1..] {
+                                let apart = a.rect.right <= b.rect.left
+                                    || b.rect.right <= a.rect.left
+                                    || a.rect.bottom <= b.rect.top
+                                    || b.rect.bottom <= a.rect.top;
+                                assert!(apart, "{} and {} overlap", a.label, b.label);
+                            }
+                        }
+                        let hash = fields.iter().find(|f| f.label == tr!(GenHash)).unwrap();
+                        let on = POINT { x: hash.rect.right - 1, y: hash.rect.top + 1 };
+                        assert_eq!(field_at(&fields, on).map(|f| f.label.as_str()), Some(tr!(GenHash)));
+                        let end = c.rc.top - scroll + general_height(dpi, suspicious, comment);
+                        assert!(field_at(&fields, POINT { x: on.x, y: end + 5 }).is_none());
+                        let all = copy_all(&fields);
+                        // a line each for the fields with a value, in order, Windows line breaks
+                        let lines: Vec<String> = fields
+                            .iter()
+                            .filter(|f| !f.value.trim().is_empty())
+                            .map(|f| format!("{} {}", f.label.trim(), f.value.trim()))
+                            .collect();
+                        assert!(!lines.is_empty());
+                        assert_eq!(all, lines.join("\r\n"));
+                        assert_eq!(all.contains("a comment"), comment);
                     }
                 }
             }
@@ -670,6 +730,7 @@ mod tests {
                     comment: Some(("Comment:", text.to_owned())),
                     scroll: 0,
                     comment_cut: Default::default(),
+                    fields: Default::default(),
                 };
                 general(&c);
                 assert_eq!(c.comment_cut.get().is_some(), cut, "{text}");

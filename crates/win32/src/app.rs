@@ -415,6 +415,9 @@ mod cmd {
     pub const LIMIT_CUSTOM: u16 = 173;
     /// Help > What's New (D105).
     pub const WHATS_NEW: u16 = 174;
+    /// The General tab's menu (issue #34): Copy (the field under the pointer) and Copy All.
+    pub const GENERAL_COPY: u16 = 175;
+    pub const GENERAL_COPY_ALL: u16 = 176;
     /// A detail table's header menu (issue #24): [`cmd::DETAIL_COLUMN_BASE`] + the model's column.
     pub const DETAIL_COLUMN_BASE: u16 = 2400;
     /// File > Profiles' list, by `profile::menu` index (at most 256 entries).
@@ -1315,6 +1318,8 @@ thread_local! {
     /// The General tab's tooltip with the whole comment, and what it was last set to
     /// ([`sync_comment_tip`]).
     static COMMENT_TIP: RefCell<(HWND, Option<(RECT, String)>)> = const { RefCell::new((null_mut(), None)) };
+    /// The General tab's fields as last painted, for its right-click menu ([`general_menu`]).
+    static GENERAL_FIELDS: RefCell<Vec<crate::details::Field>> = const { RefCell::new(Vec::new()) };
     /// The category list's client width at its last `WM_SIZE` ([`tree_proc`]).
     static TREE_WIDTH: std::cell::Cell<i32> = const { std::cell::Cell::new(0) };
 }
@@ -5427,6 +5432,35 @@ unsafe fn on_context_menu(hwnd: HWND, target: HWND, lparam: LPARAM) {
             files_menu(hwnd, files_lv, p);
         } else if target == peers_lv {
             peers_menu(hwnd, p);
+        } else if is_general_panel(target) {
+            general_menu(hwnd, target, p, lparam == -1);
+        }
+    }
+}
+
+/// The General tab's menu (issue #34): Copy puts the value of the field under the pointer on
+/// the clipboard (greyed elsewhere, and from the keyboard), Copy All every field as
+/// `Label: value` lines (greyed while no torrent is selected).
+unsafe fn general_menu(hwnd: HWND, panel: HWND, p: POINT, keyboard: bool) {
+    unsafe {
+        let mut at = p;
+        ScreenToClient(panel, &mut at);
+        let (value, all) = GENERAL_FIELDS.with(|f| {
+            let f = f.borrow();
+            let value =
+                if keyboard { None } else { crate::details::field_at(&f, at).map(|f| f.value.clone()) };
+            (value.filter(|v| !v.is_empty()), crate::details::copy_all(&f))
+        });
+        let menu = CreatePopupMenu();
+        append_flags(menu, grayed(value.is_none()), cmd::GENERAL_COPY, tr!(GenCopy));
+        append_flags(menu, grayed(all.is_empty()), cmd::GENERAL_COPY_ALL, tr!(GenCopyAll));
+        let text = match popup(hwnd, menu, p.x, p.y) {
+            cmd::GENERAL_COPY => value,
+            cmd::GENERAL_COPY_ALL => Some(all),
+            _ => None,
+        };
+        if let Some(text) = text {
+            crate::dialogs::set_clipboard_text(hwnd, &text);
         }
     }
 }
@@ -10821,12 +10855,14 @@ unsafe extern "system" fn panel_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpara
                         comment,
                         scroll: if page == Some(Page::General) { a.general_scroll } else { 0 },
                         comment_cut: Default::default(),
+                        fields: Default::default(),
                     };
                     if let Some(p) = page {
                         crate::details::paint(p, &ctx);
                     }
                     if page == Some(Page::General) {
                         cut = ctx.comment_cut.get().zip(ctx.comment.as_ref().map(|(_, t)| t.clone()));
+                        GENERAL_FIELDS.with(|f| *f.borrow_mut() = ctx.fields.take());
                     }
                 });
                 if page == Some(Page::General) {

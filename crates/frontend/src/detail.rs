@@ -1211,6 +1211,18 @@ pub fn general(st: &TorrentStatus, user_paused: bool) -> General {
     }
 }
 
+/// The General tab's Copy All (issue #34): one `Label: value` line per field in the order the
+/// tab shows them, the fields without a value left out.
+pub fn general_copy_all<'a>(fields: impl IntoIterator<Item = (&'a str, &'a str)>) -> String {
+    let lines: Vec<String> = fields
+        .into_iter()
+        .map(|(label, value)| (label.trim(), value.trim()))
+        .filter(|(_, value)| !value.is_empty())
+        .map(|(label, value)| format!("{label} {value}"))
+        .collect();
+    lines.join("\n")
+}
+
 /// The General tab's Comment line: none for an empty comment, and the text on one line (a
 /// comment's line breaks and runs of spaces as single spaces), as the Add dialog shows it.
 pub fn comment_row(comment: &str) -> Option<(&'static str, String)> {
@@ -1781,6 +1793,14 @@ mod tests {
             is_web_seed: false,
             url: None,
         }
+    }
+
+    /// Issue #34: Copy All gives a line per field with a value, in order.
+    #[test]
+    fn copy_all_lists_the_fields_with_values() {
+        let text = general_copy_all([("Save As:", "/data/x"), ("Remaining:", ""), ("Hash:", " AB12 ")]);
+        assert_eq!(text, "Save As: /data/x\nHash: AB12");
+        assert_eq!(general_copy_all([]), "");
     }
 
     #[test]
