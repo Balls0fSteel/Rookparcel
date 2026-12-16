@@ -1,6 +1,6 @@
 # Planning and changelog history
 
-Last updated: 2026-12-14_141233_1797253953
+Last updated: 2026-12-16_140352_1797426232
 
 Start with [PLAN.md](../../PLAN.md) and [CHANGELOG.md](../../CHANGELOG.md). Active decision rationale is in [DECISIONS.md](../DECISIONS.md); detailed unfinished work is in [BACKLOG.md](../BACKLOG.md).
 
@@ -162,3 +162,4 @@ Keep archives as plain Markdown so Git diffs, repository browsing and targeted s
 | [Changelog, test timing](CHANGELOG-2026-12-12-test-timing-2026-12-14_141233_1797253953.md) | `2026-12-12_104126_1797068486` through `2026-12-12_113600_1797071760` | Moved verbatim on 2026-12-14_141233_1797253953. |
 | [Changelog, Mac notarization](CHANGELOG-2026-12-12-mac-notarization-2026-12-15_084734_1797320854.md) | `2026-12-12_161605_1797088565` through `2026-12-13_102858_1797154138` | Four entries (Mac signing and notarization, a build cleanup) moved verbatim on 2026-12-15_084734_1797320854. |
 | [Changelog, 1.3.23-1.3.25](CHANGELOG-2026-12-13-win32-mac-fixes-2026-12-15_093850_1797323930.md) | `2026-12-13_132652_1797164812` through `2026-12-13_165852_1797177532` | Five entries (1.3.23-1.3.25 Win32 and Mac fixes, the #30 investigation, Homebrew stopped) moved verbatim on 2026-12-15_093850_1797323930. |
+| [Changelog, 1.3.26-1.3.29](CHANGELOG-2026-12-13-1.3.26-distribution-2026-12-16_140352_1797426232.md) | `2026-12-13_170429_1797177869` through `2026-12-13_232610_1797200770` | 9 entries (1.3.26-1.3.29, its publication, privacy cleanups, Linux distribution options) moved verbatim on 2026-12-16_140352_1797426232. |
