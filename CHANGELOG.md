@@ -4,6 +4,13 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-16_142129_1797427289 — Local Debian ARM64 build VM
+
+- Set up the owner's new Debian 13 ARM64 VM for builds: SSH, Rust 1.100 with nextest, GTK 4.18,
+  and an amd64 cross toolchain (multiarch GTK and OpenSSL, `qemu-user` for tests). From 1.3.41:
+  the GTK and nox release build took 47 s native and 43 s for amd64; the 44 GTK tests passed
+  under Xvfb on both. See "Local Linux builds" in AGENTS.md.
+
 ## 2026-12-16_141251_1797426771 — rookparcel-nox 1.3.39 public in the Snap Store
 
 - At the owner's request: released `rookparcel-nox` revisions 1 (amd64) and 2 (arm64) to

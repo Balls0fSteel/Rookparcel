@@ -34,3 +34,12 @@
   `cargo clean --manifest-path fuzz/Cargo.toml`) when `target/` is past ~30 GB. Remove
   finished agent worktrees with `git worktree remove`, after checking that their changes are
   committed, and `git worktree prune`. Note the space freed in `CHANGELOG.md`.
+
+## Local Linux builds
+
+- The owner's local Debian 13 ARM64 VM (all desktops) builds and tests the GTK and nox crates
+  natively and for amd64: `cargo build --target x86_64-unknown-linux-gnu` cross-links against
+  Debian's amd64 multiarch GTK 4.18 and OpenSSL, and tests for that target run under
+  `qemu-user` (`xvfb-run cargo nextest run --target x86_64-unknown-linux-gnu -p rookparcel-gtk`).
+  How to reach it is in the owner's machine notes, not here. Snaps and release checks for core24
+  still need Ubuntu 24.04 (`packaging/snap/build.sh` rejects newer glibc).
