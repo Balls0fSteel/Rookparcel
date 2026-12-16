@@ -185,20 +185,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
 - [MSIX requirements](docs/STORE.md) cover the Partner Center handoff, Windows
   tests, licence, privacy and listing materials. The first test needs no account.
   Packaging and certification are pending.
-
-## 2026-12-14_005710_1797206230 — AMD64 Snaps
-
-- Both [1.3.31 packages](docs/work/done/snap-amd64.md) passed native Ubuntu 24.04 checks including local revision changes and rollback. 303 nextest cases and the standalone search helper passed.
-- Restored executable modes for all six Snap scripts in clean checkouts.
-
-## 2026-12-14_003919_1797205159 — 1.3.31, headless Snap
-
-- [ARM64 nox](docs/work/done/snap-nox.md) ships a CLI and an opt-in service.
-  The Web UI binds to loopback. Login, torrent and file contents survived a
-  restart, forced crash, local upgrade and rollback. All 260 enabled nox tests passed.
-- Snap builds skip two denied disk type checks. No further nox denials in the
-  repeat run. GTK desktop activation passed. Cleared 2.0 GiB of VM build output.
-
-## 2026-12-14_001327_1797203607 — 1.3.30, GTK Snap
-
-- [ARM64 snap](docs/work/snap.md) passed strict confinement startup, magnet forwarding and restart. Both GTK builds passed 43 tests. Private upload stopped at CLI authentication.
