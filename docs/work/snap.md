@@ -24,6 +24,12 @@ with the dashboard or `snapcraft revisions rookparcel`.
 - [x] [Native AMD64 checks](done/snap-amd64.md) passed on Ubuntu 24.04.
   Confirmed that GTK disables denied power actions and leaves Quit enabled.
   Local revision changes and rollback preserved the profile.
+- [x] **Why the dashboard says "Private" (checked 2026-12-16):** both `rookparcel` and
+  `rookparcel-nox` are registered in the Global store with **no revisions**. A name with nothing
+  uploaded is shown as private, and its settings page offers no visibility switch until a first
+  revision exists ("No published revision yet"). So nothing is wrong with the account; the
+  upload below has simply not happened. After an upload, a revision is visible to the public
+  only once it is released to a channel and the snap's Settings say Public.
 - [ ] Upload the GTK build privately with
   [no channel](../RELEASING.md#snap). The original ARM64 1.3.30 attempt
   stopped at CLI authentication. Browser sign-in is separate. Use the owner's
