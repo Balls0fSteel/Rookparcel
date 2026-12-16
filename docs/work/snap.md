@@ -87,9 +87,15 @@ with the dashboard or `snapcraft revisions rookparcel`.
   (revision 2, arm64, certainly needs re-uploading: `dist/rookparcel_1.3.39_arm64.snap`, checksum
   in the table above). The current upload login expires 2026-12-17 22:59 UTC; make a new one the
   same way if needed.
-- [ ] **Going public (needs the owner's word, and a login with `package_release`):** release the
-  revisions to `stable` (nox now, GTK after review), then set each snap's Settings to Public on
-  snapcraft.io.
+- [x] **`rookparcel-nox` public (2026-12-16, owner's request):** revisions 1 (amd64) and 2
+  (arm64) released to `latest/stable` from the snapcraft.io Releases page, and Settings >
+  Visibility set to Public. The Store API lists 1.3.39 on stable for both; `sudo snap install
+  rookparcel-nox` works for anyone. <https://snapcraft.io/rookparcel-nox>
+- [ ] **`rookparcel` (GTK) public:** after the D-Bus review, release to `latest/stable` and set
+  Visibility to Public the same way.
+- [ ] Mention `snap install rookparcel-nox` on the website download page, README and the wiki's
+  install page (with the service note from [DAEMON.md](../DAEMON.md#headless-snap)); the GTK
+  snap once it is public.
 
 The [initial investigation](done/distribution-channels.md) covers the other
 distribution channels. Public release and account changes are outside this task.

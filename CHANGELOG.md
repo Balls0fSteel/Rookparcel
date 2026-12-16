@@ -4,6 +4,13 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-16_141251_1797426771 — rookparcel-nox 1.3.39 public in the Snap Store
+
+- At the owner's request: released `rookparcel-nox` revisions 1 (amd64) and 2 (arm64) to
+  `latest/stable` and set the snap to Public. The Store API shows 1.3.39 on stable for both
+  architectures (<https://snapcraft.io/rookparcel-nox>). The GTK `rookparcel` stays private,
+  waiting for the D-Bus review.
+
 ## 2026-12-16_140853_1797426533 — Snap D-Bus review: wait, with a declaration request
 
 - The GTK snap's hold cannot be fixed cleanly: a strict snap owns its session bus name only
