@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-17_120117_1797505277
+Updated: 2026-12-17_145951_1797515991
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -33,18 +33,14 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - **Renamed PaTorrent to Rookparcel** (D59, 1.2.5). Open: upgrading a real PaTorrent 1.2 install on each platform.
 - **Artwork:** the app icon is the Postal Rook (D60; [small marks](docs/art/postal-rook-small-2026-11-05/README.md), the stamp from 48 px in `assets/rookparcel-icons`); toolbar candidate C since 1.2.99 (D90, [candidates](docs/art/toolbar-candidates-2026-12-02/README.md)).
 - **Releases.** [Notes](docs/releases/) through 1.3.39 and 1.2.153 (macOS 11–15). RELEASING.md step 5 by hand is open for 1.2.63-1.2.69. Open in BACKLOG: those features' sections, "Security review 1.2.63", "Files tab sort and the unfocused selection" (the owner's retest), "Trackers and Peers tab sort", a macOS swarm-test flake ("Validation").
-- **Version texts.** README, the GitHub wiki and site news are at 1.3.39. Each release, check `git grep -l '1\.3\.39' -- docs/wiki` for the home, installation and update pages in all five languages. Skip BRIEF.md when copying to the wiki.
+- **Version texts.** README, the GitHub wiki and site news are at 1.3.51. Each release, check `git grep -l '1\.3\.51' -- docs/wiki` for the home, installation and update pages in all five languages. Skip BRIEF.md when copying to the wiki.
 - **UI lock (D69, released in 1.2.54; D71's off switch in 1.2.63):** a 4-6 digit PIN hides all three GUIs' windows in the tray; Ctrl or Option at start, or `--reset-lock`, removes a forgotten one; wiki page `Locking-Rookparcel`. Open: BACKLOG "UI lock".
 - **Benchmarks:** [BENCHMARKS.md](docs/BENCHMARKS.md) (on the website; 10,000 torrents in 67.5 MB, qBittorrent 612 MB). BACKLOG "Disk and storage": the SHA-1 suspect without SHA-NI, an unreproduced 10,000-listing delay.
 - Scale baselines: [plan snapshot](docs/archive/PLAN-2026-11-13.md); the low-end gate (item 5) is open.
 
 ## Next steps
 
-- **[Transfer cap](docs/work/done/transfer-cap.md) (D108, 1.3.45-1.3.50, not released).** µTorrent 2.2.1's page on every UI, with monthly periods, a 90 % warning, the metered scope and the Speed tab's graphs. Open checks: BACKLOG "[Transfer cap](docs/BACKLOG.md#transfer-cap-d108-built-2026-12-17-1345-1350)".
-- **rookparcel-nox-static (D107, 1.3.43, not released).** One static `rookparcel-nox` per Linux architecture (musl and OpenSSL 3 linked in; job `nox-static`, [packaging/nox-static](packaging/nox-static/README.md)). Passed in the VM (real download, HTTPS Web UI, sandboxed systemd unit) and on GitHub's runners; musl costs ~13% CPU adding 10,000 torrents, saves memory. Open: a NAS or Pi (BACKLOG). Release day: copy the wiki (Installing pages).
-- **1.3.44 (not released):** a second SIGTERM no longer cuts nox's shutdown short.
-- **Windows Arm64 (D106, 1.3.42, not released).** Release and CI build and test `-windows-arm64.zip` and `-setup.exe` natively on `windows-11-arm`; build, tests and the Arm64 setup pass on the Arm64 VM. Untested: its refusal on an x64 PC. On the first such release: check winget's PR lists arm64; submit the x64 and arm64 MSIX together ([msix](docs/work/msix.md)). Scoop's bucket has arm64 already.
-- **[#34](https://github.com/Balls0fSteel/Rookparcel/issues/34) copy from the General tab (1.3.40-1.3.41, not released).** Done on Win32, GTK and the Web UI (the Mac already could). Answer #34 after the release.
+- **[1.3.51 published](docs/releases/1.3.51.md) (1.3.40–1.3.51, 2026-12-17).** [Transfer cap](docs/work/done/transfer-cap.md) (D108; open checks: BACKLOG "[Transfer cap](docs/BACKLOG.md#transfer-cap-d108-built-2026-12-17-1345-1350)"), Windows Arm64 (D106; untested: the Arm64 setup's refusal on an x64 PC), `rookparcel-nox-static` (D107; open: a NAS or Pi, BACKLOG), nox's second SIGTERM, Copy on the General tab. Protocol 30, peer ID `-RP1017-`. **Open after the release:** answer [#34](https://github.com/Balls0fSteel/Rookparcel/issues/34); the Store submission with x64 and arm64 MSIX together ([msix](docs/work/msix.md), owner uploads); winget by hand until `WINGET_SUBMIT` is set (the 1.3.39 PR still waits); check Scoop's Excavator took 1.3.51 for both architectures; snaps by hand.
 - **[Seeding stops after hours (#30)](docs/work/seeding-stall.md).** 1.3.38 admits incoming peers at the connection limit by replacing idle peers; 1.3.39 limits each remote host to one replacement and shortens the trial handshake. Check peer interest, connection count and router mappings during a real stall. Review Windows runs after Dec 15 13:17 UTC (UPnP off) and Dec 16 11:23 UTC (UPnP on).
 - **1.3.26.** Answer [#28](https://github.com/Balls0fSteel/Rookparcel/issues/28) and [#29](https://github.com/Balls0fSteel/Rookparcel/issues/29) about the Windows fixes.
 - **Windows validation.** When the local test VM answers SSH again, run `tools/windows-clean` on the 1.3.39 zip and setup and the upgrade from 1.3.26; check the GTK AppImage and Flatpak on a Linux desktop. Hosted installer checks passed.

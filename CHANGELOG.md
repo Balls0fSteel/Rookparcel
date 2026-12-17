@@ -4,6 +4,22 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-17_150109_1797516069 — 1.3.51 published
+
+- **GitHub:** [v1.3.51](https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.51)
+  published 13:59 UTC. Release run 50066134690: all 19 jobs green (Windows x64 and Arm64
+  install tests, AppImage starts, nox-static distro tests, Flatpak, Docker). The draft's 20 files
+  were downloaded and all 19 checksums in `SHA256SUMS` matched. The macOS dmg holds a universal,
+  validly signed 1.3.51 app. nox for macOS arm64 reports 1.3.51. The `macos-gui-start`
+  screenshot shows the Setup Guide.
+- **Went out:** `update.txt` `stable=1.3.51`; site news and the home page's transfer cap
+  feature (no longer "coming"); `ghcr.io/balls0fsteel/rookparcel-nox:1.3.51` and `:latest`
+  (one digest, amd64 and arm64); the GitHub wiki (55 pages: Transfer cap in five languages,
+  version texts; it matched the 1.3.39 copy before, so no outside edits were lost).
+- **Not yet:** winget (the workflow skipped: `WINGET_SUBMIT` unset; the 1.3.39 PR still waits),
+  Scoop (Excavator, within hours), the Microsoft Store (x64 and arm64 MSIX, built on Windows, owner
+  uploads), snaps (by hand). `target/` is 14 GB: no clean needed.
+
 ## 2026-12-17_143901_1797514741 — Release 1.3.51 (1.3.40-1.3.51)
 
 - **In it:** the transfer cap (D108, 1.3.45-1.3.51), native Windows Arm64 zip and setup (D106,
