@@ -146,7 +146,7 @@ Mehr: [Verbindung, Ports und Firewall](Verbindung-Ports-und-Firewall#ip-filter).
 
 ## Übertragungslimit
 
-*Neu in 1.3.47; noch in keiner veröffentlichten Version.*
+*Neu in 1.3.47.*
 
 Die Seite stoppt alle Übertragungen, sobald der Datenverkehr eines Zeitraums ein Limit erreicht, wie bei µTorrent 2.2.1. Ihre Einstellungen sind **Übertragungslimit aktivieren**, **Limittyp:**, **Bandbreitenlimit:** (mit **MB** oder **GB**), **Zeitraum:** (**Die letzten Tage** mit **Tage:** oder **Jeden Monat** mit **Beginnt am Tag:**), **Datenverkehr zählen:** (**Immer**, **Bei getakteten Verbindungen** oder **Solange *Adapter* verbunden ist**) und **Warnen bei 90 % des Limits**. **Verbrauchsverlauf für den gewählten Zeitraum** zeigt den Verbrauch des Zeitraums, ein Diagramm, **Verlauf zurücksetzen** und **Trotzdem fortsetzen**.
 

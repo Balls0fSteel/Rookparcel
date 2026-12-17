@@ -25,7 +25,7 @@ Cada parte, salvo los menús y la lista de torrents, puede ocultarse desde el me
 - **Opciones:** **Preferencias**, **Guía de configuración**, **Descargador RSS...**, los cuatro elementos **Mostrar** de arriba, **Columnas** (consulte [Columnas](#columnas)), **Apagado automático**, **Cerrar a la bandeja** y **Minimizar a la bandeja**.
 - **Ayuda:** **Sitio web de Rookparcel**, **Buscar actualizaciones**, **Estadísticas**, **Donar**, **Acerca de Rookparcel** y **Avisos de terceros**. **Estadísticas** (nuevo en la 1.2.39) muestra lo que Rookparcel subió y descargó en todas sus sesiones y en esta, la proporción de compartición, los datos descartados, los pares conectados y la cola de disco y la caché de lectura; los totales de todas las sesiones se conservan cuando se quitan torrents. **Donar** (nuevo en la 1.2.34) permite abrir la página de donaciones del proyecto en su navegador.
 
-*Novedad de 1.3.29, aún no disponible en ninguna versión publicada.* Elija **PayPal** o **GitHub Sponsors** directamente en **Ayuda > Donar**. En la interfaz web, elija **Donar** en la barra de herramientas o **Más > Donar** en un teléfono.
+*Novedad de 1.3.29.* Elija **PayPal** o **GitHub Sponsors** directamente en **Ayuda > Donar**. En la interfaz web, elija **Donar** en la barra de herramientas o **Más > Donar** en un teléfono.
 
 *Archivo > Perfiles es nuevo en la 1.1.48 y Opciones > Guía de configuración en la 1.1.62.*
 
@@ -115,7 +115,7 @@ Haga clic derecho en los encabezados de columna, o elija **Opciones > Columnas**
 | **Tiempo sembrando** | cuánto tiempo ha sembrado en total, también entre reinicios; el primer clic pone primero el más largo (*nuevo en la 1.3.3*) | no |
 | **Tamaño seleccionado** | el tamaño total de los archivos que eligió descargar | no |
 
-*Novedad de 1.3.28, aún no disponible en ninguna versión publicada.* Ambas columnas excluyen los datos de relleno. **Restante** puede superar el **Tamaño seleccionado** si una pieza contiene también datos de un archivo omitido. En el móvil, elija **Más > Ordenar por > Tamaño seleccionado** para verlo en cada fila.
+*Novedad de 1.3.28.* Ambas columnas excluyen los datos de relleno. **Restante** puede superar el **Tamaño seleccionado** si una pieza contiene también datos de un archivo omitido. En el móvil, elija **Más > Ordenar por > Tamaño seleccionado** para verlo en cada fila.
 
 ### Ordenar
 

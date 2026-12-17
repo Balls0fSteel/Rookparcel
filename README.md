@@ -41,7 +41,7 @@ Please donate - if you can. Your support means the world to us, but only give if
 [Donate with PayPal](https://www.paypal.com/ncp/payment/2UDQNM8TGRUA4) or [sponsor on GitHub](https://github.com/sponsors/Balls0fSteel). You can also find both options on the [donation page](https://balls0fsteel.github.io/Rookparcel/donate.html), available from **Help > Donate** or **Donate** in the Web UI.
 
 > [!NOTE]
-> **Rookparcel 1.3.39 is the latest stable release.** It has been used mostly by its author so far, and nothing is code-signed. Do not use it on private trackers yet: its client ID is not whitelisted anywhere.
+> **Rookparcel 1.3.51 is the latest stable release.** It has been used mostly by its author so far, and nothing is code-signed. Do not use it on private trackers yet: its client ID is not whitelisted anywhere.
 >
 > Feedback and [bug reports](https://github.com/Balls0fSteel/Rookparcel/issues) are welcome.
 
@@ -80,18 +80,18 @@ Every GUI can also drive a `rookparcel-nox` on another machine (File > Connect t
 - **Your setup:** profiles (`--profile work`, File > Profiles) for several independent copies side by side, and portable mode on every platform. Also 34 languages, a dark mode, nine Web UI themes plus your own CSS, and importers for µTorrent and qBittorrent torrents.
 - **Staying out of the way:** a mode that keeps your ping low while downloading, and smart disk I/O, both on the Gaming page. Checks continue where they stopped, and a torrent whose drive is gone keeps its pieces and starts again when the drive is back.
 - **Safety:** all transfers are held if a proxy or network binding would be lost. A PIN lock hides the windows in the tray, and the Web UI can use HTTPS.
-- **Extras:** Help > Statistics with all-time totals, Run Program on torrent events, the scheduler, Auto Shutdown, and trackers added to new downloads.
+- **Extras:** a transfer cap that stops at a monthly or rolling data allowance (from 1.3.47), Help > Statistics with all-time totals, Run Program on torrent events, the scheduler, Auto Shutdown, and trackers added to new downloads.
 
 For what changed release by release, see the [News](https://balls0fsteel.github.io/Rookparcel/news.html) page.
 
 ## Download
 
-Release builds are on the [Releases page](https://github.com/Balls0fSteel/Rookparcel/releases); the newest is [1.3.39](https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.39). The archives need no installation: unpack and run. Windows also has an installer. Each release has `SHA256SUMS` and notes with the first-run steps for each platform.
+Release builds are on the [Releases page](https://github.com/Balls0fSteel/Rookparcel/releases); the newest is [1.3.51](https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.51). The archives need no installation: unpack and run. Windows also has an installer. Each release has `SHA256SUMS` and notes with the first-run steps for each platform.
 
 | Platform | File | What is inside |
 |---|---|---|
-| Windows 10 / 11, x64 | `rookparcel-<version>-windows-x64.zip` | `rookparcel.exe` (the GUI) and `rookparcel-nox.exe` (the daemon); statically linked, no runtime needed |
-| Windows 10 / 11, x64, installer | `rookparcel-<version>-windows-x64-setup.exe` | the same two programs, installed for you (no administrator rights) or for all users, with a Start menu entry, an optional desktop shortcut, `.torrent` / `magnet:` associations and an uninstaller ([packaging/windows](packaging/windows/README.md)) |
+| Windows 10 / 11, x64 or Arm64 | `rookparcel-<version>-windows-<arch>.zip` (`x64`, `arm64`) | `rookparcel.exe` (the GUI) and `rookparcel-nox.exe` (the daemon); statically linked, no runtime needed |
+| Windows 10 / 11, x64 or Arm64, installer | `rookparcel-<version>-windows-<arch>-setup.exe` | the same two programs, installed for you (no administrator rights) or for all users, with a Start menu entry, an optional desktop shortcut, `.torrent` / `magnet:` associations and an uninstaller ([packaging/windows](packaging/windows/README.md)) |
 | Linux desktop, x86_64 or aarch64 | `Rookparcel-<version>-<arch>.AppImage` | the GTK 4 GUI with its libraries bundled (glibc 2.35 or newer: Ubuntu 22.04, Debian 12, Fedora 36) |
 | Linux desktop, Flatpak | `Rookparcel-<version>-<arch>.flatpak` | the GTK 4 GUI on the GNOME 51 runtime from Flathub |
 | Linux, plain binaries | `rookparcel-<version>-linux-<arch>.tar.gz` | `rookparcel-gtk`, `rookparcel-nox`, the desktop entry and the systemd units; they use the system's GTK 4.12+ and OpenSSL 3 |

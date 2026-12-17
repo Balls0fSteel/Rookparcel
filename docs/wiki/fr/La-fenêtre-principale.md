@@ -25,7 +25,7 @@ Chaque élément, sauf les menus et la liste des torrents, peut être masqué de
 - **Options :** **Préférences**, **Assistant de configuration**, **Téléchargeur RSS...**, les quatre éléments **Afficher** ci-dessus, **Colonnes** (voir [Colonnes](#colonnes)), **Arrêt automatique**, **Fermer dans la zone de notification** et **Réduire dans la zone de notification**.
 - **Aide :** **Site web de Rookparcel**, **Rechercher des mises à jour**, **Statistiques**, **Faire un don**, **À propos de Rookparcel** et **Mentions des tiers**. **Statistiques** (nouveau dans la 1.2.39) montre ce que Rookparcel a envoyé et reçu pendant toutes ses sessions et pendant celle-ci, le ratio de partage, les données jetées, les pairs connectés ainsi que la file du disque et le cache de lecture ; les totaux de tous les temps restent quand des torrents sont supprimés. **Faire un don** (nouveau dans la 1.2.34) permet d’ouvrir la page des dons du projet dans votre navigateur.
 
-*Nouveauté de la version 1.3.29, pas encore disponible dans une version publiée.* Choisissez directement **PayPal** ou **GitHub Sponsors** dans **Aide > Faire un don**. Dans l’interface Web, choisissez **Faire un don** dans la barre d’outils ou **Plus > Faire un don** sur un téléphone.
+*Nouveauté de la version 1.3.29.* Choisissez directement **PayPal** ou **GitHub Sponsors** dans **Aide > Faire un don**. Dans l’interface Web, choisissez **Faire un don** dans la barre d’outils ou **Plus > Faire un don** sur un téléphone.
 
 *Fichier > Profils existe depuis la 1.1.48 et Options > Assistant de configuration depuis la 1.1.62.*
 
@@ -115,7 +115,7 @@ Faites un clic droit sur les en-têtes de colonnes, ou choisissez **Options > Co
 | **Temps de partage** | combien de temps il a été partagé au total, redémarrages compris ; le premier clic met le plus long en premier (*nouveau dans la 1.3.3*) | non |
 | **Taille de la sélection** | la taille totale des fichiers que vous avez choisi de télécharger | non |
 
-*Nouveauté de la version 1.3.28, pas encore disponible dans une version publiée.* Les deux colonnes excluent les données de remplissage. **Restant** peut dépasser la **Taille de la sélection** si une pièce contient aussi des données d’un fichier ignoré. Sur un téléphone, choisissez **Plus > Trier par > Taille de la sélection** pour l’afficher sur chaque ligne.
+*Nouveauté de la version 1.3.28.* Les deux colonnes excluent les données de remplissage. **Restant** peut dépasser la **Taille de la sélection** si une pièce contient aussi des données d’un fichier ignoré. Sur un téléphone, choisissez **Plus > Trier par > Taille de la sélection** pour l’afficher sur chaque ligne.
 
 ### Tri
 

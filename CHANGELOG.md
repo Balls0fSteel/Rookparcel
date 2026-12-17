@@ -4,6 +4,18 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-17_143901_1797514741 — Release 1.3.51 (1.3.40-1.3.51)
+
+- **In it:** the transfer cap (D108, 1.3.45-1.3.51), native Windows Arm64 zip and setup (D106,
+  1.3.42), `rookparcel-nox-static` (D107, 1.3.43), Copy on the General tab (#34, 1.3.40-1.3.41),
+  nox's second SIGTERM (1.3.44). Remote protocol 30; peer ID stays `-RP1017-` (no wire change:
+  the engine only meters its traffic and halts for the cap). Notes: `docs/releases/1.3.51.md`.
+- **Before tagging:** CI, Fuzz and FreeBSD green for 1.3.51; libtorrent has nothing newer than
+  2.0.16 / 2.1.3. README, the wiki (five languages) and the Flatpak metainfo name 1.3.51; the
+  wiki's "not in a published release yet" notes are gone (1.3.28-1.3.29's were stale since
+  1.3.39). The website's news entry and the end of "Coming in the next release" go out after
+  publishing (RELEASING step 2).
+
 ## 2026-12-17_135950_1797512390 — Downgrade to the Store's 1.3.35 checked
 
 - **Why:** the Store copy (1.3.35) lags the setup and zip, and a user can switch between the two
@@ -160,45 +172,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
   kept; the interrupted download resumed and both files matched. Details: [msix.md](docs/work/msix.md).
 - **Store update notice:** already as wanted, no change: Store builds have no update check or
   notice, and Help > Check for Updates opens Rookparcel's Store page.
-
-## 2026-12-16_145042_1797429042 — Arm64 for Scoop now, and for the Microsoft Store (D106)
-
-- **Scoop:** Excavator updates only the architectures a manifest already has, so the live
-  bucket (and `packaging/scoop`) got an `arm64` entry now, on 1.3.39's x64 zip (what Arm64 PCs
-  got through the fallback); autoupdate moves it to the Arm64 zip from the next release, with
-  no hand step. Bucket commit `456e1b1`.
-- **winget:** unchanged. The pending first PR (1.3.39) has no Arm64 setup to list, and editing
-  it would requeue the moderation; the release workflow's PRs carry arm64 from 1.3.42.
-- **Microsoft Store:** `packaging/msix/build.ps1` and `test.ps1` take `-Arch arm64`. The Arm64
-  prototype pair passed the full test in both orders on the Arm64 VM ([msix.md](docs/work/msix.md)).
-  The next submission should carry both packages; the Store gives each PC its own.
-
-## 2026-12-16_143618_1797428178 — Native Arm64 Windows build (D106, 1.3.42)
-
-- The release builds `rookparcel-<version>-windows-arm64.zip` and `-windows-arm64-setup.exe`
-  natively on `windows-11-arm`, with the same install, update and uninstall test as x64, and a
-  check that each zip's executables are for the job's machine. CI tests the workspace on
-  `windows-11-arm` too. The NSIS script takes `/DARCH=arm64`: that setup refuses a PC that is not
-  Arm64. The in-app updater fetches its own architecture's setup. The website keeps x64 as the
-  Windows button and links the Arm64 files beside it. winget's PR takes both setups; Scoop's
-  autoupdate has an `arm64` entry (the bucket needs it added once by hand, RELEASING step 7).
-- Checked on the owner's Arm64 Windows 11 VM: native release build (both executables machine
-  0xAA64), all 2,439 workspace tests pass (desktop session), and the release job's setup test
-  passes for the Arm64 setup: install, associations, `/UPDATE` restart, clean uninstall. Over SSH
-  the restart step fails for lack of a desktop; in the desktop session it passes. NSIS 3.13
-  (pinned checksum) is now in the VM at `C:\Tools\NSIS`. Not checked: the Arm64 setup's refusal
-  on an x64 PC (no x64 Windows at hand).
-
-## 2026-12-16_142129_1797427289 — Local Debian ARM64 build VM
-
-- Set up the owner's new Debian 13 ARM64 VM for builds: SSH, Rust 1.100 with nextest, GTK 4.18,
-  and an amd64 cross toolchain (multiarch GTK and OpenSSL, `qemu-user` for tests). From 1.3.41:
-  the GTK and nox release build took 47 s native and 43 s for amd64; the 44 GTK tests passed
-  under Xvfb on both. See "Local Linux builds" in AGENTS.md.
-
-## 2026-12-16_141251_1797426771 — rookparcel-nox 1.3.39 public in the Snap Store
-
-- At the owner's request: released `rookparcel-nox` revisions 1 (amd64) and 2 (arm64) to
-  `latest/stable` and set the snap to Public. The Store API shows 1.3.39 on stable for both
-  architectures (<https://snapcraft.io/rookparcel-nox>). The GTK `rookparcel` stays private,
-  waiting for the D-Bus review.

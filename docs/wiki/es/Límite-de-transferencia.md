@@ -4,7 +4,7 @@
 
 Esta página trata del límite de transferencia de Rookparcel: un tope de los datos que Rookparcel puede enviar y recibir durante un período, tras el cual detiene todas las transferencias. Está pensado para planes de datos móviles y otras conexiones que cobran o limitan por volumen. Funciona como el Transfer Cap de µTorrent 2.2.1.
 
-*Nuevo en 1.3.47 (la página y el límite), 1.3.48 (detección de conexiones de uso medido en Windows, GTK y `rookparcel-nox`) y 1.3.49 (los gráficos de la pestaña Velocidad). Todavía no está en ninguna versión publicada.*
+*Nuevo en 1.3.47 (la página y el límite), 1.3.48 (detección de conexiones de uso medido en Windows, GTK y `rookparcel-nox`) y 1.3.49 (los gráficos de la pestaña Velocidad).*
 
 ## Qué hace
 

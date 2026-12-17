@@ -25,7 +25,7 @@ Jeder Teil außer den Menüs und der Torrent-Liste kann im Menü **Optionen** au
 - **Optionen:** **Einstellungen**, **Einrichtungsassistent**, **RSS-Downloader...**, die vier oben genannten Einträge **Anzeigen**, **Spalten** (siehe [Spalten](#spalten)), **Automatisch herunterfahren**, **Beim Schließen in den Infobereich** und **Beim Minimieren in den Infobereich**.
 - **Hilfe:** **Rookparcel-Website**, **Nach Updates suchen**, **Statistik**, **Spenden**, **Über Rookparcel** und **Hinweise zu Drittanbietern**. **Statistik** (neu in 1.2.39) zeigt, was Rookparcel in allen seinen Sitzungen und in dieser hoch- und heruntergeladen hat, das Verhältnis, die verworfenen Daten, die verbundenen Peers sowie die Datenträger-Warteschlange und den Lese-Cache; die Gesamtsummen bleiben erhalten, wenn Torrents entfernt werden. **Spenden** (neu in 1.2.34) bietet die Möglichkeit, die Spendenseite des Projekts im Browser zu öffnen.
 
-*Neu in 1.3.29, noch in keiner veröffentlichten Version enthalten.* Unter **Hilfe > Spenden** können Sie direkt **PayPal** oder **GitHub Sponsors** wählen. In der Weboberfläche wählen Sie **Spenden** in der Symbolleiste oder auf dem Smartphone **Mehr > Spenden**.
+*Neu in 1.3.29.* Unter **Hilfe > Spenden** können Sie direkt **PayPal** oder **GitHub Sponsors** wählen. In der Weboberfläche wählen Sie **Spenden** in der Symbolleiste oder auf dem Smartphone **Mehr > Spenden**.
 
 *Datei > Profile ist neu in 1.1.48 und Optionen > Einrichtungsassistent in 1.1.62.*
 
@@ -115,7 +115,7 @@ Klicken Sie die Spaltenköpfe mit der rechten Maustaste an oder wählen Sie **Op
 | **Seeding-Zeit** | wie lange er insgesamt geseedet hat, auch über Neustarts hinweg; der erste Klick sortiert die längste zuerst (*neu in 1.3.3*) | nein |
 | **Größe der Auswahl** | die Gesamtgröße der zum Herunterladen ausgewählten Dateien | nein |
 
-*Neu in 1.3.28, noch in keiner veröffentlichten Version enthalten.* Beide Größenangaben lassen Fülldaten aus. **Verbleibend** kann größer als die **Größe der Auswahl** sein, wenn ein Teilstück auch Daten einer übersprungenen Datei enthält. Auf dem Smartphone zeigt **Mehr > Sortieren nach > Größe der Auswahl** die Größe in jeder Zeile an.
+*Neu in 1.3.28.* Beide Größenangaben lassen Fülldaten aus. **Verbleibend** kann größer als die **Größe der Auswahl** sein, wenn ein Teilstück auch Daten einer übersprungenen Datei enthält. Auf dem Smartphone zeigt **Mehr > Sortieren nach > Größe der Auswahl** die Größe in jeder Zeile an.
 
 ### Sortieren
 

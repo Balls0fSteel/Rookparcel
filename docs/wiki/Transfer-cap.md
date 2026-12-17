@@ -2,7 +2,7 @@
 
 This page covers Rookparcel's Transfer Cap: a limit on how much data Rookparcel may send and receive over a period, after which it stops every transfer. It is meant for mobile data plans and other connections that bill or throttle by the byte. It works like the Transfer Cap of µTorrent 2.2.1.
 
-*New in 1.3.47 (the page and the cap), 1.3.48 (metered-connection detection on Windows, GTK and `rookparcel-nox`) and 1.3.49 (the Speed tab's graphs). Not in a published release yet.*
+*New in 1.3.47 (the page and the cap), 1.3.48 (metered-connection detection on Windows, GTK and `rookparcel-nox`) and 1.3.49 (the Speed tab's graphs).*
 
 ## What it does
 

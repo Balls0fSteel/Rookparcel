@@ -145,7 +145,7 @@ More: [Connection, ports and firewall](Connection-ports-and-firewall#ip-filter).
 
 ## Transfer Cap
 
-*New in 1.3.47; not in a published release yet.*
+*New in 1.3.47.*
 
 The page stops every transfer once the traffic of a period reaches a cap, as µTorrent 2.2.1's did. Its settings are **Enable Transfer Cap**, **Limit type:**, **Bandwidth cap:** (with **MB** or **GB**), **Time period:** (**The last days** with **Days:**, or **Each month** with **Starts on day:**), **Count traffic:** (**Always**, **On metered connections** or **While *adapter* is connected**) and **Warn me at 90 % of the cap**. **Usage history for selected period** has the period's usage, a chart, **Reset History** and **Resume Anyway**.
 

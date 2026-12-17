@@ -146,7 +146,7 @@ Voir aussi : [Connexion, ports et pare-feu](Connexion-ports-et-pare-feu#filtre-i
 
 ## Limite de transfert
 
-*Nouveau dans la 1.3.47 ; pas encore dans une version publiée.*
+*Nouveau dans la 1.3.47.*
 
 La page arrête tous les transferts dès que le trafic d'une période atteint une limite, comme celle de µTorrent 2.2.1. Ses réglages sont **Activer la limite de transfert**, **Type de limite :**, **Limite de bande passante :** (avec **Mo** ou **Go**), **Période :** (**Les derniers jours** avec **Jours :**, ou **Chaque mois** avec **Commence le jour :**), **Compter le trafic :** (**Toujours**, **Sur les connexions limitées** ou **Tant que *carte* est connecté**) et **Me prévenir à 90 % de la limite**. **Historique d'utilisation de la période sélectionnée** montre l'utilisation de la période, un graphique, **Réinitialiser l'historique** et **Reprendre quand même**.
 

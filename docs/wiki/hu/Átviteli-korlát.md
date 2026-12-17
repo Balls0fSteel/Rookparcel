@@ -4,7 +4,7 @@
 
 Ez az oldal a Rookparcel átviteli korlátját mutatja be: felső határ arra, hogy a Rookparcel egy időszakban mennyi adatot küldhet és fogadhat, és ha elérte, leállít minden átvitelt. Mobil adatcsomagokhoz és más, adatmennyiség szerint számlázott vagy lassított kapcsolatokhoz való. Úgy működik, mint a µTorrent 2.2.1 Transfer Cap funkciója.
 
-*Új az 1.3.47-ben (az oldal és a korlát), az 1.3.48-ban (a mért kapcsolatok felismerése Windowson, GTK-n és a `rookparcel-nox`-ban) és az 1.3.49-ben (a Sebesség fül grafikonjai). Még nem szerepel kiadott verzióban.*
+*Új az 1.3.47-ben (az oldal és a korlát), az 1.3.48-ban (a mért kapcsolatok felismerése Windowson, GTK-n és a `rookparcel-nox`-ban) és az 1.3.49-ben (a Sebesség fül grafikonjai).*
 
 ## Mit csinál
 

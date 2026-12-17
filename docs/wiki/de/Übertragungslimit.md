@@ -4,7 +4,7 @@
 
 Diese Seite behandelt das Übertragungslimit von Rookparcel: eine Obergrenze dafür, wie viele Daten Rookparcel in einem Zeitraum senden und empfangen darf. Ist sie erreicht, hält Rookparcel alle Übertragungen an. Das ist gedacht für Mobilfunktarife und andere Verbindungen, die nach Datenmenge abrechnen oder drosseln. Es funktioniert wie das Übertragungslimit (Transfer Cap) von µTorrent 2.2.1.
 
-*Neu in 1.3.47 (die Seite und das Limit), 1.3.48 (Erkennung getakteter Verbindungen unter Windows, GTK und `rookparcel-nox`) und 1.3.49 (die Diagramme im Tab Geschwindigkeit). Noch in keiner veröffentlichten Version.*
+*Neu in 1.3.47 (die Seite und das Limit), 1.3.48 (Erkennung getakteter Verbindungen unter Windows, GTK und `rookparcel-nox`) und 1.3.49 (die Diagramme im Tab Geschwindigkeit).*
 
 ## Was es tut
 
