@@ -4,6 +4,21 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-17_135950_1797512390 — Downgrade to the Store's 1.3.35 checked
+
+- **Why:** the Store copy (1.3.35) lags the setup and zip, and a user can switch between the two
+  on one profile. Tested on macOS: current 1.3.51 → 1.3.35 → 1.3.51 on one folder.
+- **nox** (`webui.json`, `resume.log`, `usage.dat`): 1.3.35 restored the seeding torrent, kept the
+  proxy, and kept the `lt.transfer_cap_*` lines it cannot read and `ui.whats_new_seen=1.3.51`.
+  Back on 1.3.51 the options were identical to before the downgrade. Nothing was held and no line
+  was flagged as unreadable. Each version change left a `.bak` (D70).
+- **GUI path** (`rookparcel.ini`, the code behind the Windows Store GUI): 1.3.35's Preferences OK
+  (`store`, `guard::confirm`, `mark_seen`) on a file 1.3.51 wrote kept the cap's seven lines and
+  the proxy and added its own change. 1.3.51 then read the cap, the proxy and the change, and
+  offered no What's New pages again.
+- **Limit (by design, not fixable in old builds):** while 1.3.35 runs, the transfer cap is not
+  enforced and its traffic is not counted in `usage.dat`.
+
 ## 2026-12-17_135040_1797511840 — Transfer cap review fixes (1.3.51)
 
 - **Review:** after the push, Codex (the engine), agy/Gemini (metered detection, the Web UI) and

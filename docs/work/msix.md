@@ -4,6 +4,14 @@
 without losing files or allowing concurrent writers (D46). See the
 [release checklist](../STORE.md) and [build and test commands](../../packaging/msix/README.md).
 
+## A lagging Store copy on a newer profile (2026-12-17_135950_1797512390)
+
+- [x] On macOS, 1.3.51 → 1.3.35 (the Store's) → 1.3.51 on one profile: torrents, the proxy and the
+  transfer cap's settings all came back. 1.3.35 keeps the lines it cannot read, and What's New
+  does not ask again. While the old copy runs, the cap is neither enforced nor counted
+  (CHANGELOG).
+- [ ] Not run: the same switch with the real Win32 Store and setup copies on the Windows VM.
+
 ## Store updates of a set-up copy (2026-12-16_160800_1797433680)
 
 - [x] `upgrade-test.ps1` on the Windows 11 ARM64 VM, from the 1.3.35 Store build (rebuilt from
