@@ -329,3 +329,10 @@ These findings take precedence over the sections above where they differ.
   netlistmgr.h; not run on Windows). GTK: GIO's `NetworkMonitor` at start and on every change.
   nox on Linux: NetworkManager's `Metered` through `busctl` every minute on a thread (the Debian
   VM answers `u 4`, guess-no). macOS came with 1.3.47. Remote windows report nothing.
+- **Step 6 (1.3.49):** the Speed tab's graph drop-down on every UI (µTorrent's, with the
+  entries Rookparcel has): Uploads + Downloads (the rates, as before), Transfer Cap (the period
+  so far against the cap, `transfer_cap::speed_chart`) and Transfer History (every byte, 60
+  days, no cap line); one new string, "Transfer History". Each GUI reuses its Preferences chart
+  painter; the Web UI asks `GET /pa/session/usage?graph=cap|history`. The choice lasts while
+  the program runs. Checked: macOS in a macOS 26 VM (both graphs), GTK on the Debian VM (clippy,
+  44 tests, screenshots), the Web UI in the browser pane; Windows only by clippy.

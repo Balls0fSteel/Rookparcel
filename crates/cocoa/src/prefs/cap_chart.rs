@@ -32,6 +32,13 @@ pub(crate) fn build(mtm: MainThreadMarker) -> Retained<RPCanvas> {
     c
 }
 
+/// A chart canvas that takes the room its place gives it (the Speed tab's).
+pub(crate) fn build_flexible(mtm: MainThreadMarker) -> Retained<RPCanvas> {
+    canvas::register(Kind::CapChart, draw, None);
+    let empty = Chart { days: Vec::new(), limit: 0, top: 1 };
+    RPCanvas::new(Kind::CapChart, Box::new(empty), mtm)
+}
+
 /// Shows `chart`, with `lines` (the usage text) for VoiceOver.
 pub(crate) fn set(c: &RPCanvas, chart: Chart, lines: &str) {
     if c.with_value::<Chart, _>(|old| *old == chart) != Some(true) {

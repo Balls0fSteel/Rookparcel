@@ -36,14 +36,13 @@ use rookparcel_frontend::detail::Tab;
 use rookparcel_frontend::tr;
 
 use crate::app::{apply, peek, with_core};
-use crate::canvas::RPCanvas;
 use crate::commands::Command;
 use crate::menu::{self, Item};
 use crate::ui::{self, layout};
 use crate::window::Ui;
 
 /// The tabs' views.
-struct Tabs {
+pub(crate) struct Tabs {
     general: general::General,
     trackers: tables::Table,
     peers: tables::Table,
@@ -51,7 +50,7 @@ struct Tabs {
     peers_page: tables::PeersPage,
     pieces: pieces::Pieces,
     files: files::Files,
-    speed: Retained<RPCanvas>,
+    pub(crate) speed: speed::SpeedTab,
     logger: tables::Table,
 }
 
@@ -59,7 +58,7 @@ thread_local! {
     static TABS: RefCell<Option<Rc<Tabs>>> = const { RefCell::new(None) };
 }
 
-fn tabs() -> Option<Rc<Tabs>> {
+pub(crate) fn tabs() -> Option<Rc<Tabs>> {
     TABS.with(|t| t.borrow().clone())
 }
 
@@ -118,7 +117,7 @@ pub fn install(ui: &Ui) {
             Tab::Peers => t.peers_page.view.clone(),
             Tab::Pieces => t.pieces.view.clone(),
             Tab::Files => t.files.view.clone(),
-            Tab::Speed => Retained::into_super(t.speed.clone()),
+            Tab::Speed => t.speed.view.clone(),
             Tab::Logger => Retained::into_super(t.logger.scroll.clone()),
         };
         let item = ui.tabs.tabViewItemAtIndex(tab.index() as isize);

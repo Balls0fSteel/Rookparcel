@@ -44,7 +44,8 @@ impl CapChart {
     }
 }
 
-fn paint(w: &gtk::Widget, s: &gtk::Snapshot, width: f32, height: f32, chart: &Chart) {
+/// Draws `chart` over the whole canvas; the page and the Speed tab share it.
+pub fn paint(w: &gtk::Widget, s: &gtk::Snapshot, width: f32, height: f32, chart: &Chart) {
     let fg = w.color();
     let line_h = (w.create_pango_layout(Some("Mg")).pixel_size().1 as f32 + 2.0).max(12.0);
     let rtl = w.direction() == gtk::TextDirection::Rtl;

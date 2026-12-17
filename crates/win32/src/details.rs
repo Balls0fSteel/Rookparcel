@@ -2,18 +2,21 @@
 //! Logger. List tabs are owner-data list views; General, Pieces and Speed are painted panels.
 //! The Pieces panel paints the piece map and holds a list view of the pieces being downloaded
 //! under it (µTorrent 2.2.1's Pieces list), its Blocks column drawn by [`block_bar`].
+//! The Speed panel has a drop-down over its graph (D108): the rates, or the transfer cap's
+//! daily chart drawn by [`crate::cap_chart::draw_chart`].
 
 use crate::theme::{self, Brush};
 use rookparcel_core::{PartialPiece, TorrentStatus};
 use rookparcel_frontend::detail::{self, BlockKind, PieceShade, SPEED_SAMPLES};
 pub use rookparcel_frontend::detail::{Detail, Tab as Page};
+use rookparcel_frontend::transfer_cap::{Chart, SpeedGraph};
 use rookparcel_frontend::{columns::RowExtra, fmt, tr};
 use windows_sys::Win32::Foundation::POINT;
 use windows_sys::Win32::Foundation::{COLORREF, RECT};
 use windows_sys::Win32::Graphics::Gdi::{
-    CreatePen, CreateSolidBrush, DT_CALCRECT, DT_END_ELLIPSIS, DT_LEFT, DT_NOPREFIX, DT_RIGHT, DT_RTLREADING,
-    DT_SINGLELINE, DT_VCENTER, DeleteObject, DrawTextW, FillRect, FrameRect, HDC, HFONT, LineTo, MoveToEx,
-    PS_SOLID, Polyline, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
+    CreatePen, CreateSolidBrush, DT_CALCRECT, DT_CENTER, DT_END_ELLIPSIS, DT_LEFT, DT_NOPREFIX, DT_RIGHT,
+    DT_RTLREADING, DT_SINGLELINE, DT_VCENTER, DeleteObject, DrawTextW, FillRect, FrameRect, HDC, HFONT,
+    LineTo, MoveToEx, PS_SOLID, Polyline, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
 };
 
 use crate::util::{rtl, scale, wide};
@@ -155,6 +158,44 @@ pub struct PaintCtx<'a> {
     /// Filled by [`general`] with each field it paints, for the tab's right-click menu's Copy
     /// and Copy All (issue #34).
     pub fields: std::cell::RefCell<Vec<Field>>,
+    /// The Speed tab's graph (D108).
+    pub speed: SpeedView,
+}
+
+/// What the Speed tab's drop-down shows (D108).
+#[derive(Default)]
+pub struct SpeedView {
+    pub graph: SpeedGraph,
+    /// The daily chart for Transfer Cap and Transfer History; `None` for the rates, and for
+    /// Transfer Cap while the cap is off (CapOff in the graph's place then).
+    pub chart: Option<Chart>,
+    /// The drop-down's rectangle in the panel: the rates' legend beside it, the graph under it.
+    pub combo: Option<RECT>,
+    /// The chart's day under the pointer.
+    pub hover: Option<usize>,
+}
+
+/// Where the Speed tab's drop-down goes in a panel at `dpi`: left, top and width (its height
+/// is the combo box's own).
+pub fn speed_combo_place(dpi: u32) -> (i32, i32, i32) {
+    (scale(8, dpi), scale(8, dpi), scale(170, dpi))
+}
+
+/// The Speed tab's parts in the panel `rc` at `dpi`, with the drop-down at `combo` (none in
+/// the tests of old): where the rates' legend row starts (18 px high, beside the drop-down)
+/// and the graph's area under it, the scale's labels included.
+pub fn speed_rows(rc: &RECT, combo: Option<RECT>, dpi: u32) -> (POINT, RECT) {
+    let s = |v| scale(v, dpi);
+    let pad = s(8);
+    let plot_left = rc.left + pad + s(70);
+    let (legend, top) = match combo {
+        None => (POINT { x: plot_left, y: rc.top + pad }, rc.top + pad + s(20)),
+        Some(c) => (
+            POINT { x: plot_left.max(c.right + s(16)), y: c.top + (c.bottom - c.top - s(18)) / 2 },
+            c.bottom.max(rc.top + pad + s(18)) + s(6),
+        ),
+    };
+    (legend, RECT { left: rc.left + pad, top, right: rc.right - pad, bottom: rc.bottom - pad })
 }
 
 /// A field [`general`] painted: its label and value, and the rectangle both take (panel
@@ -520,13 +561,25 @@ unsafe fn pieces(c: &PaintCtx<'_>) {
 unsafe fn speed(c: &PaintCtx<'_>) {
     let d = c.detail;
     let pad = c.s(8);
-    let legend = c.s(20);
-    let plot = RECT {
-        left: c.rc.left + pad + c.s(70),
-        top: c.rc.top + pad + legend,
-        right: c.rc.right - pad,
-        bottom: c.rc.bottom - pad,
-    };
+    let (legend, area) = speed_rows(&c.rc, c.speed.combo, c.dpi);
+    if c.speed.graph != SpeedGraph::Rates {
+        unsafe {
+            match &c.speed.chart {
+                Some(chart) => crate::cap_chart::draw_chart(
+                    c.hdc,
+                    &area,
+                    Some(chart),
+                    c.speed.hover,
+                    theme::sys().window_text,
+                    c.dpi,
+                ),
+                // Transfer Cap with the cap off
+                None => text(c.hdc, tr!(CapOff), &area, DT_CENTER),
+            }
+        }
+        return;
+    }
+    let plot = RECT { left: area.left + c.s(70), ..area };
     if plot.right - plot.left < 20 || plot.bottom - plot.top < 20 {
         return;
     }
@@ -559,24 +612,16 @@ unsafe fn speed(c: &PaintCtx<'_>) {
         DeleteObject(grid);
 
         let (down, up) = d.speed.back().copied().unwrap_or((0, 0));
-        let mut x = plot.left;
+        let mut x = legend.x;
         for (label, color) in [
             (tr!(SpeedDownload, rate = fmt::speed_always(down)), theme::draw().graph_down),
             (tr!(SpeedUpload, rate = fmt::speed_always(up)), theme::draw().graph_up),
         ] {
-            let swatch = RECT {
-                left: x,
-                top: c.rc.top + pad + c.s(4),
-                right: x + c.s(10),
-                bottom: c.rc.top + pad + c.s(14),
-            };
+            let swatch =
+                RECT { left: x, top: legend.y + c.s(4), right: x + c.s(10), bottom: legend.y + c.s(14) };
             fill(c.hdc, &swatch, color);
-            let r = RECT {
-                left: x + c.s(14),
-                top: c.rc.top + pad,
-                right: x + c.s(200),
-                bottom: c.rc.top + pad + c.s(18),
-            };
+            let r =
+                RECT { left: x + c.s(14), top: legend.y, right: x + c.s(200), bottom: legend.y + c.s(18) };
             text(c.hdc, &label, &r, DT_LEFT);
             x += c.s(200);
         }
@@ -614,6 +659,28 @@ unsafe fn speed(c: &PaintCtx<'_>) {
 mod tests {
     use super::*;
     use rookparcel_core::Bitfield;
+
+    /// D108: the drop-down sits over the Speed tab's graph, the rates' legend beside it on
+    /// its row; without one the rates are where they always were.
+    #[test]
+    fn the_speed_graph_goes_under_its_drop_down() {
+        let rc = RECT { left: 0, top: 0, right: 600, bottom: 300 };
+        let (legend, area) = speed_rows(&rc, None, 96);
+        assert_eq!((legend.x, legend.y), (8 + 70, 8));
+        assert_eq!((area.left, area.top, area.right, area.bottom), (8, 28, 592, 292));
+        for dpi in [96, 144, 192] {
+            let (x, y, w) = speed_combo_place(dpi);
+            let combo = RECT { left: x, top: y, right: x + w, bottom: y + scale(23, dpi) };
+            let (legend, area) = speed_rows(&rc, Some(combo), dpi);
+            assert!(legend.x >= combo.right, "the legend beside the drop-down at {dpi} DPI");
+            assert!(legend.y >= combo.top && legend.y + scale(18, dpi) <= combo.bottom + 1);
+            assert!(area.top > combo.bottom, "the graph under it at {dpi} DPI");
+            assert_eq!((area.left, area.right, area.bottom), (x, 600 - x, 300 - x));
+        }
+        // a drop-down shorter than the legend still leaves the legend's row whole
+        let low = RECT { left: 8, top: 8, right: 178, bottom: 16 };
+        assert_eq!(speed_rows(&rc, Some(low), 96).1.top, 8 + 18 + 6);
+    }
 
     #[test]
     fn the_piece_map_leaves_the_rest_of_the_page_to_the_list() {
@@ -667,6 +734,7 @@ mod tests {
                             scroll,
                             comment_cut: Default::default(),
                             fields: Default::default(),
+                            speed: Default::default(),
                         };
                         assert_eq!(
                             general(&c),
@@ -731,6 +799,7 @@ mod tests {
                     scroll: 0,
                     comment_cut: Default::default(),
                     fields: Default::default(),
+                    speed: Default::default(),
                 };
                 general(&c);
                 assert_eq!(c.comment_cut.get().is_some(), cut, "{text}");

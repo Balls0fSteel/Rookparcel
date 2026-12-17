@@ -5,14 +5,15 @@
 //! `sched_grid` draws the scheduler's table. The day under the pointer is named in the corner.
 //!
 //! A window class of its own (`RookparcelCapChart`) for the dialog template; the dialog hands
-//! it the chart with [`set`].
+//! it the chart with [`set`]. The Speed tab's Transfer Cap and Transfer History graphs (D108)
+//! are painted by the same [`draw_chart`], in a part of the tab's panel.
 
 use std::mem::zeroed;
 use std::ptr::null;
 
 use rookparcel_frontend::transfer_cap::Chart;
 use rookparcel_frontend::{fmt, tr};
-use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows_sys::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{
     BeginPaint, BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, CreatePen, CreateSolidBrush, DT_CALCRECT,
     DT_END_ELLIPSIS, DT_LEFT, DT_NOPREFIX, DT_RIGHT, DT_RTLREADING, DT_SINGLELINE, DT_VCENTER, DeleteDC,
@@ -109,13 +110,20 @@ pub(crate) struct Layout {
 }
 
 impl Layout {
+    #[cfg(test)]
     pub(crate) fn new(w: i32, h: i32, label_w: i32, line_h: i32) -> Layout {
-        let left = (label_w + 4).min(w / 3);
+        Layout::in_rect(&RECT { left: 0, top: 0, right: w, bottom: h }, label_w, line_h)
+    }
+
+    /// The layout in `rc` (a part of a window: the Speed tab's area under its drop-down).
+    pub(crate) fn in_rect(rc: &RECT, label_w: i32, line_h: i32) -> Layout {
+        let (w, h) = (rc.right - rc.left, rc.bottom - rc.top);
+        let left = rc.left + (label_w + 4).min(w / 3);
         let plot = RECT {
             left,
-            top: line_h / 2,
-            right: (w - 1).max(left + 1),
-            bottom: (h - line_h - 2).max(line_h),
+            top: rc.top + line_h / 2,
+            right: (rc.left + w - 1).max(left + 1),
+            bottom: (rc.top + h - line_h - 2).max(rc.top + line_h),
         };
         Layout { plot, line_h }
     }
@@ -201,12 +209,17 @@ unsafe fn paint(hwnd: HWND, s: &State) {
     }
 }
 
-/// The layout for `hwnd`'s client area `rc` and its chart's scale label, in `dc`'s font.
+/// The layout in `rc` for its chart's scale label, in `dc`'s font.
 unsafe fn layout_in(dc: HDC, rc: &RECT, chart: Option<&Chart>) -> Layout {
     unsafe {
         let label = chart.map(|c| fmt::size(c.top)).unwrap_or_default();
-        Layout::new(rc.right, rc.bottom, text_width(dc, &label), line_height(dc))
+        Layout::in_rect(rc, text_width(dc, &label), line_height(dc))
     }
+}
+
+/// The day of `chart` at `x`, `y` when it is drawn in `rc` with `dc`'s font.
+pub(crate) unsafe fn hit_in(dc: HDC, rc: &RECT, chart: &Chart, x: i32, y: i32) -> Option<usize> {
+    unsafe { layout_in(dc, rc, Some(chart)).hit(x, y, chart.days.len()) }
 }
 
 /// The chart in `dc`, `rc` being the client area. Disabled (never, today), the text is grey.
@@ -219,11 +232,30 @@ unsafe fn draw(hwnd: HWND, dc: HDC, rc: &RECT, s: &State) {
         SetBkMode(dc, TRANSPARENT as i32);
         let sys = theme::sys();
         SetTextColor(dc, if enabled { sys.button_text } else { sys.gray_text });
-        let p = theme::draw();
-        let l = layout_in(dc, rc, s.chart.as_ref());
-        fill(dc, &l.plot, p.bar_bg);
         let dpi = GetDpiForWindow(hwnd).max(96);
-        if let Some(c) = &s.chart {
+        draw_chart(dc, rc, s.chart.as_ref(), s.hover, sys.button_text, dpi);
+        SelectObject(dc, old_font);
+    }
+}
+
+/// Paints `chart` (an empty plot for none) in `rc` of `dc`, whose font, text colour and
+/// transparent background the caller set: the bars, the period shaded with its running total,
+/// the cap's dashed line in `cap_line` (the text's colour: the uploads are red), the scale and the
+/// first and last days, and the day `hover`'s figures. Preferences' chart and the Speed tab's
+/// Transfer Cap and Transfer History (D108).
+pub(crate) unsafe fn draw_chart(
+    dc: HDC,
+    rc: &RECT,
+    chart: Option<&Chart>,
+    hover: Option<usize>,
+    cap_line: COLORREF,
+    dpi: u32,
+) {
+    unsafe {
+        let p = theme::draw();
+        let l = layout_in(dc, rc, chart);
+        fill(dc, &l.plot, p.bar_bg);
+        if let Some(c) = chart {
             let n = c.days.len();
             // the period's days shaded, then each day's bar: downloads below, uploads on them
             let shade = p.blend(p.bar_blue, 0.15);
@@ -267,7 +299,7 @@ unsafe fn draw(hwnd: HWND, dc: HDC, rc: &RECT, s: &State) {
             // the cap across the plot: dashed, in the text's colour (the uploads are red)
             if c.limit > 0 {
                 let y = l.y_of(c.limit, c.top);
-                let pen = CreatePen(PS_DASH, 1, sys.button_text);
+                let pen = CreatePen(PS_DASH, 1, cap_line);
                 let old = SelectObject(dc, pen as HGDIOBJ);
                 MoveToEx(dc, l.plot.left + 1, y, std::ptr::null_mut());
                 LineTo(dc, l.plot.right - 1, y);
@@ -276,14 +308,14 @@ unsafe fn draw(hwnd: HWND, dc: HDC, rc: &RECT, s: &State) {
             }
             // the scale's top, the first and last days, and the hovered day
             let r = RECT {
-                left: 0,
+                left: rc.left,
                 top: l.plot.top - l.line_h / 2,
                 right: l.plot.left - 3,
                 bottom: l.plot.top + l.line_h / 2,
             };
             text(dc, &fmt::size(c.top), &r, DT_RIGHT);
             let r = RECT {
-                left: 0,
+                left: rc.left,
                 top: l.plot.bottom - l.line_h / 2,
                 right: l.plot.left - 3,
                 bottom: l.plot.bottom + l.line_h / 2,
@@ -295,7 +327,7 @@ unsafe fn draw(hwnd: HWND, dc: HDC, rc: &RECT, s: &State) {
                 text(dc, &fmt::date(first.day), &under, DT_LEFT);
                 text(dc, &fmt::date(last.day), &under, DT_RIGHT);
             }
-            if let Some(d) = s.hover.and_then(|i| c.days.get(i)) {
+            if let Some(d) = hover.and_then(|i| c.days.get(i)) {
                 let line = format!(
                     "{}: {}  {}",
                     fmt::date(d.day),
@@ -317,7 +349,6 @@ unsafe fn draw(hwnd: HWND, dc: HDC, rc: &RECT, s: &State) {
             }
         }
         FrameRect(dc, &l.plot, theme::brush(Brush::Border));
-        SelectObject(dc, old_font);
     }
 }
 
@@ -332,10 +363,10 @@ unsafe fn hit(hwnd: HWND, lp: LPARAM, chart: Option<&Chart>) -> Option<usize> {
         let dc = GetDC(hwnd);
         let font = send(GetParent(hwnd), WM_GETFONT, 0, 0) as HFONT;
         let old = SelectObject(dc, font as HGDIOBJ);
-        let l = layout_in(dc, &rc, Some(chart));
+        let day = hit_in(dc, &rc, chart, x, y);
         SelectObject(dc, old);
         ReleaseDC(hwnd, dc);
-        l.hit(x, y, chart.days.len())
+        day
     }
 }
 
@@ -422,6 +453,22 @@ mod tests {
         assert_eq!(l.hit(l.plot.left - 2, 50, DAYS), None);
         assert_eq!(l.hit(100, l.plot.bottom + 2, DAYS), None);
         assert_eq!(l.hit(100, 50, 0), None);
+    }
+
+    /// The Speed tab draws the chart in a part of its panel (D108): the same layout, moved.
+    #[test]
+    fn a_chart_in_part_of_a_window_is_moved_whole() {
+        let at0 = Layout::new(500, 100, 40, 13);
+        let rc = RECT { left: 8, top: 40, right: 508, bottom: 140 };
+        let l = Layout::in_rect(&rc, 40, 13);
+        assert_eq!(
+            (l.plot.left, l.plot.top, l.plot.right, l.plot.bottom),
+            (at0.plot.left + 8, at0.plot.top + 40, at0.plot.right + 8, at0.plot.bottom + 40)
+        );
+        let (a, b) = l.slot(3, 60);
+        assert_eq!(l.hit(a, l.plot.top + 2, 60), Some(3));
+        assert_eq!(l.hit(b - 1, l.plot.top + 2, 60), Some(3));
+        assert_eq!(l.hit(a, at0.plot.top, 60), None, "above the moved plot");
     }
 
     #[test]

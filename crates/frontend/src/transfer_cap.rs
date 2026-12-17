@@ -7,6 +7,7 @@ use std::sync::Mutex;
 
 use rookparcel_core::{Alert, CapEvent, CapProblem, CapScope, CapStatus, DayUsage, SessionStats, Settings};
 
+use crate::lang::S;
 use crate::{fmt, tr};
 
 /// The page's switch, period and scope (Preferences keys, named like the settings).
@@ -294,6 +295,70 @@ pub fn chart(history: &[DayUsage], c: &CapStatus, kind: i32, today: i64, days: u
     Chart { days: out, limit, top: top.max(limit).max(1) }
 }
 
+// --- the Speed tab's graph --------------------------------------------------------------------
+
+/// What the Speed tab's graph shows (µTorrent 2.2.1's drop-down, the entries Rookparcel has).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SpeedGraph {
+    /// The rates of the last ten minutes, as before.
+    #[default]
+    Rates,
+    /// The cap's period against the cap: [`speed_chart`].
+    Cap,
+    /// Every byte, a bar a day for [`HISTORY_DAYS`] days: [`speed_chart`].
+    History,
+}
+
+impl SpeedGraph {
+    /// In the drop-down's order.
+    pub const ALL: [SpeedGraph; 3] = [SpeedGraph::Rates, SpeedGraph::Cap, SpeedGraph::History];
+
+    /// The drop-down's text (translated, with any `&` mnemonic left in for the toolkit).
+    pub fn label(self) -> &'static str {
+        crate::lang::text(match self {
+            SpeedGraph::Rates => S::CapTypeBoth,
+            SpeedGraph::Cap => S::PageTransferCap,
+            SpeedGraph::History => S::SpeedGraphHistory,
+        })
+    }
+}
+
+/// The days Transfer History shows.
+pub const HISTORY_DAYS: usize = 60;
+
+/// The Speed tab's chart for `g` (`None` for the rates, and for Transfer Cap while the cap is
+/// off: the tab shows [`status_text`]'s CapOff then). Transfer Cap draws the period so far (at
+/// least a week, at most 62 days) as the page's chart does; Transfer History draws every byte
+/// counted, in or out of the cap's scope, with no period and no cap line.
+pub fn speed_chart(
+    g: SpeedGraph,
+    history: &[DayUsage],
+    c: &CapStatus,
+    kind: i32,
+    today: i64,
+) -> Option<Chart> {
+    match g {
+        SpeedGraph::Rates => None,
+        SpeedGraph::Cap if !c.enabled => None,
+        SpeedGraph::Cap => {
+            let days = (today - c.window_start + 1).clamp(7, 62) as usize;
+            Some(chart(history, c, kind, today, days))
+        }
+        SpeedGraph::History => {
+            let first = today - HISTORY_DAYS as i64 + 1;
+            let days: Vec<ChartDay> = (first..=today)
+                .map(|day| {
+                    let (up, down) =
+                        history.iter().find(|d| d.day == day).map_or((0, 0), |d| (d.uploaded, d.downloaded));
+                    ChartDay { day, up, down, in_period: false, running: 0 }
+                })
+                .collect();
+            let top = days.iter().map(|d| d.up.saturating_add(d.down)).max().unwrap_or(0).max(1);
+            Some(Chart { days, limit: 0, top })
+        }
+    }
+}
+
 /// Today's local day number in the clients' time zone ([`fmt::utc_offset`]).
 pub fn today() -> i64 {
     rookparcel_core::local_day(rookparcel_core::util::time::unix_now(), fmt::utc_offset())
@@ -302,6 +367,37 @@ pub fn today() -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_speed_tabs_graphs() {
+        let day = |d: i64, all: u64, scoped: u64| DayUsage {
+            day: d,
+            uploaded: all,
+            downloaded: all,
+            scoped_uploaded: scoped,
+            scoped_downloaded: scoped,
+        };
+        let history = [day(80, 5, 1), day(95, 7, 7), day(100, 3, 0)];
+        let off = CapStatus::default();
+        assert_eq!(speed_chart(SpeedGraph::Rates, &history, &off, 2, 100), None);
+        assert_eq!(speed_chart(SpeedGraph::Cap, &history, &off, 2, 100), None);
+        // every byte, in scope or not, over 60 days; no period, no cap
+        let h = speed_chart(SpeedGraph::History, &history, &off, 2, 100).unwrap();
+        assert_eq!(h.days.len(), HISTORY_DAYS);
+        assert_eq!((h.days[0].day, h.days[59].day), (41, 100));
+        assert_eq!((h.days[39].up, h.days[39].down), (5, 5));
+        assert_eq!((h.limit, h.top), (0, 14));
+        assert!(h.days.iter().all(|d| !d.in_period && d.running == 0));
+        // the cap: its period so far (at least a week), scoped bytes against the limit
+        let on = CapStatus { enabled: true, limit: 100, window_start: 95, ..CapStatus::default() };
+        let c = speed_chart(SpeedGraph::Cap, &history, &on, 2, 100).unwrap();
+        assert_eq!(c.days.len(), 7);
+        assert_eq!(c.days.last().map(|d| d.running), Some(14));
+        assert_eq!(c.limit, 100);
+        let long = CapStatus { window_start: 0, ..on };
+        assert_eq!(speed_chart(SpeedGraph::Cap, &history, &long, 2, 100).unwrap().days.len(), 62);
+        assert_eq!(SpeedGraph::ALL[0], SpeedGraph::default());
+    }
 
     #[test]
     fn the_unit_is_gb_for_whole_gigabytes() {

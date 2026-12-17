@@ -435,7 +435,13 @@ body.drag-size { cursor: col-resize; user-select: none; }
 }
 .pieces .ptext { margin-bottom: 4px; }
 .pieces canvas, .speed canvas { display: block; }
-.speed { height: 100%; padding: 6px 8px; box-sizing: border-box; }
+.speed { height: 100%; padding: 6px 8px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; }
+.speed-bar { flex: none; }
+.speed-plot { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+.speed-plot .speed-cap { max-width: none; height: 100%; display: flex; flex-direction: column; }
+.speed-plot .speed-cap[hidden], .speed-plot canvas[hidden] { display: none; }
+.speed-plot .speed-cap .cap-svg { flex: 1; min-height: 0; height: 100%; }
+.speed-off { padding: 24px 8px; text-align: center; color: var(--muted); }
 
 /* Logger */
 .log { font: 11px/1.45 ui-monospace, Consolas, monospace; padding: 4px 8px; white-space: pre-wrap; word-break: break-word; }

@@ -1720,7 +1720,7 @@ pub fn session_stats(st: &State) -> Json {
 /// The bars the Transfer Cap page's chart shows: the last month.
 const USAGE_CHART_DAYS: usize = 31;
 
-/// `GET /pa/session/usage` (D108): the cap as last reported (`enabled`, `stopped`,
+/// `GET /pa/session/usage` (D108; with `?graph=`, see [`session_usage_graph`]): the cap as last reported (`enabled`, `stopped`,
 /// `overridden`), the page's `lines` (`transfer_cap::usage_lines`) and `chart`
 /// (`transfer_cap::chart` over the last [`USAGE_CHART_DAYS`] days: `days` of `date`, `up`,
 /// `down`, `in` (in the cap's period), `run` (the period's running total) and `tip`; `limit`
@@ -1731,6 +1731,17 @@ pub fn session_usage(st: &State) -> Json {
     let history = cap::history();
     let lines = cap::usage_lines(&c, &history, &st.settings).into_iter().map(Json::from).collect();
     let chart = cap::chart(&history, &c, st.settings.transfer_cap_type, cap::today(), USAGE_CHART_DAYS);
+    Json::obj()
+        .with("enabled", c.enabled)
+        .with("stopped", c.stopped)
+        .with("overridden", c.overridden)
+        .with("lines", Json::Arr(lines))
+        .with("chart", chart_json(&chart))
+}
+
+/// A [`rookparcel_frontend::transfer_cap::Chart`] as the page draws it (see [`session_usage`]).
+fn chart_json(chart: &rookparcel_frontend::transfer_cap::Chart) -> Json {
+    use rookparcel_frontend::transfer_cap as cap;
     let days = chart
         .days
         .iter()
@@ -1760,18 +1771,20 @@ pub fn session_usage(st: &State) -> Json {
         })
         .collect();
     Json::obj()
-        .with("enabled", c.enabled)
-        .with("stopped", c.stopped)
-        .with("overridden", c.overridden)
-        .with("lines", Json::Arr(lines))
-        .with(
-            "chart",
-            Json::obj()
-                .with("days", Json::Arr(days))
-                .with("limit", chart.limit)
-                .with("limit_text", if chart.limit > 0 { fmt::size(chart.limit) } else { String::new() })
-                .with("top", chart.top),
-        )
+        .with("days", Json::Arr(days))
+        .with("limit", chart.limit)
+        .with("limit_text", if chart.limit > 0 { fmt::size(chart.limit) } else { String::new() })
+        .with("top", chart.top)
+}
+
+/// `GET /pa/session/usage?graph=cap|history`: the Speed tab's graph (`transfer_cap::speed_chart`):
+/// `chart` as in [`session_usage`] (`null` for Transfer Cap while the cap is off) and `text`,
+/// what the tab shows then (the cap is off).
+pub fn session_usage_graph(st: &State, graph: rookparcel_frontend::transfer_cap::SpeedGraph) -> Json {
+    use rookparcel_frontend::transfer_cap as cap;
+    let chart =
+        cap::speed_chart(graph, &cap::history(), &cap::status(), st.settings.transfer_cap_type, cap::today());
+    Json::obj().with("chart", chart.as_ref().map_or(Json::Null, chart_json)).with("text", tr!(CapOff))
 }
 
 /// `POST /pa/session/limits`: `alt` switches the alternative limits on or off, `down` / `up`
@@ -1937,8 +1950,19 @@ fn serve_inner(shared: &Shared, endpoint: &str, req: &Request, key: &str) -> Res
             // the transfer cap's usage lines and chart (D108): asks the engine for the history
             // again and answers with what it last sent, so a page that polls stays current
             "session/usage" => {
+                use rookparcel_frontend::transfer_cap::SpeedGraph;
+                let q = parse_urlencoded(req.head.query.as_bytes());
+                let graph = match q.iter().find(|(k, _)| k == "graph").map(|(_, v)| v.as_str()) {
+                    None => None,
+                    Some("cap") => Some(SpeedGraph::Cap),
+                    Some("history") => Some(SpeedGraph::History),
+                    Some(_) => return Err(err(400, "graph must be cap or history")),
+                };
                 shared.handle.post_usage_history();
-                Ok(Response::json(&session_usage(&shared.lock())))
+                Ok(Response::json(&match graph {
+                    None => session_usage(&shared.lock()),
+                    Some(g) => session_usage_graph(&shared.lock(), g),
+                }))
             }
             // the known tags (D76), in order
             "tags" => {

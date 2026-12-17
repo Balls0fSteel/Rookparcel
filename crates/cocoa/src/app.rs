@@ -651,6 +651,7 @@ pub fn run(cmd: Command) {
         // D82: the Peers tab's menu and attribution link
         // issue #18: the Peers tab's Port column; issue #17: its Peer dl. column
         ResolveCountries | GeoipLink | PeersPortColumn | PeersDlColumn => crate::detail::run_peers(cmd),
+        SpeedGraph => crate::detail::speed::graph_chosen(),
         FileFilter | FileOpen | FileOpenFolder | FileByOrder | FilePriority(_) | FileRelocate | FilesTree
         | FilesPieceBars => crate::detail::run(cmd),
         Dialog(v) => crate::dialogs::run(v),

@@ -6784,3 +6784,55 @@ fn transfer_cap_usage_and_its_commands() {
     assert_eq!(r.status, 400, "{}", r.text());
     assert!(s(r.json().get("error")).starts_with("transfer_cap.scope: "), "{}", r.text());
 }
+
+/// `GET /pa/session/usage?graph=` (the Speed tab's drop-down): Transfer History is 60 days with no
+/// period and no cap line; Transfer Cap is `null` with the "cap is off" text while the cap is off,
+/// then the period's chart against the cap; anything else is 400.
+#[test]
+fn speed_tab_graphs_from_the_usage_endpoint() {
+    let t = Harness::start_mock("speed-graph", 3, 0.0, 0);
+    let sid = t.login();
+    assert_eq!(t.req("GET", "/pa/session/usage?graph=history", &[], Body::None).status, 403);
+    assert_eq!(t.get(&sid, "/pa/session/usage?graph=rates").status, 400);
+    assert_eq!(t.get(&sid, "/pa/session/usage?graph=").status, 400);
+    let graph = |g: &str, f: &dyn Fn(&Json) -> bool| {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        loop {
+            let r = t.get(&sid, &format!("/pa/session/usage?graph={g}"));
+            assert_eq!(r.status, 200, "{}", r.text());
+            let u = r.json();
+            if f(&u) {
+                return u;
+            }
+            assert!(Instant::now() < deadline, "{g}: {u:?}");
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    };
+    let bytes = |u: &Json| {
+        let Some(Json::Arr(days)) = u.get("chart").and_then(|c| c.get("days")) else { panic!("{u:?}") };
+        days.iter()
+            .map(|d| {
+                d.get("up").and_then(Json::as_i64).unwrap() + d.get("down").and_then(Json::as_i64).unwrap()
+            })
+            .sum::<i64>()
+    };
+    let u = graph("history", &|u| u.get("chart").is_some_and(|c| *c != Json::Null) && bytes(u) > 0);
+    assert_eq!(s(u.get("text")), "The transfer cap is off.");
+    let chart = u.get("chart").unwrap();
+    let Some(Json::Arr(days)) = chart.get("days") else { panic!() };
+    assert_eq!(days.len(), 60);
+    assert_eq!(chart.get("limit").and_then(Json::as_i64), Some(0));
+    assert!(days.iter().all(|d| d.get("in") == Some(&Json::Bool(false))));
+    // the cap is off: nothing to draw, the text instead
+    let u = graph("cap", &|_| true);
+    assert_eq!(u.get("chart"), Some(&Json::Null), "{u:?}");
+    assert_eq!(s(u.get("text")), "The transfer cap is off.");
+    // on: the period's chart with the cap line
+    assert_eq!(t.pa(&sid, "/pa/prefs", r#"{"transfer_cap_enabled":true,"transfer_cap_mib":1}"#).status, 204);
+    let u = graph("cap", &|u| u.get("chart").is_some_and(|c| *c != Json::Null));
+    let chart = u.get("chart").unwrap();
+    assert_eq!(chart.get("limit").and_then(Json::as_i64), Some(1 << 20));
+    let Some(Json::Arr(days)) = chart.get("days") else { panic!() };
+    assert!((7..=62).contains(&days.len()), "{}", days.len());
+    assert_eq!(days.last().unwrap().get("in"), Some(&Json::Bool(true)));
+}

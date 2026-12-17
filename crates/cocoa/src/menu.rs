@@ -687,6 +687,8 @@ mod tests {
                     // the status bar's speed parts (buttons that open `global_limits`)
                     | Command::BarDownLimit
                     | Command::BarUpLimit
+                    // D108: the Speed tab's graph pop-up
+                    | Command::SpeedGraph
             )
         };
         for c in crate::commands::ALL {

@@ -2046,4 +2046,7 @@ strings! {
     StatsCapUsed = "Used:";
     /// Help > Statistics: the first day of the cap's period.
     StatsCapSince = "Period Since:";
+    /// The Speed tab's graph drop-down (µTorrent 2.2.1's): every byte sent and received, a bar
+    /// a day. Its other entries are CapTypeBoth (the rates) and PageTransferCap.
+    SpeedGraphHistory = "Transfer History";
 }

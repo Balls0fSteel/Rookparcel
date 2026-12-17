@@ -54,6 +54,7 @@ use rookparcel_frontend::status::{self, Category, status_icon};
 use rookparcel_frontend::tags::{self, TagState};
 use rookparcel_frontend::torrent_folders::{self, TorrentFiles, TorrentFolders, Watcher};
 use rookparcel_frontend::tracker_list::{self, TrackerList};
+use rookparcel_frontend::transfer_cap::{self, Chart, SpeedGraph};
 use rookparcel_frontend::ui_lock::{self, Form};
 use rookparcel_frontend::update::{self, Checker, Kind, Manifest, Version};
 use rookparcel_frontend::whats_new;
@@ -313,6 +314,10 @@ const IDC_PIECE_LIST: usize = 30;
 /// The View ▾ button at the left of the strip over the Files and Peers tabs: the tab's display
 /// options, which its right-click menu also has.
 const IDC_DETAIL_VIEW: usize = 32;
+/// The Speed tab's graph drop-down (D108), a child of the Speed panel.
+const IDC_SPEED_GRAPH: usize = 33;
+/// How often the Speed tab asks the engine for the daily history while it shows a chart (D108).
+const USAGE_HISTORY_EVERY: std::time::Duration = std::time::Duration::from_secs(30);
 /// Tree item parameters from here on are the Feeds branch (`App::feed_tree` index).
 const FEED_PARAM: usize = 1_000_000;
 
@@ -539,6 +544,13 @@ struct App {
     file_icons: crate::add::ShellIcons,
     /// The View ▾ button over the Files and Peers tabs (`IDC_DETAIL_VIEW`).
     detail_view: HWND,
+    /// The Speed tab's graph drop-down (D108), what it shows (for as long as the program runs,
+    /// not saved), when the engine was last asked for the daily history for it, and the
+    /// chart's day under the pointer.
+    speed_combo: HWND,
+    speed_graph: SpeedGraph,
+    usage_asked: Option<std::time::Instant>,
+    speed_hover: Option<usize>,
 
     show_toolbar: bool,
     show_details: bool,
@@ -1585,6 +1597,20 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
         }
         let piece_list = controls::create_report(pages[Page::Pieces.index()], IDC_PIECE_LIST, true);
         ShowWindow(piece_list, SW_SHOW);
+        // the Speed tab's graph drop-down (D108): placed by the panel's WM_SIZE
+        let speed_combo = child(
+            pages[Page::Speed.index()],
+            w!("COMBOBOX"),
+            "",
+            WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST as u32,
+            0,
+            IDC_SPEED_GRAPH,
+        );
+        for g in SpeedGraph::ALL {
+            let text = wide(&lang::plain(g.label()));
+            send(speed_combo, CB_ADDSTRING, 0, text.as_ptr() as LPARAM);
+        }
+        send(speed_combo, CB_SETCURSEL, 0, 0);
         // the Files tab's filter box and its count, over the top of the tab (D50); placed and
         // shown by `layout` while the Files tab is
         let files_filter = child(
@@ -1716,6 +1742,10 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
             status,
             pages,
             piece_list,
+            speed_combo,
+            speed_graph: SpeedGraph::default(),
+            usage_asked: None,
+            speed_hover: None,
             detail_cols: Default::default(),
             files_filter,
             files_clear,
@@ -1990,6 +2020,7 @@ unsafe fn apply_dpi(hwnd: HWND, dpi: u32) {
                 a.files_clear,
                 a.files_count,
                 a.detail_view,
+                a.speed_combo,
             ];
             list.extend(a.pages);
             (old, old_states, list, a.toolbar, a.pages[Page::Trackers.index()])
@@ -1999,6 +2030,8 @@ unsafe fn apply_dpi(hwnd: HWND, dpi: u32) {
         for c in controls_list {
             send(c, WM_SETFONT, font as WPARAM, 0);
         }
+        // the Speed tab's drop-down at the new size, whether or not its panel's size changes
+        place_speed_combo();
         send(toolbar, TB_SETIMAGELIST, 0, images.0);
         send(toolbar, TB_SETDISABLEDIMAGELIST, 0, images.1);
         send(toolbar, TB_SETBITMAPSIZE, 0, ((size << 16) | size) as LPARAM);
@@ -2800,6 +2833,12 @@ fn request_detail() {
     with_app(|a| {
         if !a.show_details {
             return;
+        }
+        // the Speed tab's Transfer Cap and Transfer History (D108), whatever is selected
+        let now = std::time::Instant::now();
+        if usage_history_due(a.page == Page::Speed, a.speed_graph, a.usage_asked, now) {
+            a.usage_asked = Some(now);
+            a.handle.post_usage_history();
         }
         let Some(id) = a.detail.id else { return };
         let t = a.handle.torrent(id);
@@ -4187,7 +4226,7 @@ unsafe fn on_alerts(hwnd: HWND) {
                 // kept by `network::on_alert`; an open Preferences lists them
                 Alert::NetworkAdapters(_) => adapters = true,
                 // the transfer cap's history (D108), for Preferences and the Speed tab
-                Alert::UsageHistory(_) => {}
+                Alert::UsageHistory(_) => repaint_page |= a.page == Page::Speed,
                 // the transfer cap's notices (D108) in the user's language; the warning and the
                 // stop in a balloon too
                 Alert::TransferCap { event, used, limit } => {
@@ -7099,6 +7138,8 @@ fn theme_controls(a: &App) {
             crate::theme::list(a.pages[page.index()]);
         }
         crate::theme::list(a.piece_list);
+        // the Speed tab's drop-down and its list, as the dialogs' combo boxes
+        crate::theme::theme_by_class(a.speed_combo);
         let search_menu = GetDlgItem(a.hwnd, IDC_SEARCH_MENU as i32);
         tooltip(a.toolbar, TB_GETTOOLTIPS);
         tooltip(search_menu, TB_GETTOOLTIPS);
@@ -10829,6 +10870,113 @@ unsafe fn sync_comment_tip(panel: HWND, cut: Option<(RECT, String)>) {
     }
 }
 
+/// Whether the Speed tab wants the engine's daily history again (D108): it is `shown`, `g` is
+/// a chart (Transfer Cap or Transfer History) and it was not `asked` in the last
+/// [`USAGE_HISTORY_EVERY`].
+fn usage_history_due(
+    shown: bool,
+    g: SpeedGraph,
+    asked: Option<std::time::Instant>,
+    now: std::time::Instant,
+) -> bool {
+    shown
+        && g != SpeedGraph::Rates
+        && asked.is_none_or(|t| now.saturating_duration_since(t) >= USAGE_HISTORY_EVERY)
+}
+
+/// The Speed tab's chart for what its drop-down shows, from what the engine last reported
+/// (`None` for the rates, and for Transfer Cap while the cap is off).
+fn speed_chart(a: &App) -> Option<Chart> {
+    let kind = a
+        .prefs
+        .get_i32(&settings::pref_key("transfer_cap_type"))
+        .unwrap_or_else(|| rookparcel_core::Settings::default().transfer_cap_type);
+    transfer_cap::speed_chart(
+        a.speed_graph,
+        &transfer_cap::history(),
+        &transfer_cap::status(),
+        kind.clamp(0, 2),
+        transfer_cap::today(),
+    )
+}
+
+fn is_speed_panel(hwnd: HWND) -> bool {
+    with_app(|a| a.pages[Page::Speed.index()] == hwnd) == Some(true)
+}
+
+/// The Speed tab's drop-down's rectangle in its panel.
+unsafe fn speed_combo_rect(a: &App) -> Option<RECT> {
+    unsafe {
+        let mut r: RECT = zeroed();
+        if a.speed_combo.is_null() || GetWindowRect(a.speed_combo, &mut r) == 0 {
+            return None;
+        }
+        MapWindowPoints(null_mut(), a.pages[Page::Speed.index()], &mut r as *mut RECT as *mut POINT, 2);
+        Some(r)
+    }
+}
+
+/// Puts the Speed tab's drop-down at the panel's top left ([`details::speed_combo_place`]).
+unsafe fn place_speed_combo() {
+    unsafe {
+        let Some((combo, dpi)) = with_app(|a| (a.speed_combo, a.dpi)) else { return };
+        let (x, y, w) = details::speed_combo_place(dpi);
+        // a drop list's height is its list's: the box itself is as high as its font
+        MoveWindow(combo, x, y, w, scale(200, dpi), 1);
+    }
+}
+
+/// The drop-down's choice (D108): the history asked for at once, the graph drawn again.
+fn on_speed_graph() {
+    let Some(combo) = with_app(|a| a.speed_combo) else { return };
+    let i = unsafe { send(combo, CB_GETCURSEL, 0, 0) };
+    let Some(&g) = usize::try_from(i).ok().and_then(|i| SpeedGraph::ALL.get(i)) else { return };
+    with_app(|a| {
+        a.speed_graph = g;
+        a.usage_asked = None;
+        a.speed_hover = None;
+    });
+    request_detail();
+    invalidate_page();
+}
+
+/// The chart's day under the pointer at `at` (panel coordinates; `None` when it left).
+unsafe fn speed_hover(panel: HWND, at: Option<(i32, i32)>) {
+    unsafe {
+        let day = at.and_then(|(x, y)| {
+            with_app(|a| {
+                let chart = speed_chart(a)?;
+                let mut rc: RECT = zeroed();
+                GetClientRect(panel, &mut rc);
+                let (_, area) = details::speed_rows(&rc, speed_combo_rect(a), a.dpi);
+                let dc = GetDC(panel);
+                let old = SelectObject(dc, a.font);
+                let day = crate::cap_chart::hit_in(dc, &area, &chart, x, y);
+                SelectObject(dc, old);
+                ReleaseDC(panel, dc);
+                day
+            })
+            .flatten()
+        });
+        if at.is_some() {
+            // told when the pointer leaves, so the day's line goes with it
+            use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+                TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent,
+            };
+            let mut t = TRACKMOUSEEVENT {
+                cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
+                dwFlags: TME_LEAVE,
+                hwndTrack: panel,
+                dwHoverTime: 0,
+            };
+            TrackMouseEvent(&mut t);
+        }
+        if with_app(|a| std::mem::replace(&mut a.speed_hover, day) != day) == Some(true) {
+            InvalidateRect(panel, null(), 0);
+        }
+    }
+}
+
 unsafe extern "system" fn panel_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     unsafe {
         match msg {
@@ -10838,6 +10986,8 @@ unsafe extern "system" fn panel_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpara
             WM_SIZE => {
                 if with_app(|a| a.pages[Page::Pieces.index()] == hwnd) == Some(true) {
                     place_piece_list();
+                } else if is_speed_panel(hwnd) {
+                    place_speed_combo();
                 } else if is_general_panel(hwnd) {
                     sync_general_scroll(hwnd);
                 }
@@ -10872,6 +11022,24 @@ unsafe extern "system" fn panel_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpara
                 Some(main) => on_notify(main, lparam as *const NMHDR),
                 None => 0,
             },
+            // the Speed tab's drop-down (D108)
+            WM_COMMAND if crate::util::loword(wparam) as usize == IDC_SPEED_GRAPH => {
+                if crate::util::hiword(wparam) as u32 == CBN_SELCHANGE {
+                    on_speed_graph();
+                }
+                0
+            }
+            WM_CTLCOLOREDIT | WM_CTLCOLORSTATIC | WM_CTLCOLORLISTBOX if crate::theme::is_dark() => {
+                crate::theme::ctl_color(msg, wparam, lparam).unwrap_or(0)
+            }
+            WM_MOUSEMOVE if is_speed_panel(hwnd) => {
+                speed_hover(hwnd, Some(point_from_lparam(lparam)));
+                0
+            }
+            WM_MOUSELEAVE if is_speed_panel(hwnd) => {
+                speed_hover(hwnd, None);
+                0
+            }
             WM_PAINT => {
                 let mut ps: PAINTSTRUCT = zeroed();
                 let hdc = BeginPaint(hwnd, &mut ps);
@@ -10905,6 +11073,16 @@ unsafe extern "system" fn panel_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpara
                         scroll: if page == Some(Page::General) { a.general_scroll } else { 0 },
                         comment_cut: Default::default(),
                         fields: Default::default(),
+                        speed: if page == Some(Page::Speed) {
+                            details::SpeedView {
+                                graph: a.speed_graph,
+                                chart: speed_chart(a),
+                                combo: speed_combo_rect(a),
+                                hover: a.speed_hover,
+                            }
+                        } else {
+                            Default::default()
+                        },
                     };
                     if let Some(p) = page {
                         crate::details::paint(p, &ctx);
@@ -10942,6 +11120,24 @@ mod tests {
 
     fn tuple(r: RECT) -> (i32, i32, i32, i32) {
         (r.left, r.top, r.right, r.bottom)
+    }
+
+    /// D108: the Speed tab asks for the daily history while it shows a chart, at once and then
+    /// every 30 s; never for the rates, nor while another tab is shown.
+    #[test]
+    fn the_speed_tab_asks_for_the_history_while_it_shows_a_chart() {
+        let t0 = std::time::Instant::now();
+        let later = |s| t0 + std::time::Duration::from_secs(s);
+        for g in [SpeedGraph::Cap, SpeedGraph::History] {
+            assert!(usage_history_due(true, g, None, t0), "{g:?} chosen: asked at once");
+            assert!(!usage_history_due(true, g, Some(t0), later(29)));
+            assert!(usage_history_due(true, g, Some(t0), later(30)));
+            assert!(!usage_history_due(false, g, None, t0), "another tab shown");
+        }
+        assert!(!usage_history_due(true, SpeedGraph::Rates, None, t0));
+        assert!(!usage_history_due(true, SpeedGraph::Rates, Some(t0), later(60)));
+        // a clock that went back asks no sooner than one that stood still
+        assert!(!usage_history_due(true, SpeedGraph::Cap, Some(later(5)), t0));
     }
 
     /// F2: the BitTorrent page's Update Now with an address typed and not applied, then Cancel

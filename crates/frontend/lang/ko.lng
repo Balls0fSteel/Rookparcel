@@ -1236,3 +1236,4 @@ StatsToday=오늘
 StatsCap=전송 한도
 StatsCapUsed=사용량:
 StatsCapSince=기간 시작:
+SpeedGraphHistory=전송 기록

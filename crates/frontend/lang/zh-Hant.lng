@@ -1236,3 +1236,4 @@ StatsToday=今天
 StatsCap=傳輸上限
 StatsCapUsed=已使用：
 StatsCapSince=時間範圍起始：
+SpeedGraphHistory=傳輸歷史

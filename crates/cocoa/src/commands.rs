@@ -193,6 +193,9 @@ pub enum Command {
     /// The Peers tab's context menu and View pull-down: Show Peer Download Speed (issue #17; a
     /// check mark), each peer's own download rate in a column of its own.
     PeersDlColumn,
+    /// The Speed tab's graph pop-up (D108): the rates, the transfer cap or the transfer
+    /// history (`transfer_cap::SpeedGraph`).
+    SpeedGraph,
 }
 
 /// The Files tab's commands (slice D), apart from [`ALL`], whose menus they are not in.
@@ -208,7 +211,7 @@ pub const FILES: [Command; 8] = [
 ];
 
 /// Every command: those without a value, then those with one (at index 0).
-pub const ALL: [Command; 88] = [
+pub const ALL: [Command; 89] = [
     Command::About,
     Command::CheckUpdates,
     Command::Preferences,
@@ -281,6 +284,7 @@ pub const ALL: [Command; 88] = [
     Command::GeoipLink,
     Command::PeersPortColumn,
     Command::PeersDlColumn,
+    Command::SpeedGraph,
     Command::WhySuspicious,
     Command::Profile(0),
     Command::DownLimit(0),
@@ -388,6 +392,8 @@ impl Command {
             Statistics => (67, 0),
             // Help > What's New (D105: kind 109, after the global limits')
             WhatsNew => (109, 0),
+            // the Speed tab's graph (D108: kind 110, after What's New's)
+            SpeedGraph => (110, 0),
             // slice F (kind 59: 53-58 are slice D's)
             Dialog(i) => (59, i),
             // slice E (kind 60: 100-101 are slice C's)
@@ -509,6 +515,7 @@ impl Command {
             66 => plain(Donate),
             67 => plain(Statistics),
             109 => plain(WhatsNew),
+            110 => plain(SpeedGraph),
             // slice F
             59 => Some(Dialog(v)),
             // slice E

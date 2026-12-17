@@ -1694,6 +1694,15 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
             open_file(row, false);
         }
     });
+    // the Speed tab's Cap and History graphs (D108)
+    details.set_cap_hooks(crate::detail::CapHooks {
+        post_usage_history: Box::new(|| {
+            with_app(|a| a.handle.post_usage_history());
+        }),
+        cap_type: Box::new(|| {
+            with_app(|a| Options::load(&a.prefs, &a.save_path).settings.transfer_cap_type).unwrap_or(2)
+        }),
+    });
     // the Files tab's quick filter (D50): the entry waits for a pause in the typing; the text
     // is never stored
     details.files_filter.connect_search_changed(|e| set_file_filter(&e.text()));

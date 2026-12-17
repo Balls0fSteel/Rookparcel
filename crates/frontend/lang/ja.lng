@@ -1236,3 +1236,4 @@ StatsToday=今日
 StatsCap=転送上限
 StatsCapUsed=使用量:
 StatsCapSince=期間の開始:
+SpeedGraphHistory=転送履歴

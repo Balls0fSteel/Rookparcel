@@ -3301,18 +3301,77 @@
 
   // Speed: the last 10 minutes of download and upload rates, newest at the right, on the
   // axis the server scaled (1, 2 or 5 x 10^n kB/s) with its labels.
+  let speedGraph = "rates"; // the drop-down's choice, kept while the program runs
   function speedView(tab, id) {
     const el = document.createElement("div");
     el.className = "speed";
+    // the graph's drop-down (µTorrent 2.2.1's): the rates, or the transfer cap's daily charts
+    const bar = document.createElement("div");
+    bar.className = "speed-bar";
+    const pick = document.createElement("select");
+    pick.setAttribute("aria-label", T("TabSpeed"));
+    [["rates", "CapTypeBoth"], ["cap", "PageTransferCap"], ["history", "SpeedGraphHistory"]].forEach(([v, key]) => {
+      const o = document.createElement("option");
+      o.value = v;
+      o.textContent = T(key).replace(/&(&?)/g, "$1");
+      pick.appendChild(o);
+    });
+    pick.value = speedGraph;
+    bar.appendChild(pick);
+    el.appendChild(bar);
+    const plot = document.createElement("div");
+    plot.className = "speed-plot";
+    el.appendChild(plot);
     const canvas = document.createElement("canvas");
-    el.appendChild(canvas);
+    plot.appendChild(canvas);
+    const capBox = document.createElement("div");
+    capBox.className = "cap-chart speed-cap";
+    plot.appendChild(capBox);
+    let capTimer = 0;
+    let capSeq = 0;
+    let capAsks = 0; // answers since the graph was chosen
+    // Cap and History: asked when chosen and every 30 s while shown (the answer's chart, or
+    // the text of a cap that is off), drawn with the Preferences page's drawing
+    const showGraph = async () => {
+      clearTimeout(capTimer);
+      const rates = speedGraph === "rates";
+      canvas.hidden = !rates;
+      capBox.hidden = rates;
+      if (rates) return draw();
+      const seq = ++capSeq;
+      let r;
+      try {
+        r = await pa("session/usage?graph=" + speedGraph);
+      } catch (e) {
+        r = null;
+      }
+      if (seq !== capSeq || !el.isConnected) return;
+      if (r) {
+        if (r.chart) drawCapChart(capBox, r.chart);
+        else {
+          capBox.textContent = "";
+          const t = document.createElement("div");
+          t.className = "speed-off";
+          t.textContent = r.text;
+          capBox.appendChild(t);
+        }
+      }
+      // the first answer may come before the engine's history: the next one soon after
+      capTimer = setTimeout(showGraph, capAsks++ < 1 ? 700 : 30000);
+    };
+    pick.addEventListener("change", () => {
+      speedGraph = pick.value;
+      capAsks = 0;
+      showGraph();
+    });
     let samples = [];
     let keep = 600;
     let scale = { top: 10240, labels: [] };
     let legend = ["", ""];
     const draw = () => {
-      const w = Math.max(40, el.clientWidth - 16);
-      const h = Math.max(60, el.clientHeight - 12);
+      if (speedGraph !== "rates") return;
+      const w = Math.max(40, plot.clientWidth - 16);
+      const h = Math.max(60, plot.clientHeight - 12);
       const dpr = window.devicePixelRatio || 1;
       if (canvas.width !== Math.round(w * dpr)) canvas.width = Math.round(w * dpr);
       if (canvas.height !== Math.round(h * dpr)) canvas.height = Math.round(h * dpr);
@@ -3402,8 +3461,9 @@
         x += 200;
       });
     };
-    new ResizeObserver(draw).observe(el);
+    new ResizeObserver(draw).observe(plot);
     redraws.push(draw);
+    showGraph();
     return {
       tab,
       id,
@@ -5801,7 +5861,12 @@
       lines.appendChild(p);
     }
     const holder = box.querySelector(".cap-chart");
+    drawCapChart(holder, u.chart);
+  }
+  /// The chart alone, into `holder` (the Preferences page's and the Speed tab's).
+  function drawCapChart(holder, chart) {
     holder.textContent = "";
+    const u = { chart };
     const days = u.chart.days;
     if (!days.length) return;
     const BW = 12, H = 120, TOP = 6, FOOT = 16;

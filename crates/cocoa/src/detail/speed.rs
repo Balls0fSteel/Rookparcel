@@ -1,21 +1,31 @@
 //! The Speed tab: the session's download and upload rates over the last ten minutes (600
 //! samples, newest at the right), under a legend with the current rates, on a scale of 1, 2 or
 //! 5 × 10ⁿ kB/s (`detail::speed_scale`) with four grid lines. Redrawn each second.
+//!
+//! A pop-up over it chooses the graph, as µTorrent 2.2.1's did (D108): the rates, the transfer
+//! cap's period against the cap, or the transfer history of the last 60 days, both drawn by
+//! Preferences' cap chart (`prefs::cap_chart`) from `transfer_cap::speed_chart`.
 
 use std::any::Any;
+use std::cell::Cell;
 use std::collections::VecDeque;
 
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
-use objc2_app_kit::{NSBezierPath, NSColor, NSLineJoinStyle, NSTextAlignment};
+use objc2_app_kit::{
+    NSBezierPath, NSColor, NSLineJoinStyle, NSPopUpButton, NSTextAlignment, NSTextField, NSView,
+};
 use objc2_foundation::NSPoint;
 use rookparcel_frontend::app::drawn;
 use rookparcel_frontend::detail::{Tab, speed_scale};
+use rookparcel_frontend::transfer_cap::{self as cap, SpeedGraph};
 use rookparcel_frontend::{fmt, lang, tr};
 
-use crate::app::peek;
+use crate::app::{peek, with_core};
 use crate::canvas::{self, Kind, Painter, RPCanvas, rect, srgb};
-use crate::ui;
+use crate::commands::Command;
+use crate::prefs::cap_chart;
+use crate::ui::{self, layout};
 use rookparcel_frontend::palette::DrawPalette;
 
 /// The graph's value: the samples, oldest first.
@@ -84,13 +94,112 @@ fn draw(p: &Painter, value: &dyn Any) {
     }
 }
 
-/// The graph.
-pub fn new(mtm: MainThreadMarker) -> Retained<RPCanvas> {
-    RPCanvas::new(Kind::SpeedGraph, Box::new(Speed::default()), mtm)
+/// The tab: the pop-up in a strip at the top, under it the rates' graph or the daily chart
+/// (with a line in its place while the cap is off).
+pub struct SpeedTab {
+    pub view: Retained<NSView>,
+    popup: Retained<NSPopUpButton>,
+    rates: Retained<RPCanvas>,
+    chart: Retained<RPCanvas>,
+    off: Retained<NSTextField>,
+    graph: Cell<SpeedGraph>,
+    /// Refreshes since the history was last asked for.
+    since_asked: Cell<u32>,
+}
+
+/// How often (in refreshes, one a second) the daily graphs ask for the history again.
+const ASK_EVERY: u32 = 30;
+
+/// The tab.
+pub fn new(mtm: MainThreadMarker) -> SpeedTab {
+    let view = NSView::new(mtm);
+    let items: Vec<String> = SpeedGraph::ALL.iter().map(|g| ui::text(g.label())).collect();
+    let popup = ui::popup(&items, 0, Command::SpeedGraph, mtm);
+    let spacer = layout::spacer(mtm);
+    let strip = layout::hstack(&[&popup, &spacer], mtm);
+    layout::insets(&strip, 4.0, 8.0, 4.0, 6.0);
+    view.addSubview(&strip);
+    let rates = RPCanvas::new(Kind::SpeedGraph, Box::new(Speed::default()), mtm);
+    let chart = cap_chart::build_flexible(mtm);
+    let off = ui::label(&ui::text(tr!(CapOff)), mtm);
+    off.setAlignment(NSTextAlignment::Center);
+    off.setTextColor(Some(&NSColor::secondaryLabelColor()));
+    for v in [&*rates as &NSView, &chart, &off] {
+        v.setTranslatesAutoresizingMaskIntoConstraints(false);
+        view.addSubview(v);
+    }
+    let mut constraints = vec![
+        strip.topAnchor().constraintEqualToAnchor(&view.topAnchor()),
+        strip.leadingAnchor().constraintEqualToAnchor(&view.leadingAnchor()),
+        strip.trailingAnchor().constraintEqualToAnchor(&view.trailingAnchor()),
+        off.centerXAnchor().constraintEqualToAnchor(&view.centerXAnchor()),
+        off.centerYAnchor().constraintEqualToAnchor(&view.centerYAnchor()),
+    ];
+    for v in [&*rates as &NSView, &chart] {
+        constraints.extend([
+            v.topAnchor().constraintEqualToAnchor(&strip.bottomAnchor()),
+            v.leadingAnchor().constraintEqualToAnchor(&view.leadingAnchor()),
+            v.trailingAnchor().constraintEqualToAnchor(&view.trailingAnchor()),
+            v.bottomAnchor().constraintEqualToAnchor(&view.bottomAnchor()),
+        ]);
+    }
+    layout::activate(&constraints);
+    chart.setHidden(true);
+    off.setHidden(true);
+    SpeedTab {
+        view,
+        popup,
+        rates,
+        chart,
+        off,
+        graph: Cell::new(SpeedGraph::Rates),
+        // the first daily graph shown asks at once
+        since_asked: Cell::new(ASK_EVERY - 1),
+    }
+}
+
+/// The pop-up's choice (`Command::SpeedGraph`): the daily graphs ask for the history at once.
+pub fn graph_chosen() {
+    let Some(t) = super::tabs() else { return };
+    let g = ui::chosen(&t.speed.popup).and_then(|i| SpeedGraph::ALL.get(i).copied()).unwrap_or_default();
+    t.speed.graph.set(g);
+    if g != SpeedGraph::Rates {
+        with_core(|c| c.handle().post_usage_history());
+        t.speed.since_asked.set(0);
+    }
+    refresh(&t.speed);
+}
+
+/// Shows what the chosen graph shows now.
+pub fn refresh(t: &SpeedTab) {
+    let g = t.graph.get();
+    if g == SpeedGraph::Rates {
+        t.rates.setHidden(false);
+        t.chart.setHidden(true);
+        t.off.setHidden(true);
+        return refresh_rates(&t.rates);
+    }
+    let n = t.since_asked.get() + 1;
+    if n >= ASK_EVERY {
+        with_core(|c| c.handle().post_usage_history());
+    }
+    t.since_asked.set(n % ASK_EVERY);
+    // which bytes the cap counts (`transfer_cap_type`): read from the stored options
+    let kind =
+        peek(|c| c.prefs().get("lt.transfer_cap_type").and_then(|v| v.parse().ok())).flatten().unwrap_or(2);
+    let status = cap::status();
+    let chart = cap::speed_chart(g, &cap::history(), &status, kind, cap::today());
+    t.rates.setHidden(true);
+    t.off.setHidden(chart.is_some());
+    t.chart.setHidden(chart.is_none());
+    if let Some(chart) = chart {
+        let lines = if g == SpeedGraph::Cap { cap::used_text(&status) } else { ui::text(g.label()) };
+        cap_chart::set(&t.chart, chart, &lines);
+    }
 }
 
 /// Shows the samples `Detail` has now.
-pub fn refresh(graph: &RPCanvas) {
+fn refresh_rates(graph: &RPCanvas) {
     let Some(samples) = peek(|c| c.detail().speed.clone()) else { return };
     let [down, up] = legend(&samples);
     graph.set_accessibility(&ui::text(lang::text(Tab::Speed.title())), &format!("{down}, {up}"));

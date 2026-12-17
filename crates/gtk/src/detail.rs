@@ -28,6 +28,7 @@ use rookparcel_frontend::icons::tab_icon;
 use rookparcel_frontend::lang::{self, gtk_mnemonic};
 use rookparcel_frontend::palette::DrawPalette;
 use rookparcel_frontend::tr;
+use rookparcel_frontend::transfer_cap::{self, Chart, SpeedGraph};
 
 use crate::canvas::{self, Canvas, faded, fill, frame, rgb};
 use crate::icons;
@@ -97,7 +98,25 @@ pub struct Details {
     /// Pieces the map was last sized for.
     map_pieces: std::cell::Cell<usize>,
     speed: Canvas,
+    /// What the Speed tab shows (D108); not saved, so it starts on the rates.
+    speed_mode: Rc<std::cell::Cell<SpeedGraph>>,
+    /// The daily chart for Cap and History, from the last refresh.
+    speed_chart: Rc<std::cell::RefCell<Option<Chart>>>,
+    /// Asks the engine for the usage history, and reads the cap's type from the settings.
+    cap_hooks: std::cell::RefCell<Option<CapHooks>>,
+    /// When the history was last asked for.
+    history_asked: std::cell::Cell<Option<std::time::Instant>>,
 }
+
+/// What the Speed tab's Cap and History graphs need from the application.
+pub struct CapHooks {
+    pub post_usage_history: Box<dyn Fn()>,
+    /// The setting `transfer_cap_type`.
+    pub cap_type: Box<dyn Fn() -> i32>,
+}
+
+/// How often the Speed tab asks for the usage history while a daily chart is shown.
+const HISTORY_EVERY: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// The General tab: a hint while nothing is selected, else the bars and the label grid.
 struct General {
@@ -283,11 +302,43 @@ impl Details {
         pieces_page.append(&pieces_summary);
         pieces_page.append(&pieces_split);
 
-        let speed = Canvas::new(move |w, s, width, height| {
-            with(peek, |d, _| speed_graph(w, s, width, height, d));
+        let speed_mode = Rc::new(std::cell::Cell::new(SpeedGraph::Rates));
+        let speed_chart: Rc<std::cell::RefCell<Option<Chart>>> = Rc::default();
+        let (mode, shown) = (speed_mode.clone(), speed_chart.clone());
+        let speed = Canvas::new(move |w, s, width, height| match mode.get() {
+            SpeedGraph::Rates => {
+                with(peek, |d, _| speed_graph(w, s, width, height, d));
+            }
+            _ => match &*shown.borrow() {
+                Some(chart) => crate::cap_chart::paint(w, s, width, height, chart),
+                None => {
+                    // the cap is off: its text in the graph's place
+                    let text = tr!(CapOff);
+                    let line = (w.create_pango_layout(Some(text)).pixel_size().1 as f32 + 2.0).max(12.0);
+                    let tw = w.create_pango_layout(Some(text)).pixel_size().0 as f32;
+                    canvas::text(
+                        w,
+                        s,
+                        text,
+                        ((width - tw) / 2.0, (height - line) / 2.0, line),
+                        false,
+                        &w.color(),
+                    );
+                }
+            },
         });
         speed.set_hexpand(true);
         speed.set_vexpand(true);
+        // the graph's drop-down (µTorrent 2.2.1's) over the graph
+        let labels: Vec<String> =
+            SpeedGraph::ALL.iter().map(|g| lang::gtk_mnemonic(g.label()).replace('_', "")).collect();
+        let label_refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+        let speed_dd = gtk::DropDown::from_strings(&label_refs);
+        let speed_bar = strip();
+        speed_bar.append(&speed_dd);
+        let speed_page = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        speed_page.append(&speed_bar);
+        speed_page.append(&speed);
 
         // the Files tab: a strip over the list, View ▾ (Tree View, Show Piece Bars) at its left,
         // the filter box and its count at its right
@@ -319,7 +370,7 @@ impl Details {
                 Tab::Peers => peers_page.clone().upcast(),
                 Tab::Pieces => pieces_page.clone().upcast(),
                 Tab::Files => files_page.clone().upcast(),
-                Tab::Speed => speed.clone().upcast(),
+                Tab::Speed => speed_page.clone().upcast(),
                 Tab::Logger => logger_scroll.clone().upcast(),
             };
             let label = gtk::Label::with_mnemonic(&gtk_mnemonic(lang::text(t.title())));
@@ -341,7 +392,7 @@ impl Details {
             }
         });
 
-        Rc::new(Details {
+        let details = Rc::new(Details {
             notebook,
             peek,
             general,
@@ -359,7 +410,26 @@ impl Details {
             piece_list,
             map_pieces: std::cell::Cell::new(0),
             speed,
-        })
+            speed_mode,
+            speed_chart,
+            cap_hooks: std::cell::RefCell::new(None),
+            history_asked: std::cell::Cell::new(None),
+        });
+        let d = Rc::downgrade(&details);
+        speed_dd.connect_selected_notify(move |dd| {
+            let Some(d) = d.upgrade() else { return };
+            let g = SpeedGraph::ALL.get(dd.selected() as usize).copied().unwrap_or_default();
+            d.speed_mode.set(g);
+            // the history is asked for at once when a daily chart is chosen
+            d.history_asked.set(None);
+            d.refresh();
+        });
+        details
+    }
+
+    /// Connects the Speed tab's Cap and History graphs to the engine and the settings.
+    pub fn set_cap_hooks(&self, hooks: CapHooks) {
+        *self.cap_hooks.borrow_mut() = Some(hooks);
     }
 
     pub fn tab(&self) -> Tab {
@@ -557,6 +627,25 @@ impl Details {
         self.files.view.connect_activate(move |_, position| f(position as usize));
     }
 
+    /// The Cap or History chart from what the engine last reported; asks for the history now and
+    /// then, which arrives as `Alert::UsageHistory`.
+    fn refresh_speed_chart(&self, g: SpeedGraph) {
+        let hooks = self.cap_hooks.borrow();
+        let Some(h) = hooks.as_ref() else { return };
+        if self.history_asked.get().is_none_or(|t| t.elapsed() >= HISTORY_EVERY) {
+            self.history_asked.set(Some(std::time::Instant::now()));
+            (h.post_usage_history)();
+        }
+        let chart = transfer_cap::speed_chart(
+            g,
+            &transfer_cap::history(),
+            &transfer_cap::status(),
+            (h.cap_type)(),
+            transfer_cap::today(),
+        );
+        *self.speed_chart.borrow_mut() = chart;
+    }
+
     /// Redraws the tab on screen from the data.
     pub fn refresh(&self) {
         let peek = self.peek;
@@ -588,7 +677,13 @@ impl Details {
                 self.piece_map.queue_draw();
                 self.piece_list.update(rows(peek, Tab::Pieces));
             }
-            Tab::Speed => self.speed.queue_draw(),
+            Tab::Speed => {
+                let g = self.speed_mode.get();
+                if g != SpeedGraph::Rates {
+                    self.refresh_speed_chart(g);
+                }
+                self.speed.queue_draw();
+            }
             Tab::Logger => {
                 let adj = self.logger_scroll.vadjustment();
                 let at_end = adj.value() + adj.page_size() >= adj.upper() - 4.0;
