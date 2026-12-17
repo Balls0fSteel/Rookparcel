@@ -49,6 +49,22 @@
     <!-- Newest first. site/build.py makes news.atom and the home page's latest-news line from
          these articles: keep the id, data-date, news-title and news-lede (docs/WEBSITE.md). -->
 
+    <article class="news-entry" id="v1.3.51" data-date="2026-12-17" aria-labelledby="v1.3.51-h">
+      <h2 id="v1.3.51-h"><a href="#v1.3.51"><time datetime="2026-12-17">Thu 17 Dec 2026</time> — <span class="news-title">Rookparcel 1.3.51</span></a></h2>
+      <p class="news-lede">A transfer cap, as in µTorrent 2.2.1, stops every transfer once your data allowance is used up. Arm64 Windows PCs get native builds, and Linux servers get one static rookparcel-nox.</p>
+      <ul class="changes">
+        <li><span class="tag tag-new">New</span><span class="vh">:</span> <span>Preferences &gt; Transfer Cap stops every transfer at an amount over the last days or each month from your billing day, with a warning at 90 % and Resume Anyway.</span></li>
+        <li><span class="tag tag-new">New</span><span class="vh">:</span> <span>The cap can count only on metered connections or on one network adapter. The Speed tab shows Transfer Cap and Transfer History graphs, and Help &gt; Statistics shows today's traffic.</span></li>
+        <li><span class="tag tag-plat">Windows</span><span class="vh">:</span> <span>Native Arm64 zip and setup. The update check on an Arm64 PC fetches the Arm64 setup.</span></li>
+        <li><span class="tag tag-plat">Linux</span><span class="vh">:</span> <span><code>rookparcel-nox-static</code>: one executable per architecture that needs no system library, with the systemd units.</span></li>
+        <li><span class="tag tag-new">New</span><span class="vh">:</span> <span>Right-click the General tab for Copy and Copy All on Windows, GTK and in the Web UI (<a href="https://github.com/Balls0fSteel/Rookparcel/issues/34">#34</a>).</span></li>
+        <li><span class="tag tag-fix">Fix</span><span class="vh">:</span> <span>A second SIGTERM, as systemd and Podman send at logout, no longer stops rookparcel-nox before it saves.</span></li>
+        <li><span class="tag tag-fix">Fix</span><span class="vh">:</span> <span>Windows no longer reads negative UTC offsets a minute short.</span></li>
+        <li><span class="tag tag-area">Remote</span><span class="vh">:</span> <span>The remote protocol is now 30: update the desktop client and rookparcel-nox together.</span></li>
+      </ul>
+      <p class="news-links"><a href="https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.51">Download 1.3.51 on GitHub</a> · <a href="https://github.com/Balls0fSteel/Rookparcel/blob/main/docs/releases/1.3.51.md">Full release notes</a></p>
+    </article>
+
     <article class="news-entry" id="microsoft-store" data-date="2026-12-17" aria-labelledby="microsoft-store-h">
       <h2 id="microsoft-store-h"><a href="#microsoft-store"><time datetime="2026-12-17">Thu 17 Dec 2026</time> — <span class="news-title">Rookparcel is in the Microsoft Store</span></a></h2>
       <p class="news-lede">Rookparcel is now in the Microsoft Store, free. Windows installs it in one click and keeps it up to date, and SmartScreen no longer stands in the way.</p>
