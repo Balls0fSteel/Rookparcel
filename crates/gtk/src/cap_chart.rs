@@ -80,7 +80,8 @@ pub fn paint(w: &gtk::Widget, s: &gtk::Snapshot, width: f32, height: f32, chart:
             fill(s, left + 1.0, y.floor(), pw - 2.0, 1.0, &grid);
         }
         let text = fmt::size(chart.top * k / 2);
-        let x = if rtl { left + pw + label_w - 4.0 } else { left - 4.0 };
+        // right-aligned before the plot, or from the strip's start after it in a right-to-left UI
+        let x = if rtl { left + pw + 4.0 } else { left - 4.0 };
         // level with its line; the top one is kept inside the widget
         let ty = (y - line_h / 2.0).max(top - 2.0);
         canvas::text(w, s, &text, (x, ty, line_h), !rtl, &fg);

@@ -101,6 +101,8 @@ pub fn poll() -> Option<Option<bool>> {
     if last.is_some_and(|(at, _)| now.duration_since(at) < EVERY) {
         return None;
     }
+    // stamped before asking: COM's wait can run the timer again, which then waits its minute
+    LAST.set(Some((now, last.and_then(|(_, a)| a))));
     let answer = ask();
     LAST.set(Some((now, answer)));
     (last.map(|(_, a)| a) != Some(answer)).then_some(answer)

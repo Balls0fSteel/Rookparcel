@@ -59,7 +59,7 @@ Az **Előzmények törlése** elfelejti minden nap forgalmát, így az időszak 
 
 ## Mért kapcsolatokon
 
-Mért kapcsolat az, amelyen adatmennyiség szerint fizet, vagy korlátozott a keret, például egy mobilcsomag vagy egy telefon hotspotja. Ha a **Forgalom számítása:** értéke **Mért kapcsolatokon**, csak az a forgalom számít bele, amelyet akkor küldtek, amikor a rendszer szerint a kapcsolat mért, és a korlát is csak ilyenkor állítja le az átviteleket.
+Mért kapcsolat az, amelyen adatmennyiség szerint fizet, vagy korlátozott a keret, például egy mobilcsomag vagy egy telefon hotspotja. Ha a **Forgalom számítása:** értéke **Mért kapcsolatokon**, csak az a forgalom számít bele, amelyet akkor küldtek, amikor a rendszer szerint a kapcsolat mért, vagy ezt nem tudja megállapítani, és a korlát is csak ilyenkor állítja le az átviteleket.
 
 Hogyan tudja a rendszer:
 

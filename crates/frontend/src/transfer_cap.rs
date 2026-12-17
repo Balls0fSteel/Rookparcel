@@ -62,10 +62,27 @@ pub fn mib_for(amount: i64, gb: bool) -> i32 {
     amount.saturating_mul(if gb { 1024 } else { 1 }).clamp(0, i64::from(i32::MAX)) as i32
 }
 
+thread_local! {
+    /// The amount last typed on the page and the cap it gave: the unit applied after it reads
+    /// that number, as 2048 MB would otherwise read back as 2 (GB) from the stored cap.
+    static TYPED: std::cell::Cell<Option<(i64, i32)>> = const { std::cell::Cell::new(None) };
+}
+
+/// The cap for an `amount` typed while the cap was `mib` (its unit unchanged so far).
+pub fn mib_for_typed(mib: i32, amount: i64) -> i32 {
+    let new = mib_for(amount, amount_of(mib).1);
+    TYPED.with(|t| t.set(Some((amount, new))));
+    new
+}
+
 /// The cap after the unit was set to `gb`: the number shown stays, its unit changes (as the
 /// page shows them, so an amount typed with the unit is read the same either way round).
 pub fn mib_for_unit(mib: i32, gb: bool) -> i32 {
-    mib_for(amount_of(mib).0, gb)
+    let amount = match TYPED.with(|t| t.take()) {
+        Some((typed, gave)) if gave == mib => typed,
+        _ => amount_of(mib).0,
+    };
+    mib_for(amount, gb)
 }
 
 /// The unit drop-down's `(value, text)` choices.
@@ -421,6 +438,12 @@ mod tests {
         // 1500 MB, typed 2 and switched to GB: 2 GB
         let mib = mib_for(2, amount_of(1500).1);
         assert_eq!(mib_for_unit(mib, true), 2048);
+        // a whole number of GB typed in MB stays MB: 500 MB, typed 2048 with MB
+        let mib = mib_for_typed(500, 2048);
+        assert_eq!(mib_for_unit(mib, false), 2048);
+        // and typed in GB: 2048 GB
+        let mib = mib_for_typed(500, 2048);
+        assert_eq!(mib_for_unit(mib, true), 2048 * 1024);
         // only the unit: 30 GB becomes 30 MB
         assert_eq!(mib_for_unit(30 * 1024, false), 30);
         assert_eq!(mib_for_unit(30, true), 30 * 1024);

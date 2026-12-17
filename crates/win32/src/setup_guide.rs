@@ -932,7 +932,14 @@ mod tests {
         assert!(step.starts_with(&format!("New in version {}", all[0].since)), "{step}");
         assert_eq!(unsafe { window_text(item(f.dlg, page_base(0) + 1)) }, lang::text(all[0].text));
         let keys: Vec<&str> = f.st.ctls.iter().map(|c| c.key).collect();
-        assert_eq!(keys, ["disk_in_order", "disk_slow_downloads", "files.add_collapsed"]);
+        assert_eq!(
+            keys,
+            ["transfer_cap_enabled", "disk_in_order", "disk_slow_downloads", "files.add_collapsed"]
+        );
+        // the first page (the transfer cap) shows its check box only; the second (Selected
+        // Size) none
+        assert!(f.st.ctls.iter().all(|c| shown(&f, c.id) == (c.key == "transfer_cap_enabled")));
+        f.click(ID_NEXT);
         assert!(f.st.ctls.iter().all(|c| !shown(&f, c.id)));
         f.click(ID_NEXT);
         for c in &f.st.ctls {

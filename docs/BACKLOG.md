@@ -50,6 +50,30 @@ Open:
   yes` on the Debian VM (its NetworkManager answered `u 4`, "guessed not metered").
 - The adapter scope with real adapters (the mock engine lists none).
 
+Review findings of 2026-12-17 (Codex, agy, Claude Haiku) left for later, each checked against
+the code:
+
+- **Counting gaps** (all undercount a little; the wiki says the provider's meter may differ):
+  SOCKS5-relayed UDP tracker sends (`proxy.rs` `flush_tracker_udp`) and proxy tunnel handshakes
+  are not metered; HTTPS trackers and web seeds count the plaintext above TLS, without
+  handshakes, certificates and record overhead; a TCP read or write loop that ends in an error
+  drops the bytes it moved before the error (`peer.rs`).
+- **Scope changes:** bytes still in the meter when the adapter appears or goes, or when the scope
+  setting changes, are counted under the new state (`network_rule.rs`, `apply_settings` replaces
+  the settings before the meter drains).
+- **Override across runs:** Resume Anyway's override is kept in `usage.dat` as a day only; a cap
+  lowered by editing the settings while the program is closed does not clear it (a change while
+  running does). Storing the rule with the override would.
+- **Clock set back past the history:** with 400 days kept, a day older than all of them is dropped
+  as soon as it is added, so nothing counts until the clock catches up; future-dated days stay.
+- **Windows:** the metered check runs COM on the UI thread once a minute (a stalled `netprofm`
+  freezes the window for that call); a worker thread would avoid it.
+- **Small ones:** a GB amount above about 2 PiB is clamped without a word; GTK sends "not
+  metered" while a connection is down; the Web UI's running-total line is invisible on a
+  period's first day (one point); macOS can stack two Reset History sheets, and its Speed tab
+  reads the applied cap type while the page's chart reads the unapplied one; a `u64` of exactly
+  2^63 does not round-trip the remote wire.
+
 ## Releases 1.2.29-1.2.54 (open checks)
 
 Moved from PLAN.md (details in the [2026-11-13 snapshot](archive/PLAN-2026-11-13.md)): RELEASING.md step 5 by hand for those versions (updates from 1.2.30 and 1.2.46-1.2.54, the UI lock); the machine translations of 1.2.34-1.2.43 and D69; 1.2.44's GTK line on the VMs; 1.2.33's fix with the installed client; a real Logger with private torrents; the GTK sizes; the dmg and first-run guide on real Macs; then dropping the Mac's legacy notification centre. BACKLOG: "Themes", "Files tab folder tree", "Localisation", "GTK desktop checks", "macOS", "Statistics, trackers and Run Program", "Seeding goals", "Disk and storage", "UI lock".

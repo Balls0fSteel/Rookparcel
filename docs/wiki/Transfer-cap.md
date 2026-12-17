@@ -57,7 +57,7 @@ The notices appear as a notification of the system (a tray balloon on Windows, s
 
 ## On metered connections
 
-A metered connection is one where you pay by the byte or have a limited allowance, such as a mobile plan or a phone's hotspot. With **Count traffic:** set to **On metered connections**, only the traffic sent while the system says the connection is metered counts toward the cap, and the cap stops transfers only then.
+A metered connection is one where you pay by the byte or have a limited allowance, such as a mobile plan or a phone's hotspot. With **Count traffic:** set to **On metered connections**, only the traffic sent while the system says the connection is metered, or cannot tell, counts toward the cap, and the cap stops transfers only then.
 
 How the system tells:
 

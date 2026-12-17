@@ -1727,10 +1727,11 @@ const USAGE_CHART_DAYS: usize = 31;
 /// (0 when off), `limit_text` and `top`, the bytes the chart's height stands for).
 pub fn session_usage(st: &State) -> Json {
     use rookparcel_frontend::transfer_cap as cap;
-    let c = cap::status();
-    let history = cap::history();
-    let lines = cap::usage_lines(&c, &history, &st.settings).into_iter().map(Json::from).collect();
-    let chart = cap::chart(&history, &c, st.settings.transfer_cap_type, cap::today(), USAGE_CHART_DAYS);
+    // this server's own (a process may hold several in tests; the frontend's copy is one)
+    let c = st.stats.transfer_cap;
+    let history = &st.usage_history;
+    let lines = cap::usage_lines(&c, history, &st.settings).into_iter().map(Json::from).collect();
+    let chart = cap::chart(history, &c, st.settings.transfer_cap_type, cap::today(), USAGE_CHART_DAYS);
     Json::obj()
         .with("enabled", c.enabled)
         .with("stopped", c.stopped)
@@ -1782,8 +1783,13 @@ fn chart_json(chart: &rookparcel_frontend::transfer_cap::Chart) -> Json {
 /// what the tab shows then (the cap is off).
 pub fn session_usage_graph(st: &State, graph: rookparcel_frontend::transfer_cap::SpeedGraph) -> Json {
     use rookparcel_frontend::transfer_cap as cap;
-    let chart =
-        cap::speed_chart(graph, &cap::history(), &cap::status(), st.settings.transfer_cap_type, cap::today());
+    let chart = cap::speed_chart(
+        graph,
+        &st.usage_history,
+        &st.stats.transfer_cap,
+        st.settings.transfer_cap_type,
+        cap::today(),
+    );
     Json::obj().with("chart", chart.as_ref().map_or(Json::Null, chart_json)).with("text", tr!(CapOff))
 }
 
@@ -2122,7 +2128,7 @@ fn serve_inner(shared: &Shared, endpoint: &str, req: &Request, key: &str) -> Res
         // Resume Anyway (D108): only while the cap holds, as the GUIs grey it otherwise; an
         // override set early would let the next stop pass
         "session/cap/resume" => {
-            if !rookparcel_frontend::transfer_cap::status().stopped {
+            if !shared.lock().stats.transfer_cap.stopped {
                 return Err(err(409, "the transfer cap has not stopped the transfers"));
             }
             shared.handle.ignore_transfer_cap();

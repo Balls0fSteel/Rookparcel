@@ -1832,6 +1832,9 @@ impl Engine {
                 }
             }
             Command::ScrapeTracker(id, index) => self.scrape_tracker(id, index),
+            // the frontends' periodic scrape of stopped torrents: not while the transfer cap
+            // stops traffic (D108); one the user asks for (ScrapeTracker) still goes
+            Command::ScrapeTrackers(_) if self.cap.stopped => {}
             Command::ScrapeTrackers(ids) => {
                 for id in ids {
                     self.scrape_tracker(id, None);

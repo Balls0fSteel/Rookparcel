@@ -4,6 +4,34 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-17_135040_1797511840 — Transfer cap review fixes (1.3.51)
+
+- **Review:** after the push, Codex (the engine), agy/Gemini (metered detection, the Web UI) and
+  six Claude Haiku reviewers (frontend, Windows, GTK, macOS, translations, wiki) read the six
+  commits; every finding was checked against the code before acting on it.
+- **Fixed:** an amount that is a whole number of GB typed in MB (2048 MB) was saved as 2 MB; the
+  Transfer Cap page shared access keys between controls in 29 languages (new test
+  `a_pages_access_keys_differ` over every Preferences page); Windows rounded negative UTC offsets
+  a minute short (UTC-05:00 as -04:59, pre-existing, now also the cap's day boundary); the GUIs'
+  periodic batch scrape ran while the cap stopped traffic; GIO's fallback monitor (FreeBSD,
+  Linux without NetworkManager) always says "not metered", which turned a metered-only cap off,
+  so only the NetworkManager and portal monitors are trusted; nox stopped watching NetworkManager
+  for good after one failed `busctl` and kept a stale answer; Windows' metered poll could
+  re-enter from COM's wait; the Mac's metered handler borrowed the app; GTK's scale labels ran off
+  the right edge in right-to-left languages and its status bar click put the port before the cap;
+  nox numbered cap notices from 0 again after a Cleared (a dismissed banner text stayed hidden),
+  the Transfer Cap page stopped polling after one failed read and could draw an older answer over
+  a newer one, and the Speed tab kept asking from a replaced view; the wiki said "On metered
+  connections" never counts when the system cannot tell (it does).
+- **CI:** FreeBSD failed `transfer_cap_usage_and_its_commands` (409 for Resume Anyway): its
+  `cargo test` runs many nox test servers in one process, and the Web UI read the frontend's
+  process-wide cap status; nox now reads its own server's stats and history. macOS CI failed the same test for the same reason. Windows CI failed `whats_new_in_the_guides_window`: the new What's New page comes first and shows its check box (the Windows GUI's tests do not run on the Mac; run on the Windows Arm64 VM this time: 237 passed).
+- **Rejected:** the Speed tab combo box being laid out 200 px tall (a drop list's window rect is
+  its closed box; the 200 sizes the list). Left for later: BACKLOG "Transfer cap".
+- Checked: 2225 workspace tests (nextest), nox's tests under `cargo test` in one process, clippy
+  for macOS and Windows, GTK clippy and 44 tests and the GIO monitor type on the Debian VM, the
+  Web UI's Speed tab in a browser.
+
 ## 2026-12-17_120527_1797505527 — Transfer cap, as in µTorrent 2.2.1, on every UI (1.3.45-1.3.50, D108)
 
 - **What:** Preferences > Transfer Cap stops every transfer when an amount of traffic is reached,
@@ -159,37 +187,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
   `latest/stable` and set the snap to Public. The Store API shows 1.3.39 on stable for both
   architectures (<https://snapcraft.io/rookparcel-nox>). The GTK `rookparcel` stays private,
   waiting for the D-Bus review.
-
-## 2026-12-16_140853_1797426533 — Snap D-Bus review: wait, with a declaration request
-
-- The GTK snap's hold cannot be fixed cleanly: a strict snap owns its session bus name only
-  through a `dbus` slot, which the Store grants once by hand. Avoiding it would replace
-  GtkApplication's single instance with our own IPC for the Snap build. The owner chose to wait
-  for the review. The forum request text and the steps after the grant are in
-  [work/snap.md](docs/work/snap.md). No re-upload: it would be held the same way.
-
-## 2026-12-16_140643_1797426403 — Snap 1.3.39 uploaded privately
-
-- At the owner's request, with their upload-only login: uploaded the four tested 1.3.39 snaps,
-  with no channel release. `rookparcel-nox` revisions 1 (amd64) and 2 (arm64) are ready to
-  release. `rookparcel` revision 1 (amd64) waits for Canonical's manual review of the session
-  D-Bus name; revision 2 (arm64) waits behind it. Both snaps stay private until released to a
-  channel and set to Public ([work/snap.md](docs/work/snap.md)).
-
-## 2026-12-16_140352_1797426232 — Snap 1.3.39 ready for a private upload
-
-- The Snap Store lists `rookparcel` and `rookparcel-nox` as private because neither has a
-  revision yet. Built both snaps from `v1.3.39` for amd64 and arm64 on temporary Hetzner Ubuntu
-  24.04 servers (deleted after); all four passed the GTK and nox smoke tests under strict
-  confinement with only the known AppArmor denials. Checksums in [work/snap.md](docs/work/snap.md).
-  The upload waits for the owner's short-lived, upload-only Snap login; no channel release.
-
-## 2026-12-16_135050_1797425450 — Release process: stores and catalogues; winget and Scoop checked
-
-- RELEASING.md step 7: after a GitHub release, check the Microsoft Store (a certified submission
-  waits at "Ready to publish" until Publish now is clicked), the winget-pkgs pull request and the
-  Scoop bucket's Excavator. The MSIX section points to it.
-- Checked: [winget-pkgs#506957](https://github.com/microsoft/winget-pkgs/pull/506957) passed all
-  validation and the CLA and waits for a community moderator. The Scoop bucket names 1.3.39, the
-  latest release; Excavator succeeded, though GitHub ran its 4-hourly schedule only once in its
-  first day.

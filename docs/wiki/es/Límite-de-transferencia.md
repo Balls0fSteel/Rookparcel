@@ -59,7 +59,7 @@ Los avisos aparecen como notificación del sistema (en Windows, un globo de la b
 
 ## En conexiones de uso medido
 
-Una conexión de uso medido es aquella en la que se paga por volumen o se tiene una cuota limitada, como un plan móvil o el punto de acceso de un teléfono. Con **Contar el tráfico:** en **En conexiones de uso medido**, solo cuenta el tráfico enviado mientras el sistema indica que la conexión es de uso medido, y solo entonces el límite detiene las transferencias.
+Una conexión de uso medido es aquella en la que se paga por volumen o se tiene una cuota limitada, como un plan móvil o el punto de acceso de un teléfono. Con **Contar el tráfico:** en **En conexiones de uso medido**, solo cuenta el tráfico enviado mientras el sistema indica que la conexión es de uso medido, o no puede saberlo, y solo entonces el límite detiene las transferencias.
 
 Cómo lo sabe el sistema:
 

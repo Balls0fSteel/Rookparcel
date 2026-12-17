@@ -43,7 +43,8 @@ pub fn local_utc_offset(_unix: i64) -> i32 {
         SystemTimeToFileTime(&st_u, &mut fu);
         let t = |f: FILETIME| ((f.dwHighDateTime as i64) << 32) | f.dwLowDateTime as i64;
         // 100 ns units; round to whole minutes.
-        (((t(fl) - t(fu)) / 10_000_000 + 30) / 60 * 60) as i32
+        // (to the nearest minute; div_euclid, as UTC-05:00 must not truncate to -04:59)
+        ((t(fl) - t(fu)) / 10_000_000 + 30).div_euclid(60) as i32 * 60
     }
 }
 

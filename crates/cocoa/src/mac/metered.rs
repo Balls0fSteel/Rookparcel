@@ -30,14 +30,15 @@ const SATISFIED: i32 = 1;
 
 /// Starts watching, for the life of the process (the monitor is never cancelled, so it is
 /// never released either).
-pub fn watch() {
-    let handler = RcBlock::new(|path: *mut c_void| {
+pub fn watch(h: rookparcel_core::SessionHandle) {
+    let handler = RcBlock::new(move |path: *mut c_void| {
         // SAFETY: the path is valid for this call (Network.framework's handler contract).
         let (status, metered) =
             unsafe { (nw_path_get_status(path), nw_path_is_expensive(path) || nw_path_is_constrained(path)) };
         // without a usable path nothing flows; the last answer stands
         if status == SATISFIED {
-            crate::app::with_core(|c| c.handle().set_metered(Some(metered)));
+            // its own handle: a callback that comes while the app is borrowed is not lost
+            h.set_metered(Some(metered));
         }
     });
     // SAFETY: the monitor is created, given the main queue (which lives as long as the process)

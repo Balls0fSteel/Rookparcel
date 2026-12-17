@@ -59,7 +59,7 @@ Die Hinweise erscheinen als Benachrichtigung des Systems (unter Windows als Spre
 
 ## Bei getakteten Verbindungen
 
-Eine getaktete Verbindung ist eine, bei der Sie nach Datenmenge zahlen oder ein begrenztes Kontingent haben, etwa ein Mobilfunktarif oder der Hotspot eines Telefons. Steht **Datenverkehr zählen:** auf **Bei getakteten Verbindungen**, zählt nur der Datenverkehr, der gesendet wird, während das System die Verbindung als getaktet meldet, und nur dann stoppt das Limit die Übertragungen.
+Eine getaktete Verbindung ist eine, bei der Sie nach Datenmenge zahlen oder ein begrenztes Kontingent haben, etwa ein Mobilfunktarif oder der Hotspot eines Telefons. Steht **Datenverkehr zählen:** auf **Bei getakteten Verbindungen**, zählt nur der Datenverkehr, der gesendet wird, während das System die Verbindung als getaktet meldet oder es nicht erkennen kann, und nur dann stoppt das Limit die Übertragungen.
 
 So erkennt das System es:
 

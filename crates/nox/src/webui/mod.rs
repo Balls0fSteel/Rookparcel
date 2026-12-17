@@ -634,6 +634,12 @@ pub(crate) struct State {
     /// The transfer cap's notice (D108): the last Warning or Reached, numbered so a page shows
     /// each once; a Cleared takes it away. The status bar carries it ([`native`]).
     pub cap_notice: Option<(u64, String)>,
+    /// Notices given since start: the next one's number, kept past a Cleared so a notice the
+    /// page closed is not taken for a new one with the same text.
+    pub cap_notices: u64,
+    /// The engine's daily usage as it last sent it (D108), for the Transfer Cap page and the
+    /// Speed tab: this server's own, as `stats.transfer_cap` is.
+    pub usage_history: Vec<rookparcel_core::DayUsage>,
     pub settings: Settings,
     pub prefs: Prefs,
     /// Where third-party themes are looked for ([`Shared::settings_dir`]).
@@ -1445,6 +1451,8 @@ impl WebUi {
                 next_version: 1,
                 stats: SessionStats::default(),
                 cap_notice: None,
+                cap_notices: 0,
+                usage_history: Vec::new(),
                 settings,
                 prefs,
                 username,
@@ -1931,6 +1939,7 @@ impl WebUi {
                     ticked = true;
                 }
                 Alert::TransferCap { event, used, limit } => st.on_transfer_cap(*event, *used, *limit),
+                Alert::UsageHistory(days) => st.usage_history = days.clone(),
                 Alert::FileList { id, files } => {
                     st.reply(*id, ReplyKind::Files, Reply::Files(files.clone()));
                     replied = true;
@@ -2228,8 +2237,8 @@ impl State {
     fn on_transfer_cap(&mut self, event: CapEvent, used: u64, limit: u64) {
         self.cap_notice = match event {
             CapEvent::Warning | CapEvent::Reached => {
-                let seq = self.cap_notice.as_ref().map_or(0, |n| n.0) + 1;
-                Some((seq, rookparcel_frontend::transfer_cap::alert_text(event, used, limit)))
+                self.cap_notices += 1;
+                Some((self.cap_notices, rookparcel_frontend::transfer_cap::alert_text(event, used, limit)))
             }
             CapEvent::Cleared => None,
         };
@@ -2851,6 +2860,8 @@ impl State {
             next_version: 1,
             stats: SessionStats::default(),
             cap_notice: None,
+            cap_notices: 0,
+            usage_history: Vec::new(),
             settings: Settings::default(),
             prefs: Prefs { alt_dl_limit: 0, alt_up_limit: 0, ..Prefs::defaults("", &Settings::default()) },
             username: "admin".into(),

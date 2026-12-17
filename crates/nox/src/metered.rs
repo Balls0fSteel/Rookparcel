@@ -27,9 +27,10 @@ pub fn watch(h: SessionHandle) {
     let spawned = std::thread::Builder::new().name("metered".into()).spawn(move || {
         let mut last: Option<Option<bool>> = None;
         loop {
-            let Some(now) = ask() else {
-                // no busctl or no NetworkManager: asking again would not change that
-                return;
+            let now = match ask() {
+                Ok(now) => now,
+                // no busctl: asking again would not change that
+                Err(()) => return,
             };
             if last != Some(now) {
                 h.set_metered(now);
@@ -43,8 +44,9 @@ pub fn watch(h: SessionHandle) {
     }
 }
 
-/// `Some(answer)` from NetworkManager, `None` when it cannot be asked.
-fn ask() -> Option<Option<bool>> {
+/// NetworkManager's answer: `Ok(None)` while it cannot be asked (not running yet, restarting,
+/// absent), so the cap counts then; `Err` when there is no `busctl` at all.
+fn ask() -> Result<Option<bool>, ()> {
     let out = std::process::Command::new("busctl")
         .args([
             "--system",
@@ -57,12 +59,12 @@ fn ask() -> Option<Option<bool>> {
         ])
         .stdin(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
-        .output()
-        .ok()?;
-    if !out.status.success() {
-        return None;
+        .output();
+    match out {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(()),
+        Ok(out) if out.status.success() => Ok(parse(&String::from_utf8_lossy(&out.stdout))),
+        _ => Ok(None),
     }
-    Some(parse(&String::from_utf8_lossy(&out.stdout)))
 }
 
 #[cfg(test)]

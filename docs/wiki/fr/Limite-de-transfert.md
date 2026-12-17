@@ -59,7 +59,7 @@ Les avis apparaissent comme une notification du système (sous Windows, une bull
 
 ## Sur les connexions limitées
 
-Une connexion limitée (« metered ») est une connexion où vous payez au volume ou avez un quota restreint, comme un forfait mobile ou le point d'accès d'un téléphone. Avec **Compter le trafic :** sur **Sur les connexions limitées**, seul compte le trafic envoyé pendant que le système indique que la connexion est limitée, et la limite n'arrête les transferts qu'alors.
+Une connexion limitée (« metered ») est une connexion où vous payez au volume ou avez un quota restreint, comme un forfait mobile ou le point d'accès d'un téléphone. Avec **Compter le trafic :** sur **Sur les connexions limitées**, seul compte le trafic envoyé pendant que le système indique que la connexion est limitée, ou ne peut pas le dire, et la limite n'arrête les transferts qu'alors.
 
 Comment le système le sait :
 

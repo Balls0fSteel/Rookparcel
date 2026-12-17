@@ -3337,8 +3337,9 @@
       const rates = speedGraph === "rates";
       canvas.hidden = !rates;
       capBox.hidden = rates;
+      const seq = ++capSeq; // also drops an answer still coming for another graph
       if (rates) return draw();
-      const seq = ++capSeq;
+      if (!el.isConnected) return; // the tab was replaced: no more asking
       let r;
       try {
         r = await pa("session/usage?graph=" + speedGraph);
@@ -3463,7 +3464,7 @@
     };
     new ResizeObserver(draw).observe(plot);
     redraws.push(draw);
-    showGraph();
+    setTimeout(showGraph, 0); // once the view is in the page (showGraph asks only then)
     return {
       tab,
       id,
@@ -5813,17 +5814,21 @@
   let capUsage = null;
   let capTimer = 0;
   let capPolls = 0;
+  let capAsk = 0; // the latest request's number: an older answer is not drawn over a newer one
   async function pollCapUsage() {
     clearTimeout(capTimer);
     const shown = () => prefsDlg.open && prefsModel && prefsPageId === "transfer_cap";
     if (!shown()) return;
+    const ask = ++capAsk;
     let u;
     try {
       u = await pa("session/usage");
     } catch (e) {
+      // a failed read is tried again, not left until the page is opened again
+      if (ask === capAsk && shown()) capTimer = setTimeout(pollCapUsage, 3000);
       return;
     }
-    if (!shown()) return;
+    if (ask !== capAsk || !shown()) return;
     capUsage = u;
     const box = $("prefs-page").querySelector("[data-cap-usage]");
     if (box) drawCapUsage(box, u);
@@ -5841,7 +5846,8 @@
       return;
     }
     capPolls = 0;
-    setTimeout(pollCapUsage, 300);
+    clearTimeout(capTimer);
+    capTimer = setTimeout(pollCapUsage, 300);
   }
   const SVG_NS = "http://www.w3.org/2000/svg";
   function svg(tag, attrs, parent) {

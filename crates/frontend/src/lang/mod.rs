@@ -1075,6 +1075,31 @@ mod tests {
         assert!(LANGUAGES[0].code == "en" && LANGUAGES[0].table().is_ok_and(|t| t.is_none()));
     }
 
+    /// Labels of one Preferences page (one `Pref<Page>` family of keys) give each control its own
+    /// access key in every language, so Alt+letter reaches the one it names.
+    #[test]
+    fn a_pages_access_keys_differ() {
+        let family = |key: &str| -> Option<String> {
+            let rest = key.strip_prefix("Pref")?;
+            let end =
+                rest.char_indices().skip(1).find(|(_, c)| c.is_uppercase()).map_or(rest.len(), |(i, _)| i);
+            Some(rest[..end].to_owned())
+        };
+        for l in LANGUAGES.iter() {
+            let table = l.table().unwrap().map(|(t, _)| t);
+            let mut seen: std::collections::HashMap<(String, char), &str> = Default::default();
+            for &s in S::ALL {
+                let Some(f) = family(s.key()) else { continue };
+                let text = table.as_ref().map_or(s.english(), |t| t.get(s));
+                let Some(c) = mnemonic(text) else { continue };
+                let c = c.to_lowercase().next().unwrap();
+                if let Some(other) = seen.insert((f, c), s.key()) {
+                    panic!("{}: {other} and {} share the access key {c:?}", l.code, s.key());
+                }
+            }
+        }
+    }
+
     /// Every `lang/<code>.lng` but English's is shipped, inflates back to the file's texts, and
     /// gives a text for every key with the English text's placeholders, mnemonic and line breaks.
     #[test]

@@ -520,10 +520,7 @@ fn transfer_cap_page() -> Page {
                 1,
                 i32::MAX as i64,
                 |o| Some(cap::amount_of(o.settings.transfer_cap_mib).0),
-                |o, v| {
-                    o.settings.transfer_cap_mib =
-                        cap::mib_for(v, cap::amount_of(o.settings.transfer_cap_mib).1)
-                },
+                |o, v| o.settings.transfer_cap_mib = cap::mib_for_typed(o.settings.transfer_cap_mib, v),
             )
             .needs(ON)),
             F(field(

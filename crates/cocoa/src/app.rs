@@ -401,7 +401,9 @@ fn open(mtm: MainThreadMarker, args: Args, remote: Option<crate::remote::Connect
     apply(with_core(|c| c.events()));
     // Transfer Cap's "On metered connections" (D108); a remote window's server decides itself
     if !remote_window {
-        crate::mac::metered::watch();
+        if let Some(h) = with_core(|c| c.handle().clone()) {
+            crate::mac::metered::watch(h);
+        }
     }
 
     let target = ui::target(mtm);

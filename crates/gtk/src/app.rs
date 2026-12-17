@@ -1458,10 +1458,16 @@ fn setup_guide_later() {
 
 /// Tells the engine whether the network is metered, for Transfer Cap's "On metered connections"
 /// (D108): GIO's network monitor, which asks NetworkManager or the desktop portal. Sent now and
-/// on every change. Where GIO has no backend it answers `false`, which cannot be told from "not
-/// metered"; that is accepted. (A remote window's server decides for itself, so none runs there.)
+/// on every change. Only those two know: GIO's other monitors (netlink, the base one: FreeBSD,
+/// Linux without NetworkManager) always say "not metered", so they are not asked and the cap
+/// counts, as where nothing can tell. (A remote window's server decides for itself, so none runs
+/// there.)
 fn watch_metered(handle: &SessionHandle) {
     let monitor = gio::NetworkMonitor::default();
+    let kind = monitor.type_().name();
+    if kind != "GNetworkMonitorNM" && kind != "GNetworkMonitorPortal" {
+        return;
+    }
     let send = {
         let handle = handle.clone();
         move |m: &gio::NetworkMonitor| handle.set_metered(Some(m.is_network_metered()))
@@ -1898,11 +1904,12 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
     // "Port N in use" (another profile holds it, D42): a click leads to the port
     let net_click = gtk::GestureClick::new();
     net_click.connect_released(|_, _, _, _| {
-        if with_app(|a| a.listen.port().is_some()) == Some(true) {
-            preferences_at(Some("connection"));
-        } else if rookparcel_frontend::transfer_cap::status().stopped {
+        // the text shown names the cap before the port (`network::status_text`)
+        if rookparcel_frontend::transfer_cap::status().stopped {
             // "Stopped by transfer cap": µTorrent opened the cap's page from it (D108)
             preferences_at(Some("transfer_cap"));
+        } else if with_app(|a| a.listen.port().is_some()) == Some(true) {
+            preferences_at(Some("connection"));
         }
     });
     status[0].add_controller(net_click);
