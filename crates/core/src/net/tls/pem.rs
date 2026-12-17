@@ -155,31 +155,7 @@ fn time(tag: u8, v: &[u8]) -> Option<i64> {
     if !(1..=12).contains(&month) || !(1..=31).contains(&day) || h > 23 || m > 59 || sec > 60 {
         return None;
     }
-    Some(days_from_civil(year, month, day) * 86400 + h * 3600 + m * 60 + sec)
-}
-
-/// Days since 1970-01-01 of a proleptic Gregorian date (Howard Hinnant's `days_from_civil`).
-pub(crate) fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
-    let y = if m <= 2 { y - 1 } else { y };
-    let era = if y >= 0 { y } else { y - 399 } / 400;
-    let yoe = y - era * 400;
-    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146_097 + doe - 719_468
-}
-
-/// The date of a day number from [`days_from_civil`]: `(year, month, day)`.
-#[cfg(any(windows, target_vendor = "apple", test))]
-pub(crate) fn civil_from_days(z: i64) -> (i64, u32, u32) {
-    let z = z + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
-    (yoe + era * 400 + i64::from(m <= 2), m, d)
+    Some(crate::util::time::days_from_civil(year, month, day) * 86400 + h * 3600 + m * 60 + sec)
 }
 
 /// A DER element with `content`.
@@ -301,7 +277,7 @@ pub(crate) fn subject_public_key(cert: &[u8]) -> Option<&[u8]> {
 #[cfg(any(target_vendor = "apple", test))]
 pub(crate) fn der_time(unix: i64) -> Vec<u8> {
     let (days, secs) = (unix.div_euclid(86_400), unix.rem_euclid(86_400));
-    let (y, m, d) = civil_from_days(days);
+    let (y, m, d) = crate::util::time::civil_from_days(days);
     let rest = format!("{m:02}{d:02}{:02}{:02}{:02}Z", secs / 3600, secs / 60 % 60, secs % 60);
     if (1950..2050).contains(&y) {
         der(0x17, format!("{:02}{rest}", y % 100).as_bytes())
@@ -401,8 +377,8 @@ mod tests {
     #[test]
     fn certificates_and_their_validity() {
         // both fixtures: notBefore 2026-01-01, notAfter 2036-01-01, as UTCTime
-        let from = days_from_civil(2026, 1, 1) * 86400;
-        let to = days_from_civil(2036, 1, 1) * 86400;
+        let from = crate::util::time::days_from_civil(2026, 1, 1) * 86400;
+        let to = crate::util::time::days_from_civil(2036, 1, 1) * 86400;
         for pem in [EC_CERT, RSA_CERT] {
             let certs = certificates(pem).unwrap();
             assert_eq!(certs.len(), 1);
@@ -410,13 +386,13 @@ mod tests {
         }
         assert_eq!(from, 1_767_225_600);
         // GeneralizedTime from 2050 on
-        assert_eq!(time(0x18, b"20500101000000Z"), Some(days_from_civil(2050, 1, 1) * 86400));
-        assert_eq!(time(0x17, b"491231235959Z"), Some(days_from_civil(2050, 1, 1) * 86400 - 1));
+        assert_eq!(time(0x18, b"20500101000000Z"), Some(crate::util::time::days_from_civil(2050, 1, 1) * 86400));
+        assert_eq!(time(0x17, b"491231235959Z"), Some(crate::util::time::days_from_civil(2050, 1, 1) * 86400 - 1));
         assert_eq!(time(0x17, b"9912312359Z"), None);
         assert_eq!(time(0x17, b"991332235959Z"), None);
         for days in [-1, 0, 59, 10_957, 20_746, 24_837] {
-            let (y, m, d) = civil_from_days(days);
-            assert_eq!(days_from_civil(y, m as i64, d as i64), days);
+            let (y, m, d) = crate::util::time::civil_from_days(days);
+            assert_eq!(crate::util::time::days_from_civil(y, m as i64, d as i64), days);
         }
     }
 
@@ -508,24 +484,24 @@ mod tests {
     #[test]
     fn times_switch_to_generalized_time_outside_1950_to_2049() {
         for (unix, tag) in [
-            (days_from_civil(2026, 10, 21) * 86400 + 3723, 0x17),
-            (days_from_civil(2049, 12, 31) * 86400 + 86399, 0x17),
-            (days_from_civil(2050, 1, 1) * 86400, 0x18),
-            (days_from_civil(1949, 12, 31) * 86400, 0x18),
-            (days_from_civil(1950, 1, 1) * 86400, 0x17),
+            (crate::util::time::days_from_civil(2026, 10, 21) * 86400 + 3723, 0x17),
+            (crate::util::time::days_from_civil(2049, 12, 31) * 86400 + 86399, 0x17),
+            (crate::util::time::days_from_civil(2050, 1, 1) * 86400, 0x18),
+            (crate::util::time::days_from_civil(1949, 12, 31) * 86400, 0x18),
+            (crate::util::time::days_from_civil(1950, 1, 1) * 86400, 0x17),
         ] {
             let el = der_time(unix);
             let (t, v, rest) = tlv(&el).unwrap();
             assert_eq!((t, rest), (tag, &[][..]));
             assert_eq!(time(t, v), Some(unix), "{}", String::from_utf8_lossy(v));
         }
-        assert_eq!(der_time(days_from_civil(2026, 10, 21) * 86400 + 3723), der(0x17, b"261021010203Z"));
+        assert_eq!(der_time(crate::util::time::days_from_civil(2026, 10, 21) * 86400 + 3723), der(0x17, b"261021010203Z"));
     }
 
     #[test]
     fn a_self_signed_certificate_reads_back() {
         let point = subject_public_key(&certificates(EC_CERT).unwrap()[0]).unwrap().to_vec();
-        let (from, to) = (days_from_civil(2026, 10, 20) * 86400, days_from_civil(2051, 1, 1) * 86400);
+        let (from, to) = (crate::util::time::days_from_civil(2026, 10, 20) * 86400, crate::util::time::days_from_civil(2051, 1, 1) * 86400);
         let names = [
             super::super::SubjectName::Dns("localhost".into()),
             super::super::SubjectName::Ip("127.0.0.1".parse().unwrap()),

@@ -407,7 +407,7 @@ impl PeerClasses {
 
 /// libtorrent `trancieve_ip_packet`: the header bytes of moving `bytes` over TCP (or uTP), one
 /// IP and TCP (or UDP and uTP) header per 1500-byte packet and one for its ACK.
-fn ip_overhead(bytes: usize, ipv6: bool, utp: bool) -> usize {
+pub(super) fn ip_overhead(bytes: usize, ipv6: bool, utp: bool) -> usize {
     let header = if ipv6 { 40 } else { 20 } + if utp { 8 + 20 } else { 20 };
     bytes.div_ceil(1500 - header).max(1) * header
 }

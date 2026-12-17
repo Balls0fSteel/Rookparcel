@@ -924,7 +924,10 @@ impl Engine {
             };
             match r {
                 Ok(0) => break,
-                Ok(n) => sent += n,
+                Ok(n) => {
+                    sent += n;
+                    self.meter.tcp(true, n, false);
+                }
                 Err(e) if e.kind() == io::ErrorKind::WouldBlock => break,
                 Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
                 Err(e) if e.kind() == io::ErrorKind::BrokenPipe => {
@@ -985,6 +988,7 @@ impl Engine {
     /// its torrent: its share when several connections wait for quota (`quota_shares`).
     pub(super) fn web_read_capped(&mut self, slot: usize, mut share: usize) {
         let now = Instant::now();
+        let meter = std::sync::Arc::clone(&self.meter);
         let mut buf = std::mem::take(&mut self.web.buf);
         buf.resize(READ_CHUNK, 0);
         loop {
@@ -1015,6 +1019,7 @@ impl Engine {
                     break;
                 }
                 Ok(n) => {
+                    meter.tcp(false, n, false);
                     c.last_receive = now;
                     let payload = c.proto.feed(ti.orig_files(), &buf[..n]);
                     let protocol = n as u64 - payload;

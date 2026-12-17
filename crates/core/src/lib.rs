@@ -52,6 +52,7 @@ pub use alert::{
 pub use disk::allocate::{Allocation, SUPPORTED as PREALLOCATE_SUPPORTED, preallocate};
 /// Peer classes (libtorrent `peer_class_t`, `peer_class_info`, `peer_class_type_filter`).
 pub use engine::peer_class::{PeerClassId, PeerClassInfo, PeerClassTypeFilter, SocketType};
+pub use engine::usage::{CapKind, CapPeriod, DayUsage, local_day};
 pub use error::Error;
 pub use exit::{Exit, ExitMove, ExitPhase, ExitStatus};
 pub use move_completed::{MoveCompleted, label_dir, same_dir};

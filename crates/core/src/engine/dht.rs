@@ -353,10 +353,14 @@ impl Engine {
             match route {
                 proxy::UdpRoute::Direct => {
                     let Some(u) = self.udp.iter().find(|u| u.v4 == p.v4_socket) else { continue };
-                    let _ = u.sock.send_to(&p.data, p.to);
+                    if let Ok(n) = u.sock.send_to(&p.data, p.to) {
+                        u.meter.datagram(true, n, !u.v4);
+                    }
                 }
                 proxy::UdpRoute::Relay(i, relay) => {
-                    let _ = proxy::send_relayed(&self.udp[i], relay, &Target::Addr(p.to), &p.data, false);
+                    if let Ok(n) = proxy::send_relayed(&self.udp[i], relay, &Target::Addr(p.to), &p.data, false) {
+                        self.udp[i].meter.datagram(true, n, !self.udp[i].v4);
+                    }
                 }
                 proxy::UdpRoute::Drop => held.push((Target::Addr(p.to), p.data)),
                 proxy::UdpRoute::Refuse => {}

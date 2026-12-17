@@ -43,6 +43,7 @@ mod super_seed;
 pub(crate) mod torrent;
 pub(crate) mod tracker;
 mod upnp;
+pub(crate) mod usage;
 mod v2;
 mod web_seed;
 mod wire;
@@ -361,6 +362,8 @@ pub(super) struct UdpListen {
     pub proxy: proxy::UdpProxy,
     /// A read stopped at the error cap: the tick reads the socket again (issue #19).
     pub recv_retry: bool,
+    /// The transfer cap's meter (D108): every datagram sent or received.
+    pub meter: Arc<usage::Meter>,
 }
 
 /// The uTP manager's way out: the UDP listen socket of the destination's family (libtorrent
@@ -376,7 +379,10 @@ impl UtpIo for UdpIo<'_> {
             proxy::UdpRoute::Relay(i, relay) => {
                 let target = crate::proto::proxy::Target::Addr(to);
                 return match proxy::send_relayed(&self.socks[i], relay, &target, data, dont_fragment) {
-                    Ok(_) => SendOutcome::Sent,
+                    Ok(n) => {
+                        self.socks[i].meter.datagram(true, n, !self.socks[i].v4);
+                        SendOutcome::Sent
+                    }
                     Err(e) if e.kind() == io::ErrorKind::WouldBlock => SendOutcome::WouldBlock,
                     Err(e) if is_message_size(&e) => SendOutcome::MessageSize,
                     Err(e) => SendOutcome::Failed(e.kind()),
@@ -399,7 +405,10 @@ impl UtpIo for UdpIo<'_> {
             let _ = sys::set_dont_fragment(&u.sock, false);
         }
         match r {
-            Ok(_) => SendOutcome::Sent,
+            Ok(n) => {
+                u.meter.datagram(true, n, !u.v4);
+                SendOutcome::Sent
+            }
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => SendOutcome::WouldBlock,
             Err(e) if is_message_size(&e) => SendOutcome::MessageSize,
             Err(e) => SendOutcome::Failed(e.kind()),
@@ -522,6 +531,10 @@ pub(crate) struct Engine {
     /// All-time totals (D65) and the bytes thrown away this session (failed hash checks and
     /// blocks nobody asked for).
     lifetime: lifetime::Lifetime,
+    /// The transfer cap's bytes on the wire (D108), shared with the parts that own sockets,
+    /// and their ledger per local day.
+    meter: Arc<usage::Meter>,
+    usage: usage::Usage,
     wasted: u64,
     last_auto_manage: Instant,
     /// When peer turnover runs next (libtorrent `m_disconnect_time_scaler`).
@@ -710,6 +723,8 @@ impl Engine {
         let network = listen::NetworkState::new(wake.clone());
         let resolver = Resolver::new(res_tx, wake);
         let mut trackers = TrackerManager::new(poll.registry(), settings.user_agent.clone());
+        let meter: Arc<usage::Meter> = Arc::default();
+        trackers.meter = Arc::clone(&meter);
         trackers.set_options(
             &settings.user_agent,
             settings.tracker_completion_timeout,
@@ -773,6 +788,8 @@ impl Engine {
             last_save: now,
             check_points_at: now,
             lifetime: lifetime::Lifetime::default(),
+            meter,
+            usage: usage::Usage::default(),
             wasted: 0,
             last_auto_manage: now,
             // libtorrent's first turnover comes 90 s after the start; a shorter interval sooner
@@ -807,6 +824,17 @@ impl Engine {
 
     fn start(&mut self, state_dir: Option<PathBuf>) {
         let now = Instant::now();
+        // the transfer cap's ledger first: a session stopped by the cap sends nothing (D108)
+        if let Some(dir) = &state_dir {
+            let (usage, how) = usage::Usage::load(dir);
+            self.usage = usage;
+            if let usage::Loaded::Damaged(e) = how {
+                self.out.push(Alert::Log {
+                    id: None,
+                    message: format!("the transfer cap's history starts again: {}: {e}", usage::FILE),
+                });
+            }
+        }
         self.update_proxy(now);
         self.open_listen_sockets();
         self.start_ip_notifier(now);
@@ -1163,6 +1191,7 @@ impl Engine {
                     }
                 },
             };
+            self.udp[index].meter.datagram(false, n, !v4);
             let mut from = normalize_addr(from);
             let mut buf = &self.udp_buf[..n];
             let mut node_v4 = v4;
@@ -1452,6 +1481,8 @@ impl Engine {
     /// Reads at most `share` bytes: the peer's share when several wait for quota.
     fn do_read_capped(&mut self, slot: usize, mut share: usize) {
         let send_cap = max_send_buffer(self.settings.send_buffer_watermark);
+        let meter = Arc::clone(&self.meter);
+        let Some((tcp, v6)) = self.peers.get(slot).map(|p| (!p.sock.is_utp(), p.addr.is_ipv6())) else { return };
         loop {
             let backlogged = self.disk_backlogged();
             let class_quota = self.peer_quota(slot, peer_class::DOWNLOAD);
@@ -1486,6 +1517,9 @@ impl Engine {
                 }
             };
             share = share.saturating_sub(n);
+            if tcp {
+                meter.tcp(false, n, v6);
+            }
             if n > 0 {
                 p.last_receive = Instant::now();
                 self.use_quota(slot, peer_class::DOWNLOAD, n);
@@ -1517,6 +1551,7 @@ impl Engine {
     fn flush_peer_capped(&mut self, slot: usize, share: usize) {
         let class_quota = self.peer_quota(slot, peer_class::UPLOAD);
         let now = Instant::now();
+        let meter = Arc::clone(&self.meter);
         let Some((p, t, utp, udp)) = self.peer_io(slot) else { return };
         if p.closing.is_some() || p.state == PeerState::Connecting || p.send_buffer_len() == 0 {
             return;
@@ -1533,6 +1568,9 @@ impl Engine {
             Ok((raw, payload, _)) => {
                 if raw > 0 {
                     p.last_sent = Instant::now();
+                }
+                if !p.sock.is_utp() {
+                    meter.tcp(true, raw, p.addr.is_ipv6());
                 }
                 let protocol = p.protocol_bytes(false, raw, payload as u64);
                 p.stat.sent(payload as u64, protocol);
@@ -4082,6 +4120,7 @@ impl Engine {
         let dt = now.duration_since(self.last_tick).as_secs_f64();
         self.last_tick = now;
         self.stat.tick(dt);
+        self.count_usage();
         self.update_mixed_mode();
         self.update_auto_limit(now);
         self.update_disk_limit(now);
@@ -4893,6 +4932,17 @@ impl Engine {
 
     // --- Persistence --------------------------------------------------------------------------
 
+    /// Moves the meter's bytes into the ledger, on today's local date (D108).
+    fn count_usage(&mut self) {
+        let (up, down) = self.meter.take();
+        if up == 0 && down == 0 {
+            return;
+        }
+        let unix = crate::util::time::unix_now();
+        let day = usage::local_day(unix, crate::util::time::local_utc_offset(unix));
+        self.usage.add(day, up, down, true);
+    }
+
     fn save_resume(&mut self, force: bool) {
         // D77: renames to or from `.!ut` that failed are tried again
         // (a torrent removed or stopped since is let go: its next storage finds the names anew)
@@ -4905,6 +4955,10 @@ impl Engine {
         let (up, down) = (self.stat.upload_payload.total, self.stat.download_payload.total);
         if let Err(e) = self.lifetime.save(up, down) {
             self.out.push(Alert::Log { id: None, message: format!("cannot save the statistics: {e}") });
+        }
+        self.count_usage();
+        if let Err(e) = self.usage.save() {
+            self.out.push(Alert::Log { id: None, message: format!("cannot save the transfer cap's history: {e}") });
         }
         let Some(store) = self.store.as_mut() else { return };
         let mut errors = Vec::new();

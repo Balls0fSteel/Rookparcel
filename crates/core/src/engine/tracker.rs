@@ -503,6 +503,8 @@ struct TrackerProxy {
 }
 
 pub(crate) struct TrackerManager {
+    /// The transfer cap's meter (D108): the engine puts its own here.
+    pub meter: std::sync::Arc<super::usage::Meter>,
     http: Slab<HttpConn>,
     udp4: Option<UdpSocket>,
     udp6: Option<UdpSocket>,
@@ -545,6 +547,7 @@ fn udp_tracker_socket(local: IpAddr, token: Token, registry: &Registry) -> Optio
 impl TrackerManager {
     pub fn new(registry: &Registry, user_agent: String) -> TrackerManager {
         TrackerManager {
+            meter: std::sync::Arc::default(),
             http: Slab::default(),
             udp4: udp_tracker_socket(Ipv4Addr::UNSPECIFIED.into(), UDP4_TOKEN, registry),
             udp6: udp_tracker_socket(Ipv6Addr::UNSPECIFIED.into(), UDP6_TOKEN, registry),
@@ -957,7 +960,10 @@ impl TrackerManager {
         }
         while c.written < c.request.len() {
             match s.write(&c.request[c.written..]) {
-                Ok(n) => c.written += n,
+                Ok(n) => {
+                    c.written += n;
+                    self.meter.tcp(true, n, false);
+                }
                 Err(e) if e.kind() == io::ErrorKind::WouldBlock => return,
                 Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
                 Err(e) => return self.http_done(slot, Err(e.to_string()), resolver, registry, now),
@@ -972,6 +978,7 @@ impl TrackerManager {
                     break;
                 }
                 Ok(n) => {
+                    self.meter.tcp(false, n, false);
                     c.buf.extend_from_slice(&chunk[..n]);
                     if c.buf.len() > http::MAX_RESPONSE {
                         return self.http_done(
@@ -1169,7 +1176,9 @@ impl TrackerManager {
                 return self.fail_txn(t, "no UDP socket for the tracker's address family");
             };
             // Send errors (unreachable networks) are treated like a lost packet.
-            let _ = sock.send_to(&packet, ep);
+            if let Ok(n) = sock.send_to(&packet, ep) {
+                self.meter.datagram(true, n, ep.is_ipv6());
+            }
         }
         t.deadline = now + UDP_FIRST_TIMEOUT * 2u32.pow(t.attempts);
         t.attempts += 1;
@@ -1195,6 +1204,7 @@ impl TrackerManager {
                     }
                 },
             };
+            self.meter.datagram(false, n, v6);
             if !self.udp_proxied {
                 self.on_udp_packet(Some(from), &buf[..n], now);
             }
