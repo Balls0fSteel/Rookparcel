@@ -4,6 +4,16 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-17_090521_1797494721 — nox-static passes on GitHub
+
+- Pushed dca532a1 and ran the Release workflow by hand (run 50002786612). Both `nox-static`
+  jobs passed: x86_64 static-pie and aarch64 static, 5.9 and 5.8 MB archives; `--version` in
+  busybox; the HTTPS update check in Alpine, Debian, Fedora, openSUSE (and Arch on x86_64); the
+  empty trust store refused. Windows, Linux, AppImage, Docker and macOS jobs passed as well.
+- Both Flatpak jobs stopped at "The metainfo's release is the workspace version" (1.3.39 against
+  1.3.43): expected between releases, as the metainfo gains its entry when a release is
+  prepared. Publishing jobs run only on a tag and were skipped.
+
 ## 2026-12-17_083704_1797493024 — rookparcel-nox-static (D107, 1.3.43)
 
 - **New release file** (the owner: "just one executable for arm64 and amd64 Linux"):

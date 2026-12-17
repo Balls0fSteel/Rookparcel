@@ -569,8 +569,8 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
 - **rookparcel-nox-static (D107, 1.3.43, 2026-12-17).** Built and tested in the Debian VM
   (Podman): aarch64 natively, x86_64 under qemu; both static, `--version` in busybox, the HTTPS
   update check in Alpine, Debian, Fedora, openSUSE (and Arch, x86_64), refused with an empty
-  trust store. Open: the release job's first run (Docker on GitHub's runners, native x86_64), a
-  real NAS or Raspberry Pi, and HTTPS trackers and web seeds over a long run (only the update
+  trust store. The release job passed its first run
+  on GitHub's runners (Docker, native x86_64 and aarch64; run 50002786612). Open: a real NAS or Raspberry Pi, and HTTPS trackers and web seeds over a long run (only the update
   check was tried).
 
 - 2026-11-21_114756_1795258076 (bug hunt 28 VM run): the app logs about 21 "Unable to

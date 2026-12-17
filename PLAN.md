@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-17_081039_1797491439
+Updated: 2026-12-17_090521_1797494721
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -40,7 +40,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Next steps
 
-- **rookparcel-nox-static (D107, 1.3.43, not released).** One static `rookparcel-nox` per Linux architecture (musl and OpenSSL 3 linked in, built in Alpine; job `nox-static`, [packaging/nox-static](packaging/nox-static/README.md)). Tested in the Debian VM: aarch64 natively, x86_64 under qemu, in busybox and five distributions with HTTPS; musl costs ~13% CPU adding 10,000 torrents and saves memory. Open: the job's first real run, a NAS or Pi (BACKLOG "macOS and packaged Linux builds"). On release day: copy the wiki (Installing pages: Store and static rows, five languages).
+- **rookparcel-nox-static (D107, 1.3.43, not released).** One static `rookparcel-nox` per Linux architecture (musl and OpenSSL 3 linked in, built in Alpine; job `nox-static`, [packaging/nox-static](packaging/nox-static/README.md)). Passed in the Debian VM and on GitHub's runners (2026-12-17): busybox and five distributions with HTTPS; musl costs ~13% CPU adding 10,000 torrents, saves memory. Open: a NAS or Pi (BACKLOG "macOS and packaged Linux builds"). Release day: copy the wiki (Installing pages).
 - **Windows Arm64 (D106, 1.3.42, not released).** Release and CI build and test `-windows-arm64.zip` and `-setup.exe` natively on `windows-11-arm`; build, tests and the Arm64 setup pass on the Arm64 VM. Untested: its refusal on an x64 PC. On the first such release: check winget's PR lists arm64; submit the x64 and arm64 MSIX together ([msix](docs/work/msix.md)). Scoop's bucket has arm64 already.
 - **[#34](https://github.com/Balls0fSteel/Rookparcel/issues/34) copy from the General tab (1.3.40-1.3.41, not released).** Done on Win32, GTK and the Web UI (the Mac already could). Answer #34 after the release.
 - **[Seeding stops after hours (#30)](docs/work/seeding-stall.md).** 1.3.38 admits incoming peers at the connection limit by replacing idle peers; 1.3.39 limits each remote host to one replacement and shortens the trial handshake. Check peer interest, connection count and router mappings during a real stall. Review Windows runs after Dec 15 13:17 UTC (UPnP off) and Dec 16 11:23 UTC (UPnP on).
