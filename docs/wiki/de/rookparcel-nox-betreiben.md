@@ -311,7 +311,7 @@ Auf anderen Unix-Systemen:
 | Was | Wirkung |
 |---|---|
 | `q` und <kbd>Enter</kbd>, <kbd>Ctrl</kbd>+<kbd>C</kbd>, `SIGTERM` | Ein sauberer Stopp: Torrent-Zustand gespeichert, die Port-Zuordnungen am Router entfernt. |
-| Ein zweites <kbd>Ctrl</kbd>+<kbd>C</kbd> oder `SIGTERM` während dieses Stopps | Beendet sofort, ohne zu speichern. |
+| Ein zweites <kbd>Ctrl</kbd>+<kbd>C</kbd> während dieses Stopps | Beendet sofort, ohne zu speichern. Ein zweites `SIGTERM` nicht: Um das Beenden zu erzwingen, verwenden Sie `kill -KILL`. *Seit 1.3.44; vorher beendete auch ein zweites `SIGTERM` sofort.* |
 | `SIGHUP` (Windows-Dienst: `sc control RookparcelNox paramchange`) | Lädt die Liste des IP-Filters neu und öffnet die `--log`-Datei erneut. `webui.json` wird nicht neu gelesen. Stammt die Liste von einer Adresse, wird die zuletzt heruntergeladene Kopie neu geladen; es wird nichts heruntergeladen. |
 | Windows: das Konsolenfenster schließen, abmelden, herunterfahren | Ein sauberer Stopp. |
 

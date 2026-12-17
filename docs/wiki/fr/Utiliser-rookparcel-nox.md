@@ -311,7 +311,7 @@ Sur d'autres systèmes Unix :
 | Quoi | Effet |
 |---|---|
 | `q` et <kbd>Enter</kbd>, <kbd>Ctrl</kbd>+<kbd>C</kbd>, `SIGTERM` | Un arrêt propre : état des torrents enregistré, redirections de ports du routeur supprimées. |
-| Un second <kbd>Ctrl</kbd>+<kbd>C</kbd> ou `SIGTERM` pendant cet arrêt | Quitte immédiatement, sans enregistrer. |
+| Un second <kbd>Ctrl</kbd>+<kbd>C</kbd> pendant cet arrêt | Quitte immédiatement, sans enregistrer. Pas un second `SIGTERM` : pour forcer l'arrêt, utilisez `kill -KILL`. *Depuis la 1.3.44 ; auparavant, un second `SIGTERM` quittait aussi immédiatement.* |
 | `SIGHUP` (service Windows : `sc control RookparcelNox paramchange`) | Recharge la liste du filtre IP et rouvre le fichier `--log`. `webui.json` n'est pas relu. Quand la liste vient d'une adresse, la copie téléchargée en dernier est rechargée ; rien n'est téléchargé. |
 | Windows : fermeture de la fenêtre de console, fermeture de session, arrêt de l'ordinateur | Un arrêt propre. |
 

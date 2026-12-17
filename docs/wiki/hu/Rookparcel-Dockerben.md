@@ -153,7 +153,7 @@ docker stop -t 60 rookparcel
 A `docker run` parancs `--stop-timeout 60` kapcsolója, vagy a Compose `stop_grace_period: 60s` beállítása ezt teszi a konténer alapértelmezésévé. A tiszta leállás ezekkel a sorokkal végződik a naplóban, és a konténer 0-s kóddal lép ki:
 
 ```text
-* SIGTERM received (again to quit at once, without saving)
+* SIGTERM received
 * shutting down
 * stopped
 ```

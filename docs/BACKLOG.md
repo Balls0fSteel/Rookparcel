@@ -570,8 +570,11 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
   (Podman): aarch64 natively, x86_64 under qemu; both static, `--version` in busybox, the HTTPS
   update check in Alpine, Debian, Fedora, openSUSE (and Arch, x86_64), refused with an empty
   trust store. The release job passed its first run
-  on GitHub's runners (Docker, native x86_64 and aarch64; run 50002786612). Open: a real NAS or Raspberry Pi, and HTTPS trackers and web seeds over a long run (only the update
-  check was tried).
+  on GitHub's runners (Docker, native x86_64 and aarch64; run 50002786612). 2026-12-17, aarch64
+  in the VM: the Arch ISO (DHT and HTTPS web seeds only) downloaded with the right SHA-256, then
+  35 minutes of seeding (1.04 GB up, 46 MB RSS), the HTTPS Web UI and qBittorrent API, the
+  system unit's full sandbox (`Type=notify`, reload, stop in 0.05 s), `SSL_CERT_FILE` in
+  busybox. Open: a real NAS or Raspberry Pi; an x86_64 download outside CI.
 
 - 2026-11-21_114756_1795258076 (bug hunt 28 VM run): the app logs about 21 "Unable to
   simultaneously satisfy constraints" Auto Layout warnings at start, before any window is used

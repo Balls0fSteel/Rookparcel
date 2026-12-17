@@ -153,7 +153,7 @@ docker stop -t 60 rookparcel
 `--stop-timeout 60` bei `docker run` oder `stop_grace_period: 60s` in Compose macht das zum Standard für den Container. Ein sauberer Stopp endet mit diesen Zeilen im Protokoll, und der Container beendet sich mit Code 0:
 
 ```text
-* SIGTERM received (again to quit at once, without saving)
+* SIGTERM received
 * shutting down
 * stopped
 ```

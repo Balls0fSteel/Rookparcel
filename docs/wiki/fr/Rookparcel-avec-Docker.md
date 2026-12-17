@@ -153,7 +153,7 @@ docker stop -t 60 rookparcel
 `--stop-timeout 60` avec `docker run`, ou `stop_grace_period: 60s` dans Compose, en fait la valeur par défaut du conteneur. Un arrêt propre se termine par ces lignes dans le journal, et le conteneur se termine avec le code 0 :
 
 ```text
-* SIGTERM received (again to quit at once, without saving)
+* SIGTERM received
 * shutting down
 * stopped
 ```

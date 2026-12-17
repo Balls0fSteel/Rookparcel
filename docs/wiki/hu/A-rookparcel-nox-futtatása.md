@@ -311,7 +311,7 @@ Más Unix-rendszereken:
 | Mi | Hatás |
 |---|---|
 | `q` és <kbd>Enter</kbd>, <kbd>Ctrl</kbd>+<kbd>C</kbd>, `SIGTERM` | Tiszta leállás: a torrentek állapota elmentve, az útválasztó porthozzárendelései eltávolítva. |
-| Második <kbd>Ctrl</kbd>+<kbd>C</kbd> vagy `SIGTERM` e leállás közben | Azonnal kilép, mentés nélkül. |
+| Második <kbd>Ctrl</kbd>+<kbd>C</kbd> e leállás közben | Azonnal kilép, mentés nélkül. Egy második `SIGTERM` nem: a leállás kikényszerítéséhez használja a `kill -KILL` parancsot. *Az 1.3.44 óta; korábban egy második `SIGTERM` is azonnal kilépett.* |
 | `SIGHUP` (Windows-szolgáltatás: `sc control RookparcelNox paramchange`) | Újratölti az IP-szűrő listáját, és újranyitja a `--log` fájlt. A `webui.json` fájlt nem olvassa újra. Ha a lista egy címről származik, az utoljára letöltött másolatot tölti újra; semmit sem tölt le. |
 | Windows: a konzolablak bezárása, kijelentkezés, leállítás | Tiszta leállás. |
 

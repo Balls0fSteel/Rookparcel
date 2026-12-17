@@ -52,5 +52,5 @@ packaging/nox-static/test.sh rookparcel-nox-static-1.3.43-linux-aarch64.tar.gz
 ```
 
 `licenses/OpenSSL-LICENSE.txt` is OpenSSL 3's `LICENSE.txt` (Apache-2.0) and
-`licenses/musl-COPYRIGHT` musl 1.2.5's `COPYRIGHT`; check the latter when Alpine moves to a
+`licenses/musl-COPYRIGHT` musl 1.2.6's `COPYRIGHT`; check the latter when Alpine moves to a
 newer musl.

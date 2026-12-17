@@ -4,6 +4,32 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-17_101410_1797498850 — More nox-static tests; a second SIGTERM no longer loses state (1.3.44)
+
+- **Tests** of the GitHub-built aarch64 `rookparcel-nox-static` in the Debian VM (Podman): the
+  Arch Linux 2026.12.01 ISO torrent (no tracker; DHT and hundreds of HTTPS web seeds) downloaded at
+  about 50 MB/s in a Fedora container and matched Arch's SHA-256; 35 minutes of seeding after
+  (1.04 GB uploaded, 46 MB RSS, 17 s CPU at 4 minutes, clean `--seconds` stop); the Web UI over
+  HTTPS with its own certificate (TLS 1.3, login, "Fails." for a wrong password, 403 without the
+  cookie, HTTP redirected); the shipped system unit on the VM itself with its whole sandbox
+  (`Type=notify` status text, a torrent added through the API, `systemctl reload`, stop in
+  0.05 s with exit 0; unit, account and files removed after); `SSL_CERT_FILE` in an empty
+  busybox. The Fedora image there was the amd64 one from the qemu run; the binary is aarch64 and
+  reads only its certificate files.
+- **Found:** a rootless Podman container stopped at the user's logout lost its progress. nox got
+  two SIGTERMs (systemd's and conmon's), and a second stop during shutdown meant "quit at once,
+  without saving" (exit 143). That is right for a second Ctrl+C at a console, not for a SIGTERM
+  that can have two senders; SIGKILL is the forced stop, as `docker stop` and systemd use after
+  their timeouts. **1.3.44:** only a second SIGINT (and on Windows, as before, Ctrl+C or
+  Ctrl+Break) quits at once; the stop line names that only for those. The GTK GUI made the same
+  choice in 1.2.54. DAEMON.md, the wiki's nox and Docker pages (five languages) updated.
+- Checked: the new test `only_a_repeated_interrupt_quits_at_once` and nox's other signal test,
+  clippy for macOS and Windows; the static 1.3.44 build in the VM at the same logout stopped
+  cleanly ("SIGTERM received", "stopped"), and a resume restored the torrent at 36.6 %, not 0.
+  Also seen: resume data is saved every 30 s, so both earlier kills (at 25 and 29 s) predated the
+  first save.
+- Website: "Security first" and "Performance" in the home page's features (five languages).
+
 ## 2026-12-17_090521_1797494721 — nox-static passes on GitHub
 
 - Pushed dca532a1 and ran the Release workflow by hand (run 50002786612). Both `nox-static`
@@ -177,43 +203,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
   Ubuntu VM (44), clippy for Windows, Linux GTK and the Mac. Tried by hand in the running apps
   (Windows VM desktop, GTK under Xvfb): the menu opens at the pointer, and Copy and Copy All put the
   expected text on the clipboard.
-
-## 2026-12-15_085844_1797321524 — AlternativeTo listing submitted
-
-- At the owner's request: submitted Rookparcel to AlternativeTo
-  (<https://alternativeto.net/software/rookparcel/>), now waiting in the free review queue (paid
-  review declined). Listed as an alternative to µTorrent, qBittorrent, Transmission and Deluge.
-  Author "DukeCorp1996"; no country, social links or package managers given (none is in an
-  official catalogue yet). Add winget and Scoop there once they are in official catalogues.
-
-## 2026-12-15_093850_1797323930 — winget and Scoop tested on Windows; winget-pkgs PR
-
-- On a temporary Hetzner Windows Server 2025 (winget 1.30, Scoop 0.6; deleted after): both
-  scopes install, upgrade from 1.3.26 and uninstall; Scoop installs, updates from 1.3.26 (refused
-  while Rookparcel runs), keeps settings and associations. Details in the
-  [work file](docs/work/winget-scoop.md).
-- Problem: winget's install of the unsigned setup stops at SmartScreen ("Windows protected your
-  PC") until the user clicks through. Signing is the only fix.
-- Fix: `scoop uninstall` left `.torrent` and `magnet:` pointing at a deleted exe; the bucket
-  manifest now runs `rookparcel.exe --unregister` on uninstall (tested).
-- Opened [microsoft/winget-pkgs#506957](https://github.com/microsoft/winget-pkgs/pull/506957);
-  it waits for the owner to sign the Microsoft CLA.
-
-## 2026-12-15_085132_1797321092 — winget-pkgs fork and Scoop bucket
-
-- At the owner's request: forked microsoft/winget-pkgs to `Balls0fSteel/winget-pkgs`, and created
-  [Balls0fSteel/scoop-rookparcel](https://github.com/Balls0fSteel/scoop-rookparcel) from Scoop's
-  BucketTemplate with the 1.3.39 manifest. The bucket's CI (7 manifest tests, both PowerShells)
-  and a manual Excavator run passed. No install on Windows yet; no winget PR yet.
-
-## 2026-12-15_084734_1797320854 — winget and Scoop packaging drafted
-
-- GitHub numbers (14 days to Dec 13): 112 unique visitors, views rising to 100-190 a day; 2,884
-  release downloads in all, mostly Windows; 13 stars, none since Dec 6; Neowin and iguru.gr
-  referrals. The owner chose winget and Scoop next, and does not want more MSIX work
-  (Windows 10 is out of support).
-- [Work file](docs/work/winget-scoop.md): winget manifests for 1.3.39 (`DukeCorp1996.Rookparcel`,
-  both scopes from the NSIS setup) and a Scoop manifest of the zip, both checked against their
-  JSON schemas; `.github/workflows/winget.yml` submits each published release once the owner
-  turns it on. Scoop Extras needs 100 stars or 50 forks, so a bucket of our own comes first.
-  Not yet run on Windows. No version bump: no program changed.

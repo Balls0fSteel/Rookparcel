@@ -309,7 +309,7 @@ On other Unix systems:
 | What | Effect |
 |---|---|
 | `q` and <kbd>Enter</kbd>, <kbd>Ctrl</kbd>+<kbd>C</kbd>, `SIGTERM` | A clean stop: torrent state saved, the router's port mappings removed. |
-| A second <kbd>Ctrl</kbd>+<kbd>C</kbd> or `SIGTERM` during that stop | Quits at once, without saving. |
+| A second <kbd>Ctrl</kbd>+<kbd>C</kbd> during that stop | Quits at once, without saving. A second `SIGTERM` does not: to force a stop, use `kill -KILL`. *Since 1.3.44; before, a second `SIGTERM` quit at once too.* |
 | `SIGHUP` (Windows service: `sc control RookparcelNox paramchange`) | Reloads the IP filter's list and reopens the `--log` file. `webui.json` is not re-read. When the list comes from an address, the copy downloaded last is reloaded; nothing is downloaded. |
 | Windows: closing the console window, logging off, shutting down | A clean stop. |
 

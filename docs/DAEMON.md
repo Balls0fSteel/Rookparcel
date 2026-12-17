@@ -182,7 +182,8 @@ are unrelated programs that only share the `profiles/work` folder.
 | Signal / event | Effect |
 |---|---|
 | SIGTERM, SIGINT (Ctrl+C), `q` + Enter on the console | clean shutdown: resume data saved, the router's port mappings deleted, the pid file removed; the process exits 0 |
-| a second SIGTERM / SIGINT / Ctrl+C during that shutdown | exits at once, without saving |
+| a second SIGINT / Ctrl+C / Ctrl+Break during that shutdown | exits at once, without saving |
+| a second SIGTERM during that shutdown | nothing: the shutdown goes on (since 1.3.44). A repeated SIGTERM often has two senders, as when systemd and conmon each send one as a rootless Podman user's session ends; SIGKILL forces a stop |
 | SIGHUP | reloads the IP filter's block list (the Web UI's choice when it runs, else `--ip-filter`; a list that fails to load leaves the old rules in force) and reopens the `--log` file |
 | SIGPIPE | ignored |
 | Windows: Ctrl+C, Ctrl+Break, closing the console window, logoff, shutdown | clean shutdown; for the last three Windows ends the process when the handler returns, so it waits for the state to be saved |

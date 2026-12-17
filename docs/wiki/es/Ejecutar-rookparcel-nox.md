@@ -311,7 +311,7 @@ En otros sistemas Unix:
 | Qué | Efecto |
 |---|---|
 | `q` e <kbd>Enter</kbd>, <kbd>Ctrl</kbd>+<kbd>C</kbd>, `SIGTERM` | Una parada limpia: estado de los torrents guardado, asignaciones de puertos del router quitadas. |
-| Un segundo <kbd>Ctrl</kbd>+<kbd>C</kbd> o `SIGTERM` durante esa parada | Sale de inmediato, sin guardar. |
+| Un segundo <kbd>Ctrl</kbd>+<kbd>C</kbd> durante esa parada | Sale de inmediato, sin guardar. Un segundo `SIGTERM`, no: para forzar la parada, use `kill -KILL`. *Desde la 1.3.44; antes, un segundo `SIGTERM` también salía de inmediato.* |
 | `SIGHUP` (servicio de Windows: `sc control RookparcelNox paramchange`) | Recarga la lista del filtro IP y vuelve a abrir el archivo de `--log`. `webui.json` no se vuelve a leer. Cuando la lista procede de una dirección, se recarga la copia descargada más recientemente; no se descarga nada. |
 | Windows: cerrar la ventana de la consola, cerrar sesión, apagar | Una parada limpia. |
 

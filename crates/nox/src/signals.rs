@@ -15,8 +15,11 @@
 //!   ([`service_control`]), and logoff is ignored: it is sent to services for every user who
 //!   logs off.
 //!
-//! A second Ctrl+C / SIGINT / SIGTERM while the first one's shutdown is still running ends the
-//! process at once, without saving.
+//! A second Ctrl+C / Ctrl+Break / SIGINT while a shutdown is still running ends the process at
+//! once, without saving: someone at the console wants out. A repeated SIGTERM does not: it
+//! often has two senders (systemd and conmon both send one when a rootless Podman user's
+//! session ends), and whoever wants a stop forced sends SIGKILL, as `docker stop` and systemd
+//! do after their timeouts. The GTK GUI made the same choice in 1.2.54.
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -108,9 +111,16 @@ pub fn set_service() {
     imp::SERVICE.store(true, Ordering::SeqCst);
 }
 
-/// Counts a stop request; true for the second and later ones.
-fn second_stop() -> bool {
-    STOPS.fetch_add(1, Ordering::SeqCst) >= 1
+/// Counts a stop request; true when it should end the process at once: an `interactive` one
+/// (Ctrl+C, Ctrl+Break, SIGINT) after an earlier stop of any kind.
+fn quit_now(interactive: bool) -> bool {
+    STOPS.fetch_add(1, Ordering::SeqCst) >= 1 && interactive
+}
+
+/// Whether the stop `take` named ends the process at once when it comes again (for the
+/// console line that announces it).
+pub fn repeat_quits(stop: &str) -> bool {
+    matches!(stop, "SIGINT" | "Ctrl+C" | "Ctrl+Break")
 }
 
 #[cfg(unix)]
@@ -122,7 +132,7 @@ mod imp {
     use std::sync::OnceLock;
     use std::sync::atomic::{AtomicI32, Ordering};
 
-    use super::{PENDING, RELOAD_BIT, SIGINT_BIT, SIGTERM_BIT, second_stop};
+    use super::{PENDING, RELOAD_BIT, SIGINT_BIT, SIGTERM_BIT, quit_now};
 
     // the same numbers on Linux, the BSDs and macOS
     const SIGHUP: c_int = 1;
@@ -211,7 +221,7 @@ mod imp {
             SIGINT => SIGINT_BIT,
             _ => SIGTERM_BIT,
         };
-        if bit != RELOAD_BIT && second_stop() {
+        if bit != RELOAD_BIT && quit_now(sig == SIGINT) {
             // SAFETY: ends the process; nothing to clean up that a crash would not leave too
             unsafe { _exit(128 + sig) };
         }
@@ -274,7 +284,7 @@ mod imp {
     };
     use windows_sys::core::BOOL;
 
-    use super::{CLOSE_BIT, CTRL_BREAK_BIT, CTRL_C_BIT, LOGOFF_BIT, PENDING, SHUTDOWN_BIT, second_stop};
+    use super::{CLOSE_BIT, CTRL_BREAK_BIT, CTRL_C_BIT, LOGOFF_BIT, PENDING, SHUTDOWN_BIT, quit_now};
 
     static WAKE: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
     /// [`super::set_service`]
@@ -300,7 +310,7 @@ mod imp {
             return 1;
         }
         let interactive = matches!(kind, CTRL_C_EVENT | CTRL_BREAK_EVENT);
-        if second_stop() && interactive {
+        if quit_now(interactive) {
             // the default handler: ExitProcess
             return 0;
         }
@@ -342,6 +352,22 @@ mod imp {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_repeated_interrupt_quits_at_once() {
+        // the only test that counts stops
+        STOPS.store(0, Ordering::SeqCst);
+        assert!(!quit_now(false), "the first SIGTERM stops cleanly");
+        assert!(!quit_now(false), "and so does a second one (two senders)");
+        assert!(quit_now(true), "Ctrl+C after it quits at once");
+        STOPS.store(0, Ordering::SeqCst);
+        assert!(!quit_now(true), "the first Ctrl+C stops cleanly");
+        assert!(quit_now(true), "the second quits at once");
+        STOPS.store(0, Ordering::SeqCst);
+        assert!(repeat_quits("SIGINT") && repeat_quits("Ctrl+C") && repeat_quits("Ctrl+Break"));
+        assert!(!repeat_quits("SIGTERM") && !repeat_quits("service stop"));
+        assert!(!repeat_quits("console closed") && !repeat_quits("system shutdown"));
+    }
 
     #[test]
     #[cfg(unix)]

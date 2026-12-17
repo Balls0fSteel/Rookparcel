@@ -1166,7 +1166,11 @@ fn run(mut o: Opts, mode: Mode) -> ExitCode {
             reload(&o, &mut service, web.as_ref(), &h);
         }
         if let Some(name) = ev.stop {
-            println!("* {name} received (again to quit at once, without saving)");
+            if signals::repeat_quits(name) {
+                println!("* {name} received (again to quit at once, without saving)");
+            } else {
+                println!("* {name} received");
+            }
         }
         let quit = quit || ev.stop.is_some();
         let busy =
