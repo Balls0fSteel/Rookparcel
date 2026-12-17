@@ -1237,3 +1237,4 @@ StatsCap=Átviteli korlát
 StatsCapUsed=Felhasználva:
 StatsCapSince=Időszak kezdete:
 SpeedGraphHistory=Átviteli előzmények
+NewTransferCapText=A µTorrent 2.2.1-hez hasonlóan a Rookparcel leállíthat minden átvitelt, ha elfogyott az adatkereted. Adj meg mennyiséget az utolsó napokra vagy minden hónapra itt: Beállítások > Tulajdonságok > Átviteli korlát. 90%-nál figyelmeztet, beállítható, hogy csak mért kapcsolaton számoljon, és a Sebesség lap megmutatja az egyes napok forgalmát.

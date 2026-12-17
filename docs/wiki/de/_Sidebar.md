@@ -20,6 +20,7 @@
 
 **Geschwindigkeit, Netzwerk, Datenträger**
 - [Begrenzung, Zeitplan](Geschwindigkeitsbegrenzung-und-Zeitplan)
+- [Übertragungslimit](Übertragungslimit)
 - [Niedrigen Ping halten](Niedrigen-Ping-halten)
 - [Verbindung und Ports](Verbindung-Ports-und-Firewall)
 - [Warteschlange und Seeding](Warteschlange-und-Seeding)

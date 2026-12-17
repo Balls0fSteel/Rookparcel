@@ -1237,3 +1237,4 @@ StatsCap=Limit transferu
 StatsCapUsed=Wykorzystano:
 StatsCapSince=Okres od:
 SpeedGraphHistory=Historia transferu
+NewTransferCapText=Tak jak w µTorrent 2.2.1, Rookparcel może zatrzymać wszystkie transfery, gdy wyczerpie się limit danych. Ustaw ilość na ostatnie dni lub na każdy miesiąc w Opcje > Ustawienia > Limit transferu. Ostrzega przy 90%, może liczyć tylko w połączeniach taryfowych, a karta Prędkość pokazuje ruch z każdego dnia.

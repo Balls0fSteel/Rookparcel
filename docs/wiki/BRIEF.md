@@ -60,6 +60,7 @@ End users of Rookparcel, not developers. Task-oriented: "how do I...". Cover the
 | Importing-from-uTorrent-and-qBittorrent.md | B | the importers |
 | Speed-limits-and-scheduler.md | C | global limits, per-torrent limits, the status-bar menus, scheduler grid, anything alternative-speed-like that exists |
 | Keep-ping-low.md | C | the keep-ping-low / gamer mode feature: what it does, turning it on, settings |
+| Transfer-cap.md | C | the Transfer Cap: setting it up, what counts, the stop, metered connections, the history and graphs |
 | Connection-ports-and-firewall.md | C | listening port, UPnP/NAT-PMP, firewall exception, checking the port, uTP/TCP, "Use only this network" (VPN binding), proxies, encryption, IP filter, DHT/PEX/LSD |
 | Queueing-and-seeding.md | C | active downloads/seeds limits, seed ratio/time goals, what happens when reached, super-seeding, move completed downloads |
 | Disk-and-storage.md | C | smart disk I/O, cache, pre-allocation, move completed, label folders, incomplete-file options that exist |
@@ -151,6 +152,7 @@ exactly the names in the table below (file = name + `.md`). Each folder has its 
 | RSS-Downloader | Téléchargeur-RSS | Descargador-RSS | Downloads-per-RSS | RSS-letöltő |
 | Speed-limits-and-scheduler | Limites-de-vitesse-et-planificateur | Límites-de-velocidad-y-programador | Geschwindigkeitsbegrenzung-und-Zeitplan | Sebességkorlátok-és-ütemező |
 | Keep-ping-low | Garder-un-ping-bas | Mantener-el-ping-bajo | Niedrigen-Ping-halten | Alacsony-ping |
+| Transfer-cap | Limite-de-transfert | Límite-de-transferencia | Übertragungslimit | Átviteli-korlát |
 | Connection-ports-and-firewall | Connexion-ports-et-pare-feu | Conexión-puertos-y-cortafuegos | Verbindung-Ports-und-Firewall | Kapcsolat-portok-és-tűzfal |
 | Queueing-and-seeding | Mise-en-file-et-partage | Cola-y-siembra | Warteschlange-und-Seeding | Várólista-és-seedelés |
 | Disk-and-storage | Disque-et-stockage | Disco-y-almacenamiento | Datenträger-und-Speicher | Lemez-és-tárolás |

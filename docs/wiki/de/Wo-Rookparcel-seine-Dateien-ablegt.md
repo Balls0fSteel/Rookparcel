@@ -17,6 +17,7 @@ Das Windows-Fenster legt alles in einem Ordner ab: `%APPDATA%\Rookparcel`, meist
 | `rookparcel.ini` | die Einstellungen |
 | `state\` | die Torrent-Liste und der Fortschritt jedes Torrents |
 | `rss.dat` | RSS-Feeds und Filter |
+| `state\usage.dat` | der Datenverkehr jedes der letzten 400 Tage, für das [Übertragungslimit](Übertragungslimit) (*neu in 1.3.47*) |
 | `remote.ini`, `remote\` | Fernverbindungen und die Einstellungen jedes Fernfensters |
 | `ipfilter.dat` | die Standard-IP-Filterdatei, falls Sie eine verwenden |
 | `ipfilter-url.dat`, `ipfilter-url.txt` | die Sperrliste des IP-Filters, wie zuletzt von ihrer Webadresse geladen, und eine Notiz, woher und wann, falls Sie einen verwenden (*neu in 1.2.63*) |
@@ -34,7 +35,7 @@ Die GTK-Version folgt den XDG-Ordnern:
 | Was | Ordner |
 |---|---|
 | Einstellungen: `rookparcel.ini`, `rss.dat`, `remote.ini`, `remote/`, `ipfilter.dat` und die geladene Liste des IP-Filters (`ipfilter-url.dat`, `ipfilter-url.txt`), falls Sie sie verwenden | `$XDG_CONFIG_HOME/rookparcel/gtk`, sonst `~/.config/rookparcel/gtk` |
-| Torrent-Liste: `resume.db`, `resume.log`, `metadata.pack`, `dht_state.dat`, `stats.dat` (die Gesamtsummen von Hilfe > Statistik) | `$XDG_DATA_HOME/rookparcel/gtk`, sonst `~/.local/share/rookparcel/gtk` |
+| Torrent-Liste: `resume.db`, `resume.log`, `metadata.pack`, `dht_state.dat`, `stats.dat` (die Gesamtsummen von Hilfe > Statistik), `usage.dat` (der Datenverkehr jedes der letzten 400 Tage, für das [Übertragungslimit](Übertragungslimit); *neu in 1.3.47*) | `$XDG_DATA_HOME/rookparcel/gtk`, sonst `~/.local/share/rookparcel/gtk` |
 
 `rookparcel.lock` im Ordner der Torrent-Liste markiert ihn als in Benutzung. `rookparcel-nox` verwendet in beiden Pfaden `nox` statt `gtk`.
 

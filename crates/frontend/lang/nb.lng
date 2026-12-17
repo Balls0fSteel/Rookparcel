@@ -1237,3 +1237,4 @@ StatsCap=Overføringsgrense
 StatsCapUsed=Brukt:
 StatsCapSince=Tidsrom siden:
 SpeedGraphHistory=Overføringshistorikk
+NewTransferCapText=Som i µTorrent 2.2.1 kan Rookparcel stoppe alle overføringer når dataskvoten din er brukt opp. Angi en mengde for de siste dagene eller for hver måned under Alternativer > Innstillinger > Overføringsgrense. Den advarer deg ved 90 %, kan bare telle mens tilkoblingen er målt, og fanen Hastighet viser hver dags trafikk.

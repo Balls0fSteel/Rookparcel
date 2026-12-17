@@ -39,6 +39,7 @@ Most pages describe the Windows window and then say what differs in the GTK wind
 ## Speed, network and disk
 
 - [Speed limits and the scheduler](Speed-limits-and-scheduler)
+- [Transfer cap](Transfer-cap): stop all transfers at a data cap
 - [Keep ping low](Keep-ping-low) (gamer mode)
 - [Connection, ports and firewall](Connection-ports-and-firewall), VPNs and proxies
 - [Queueing and seeding](Queueing-and-seeding)

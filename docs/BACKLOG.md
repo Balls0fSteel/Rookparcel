@@ -34,6 +34,26 @@ Original gate numbers are retained for references in source comments and release
 | 13 | Web UI on a real phone | Android/iOS: detail/action sheets, drawer, sort, long-press multi-select, Back behavior, Properties and reconnection. Also verify desktop keyboard, selection, columns, Preferences and dark mode on the real engine. |
 | 14 | Release engineering | `docs/releases/<version>.md` is the release text. Keep the parser/security review (SECURITY-REVIEW.md) at each release. Register `RP` (D59) with libtorrent, Transmission, WebTorrent and the BEP 20 list. |
 
+## Transfer cap (D108; built 2026-12-17, 1.3.45-1.3.50)
+
+Work file: [transfer-cap.md](work/done/transfer-cap.md). Checked: core and frontend tests, the
+Web UI in a browser, macOS in a macOS 26 VM, GTK on the Debian VM (Xvfb), Windows only by clippy.
+Open:
+
+- Everything on Windows itself: the page and its chart, the Speed tab's drop-down and graphs, the
+  status bar click, the balloons, `INetworkCostManager` with a metered network in the Arm64 VM.
+- GTK clicks (Reset History, Resume Anyway, the status bar) and its notifications.
+- End to end: a 50 MiB cap on a local seed (`lt-swarm`), the stop near 50 MiB, a restart that
+  stays stopped, raising the cap, Resume Anyway, Reset History, a month rollover with a changed
+  UTC offset; a remote window following its server's cap.
+- Metered detection by hand: Low Data Mode on a Mac, `nmcli connection modify … connection.metered
+  yes` on the Debian VM (its NetworkManager answered `u 4`, "guessed not metered").
+- The adapter scope with real adapters (the mock engine lists none).
+
+## Releases 1.2.29-1.2.54 (open checks)
+
+Moved from PLAN.md (details in the [2026-11-13 snapshot](archive/PLAN-2026-11-13.md)): RELEASING.md step 5 by hand for those versions (updates from 1.2.30 and 1.2.46-1.2.54, the UI lock); the machine translations of 1.2.34-1.2.43 and D69; 1.2.44's GTK line on the VMs; 1.2.33's fix with the installed client; a real Logger with private torrents; the GTK sizes; the dmg and first-run guide on real Macs; then dropping the Mac's legacy notification centre. BACKLOG: "Themes", "Files tab folder tree", "Localisation", "GTK desktop checks", "macOS", "Statistics, trackers and Run Program", "Seeding goals", "Disk and storage", "UI lock".
+
 ## Trackers tab peer sources (D97; issue #16; built 2026-12-09, 1.2.151)
 
 `[DHT]`, `[Local Peer Discovery]` and `[Peer Exchange]` atop the Trackers tab with their state

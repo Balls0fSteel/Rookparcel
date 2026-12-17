@@ -137,6 +137,7 @@ Ha egy asztali ablak szolgálja ki a webes felületet (Tulajdonságok > Webes fe
 
 ## Kapcsolódó oldalak
 
+- [Átviteli korlát](Átviteli-korlát)
 - [Alacsony ping](Alacsony-ping)
 - [Várólista és seedelés](Várólista-és-seedelés)
 - [Lemez és tárolás](Lemez-és-tárolás#ha-a-lemez-foglalt)

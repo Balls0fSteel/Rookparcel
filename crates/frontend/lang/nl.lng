@@ -1237,3 +1237,4 @@ StatsCap=Overdrachtslimiet
 StatsCapUsed=Gebruikt:
 StatsCapSince=Periode sinds:
 SpeedGraphHistory=Overdrachtsgeschiedenis
+NewTransferCapText=Net als µTorrent 2.2.1 kan Rookparcel alle overdrachten stoppen wanneer uw databundel op is. Stel een hoeveelheid in voor de laatste dagen of voor elke maand via Opties > Voorkeuren > Overdrachtslimiet. Het waarschuwt u bij 90%, kan alleen tellen zolang de verbinding een datalimiet heeft, en het tabblad Snelheid toont het verkeer van elke dag.

@@ -137,6 +137,7 @@ Wenn ein Desktop-Fenster die Web-UI bereitstellt (Einstellungen > Web-UI im Fens
 
 ## Verwandte Seiten
 
+- [Übertragungslimit](Übertragungslimit)
 - [Niedrigen Ping halten](Niedrigen-Ping-halten)
 - [Warteschlange und Seeding](Warteschlange-und-Seeding)
 - [Datenträger und Speicher](Datenträger-und-Speicher#wenn-die-festplatte-ausgelastet-ist)

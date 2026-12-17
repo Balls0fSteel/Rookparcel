@@ -41,6 +41,7 @@ La plupart des pages décrivent la fenêtre Windows, puis indiquent ce qui diff�
 ## Vitesse, réseau et disque
 
 - [Limites de vitesse et planificateur](Limites-de-vitesse-et-planificateur)
+- [Limite de transfert](Limite-de-transfert): arrêter tous les transferts à un plafond de données
 - [Garder un ping bas](Garder-un-ping-bas) (mode joueur)
 - [Connexion, ports et pare-feu](Connexion-ports-et-pare-feu), VPN et proxys
 - [Mise en file et partage](Mise-en-file-et-partage)

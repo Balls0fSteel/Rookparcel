@@ -1237,3 +1237,4 @@ StatsCap=Giới hạn truyền tải
 StatsCapUsed=Đã dùng:
 StatsCapSince=Khoảng thời gian từ:
 SpeedGraphHistory=Lịch sử truyền
+NewTransferCapText=Giống như µTorrent 2.2.1, Rookparcel có thể dừng mọi lượt truyền khi hạn mức dữ liệu của bạn đã hết. Đặt một lượng cho vài ngày gần đây hoặc cho mỗi tháng trong Tùy chọn > Tùy chỉnh > Giới hạn truyền tải. Ứng dụng cảnh báo bạn khi đạt 90 %, có thể chỉ tính khi kết nối có đo mức dùng, và tab Tốc độ hiển thị lưu lượng của từng ngày.

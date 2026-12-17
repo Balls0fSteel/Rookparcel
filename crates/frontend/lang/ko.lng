@@ -1237,3 +1237,4 @@ StatsCap=전송 한도
 StatsCapUsed=사용량:
 StatsCapSince=기간 시작:
 SpeedGraphHistory=전송 기록
+NewTransferCapText=µTorrent 2.2.1처럼 Rookparcel은 데이터 허용량을 다 쓰면 모든 전송을 멈출 수 있습니다. 옵션 > 환경 설정 > 전송 한도에서 최근 며칠 또는 매월의 양을 설정하세요. 90 %에서 경고하고, 종량제 연결일 때만 집계할 수도 있으며, 속도 탭에 매일의 트래픽이 표시됩니다.

@@ -20,6 +20,7 @@
 
 **Speed, network, disk**
 - [Speed limits, scheduler](Speed-limits-and-scheduler)
+- [Transfer cap](Transfer-cap)
 - [Keep ping low](Keep-ping-low)
 - [Connection and ports](Connection-ports-and-firewall)
 - [Queueing and seeding](Queueing-and-seeding)

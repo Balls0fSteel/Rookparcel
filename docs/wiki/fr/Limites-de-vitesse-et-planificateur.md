@@ -137,6 +137,7 @@ Quand une fenêtre de bureau sert l'interface web (Préférences > Interface web
 
 ## Pages liées
 
+- [Limite de transfert](Limite-de-transfert)
 - [Garder un ping bas](Garder-un-ping-bas)
 - [Mise en file et partage](Mise-en-file-et-partage)
 - [Disque et stockage](Disque-et-stockage#quand-le-disque-est-occupé)

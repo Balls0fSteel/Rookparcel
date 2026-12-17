@@ -20,6 +20,7 @@
 
 **Sebesség, hálózat, lemez**
 - [Sebességkorlátok, ütemező](Sebességkorlátok-és-ütemező)
+- [Átviteli korlát](Átviteli-korlát)
 - [Alacsony ping](Alacsony-ping)
 - [Kapcsolat és portok](Kapcsolat-portok-és-tűzfal)
 - [Várólista és seedelés](Várólista-és-seedelés)

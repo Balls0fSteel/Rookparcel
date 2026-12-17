@@ -20,6 +20,7 @@
 
 **Velocidad, red, disco**
 - [Límites de velocidad, programador](Límites-de-velocidad-y-programador)
+- [Límite de transferencia](Límite-de-transferencia)
 - [Mantener el ping bajo](Mantener-el-ping-bajo)
 - [Conexión y puertos](Conexión-puertos-y-cortafuegos)
 - [Cola y siembra](Cola-y-siembra)

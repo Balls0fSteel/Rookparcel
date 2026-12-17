@@ -41,6 +41,7 @@ Die meisten Seiten beschreiben das Windows-Fenster und sagen dann, was im GTK-Fe
 ## Geschwindigkeit, Netzwerk und Datenträger
 
 - [Geschwindigkeitsbegrenzung und Zeitplan](Geschwindigkeitsbegrenzung-und-Zeitplan)
+- [Übertragungslimit](Übertragungslimit): alle Übertragungen bei einer Datenobergrenze stoppen
 - [Niedrigen Ping halten](Niedrigen-Ping-halten) (Gamer-Modus)
 - [Verbindung, Ports und Firewall](Verbindung-Ports-und-Firewall), VPNs und Proxys
 - [Warteschlange und Seeding](Warteschlange-und-Seeding)

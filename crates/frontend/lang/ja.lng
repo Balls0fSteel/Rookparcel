@@ -1237,3 +1237,4 @@ StatsCap=転送上限
 StatsCapUsed=使用量:
 StatsCapSince=期間の開始:
 SpeedGraphHistory=転送履歴
+NewTransferCapText=µTorrent 2.2.1 と同様に、Rookparcel はデータ通信量を使い切ると、すべての転送を止められます。オプション > 設定 > 転送上限 で、直近の日数または毎月の量を設定します。90%に達すると警告し、従量制接続のときだけ数えることもでき、速度タブには毎日の通信量が表示されます。

@@ -2416,6 +2416,9 @@ StatsCapSince=Period Since:
 # a day. Its other entries are CapTypeBoth (the rates) and PageTransferCap.
 SpeedGraphHistory=Transfer History
 
+# What's New (D105): the transfer cap's page, under PageTransferCap as its title.
+NewTransferCapText=As in µTorrent 2.2.1, Rookparcel can stop every transfer when your data allowance is used up. Set an amount for the last days or for each month in Options > Preferences > Transfer Cap. It warns you at 90 %, can count only while the connection is metered, and the Speed tab shows each day's traffic.
+
 # ---- Help texts (D55): tooltips, the Preferences description pane and F1, one to three
 # sentences each. Optional in a translation: a missing one shows in English.
 help.PrefUiLanguage=The language of menus, dialogs and the Web UI. The first choice follows the system's language. The desktop windows switch at their next start.

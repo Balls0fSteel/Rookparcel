@@ -1237,3 +1237,4 @@ StatsCap=Limite di trasferimento
 StatsCapUsed=Usato:
 StatsCapSince=Periodo dal:
 SpeedGraphHistory=Cronologia trasferimenti
+NewTransferCapText=Come in µTorrent 2.2.1, Rookparcel può fermare tutti i trasferimenti quando il tuo traffico dati è esaurito. Imposta una quantità per gli ultimi giorni o per ogni mese in Opzioni > Preferenze > Limite di trasferimento. Ti avvisa al 90%, può contare solo mentre la connessione è a consumo e la scheda Velocità mostra il traffico di ogni giorno.

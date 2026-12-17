@@ -20,6 +20,7 @@
 
 **Vitesse, réseau, disque**
 - [Limites de vitesse, planificateur](Limites-de-vitesse-et-planificateur)
+- [Limite de transfert](Limite-de-transfert)
 - [Garder un ping bas](Garder-un-ping-bas)
 - [Connexion et ports](Connexion-ports-et-pare-feu)
 - [Mise en file et partage](Mise-en-file-et-partage)

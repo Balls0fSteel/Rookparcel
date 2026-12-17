@@ -1237,3 +1237,4 @@ StatsCap=Aktarım Sınırı
 StatsCapUsed=Kullanılan:
 StatsCapSince=Aralık başlangıcı:
 SpeedGraphHistory=Aktarım geçmişi
+NewTransferCapText=µTorrent 2.2.1'de olduğu gibi Rookparcel, veri kotanız dolduğunda tüm aktarımları durdurabilir. Seçenekler > Tercihler > Aktarım Sınırı bölümünde son günler veya her ay için bir miktar belirleyin. %90 olduğunda sizi uyarır, yalnızca bağlantı kotalıyken sayabilir ve Hız sekmesi her günün trafiğini gösterir.

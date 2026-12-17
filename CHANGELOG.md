@@ -4,6 +4,28 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-17_120527_1797505527 — Transfer cap, as in µTorrent 2.2.1, on every UI (1.3.45-1.3.50, D108)
+
+- **What:** Preferences > Transfer Cap stops every transfer when an amount of traffic is reached,
+  over the last N days or each month from a billing day, counting all of Rookparcel's wire bytes.
+  Beyond µTorrent: a warning at 90 % (re-armed below 80 %), "On metered connections" or one
+  adapter as the scope, Resume Anyway, local-day history in `usage.dat` (400 days), Help >
+  Statistics' Today and cap lines, and the Speed tab's Transfer Cap and Transfer History graphs.
+  The cap lives in the engine, so nox, the hosted Web UI and remote windows share it (protocol 30).
+- **Steps:** 1.3.45 ledger; 1.3.46 enforcement; 1.3.47 the page, status, notices and charts on
+  Windows, GTK, macOS and the Web UI; 1.3.48 metered detection (Windows `INetworkCostManager`,
+  macOS `nw_path_monitor`, GTK `GNetworkMonitor`, nox NetworkManager through `busctl`); 1.3.49
+  the Speed tab; 1.3.50 What's New (offered while the cap is off), wiki page in five languages,
+  a website feature (marked "coming in the next release"), WEBUI.md's `?graph=` query.
+- **Found and fixed on the way:** the cap line drew red beside red upload bars (now the text
+  colour, the running total blue); the Web UI's date labels overlapped; the macOS and Web UI
+  Speed tab graphs were empty for 30 s after being chosen, as the first answer comes before the
+  engine's history (both ask again at once now); a pt-PT name clashed with the page title.
+- **Checked:** workspace tests (2224 on the Mac), clippy for macOS and Windows targets, GTK clippy
+  and 44 tests on the Debian VM, screenshots from GTK (Xvfb), a macOS 26 VM and the Web UI in a
+  browser. Open checks (Windows by hand, end to end with a seed, metered by hand) are in BACKLOG
+  "Transfer cap". Translations of the new strings are machine-made.
+
 ## 2026-12-17_101410_1797498850 — More nox-static tests; a second SIGTERM no longer loses state (1.3.44)
 
 - **Tests** of the GitHub-built aarch64 `rookparcel-nox-static` in the Debian VM (Podman): the
@@ -171,35 +193,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
   validation and the CLA and waits for a community moderator. The Scoop bucket names 1.3.39, the
   latest release; Excavator succeeded, though GitHub ran its 4-hourly schedule only once in its
   first day.
-
-## 2026-12-16_132422_1797423862 — Microsoft Store release started
-
-- At the owner's request: clicked Publish now on the certified MSIX submission in Partner Center
-  (Store ID 9P2XGGT0T8D3) at 12:24 UTC. The status moved from "Ready to publish" to "In
-  publishing". Still to check: the live listing and an install from the Store.
-
-## 2026-12-16_131300_1797423180 — 1.3.41: copy from the Web UI's General tab (#34)
-
-- The Web UI's General tab gets the same right-click Copy and Copy All. Before, its text could be
-  selected, but the browser's own menu offered Copy only after a drag. A touch's long press keeps
-  the browser's text selection. The copy runs the copy command on a hidden box inside the click,
-  so it also works on plain HTTP over a LAN, which has no `navigator.clipboard`. The Clipboard API
-  is the fallback.
-- Checked in the in-app browser against `--mock-library 20`: the menu opens at the pointer, Copy
-  gave the Uploaded value, and Copy All gave all 23 lines. The nox string tests pass.
-
-## 2026-12-16_131000_1797423000 — 1.3.40: copy from the General tab (#34)
-
-- [#34](https://github.com/Balls0fSteel/Rookparcel/issues/34): a right click on the General tab
-  now offers Copy (the field under the pointer) and Copy All (every field shown, one
-  `Label: value` line each). Win32 had no way to copy: the tab is painted, so it now records each
-  field's rectangle while painting. GTK's labels were selectable, but their own menu copied only a
-  selection, which needed a drag first; its new menu copies the selected part, or else the whole
-  value. The Mac already copies from its selectable fields and is unchanged.
-- Two new strings, `GenCopy` and `GenCopyAll`, translated into all 34 languages. No What's New
-  page for a menu this small.
-- Checked: frontend tests (594), Win32 tests on the Windows ARM64 VM (229, including a new check
-  that the fields don't overlap and that Copy All lists them in order), GTK clippy and tests on the
-  Ubuntu VM (44), clippy for Windows, Linux GTK and the Mac. Tried by hand in the running apps
-  (Windows VM desktop, GTK under Xvfb): the menu opens at the pointer, and Copy and Copy All put the
-  expected text on the clipboard.

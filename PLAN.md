@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-17_101410_1797498850
+Updated: 2026-12-17_120117_1797505277
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -40,6 +40,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Next steps
 
+- **[Transfer cap](docs/work/done/transfer-cap.md) (D108, 1.3.45-1.3.50, not released).** µTorrent 2.2.1's page on every UI, with monthly periods, a 90 % warning, the metered scope and the Speed tab's graphs. Open checks: BACKLOG "[Transfer cap](docs/BACKLOG.md#transfer-cap-d108-built-2026-12-17-1345-1350)".
 - **rookparcel-nox-static (D107, 1.3.43, not released).** One static `rookparcel-nox` per Linux architecture (musl and OpenSSL 3 linked in; job `nox-static`, [packaging/nox-static](packaging/nox-static/README.md)). Passed in the VM (real download, HTTPS Web UI, sandboxed systemd unit) and on GitHub's runners; musl costs ~13% CPU adding 10,000 torrents, saves memory. Open: a NAS or Pi (BACKLOG). Release day: copy the wiki (Installing pages).
 - **1.3.44 (not released):** a second SIGTERM no longer cuts nox's shutdown short.
 - **Windows Arm64 (D106, 1.3.42, not released).** Release and CI build and test `-windows-arm64.zip` and `-setup.exe` natively on `windows-11-arm`; build, tests and the Arm64 setup pass on the Arm64 VM. Untested: its refusal on an x64 PC. On the first such release: check winget's PR lists arm64; submit the x64 and arm64 MSIX together ([msix](docs/work/msix.md)). Scoop's bucket has arm64 already.
@@ -54,7 +55,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 **After 1.2.96:** step 5 done on every platform (CHANGELOG); answer issues #8 and libtorrent 9031 with the figures, and #4-#6; then BACKLOG "Column menu and peer countries", "Check progress kept", "uTP and seeding".
 
-**Open from releases 1.2.29-1.2.54** (details in the [2026-11-13 snapshot](docs/archive/PLAN-2026-11-13.md)): RELEASING.md step 5 by hand for those versions (updates from 1.2.30 and 1.2.46-1.2.54, the UI lock); the machine translations of 1.2.34-1.2.43 and D69; 1.2.44's GTK line on the VMs; 1.2.33's fix with the installed client; a real Logger with private torrents; the GTK sizes; the dmg and first-run guide on real Macs; then dropping the Mac's legacy notification centre. BACKLOG: "Themes", "Files tab folder tree", "Localisation", "GTK desktop checks", "macOS", "Statistics, trackers and Run Program", "Seeding goals", "Disk and storage", "UI lock".
+**Open from releases 1.2.29-1.2.54:** BACKLOG "[Releases 1.2.29-1.2.54](docs/BACKLOG.md#releases-1229-1254-open-checks)".
 
 **Feature order chosen by the owner (2026-10-30_085652_1793347012):**
 

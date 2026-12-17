@@ -144,6 +144,14 @@ Más información: [Límites de velocidad y programador](Límites-de-velocidad-y
 
 Más información: [Conexión, puertos y cortafuegos](Conexión-puertos-y-cortafuegos#filtro-ip).
 
+## Límite de transferencia
+
+*Nuevo en 1.3.47; todavía no está en ninguna versión publicada.*
+
+La página detiene todas las transferencias cuando el tráfico de un período alcanza un límite, como la de µTorrent 2.2.1. Sus ajustes son **Activar el límite de transferencia**, **Tipo de límite:**, **Límite de ancho de banda:** (con **MB** o **GB**), **Período:** (**Los últimos días** con **Días:**, o **Cada mes** con **Empieza el día:**), **Contar el tráfico:** (**Siempre**, **En conexiones de uso medido** o **Mientras *adaptador* esté conectado**) y **Avisarme al 90 % del límite**. **Historial de uso del período seleccionado** tiene el uso del período, un gráfico, **Restablecer historial** y **Reanudar de todos modos**.
+
+Más: [Límite de transferencia](Límite-de-transferencia).
+
 ## Cola
 
 ![Preferencias, página Cola](images/prefs-queueing.png)

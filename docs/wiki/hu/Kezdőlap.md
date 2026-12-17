@@ -43,6 +43,7 @@ A legtöbb oldal a Windows-os ablakot írja le, majd megmondja, miben tér el a 
 ## Sebesség, hálózat és lemez
 
 - [Sebességkorlátok és ütemező](Sebességkorlátok-és-ütemező)
+- [Átviteli korlát](Átviteli-korlát): minden átvitel leállítása adatkorlátnál
 - [Alacsony ping](Alacsony-ping) (játékos mód)
 - [Kapcsolat, portok és tűzfal](Kapcsolat-portok-és-tűzfal), VPN-ek és proxyk
 - [Várólista és seedelés](Várólista-és-seedelés)

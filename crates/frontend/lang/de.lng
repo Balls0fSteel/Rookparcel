@@ -1237,3 +1237,4 @@ StatsCap=Übertragungslimit
 StatsCapUsed=Verbraucht:
 StatsCapSince=Zeitraum seit:
 SpeedGraphHistory=Übertragungsverlauf
+NewTransferCapText=Wie µTorrent 2.2.1 kann Rookparcel alle Übertragungen anhalten, wenn Ihr Datenvolumen aufgebraucht ist. Legen Sie unter Optionen > Einstellungen > Übertragungslimit eine Menge für die letzten Tage oder für jeden Monat fest. Es warnt Sie bei 90 %, kann nur zählen, solange die Verbindung getaktet ist, und der Tab Geschwindigkeit zeigt den Verkehr jedes Tages.

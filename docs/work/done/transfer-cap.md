@@ -336,3 +336,5 @@ These findings take precedence over the sections above where they differ.
   painter; the Web UI asks `GET /pa/session/usage?graph=cap|history`. The choice lasts while
   the program runs. Checked: macOS in a macOS 26 VM (both graphs), GTK on the Debian VM (clippy,
   44 tests, screenshots), the Web UI in the browser pane; Windows only by clippy.
+
+- **Step 7 (1.3.50):** done; What's New, wiki (five languages), website, WEBUI.md, CHANGELOG. Open checks moved to BACKLOG "Transfer cap".

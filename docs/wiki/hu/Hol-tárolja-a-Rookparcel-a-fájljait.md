@@ -17,6 +17,7 @@ A Windows-os ablak mindent egyetlen mappában tárol: `%APPDATA%\Rookparcel`, am
 | `rookparcel.ini` | a beállítások |
 | `state\` | a torrentlista és az egyes torrentek haladása |
 | `rss.dat` | RSS-csatornák és szűrők |
+| `state\usage.dat` | az elmúlt 400 nap mindegyikének forgalma az [átviteli korlát](Átviteli-korlát) számára (*új az 1.3.47-ben*) |
 | `remote.ini`, `remote\` | távoli kapcsolatok, és az egyes távoli ablakok beállításai |
 | `ipfilter.dat` | az alapértelmezett IP-szűrő fájl, ha használ ilyet |
 | `ipfilter-url.dat`, `ipfilter-url.txt` | az IP-szűrő tiltólistája, ahogy legutóbb letöltődött a webcíméről, és egy jegyzet arról, honnan és mikor, ha használ ilyet (*új az 1.2.63-ban*) |
@@ -34,7 +35,7 @@ A GTK-s változat az XDG-mappákat követi:
 | Mi | Mappa |
 |---|---|
 | beállítások: `rookparcel.ini`, `rss.dat`, `remote.ini`, `remote/`, `ipfilter.dat` és az IP-szűrő letöltött listája (`ipfilter-url.dat`, `ipfilter-url.txt`), ha használja őket | `$XDG_CONFIG_HOME/rookparcel/gtk`, egyébként `~/.config/rookparcel/gtk` |
-| torrentlista: `resume.db`, `resume.log`, `metadata.pack`, `dht_state.dat`, `stats.dat` (a Súgó > Statisztika összesített számai) | `$XDG_DATA_HOME/rookparcel/gtk`, egyébként `~/.local/share/rookparcel/gtk` |
+| torrentlista: `resume.db`, `resume.log`, `metadata.pack`, `dht_state.dat`, `stats.dat` (a Súgó > Statisztika összesített számai), `usage.dat` (az elmúlt 400 nap mindegyikének forgalma az [átviteli korlát](Átviteli-korlát) számára; *új az 1.3.47-ben*) | `$XDG_DATA_HOME/rookparcel/gtk`, egyébként `~/.local/share/rookparcel/gtk` |
 
 A torrentlista mappájában lévő `rookparcel.lock` használatban lévőként jelöli azt. A `rookparcel-nox` mindkét útvonalban a `gtk` helyett `nox`-ot használ.
 

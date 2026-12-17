@@ -1237,3 +1237,4 @@ StatsCap=Batas Transfer
 StatsCapUsed=Terpakai:
 StatsCapSince=Periode Sejak:
 SpeedGraphHistory=Riwayat transfer
+NewTransferCapText=Seperti di µTorrent 2.2.1, Rookparcel dapat menghentikan semua transfer saat kuota data Anda habis. Tetapkan jumlah untuk beberapa hari terakhir atau untuk setiap bulan di Opsi > Preferensi > Batas Transfer. Aplikasi memperingatkan Anda pada 90 %, dapat menghitung hanya saat koneksi berbayar per kuota, dan tab Kecepatan menampilkan lalu lintas setiap hari.

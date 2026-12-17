@@ -135,6 +135,7 @@ When a desktop window serves the Web UI (Preferences > Web UI in the window), th
 
 ## Related pages
 
+- [Transfer cap](Transfer-cap)
 - [Keep ping low](Keep-ping-low)
 - [Queueing and seeding](Queueing-and-seeding)
 - [Disk and storage](Disk-and-storage#when-the-disk-is-busy)

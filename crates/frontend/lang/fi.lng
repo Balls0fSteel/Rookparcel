@@ -1237,3 +1237,4 @@ StatsCap=Siirtoraja
 StatsCapUsed=Käytetty:
 StatsCapSince=Jakso alkaen:
 SpeedGraphHistory=Siirtohistoria
+NewTransferCapText=Kuten µTorrent 2.2.1:ssä, Rookparcel voi pysäyttää kaikki siirrot, kun tiedonsiirtokiintiösi on käytetty. Aseta määrä viimeisille päiville tai kullekin kuukaudelle kohdassa Asetukset > Asetukset > Siirtoraja. Se varoittaa, kun 90 %, voi laskea vain mitatun yhteyden aikana, ja Nopeus-välilehti näyttää jokaisen päivän liikenteen.

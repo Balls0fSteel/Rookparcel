@@ -41,6 +41,7 @@ La mayoría de las páginas describen la ventana de Windows y después indican q
 ## Velocidad, red y disco
 
 - [Límites de velocidad y programador](Límites-de-velocidad-y-programador)
+- [Límite de transferencia](Límite-de-transferencia): detener todas las transferencias en un tope de datos
 - [Mantener el ping bajo](Mantener-el-ping-bajo) (modo para jugadores)
 - [Conexión, puertos y cortafuegos](Conexión-puertos-y-cortafuegos), VPN y proxies
 - [Cola y siembra](Cola-y-siembra)

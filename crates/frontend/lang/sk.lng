@@ -1237,3 +1237,4 @@ StatsCap=Limit prenosu
 StatsCapUsed=Využité:
 StatsCapSince=Obdobie od:
 SpeedGraphHistory=História prenosov
+NewTransferCapText=Rovnako ako µTorrent 2.2.1 môže Rookparcel zastaviť všetky prenosy, keď sa minie váš dátový limit. Nastavte množstvo pre posledné dni alebo pre každý mesiac v Možnosti > Predvoľby > Limit prenosu. Upozorní vás pri 90 %, môže počítať len pri meranom pripojení a karta Rýchlosť zobrazuje prevádzku za každý deň.

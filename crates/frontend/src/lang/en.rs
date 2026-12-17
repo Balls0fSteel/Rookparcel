@@ -2049,4 +2049,6 @@ strings! {
     /// The Speed tab's graph drop-down (µTorrent 2.2.1's): every byte sent and received, a bar
     /// a day. Its other entries are CapTypeBoth (the rates) and PageTransferCap.
     SpeedGraphHistory = "Transfer History";
+    /// What's New (D105): the transfer cap's page, under PageTransferCap as its title.
+    NewTransferCapText = "As in µTorrent 2.2.1, Rookparcel can stop every transfer when your data allowance is used up. Set an amount for the last days or for each month in Options > Preferences > Transfer Cap. It warns you at 90 %, can count only while the connection is metered, and the Speed tab shows each day's traffic.";
 }

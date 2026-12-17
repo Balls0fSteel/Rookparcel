@@ -1237,3 +1237,4 @@ StatsCap=传输上限
 StatsCapUsed=已使用：
 StatsCapSince=时间段起始：
 SpeedGraphHistory=传输历史
+NewTransferCapText=与 µTorrent 2.2.1 一样，Rookparcel 可以在数据流量用完时停止所有传输。在 选项 > 设置 > 传输上限 中为最近几天或每个月设置一个额度。达到 90% 时会提醒你，可以只在按流量计费的连接上计数，速度选项卡会显示每天的流量。

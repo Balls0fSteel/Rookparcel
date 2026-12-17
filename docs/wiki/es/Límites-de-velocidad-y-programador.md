@@ -137,6 +137,7 @@ Cuando una ventana de escritorio sirve la interfaz web (Preferencias > Interfaz 
 
 ## Páginas relacionadas
 
+- [Límite de transferencia](Límite-de-transferencia)
 - [Mantener el ping bajo](Mantener-el-ping-bajo)
 - [Cola y siembra](Cola-y-siembra)
 - [Disco y almacenamiento](Disco-y-almacenamiento#cuando-el-disco-está-ocupado)

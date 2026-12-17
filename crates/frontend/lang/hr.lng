@@ -1237,3 +1237,4 @@ StatsCap=Ograničenje prijenosa
 StatsCapUsed=Iskorišteno:
 StatsCapSince=Razdoblje od:
 SpeedGraphHistory=Povijest prijenosa
+NewTransferCapText=Kao u µTorrentu 2.2.1, Rookparcel može zaustaviti sve prijenose kad se potroši vaša podatkovna kvota. Zadajte iznos za posljednjih nekoliko dana ili za svaki mjesec u Mogućnosti > Postavke > Ograničenje prijenosa. Upozorava vas na 90 %, može brojati samo dok je veza mjerena, a kartica Brzina prikazuje promet svakog dana.

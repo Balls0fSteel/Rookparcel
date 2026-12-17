@@ -144,6 +144,14 @@ További információ: [Sebességkorlátok és ütemező](Sebességkorlátok-és
 
 További információ: [Kapcsolat, portok és tűzfal](Kapcsolat-portok-és-tűzfal#ip-szűrő).
 
+## Átviteli korlát
+
+*Új az 1.3.47-ben; még nem szerepel kiadott verzióban.*
+
+Az oldal leállít minden átvitelt, amint egy időszak forgalma eléri a korlátot, mint a µTorrent 2.2.1-é. Beállításai: **Átviteli korlát bekapcsolása**, **Korlát típusa:**, **Sávszélesség-korlát:** (**MB** vagy **GB** egységgel), **Időszak:** (**Az utolsó napok** a **Napok:** értékkel, vagy **Minden hónap** a **Kezdőnap:** értékkel), **Forgalom számítása:** (**Mindig**, **Mért kapcsolatokon** vagy **Amíg a(z) *adapter* csatlakozik**) és **Figyelmeztessen a korlát 90%-ánál**. A **Használati előzmények a kiválasztott időszakra** az időszak használatát, egy grafikont, az **Előzmények törlése** és a **Folytatás mégis** gombot tartalmazza.
+
+Bővebben: [Átviteli korlát](Átviteli-korlát).
+
 ## Sorba állítás
 
 ![Tulajdonságok, Sorba állítás oldal](images/prefs-queueing.png)
