@@ -96,6 +96,7 @@ Release builds are on the [Releases page](https://github.com/Balls0fSteel/Rookpa
 | Linux desktop, Flatpak | `Rookparcel-<version>-<arch>.flatpak` | the GTK 4 GUI on the GNOME 51 runtime from Flathub |
 | Linux, plain binaries | `rookparcel-<version>-linux-<arch>.tar.gz` | `rookparcel-gtk`, `rookparcel-nox`, the desktop entry and the systemd units; they use the system's GTK 4.12+ and OpenSSL 3 |
 | Linux server, headless | `rookparcel-nox-<version>-<arch>.AppImage` | `rookparcel-nox` with OpenSSL bundled |
+| Linux server, any distribution | `rookparcel-nox-static-<version>-linux-<arch>.tar.gz` | `rookparcel-nox` as one static executable (musl and OpenSSL linked in), which needs nothing from the system; from 1.3.43 ([packaging/nox-static](packaging/nox-static/README.md)) |
 | Docker, amd64 or arm64 | `ghcr.io/balls0fsteel/rookparcel-nox:<version>` | `rookparcel-nox` in a container image, for Sonarr, Radarr and Prowlarr setups ([wiki: Docker](https://github.com/Balls0fSteel/Rookparcel/wiki/Docker)) |
 | macOS, Apple silicon or Intel | `Rookparcel-<version>-macos.dmg` | `Rookparcel.app` (macOS 26 Tahoe or newer). It is ad-hoc signed, so macOS has to be told to open it the first time: `How to open Rookparcel.html` in the disk image has the steps |
 | macOS, headless | `rookparcel-nox-<version>-macos-<arch>.tar.gz` | `rookparcel-nox` for Apple silicon and Intel |

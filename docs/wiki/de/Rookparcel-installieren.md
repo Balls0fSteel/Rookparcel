@@ -11,11 +11,13 @@ Jede Version steht auf der [Releases-Seite](https://github.com/Balls0fSteel/Rook
 | Plattform | Datei | Was darin ist |
 |---|---|---|
 | Windows 10 / 11, x64, Installer | `rookparcel-<version>-windows-x64-setup.exe` | `rookparcel.exe` (das Fenster) und `rookparcel-nox.exe` (der Daemon ohne Fenster), installiert mit einem Startmenü-Eintrag und einem Deinstallationsprogramm |
+| Windows 10 / 11, Microsoft Store | [Rookparcel im Microsoft Store](https://apps.microsoft.com/detail/9P2XGGT0T8D3) | nur das Fenster (x64; Windows on Arm führt es ebenfalls aus), von Windows installiert und aktuell gehalten, ohne SmartScreen-Warnung; es teilt seine Einstellungen mit dem Installer |
 | Windows 10 / 11, x64, portabel | `rookparcel-<version>-windows-x64.zip` | dieselben beiden Programme; nichts zu installieren |
 | Linux-Desktop, x86_64 oder aarch64 | `Rookparcel-<version>-<arch>.AppImage` | das GTK-4-Fenster mit mitgelieferten Bibliotheken (benötigt glibc 2.35 oder neuer: Ubuntu 22.04, Debian 12, Fedora 36 oder später) |
 | Linux-Desktop, Flatpak | `Rookparcel-<version>-<arch>.flatpak` | das GTK-4-Fenster auf der GNOME-51-Runtime von Flathub |
 | Linux, einfache Programmdateien | `rookparcel-<version>-linux-<arch>.tar.gz` | `rookparcel-gtk`, `rookparcel-nox`, der Desktop-Eintrag und die systemd-Units; sie verwenden GTK 4 (4.12 oder neuer) und OpenSSL 3 des Systems |
 | Linux-Server, ohne Fenster | `rookparcel-nox-<version>-<arch>.AppImage` | `rookparcel-nox` mit mitgeliefertem OpenSSL |
+| Linux-Server, jede Distribution | `rookparcel-nox-static-<version>-linux-<arch>.tar.gz` | `rookparcel-nox` als eine statische ausführbare Datei, die nichts vom System braucht (ab 1.3.43) |
 | macOS, Apple Silicon oder Intel | `Rookparcel-<version>-macos.dmg` | `Rookparcel.app`, das native macOS-Fenster, eine App für beide Mac-Arten (macOS 26 Tahoe oder neuer) |
 | macOS, ohne Fenster | `rookparcel-nox-<version>-macos-<arch>.tar.gz` | `rookparcel-nox` für Apple Silicon (`arm64`, macOS 11 oder neuer) und Intel (`x86_64`, macOS 10.14 oder neuer) |
 

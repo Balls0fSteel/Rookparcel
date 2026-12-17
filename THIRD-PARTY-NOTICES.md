@@ -190,6 +190,13 @@ THE SOFTWARE.
 
 ## System libraries used at run time
 
-HTTPS trackers use the operating system's TLS library, which is linked dynamically and not shipped with Rookparcel: SChannel (`secur32.dll`) on Windows, Security.framework (Secure Transport) on macOS, and the system OpenSSL (`libssl`, `libcrypto`; Apache-2.0 from 3.0, the OpenSSL/SSLeay license before) or LibreSSL on Linux and BSD.
+HTTPS trackers use the operating system's TLS library, which is linked dynamically and not shipped with Rookparcel (except in the headless `rookparcel-nox` AppImage, which bundles Ubuntu 22.04's OpenSSL 3 libraries unmodified with their Apache-2.0 license text in `usr/share/licenses/openssl`, and in `rookparcel-nox-static`, below): SChannel (`secur32.dll`) on Windows, Security.framework (Secure Transport) on macOS, and the system OpenSSL (`libssl`, `libcrypto`; Apache-2.0 from 3.0, the OpenSSL/SSLeay license before) or LibreSSL on Linux and BSD.
 
 The GTK GUI (`rookparcel-gtk`) links the system's GTK 4 and the libraries under it dynamically: GTK, GLib / GIO, Pango and gdk-pixbuf (LGPL-2.1-or-later), Cairo (LGPL-2.1 or MPL-1.1) and Graphene (MIT). The release tarballs do not ship them; a bundle that does (AppImage, Flatpak; PLAN.md D22) must carry their licenses and keep them replaceable, as the LGPL asks. The macOS GUI (`rookparcel-mac`, `Rookparcel.app`) does not use GTK: it links only macOS's own frameworks (AppKit, Foundation and others) dynamically, and the app bundle ships no third-party libraries.
+
+## Linked into rookparcel-nox-static
+
+`rookparcel-nox-static` (the Linux `rookparcel-nox-static-<version>-linux-<arch>.tar.gz`, built on Alpine Linux: [packaging/nox-static](packaging/nox-static/README.md)) is one static executable with these two libraries linked in. Their license texts are in the archive's `licenses/` folder.
+
+- **musl libc** (the C library): MIT license, "Copyright © 2005-2020 Rich Felker, et al."; `licenses/musl-COPYRIGHT` has the license and the notices of the parts under other permissive terms.
+- **OpenSSL 3** (`libssl`, `libcrypto`; TLS): Apache License 2.0, "Copyright 1995-2025 The OpenSSL Project Authors. All Rights Reserved."; the license text is `licenses/OpenSSL-LICENSE.txt`. Unmodified; <https://www.openssl.org/>.

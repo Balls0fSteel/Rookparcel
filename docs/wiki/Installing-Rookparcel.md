@@ -9,11 +9,13 @@ Every release is on the [Releases page](https://github.com/Balls0fSteel/Rookparc
 | Platform | File | What is inside |
 |---|---|---|
 | Windows 10 / 11, x64, installer | `rookparcel-<version>-windows-x64-setup.exe` | `rookparcel.exe` (the window) and `rookparcel-nox.exe` (the headless daemon), installed with a Start menu entry and an uninstaller |
+| Windows 10 / 11, Microsoft Store | [Rookparcel in the Microsoft Store](https://apps.microsoft.com/detail/9P2XGGT0T8D3) | the window alone (x64; Windows on Arm runs it too), installed and kept up to date by Windows, with no SmartScreen warning; it shares its settings with the installer |
 | Windows 10 / 11, x64, portable | `rookparcel-<version>-windows-x64.zip` | the same two programs; nothing to install |
 | Linux desktop, x86_64 or aarch64 | `Rookparcel-<version>-<arch>.AppImage` | the GTK 4 window with its libraries bundled (needs glibc 2.35 or newer: Ubuntu 22.04, Debian 12, Fedora 36 or later) |
 | Linux desktop, Flatpak | `Rookparcel-<version>-<arch>.flatpak` | the GTK 4 window on the GNOME 51 runtime from Flathub |
 | Linux, plain binaries | `rookparcel-<version>-linux-<arch>.tar.gz` | `rookparcel-gtk`, `rookparcel-nox`, the desktop entry and the systemd units; they use the system's GTK 4 (4.12 or newer) and OpenSSL 3 |
 | Linux server, headless | `rookparcel-nox-<version>-<arch>.AppImage` | `rookparcel-nox` with OpenSSL bundled |
+| Linux server, any distribution | `rookparcel-nox-static-<version>-linux-<arch>.tar.gz` | `rookparcel-nox` as one static executable that needs nothing from the system (from 1.3.43) |
 | macOS, Apple silicon or Intel | `Rookparcel-<version>-macos.dmg` | `Rookparcel.app`, the native macOS window, one app for both kinds of Mac (macOS 26 Tahoe or newer) |
 | macOS, headless | `rookparcel-nox-<version>-macos-<arch>.tar.gz` | `rookparcel-nox` for Apple silicon (`arm64`, macOS 11 or newer) and Intel (`x86_64`, macOS 10.14 or newer) |
 

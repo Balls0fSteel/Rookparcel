@@ -255,6 +255,10 @@ KINDS = [
          "OpenSSL 3, as on Ubuntu 24.04."),
     Kind("nox-appimage", "linux", r"(?:rookparcel|patorrent)-nox-VER-(?P<arch>x86_64|aarch64)\.AppImage",
          "Headless AppImage", "<code>rookparcel-nox</code> with OpenSSL bundled, for servers."),
+    Kind("nox-static", "linux", r"rookparcel-nox-static-VER-linux-(?P<arch>x86_64|aarch64)\.tar\.gz",
+         "Headless, static", "<code>rookparcel-nox</code> as one static executable, with the C "
+         "library and OpenSSL inside: it needs nothing from the system and runs on any Linux of "
+         "its architecture, old or new, and in an empty container."),
     # The native AppKit GUI (D52, D61): one universal disk image for every Mac.
     Kind("dmg", "macos", r"Rookparcel-VER-macos\.dmg",
          "Disk image", "<code>Rookparcel.app</code>, the native macOS GUI, for Apple silicon "
@@ -550,6 +554,12 @@ def _how_to_start(kind: str, assets: list) -> str:
     if kind == "nox-appimage":
         return ("<p>" + t("A terminal program; this starts it with the Web UI on port 8080:") + "</p>"
                 + commands(f"chmod +x {n}", f"./{n} run --webui 8080 --webui-pass PASS") + alt)
+    if kind == "nox-static":
+        return ("<p>" + t("Unpack it and start the daemon with the Web UI on port 8080:") + "</p>"
+                + commands(f"tar -xzf {n}", f"./{stem(n)}/rookparcel-nox run --webui 8080 --webui-pass PASS")
+                + alt + "<p>" + t("{nox} is the whole program: copy it anywhere, such as {dir}.",
+                                  nox="<code>rookparcel-nox</code>", dir="<code>/usr/local/bin</code>")
+                + "</p>")
     if kind in ("dmg", "gtk-dmg"):
         return ("<p>" + t("Open {file} and drag {app} to Applications. macOS refuses it the first "
                           "time and has to be told to open it: see {gatekeeper}.",

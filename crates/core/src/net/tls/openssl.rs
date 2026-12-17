@@ -39,6 +39,8 @@ const NID_X9_62_PRIME256V1: c_int = 415;
 const NID_SUBJECT_ALT_NAME: c_int = 85;
 const NID_EXT_KEY_USAGE: c_int = 126;
 const MBSTRING_UTF8: c_int = 0x1000;
+#[cfg(target_env = "musl")]
+const OPENSSL_INIT_NO_LOAD_CONFIG: u64 = 0x0000_0080;
 
 #[link(name = "ssl")]
 #[link(name = "crypto")]
@@ -49,6 +51,10 @@ unsafe extern "C" {
     fn SSL_CTX_free(ctx: Handle);
     fn SSL_CTX_ctrl(ctx: Handle, cmd: c_int, larg: c_long, parg: *mut c_void) -> c_long;
     fn SSL_CTX_set_default_verify_paths(ctx: Handle) -> c_int;
+    #[cfg(target_env = "musl")]
+    fn OPENSSL_init_ssl(opts: u64, settings: *const c_void) -> c_int;
+    #[cfg(target_env = "musl")]
+    fn SSL_CTX_load_verify_locations(ctx: Handle, file: *const c_char, dir: *const c_char) -> c_int;
     fn SSL_CTX_set_verify(ctx: Handle, mode: c_int, callback: *const c_void);
     fn SSL_CTX_use_certificate(ctx: Handle, x509: Handle) -> c_int;
     fn SSL_CTX_use_PrivateKey(ctx: Handle, pkey: Handle) -> c_int;
@@ -137,10 +143,31 @@ unsafe impl Send for Context {}
 // SAFETY: as above.
 unsafe impl Sync for Context {}
 
+/// Run before any other OpenSSL call, since the first initialisation's options are the ones
+/// that count. The static build (`rookparcel-nox-static`) carries Alpine's OpenSSL, while
+/// `/etc/ssl/openssl.cnf` on the system it runs on belongs to that system's OpenSSL: openSUSE's
+/// has options Alpine's refuses ("unknown option"), which failed every TLS context. So a static
+/// build reads no configuration file unless `OPENSSL_CONF` names one. Other builds use the
+/// system's own OpenSSL and keep reading its configuration (crypto policies and the like).
+fn init() {
+    #[cfg(target_env = "musl")]
+    {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| {
+            if std::env::var_os("OPENSSL_CONF").is_none() {
+                // SAFETY: plain initialisation with no settings object; a failure shows up in
+                // the first call that needs OpenSSL.
+                unsafe { OPENSSL_init_ssl(OPENSSL_INIT_NO_LOAD_CONFIG, ptr::null()) };
+            }
+        });
+    }
+}
+
 /// The process-wide client context: default trust store, peer verification on.
 fn context() -> io::Result<Handle> {
     static CTX: OnceLock<Result<Context, String>> = OnceLock::new();
     let ctx = CTX.get_or_init(|| {
+        init();
         // SAFETY: plain OpenSSL calls on a context we just created and own; a null callback
         // keeps OpenSSL's default verification.
         unsafe {
@@ -151,6 +178,16 @@ fn context() -> io::Result<Handle> {
             }
             if SSL_CTX_set_default_verify_paths(ctx) != 1 {
                 return Err(last_error());
+            }
+            #[cfg(target_env = "musl")]
+            if let Some(file) =
+                ca_bundle(|v| std::env::var_os(v).is_some(), |f| std::path::Path::new(f).is_file())
+            {
+                let file = CString::new(file).expect("the bundle paths have no NUL");
+                // the bundle adds to the default store; one that will not load leaves it as it was
+                if SSL_CTX_load_verify_locations(ctx, file.as_ptr(), ptr::null()) != 1 {
+                    ERR_clear_error();
+                }
             }
             SSL_CTX_set_verify(ctx, SSL_VERIFY_PEER, ptr::null());
             // TLS 1.2 and later: 1.0 and 1.1 are deprecated (RFC 8996, SEC-07)
@@ -164,6 +201,30 @@ fn context() -> io::Result<Handle> {
         Ok(c) => Ok(c.0),
         Err(e) => Err(io::Error::other(format!("TLS is not available: {e}"))),
     }
+}
+
+/// The static build (`rookparcel-nox-static`, built on Alpine: musl with OpenSSL linked in)
+/// carries Alpine's OpenSSL, whose default trust store is `/etc/ssl/cert.pem` and the hashed
+/// `/etc/ssl/certs`. Debian, Ubuntu, Arch and openSUSE fill that folder; Fedora and RHEL keep
+/// their bundle elsewhere. So such a build also loads the first of the distributions' bundle
+/// files that exists, as Go and rustls-native-certs look for them. `SSL_CERT_FILE` or
+/// `SSL_CERT_DIR` in the environment (which OpenSSL's defaults read) leaves the choice to the user.
+#[cfg(any(target_env = "musl", test))]
+const CA_BUNDLES: &[&str] = &[
+    "/etc/ssl/certs/ca-certificates.crt", // Debian, Ubuntu, Arch, Gentoo, Alpine
+    "/etc/pki/tls/certs/ca-bundle.crt",   // Fedora, RHEL, CentOS
+    "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem", // RHEL and CentOS 7 and later
+    "/etc/ssl/ca-bundle.pem",             // openSUSE, SLES
+    "/etc/ssl/cert.pem",                  // Alpine, Arch, Void
+];
+
+/// The bundle file the static build adds, if any: see `CA_BUNDLES`.
+#[cfg(any(target_env = "musl", test))]
+fn ca_bundle(env_set: impl Fn(&str) -> bool, is_file: impl Fn(&str) -> bool) -> Option<&'static str> {
+    if env_set("SSL_CERT_FILE") || env_set("SSL_CERT_DIR") {
+        return None;
+    }
+    CA_BUNDLES.iter().copied().find(|f| is_file(f))
 }
 
 /// The oldest error on this thread's OpenSSL error queue, as text.
@@ -486,6 +547,7 @@ unsafe impl Sync for Identity {}
 
 impl Identity {
     pub fn new(certs: &[Vec<u8>], key: &pem::Block) -> io::Result<Identity> {
+        init();
         // SAFETY: a new context we own (freed in Drop, also on the error paths below).
         let id = unsafe {
             ERR_clear_error();
@@ -587,6 +649,7 @@ pub(crate) fn generate_self_signed(
     not_before: i64,
     not_after: i64,
 ) -> io::Result<(String, String)> {
+    init();
     let alt: Vec<String> = names
         .iter()
         .map(|n| match n {
@@ -664,5 +727,24 @@ pub(crate) fn generate_self_signed(
             return Err(failed("cannot write the certificate"));
         }
         Ok((bio_text(cert_bio.0), bio_text(key_bio.0)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ca_bundle_picks_the_first_present_file() {
+        let fedora = |f: &str| f == "/etc/pki/tls/certs/ca-bundle.crt" || f == "/etc/ssl/cert.pem";
+        assert_eq!(ca_bundle(|_| false, fedora), Some("/etc/pki/tls/certs/ca-bundle.crt"));
+        assert_eq!(ca_bundle(|_| false, |f| f == "/etc/ssl/ca-bundle.pem"), Some("/etc/ssl/ca-bundle.pem"));
+        assert_eq!(ca_bundle(|_| false, |_| false), None);
+    }
+
+    #[test]
+    fn ca_bundle_leaves_the_environment_s_choice_alone() {
+        assert_eq!(ca_bundle(|v| v == "SSL_CERT_FILE", |_| true), None);
+        assert_eq!(ca_bundle(|v| v == "SSL_CERT_DIR", |_| true), None);
     }
 }

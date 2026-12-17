@@ -67,6 +67,8 @@ Terminal=true
 NoDisplay=true
 Categories=Network;FileTransfer;P2P;
 EOF
+# the bundled OpenSSL's licence (Apache-2.0) goes with it (THIRD-PARTY-NOTICES.md)
+install -D -m 644 packaging/nox-static/licenses/OpenSSL-LICENSE.txt AppDir-nox/usr/share/licenses/openssl/LICENSE.txt
 LDAI_OUTPUT="rookparcel-nox-$VERSION-$arch.AppImage" linuxdeploy \
   --appdir AppDir-nox \
   --executable target/release/rookparcel-nox \
@@ -86,7 +88,7 @@ g = tuple(ctypes.c_uint.in_dll(glib, n).value for n in ("glib_major_version", "g
 print("bundled: GTK %d.%d.%d, GLib %d.%d" % (v + g))
 assert v >= (4, 14, 0) and g >= (2, 80), "an older GTK or GLib was bundled"
 PY
-ls AppDir-nox/usr/lib/libssl.so.* AppDir-nox/usr/lib/libcrypto.so.*
+ls AppDir-nox/usr/lib/libssl.so.* AppDir-nox/usr/lib/libcrypto.so.* AppDir-nox/usr/share/licenses/openssl/LICENSE.txt
 # what the bundles need of the system's glibc, libraries included (22.04's Cairo needs 2.35):
 # the docs promise 2.35 for the GUI and 2.34 for nox
 for d in AppDir-gtk AppDir-nox; do

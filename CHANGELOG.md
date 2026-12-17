@@ -4,6 +4,29 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-17_083704_1797493024 — rookparcel-nox-static (D107, 1.3.43)
+
+- **New release file** (the owner: "just one executable for arm64 and amd64 Linux"):
+  `rookparcel-nox-static-<version>-linux-x86_64.tar.gz` and `-aarch64`, `rookparcel-nox` built
+  in Alpine for musl with OpenSSL 3 linked in: no interpreter, no shared library. The archive has
+  the systemd units, the licences and `licenses/` (musl 1.2.6's COPYRIGHT, OpenSSL's Apache-2.0).
+  `packaging/nox-static/build.sh` (Docker or Podman) and `test.sh`; release job `nox-static` on
+  both architectures' runners; site, README, RELEASING, DAEMON.md and the wiki's install pages
+  (five languages) name it "from 1.3.43".
+- **TLS in a musl build** (`net/tls/openssl.rs`, musl only): openSUSE's `/etc/ssl/openssl.cnf`
+  stopped every TLS context ("unknown option": it is for the system's OpenSSL), so a static
+  build reads no config file unless `OPENSSL_CONF` names one; and it adds the first distribution
+  CA bundle found (Fedora's lives outside `/etc/ssl`) unless `SSL_CERT_FILE`/`SSL_CERT_DIR` is set.
+- **Checked** in the Debian VM with Podman (installed there for this): aarch64 natively (58 s
+  build), x86_64 under qemu (11 min); both start in busybox and pass the HTTPS update check in
+  Alpine, Debian, Fedora, openSUSE and (x86_64) Arch, and fail it with an empty trust store.
+  Clippy and the TLS tests pass on glibc and on musl. Not yet run: the release job itself.
+- **musl's allocator** (`tools/bench` many, 10,000 torrents, two rounds, aarch64 VM): adding
+  them took 4.2 s CPU against glibc's 3.8 s (+13%); restart 0.32 s and idle CPU under 0.12% for
+  both; memory after a restart 46 MB against 71 MB RSS. No allocator crate needed.
+- **nox AppImage:** it bundled OpenSSL without its licence; it now carries
+  `usr/share/licenses/openssl/LICENSE.txt`, and THIRD-PARTY-NOTICES says which builds ship OpenSSL.
+
 ## 2026-12-17_074959_1797490199 — Microsoft Store on the website
 
 - **Store live:** the Store catalogue lists Rookparcel (publisher B0S, free, 1.3.35, x64).
@@ -184,47 +207,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
   JSON schemas; `.github/workflows/winget.yml` submits each published release once the owner
   turns it on. Scoop Extras needs 100 stars or 50 forks, so a bucket of our own comes first.
   Not yet run on Windows. No version bump: no program changed.
-
-## 2026-12-14_154926_1797259766 — Build output cleanup
-
-- `cargo clean` freed 17.9 GiB after the 1.3.39 release: 16.5 GiB in `target`, 1.0 GiB in `fuzz/target`, 364 MiB in the `release/1.2` worktree. No stale agent worktrees.
-
-## 2026-12-14_151536_1797257736 — [1.3.39 published](https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.39)
-
-- CI was green on `f546a573` (Windows, Linux, macOS, FreeBSD, MSRV, Docker, 32 fuzz targets; `import` passed on rerun after a runner mirror error). The Release workflow built all 16 files and both container images.
-- All `SHA256SUMS` entries matched. The macOS nox and universal `.app` report 1.3.39. Windows and Linux binaries carry `-RP1017-`. Two released macOS nox processes completed a 12 MB loopback transfer through the Web UI and qBittorrent API with an identical payload, and both stopped cleanly.
-- Live: `update.txt` `stable=1.3.39`, the news entry, FAQ peer IDs and the wiki in five languages. Not checked by hand: the Windows setup on a clean machine, and the GTK AppImage and Flatpak on a Linux desktop (CI started both AppImages).
-
-## 2026-12-14_144251_1797255771 — Rookparcel 1.3.39
-
-- [Release notes](docs/releases/1.3.39.md) for 1.3.27–1.3.39: seeding at the connection limit
-  and UPnP renewals (#30), the bulk-check stack overflow, Selected Size (#33), Peer dl. on
-  fast torrents (#32), both donation providers, GTK free space under `/mnt`.
-- Remote protocol 29 (from 28) and peer ID prefix `-RP1017-` (from `-RP1016-`). README,
-  wiki and Flatpak metainfo updated; website news and FAQ wait on a branch for publication.
-
-## 2026-12-14_143529_1797255329 — 1.3.39, review of the #30, UPnP, disk and #33 changes
-
-- A bug and security sweep of everything since 1.3.23 confirmed three problems; six areas came back clean (peer turnover accounting, UPnP renewals, deferred file checks, Selected Size and Peer dl., the Win32 and Mac changes, Web UI and parsers).
-- Fixed: one remote host could open connections from many ports and use 1.3.38's incoming replacement to push out every idle peer. Now each host (IPv4 address or IPv6 /64, loopback exempt) can displace at most one.
-- Fixed: a silent socket could hold the single trial slot at the limit for the whole 10 s handshake timeout and block all incoming peers. The trial now gets 3 s, and a host whose trial timed out waits 60 s for another.
-- Fixed (GTK, from 1.3.26): ordinary folders under `/mnt`, such as `/mnt/data`, lost their free-space figure. Only the mount folder itself, or an empty one left by an ejected drive, now counts as missing.
-- All 1,279 enabled core tests and the 233-seed turnover test passed on macOS. The GTK helper was tested on its own; the GTK crate builds only in Linux CI.
-
-## 2026-12-14_141233_1797253953 — 1.3.38, incoming peers at the connection limit (#30)
-
-- Allow one pending TCP or uTP handshake at capacity. A valid peer can replace an idle connection. Unattached handshakes now time out. Peer ID counter advanced to RP1017.
-- [Windows simulation](docs/work/seeding-stall.md) accepted 44/44 inbound probes in each layout. All 1,278 enabled core tests passed on macOS.
-
-## 2026-12-14_133701_1797251821 — 1.3.37, fixed a stack overflow by processing deferred file checks in the disk worker loop. Verified 233 checks in debug and release, 2,330 in debug.
-
-## 2026-12-14_133217_1797251537 — 1.3.36, peer turnover at the global limit (#30)
-
-- When other torrents have peers ready to connect, release idle connections across the session. Preserve interested peers and pending transfers.
-- [233-seed regression](docs/work/seeding-stall.md) with a 200-connection limit went from 0/11 to 11/11 waiting seeds served. All 1,275 enabled core tests passed.
-
-## 2026-12-14_123953_1797248393 — Published and verified the privacy page. Partner Center saved the x64 MSIX, English listing, properties and full-trust rationale as a draft. Verified the listing export.
-
-## 2026-12-14_122121_1797247281 — 1.3.35, Microsoft Store listing and privacy
-
-- Removed donation links from Store Help and the hosted Web UI only. Prepared the [privacy policy](site/privacy.html), [listing](packaging/msix/listing/README.md) and [unsigned candidate](docs/work/msix.md). Nothing published.

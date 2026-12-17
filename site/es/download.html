@@ -66,7 +66,7 @@
       <ul class="which">
         <li data-sys="windows"><strong>Windows 10 u 11</strong> El instalador instala Rookparcel y más adelante lo actualiza en el mismo sitio (desde la 1.0.1). El zip portátil no instala nada: descomprímalo y ejecútelo. O consígalo en la <a href="#store">Microsoft Store</a>, que lo instala y lo mantiene al día.</li>
         <li data-sys="linux"><strong>Escritorio Linux</strong> El AppImage lleva sus propias bibliotecas y requiere glibc 2.35 o posterior (Ubuntu 22.04, Debian 12, Fedora 36 o posteriores). ¿Prefiere Flatpak? Elija el bundle. Los binarios sueltos usan el GTK 4 y el OpenSSL 3 de su sistema.</li>
-        <li data-sys="linux"><strong>Servidor Linux</strong> El AppImage de <code>rookparcel-nox</code>, o <code>rookparcel-nox</code> de los binarios sueltos, con su <a href="#headless">interfaz web</a>.</li>
+        <li data-sys="linux"><strong>Servidor Linux</strong> El AppImage de <code>rookparcel-nox</code>, o <code>rookparcel-nox</code> de los binarios sueltos, con su <a href="#headless">interfaz web</a>. Desde la 1.3.43, <code>rookparcel-nox-static</code> es el mismo demonio en un solo archivo que no necesita nada del sistema y funciona en cualquier Linux.</li>
         <li data-sys="macos"><strong>Mac</strong> La imagen de disco, tanto para Mac con Apple silicon como con Intel. Los servidores pueden usar <code>rookparcel-nox</code>, sin interfaz.</li>
       </ul>
       <p><code>x64</code> y <code>x86_64</code> son procesadores Intel y AMD; <code>aarch64</code> y <code>arm64</code> son ARM de 64 bits.</p>
@@ -125,7 +125,7 @@ scoop install rookparcel/rookparcel</code></pre>
 
     <section class="section" id="headless" aria-labelledby="headless-h">
       <h2 id="headless-h">Sin interfaz: <code>rookparcel-nox</code></h2>
-      <p>El demonio está en el zip de Windows, en los binarios sueltos de Linux, en su propio AppImage de Linux y en el tarball de macOS. Inícielo con la interfaz web en el puerto 8080:</p>
+      <p>El demonio está en el zip de Windows, en los binarios sueltos de Linux, en su propio AppImage de Linux, en el archivo estático de Linux (desde la 1.3.43) y en el tarball de macOS. Inícielo con la interfaz web en el puerto 8080:</p>
       <pre class="cmd"><code>rookparcel-nox run --webui 8080 --webui-pass PASS</code></pre>
       <p>Después abra <code>http://127.0.0.1:8080</code> en el mismo equipo e inicie sesión como <code>admin</code>. Sin <code>--webui-pass</code>, muestra una contraseña temporal en el primer inicio; establezca una en Preferencias &gt; Interfaz web. El mismo puerto ofrece una API web compatible con qBittorrent para las herramientas existentes.</p>
       <p>Desde otros equipos: indique una dirección, como <code>--webui 0.0.0.0:8443</code>, y añada <code>--webui-https</code> para que la contraseña no viaje en claro (en el primer uso se crea un certificado autofirmado). <code>rookparcel-nox add file.torrent --save DIR</code> añade un torrent. Cómo ejecutarlo como servicio (systemd, rc.d de FreeBSD, un servicio de Windows, <code>--daemon</code>) está en <a href="https://github.com/Balls0fSteel/Rookparcel/blob/main/docs/DAEMON.md">docs/DAEMON.md</a>.</p>

@@ -11,11 +11,13 @@ Chaque version se trouve sur la [page des versions](https://github.com/Balls0fSt
 | Plateforme | Fichier | Contenu |
 |---|---|---|
 | Windows 10 / 11, x64, installeur | `rookparcel-<version>-windows-x64-setup.exe` | `rookparcel.exe` (la fenêtre) et `rookparcel-nox.exe` (le démon sans fenêtre), installés avec une entrée du menu Démarrer et un désinstalleur |
+| Windows 10 / 11, Microsoft Store | [Rookparcel dans le Microsoft Store](https://apps.microsoft.com/detail/9P2XGGT0T8D3) | la fenêtre seule (x64 ; Windows sur Arm la fait tourner aussi), installée et tenue à jour par Windows, sans avertissement SmartScreen ; elle partage ses réglages avec l'installeur |
 | Windows 10 / 11, x64, portable | `rookparcel-<version>-windows-x64.zip` | les deux mêmes programmes ; rien à installer |
 | Bureau Linux, x86_64 ou aarch64 | `Rookparcel-<version>-<arch>.AppImage` | la fenêtre GTK 4 avec ses bibliothèques incluses (demande glibc 2.35 ou plus récent : Ubuntu 22.04, Debian 12, Fedora 36 ou plus récent) |
 | Bureau Linux, Flatpak | `Rookparcel-<version>-<arch>.flatpak` | la fenêtre GTK 4 sur l'environnement d'exécution GNOME 51 de Flathub |
 | Linux, binaires simples | `rookparcel-<version>-linux-<arch>.tar.gz` | `rookparcel-gtk`, `rookparcel-nox`, l'entrée de bureau et les unités systemd ; ils utilisent le GTK 4 (4.12 ou plus récent) et l'OpenSSL 3 du système |
 | Serveur Linux, sans fenêtre | `rookparcel-nox-<version>-<arch>.AppImage` | `rookparcel-nox` avec OpenSSL inclus |
+| Serveur Linux, toute distribution | `rookparcel-nox-static-<version>-linux-<arch>.tar.gz` | `rookparcel-nox` en un seul exécutable statique qui n'a besoin de rien du système (à partir de la 1.3.43) |
 | macOS, Apple silicon ou Intel | `Rookparcel-<version>-macos.dmg` | `Rookparcel.app`, la fenêtre macOS native, une seule application pour les deux types de Mac (macOS 26 Tahoe ou plus récent) |
 | macOS, sans fenêtre | `rookparcel-nox-<version>-macos-<arch>.tar.gz` | `rookparcel-nox` pour Apple silicon (`arm64`, macOS 11 ou plus récent) et Intel (`x86_64`, macOS 10.14 ou plus récent) |
 

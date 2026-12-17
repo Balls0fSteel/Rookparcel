@@ -247,7 +247,9 @@ by a second process, and systemd's stop sends SIGTERM to both at once. The mount
 nox is still saving, and nox dies of SIGBUS (seen on a server, 2026-12-11). `KillMode=mixed`
 leaves a dead FUSE mount behind at every stop instead. Unpack it with `--appimage-extract` and
 run `squashfs-root/AppRun` (the nox binary; its libraries are in `usr/lib` beside it), or use the
-plain binary from the Linux archive. [`contrib/rookery`](../contrib/rookery/README.md), a
+plain binary from the Linux archive, or (from 1.3.43) the one-file `rookparcel-nox` of
+`rookparcel-nox-static-<version>-linux-<arch>.tar.gz`, which needs no library from the system
+([packaging/nox-static](../packaging/nox-static/README.md)). [`contrib/rookery`](../contrib/rookery/README.md), a
 menu-driven controller for a service on a server, unpacks it this way.
 
 ## FreeBSD

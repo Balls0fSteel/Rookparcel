@@ -66,7 +66,7 @@
       <ul class="which">
         <li data-sys="windows"><strong>Windows 10 vagy 11</strong> A telepítő felrakja a Rookparcelt, és később helyben frissíti (az 1.0.1-től). A hordozható zip semmit sem telepít: csomagolja ki, és futtassa. Vagy töltse le a <a href="#store">Microsoft Store</a>-ból, amely telepíti és naprakészen tartja.</li>
         <li data-sys="linux"><strong>Linux asztali gép</strong> Az AppImage magával hozza a könyvtárait, és glibc 2.35 vagy újabb kell hozzá (Ubuntu 22.04, Debian 12, Fedora 36 vagy újabb). Inkább Flatpakot szeretne? Válassza a csomagot. Az egyszerű binárisok a rendszer GTK 4 és OpenSSL 3 könyvtárát használják.</li>
-        <li data-sys="linux"><strong>Linux szerver</strong> A <code>rookparcel-nox</code> AppImage, vagy a <code>rookparcel-nox</code> az egyszerű binárisok közül, a saját <a href="#headless">Webes felületével</a>.</li>
+        <li data-sys="linux"><strong>Linux szerver</strong> A <code>rookparcel-nox</code> AppImage, vagy a <code>rookparcel-nox</code> az egyszerű binárisok közül, a saját <a href="#headless">Webes felületével</a>. Az 1.3.43-tól a <code>rookparcel-nox-static</code> ugyanez a démon egyetlen fájlban, amely semmit sem igényel a rendszertől, és bármely Linuxon fut.</li>
         <li data-sys="macos"><strong>Mac</strong> A lemezkép, Apple silicon és Intel Macre egyaránt. Szerverek használhatják a fej nélküli <code>rookparcel-nox</code>-ot.</li>
       </ul>
       <p>Az <code>x64</code> és az <code>x86_64</code> Intel és AMD processzort jelent; az <code>aarch64</code> és az <code>arm64</code> 64 bites ARM-et.</p>
@@ -125,7 +125,7 @@ scoop install rookparcel/rookparcel</code></pre>
 
     <section class="section" id="headless" aria-labelledby="headless-h">
       <h2 id="headless-h">Fej nélkül: <code>rookparcel-nox</code></h2>
-      <p>A démon benne van a Windows zipben, a Linux egyszerű binárisaiban, a saját Linux AppImage-ében és a macOS tarballban. Indítsa el a Webes felülettel a 8080-as porton:</p>
+      <p>A démon benne van a Windows zipben, a Linux egyszerű binárisaiban, a saját Linux AppImage-ében, a statikus Linux-archívumban (az 1.3.43-tól) és a macOS tarballban. Indítsa el a Webes felülettel a 8080-as porton:</p>
       <pre class="cmd"><code>rookparcel-nox run --webui 8080 --webui-pass PASS</code></pre>
       <p>Ezután nyissa meg ugyanazon a gépen a <code>http://127.0.0.1:8080</code> címet, és jelentkezzen be <code>admin</code> felhasználóként. A <code>--webui-pass</code> nélkül az első indításkor egy ideiglenes jelszót ír ki; állítson be egyet a Tulajdonságok &gt; Webes felület oldalon. Ugyanez a port egy qBittorrent-kompatibilis Web API-t is kiszolgál a meglévő eszközöknek.</p>
       <p>Más gépekről: adjon meg egy címet, például <code>--webui 0.0.0.0:8443</code>, és tegye hozzá a <code>--webui-https</code> kapcsolót, hogy a jelszó ne titkosítatlanul haladjon (az első használatkor önaláírt tanúsítvány készül). A <code>rookparcel-nox add file.torrent --save DIR</code> hozzáad egy torrentet. A szolgáltatásként futtatásról (systemd, FreeBSD rc.d, Windows-szolgáltatás, <code>--daemon</code>) a <a href="https://github.com/Balls0fSteel/Rookparcel/blob/main/docs/DAEMON.md">docs/DAEMON.md</a> szól.</p>

@@ -312,6 +312,19 @@ class Pages(unittest.TestCase):
         order = [a.name for a in b.group(b.parse_releases([rel("v1.4.0", assets=names)])[0])["windows"]]
         self.assertEqual(order, [names[2], names[0], names[3], names[1]])
 
+    def test_nox_static(self):
+        # the static daemon: its own kind, not the plain binaries' or the headless AppImage's
+        names = ["rookparcel-nox-static-1.4.0-linux-x86_64.tar.gz", "rookparcel-nox-static-1.4.0-linux-aarch64.tar.gz",
+                 "rookparcel-1.4.0-linux-x86_64.tar.gz", "rookparcel-nox-1.4.0-x86_64.AppImage"]
+        self.assertEqual(b.classify(names[0]), ("nox-static", "x86_64"))
+        self.assertEqual(b.classify(names[1]), ("nox-static", "aarch64"))
+        self.assertEqual(b.classify(names[2]), ("linux-tar", "x86_64"))
+        self.assertEqual(b.classify(names[3]), ("nox-appimage", "x86_64"))
+        files = b.blocks_for([rel("v1.4.0", assets=names)], REPO)["files-linux"]
+        self.assertIn("Headless, static", files)
+        self.assertIn("./rookparcel-nox-static-1.4.0-linux-x86_64/rookparcel-nox run --webui 8080", files)
+        self.assertIn("rookparcel-nox-static-1.4.0-linux-aarch64.tar.gz", files)
+
     def test_native_mac_dmg(self):
         # D52, D61: the native app is one universal dmg, offered to every Mac
         blocks = b.blocks_for([rel("v1.4.0", assets=[

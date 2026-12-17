@@ -108,5 +108,8 @@
  "Flatpak, plain binaries and the server daemon: {link}all Linux files{end}.": "Flatpak, binaires seuls et démon pour serveurs : {link}tous les fichiers Linux{end}.",
  "Or get it from the {link}Microsoft Store{end}.": "Ou prenez-le dans le {link}Microsoft Store{end}.",
  "Get it from the Microsoft Store": "Obtenir dans le Microsoft Store",
- "Free; Windows installs and updates it, with no SmartScreen warning. A new version reaches the Store after Microsoft's review. {link}More{end}.": "Gratuit ; Windows l'installe et le met à jour, sans avertissement SmartScreen. Une nouvelle version arrive dans le Store après l'examen de Microsoft. {link}Plus{end}."
+ "Free; Windows installs and updates it, with no SmartScreen warning. A new version reaches the Store after Microsoft's review. {link}More{end}.": "Gratuit ; Windows l'installe et le met à jour, sans avertissement SmartScreen. Une nouvelle version arrive dans le Store après l'examen de Microsoft. {link}Plus{end}.",
+ "Headless, static": "Sans interface, statique",
+ "<code>rookparcel-nox</code> as one static executable, with the C library and OpenSSL inside: it needs nothing from the system and runs on any Linux of its architecture, old or new, and in an empty container.": "<code>rookparcel-nox</code> en un seul exécutable statique, avec la bibliothèque C et OpenSSL à l'intérieur : il n'a besoin de rien du système et tourne sur tout Linux de son architecture, ancien ou récent, et dans un conteneur vide.",
+ "{nox} is the whole program: copy it anywhere, such as {dir}.": "{nox} est tout le programme : copiez-le où vous voulez, par exemple dans {dir}."
 }

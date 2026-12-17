@@ -13,6 +13,9 @@ name: Release
 # - Linux x86_64 and aarch64: a tarball of rookparcel-nox, rookparcel-gtk, the desktop entry, the
 #   systemd units and the same two texts. They link the system's glibc, OpenSSL 3 and GTK 4 as
 #   Ubuntu 24.04 has them.
+# - Linux x86_64 and aarch64 rookparcel-nox-static: rookparcel-nox as one static executable
+#   (musl and OpenSSL 3 linked in, built in Alpine; packaging/nox-static), for any Linux of
+#   the architecture, started in other distributions' containers before it is released.
 # - Linux x86_64 and aarch64 AppImages: Rookparcel (the GTK GUI with GTK 4 and its libraries)
 #   and rookparcel-nox (with OpenSSL), made by linuxdeploy; they need glibc 2.39 (Ubuntu 24.04)
 #   or newer.
@@ -237,6 +240,30 @@ jobs:
         with:
           name: linux-${{ matrix.arch }}
           path: rookparcel-*.tar.gz
+
+  nox-static:
+    needs: version
+    # in an Alpine container on each architecture's runner (Docker is on the image); test.sh
+    # starts the result in busybox and five distributions and checks HTTPS in each
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: packaging/nox-static/build.sh
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+      - run: packaging/nox-static/test.sh rookparcel-nox-static-*-linux-${{ matrix.arch }}.tar.gz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nox-static-${{ matrix.arch }}
+          path: rookparcel-nox-static-*.tar.gz
 
   appimage:
     needs: version
@@ -708,7 +735,7 @@ jobs:
 
   release:
     if: github.ref_type == 'tag'
-    needs: [version, windows, linux, appimage, appimage-start, flatpak, macos]
+    needs: [version, windows, linux, nox-static, appimage, appimage-start, flatpak, macos]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-16_142852_1797427732
+Updated: 2026-12-17_081039_1797491439
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -23,10 +23,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - **[1.3.39 published](docs/releases/1.3.39.md) (1.3.27–1.3.39, 2026-12-14).** #30 seeding at the limit and UPnP renewals, [Selected Size](docs/work/done/selected-size.md) (protocol 29), [Peer dl.](docs/work/done/peer-rate.md), [donations](docs/work/done/donation-links.md), peer ID `-RP1017-`. Answer #30, #32 and #33. Snaps: [GTK upload](docs/work/snap.md) needs CLI login.
 - **[Mac signing and Homebrew](docs/work/macos-homebrew.md)** stopped at the owner's request after Apple returned code 7000 twice. Developer ID signing passed locally. The team lacks notarization access. No further retries planned.
 - **[1.3.26](docs/work/done/release-1.3.26.md) (1.3.22–1.3.26).** Simpler setup, clearer Auto limits, update links, Windows tree and resize fixes, [large Mac file lists and missing drives](docs/work/done/mac-add-tree.md).
-- **1.3.0 (2026-12-09; D98, drops macOS 11-15 for the Mac app):** Port column (D94), Peer dl. (D96), Trackers tab DHT/LSD/PeX rows (D97), Tags trail, Mac system look (D95). Open: answer #15-#18; BACKLOG "Peer dl. column", "Trackers tab peer sources"; the owner's two Mac choices ([macos-liquid-glass](docs/work/macos-liquid-glass.md)).
-- **1.3.3 (2026-12-10):** Seeding Time column (#20); DHT nodes falling to zero on Windows after an ICMP error (#19, `net::udp_recv`). Open: answer #19 and #20.
-- **1.3.4-1.3.12 (released in 1.3.21):** status-bar limits, label and detail columns, Done bar colours (D99, D100), resizable Add window, Web UI password (D101), Expand / Collapse All (D102). Open: answer #21-#25 and the matching BACKLOG hand checks.
-- **Memory cards (D103, 2026-12-11; [work file](docs/work/done/disk-pace.md)):** downloads onto the test SD card stalled for minutes. **1.3.15-1.3.16 (released in 1.3.21):** downloads at the disk's pace (on by default) and in order while the disk is too slow (opt-in box, also in the Setup Guide). Open: a hard disk, a share and a real swarm, never measured.
+- **1.3.0-1.3.21 (2026-12-09 to 12-11; details in CHANGELOG and the archive).** Open: answer #15-#25; BACKLOG "Peer dl. column", "Trackers tab peer sources" and the 1.3.4-1.3.12 hand checks; the owner's two Mac choices ([macos-liquid-glass](docs/work/macos-liquid-glass.md)); D103's disk pace on a hard disk, a share and a real swarm ([work file](docs/work/done/disk-pace.md)).
 - **What's New after an update (D105, 1.3.17; [work file](docs/work/done/whats-new.md)):** each new feature gets an entry in `frontend::whats_new::ENTRIES`. Open: the Win32 window by eye; hu/tr and hr/sr strings by native speakers.
 - **contrib/rookery (2026-12-11)** controls the nox service and fixes the AppImage SIGBUS on stop. On nox 1.2.147, `password` falls back to `--webui-pass` until the server is updated.
 - **Kept lines (D98, [RELEASING](docs/RELEASING.md#dropping-a-platform-d98)):** `release/1.2` (from `v1.2.147`) for `Rookparcel.app` on macOS 11-15, security and serious fixes only, until Apple stops updating macOS 15 (about autumn 2027). A fix to the parsers, the Web UI or the update check goes there too.
@@ -43,6 +40,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Next steps
 
+- **rookparcel-nox-static (D107, 1.3.43, not released).** One static `rookparcel-nox` per Linux architecture (musl and OpenSSL 3 linked in, built in Alpine; job `nox-static`, [packaging/nox-static](packaging/nox-static/README.md)). Tested in the Debian VM: aarch64 natively, x86_64 under qemu, in busybox and five distributions with HTTPS; musl costs ~13% CPU adding 10,000 torrents and saves memory. Open: the job's first real run, a NAS or Pi (BACKLOG "macOS and packaged Linux builds"). On release day: copy the wiki (Installing pages: Store and static rows, five languages).
 - **Windows Arm64 (D106, 1.3.42, not released).** Release and CI build and test `-windows-arm64.zip` and `-setup.exe` natively on `windows-11-arm`; build, tests and the Arm64 setup pass on the Arm64 VM. Untested: its refusal on an x64 PC. On the first such release: check winget's PR lists arm64; submit the x64 and arm64 MSIX together ([msix](docs/work/msix.md)). Scoop's bucket has arm64 already.
 - **[#34](https://github.com/Balls0fSteel/Rookparcel/issues/34) copy from the General tab (1.3.40-1.3.41, not released).** Done on Win32, GTK and the Web UI (the Mac already could). Answer #34 after the release.
 - **[Seeding stops after hours (#30)](docs/work/seeding-stall.md).** 1.3.38 admits incoming peers at the connection limit by replacing idle peers; 1.3.39 limits each remote host to one replacement and shortens the trial handshake. Check peer interest, connection count and router mappings during a real stall. Review Windows runs after Dec 15 13:17 UTC (UPnP off) and Dec 16 11:23 UTC (UPnP on).
