@@ -3111,6 +3111,13 @@ fn on_timer() {
         let step = a.auto_shutdown.check(list.ids().filter_map(|id| list.get(id)), now);
         (a.hwnd, step, a.updates.due(now))
     });
+    // Transfer Cap's "On metered connections" (D108); a remote window's server decides itself.
+    // Asked outside the app's borrow, in case COM handles window messages meanwhile.
+    if !crate::remote_ui::is_remote()
+        && let Some(metered) = crate::metered::poll()
+    {
+        with_app(|a| a.handle.set_metered(metered));
+    }
     // a database fetched meanwhile shows its flags (D82)
     sync_peer_flags();
     request_detail();

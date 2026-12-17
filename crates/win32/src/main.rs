@@ -39,6 +39,8 @@ mod integration;
 #[cfg(windows)]
 mod lock;
 #[cfg(windows)]
+mod metered;
+#[cfg(windows)]
 mod notices;
 #[cfg(windows)]
 mod posted;

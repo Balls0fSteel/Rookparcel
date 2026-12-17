@@ -324,3 +324,8 @@ These findings take precedence over the sections above where they differ.
   - Not run by hand: Windows (no Windows run at all), GTK's clicks and notification, the macOS
     notification. Unchecked: `aarch64-pc-windows-msvc` clippy (target not installed here).
   - The mock engine lists no network adapters, so the adapter scope cannot be tried against it.
+- **Step 5 (1.3.48):** metered detection. Windows: `INetworkCostManager::GetCost` on the 1 s
+  timer, asked at most once a minute (`win32/src/metered.rs`; GUIDs and flags checked against
+  netlistmgr.h; not run on Windows). GTK: GIO's `NetworkMonitor` at start and on every change.
+  nox on Linux: NetworkManager's `Metered` through `busctl` every minute on a thread (the Debian
+  VM answers `u 4`, guess-no). macOS came with 1.3.47. Remote windows report nothing.

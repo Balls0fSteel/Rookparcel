@@ -100,6 +100,17 @@ Connection instead. In `webui.json` (and the GUI's `rookparcel.ini`) the proxy p
 sealed with DPAPI on Windows (`dpapi:...`, readable only by the same Windows account) and plain
 elsewhere.
 
+## Transfer cap
+
+The Web UI's Preferences > Transfer Cap (D108) stops every transfer once the uploads,
+downloads or both reach a cap over the last days or each month, as µTorrent 2.2.1 did; the
+history is `usage.dat` in the state directory, and nox prints the warning at 90 %, the stop
+and the clearing. With "On metered connections", nox on Linux asks NetworkManager every minute
+(`busctl --system get-property org.freedesktop.NetworkManager /org/freedesktop/NetworkManager
+org.freedesktop.NetworkManager Metered`); without NetworkManager or `busctl` (a container,
+FreeBSD, Windows' nox) the answer is unknown and the cap applies. A server's cap governs its
+remote windows: they never report their own network.
+
 ## The update check
 
 As the desktop clients do (D32, D43), `run` asks the project website which releases exist: it

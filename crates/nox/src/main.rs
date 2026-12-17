@@ -12,6 +12,7 @@
 
 mod create;
 mod daemon;
+mod metered;
 mod paths;
 #[cfg(windows)]
 mod service;
@@ -898,6 +899,8 @@ fn run(mut o: Opts, mode: Mode) -> ExitCode {
         println!("* config{of_profile}: {}", c.display());
     }
     let h = session.handle();
+    // Transfer Cap's "On metered connections" (D108): NetworkManager's answer, on Linux
+    metered::watch(h.clone());
     if let Some(path) = &o.ip_filter {
         match IpFilter::load(path) {
             Ok(l) => {

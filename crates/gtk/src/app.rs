@@ -1456,6 +1456,21 @@ fn setup_guide_later() {
     });
 }
 
+/// Tells the engine whether the network is metered, for Transfer Cap's "On metered connections"
+/// (D108): GIO's network monitor, which asks NetworkManager or the desktop portal. Sent now and
+/// on every change. Where GIO has no backend it answers `false`, which cannot be told from "not
+/// metered"; that is accepted. (A remote window's server decides for itself, so none runs there.)
+fn watch_metered(handle: &SessionHandle) {
+    let monitor = gio::NetworkMonitor::default();
+    let send = {
+        let handle = handle.clone();
+        move |m: &gio::NetworkMonitor| handle.set_metered(Some(m.is_network_metered()))
+    };
+    send(&monitor);
+    monitor.connect_network_metered_notify(send.clone());
+    monitor.connect_network_changed(move |m, _| send(m));
+}
+
 /// The main window, on a new engine session, or on `remote_session` in remote mode
 /// (`crate::remote`).
 fn build(app: &gtk::Application, remote_session: Option<Session>) {
@@ -1607,6 +1622,9 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
         }
     };
     let handle = session.handle();
+    if remote.is_none() {
+        watch_metered(&handle);
+    }
 
     // the widgets
     let render: crate::list::Render = Rc::new(|id, column| {
