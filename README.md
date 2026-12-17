@@ -100,7 +100,9 @@ Release builds are on the [Releases page](https://github.com/Balls0fSteel/Rookpa
 | macOS, Apple silicon or Intel | `Rookparcel-<version>-macos.dmg` | `Rookparcel.app` (macOS 26 Tahoe or newer). It is ad-hoc signed, so macOS has to be told to open it the first time: `How to open Rookparcel.html` in the disk image has the steps |
 | macOS, headless | `rookparcel-nox-<version>-macos-<arch>.tar.gz` | `rookparcel-nox` for Apple silicon and Intel |
 
-The builds are not code-signed, so Windows SmartScreen and macOS Gatekeeper warn the first time; the [install guide](https://balls0fsteel.github.io/Rookparcel/install.html) walks through each system. How the files are made: [docs/RELEASING.md](docs/RELEASING.md).
+On Windows, Rookparcel is also in the [Microsoft Store](https://apps.microsoft.com/detail/9P2XGGT0T8D3): the GUI for x64 PCs, signed by the Store and updated by Windows, a version behind at times while Microsoft reviews a new one. With Scoop: `scoop bucket add rookparcel https://github.com/Balls0fSteel/scoop-rookparcel`, then `scoop install rookparcel/rookparcel` (the zip; [packaging/scoop](packaging/scoop/README.md)).
+
+The release files are not code-signed, so Windows SmartScreen and macOS Gatekeeper warn the first time; the [install guide](https://balls0fsteel.github.io/Rookparcel/install.html) walks through each system. How the files are made: [docs/RELEASING.md](docs/RELEASING.md).
 
 ### Updates
 

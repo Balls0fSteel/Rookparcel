@@ -305,6 +305,10 @@ class Pages(unittest.TestCase):
         self.assertIn("For Windows on Arm (Arm64), native:", card)
         self.assertIn("rookparcel-1.4.0-windows-arm64-setup.exe</a>", card)
         self.assertIn("rookparcel-1.4.0-windows-arm64.zip</a>", card)
+        # the Microsoft Store beside the downloads, in the card and on the home page
+        self.assertIn(f'href="{b.STORE_URL}">Get it from the Microsoft Store</a>', blocks["pick"])
+        self.assertIn('href="#store"', blocks["pick"])
+        self.assertIn(f'<a href="{b.STORE_URL}">Microsoft Store</a>', blocks["hero-download"])
         order = [a.name for a in b.group(b.parse_releases([rel("v1.4.0", assets=names)])[0])["windows"]]
         self.assertEqual(order, [names[2], names[0], names[3], names[1]])
 
@@ -376,12 +380,16 @@ class News(unittest.TestCase):
         ids = [e.id for e in entries]
         self.assertEqual(len(ids), len(set(ids)))
         for e in entries:
-            self.assertTrue(e.id.startswith("v") and b.version_of(e.id), e.id)
-            self.assertEqual(e.title, f"Rookparcel {e.id[1:]}")
+            if b.version_of(e.id):  # a release: v and the version
+                self.assertTrue(e.id.startswith("v"), e.id)
+                self.assertEqual(e.title, f"Rookparcel {e.id[1:]}")
+            else:  # an announcement: a word id, never one that looks like a release
+                self.assertRegex(e.id, r"^[a-z][a-z0-9-]*$")
+                self.assertFalse(e.id.startswith("v") and e.id[1:2].isdigit(), e.id)
             self.assertTrue(e.lede)
         # newest first, by date and, within a day, by version
         self.assertEqual([e.date for e in entries], sorted((e.date for e in entries), reverse=True))
-        versions = [e.id[1:] for e in entries]
+        versions = [e.id[1:] for e in entries if b.version_of(e.id)]
         self.assertEqual(versions, sorted(versions, key=b.semver_key, reverse=True))
 
     def test_parse(self):

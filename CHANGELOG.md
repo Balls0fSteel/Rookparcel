@@ -4,6 +4,20 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-17_074959_1797490199 — Microsoft Store on the website
+
+- **Store live:** the Store catalogue lists Rookparcel (publisher B0S, free, 1.3.35, x64).
+- **Download page** (all five languages): the Windows card has a "Get it from the Microsoft
+  Store" button beside the download, and the Windows section new "Microsoft Store" and "Scoop"
+  parts (what the Store edition leaves out, the shared `%APPDATA%\Rookparcel`, the review
+  delay; the bucket's two commands); Updating lists both. The home page's Windows line links the
+  Store. README too.
+- **News:** "Rookparcel is in the Microsoft Store", the first entry that is not a release; the
+  news tests now accept word ids for announcements (docs/WEBSITE.md).
+- **Status:** winget-pkgs#506957 still waits for a moderator (no change since 2026-12-15). The
+  Scoop bucket is unchanged since its arm64 entry. Windows Arm64 files are not released yet (1.3.42
+  is unreleased); the Download page lists them by itself once a release has them.
+
 ## 2026-12-16_220733_1797455253 — Security checkup
 
 - Reviewed Web UI authentication, request parsing, path policy, URL fetching and update trust;

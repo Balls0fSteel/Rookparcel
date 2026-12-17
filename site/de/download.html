@@ -64,7 +64,7 @@
     <section class="section" id="which" aria-labelledby="which-h">
       <h2 id="which-h">Welche Datei brauche ich?</h2>
       <ul class="which">
-        <li data-sys="windows"><strong>Windows 10 oder 11</strong> Das Setup richtet Rookparcel ein und aktualisiert es später an Ort und Stelle (ab 1.0.1). Das portable Zip installiert nichts: entpacken und starten.</li>
+        <li data-sys="windows"><strong>Windows 10 oder 11</strong> Das Setup richtet Rookparcel ein und aktualisiert es später an Ort und Stelle (ab 1.0.1). Das portable Zip installiert nichts: entpacken und starten. Oder holen Sie es aus dem <a href="#store">Microsoft Store</a>, der es installiert und aktuell hält.</li>
         <li data-sys="linux"><strong>Linux-Desktop</strong> Das AppImage bringt seine Bibliotheken mit und braucht glibc 2.35 oder neuer (Ubuntu 22.04, Debian 12, Fedora 36 oder neuer). Lieber Flatpak? Nehmen Sie das Bundle. Die reinen Binärdateien nutzen das GTK 4 und OpenSSL 3 Ihres Systems.</li>
         <li data-sys="linux"><strong>Linux-Server</strong> Das <code>rookparcel-nox</code>-AppImage oder <code>rookparcel-nox</code> aus den reinen Binärdateien, mit seiner <a href="#headless">Weboberfläche</a>.</li>
         <li data-sys="macos"><strong>Mac</strong> Das Disk-Image, für Macs mit Apple Silicon und Intel gleichermaßen. Server können das <code>rookparcel-nox</code> ohne Fenster verwenden.</li>
@@ -78,8 +78,16 @@
       <!-- build:files-windows -->
       <p class="note">Die Dateiliste wird beim Erstellen der Website eingefügt. Jede Datei finden Sie auf der <a href="https://github.com/Balls0fSteel/Rookparcel/releases">Releases-Seite auf GitHub</a>.</p>
       <!-- /build:files-windows -->
+      <h3 id="store">Microsoft Store</h3>
+      <p>Rookparcel gibt es auch kostenlos im <a href="https://apps.microsoft.com/detail/9P2XGGT0T8D3">Microsoft Store</a>. Windows installiert es und hält es aktuell, und SmartScreen hält es nicht auf, weil der Store es signiert. Es ist das Windows-Programm für x64-PCs (Windows on Arm führt es ebenfalls aus); <code>rookparcel-nox</code>, der Windows-Dienst und der portable Modus gehören zum Setup und zum Zip. Es nutzt für Einstellungen und Torrents denselben Ordner <code>%APPDATA%\Rookparcel</code>, Sie können also zwischen ihm und dem Setup wechseln. Eine neue Version erscheint im Store, nachdem Microsoft sie geprüft hat; der Store kann daher eine Version hinter dieser Seite liegen.</p>
+      <p class="cta-buttons"><a class="btn btn-ghost btn-small" href="https://apps.microsoft.com/detail/9P2XGGT0T8D3">Aus dem Microsoft Store holen</a></p>
+      <h3 id="scoop">Scoop</h3>
+      <p>Mit <a href="https://scoop.sh/">Scoop</a>, aus Rookparcels eigenem Bucket:</p>
+      <pre class="cmd"><code>scoop bucket add rookparcel https://github.com/Balls0fSteel/scoop-rookparcel
+scoop install rookparcel/rookparcel</code></pre>
+      <p>Das ist das portable Zip, mit <code>rookparcel-nox</code> im <code>PATH</code> und einem Eintrag im Startmenü. Die Einstellungen bleiben in <code>%APPDATA%\Rookparcel</code>; <code>scoop update rookparcel</code> aktualisiert es.</p>
       <h3 id="smartscreen">SmartScreen</h3>
-      <p>Die Programme sind nicht codesigniert, daher zeigt Windows SmartScreen beim ersten Mal „Der Computer wurde durch Windows geschützt“. Wählen Sie <strong>Weitere Informationen</strong> und dann <strong>Trotzdem ausführen</strong>. Die <a href="install.html#windows">Installationsanleitung</a> zeigt jeden Schritt.</p>
+      <p>Die Downloads hier sind nicht codesigniert, daher zeigt Windows SmartScreen beim ersten Mal „Der Computer wurde durch Windows geschützt“. Wählen Sie <strong>Weitere Informationen</strong> und dann <strong>Trotzdem ausführen</strong>. Die <a href="install.html#windows">Installationsanleitung</a> zeigt jeden Schritt.</p>
       <p>Einstellungen und Torrents liegen in <code>%APPDATA%\Rookparcel</code>. Eine leere <code>rookparcel.ini</code> neben <code>rookparcel.exe</code> hält sie stattdessen in diesem Ordner, mit den Downloads in dessen Unterordner <code>Downloads</code> (portabler Modus, <a href="faq.html#settings">mehr</a>). <code>--profile work</code> oder Datei &gt; Profile startet ein getrenntes Rookparcel neben dem üblichen.</p>
     </section>
 
@@ -152,6 +160,8 @@
       <p>Rookparcel aktualisiert sich nicht selbst. Ab 1.0.1 zeigen die Oberflächen in ihrer Statusleiste einen kurzen Hinweis, wenn eine neuere Version erschienen ist (ab 1.1.17 gibt <code>rookparcel-nox</code> eine Zeile aus und zeigt in seiner Weboberfläche einen Link); laden Sie diese von dieser Seite oder von GitHub herunter. Was sich geändert hat, steht auf der <a href="../news.html" hreflang="en">News</a>-Seite. Die Prüfung liest eine kleine Datei von dieser Website und lässt sich abschalten (<a href="faq.html#privacy">was sie sendet</a>).</p>
       <ul>
         <li><strong>Setup:</strong> Führen Sie das neue Setup aus. Es aktualisiert die installierte Kopie an Ort und Stelle.</li>
+        <li><strong>Microsoft Store:</strong> Windows aktualisiert es; Hilfe &gt; Nach Updates suchen öffnet seine Store-Seite.</li>
+        <li><strong>Scoop:</strong> <code>scoop update rookparcel</code>.</li>
         <li><strong>Portables Zip:</strong> Beenden Sie Rookparcel und ersetzen Sie dann <code>rookparcel.exe</code> und <code>rookparcel-nox.exe</code> von Hand durch die neuen. Ihre Einstellungen bleiben, wo sie sind (im portablen Modus lassen Sie den Rest dieses Ordners, wie er ist).</li>
         <li><strong>AppImage:</strong> Ersetzen Sie die alte Datei durch die neue.</li>
         <li><strong>Flatpak:</strong> Installieren Sie das neue Bundle über das alte mit <code>flatpak install --user --reinstall</code> und seinem Dateinamen.</li>

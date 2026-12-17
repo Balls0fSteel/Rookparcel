@@ -53,7 +53,10 @@ without losing files or allowing concurrent writers (D46). See the
   passed certification and waited for a manual release. The owner had
   Publish now clicked on 2026-12-16 at 12:24 UTC; the status turned to
   "In publishing" (Store ID 9P2XGGT0T8D3).
-- [ ] Once it is live, check the Store listing and an install from the Store.
+- [x] Live (checked 2026-12-17 in the Store catalogue): "Rookparcel" by B0S, free,
+  `B0S.Rookparcel_1.3.35.0_x64`. The website's Download page (five languages), home page,
+  README and a News entry link to <https://apps.microsoft.com/detail/9P2XGGT0T8D3>.
+- [ ] An install from the live Store listing on a real PC.
 - [ ] Review the [privacy page](../../site/privacy.html), contact method,
   [listing](../../packaging/msix/listing/README.md), translations and screenshots.
   The earlier certification and transfer results below apply to 1.3.32.

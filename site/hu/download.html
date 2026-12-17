@@ -64,7 +64,7 @@
     <section class="section" id="which" aria-labelledby="which-h">
       <h2 id="which-h">Melyik fájlra van szükségem?</h2>
       <ul class="which">
-        <li data-sys="windows"><strong>Windows 10 vagy 11</strong> A telepítő felrakja a Rookparcelt, és később helyben frissíti (az 1.0.1-től). A hordozható zip semmit sem telepít: csomagolja ki, és futtassa.</li>
+        <li data-sys="windows"><strong>Windows 10 vagy 11</strong> A telepítő felrakja a Rookparcelt, és később helyben frissíti (az 1.0.1-től). A hordozható zip semmit sem telepít: csomagolja ki, és futtassa. Vagy töltse le a <a href="#store">Microsoft Store</a>-ból, amely telepíti és naprakészen tartja.</li>
         <li data-sys="linux"><strong>Linux asztali gép</strong> Az AppImage magával hozza a könyvtárait, és glibc 2.35 vagy újabb kell hozzá (Ubuntu 22.04, Debian 12, Fedora 36 vagy újabb). Inkább Flatpakot szeretne? Válassza a csomagot. Az egyszerű binárisok a rendszer GTK 4 és OpenSSL 3 könyvtárát használják.</li>
         <li data-sys="linux"><strong>Linux szerver</strong> A <code>rookparcel-nox</code> AppImage, vagy a <code>rookparcel-nox</code> az egyszerű binárisok közül, a saját <a href="#headless">Webes felületével</a>.</li>
         <li data-sys="macos"><strong>Mac</strong> A lemezkép, Apple silicon és Intel Macre egyaránt. Szerverek használhatják a fej nélküli <code>rookparcel-nox</code>-ot.</li>
@@ -78,8 +78,16 @@
       <!-- build:files-windows -->
       <p class="note">A fájllista az oldal elkészítésekor töltődik ki. Minden fájl megtalálható a <a href="https://github.com/Balls0fSteel/Rookparcel/releases">GitHub kiadási oldalán</a>.</p>
       <!-- /build:files-windows -->
+      <h3 id="store">Microsoft Store</h3>
+      <p>A Rookparcel ingyen a <a href="https://apps.microsoft.com/detail/9P2XGGT0T8D3">Microsoft Store</a>-ban is megvan. A Windows telepíti és naprakészen tartja, a SmartScreen pedig nem állítja meg, mert a Store aláírja. Ez a Windows-program x64-es gépekre (a Windows on Arm is futtatja); a <code>rookparcel-nox</code>, a Windows-szolgáltatás és a hordozható mód a telepítővel és a zippel jár. Ugyanabban a <code>%APPDATA%\Rookparcel</code> mappában tartja a beállításokat és a torrenteket, így válthat közte és a telepítő között. Az új verzió a Microsoft ellenőrzése után kerül a Store-ba, ezért a Store egy verzióval le lehet maradva ettől az oldaltól.</p>
+      <p class="cta-buttons"><a class="btn btn-ghost btn-small" href="https://apps.microsoft.com/detail/9P2XGGT0T8D3">Letöltés a Microsoft Store-ból</a></p>
+      <h3 id="scoop">Scoop</h3>
+      <p><a href="https://scoop.sh/">Scooppal</a>, a Rookparcel saját bucketjéből:</p>
+      <pre class="cmd"><code>scoop bucket add rookparcel https://github.com/Balls0fSteel/scoop-rookparcel
+scoop install rookparcel/rookparcel</code></pre>
+      <p>Ez a hordozható zip, a <code>rookparcel-nox</code> a <code>PATH</code>-on, és egy bejegyzés a Start menüben. A beállítások a <code>%APPDATA%\Rookparcel</code> mappában maradnak; a <code>scoop update rookparcel</code> frissíti.</p>
       <h3 id="smartscreen">SmartScreen</h3>
-      <p>A programok nincsenek kódaláírással ellátva, ezért a Windows SmartScreen első alkalommal ezt az üzenetet jeleníti meg: „A Windows védte a számítógépét”. Kattintson a <strong>További információ</strong>, majd a <strong>Futtatás mindenképp</strong> gombra. A <a href="install.html#windows">telepítési útmutató</a> minden lépést megmutat.</p>
+      <p>Az itteni letöltések nincsenek kódaláírással ellátva, ezért a Windows SmartScreen első alkalommal ezt az üzenetet jeleníti meg: „A Windows védte a számítógépét”. Kattintson a <strong>További információ</strong>, majd a <strong>Futtatás mindenképp</strong> gombra. A <a href="install.html#windows">telepítési útmutató</a> minden lépést megmutat.</p>
       <p>A beállítások és a torrentek a <code>%APPDATA%\Rookparcel</code> mappába kerülnek. A <code>rookparcel.exe</code> mellé tett üres <code>rookparcel.ini</code> ehelyett abban a mappában tartja őket, a letöltésekkel együtt a mappa <code>Downloads</code> almappájában (hordozható mód, <a href="faq.html#settings">bővebben</a>). A <code>--profile work</code> vagy a Fájl &gt; Profilok külön Rookparcelt futtat a megszokott mellett.</p>
     </section>
 
@@ -152,6 +160,8 @@
       <p>A Rookparcel nem frissíti magát. Az 1.0.1-től a grafikus felületek rövid üzenetet mutatnak az állapotsorban, ha újabb kiadás jelent meg (az 1.1.17-től a <code>rookparcel-nox</code> kiír egy sort, és hivatkozást mutat a Webes felületén); töltse le ezt erről az oldalról vagy a GitHubról. Hogy mi változott, a <a href="../news.html" hreflang="en">Hírek</a> oldalon olvasható. Az ellenőrzés egyetlen kis fájlt olvas be erről az oldalról, és kikapcsolható (<a href="faq.html#privacy">mit küld el</a>).</p>
       <ul>
         <li><strong>Telepítő:</strong> futtassa az új telepítőt. Az helyben frissíti a telepített példányt.</li>
+        <li><strong>Microsoft Store:</strong> a Windows frissíti; a Súgó &gt; Frissítések keresése a Store-oldalát nyitja meg.</li>
+        <li><strong>Scoop:</strong> <code>scoop update rookparcel</code>.</li>
         <li><strong>Hordozható zip:</strong> lépjen ki a Rookparcelből, majd cserélje le kézzel a <code>rookparcel.exe</code> és a <code>rookparcel-nox.exe</code> fájlt az újakra. A beállításai ott maradnak, ahol vannak (hordozható módban hagyja érintetlenül a mappa többi részét).</li>
         <li><strong>AppImage:</strong> cserélje le a régi fájlt az újra.</li>
         <li><strong>Flatpak:</strong> telepítse az új csomagot a régi fölé a <code>flatpak install --user --reinstall</code> paranccsal és a fájl nevével.</li>

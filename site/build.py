@@ -51,6 +51,8 @@ SITE = Path(__file__).resolve().parent
 ROOT = SITE.parent
 DEFAULT_REPO = "Balls0fSteel/Rookparcel"
 API = "https://api.github.com"
+# Rookparcel's product page in the Microsoft Store (Store ID in docs/work/msix.md): the GUI, x64
+STORE_URL = "https://apps.microsoft.com/detail/9P2XGGT0T8D3"
 
 # What the update check accepts as a version (docs/WEBSITE.md): the tag without its leading v.
 VERSION_RE = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?")
@@ -670,7 +672,9 @@ def direct_links(release: Release, held: list = (), releases_url: str = "") -> s
                                        (t("the portable zip"), first("windows-zip"))) if a]
     if win:
         out.append('<p class="direct" data-os="windows" hidden>' + t("For Windows:") + " "
-                   + t(", or ").join(f"{label} {link(a)}" for label, a in win) + "</p>")
+                   + t(", or ").join(f"{label} {link(a)}" for label, a in win) + ". "
+                   + t("Or get it from the {link}Microsoft Store{end}.",
+                       link=f'<a href="{STORE_URL}">', end="</a>") + "</p>")
     mac = groups.get("macos", [])
     dmg = next((a for a in mac if a.kind == "dmg"), None)
     old = next((a for a in mac if a.kind == "gtk-dmg" and a.arch == "arm64"), None)
@@ -707,6 +711,15 @@ def hero_block(featured: Optional[Release], releases_url: str, held: list = ()) 
             f'<a class="btn btn-ghost" href="download.html#which">{t("Which file do I need?")}</a> '
             f'<a class="btn btn-ghost" href="install.html">{t("Install guide")}</a></p>'
             f'<p class="cta-meta">{meta}</p>{direct_links(featured, held, releases_url)}</div>')
+
+
+def store_line() -> str:
+    """The Microsoft Store beside the Windows download: a button and what it means."""
+    return ('<p class="dl-store"><a class="btn btn-ghost btn-small" href="' + STORE_URL + '">'
+            + t("Get it from the Microsoft Store") + "</a> "
+            + t("Free; Windows installs and updates it, with no SmartScreen warning. "
+                "A new version reaches the Store after Microsoft's review. {link}More{end}.",
+                link='<a href="#store">', end="</a>") + "</p>")
 
 
 def pick_block(release: Optional[Release], releases_url: str, held: list = ()) -> str:
@@ -746,6 +759,7 @@ def pick_block(release: Optional[Release], releases_url: str, held: list = ()) -
         body.append("</p><p>" + t("Windows warns once before the first start: {link}SmartScreen{end}.",
                                   link='<a href="#smartscreen">', end="</a>")
                     + " " + guide("windows-setup" if setup else "windows-zip") + "</p>")
+        body.append(store_line())
         cards.append(("windows", "".join(body)))
     dmg = first("macos", "dmg")
     if dmg:  # the native app's universal disk image; older releases had none, so no card

@@ -105,5 +105,8 @@
  "For 64-bit ARM (aarch64): {link}.": "Pour ARM 64 bits (aarch64) : {link}.",
  "For Intel and AMD (x86_64): {link}.": "Pour Intel et AMD (x86_64) : {link}.",
  "An AppImage; it needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 or later).": "Une AppImage ; elle demande glibc 2.35 ou plus récent (Ubuntu 22.04, Debian 12, Fedora 36 ou plus récent).",
- "Flatpak, plain binaries and the server daemon: {link}all Linux files{end}.": "Flatpak, binaires seuls et démon pour serveurs : {link}tous les fichiers Linux{end}."
+ "Flatpak, plain binaries and the server daemon: {link}all Linux files{end}.": "Flatpak, binaires seuls et démon pour serveurs : {link}tous les fichiers Linux{end}.",
+ "Or get it from the {link}Microsoft Store{end}.": "Ou prenez-le dans le {link}Microsoft Store{end}.",
+ "Get it from the Microsoft Store": "Obtenir dans le Microsoft Store",
+ "Free; Windows installs and updates it, with no SmartScreen warning. A new version reaches the Store after Microsoft's review. {link}More{end}.": "Gratuit ; Windows l'installe et le met à jour, sans avertissement SmartScreen. Une nouvelle version arrive dans le Store après l'examen de Microsoft. {link}Plus{end}."
 }

@@ -166,6 +166,10 @@ notes. The build reads its entries, writes `news.atom` (Atom, RFC 4287) and fill
   RSS, \*arr, Daemon, Updates). The hidden colon keeps the line readable in feed readers.
 - A release that was prepared but never published gets no entry; the next entry's note says it
   covers it.
+- An announcement that is not a release (Rookparcel in the Microsoft Store, 2026-12-17) gets an
+  entry of its own with a lower-case word id (`microsoft-store`), a plain title and links to
+  where the news leads; it is never `v` and a number. The tests check versions only on release
+  entries.
 
 The build fails if an entry has no usable `id`, a bad `data-date`, no `news-title` or
 `news-lede`, a repeated id, or entries out of date order. The tests check that the entries are

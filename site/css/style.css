@@ -344,6 +344,8 @@ main { display: block; padding-bottom: 3rem; }
 .btn-primary { background: var(--btn-bg); color: var(--btn-text); }
 .btn-primary:hover { background: var(--btn-bg-hover); color: var(--btn-text); }
 .btn-small { padding: .4rem .8rem; font-size: .95rem; }
+.btn-ghost { color: var(--link); border-color: var(--border); background: var(--surface); }
+.btn-ghost:hover { color: var(--link-hover); border-color: var(--link); }
 
 /* on the navy hero the main button is the stamp's paper with a kraft rim */
 .hero .btn-primary, .page-head .btn-primary {
@@ -565,6 +567,8 @@ main { display: block; padding-bottom: 3rem; }
 .dl-card .dl-main { margin: .2rem 0 .6rem; }
 .dl-card .alt { color: var(--muted); font-size: .92rem; overflow-wrap: anywhere; }
 .dl-btn { font-size: 1.15rem; }
+.dl-card .dl-store { margin-top: .7rem; padding-top: .7rem; border-top: 1px solid var(--border); }
+.dl-store .btn { margin-right: .4rem; }
 .dl-file {
   display: block;
   font-family: var(--mono);
