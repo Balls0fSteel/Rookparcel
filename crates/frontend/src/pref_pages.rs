@@ -100,6 +100,12 @@ pub enum Action {
     SetPin,
     ChangePin,
     RemovePin,
+    /// Transfer Cap > Reset History (D108): after the user confirms (`S::CapResetConfirm`), the
+    /// engine forgets every day's traffic at once (`reset_usage`), not on OK.
+    ResetUsage,
+    /// Transfer Cap > Resume Anyway (D108): at once (`ignore_transfer_cap`). Greyed unless the
+    /// cap holds the transfers ([`crate::transfer_cap::status`]).
+    ResumeAnyway,
     /// Fetches the IP filter's list at the `ipfilter.url` address now (D75,
     /// [`crate::ip_filter_list::IpFilterList::refresh_now`], after applying the page). Its label
     /// is Update Now as the trackers' button; its help text is its own ([`item_help`]).
@@ -149,6 +155,10 @@ pub enum Item {
     /// The Scheduler page's 7 × 24 table (`Options::gui.schedule.table`), which the toolkit
     /// draws and edits itself; greyed unless [`SCHED_ENABLE`] is on.
     SchedTable,
+    /// Transfer Cap's usage (D108): the lines of [`crate::transfer_cap::usage_lines`] and the
+    /// chart of [`crate::transfer_cap::chart`], filled by the toolkit from what the engine last
+    /// reported (it asks with `post_usage_history` when the page opens).
+    CapUsage,
 }
 
 /// Advanced > Trackers (D66): the two check boxes, the typed list and the list's address.
@@ -472,6 +482,120 @@ pub fn is_on(control: &Control, value: &str) -> bool {
         Control::Check { .. } => value == "true",
         Control::Choice { .. } => !value.is_empty() && value != "0",
         Control::Number { .. } | Control::Text { .. } => false,
+    }
+}
+
+/// Transfer Cap (D108), µTorrent 2.2.1's page with a monthly period and a scope of its own:
+/// every field is an engine setting, so the cap is the engine's wherever it runs.
+fn transfer_cap_page() -> Page {
+    use crate::transfer_cap::{self as cap, CAP_ENABLE, CAP_PERIOD, CAP_SCOPE, CAP_UNIT};
+    use Item::{Field as F, Group, Note};
+    const ON: &[&str] = &[CAP_ENABLE];
+    Page {
+        key: "transfer_cap",
+        title: S::PageTransferCap,
+        parent: None,
+        items: vec![
+            F(checkbox(
+                CAP_ENABLE,
+                S::PrefCapEnable,
+                |o| o.settings.transfer_cap_enabled,
+                |o, v| o.settings.transfer_cap_enabled = v,
+            )),
+            Group(S::PrefCapSettings),
+            F(field(
+                "transfer_cap_type",
+                Some(S::PrefCapType),
+                Control::Choice {
+                    choices: |_| cap::type_choices(),
+                    get: |o| o.settings.transfer_cap_type.clamp(0, 2).to_string(),
+                    set: |o, v| o.settings.transfer_cap_type = v.parse::<i32>().unwrap_or(2).clamp(0, 2),
+                },
+            )
+            .needs(ON)),
+            // the amount, then its unit: applied in this order, either reads as shown
+            F(number(
+                "transfer_cap_mib",
+                Some(S::PrefCapAmount),
+                1,
+                i32::MAX as i64,
+                |o| Some(cap::amount_of(o.settings.transfer_cap_mib).0),
+                |o, v| {
+                    o.settings.transfer_cap_mib =
+                        cap::mib_for(v, cap::amount_of(o.settings.transfer_cap_mib).1)
+                },
+            )
+            .needs(ON)),
+            F(field(
+                CAP_UNIT,
+                None,
+                Control::Choice {
+                    choices: |_| cap::unit_choices(),
+                    get: |o| {
+                        if cap::amount_of(o.settings.transfer_cap_mib).1 { "1".into() } else { "0".into() }
+                    },
+                    set: |o, v| {
+                        o.settings.transfer_cap_mib = cap::mib_for_unit(o.settings.transfer_cap_mib, v == "1")
+                    },
+                },
+            )
+            .help(H::PrefCapAmount)
+            .beside()
+            .needs(ON)),
+            F(field(
+                CAP_PERIOD,
+                Some(S::PrefCapPeriod),
+                Control::Choice {
+                    choices: |_| cap::period_choices(),
+                    get: |o| if o.settings.transfer_cap_period == 1 { "1".into() } else { "0".into() },
+                    set: |o, v| o.settings.transfer_cap_period = i32::from(v == "1"),
+                },
+            )
+            .needs(ON)),
+            F(number(
+                "transfer_cap_days",
+                Some(S::PrefCapDays),
+                1,
+                31,
+                |o| Some(o.settings.transfer_cap_days.into()),
+                |o, v| o.settings.transfer_cap_days = v as i32,
+            )
+            .indent()
+            .needs(ON)
+            .unless(&[CAP_PERIOD])),
+            F(number(
+                "transfer_cap_reset_day",
+                Some(S::PrefCapResetDay),
+                1,
+                31,
+                |o| Some(o.settings.transfer_cap_reset_day.into()),
+                |o, v| o.settings.transfer_cap_reset_day = v as i32,
+            )
+            .indent()
+            .needs(&[CAP_ENABLE, CAP_PERIOD])),
+            F(field(
+                CAP_SCOPE,
+                Some(S::PrefCapScope),
+                Control::Choice {
+                    choices: |o| cap::scope_choices(&o.settings),
+                    get: |o| cap::scope_of(&o.settings),
+                    set: |o, v| cap::set_scope(&mut o.settings, &v),
+                },
+            )
+            .needs(ON)),
+            F(checkbox(
+                "transfer_cap_warn",
+                S::PrefCapWarn,
+                |o| o.settings.transfer_cap_warn,
+                |o, v| o.settings.transfer_cap_warn = v,
+            )
+            .needs(ON)),
+            Note(|| tr_owned(S::PrefCapNote)),
+            Group(S::PrefCapHistory),
+            Item::CapUsage,
+            Item::Button { action: Action::ResetUsage, label: S::CapReset },
+            Item::Button { action: Action::ResumeAnyway, label: S::CapResume },
+        ],
     }
 }
 
@@ -1108,6 +1232,7 @@ pub fn pages(features: Features) -> Vec<Page> {
                 Item::IpFilterStatus,
             ],
         },
+        transfer_cap_page(),
         Page {
             key: "queueing",
             title: S::PageQueueing,
@@ -1542,6 +1667,7 @@ pub fn item_help(item: &Item) -> Option<H> {
         Item::Button { action: Action::UpdateIpFilter, .. } => Some(H::PrefIpFilterUpdate),
         Item::Button { label, .. } => H::for_label(*label),
         Item::SchedTable => Some(H::PrefSchedTable),
+        Item::CapUsage => Some(H::PrefCapHistory),
         Item::LockSwitch => Some(H::PrefLockEnable),
         _ => None,
     }
@@ -1566,6 +1692,7 @@ pub fn check(o: &Options) -> Result<(), (&'static str, String)> {
     if let Err(e) = network::check_rule(&s.network_rule) {
         return Err((NETWORK_RANGE, e));
     }
+    crate::transfer_cap::check(s)?;
     let g = &o.gui;
     if g.download_dir.trim().is_empty() {
         return Err(("dir.download", tr_owned(S::PrefNoDownloadDir)));
@@ -1702,8 +1829,12 @@ mod tests {
             assert!(seen.insert(f.key), "{} twice", f.key);
             for k in f.needs.iter().chain(f.unless) {
                 let needed = fields(&pages).find(|g| g.key == *k).unwrap_or_else(|| panic!("{k}"));
-                let switch =
-                    matches!(needed.control, Control::Check { .. }) || *k == PROXY_TYPE || *k == NETWORK_RULE;
+                // drop-downs off at their first choice: the proxy type, the network rule, the
+                // transfer cap's period (the last days, D108)
+                let switch = matches!(needed.control, Control::Check { .. })
+                    || *k == PROXY_TYPE
+                    || *k == NETWORK_RULE
+                    || *k == crate::transfer_cap::CAP_PERIOD;
                 assert!(switch, "{k} is not a check box");
             }
             // what a control shows, applied back, changes nothing
@@ -1748,8 +1879,10 @@ mod tests {
         assert_eq!(without.iter().find(|p| p.key == "disk_cache").unwrap().parent, Some("advanced"));
         let order: Vec<&str> = without.iter().map(|p| p.key).collect();
         assert_eq!(
-            order[6..],
+            order[5..],
             [
+                "bittorrent",
+                "transfer_cap",
                 "queueing",
                 "scheduler",
                 "gaming",

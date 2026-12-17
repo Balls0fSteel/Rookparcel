@@ -664,7 +664,14 @@ impl Engine {
         }
         self.out.push(Alert::ListenSucceeded { address: local, protocol: Protocol::Udp });
         let proxy = self.udp_proxy_policy();
-        self.udp.push(UdpListen { v4, sock: u, local, proxy, recv_retry: false, meter: std::sync::Arc::clone(&self.meter) });
+        self.udp.push(UdpListen {
+            v4,
+            sock: u,
+            local,
+            proxy,
+            recv_retry: false,
+            meter: std::sync::Arc::clone(&self.meter),
+        });
         Ok(local)
     }
 

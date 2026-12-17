@@ -386,8 +386,14 @@ mod tests {
         }
         assert_eq!(from, 1_767_225_600);
         // GeneralizedTime from 2050 on
-        assert_eq!(time(0x18, b"20500101000000Z"), Some(crate::util::time::days_from_civil(2050, 1, 1) * 86400));
-        assert_eq!(time(0x17, b"491231235959Z"), Some(crate::util::time::days_from_civil(2050, 1, 1) * 86400 - 1));
+        assert_eq!(
+            time(0x18, b"20500101000000Z"),
+            Some(crate::util::time::days_from_civil(2050, 1, 1) * 86400)
+        );
+        assert_eq!(
+            time(0x17, b"491231235959Z"),
+            Some(crate::util::time::days_from_civil(2050, 1, 1) * 86400 - 1)
+        );
         assert_eq!(time(0x17, b"9912312359Z"), None);
         assert_eq!(time(0x17, b"991332235959Z"), None);
         for days in [-1, 0, 59, 10_957, 20_746, 24_837] {
@@ -495,13 +501,19 @@ mod tests {
             assert_eq!((t, rest), (tag, &[][..]));
             assert_eq!(time(t, v), Some(unix), "{}", String::from_utf8_lossy(v));
         }
-        assert_eq!(der_time(crate::util::time::days_from_civil(2026, 10, 21) * 86400 + 3723), der(0x17, b"261021010203Z"));
+        assert_eq!(
+            der_time(crate::util::time::days_from_civil(2026, 10, 21) * 86400 + 3723),
+            der(0x17, b"261021010203Z")
+        );
     }
 
     #[test]
     fn a_self_signed_certificate_reads_back() {
         let point = subject_public_key(&certificates(EC_CERT).unwrap()[0]).unwrap().to_vec();
-        let (from, to) = (crate::util::time::days_from_civil(2026, 10, 20) * 86400, crate::util::time::days_from_civil(2051, 1, 1) * 86400);
+        let (from, to) = (
+            crate::util::time::days_from_civil(2026, 10, 20) * 86400,
+            crate::util::time::days_from_civil(2051, 1, 1) * 86400,
+        );
         let names = [
             super::super::SubjectName::Dns("localhost".into()),
             super::super::SubjectName::Ip("127.0.0.1".parse().unwrap()),

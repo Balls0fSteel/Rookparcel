@@ -139,6 +139,10 @@ pub fn run(cmd: Command) {
                 c.events()
             }));
         }
+        // µTorrent opened the Transfer Cap page from "Stopped by transfer cap" (D108)
+        Command::NetworkStatus if rookparcel_frontend::transfer_cap::status().stopped => {
+            crate::prefs::open_at("transfer_cap");
+        }
         Command::NetworkStatus if peek(|c| c.status_bar().port_taken) == Some(true) => {
             crate::prefs::open_at("connection");
         }

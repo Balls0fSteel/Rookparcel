@@ -69,9 +69,9 @@ pub use proto::xml;
 pub use session::{Session, SessionHandle, SessionParams, TorrentHandle};
 pub use settings::{EncLevel, EncPolicy, MixedModeAlgorithm, NetworkRule, ProxyType, Settings, parse_cidr};
 pub use status::{
-    AnnounceEntry, BlockState, CapEvent, CapProblem, CapScope, CapStatus, FileEntry, FileSizes, NetAdapter, NetworkStatus, PartialPiece, PeerFlags,
-    PeerInfo, PeerSource, PeerSourceEntry, PeerSourceKind, PeerSourceState, SessionStats, TorrentMetadata,
-    TorrentState, TorrentStatus, TrackerStatus,
+    AnnounceEntry, BlockState, CapEvent, CapProblem, CapScope, CapStatus, FileEntry, FileSizes, NetAdapter,
+    NetworkStatus, PartialPiece, PeerFlags, PeerInfo, PeerSource, PeerSourceEntry, PeerSourceKind,
+    PeerSourceState, SessionStats, TorrentMetadata, TorrentState, TorrentStatus, TrackerStatus,
 };
 pub use types::{InfoHashes, Sha1Hash, Sha256Hash, TorrentId};
 pub use util::bitfield::Bitfield;

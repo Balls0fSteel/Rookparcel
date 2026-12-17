@@ -140,7 +140,13 @@ pub(crate) fn step(usage: &mut Usage, settings: &Settings, applies: bool, today:
 }
 
 /// [`crate::SessionStats::transfer_cap`] of `usage` on local day `today`.
-pub(crate) fn status(usage: &Usage, settings: &Settings, today: i64, stopped: bool, scope: CapScope) -> CapStatus {
+pub(crate) fn status(
+    usage: &Usage,
+    settings: &Settings,
+    today: i64,
+    stopped: bool,
+    scope: CapScope,
+) -> CapStatus {
     let (today_uploaded, today_downloaded) = usage.between(today, today);
     let mut st = CapStatus {
         stopped,
@@ -354,7 +360,10 @@ mod tests {
             ..s
         };
         let r = CapRule::of(&s).unwrap();
-        assert_eq!((r.kind, r.limit, r.period, r.warn), (CapKind::Upload, 1 << 20, CapPeriod::Monthly { day: 31 }, false));
+        assert_eq!(
+            (r.kind, r.limit, r.period, r.warn),
+            (CapKind::Upload, 1 << 20, CapPeriod::Monthly { day: 31 }, false)
+        );
         assert_eq!(CapRule::of(&Settings { transfer_cap_mib: 0, ..s.clone() }), None, "a zero cap is off");
         assert_eq!(CapRule::of(&Settings { transfer_cap_mib: -5, ..s.clone() }), None);
         let r = CapRule::of(&Settings { transfer_cap_period: 0, transfer_cap_days: 0, ..s }).unwrap();
@@ -364,7 +373,10 @@ mod tests {
     #[test]
     fn only_the_caps_settings_count_as_a_change() {
         let a = Settings::default();
-        assert!(!cap_settings_changed(&a, &Settings { download_rate_limit: 5, enable_dht: false, ..a.clone() }));
+        assert!(!cap_settings_changed(
+            &a,
+            &Settings { download_rate_limit: 5, enable_dht: false, ..a.clone() }
+        ));
         assert!(cap_settings_changed(&a, &Settings { transfer_cap_mib: 5, ..a.clone() }));
         assert!(cap_settings_changed(&a, &Settings { transfer_cap_adapter: "x".into(), ..a.clone() }));
     }
@@ -455,7 +467,11 @@ mod tests {
         }
 
         fn start(dir: &std::path::Path, mib: i32) -> Session {
-            let params = SessionParams { settings: settings(mib), state_dir: Some(dir.to_path_buf()), ..Default::default() };
+            let params = SessionParams {
+                settings: settings(mib),
+                state_dir: Some(dir.to_path_buf()),
+                ..Default::default()
+            };
             Session::start(params).expect("session starts")
         }
 
@@ -502,7 +518,14 @@ mod tests {
             // 2 MiB downloaded today, 1 MiB yesterday, all of it on a capped connection
             std::fs::write(
                 dir.join("usage.dat"),
-                format!("rookparcel-usage 1\nday={} 9 {} 9 {}\nday={today} 5 {} 5 {}\n", today - 1, 1 << 20, 1 << 20, 2 << 20, 2 << 20),
+                format!(
+                    "rookparcel-usage 1\nday={} 9 {} 9 {}\nday={today} 5 {} 5 {}\n",
+                    today - 1,
+                    1 << 20,
+                    1 << 20,
+                    2 << 20,
+                    2 << 20
+                ),
             )
             .unwrap();
             let s = start(&dir, 3);
@@ -561,7 +584,11 @@ mod tests {
         fn switched_off_the_cap_never_stops() {
             let dir = temp("off");
             let today = local_today();
-            std::fs::write(dir.join("usage.dat"), format!("rookparcel-usage 1\nday={today} 0 {0} 0 {0}\n", 50u64 << 20)).unwrap();
+            std::fs::write(
+                dir.join("usage.dat"),
+                format!("rookparcel-usage 1\nday={today} 0 {0} 0 {0}\n", 50u64 << 20),
+            )
+            .unwrap();
             let s = Session::start(SessionParams {
                 settings: Settings { transfer_cap_enabled: false, ..settings(1) },
                 state_dir: Some(dir.clone()),

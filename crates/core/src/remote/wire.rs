@@ -16,6 +16,7 @@ use std::collections::BTreeMap;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
+use crate::DayUsage;
 use crate::alert::{Alert, BlockReason, FileOperation, PortmapTransport, Protocol, ProxyOperation};
 use crate::bencode::{ListIter, Node, bdecode_with_limits};
 use crate::error::Error;
@@ -27,12 +28,10 @@ use crate::session::Command;
 use crate::settings::{EncLevel, EncPolicy, MixedModeAlgorithm, ProxyType, Settings};
 use crate::status::{
     AnnounceEntry, BlockState, CapEvent, CapProblem, CapScope, CapStatus, FileEntry, FileSizes, NetAdapter,
-    NetworkStatus, PartialPiece, PeerFlags,
-    PeerInfo, PeerSource, PeerSourceEntry, PeerSourceKind, PeerSourceState, SessionStats, TorrentState,
-    TorrentStatus, TrackerStatus,
+    NetworkStatus, PartialPiece, PeerFlags, PeerInfo, PeerSource, PeerSourceEntry, PeerSourceKind,
+    PeerSourceState, SessionStats, TorrentState, TorrentStatus, TrackerStatus,
 };
 use crate::types::{InfoHashes, Sha1Hash, Sha256Hash, TorrentId};
-use crate::DayUsage;
 use crate::util::bitfield::Bitfield;
 
 /// A bencode writer.

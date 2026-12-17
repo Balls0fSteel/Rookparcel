@@ -32,8 +32,10 @@ use rookparcel_frontend::pref_pages::{
 use rookparcel_frontend::scheduler::{CELLS, Mode};
 use rookparcel_frontend::settings::{Entry, Kind, Value};
 use rookparcel_frontend::tr;
+use rookparcel_frontend::transfer_cap;
 use rookparcel_frontend::ui_lock::{self, Form as LockForm};
 
+use crate::cap_chart::{self, CapChart};
 use crate::sched_grid::SchedGrid;
 use crate::table::Table;
 
@@ -77,10 +79,23 @@ pub struct Hooks {
     /// for the switch turned off with a PIN set. Its OK does it and saves; the last closure runs
     /// once the dialog is gone, after an OK or a Cancel.
     pub pin_form: PinForm,
+    /// The Transfer Cap page (D108): ask the engine for the daily history; the answer comes
+    /// with the alerts ([`transfer_cap::history`]).
+    pub post_usage_history: Box<dyn Fn()>,
+    /// Reset History, after the question: acts at once, never on OK.
+    pub reset_usage: Box<dyn Fn()>,
+    /// Resume Anyway: acts at once.
+    pub resume_anyway: Box<dyn Fn()>,
 }
 
 /// [`Hooks::pin_form`]: the form, the Preferences window, and what runs once the dialog is gone.
 pub type PinForm = Box<dyn Fn(LockForm, &gtk::Window, Box<dyn Fn()>)>;
+
+/// The Transfer Cap page's usage lines, chart and Resume Anyway button.
+struct CapPage {
+    lines: gtk::Label,
+    chart: CapChart,
+}
 
 /// Advanced > UI Lock's controls (D71).
 struct LockPage {
@@ -211,6 +226,9 @@ struct Dialog {
     sched_shown: RefCell<[Mode; CELLS]>,
     /// Advanced > UI Lock's switch, buttons and status line.
     lock: Option<LockPage>,
+    /// The Transfer Cap page's usage and chart, and its Resume Anyway button.
+    cap: Option<CapPage>,
+    resume: Option<gtk::Button>,
     /// The Advanced table's rows.
     rows: RefCell<Vec<&'static Entry>>,
     /// The controls with a help text (D55); the Advanced table's is its selected row's.
@@ -389,8 +407,10 @@ pub fn show(parent: &gtk::ApplicationWindow, options: Options, hooks: Hooks, pag
         lock_switch,
         lock_buttons,
         lock_status,
+        cap,
         ..
     } = b;
+    let resume = actions.iter().find(|(_, a)| *a == Action::ResumeAnyway).map(|(b, _)| b.clone());
     let lock = match (lock_switch, lock_status) {
         (Some(switch), Some(status)) => {
             Some(LockPage { switch, buttons: lock_buttons, status, quiet: Cell::new(false) })
@@ -412,6 +432,8 @@ pub fn show(parent: &gtk::ApplicationWindow, options: Options, hooks: Hooks, pag
         sched,
         sched_shown: RefCell::new([Mode::Full; CELLS]),
         lock,
+        cap,
+        resume,
         rows: RefCell::default(),
         helps,
         pane,
@@ -645,6 +667,24 @@ pub fn show(parent: &gtk::ApplicationWindow, options: Options, hooks: Hooks, pag
     d.update_ip_status();
     d.update_tracker_status();
     d.update_lock();
+    if d.cap.is_some() {
+        // the history comes as an alert; the lines and the chart follow the engine's reports
+        (d.hooks.post_usage_history)();
+        d.update_cap();
+        let w = Rc::downgrade(&d);
+        let mut tick = 0u32;
+        glib::timeout_add_seconds_local(1, move || {
+            let Some(d) = w.upgrade() else { return glib::ControlFlow::Break };
+            if d.cap.as_ref().is_some_and(|c| c.lines.is_mapped()) {
+                tick += 1;
+                if tick % 5 == 0 {
+                    (d.hooks.post_usage_history)();
+                }
+                d.update_cap();
+            }
+            glib::ControlFlow::Continue
+        });
+    }
     if d.tracker_status.is_some() || d.ip_status.is_some() {
         // the lists are fetched on their own time: a line follows while its page is on screen,
         // until the dialog is gone
@@ -862,6 +902,53 @@ impl Dialog {
             }
             Action::UpdateTrackerList => self.update_tracker_list(),
             Action::UpdateIpFilter => self.update_ip_filter(),
+            Action::ResetUsage => self.reset_usage(window),
+            Action::ResumeAnyway => {
+                (self.hooks.resume_anyway)();
+                self.update_cap();
+            }
+        }
+    }
+
+    /// Reset History: asks first, as µTorrent did; the history cannot come back.
+    fn reset_usage(self: &Rc<Self>, window: &gtk::Window) {
+        let dialog = gtk::AlertDialog::builder()
+            .message(tr!(CapResetConfirm))
+            .buttons([tr!(BtnCancel), tr!(BtnOk)])
+            .cancel_button(0)
+            .default_button(0)
+            .modal(true)
+            .build();
+        let w = Rc::downgrade(self);
+        dialog.choose(Some(window), None::<&gio::Cancellable>, move |r| {
+            if r != Ok(1) {
+                return;
+            }
+            if let Some(d) = w.upgrade() {
+                (d.hooks.reset_usage)();
+                (d.hooks.post_usage_history)();
+                d.update_cap();
+            }
+        });
+    }
+
+    /// The Transfer Cap page's lines, chart and Resume Anyway button, from what the engine last
+    /// reported and the settings as the page has them.
+    fn update_cap(&self) {
+        let Some(cap) = &self.cap else { return };
+        // the engine's report is for the settings it runs: the lines follow those, not a page
+        // edit that is not applied yet
+        let settings = self.opts.borrow().settings.clone();
+        let status = transfer_cap::status();
+        let history = transfer_cap::history();
+        let text = transfer_cap::usage_lines(&status, &history, &settings).join("\n");
+        if cap.lines.text() != text {
+            cap.lines.set_text(&text);
+        }
+        let kind = settings.transfer_cap_type;
+        cap.chart.set(transfer_cap::chart(&history, &status, kind, transfer_cap::today(), cap_chart::DAYS));
+        if let Some(b) = &self.resume {
+            b.set_sensitive(status.stopped);
         }
     }
 
@@ -1140,6 +1227,7 @@ pub(crate) struct Builder {
     tracker_status: Option<gtk::Label>,
     advanced: Option<Advanced>,
     sched: Option<SchedGrid>,
+    cap: Option<CapPage>,
     /// "..." buttons: the button, its field and the picker.
     pub(crate) browse: Vec<(gtk::Button, &'static str, TextKind)>,
     actions: Vec<(gtk::Button, Action)>,
@@ -1247,6 +1335,19 @@ impl Builder {
                     self.help(&advanced.reset, H::for_label(S::PrefReset));
                     target.append(&widget);
                     self.advanced = Some(advanced);
+                }
+                Item::CapUsage => {
+                    let lines = gtk::Label::new(None);
+                    lines.set_xalign(0.0);
+                    lines.set_wrap(true);
+                    lines.set_selectable(true);
+                    let chart = CapChart::new();
+                    self.help(&lines, pref_pages::item_help(item));
+                    self.help(&chart.widget, pref_pages::item_help(item));
+                    target.append(&lines);
+                    target.append(&chart.widget);
+                    self.last_row = None;
+                    self.cap = Some(CapPage { lines, chart });
                 }
                 Item::SchedTable => {
                     let grid = SchedGrid::new();

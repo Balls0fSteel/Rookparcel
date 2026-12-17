@@ -3346,11 +3346,15 @@ fn native_commands_are_csrf_checked() {
     assert_eq!(r.status, 200, "{}", r.text());
     let stats = r.json();
     let Some(Json::Arr(rows)) = stats.get("rows") else { panic!("{stats:?}") };
-    assert_eq!(rows.len(), 14);
+    // the transfer cap's Today and Transfer Cap groups close the list (D108)
+    assert_eq!(rows.len(), 20);
     assert_eq!(s(rows[0].get("h")), "All Time");
+    assert_eq!(s(rows[14].get("h")), "Today");
+    assert_eq!(s(rows[17].get("h")), "Transfer Cap");
+    assert_eq!(s(rows[18].get("v")), "The transfer cap is off.");
     assert_eq!(s(rows[1].get("l")), "Uploaded:");
     assert!(rows[1].get("v").and_then(Json::as_str).is_some_and(|v| !v.is_empty()), "{stats:?}");
-    assert_eq!(rows.iter().filter(|r| r.get("h").is_some()).count(), 3);
+    assert_eq!(rows.iter().filter(|r| r.get("h").is_some()).count(), 5);
     assert!(rows.iter().all(|r| r.get("h").is_some() != (r.get("l").is_some() && r.get("v").is_some())));
     // it is a read only
     assert_eq!(t.pa(&sid, "/pa/session/stats", "{}").status, 404);
@@ -3405,6 +3409,8 @@ fn native_prefs_model_and_partial_post() {
             "connection",
             "bandwidth",
             "bittorrent",
+            // µTorrent's place for it (D108)
+            "transfer_cap",
             "queueing",
             "scheduler",
             "webui",
@@ -6673,4 +6679,108 @@ fn native_tags_and_the_tags_group() {
     let r = t.pa(&sid, "/pa/torrents/add-tag", &format!(r#"{{"ids":["{a}"],"tag":"over"}}"#));
     assert_eq!(r.status, 409);
     assert_eq!(t.pa(&sid, "/pa/tags/create", r#"{"name":"film"}"#).status, 200, "a known one is fine");
+}
+
+/// Polls `GET /pa/session/usage` until `f` holds, failing after a while.
+fn usage_until(t: &Harness, sid: &str, what: &str, f: impl Fn(&Json) -> bool) -> Json {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        let r = t.get(sid, "/pa/session/usage");
+        assert_eq!(r.status, 200, "{}", r.text());
+        let u = r.json();
+        if f(&u) {
+            return u;
+        }
+        assert!(Instant::now() < deadline, "{what}: {u:?}");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+fn chart_bytes(u: &Json, past_only: bool) -> i64 {
+    let Some(Json::Arr(days)) = u.get("chart").and_then(|c| c.get("days")) else { panic!("{u:?}") };
+    let n = if past_only { days.len() - 1 } else { days.len() };
+    days[..n]
+        .iter()
+        .map(|d| d.get("up").and_then(Json::as_i64).unwrap() + d.get("down").and_then(Json::as_i64).unwrap())
+        .sum()
+}
+
+/// The transfer cap (D108): `GET /pa/session/usage` (a read: the session alone), Reset History
+/// and Resume Anyway (commands: the CSRF header and a same-origin `Origin`) reaching the engine.
+#[test]
+fn transfer_cap_usage_and_its_commands() {
+    // the mock engine has four months of made-up history
+    let t = Harness::start_mock("transfer-cap", 3, 0.0, 0);
+    let sid = t.login();
+    // no session: forbidden
+    let r = t.req("GET", "/pa/session/usage", &[], Body::None);
+    assert_eq!(r.status, 403);
+    assert_eq!(s(r.json().get("error")), "forbidden");
+    for path in ["/pa/session/usage/reset", "/pa/session/cap/resume"] {
+        assert_eq!(t.req("POST", path, &[("X-Requested-With", "Rookparcel")], Body::Json("{}")).status, 403);
+        // the header is required, and the Origin must be this server's
+        let r = t.req("POST", path, &[("Cookie", &sid)], Body::Json("{}"));
+        assert_eq!(r.status, 403, "{path}");
+        assert!(s(r.json().get("error")).contains("X-Requested-With"), "{}", r.text());
+        let r = t.req(
+            "POST",
+            path,
+            &[("Cookie", &sid), ("Origin", "http://evil.example"), ("X-Requested-With", "Rookparcel")],
+            Body::Json("{}"),
+        );
+        assert_eq!(r.status, 403, "{path}");
+        // a command, not a read
+        assert_eq!(t.get(&sid, path).status, 405, "{path}");
+    }
+    // off: one line, a month of bars, no cap line; the history arrives after the first ask
+    let u = usage_until(&t, &sid, "the history", |u| chart_bytes(u, true) > 0);
+    assert_eq!(u.get("enabled"), Some(&Json::Bool(false)));
+    assert_eq!(u.get("stopped"), Some(&Json::Bool(false)));
+    let Some(Json::Arr(lines)) = u.get("lines") else { panic!("{u:?}") };
+    assert_eq!(lines[0], Json::from("The transfer cap is off."));
+    let chart = u.get("chart").unwrap();
+    let Some(Json::Arr(days)) = chart.get("days") else { panic!() };
+    assert_eq!(days.len(), 31);
+    assert_eq!(chart.get("limit").and_then(Json::as_i64), Some(0));
+    assert!(chart.get("top").and_then(Json::as_i64).unwrap() > 0);
+    assert!(days.iter().all(|d| d.get("in") == Some(&Json::Bool(false))));
+    assert!(s(days[30].get("tip")).contains("Uploaded: "), "{:?}", days[30]);
+    // Resume Anyway while nothing is stopped: refused
+    let r = t.pa(&sid, "/pa/session/cap/resume", "{}");
+    assert_eq!(r.status, 409, "{}", r.text());
+
+    // a cap of 1 MB, far below the month's history: the engine stops
+    let r = t.pa(&sid, "/pa/prefs", r#"{"transfer_cap_enabled":true,"transfer_cap_mib":1}"#);
+    assert_eq!(r.status, 204, "{}", r.text());
+    let u = usage_until(&t, &sid, "the stop", |u| u.get("stopped") == Some(&Json::Bool(true)));
+    let Some(Json::Arr(lines)) = u.get("lines") else { panic!("{u:?}") };
+    assert!(s(lines.first()).contains(" of 1.00 MB used"), "{lines:?}");
+    let chart = u.get("chart").unwrap();
+    assert_eq!(chart.get("limit").and_then(Json::as_i64), Some(1 << 20));
+    assert_eq!(s(chart.get("limit_text")), "1.00 MB");
+    let Some(Json::Arr(days)) = chart.get("days") else { panic!() };
+    assert_eq!(days[30].get("in"), Some(&Json::Bool(true)), "today is in the period");
+    assert!(days[30].get("run").and_then(Json::as_i64).unwrap() > 1 << 20);
+    // the preferences read back the cap
+    let prefs = t.get(&sid, "/pa/prefs").json();
+    let field = |id: &str| prefs.get("fields").and_then(|f| f.get(id)).and_then(|f| f.get("value")).cloned();
+    assert_eq!(field("transfer_cap_enabled"), Some(Json::Bool(true)));
+    assert_eq!(field("transfer_cap.scope"), Some(Json::from("0")));
+
+    // Resume Anyway: the engine lets transfers run over the cap
+    let r = t.pa(&sid, "/pa/session/cap/resume", "{}");
+    assert_eq!(r.status, 204, "{}", r.text());
+    usage_until(&t, &sid, "the override", |u| {
+        u.get("stopped") == Some(&Json::Bool(false)) && u.get("overridden") == Some(&Json::Bool(true))
+    });
+
+    // Reset History: the past days are gone
+    let r = t.pa(&sid, "/pa/session/usage/reset", "{}");
+    assert_eq!(r.status, 204, "{}", r.text());
+    usage_until(&t, &sid, "the reset", |u| chart_bytes(u, true) == 0);
+
+    // a refused cap names its field
+    let r = t.pa(&sid, "/pa/prefs", r#"{"transfer_cap.scope":"2"}"#);
+    assert_eq!(r.status, 400, "{}", r.text());
+    assert!(s(r.json().get("error")).starts_with("transfer_cap.scope: "), "{}", r.text());
 }

@@ -16,6 +16,8 @@ mod app;
 #[cfg(all(unix, not(target_os = "macos")))]
 mod canvas;
 #[cfg(all(unix, not(target_os = "macos")))]
+mod cap_chart;
+#[cfg(all(unix, not(target_os = "macos")))]
 mod closing;
 #[cfg(all(unix, not(target_os = "macos")))]
 mod create;

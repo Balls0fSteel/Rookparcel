@@ -266,6 +266,8 @@ pub fn page_icon(title: S) -> Option<UiIcon> {
         S::PageConnection => UiIcon::Connection,
         S::PageBandwidth => UiIcon::Bandwidth,
         S::PageBitTorrent => UiIcon::BitTorrent,
+        // a cap on the line's traffic: Bandwidth's icon (D108)
+        S::PageTransferCap => UiIcon::Bandwidth,
         S::PageQueueing => UiIcon::Queueing,
         S::PageScheduler => UiIcon::Scheduler,
         S::PageWebUi => UiIcon::WebUi,

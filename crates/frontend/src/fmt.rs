@@ -159,6 +159,12 @@ pub fn date_time(unix: i64) -> String {
     format!("{y:04}-{m:02}-{d:02} {:02}:{:02}:{:02}", secs / 3600, secs % 3600 / 60, secs % 60)
 }
 
+/// `2026-12-17`: a local day number (days since 1970-01-01, as the transfer cap counts them).
+pub fn date(day: i64) -> String {
+    let (y, m, d) = civil_from_days(day);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
 /// `3,400`: a count with its thousands grouped, as the Files tab's filter count shows it.
 pub fn count(n: usize) -> String {
     let digits = n.to_string();

@@ -174,6 +174,9 @@ pub struct Events {
     /// Downloads that completed, by name, for a notification (only with Preferences' "Show
     /// balloon notifications", `ui.balloons`).
     pub completed: Vec<String>,
+    /// The transfer cap's warning and stop (D108), for a notification like `completed`'s (with
+    /// the same preference); they name no torrent, so the windows' lock keeps them.
+    pub cap_notices: Vec<String>,
     /// A magnet's metadata arrived: open [`Core::next_magnet_dialog`].
     pub magnet_ready: bool,
     /// Add New Torrent dialogs to open, for `.torrent` files that finished downloading.
@@ -213,6 +216,7 @@ impl Events {
         self.errors.extend(other.errors);
         self.infos.extend(other.infos);
         self.completed.extend(other.completed);
+        self.cap_notices.extend(other.cap_notices);
         self.magnet_ready |= other.magnet_ready;
         self.adds.extend(other.adds);
         self.remote_lost |= other.remote_lost;

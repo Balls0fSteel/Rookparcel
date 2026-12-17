@@ -247,6 +247,15 @@ impl Core {
             Alert::TrackerError { .. } | Alert::ScrapeFailed { .. } => {}
             // "received N peers" after every announce: the Trackers tab has the numbers
             Alert::TrackerReply { .. } | Alert::DhtReply { .. } => {}
+            // in the user's language (D108)
+            Alert::TransferCap { event, used, limit } => {
+                let text = crate::transfer_cap::alert_text(event, used, limit);
+                if event != rookparcel_core::CapEvent::Cleared {
+                    self.ev.cap_notices.push(text.clone());
+                }
+                self.ev.status = true;
+                self.log(text);
+            }
             other => {
                 let name = other.torrent().and_then(|id| self.list.get(id)).map(|st| st.name.clone());
                 match name {

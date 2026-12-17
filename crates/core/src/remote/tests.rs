@@ -219,7 +219,13 @@ fn every_alert() -> Vec<Alert> {
         Alert::TransferCap { event: crate::status::CapEvent::Reached, used: 10, limit: 10 },
         Alert::TransferCap { event: crate::status::CapEvent::Cleared, used: 0, limit: 0 },
         Alert::UsageHistory(vec![
-            crate::DayUsage { day: 20_500, uploaded: 5, downloaded: 6, scoped_uploaded: 4, scoped_downloaded: 3 },
+            crate::DayUsage {
+                day: 20_500,
+                uploaded: 5,
+                downloaded: 6,
+                scoped_uploaded: 4,
+                scoped_downloaded: 3,
+            },
             crate::DayUsage { day: -1, uploaded: u64::MAX, ..Default::default() },
         ]),
         Alert::UsageHistory(Vec::new()),

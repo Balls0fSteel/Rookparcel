@@ -6,7 +6,8 @@
 //! - [`status_item`]: the menu-bar item with its menu and tooltip.
 //! - [`open`]: files and links the system opens with Rookparcel, and a second start handing its
 //!   arguments to the running copy.
-//! - [`notify`]: completed-download notifications.
+//! - [`notify`]: completed-download and transfer cap notifications.
+//! - [`metered`]: whether the network is metered, for the transfer cap.
 //! - [`assoc`] and [`login`]: Preferences > General's associations and LaunchAgent
 //!   ([`integration`], [`set_integration`]).
 //! - [`power`]: Options > Auto Shutdown's menu, countdown and power actions.
@@ -22,6 +23,7 @@ pub mod defaults;
 pub mod dock;
 pub mod lifecycle;
 pub mod login;
+pub mod metered;
 pub mod notify;
 pub mod open;
 pub mod power;

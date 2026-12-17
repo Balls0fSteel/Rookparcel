@@ -1717,6 +1717,63 @@ pub fn session_stats(st: &State) -> Json {
     Json::obj().with("rows", Json::Arr(rows))
 }
 
+/// The bars the Transfer Cap page's chart shows: the last month.
+const USAGE_CHART_DAYS: usize = 31;
+
+/// `GET /pa/session/usage` (D108): the cap as last reported (`enabled`, `stopped`,
+/// `overridden`), the page's `lines` (`transfer_cap::usage_lines`) and `chart`
+/// (`transfer_cap::chart` over the last [`USAGE_CHART_DAYS`] days: `days` of `date`, `up`,
+/// `down`, `in` (in the cap's period), `run` (the period's running total) and `tip`; `limit`
+/// (0 when off), `limit_text` and `top`, the bytes the chart's height stands for).
+pub fn session_usage(st: &State) -> Json {
+    use rookparcel_frontend::transfer_cap as cap;
+    let c = cap::status();
+    let history = cap::history();
+    let lines = cap::usage_lines(&c, &history, &st.settings).into_iter().map(Json::from).collect();
+    let chart = cap::chart(&history, &c, st.settings.transfer_cap_type, cap::today(), USAGE_CHART_DAYS);
+    let days = chart
+        .days
+        .iter()
+        .map(|d| {
+            let mut tip = format!(
+                "{}\n{}\n{}",
+                fmt::date(d.day),
+                tr!(CapUploaded, size = fmt::size(d.up)),
+                tr!(CapDownloaded, size = fmt::size(d.down))
+            );
+            if d.in_period && chart.limit > 0 {
+                let used = rookparcel_core::CapStatus {
+                    enabled: true,
+                    used: d.running,
+                    limit: chart.limit,
+                    ..Default::default()
+                };
+                tip = format!("{tip}\n{}", cap::used_text(&used));
+            }
+            Json::obj()
+                .with("date", fmt::date(d.day))
+                .with("up", d.up)
+                .with("down", d.down)
+                .with("in", d.in_period)
+                .with("run", d.running)
+                .with("tip", tip)
+        })
+        .collect();
+    Json::obj()
+        .with("enabled", c.enabled)
+        .with("stopped", c.stopped)
+        .with("overridden", c.overridden)
+        .with("lines", Json::Arr(lines))
+        .with(
+            "chart",
+            Json::obj()
+                .with("days", Json::Arr(days))
+                .with("limit", chart.limit)
+                .with("limit_text", if chart.limit > 0 { fmt::size(chart.limit) } else { String::new() })
+                .with("top", chart.top),
+        )
+}
+
 /// `POST /pa/session/limits`: `alt` switches the alternative limits on or off, `down` / `up`
 /// set the limits of the mode in force after that, `alt_down` / `alt_up` the alternative ones
 /// explicitly; each optional.
@@ -1877,6 +1934,12 @@ fn serve_inner(shared: &Shared, endpoint: &str, req: &Request, key: &str) -> Res
         return match endpoint {
             "session/limits" => Ok(Response::json(&session_limits(&shared.lock()))),
             "session/stats" => Ok(Response::json(&session_stats(&shared.lock()))),
+            // the transfer cap's usage lines and chart (D108): asks the engine for the history
+            // again and answers with what it last sent, so a page that polls stays current
+            "session/usage" => {
+                shared.handle.post_usage_history();
+                Ok(Response::json(&session_usage(&shared.lock())))
+            }
             // the known tags (D76), in order
             "tags" => {
                 let st = shared.lock();
@@ -2024,6 +2087,21 @@ fn serve_inner(shared: &Shared, endpoint: &str, req: &Request, key: &str) -> Res
             if delete_tags(shared, &TagNames::one(name)) == 0 {
                 return Err(err(404, "no such tag"));
             }
+            Ok(no_content())
+        }
+        // Reset History (D108): at once, not on the Preferences' save; the page asked first
+        "session/usage/reset" => {
+            shared.handle.reset_usage();
+            shared.handle.post_usage_history();
+            Ok(no_content())
+        }
+        // Resume Anyway (D108): only while the cap holds, as the GUIs grey it otherwise; an
+        // override set early would let the next stop pass
+        "session/cap/resume" => {
+            if !rookparcel_frontend::transfer_cap::status().stopped {
+                return Err(err(409, "the transfer cap has not stopped the transfers"));
+            }
+            shared.handle.ignore_transfer_cap();
             Ok(no_content())
         }
         "session/shutdown" => {

@@ -151,6 +151,17 @@ The key is the control's label key (`S::PrefDht` has `help.PrefDht`).
 | `PeersResolveCountries` | Shows each peer's country as a flag before its address. While this is on, a free country database (about 5 MB) is downloaded, and again once a month; addresses are looked up on this computer. | win32 app.rs cmd::RESOLVE_COUNTRIES -> GuiOptions::resolve_country (D82); also View ▾ over the tab |
 | `PeersPortColumn` | Shows each peer's port in a column of its own. Off, the port follows the address in the IP column. | win32 app.rs cmd::PEERS_PORT_COLUMN -> pref ui.peers_port (issue #18); also View ▾ over the tab |
 | `PeersDlColumn` | Shows how fast each peer is downloading, from anyone, estimated from the pieces it tells us it got over the last minute. Empty for seeds and while there is too little to go on. | win32 app.rs cmd::PEERS_DL_COLUMN -> pref ui.peers_dl (issue #17, D96); also View ▾ over the tab |
+| `PrefCapEnable` | Stops every transfer once the traffic in the period below reaches the cap, as µTorrent's Transfer Cap did, until the period drops below it, the cap is raised or Resume Anyway is chosen. The DHT stops too. | core engine/transfer_cap.rs (CapRule::of, Engine::update_transfer_cap, set_cap_stop: session_halted, stop_dht) |
+| `PrefCapType` | Which traffic counts toward the cap: what Rookparcel sends, what it receives, or both. | core engine/transfer_cap.rs (CapRule::of: transfer_cap_type, CapKind::of) |
+| `PrefCapAmount` | The cap. MB and GB here are binary units, as everywhere in Rookparcel: 1 GB is 1024 MB. | core engine/transfer_cap.rs (CapRule::of: transfer_cap_mib << 20); frontend transfer_cap.rs (amount_of, mib_for) |
+| `PrefCapPeriod` | The last days: today and the days before it, so each day the oldest day leaves. Each month: from midnight on the day below, as a phone plan's bill; past a shorter month's end, its last day. | core engine/usage.rs (CapPeriod::window_start: Rolling, Monthly) |
+| `PrefCapDays` | How many days, today included, the cap covers. | core engine/usage.rs (CapPeriod::Rolling, days clamped to 1-31) |
+| `PrefCapResetDay` | The day of the month the period starts again at local midnight. Day 29, 30 or 31 means the last day of a shorter month. | core engine/usage.rs (CapPeriod::Monthly, window_start: the month's last day when shorter) |
+| `PrefCapScope` | When traffic counts. On metered connections counts while the system says the connection is metered, and also when it cannot tell. While an adapter is connected counts while that adapter is up. Traffic that does not count is still in the history. | core engine/transfer_cap.rs (Engine::cap_scope, count_usage scoped); hosts' set_metered |
+| `PrefCapWarn` | Shows a notice once the period reaches 90 % of the cap; again only after it has fallen below 80 %. | core engine/transfer_cap.rs (judge: warn at 90 %, again after falling below 80 %) |
+| `PrefCapHistory` | The traffic counted toward the cap in the current period, and a chart of each day's. Rookparcel keeps 400 days of history in usage.dat. | frontend transfer_cap.rs (usage_lines, chart); core engine/usage.rs (usage.dat, 400 days) |
+| `CapReset` | Forgets every day's traffic, so the period starts again from nothing. It cannot be undone. | core engine/transfer_cap.rs (Engine::reset_usage: Usage::reset) |
+| `CapResume` | Lets transfers run past the cap until the period drops below it or the cap's settings change. It lasts across a restart. | core engine/transfer_cap.rs (Engine::ignore_transfer_cap: overridden, cleared below the cap or on a change of the cap) |
 
 ## The Advanced table
 
@@ -171,15 +182,15 @@ Every engine setting, in the table's order. A row a Preferences page edits under
 | `auto_rate_limit` | `PrefKeepPingLow` | Measures the delay on your line with pings and uTP peers and caps uploads and downloads automatically while it grows, for games and calls. It never raises your own limits; the status bar shows the cap as auto. | (the page's) |
 | `auto_limit_delay_ms` | `AdvAutoLimitDelayMs` | Milliseconds of extra ping the automatic rate limit allows above the line's idle ping before it lowers the speed caps. Lower keeps games and calls smoother; higher allows more speed. Only used while the automatic limit is on. | engine: crates/core/src/engine/auto_limit.rs (Engine::auto_limit step, allowance), default 15 |
 | `auto_limit_probe_hosts` | `AdvAutoLimitProbeHosts` | Comma-separated IP addresses the automatic rate limit pings to measure the line's delay when no router past the line answers. Read when the automatic limit is switched on. Rarely needs changing. | engine: crates/core/src/engine/auto_limit.rs (Prober::start with probe::parse_hosts), default 1.1.1.1,8.8.8.8,9.9.9.9 |
-| `transfer_cap_enabled` | (none) | | |
-| `transfer_cap_type` | (none) | | |
-| `transfer_cap_mib` | (none) | | |
-| `transfer_cap_period` | (none) | | |
-| `transfer_cap_days` | (none) | | |
-| `transfer_cap_reset_day` | (none) | | |
-| `transfer_cap_scope` | (none) | | |
-| `transfer_cap_adapter` | (none) | | |
-| `transfer_cap_warn` | (none) | | |
+| `transfer_cap_enabled` | `PrefCapEnable` | Stops every transfer once the traffic in the period below reaches the cap, as µTorrent's Transfer Cap did, until the period drops below it, the cap is raised or Resume Anyway is chosen. The DHT stops too. | (the page's) |
+| `transfer_cap_type` | `PrefCapType` | Which traffic counts toward the cap: what Rookparcel sends, what it receives, or both. | (the page's) |
+| `transfer_cap_mib` | `PrefCapAmount` | The cap. MB and GB here are binary units, as everywhere in Rookparcel: 1 GB is 1024 MB. | (the page's) |
+| `transfer_cap_period` | `PrefCapPeriod` | The last days: today and the days before it, so each day the oldest day leaves. Each month: from midnight on the day below, as a phone plan's bill; past a shorter month's end, its last day. | (the page's) |
+| `transfer_cap_days` | `PrefCapDays` | How many days, today included, the cap covers. | (the page's) |
+| `transfer_cap_reset_day` | `PrefCapResetDay` | The day of the month the period starts again at local midnight. Day 29, 30 or 31 means the last day of a shorter month. | (the page's) |
+| `transfer_cap_scope` | `PrefCapScope` | When traffic counts. On metered connections counts while the system says the connection is metered, and also when it cannot tell. While an adapter is connected counts while that adapter is up. Traffic that does not count is still in the history. | (the page's) |
+| `transfer_cap_adapter` | `AdvTransferCapAdapter` | The adapter whose connection makes traffic count when Count traffic is set to an adapter, written as a network rule (adapter:<id>). Set it on the Transfer Cap page. | core settings.rs transfer_cap_adapter (a network_rule: adapter:<id>); engine/transfer_cap.rs update_cap_adapter |
+| `transfer_cap_warn` | `PrefCapWarn` | Shows a notice once the period reaches 90 % of the cap; again only after it has fallen below 80 %. | (the page's) |
 | `active_downloads` | `PrefActiveDownloads` | The most queued torrents downloading at once; the next one in the queue starts when one finishes or stops. -1 means no limit. | (the page's) |
 | `active_seeds` | `PrefActiveSeeds` | The most finished queued torrents seeding at once; the others wait. -1 means no limit. | (the page's) |
 | `active_checking` | `PrefActiveChecking` | How many drives are checked at the same time, one torrent per drive; torrents on the same drive wait their turn. At most eight; on the Advanced page, -1 also means eight. | (the page's) |

@@ -39,6 +39,8 @@ pub enum Kind {
     SpeedGraph,
     /// Preferences > Scheduler: the week grid (slice E).
     SchedGrid,
+    /// Preferences > Transfer Cap: the daily usage (D108).
+    CapChart,
 }
 
 /// The Done column's value: the fraction done and the text on the bar.

@@ -27,8 +27,10 @@ fn known<T>(f: impl FnOnce(&mut Known) -> T) -> T {
     f(&mut KNOWN.lock().unwrap_or_else(|e| e.into_inner()))
 }
 
-/// Follows the engine's alerts (the adapters and the session statistics).
+/// Follows the engine's alerts (the adapters and the session statistics), and the transfer
+/// cap's ([`crate::transfer_cap::on_alert`]).
 pub fn on_alert(a: &Alert) {
+    crate::transfer_cap::on_alert(a);
     match a {
         Alert::NetworkAdapters(v) => set_adapters(v.clone()),
         Alert::SessionStats(s) => on_stats(s),
@@ -120,8 +122,12 @@ pub fn rule_choices(rule: &str) -> Vec<(String, String)> {
 }
 
 /// "Waiting for the network" while the rule finds no adapter, or "Transfers held" (D70), for the
-/// status bar's network part (before the rest of its text).
+/// status bar's network part (before the rest of its text). "Stopped by transfer cap" (D108)
+/// comes first.
 pub fn status_text(s: &SessionStats) -> Option<String> {
+    if let Some(t) = crate::transfer_cap::status_text(s) {
+        return Some(t);
+    }
     match s.network {
         NetworkStatus::Waiting | NetworkStatus::Missing => Some(tr!(NetWaiting).to_owned()),
         // the transfers wait for the user's confirmation of the settings (D70)
@@ -145,9 +151,14 @@ pub fn external_text(s: &SessionStats) -> String {
     if v.is_empty() { tr!(NetExternalUnknown).to_owned() } else { v.join(", ") }
 }
 
-/// The status bar's network tooltip: "Your address as trackers see it: ...".
+/// The status bar's network tooltip: "Your address as trackers see it: ...", and the transfer
+/// cap's usage while it is on (D108).
 pub fn tooltip(s: &SessionStats) -> String {
-    tr!(NetExternal, address = external_text(s))
+    let address = tr!(NetExternal, address = external_text(s));
+    match crate::transfer_cap::tooltip(s) {
+        Some(cap) => format!("{address}\n{cap}"),
+        None => address,
+    }
 }
 
 /// The General tab's last line: the label and the addresses, from the last statistics.

@@ -2274,6 +2274,144 @@ AddSuspicious=This torrent looks suspicious. The files the reasons name start un
 # The Add New Torrent window: the same, when no other file would be left to download.
 AddSuspiciousAll=This torrent looks suspicious.
 
+# Preferences: the page's name in the page tree (µTorrent 2.2.1's page).
+PageTransferCap=Transfer Cap
+
+# Transfer Cap: the switch for the whole page.
+PrefCapEnable=&Enable Transfer Cap
+
+# Transfer Cap: a group's title.
+PrefCapSettings=Cap Settings
+
+# Transfer Cap: which traffic counts; one of the three choices below follows.
+PrefCapType=&Limit type:
+
+# Transfer Cap: a Limit type choice.
+CapTypeUp=Uploads
+
+# Transfer Cap: a Limit type choice.
+CapTypeDown=Downloads
+
+# Transfer Cap: a Limit type choice.
+CapTypeBoth=Uploads + Downloads
+
+# Transfer Cap: the amount of data; a unit (MB or GB) follows.
+PrefCapAmount=&Bandwidth cap:
+
+# Transfer Cap: the span of days the cap covers; one of the two choices below follows.
+PrefCapPeriod=Time &period:
+
+# Transfer Cap: a Time period choice: today and the days before it, as many as "Days" says.
+CapPeriodRolling=The last days
+
+# Transfer Cap: a Time period choice: from a day of each month, as a phone plan's bill.
+CapPeriodMonthly=Each month
+
+# Transfer Cap: how many days the last-days period covers (1 to 31).
+PrefCapDays=&Days:
+
+# Transfer Cap: the day of the month a monthly period starts again (1 to 31).
+PrefCapResetDay=&Starts on day:
+
+# Transfer Cap: when traffic counts toward the cap; one of the choices below follows.
+PrefCapScope=&Count traffic:
+
+# Transfer Cap: a Count traffic choice.
+CapScopeAlways=Always
+
+# Transfer Cap: a Count traffic choice: when the system says the connection is metered
+# (a mobile plan, a hotspot).
+CapScopeMetered=On metered connections
+
+# Transfer Cap: a Count traffic choice. {name} is a network adapter's name.
+CapScopeAdapter=While {name} is connected
+
+# Transfer Cap: a check box.
+PrefCapWarn=&Warn me at 90 % of the cap
+
+# Transfer Cap: a note under the settings.
+PrefCapNote=Counts all of Rookparcel's traffic on the network, headers included, so your provider's meter may still differ a little. RSS feeds, searches and update checks are not counted.
+
+# Transfer Cap: a group's title (µTorrent 2.2.1's text).
+PrefCapHistory=Usage history for selected period
+
+# Transfer Cap and the status bar's tooltip. {used} and {cap} are sizes, {percent} is like
+# "45.3 %".
+CapUsedOf={used} of {cap} used ({percent})
+
+# Transfer Cap: shown instead of the usage while the cap is switched off.
+CapOff=The transfer cap is off.
+
+# Transfer Cap: the period's uploads. {size} is like "1.25 GB".
+CapUploaded=Uploaded: {size}
+
+# Transfer Cap: the period's downloads. {size} is like "1.25 GB".
+CapDownloaded=Downloaded: {size}
+
+# Transfer Cap: {date} is the period's first day, like 2026-12-01.
+CapSince=Since {date}
+
+# Transfer Cap: a monthly period's next start. {date} is like 2027-01-01.
+CapNextStart=Starts again on {date}
+
+# Transfer Cap: the system does not say whether the connection is metered.
+CapScopeUnknown=This system cannot tell whether the connection is metered, so all traffic counts.
+
+# Transfer Cap: the connection is not metered, or the chosen adapter is not connected.
+CapScopeOff=The cap does not apply now: traffic does not count toward it.
+
+# Transfer Cap: the history file could not be read when Rookparcel started.
+CapProblemDamaged=The usage history could not be read and started again.
+
+# Transfer Cap: the history file cannot be written.
+CapProblemSave=The usage history cannot be saved.
+
+# Transfer Cap: a button (µTorrent 2.2.1's text).
+CapReset=&Reset History
+
+# The question after Reset History.
+CapResetConfirm=Reset the transfer cap's usage history? This cannot be undone.
+
+# Transfer Cap and the status bar's menu: transfers run past the cap until the period
+# drops below it or the cap is changed.
+CapResume=Resume &Anyway
+
+# The status bar while the cap holds every transfer (µTorrent 2.2.1's text).
+CapStopped=Stopped by transfer cap
+
+# The status bar's tooltip on the text above (µTorrent 2.2.1's text).
+CapStoppedTip=Click to open the transfer cap settings
+
+# The status bar after Resume Anyway, while the period is over the cap.
+CapOverridden=Over the transfer cap
+
+# A notification and Logger line. {used} and {cap} are sizes, {percent} like "90.2 %".
+CapWarning=Transfer cap: {percent} used ({used} of {cap}).
+
+# A notification and Logger line. {used} and {cap} are sizes.
+CapReached=Transfer cap reached ({used} of {cap}): every transfer is stopped.
+
+# A notification and Logger line.
+CapCleared=Transfer cap: transfers run again.
+
+# Preferences: why OK is refused (µTorrent 2.2.1's text).
+CapBadAmount=The transfer cap must be greater than zero.
+
+# Preferences: why OK is refused: "While ... is connected" lost its adapter.
+CapBadAdapter=Choose the network adapter whose traffic counts toward the cap.
+
+# Help > Statistics, a group's title: the bytes counted today on the network.
+StatsToday=Today
+
+# Help > Statistics, a group's title.
+StatsCap=Transfer Cap
+
+# Help > Statistics: the cap's usage, as CapUsedOf, or CapOff.
+StatsCapUsed=Used:
+
+# Help > Statistics: the first day of the cap's period.
+StatsCapSince=Period Since:
+
 # ---- Help texts (D55): tooltips, the Preferences description pane and F1, one to three
 # sentences each. Optional in a translation: a missing one shows in English.
 help.PrefUiLanguage=The language of menus, dialogs and the Web UI. The first choice follows the system's language. The desktop windows switch at their next start.
@@ -2632,3 +2770,15 @@ help.PropsSequential=Downloads the torrent's pieces in order, from the start of 
 help.PropsFirstLast=Downloads the first and last pieces of each wanted file before the rest, as Torrent menu > Advanced > Download First and Last Pieces First does.
 help.AddSequential=Downloads the torrent's pieces in order, from the start of the data to its end, so a video can be played while it downloads. Off for every new torrent; Torrent menu > Advanced changes it later.
 help.AddFirstLast=Downloads the first and last pieces of each wanted file before the rest, so a player can read a video's header and index early. Off for every new torrent; Torrent menu > Advanced changes it later.
+help.PrefCapEnable=Stops every transfer once the traffic in the period below reaches the cap, as µTorrent's Transfer Cap did, until the period drops below it, the cap is raised or Resume Anyway is chosen. The DHT stops too.
+help.PrefCapType=Which traffic counts toward the cap: what Rookparcel sends, what it receives, or both.
+help.PrefCapAmount=The cap. MB and GB here are binary units, as everywhere in Rookparcel: 1 GB is 1024 MB.
+help.PrefCapPeriod=The last days: today and the days before it, so each day the oldest day leaves. Each month: from midnight on the day below, as a phone plan's bill; past a shorter month's end, its last day.
+help.PrefCapDays=How many days, today included, the cap covers.
+help.PrefCapResetDay=The day of the month the period starts again at local midnight. Day 29, 30 or 31 means the last day of a shorter month.
+help.PrefCapScope=When traffic counts. On metered connections counts while the system says the connection is metered, and also when it cannot tell. While an adapter is connected counts while that adapter is up. Traffic that does not count is still in the history.
+help.PrefCapWarn=Shows a notice once the period reaches 90 % of the cap; again only after it has fallen below 80 %.
+help.PrefCapHistory=The traffic counted toward the cap in the current period, and a chart of each day's. Rookparcel keeps 400 days of history in usage.dat.
+help.CapReset=Forgets every day's traffic, so the period starts again from nothing. It cannot be undone.
+help.CapResume=Lets transfers run past the cap until the period drops below it or the cap's settings change. It lasts across a restart.
+help.AdvTransferCapAdapter=The adapter whose connection makes traffic count when Count traffic is set to an adapter, written as a network rule (adapter:<id>). Set it on the Transfer Cap page.

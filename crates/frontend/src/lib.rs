@@ -94,6 +94,7 @@ pub mod status;
 pub mod tags;
 pub mod torrent_folders;
 pub mod tracker_list;
+pub mod transfer_cap;
 pub mod typeahead;
 pub mod ui_lock;
 pub mod update;

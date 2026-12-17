@@ -69,7 +69,7 @@
 }
 /* Windows High Contrast: the bars, piece cells and scheduler cells keep their fills */
 @media (forced-colors: active) {
-  .row .bar i, .pbar i, .sched-c, .sched-legend i, .dt td .blk { forced-color-adjust: none; }
+  .row .bar i, .pbar i, .sched-c, .sched-legend i, .cap-legend i, .cap-svg, .dt td .blk { forced-color-adjust: none; }
 }
 
 * { box-sizing: border-box; }
@@ -574,6 +574,30 @@ div.pg { border: 0; padding: 0 8px; }
 .pf-row .pf > span { flex: none; }
 .pf-row .pf.num { flex: none; }
 .pf-note { margin: 4px 0 0; color: var(--muted); }
+/* Transfer Cap (D108): a line under its period, the usage lines, the chart and its legend */
+.pf.indent { margin-inline-start: 20px; }
+.pf.num select { margin-inline-start: 6px; }
+.cap-lines { margin: 2px 0 8px; }
+.cap-chart { max-width: 520px; }
+.cap-svg { display: block; width: 100%; height: auto; }
+.cap-in { fill: var(--sel); opacity: 0.45; }
+.cap-out { fill: transparent; }
+.cap-up { fill: var(--graph-ul); }
+.cap-down { fill: var(--graph-dl); }
+.cap-limit { stroke: var(--fg); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.cap-run { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+.cap-axis { stroke: var(--line); }
+.cap-date { fill: var(--muted); font-size: 9px; }
+.cap-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 8px; }
+.cap-legend i { display: inline-block; width: 12px; height: 12px; margin-inline-end: 5px; vertical-align: -2px; }
+.cap-legend i.cap-up { background: var(--graph-ul); }
+.cap-legend i.cap-down { background: var(--graph-dl); }
+.cap-legend i.cap-limit { height: 0; border-top: 2px dashed var(--fg); vertical-align: 3px; }
+#st-net.link { cursor: pointer; text-decoration: underline; }
+#cap-banner { display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: var(--sel); color: var(--sel-fg); border-top: 1px solid var(--line); }
+#cap-banner[hidden] { display: none; }
+#cap-banner-text { flex: 1; cursor: pointer; }
+#cap-banner-close { border: 0; background: none; color: inherit; cursor: pointer; }
 .sched { display: flex; flex-direction: column; gap: 6px; }
 .sched.disabled { opacity: 0.5; }
 .sched-grid { display: grid; grid-template-columns: 3em repeat(24, minmax(0, 1fr)); gap: 1px; touch-action: none; user-select: none; }

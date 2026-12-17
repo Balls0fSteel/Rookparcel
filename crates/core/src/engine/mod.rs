@@ -833,7 +833,10 @@ impl Engine {
             self.usage = usage;
             if let usage::Loaded::Damaged(e) = how {
                 self.cap.problem = crate::status::CapProblem::Damaged;
-                let message = format!("transfer cap: {} could not be read ({e}): the history started again", usage::FILE);
+                let message = format!(
+                    "transfer cap: {} could not be read ({e}): the history started again",
+                    usage::FILE
+                );
                 self.out.push(Alert::Log { id: None, message });
             }
         }
@@ -1488,7 +1491,9 @@ impl Engine {
     fn do_read_capped(&mut self, slot: usize, mut share: usize) {
         let send_cap = max_send_buffer(self.settings.send_buffer_watermark);
         let meter = Arc::clone(&self.meter);
-        let Some((tcp, v6)) = self.peers.get(slot).map(|p| (!p.sock.is_utp(), p.addr.is_ipv6())) else { return };
+        let Some((tcp, v6)) = self.peers.get(slot).map(|p| (!p.sock.is_utp(), p.addr.is_ipv6())) else {
+            return;
+        };
         loop {
             let backlogged = self.disk_backlogged();
             let class_quota = self.peer_quota(slot, peer_class::DOWNLOAD);
@@ -4946,7 +4951,6 @@ impl Engine {
     }
 
     // --- Persistence --------------------------------------------------------------------------
-
 
     fn save_resume(&mut self, force: bool) {
         // D77: renames to or from `.!ut` that failed are tried again

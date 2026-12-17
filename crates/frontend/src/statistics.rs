@@ -39,6 +39,7 @@ pub fn cache_hit_ppm(s: &SessionStats) -> Option<u32> {
 /// figures, so a client can fill its controls once and only change the values after that.
 pub fn rows(s: &SessionStats) -> Vec<Row> {
     let value = |label: &str, value: String| Row::Value { label: label.to_owned(), value };
+    let cap = crate::transfer_cap::statistics(s);
     vec![
         Row::Heading(tr!(StatsAllTime).to_owned()),
         value(tr!(GenUploaded), fmt::size(s.alltime_upload)),
@@ -54,6 +55,13 @@ pub fn rows(s: &SessionStats) -> Vec<Row> {
         value(tr!(StatsWriteQueue), fmt::size(s.disk_write_queue as u64 * BLOCK)),
         value(tr!(StatsReadCache), fmt::size(s.read_cache_bytes)),
         value(tr!(StatsCacheHits), fmt::percent(cache_hit_ppm(s).unwrap_or(0))),
+        // the network's bytes, headers included, as the transfer cap counts them (D108)
+        Row::Heading(tr!(StatsToday).to_owned()),
+        value(&cap[0].0, cap[0].1.clone()),
+        value(&cap[1].0, cap[1].1.clone()),
+        Row::Heading(tr!(StatsCap).to_owned()),
+        value(&cap[2].0, cap[2].1.clone()),
+        value(&cap[3].0, cap[3].1.clone()),
     ]
 }
 

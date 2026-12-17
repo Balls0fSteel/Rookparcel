@@ -364,7 +364,9 @@ impl Engine {
                     }
                 }
                 proxy::UdpRoute::Relay(i, relay) => {
-                    if let Ok(n) = proxy::send_relayed(&self.udp[i], relay, &Target::Addr(p.to), &p.data, false) {
+                    if let Ok(n) =
+                        proxy::send_relayed(&self.udp[i], relay, &Target::Addr(p.to), &p.data, false)
+                    {
                         self.udp[i].meter.datagram(true, n, !self.udp[i].v4);
                     }
                 }

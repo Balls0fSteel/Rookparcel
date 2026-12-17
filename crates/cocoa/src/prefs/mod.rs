@@ -20,6 +20,7 @@
 //! application's: AppKit is only called with no `RefCell` of it borrowed.
 
 pub mod advanced;
+pub mod cap_chart;
 pub mod controls;
 pub mod sched_grid;
 mod tour;
@@ -185,6 +186,7 @@ pub(crate) struct State {
     lock: LockUi,
     pub(crate) advanced: Option<advanced::Advanced>,
     sched: Option<Retained<RPCanvas>>,
+    cap: CapUi,
     live: RefCell<Live>,
     /// The options as applied, with the desktop integration as the system has it.
     pub(crate) applied: RefCell<Options>,
@@ -398,6 +400,7 @@ fn build(mtm: MainThreadMarker) -> State {
         lock,
         advanced,
         sched,
+        cap,
         observers,
         ..
     } = b;
@@ -421,6 +424,7 @@ fn build(mtm: MainThreadMarker) -> State {
         lock,
         advanced,
         sched,
+        cap,
         live: RefCell::new(Live::default()),
         applied: RefCell::new(applied),
         timer: RefCell::new(None),
@@ -505,6 +509,40 @@ fn show_page(st: &State, i: usize) {
         }
     }
     st.window.setTitle(&ui::nstext(lang::text(page.title)));
+    if page.key == "transfer_cap" {
+        with_core(|c| c.handle().post_usage_history());
+        update_cap(st);
+    }
+}
+
+/// Transfer Cap's controls the engine's doings change (D108): the windows' tick and the
+/// page's opening redraw them.
+#[derive(Default)]
+pub(crate) struct CapUi {
+    pub lines: Option<Retained<NSTextField>>,
+    pub chart: Option<Retained<RPCanvas>>,
+    pub resume: Option<Retained<NSButton>>,
+}
+
+/// Transfer Cap's usage lines, chart and Resume Anyway as the engine last reported.
+fn update_cap(st: &State) {
+    use rookparcel_frontend::transfer_cap as cap;
+    let status = cap::status();
+    let history = cap::history();
+    let settings = st.applied.borrow().settings.clone();
+    let lines = cap::usage_lines(&status, &history, &settings).join("\n");
+    if let Some(l) = &st.cap.lines {
+        if l.stringValue().to_string() != lines {
+            l.setStringValue(&NSString::from_str(&lines));
+        }
+    }
+    if let Some(c) = &st.cap.chart {
+        let chart = cap::chart(&history, &status, settings.transfer_cap_type, cap::today(), cap_chart::DAYS);
+        cap_chart::set(c, chart, &lines);
+    }
+    if let Some(b) = &st.cap.resume {
+        b.setEnabled(status.stopped);
+    }
 }
 
 /// The controls from the options as they are now (the window opens or reopens).
@@ -639,6 +677,30 @@ pub fn run(i: u16) {
         Act::Button(Action::ReloadIpFilter) => reload_ip_filter(&st),
         Act::Button(Action::UpdateTrackerList) => update_tracker_list(&st),
         Act::Button(Action::UpdateIpFilter) => update_ip_filter(&st),
+        // D108: at once, not on OK; Reset History after a question
+        Act::Button(Action::ResumeAnyway) => {
+            with_core(|c| c.handle().ignore_transfer_cap());
+        }
+        Act::Button(Action::ResetUsage) => {
+            if let Some(mtm) = MainThreadMarker::new() {
+                ui::sheet(
+                    Some(&st.window),
+                    ui::Style::Warning,
+                    tr!(CapResetConfirm),
+                    "",
+                    &[&ui::text(tr!(CapReset)), tr!(BtnCancel)],
+                    |b| {
+                        if b == 0 {
+                            with_core(|c| {
+                                c.handle().reset_usage();
+                                c.handle().post_usage_history();
+                            });
+                        }
+                    },
+                    mtm,
+                );
+            }
+        }
         // D71: the PIN dialogs, out of this action (`lock::pin_dialog`); saved on their OK
         Act::Button(action @ (Action::SetPin | Action::ChangePin | Action::RemovePin)) => {
             if let Some(form) = action.pin_form() {
@@ -930,6 +992,14 @@ pub fn tick() {
             update_ip_status(&st, None);
         }
         update_lock(&st);
+        if st.pages.get(st.page.get()).is_some_and(|p| p.key == "transfer_cap") {
+            // the history every 30 s; the usage from the statistics the app asks for
+            thread_local!(static CAP_TICKS: Cell<u32> = const { Cell::new(0) });
+            if CAP_TICKS.with(|t| t.replace(t.get().wrapping_add(1))) % 30 == 29 {
+                with_core(|c| c.handle().post_usage_history());
+            }
+            update_cap(&st);
+        }
     }
 }
 

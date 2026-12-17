@@ -18,7 +18,7 @@ use rookparcel_core::fetch::{FetchOptions, FetchProxy, http_get};
 use rookparcel_core::metainfo::{TorrentInfo, parse_magnet_uri};
 use rookparcel_core::run_program::RunProgram;
 use rookparcel_core::{
-    AddTorrentParams, Alert, IpFilter, MoveCompleted, MoveFlags, QueueMove, RemoveFlags, Session,
+    AddTorrentParams, Alert, CapEvent, IpFilter, MoveCompleted, MoveFlags, QueueMove, RemoveFlags, Session,
     SessionHandle, SessionParams, SessionStats, TorrentFlags, TorrentId, TorrentSource, same_dir,
 };
 use rookparcel_frontend::auto_shutdown::{self, AutoShutdown, Mode as AutoMode, Step};
@@ -1873,6 +1873,9 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
     net_click.connect_released(|_, _, _, _| {
         if with_app(|a| a.listen.port().is_some()) == Some(true) {
             preferences_at(Some("connection"));
+        } else if rookparcel_frontend::transfer_cap::status().stopped {
+            // "Stopped by transfer cap": µTorrent opened the cap's page from it (D108)
+            preferences_at(Some("transfer_cap"));
         }
     });
     status[0].add_controller(net_click);
@@ -2814,6 +2817,27 @@ fn notify_completed(names: Vec<String>) {
     }
 }
 
+/// Desktop notifications for the transfer cap's warning and stop (D108), under the same
+/// "Show balloon notifications" setting as the completed downloads. They name no torrent, so
+/// the UI lock does not hold them back.
+fn notify_cap(texts: Vec<String>) {
+    let Some((app, on)) = with_app(|a| (a.window.application(), a.prefs.get_bool("ui.balloons", true)))
+    else {
+        return;
+    };
+    let Some(app) = app.filter(|_| on) else { return };
+    for text in texts {
+        if crate::remote::is_remote() {
+            notify_directly(tr!(PageTransferCap), &text);
+            continue;
+        }
+        let n = gio::Notification::new(tr!(PageTransferCap));
+        n.set_body(Some(&text));
+        // one at a time: a stop replaces the warning before it
+        app.send_notification(Some("transfer-cap"), &n);
+    }
+}
+
 /// A desktop notification from `org.freedesktop.Notifications` itself: a remote window
 /// (`NON_UNIQUE`) has no bus name of its own, which `GNotification` needs.
 fn notify_directly(summary: &str, body: &str) {
@@ -2917,6 +2941,8 @@ fn on_alerts() {
     let mut magnet_ready = false;
     let mut suspend = None;
     let mut completed = Vec::new();
+    // the transfer cap's warnings and stops (D108), for the desktop notification
+    let mut cap_notices = Vec::new();
     // the Files tab's sort order and selection before a file list or progress moved its rows
     let mut files_moved: Option<(u64, FileMarks)> = None;
     // the Peers and the Trackers tab's selected rows' keys before an update re-sorted them
@@ -3114,6 +3140,14 @@ fn on_alerts() {
                 Alert::NetworkAdapters(_) => {}
                 // the transfer cap's history (D108), for Preferences and the Speed tab
                 Alert::UsageHistory(_) => {}
+                // the Logger line in the user's language; a warning and a stop also get a notice
+                Alert::TransferCap { event, used, limit } => {
+                    let text = rookparcel_frontend::transfer_cap::alert_text(event, used, limit);
+                    a.detail.push_log(format!("{} {text}", now_hms()));
+                    if event != CapEvent::Cleared {
+                        cap_notices.push(text);
+                    }
+                }
                 // on the Trackers tab; the engine logs a private torrent left without a tracker
                 Alert::TrackerError { .. } | Alert::ScrapeFailed { .. } => {}
                 // "received N peers" after every announce: the Trackers tab has the numbers
@@ -3170,6 +3204,7 @@ fn on_alerts() {
     if !locked() {
         notify_completed(completed);
     }
+    notify_cap(cap_notices);
     if let Some(Err(e)) = suspend.map(shutdown::perform) {
         log_line(&tr!(LogShutdown, what = e.replace('\n', " ")));
         error(&e, "");
@@ -5183,6 +5218,16 @@ fn preferences_at(page: Option<&str>) {
             pin_changed();
         }),
         pin_form: Box::new(|form, parent, then| pin_form(form, Some(parent.clone()), move |_| then())),
+        // the Transfer Cap page (D108): the buttons act at once
+        post_usage_history: Box::new(|| {
+            with_app(|a| a.handle.post_usage_history());
+        }),
+        reset_usage: Box::new(|| {
+            with_app(|a| a.handle.reset_usage());
+        }),
+        resume_anyway: Box::new(|| {
+            with_app(|a| a.handle.ignore_transfer_cap());
+        }),
     };
     crate::preferences::show(&window, options, hooks, page);
 }

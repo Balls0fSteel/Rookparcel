@@ -399,6 +399,10 @@ fn open(mtm: MainThreadMarker, args: Args, remote: Option<crate::remote::Connect
     }
     // what the first drain inside `Core::start` found
     apply(with_core(|c| c.events()));
+    // Transfer Cap's "On metered connections" (D108); a remote window's server decides itself
+    if !remote_window {
+        crate::mac::metered::watch();
+    }
 
     let target = ui::target(mtm);
     // SAFETY: `tick:` is RPTarget's timer action; the run loop keeps the timer, the timer its
@@ -486,6 +490,7 @@ pub fn apply(ev: Option<Events>) {
     if !ev.completed.is_empty() && !is_demo() {
         crate::mac::notify::completed(&ev.completed);
     }
+    crate::mac::notify::cap(&ev.cap_notices);
     // (one line per slice: each fills its own module's function)
     if ev.detail {
         crate::detail::refresh();

@@ -26,6 +26,7 @@ use rookparcel_frontend::scheduler::{self, Mode};
 use rookparcel_frontend::settings::{self, Entry, Kind, Value};
 use rookparcel_frontend::tr;
 use rookparcel_frontend::tracker_list;
+use rookparcel_frontend::transfer_cap;
 use rookparcel_frontend::ui_lock::{self, Form};
 use rookparcel_frontend::{exclude, ip_filter_list};
 use rookparcel_nox::webui::auth;
@@ -61,15 +62,18 @@ use crate::sched_grid;
 use crate::util::{hiword, loword, scale, send, wide, window_text};
 use crate::webui_host::{Edit, Setup as WebSetup, Status as WebStatus, View as WebView};
 
-/// The tree, in µTorrent 2.2.1's order, with Rookparcel's Gaming page (D80) before Advanced;
-/// Disk Cache and Rookparcel's Trackers, Run Program and UI Lock sit under Advanced.
-pub const PAGES: [S; 15] = [
+/// The tree, in µTorrent 2.2.1's order (Transfer Cap between BitTorrent and Queueing, D108),
+/// with Rookparcel's Gaming page (D80) before Advanced; Disk Cache and Rookparcel's Trackers,
+/// Run Program and UI Lock sit under Advanced. A page's index is in its controls' ids
+/// ([`id`]): a page inserted here moves every later page's ids with its `PAGE_*` constant.
+pub const PAGES: [S; 16] = [
     S::PageGeneral,
     S::PageUi,
     S::PageDirectories,
     S::PageConnection,
     S::PageBandwidth,
     S::PageBitTorrent,
+    S::PageTransferCap,
     S::PageQueueing,
     S::PageScheduler,
     S::PageWebUi,
@@ -85,16 +89,20 @@ pub const PAGE_CONNECTION: usize = 3;
 /// Bandwidth: where the status bar's and tray's limit menus' Custom... lead.
 pub const PAGE_BANDWIDTH: usize = 4;
 const PAGE_BITTORRENT: usize = 5;
-const PAGE_WEBUI: usize = 8;
-const PAGE_GAMING: usize = 9;
-const PAGE_ADVANCED: usize = 10;
-const PAGE_DISK_CACHE: usize = 11;
-const PAGE_TRACKERS: usize = 12;
-const PAGE_RUN_PROGRAM: usize = 13;
-const PAGE_UI_LOCK: usize = 14;
+/// Transfer Cap (D108): where the status bar's "Stopped by transfer cap" leads.
+pub const PAGE_TRANSFER_CAP: usize = 6;
+const PAGE_QUEUEING: usize = 7;
+const PAGE_SCHEDULER: usize = 8;
+const PAGE_WEBUI: usize = 9;
+const PAGE_GAMING: usize = 10;
+const PAGE_ADVANCED: usize = 11;
+const PAGE_DISK_CACHE: usize = 12;
+const PAGE_TRACKERS: usize = 13;
+const PAGE_RUN_PROGRAM: usize = 14;
+const PAGE_UI_LOCK: usize = 15;
 
-const fn id(page: u16, n: u16) -> u16 {
-    1000 + page * 100 + n
+const fn id(page: usize, n: u16) -> u16 {
+    1000 + page as u16 * 100 + n
 }
 
 fn page_of(id: u16) -> Option<usize> {
@@ -110,10 +118,13 @@ const ID_HELP_HINT: u16 = 904;
 /// Checks what the pointer is over and what has the focus, for the help pane.
 const HELP_TIMER: usize = 1;
 const HELP_TIMER_MS: u32 = 100;
-/// Reads the Trackers page's status line again while that page is shown (D66), and the
-/// BitTorrent page's for the IP filter's list from the web (D75).
+/// Reads the Trackers page's status line again while that page is shown (D66), the
+/// BitTorrent page's for the IP filter's list from the web (D75), and the Transfer Cap page's
+/// usage (D108).
 const TRACKERS_TIMER: usize = 2;
 const TRACKERS_TIMER_MS: u32 = 1000;
+/// The Transfer Cap page asks for the history again after this many of its ticks.
+const CAP_HISTORY_TICKS: u32 = 5;
 
 // General
 const ID_LANG: u16 = id(0, 1);
@@ -221,90 +232,122 @@ const ID_IPF_STATUS: u16 = id(5, 11);
 const ID_IPF_FROM_URL: u16 = id(5, 12);
 const ID_IPF_URL: u16 = id(5, 13);
 const ID_IPF_UPDATE: u16 = id(5, 14);
+// Transfer Cap (D108): the shared page's fields (`CAP_FIELDS`), then the usage lines, the
+// chart and the two buttons, which act at once
+const ID_CAP_ENABLE: u16 = id(PAGE_TRANSFER_CAP, 1);
+const ID_CAP_TYPE: u16 = id(PAGE_TRANSFER_CAP, 2);
+const ID_CAP_AMOUNT: u16 = id(PAGE_TRANSFER_CAP, 3);
+const ID_CAP_UNIT: u16 = id(PAGE_TRANSFER_CAP, 4);
+const ID_CAP_PERIOD: u16 = id(PAGE_TRANSFER_CAP, 5);
+const ID_CAP_DAYS: u16 = id(PAGE_TRANSFER_CAP, 6);
+const ID_CAP_RESET_DAY: u16 = id(PAGE_TRANSFER_CAP, 7);
+const ID_CAP_SCOPE: u16 = id(PAGE_TRANSFER_CAP, 8);
+const ID_CAP_WARN: u16 = id(PAGE_TRANSFER_CAP, 9);
+const ID_CAP_NOTE: u16 = id(PAGE_TRANSFER_CAP, 10);
+const ID_CAP_USAGE: u16 = id(PAGE_TRANSFER_CAP, 11);
+const ID_CAP_CHART: u16 = id(PAGE_TRANSFER_CAP, 12);
+const ID_CAP_RESET: u16 = id(PAGE_TRANSFER_CAP, 13);
+const ID_CAP_RESUME: u16 = id(PAGE_TRANSFER_CAP, 14);
 // Queueing
-const ID_ACTIVE: u16 = id(6, 1);
-const ID_ACTIVE_DL: u16 = id(6, 2);
-const ID_ACTIVE_SEEDS: u16 = id(6, 3);
-const ID_SLOW: u16 = id(6, 4);
+const ID_ACTIVE: u16 = id(PAGE_QUEUEING, 1);
+const ID_ACTIVE_DL: u16 = id(PAGE_QUEUEING, 2);
+const ID_ACTIVE_SEEDS: u16 = id(PAGE_QUEUEING, 3);
+const ID_SLOW: u16 = id(PAGE_QUEUEING, 4);
 // the Seeding Goal box
-const ID_SEED_RATIO: u16 = id(6, 5);
-const ID_SEED_TIME: u16 = id(6, 6);
-const ID_SEED_LIMIT: u16 = id(6, 7);
-const ID_SEED_LIMIT_KIB: u16 = id(6, 8);
-// Advanced
-const ID_SCHED: u16 = id(7, 1);
+const ID_SEED_RATIO: u16 = id(PAGE_QUEUEING, 5);
+const ID_SEED_TIME: u16 = id(PAGE_QUEUEING, 6);
+const ID_SEED_LIMIT: u16 = id(PAGE_QUEUEING, 7);
+const ID_SEED_LIMIT_KIB: u16 = id(PAGE_QUEUEING, 8);
+// Scheduler
+const ID_SCHED: u16 = id(PAGE_SCHEDULER, 1);
 
 // Web UI (the nox service; not part of the options)
-const ID_WEBUI: u16 = id(8, 1);
-const ID_WEBUI_USER: u16 = id(8, 2);
-const ID_WEBUI_PASS: u16 = id(8, 3);
-const ID_WEBUI_PORT: u16 = id(8, 4);
-const ID_WEBUI_REMOTE: u16 = id(8, 5);
-const ID_WEBUI_HTTPS: u16 = id(8, 6);
-const ID_WEBUI_STATUS: u16 = id(8, 7);
-const ID_WEBUI_OPEN: u16 = id(8, 8);
-const ID_WEBUI_DOMAINS: u16 = id(8, 9);
-const ID_WEBUI_KEY_ON: u16 = id(8, 10);
-const ID_WEBUI_KEY: u16 = id(8, 11);
-const ID_WEBUI_SUBNETS: u16 = id(8, 12);
-const ID_SCHED_GRID: u16 = id(7, 2);
-const ID_SCHED_UL: u16 = id(7, 3);
-const ID_SCHED_DL: u16 = id(7, 4);
-const ID_SCHED_DHT: u16 = id(7, 5);
+const ID_WEBUI: u16 = id(PAGE_WEBUI, 1);
+const ID_WEBUI_USER: u16 = id(PAGE_WEBUI, 2);
+const ID_WEBUI_PASS: u16 = id(PAGE_WEBUI, 3);
+const ID_WEBUI_PORT: u16 = id(PAGE_WEBUI, 4);
+const ID_WEBUI_REMOTE: u16 = id(PAGE_WEBUI, 5);
+const ID_WEBUI_HTTPS: u16 = id(PAGE_WEBUI, 6);
+const ID_WEBUI_STATUS: u16 = id(PAGE_WEBUI, 7);
+const ID_WEBUI_OPEN: u16 = id(PAGE_WEBUI, 8);
+const ID_WEBUI_DOMAINS: u16 = id(PAGE_WEBUI, 9);
+const ID_WEBUI_KEY_ON: u16 = id(PAGE_WEBUI, 10);
+const ID_WEBUI_KEY: u16 = id(PAGE_WEBUI, 11);
+const ID_WEBUI_SUBNETS: u16 = id(PAGE_WEBUI, 12);
+const ID_SCHED_GRID: u16 = id(PAGE_SCHEDULER, 2);
+const ID_SCHED_UL: u16 = id(PAGE_SCHEDULER, 3);
+const ID_SCHED_DL: u16 = id(PAGE_SCHEDULER, 4);
+const ID_SCHED_DHT: u16 = id(PAGE_SCHEDULER, 5);
 
-const ID_ADV_FILTER: u16 = id(10, 1);
-const ID_ADV_LIST: u16 = id(10, 2);
-const ID_ADV_VALUE: u16 = id(10, 3);
-const ID_ADV_TRUE: u16 = id(10, 4);
-const ID_ADV_FALSE: u16 = id(10, 5);
-const ID_ADV_SET: u16 = id(10, 6);
-const ID_ADV_RESET: u16 = id(10, 7);
+const ID_ADV_FILTER: u16 = id(PAGE_ADVANCED, 1);
+const ID_ADV_LIST: u16 = id(PAGE_ADVANCED, 2);
+const ID_ADV_VALUE: u16 = id(PAGE_ADVANCED, 3);
+const ID_ADV_TRUE: u16 = id(PAGE_ADVANCED, 4);
+const ID_ADV_FALSE: u16 = id(PAGE_ADVANCED, 5);
+const ID_ADV_SET: u16 = id(PAGE_ADVANCED, 6);
+const ID_ADV_RESET: u16 = id(PAGE_ADVANCED, 7);
 // Disk Cache
-const ID_DISK_QUEUE: u16 = id(11, 1);
-const ID_FILE_POOL: u16 = id(11, 2);
-const ID_AIO: u16 = id(11, 3);
-const ID_HASH_THREADS: u16 = id(11, 4);
-const ID_READ_CACHE: u16 = id(11, 5);
-const ID_CACHE_OVERRIDE: u16 = id(11, 6);
-const ID_CACHE_MB: u16 = id(11, 7);
-const ID_CACHE_EXPIRE: u16 = id(11, 8);
-const ID_CACHE_EXPIRY: u16 = id(11, 9);
-const ID_WRITE_CACHE: u16 = id(11, 10);
+const ID_DISK_QUEUE: u16 = id(PAGE_DISK_CACHE, 1);
+const ID_FILE_POOL: u16 = id(PAGE_DISK_CACHE, 2);
+const ID_AIO: u16 = id(PAGE_DISK_CACHE, 3);
+const ID_HASH_THREADS: u16 = id(PAGE_DISK_CACHE, 4);
+const ID_READ_CACHE: u16 = id(PAGE_DISK_CACHE, 5);
+const ID_CACHE_OVERRIDE: u16 = id(PAGE_DISK_CACHE, 6);
+const ID_CACHE_MB: u16 = id(PAGE_DISK_CACHE, 7);
+const ID_CACHE_EXPIRE: u16 = id(PAGE_DISK_CACHE, 8);
+const ID_CACHE_EXPIRY: u16 = id(PAGE_DISK_CACHE, 9);
+const ID_WRITE_CACHE: u16 = id(PAGE_DISK_CACHE, 10);
 // Gaming (D80): smart disk I/O (D48) and keep ping low (D49)
-const ID_CHECK_GENTLY: u16 = id(9, 1);
-const ID_CHECK_RATE_LIMIT: u16 = id(9, 2);
-const ID_CHECK_RATE_MB: u16 = id(9, 3);
-const ID_ACTIVE_CHECKING: u16 = id(9, 4);
-const ID_TUNE_FOR_DRIVE: u16 = id(9, 5);
-const ID_DISK_SLOW_DL: u16 = id(9, 6);
-const ID_DISK_SLOW_UL: u16 = id(9, 7);
-const ID_KEEP_PING_LOW: u16 = id(9, 8);
-const ID_DISK_IN_ORDER: u16 = id(9, 9);
+const ID_CHECK_GENTLY: u16 = id(PAGE_GAMING, 1);
+const ID_CHECK_RATE_LIMIT: u16 = id(PAGE_GAMING, 2);
+const ID_CHECK_RATE_MB: u16 = id(PAGE_GAMING, 3);
+const ID_ACTIVE_CHECKING: u16 = id(PAGE_GAMING, 4);
+const ID_TUNE_FOR_DRIVE: u16 = id(PAGE_GAMING, 5);
+const ID_DISK_SLOW_DL: u16 = id(PAGE_GAMING, 6);
+const ID_DISK_SLOW_UL: u16 = id(PAGE_GAMING, 7);
+const ID_KEEP_PING_LOW: u16 = id(PAGE_GAMING, 8);
+const ID_DISK_IN_ORDER: u16 = id(PAGE_GAMING, 9);
 // Trackers (D66)
-const ID_TRK_APPEND: u16 = id(12, 1);
-const ID_TRK_LIST: u16 = id(12, 2);
-const ID_TRK_FROM_URL: u16 = id(12, 3);
-const ID_TRK_URL: u16 = id(12, 4);
-const ID_TRK_UPDATE: u16 = id(12, 5);
-const ID_TRK_STATUS: u16 = id(12, 6);
-const ID_TRK_NOTE: u16 = id(12, 7);
+const ID_TRK_APPEND: u16 = id(PAGE_TRACKERS, 1);
+const ID_TRK_LIST: u16 = id(PAGE_TRACKERS, 2);
+const ID_TRK_FROM_URL: u16 = id(PAGE_TRACKERS, 3);
+const ID_TRK_URL: u16 = id(PAGE_TRACKERS, 4);
+const ID_TRK_UPDATE: u16 = id(PAGE_TRACKERS, 5);
+const ID_TRK_STATUS: u16 = id(PAGE_TRACKERS, 6);
+const ID_TRK_NOTE: u16 = id(PAGE_TRACKERS, 7);
 // Run Program (D67)
-const ID_RUN_ADDED_ON: u16 = id(13, 1);
-const ID_RUN_ADDED: u16 = id(13, 2);
-const ID_RUN_FINISHED_ON: u16 = id(13, 3);
-const ID_RUN_FINISHED: u16 = id(13, 4);
-const ID_RUN_NOTE: u16 = id(13, 5);
-const ID_RUN_SAFETY_NOTE: u16 = id(13, 6);
+const ID_RUN_ADDED_ON: u16 = id(PAGE_RUN_PROGRAM, 1);
+const ID_RUN_ADDED: u16 = id(PAGE_RUN_PROGRAM, 2);
+const ID_RUN_FINISHED_ON: u16 = id(PAGE_RUN_PROGRAM, 3);
+const ID_RUN_FINISHED: u16 = id(PAGE_RUN_PROGRAM, 4);
+const ID_RUN_NOTE: u16 = id(PAGE_RUN_PROGRAM, 5);
+const ID_RUN_SAFETY_NOTE: u16 = id(PAGE_RUN_PROGRAM, 6);
 // UI Lock (D71): none of these is an option; each acts at once through `Hooks::ui_lock`
-const ID_LOCK_ON: u16 = id(14, 1);
-const ID_LOCK_SET: u16 = id(14, 2);
-const ID_LOCK_CHANGE: u16 = id(14, 3);
-const ID_LOCK_REMOVE: u16 = id(14, 4);
-const ID_LOCK_STATUS: u16 = id(14, 5);
-const ID_LOCK_NOTE: u16 = id(14, 6);
+const ID_LOCK_ON: u16 = id(PAGE_UI_LOCK, 1);
+const ID_LOCK_SET: u16 = id(PAGE_UI_LOCK, 2);
+const ID_LOCK_CHANGE: u16 = id(PAGE_UI_LOCK, 3);
+const ID_LOCK_REMOVE: u16 = id(PAGE_UI_LOCK, 4);
+const ID_LOCK_STATUS: u16 = id(PAGE_UI_LOCK, 5);
+const ID_LOCK_NOTE: u16 = id(PAGE_UI_LOCK, 6);
 /// The page's buttons and the PIN dialog each opens.
 const LOCK_BUTTONS: [(u16, Form); 3] =
     [(ID_LOCK_SET, Form::Set), (ID_LOCK_CHANGE, Form::Change), (ID_LOCK_REMOVE, Form::Remove)];
+
+/// The Transfer Cap page's controls bound to the shared page's fields (`pref_pages`), by key,
+/// in the order they are applied: the amount before its unit, as the shared page has them, so
+/// either reads as shown. Their values, greying and checks are the shared fields' own
+/// ([`pref_pages::Field::apply`], [`pref_pages::Field::enabled`], `transfer_cap::check`).
+const CAP_FIELDS: [(u16, &str); 9] = [
+    (ID_CAP_ENABLE, transfer_cap::CAP_ENABLE),
+    (ID_CAP_TYPE, "transfer_cap_type"),
+    (ID_CAP_AMOUNT, "transfer_cap_mib"),
+    (ID_CAP_UNIT, transfer_cap::CAP_UNIT),
+    (ID_CAP_PERIOD, transfer_cap::CAP_PERIOD),
+    (ID_CAP_DAYS, "transfer_cap_days"),
+    (ID_CAP_RESET_DAY, "transfer_cap_reset_day"),
+    (ID_CAP_SCOPE, transfer_cap::CAP_SCOPE),
+    (ID_CAP_WARN, "transfer_cap_warn"),
+];
 
 /// "Outgoing" encryption, in the combo's order.
 const ENC_OUT: [(S, EncPolicy); 3] = [
@@ -329,7 +372,8 @@ impl Field {
 }
 
 /// Each control bound to a `pref_pages` field, by the field's key: its help is the field's
-/// ([`pref_pages::Field::help_key`]). Every field the Win32 dialog shows is here (a test).
+/// ([`pref_pages::Field::help_key`]). Every field the Win32 dialog shows is here or in
+/// [`CAP_FIELDS`] ([`field_keys`], a test).
 const FIELD_KEYS: &[(u16, &str)] = &[
     (ID_LANG, "ui.language"),
     (ID_THEME, "ui.theme"),
@@ -444,6 +488,11 @@ const FIELD_KEYS: &[(u16, &str)] = &[
     (ID_RUN_FINISHED, pref_pages::RUN_FINISHED),
 ];
 
+/// [`FIELD_KEYS`] and [`CAP_FIELDS`]: every control bound to a `pref_pages` field.
+fn field_keys() -> impl Iterator<Item = &'static (u16, &'static str)> {
+    FIELD_KEYS.iter().chain(CAP_FIELDS.iter())
+}
+
 /// The help of the controls that are not `pref_pages` fields: the Win32-only buttons, the
 /// scheduler's table, the Web UI page and the Advanced page's own controls.
 const EXTRA_HELP: &[(u16, H)] = &[
@@ -452,6 +501,10 @@ const EXTRA_HELP: &[(u16, H)] = &[
     (ID_IPF_RELOAD, H::PrefReload),
     (ID_IPF_UPDATE, H::PrefIpFilterUpdate),
     (ID_TRK_UPDATE, H::PrefTrackersUpdate),
+    (ID_CAP_USAGE, H::PrefCapHistory),
+    (ID_CAP_CHART, H::PrefCapHistory),
+    (ID_CAP_RESET, H::CapReset),
+    (ID_CAP_RESUME, H::CapResume),
     (ID_LOCK_ON, H::PrefLockEnable),
     (ID_LOCK_SET, H::PrefLockSetPin),
     (ID_LOCK_CHANGE, H::PrefLockChangePin),
@@ -499,8 +552,7 @@ fn control_help(labels: &[(u16, u16)]) -> Vec<(u16, H)> {
         icon_packs: true,
     };
     let pages = pref_pages::pages(all);
-    let mut out: Vec<(u16, H)> = FIELD_KEYS
-        .iter()
+    let mut out: Vec<(u16, H)> = field_keys()
         .filter_map(|&(id, key)| {
             pref_pages::fields(&pages).find(|f| f.key == key).and_then(|f| f.help_key()).map(|h| (id, h))
         })
@@ -512,6 +564,15 @@ fn control_help(labels: &[(u16, u16)]) -> Vec<(u16, H)> {
         }
     }
     out
+}
+
+/// The shared fields of [`CAP_FIELDS`]' controls.
+fn cap_fields() -> Vec<(u16, pref_pages::Field)> {
+    let pages = pref_pages::pages(Features::default());
+    CAP_FIELDS
+        .iter()
+        .filter_map(|&(id, key)| pref_pages::fields(&pages).find(|f| f.key == key).map(|f| (id, *f)))
+        .collect()
 }
 
 const KB: i64 = 1024;
@@ -1040,6 +1101,21 @@ pub enum LockAct {
 /// modal on the given window (this dialog); either way the state afterwards.
 pub type LockHook<'a> = Box<dyn FnMut(HWND, Option<LockAct>) -> ui_lock::State + 'a>;
 
+/// What the Transfer Cap page (D108) asks of the engine, at once.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CapAct {
+    /// The daily history again (`post_usage_history`): the answer reaches
+    /// `transfer_cap::history`, which the page reads every second.
+    History,
+    /// Reset History, after the user said yes (`reset_usage`).
+    Reset,
+    /// Resume Anyway (`ignore_transfer_cap`).
+    Resume,
+}
+
+/// The Transfer Cap page's requests to the engine ([`CapAct`]).
+pub type CapHook<'a> = Box<dyn FnMut(CapAct) + 'a>;
+
 /// What the dialog asks of its owner.
 pub struct Hooks<'a> {
     /// OK and Apply: store the options and hand them to the engine.
@@ -1056,6 +1132,8 @@ pub struct Hooks<'a> {
     pub ip_list: IpListHook<'a>,
     /// The UI Lock page: the lock's PIN and its switch, saved at once, never on OK.
     pub ui_lock: LockHook<'a>,
+    /// The Transfer Cap page: the history, Reset History and Resume Anyway, at once.
+    pub transfer_cap: CapHook<'a>,
 }
 
 struct State<'a> {
@@ -1093,6 +1171,14 @@ struct State<'a> {
     icons_drawn: u64,
     /// The Connection page's "Network" drop-down: `(rule choice, text)` (`network::rule_choices`).
     networks: Vec<(String, String)>,
+    /// The Transfer Cap page's shared fields, by control ([`CAP_FIELDS`]).
+    cap_fields: Vec<(u16, pref_pages::Field)>,
+    /// Its drop-downs' values, in their order, by control.
+    cap_choices: Vec<(u16, Vec<String>)>,
+    /// Its usage lines as shown.
+    cap_lines: String,
+    /// The page's seconds shown since the history was last asked for.
+    cap_ticks: u32,
     /// The page tree's symbols ([`rookparcel_frontend::icons::UiIcon`] order).
     images: HIMAGELIST,
     /// The help tooltips and the F1 tip (D55).
@@ -1172,6 +1258,10 @@ impl<'a> State<'a> {
             icon_packs: Vec::new(),
             icons_drawn: 0,
             networks: Vec::new(),
+            cap_fields: cap_fields(),
+            cap_choices: Vec::new(),
+            cap_lines: String::new(),
+            cap_ticks: 0,
             images: 0,
             tips: None,
             help: Vec::new(),
@@ -1200,6 +1290,8 @@ impl<'a> State<'a> {
         self.icon_packs.clear();
         self.icons_drawn = 0;
         self.networks.clear();
+        self.cap_choices.clear();
+        self.cap_lines.clear();
         self.images = 0;
         self.tips = None;
         self.help.clear();
@@ -1368,7 +1460,7 @@ const COMBO: u32 = TAB | WS_VSCROLL | CBS_DROPDOWNLIST as u32;
 /// Places a page's controls relative to the page area and numbers its labels.
 struct Builder {
     t: Template,
-    page: u16,
+    page: usize,
     next_label: u16,
     /// Each label in front of a field, with the field's id: it shows the field's help.
     labels: Vec<(u16, u16)>,
@@ -1376,7 +1468,7 @@ struct Builder {
 
 impl Builder {
     fn page(&mut self, page: usize) {
-        self.page = page as u16;
+        self.page = page;
         self.next_label = 50;
     }
 
@@ -1401,7 +1493,7 @@ impl Builder {
 
     /// A label naming the field `of`, whose help it shows.
     fn label_for(&mut self, rect: [i16; 4], text: &str, of: u16) {
-        self.labels.push((self.next_label + 1 + 1000 + self.page * 100, of));
+        self.labels.push((id(self.page, self.next_label + 1), of));
         self.label(rect, text);
     }
 
@@ -1446,8 +1538,9 @@ fn build() -> (Vec<u16>, Vec<(u16, u16)>) {
 
 /// [`build`] with the font at `points` ([`State::points`]).
 fn build_at(points: Option<u16>) -> (Vec<u16>, Vec<(u16, u16)>) {
-    // the Scheduler page names the grid's class
+    // the Scheduler page names the grid's class, Transfer Cap the chart's
     sched_grid::register();
+    crate::cap_chart::register();
     let t = Template::with_points(DLG_W, DLG_H, points);
     let mut b = Builder { t, page: 0, next_label: 50, labels: Vec::new() };
     let tree_style = TAB
@@ -1614,7 +1707,34 @@ fn build_at(points: Option<u16>) -> (Vec<u16>, Vec<(u16, u16)>) {
     // wraps inside a path or an address too (`SS_EDITCONTROL`): they have no spaces to break at
     b.ctl(STATIC, ID_IPF_STATUS, C | SS_NOPREFIX | crate::fit::SS_EDITCONTROL, [8, 260, 294, 9], "");
 
-    b.page(6);
+    // Transfer Cap (D108): the switch, the settings with each drop-down beside its label (the
+    // unit beside the amount), the note; then the usage lines with the two buttons beside them
+    // and the chart of the last 31 days under them (`cap_chart`)
+    b.page(PAGE_TRANSFER_CAP);
+    b.ctl(BUTTON, ID_CAP_ENABLE, CHECK, [0, 0, 200, 10], tr!(PrefCapEnable));
+    b.group([0, 14, W, 124], tr!(PrefCapSettings));
+    b.label_for([8, 29, 94, 9], tr!(PrefCapType), ID_CAP_TYPE);
+    b.ctl(COMBOBOX, ID_CAP_TYPE, COMBO, [106, 27, 120, 60], "");
+    b.label_for([8, 45, 94, 9], tr!(PrefCapAmount), ID_CAP_AMOUNT);
+    b.ctl(EDIT, ID_CAP_AMOUNT, NUMBER, [106, 43, 60, 13], "");
+    b.ctl(COMBOBOX, ID_CAP_UNIT, COMBO, [170, 43, 40, 60], "");
+    b.label_for([8, 61, 94, 9], tr!(PrefCapPeriod), ID_CAP_PERIOD);
+    b.ctl(COMBOBOX, ID_CAP_PERIOD, COMBO, [106, 59, 120, 60], "");
+    b.label_for([20, 77, 82, 9], tr!(PrefCapDays), ID_CAP_DAYS);
+    b.ctl(EDIT, ID_CAP_DAYS, NUMBER, [106, 75, 30, 13], "");
+    b.label_for([20, 93, 82, 9], tr!(PrefCapResetDay), ID_CAP_RESET_DAY);
+    b.ctl(EDIT, ID_CAP_RESET_DAY, NUMBER, [106, 91, 30, 13], "");
+    b.label_for([8, 109, 94, 9], tr!(PrefCapScope), ID_CAP_SCOPE);
+    b.ctl(COMBOBOX, ID_CAP_SCOPE, COMBO, [106, 107, 196, 120], "");
+    b.ctl(BUTTON, ID_CAP_WARN, CHECK, [8, 124, 290, 10], tr!(PrefCapWarn));
+    b.ctl(STATIC, ID_CAP_NOTE, C | SS_NOPREFIX, [0, 141, W, 27], tr!(PrefCapNote));
+    b.group([0, 170, W, 106], tr!(PrefCapHistory));
+    b.ctl(STATIC, ID_CAP_USAGE, C | SS_NOPREFIX, [8, 181, 214, 40], "");
+    b.ctl(BUTTON, ID_CAP_RESET, PUSH, [226, 180, 76, 14], tr!(CapReset));
+    b.ctl(BUTTON, ID_CAP_RESUME, PUSH, [226, 197, 76, 14], tr!(CapResume));
+    b.ctl(Class::Name(crate::cap_chart::CLASS), ID_CAP_CHART, C, [8, 223, 294, 49], "");
+
+    b.page(PAGE_QUEUEING);
     b.group([0, 0, W, 78], tr!(PrefQueue));
     b.number(13, ID_ACTIVE, LINE, tr!(PrefActive));
     b.number(29, ID_ACTIVE_DL, LINE, tr!(PrefActiveDownloads));
@@ -1627,7 +1747,7 @@ fn build_at(points: Option<u16>) -> (Vec<u16>, Vec<(u16, u16)>) {
     b.ctl(BUTTON, ID_SEED_LIMIT, CHECK, [8, 147, 228, 10], tr!(PrefGoalLimit));
     b.ctl(EDIT, ID_SEED_LIMIT_KIB, NUMBER, [240, 145, 54, 13], "");
 
-    b.page(7);
+    b.page(PAGE_SCHEDULER);
     b.ctl(BUTTON, ID_SCHED, CHECK, [0, 0, 200, 10], tr!(PrefScheduler));
     b.group([0, 14, W, 132], tr!(PrefSchedTable));
     b.ctl(Class::Name(crate::sched_grid::CLASS), ID_SCHED_GRID, C, [6, 25, W - 12, 117], "");
@@ -1981,6 +2101,16 @@ unsafe fn message(dlg: HWND, st: &mut State<'_>, msg: u32, wp: WPARAM, lp: LPARA
                 if st.page == PAGE_BITTORRENT && checked(dlg, ID_IPF_FROM_URL) {
                     update_ip_filter_status(dlg, st, None);
                 }
+                // the cap's usage as the statistics come (every second); the day's history
+                // asked for again every few seconds, so today's bar grows too
+                if st.page == PAGE_TRANSFER_CAP {
+                    st.cap_ticks += 1;
+                    if st.cap_ticks >= CAP_HISTORY_TICKS {
+                        refresh_cap_page(dlg, st);
+                    } else {
+                        update_cap_usage(dlg, st);
+                    }
+                }
                 1
             }
             WM_HELP => {
@@ -1991,6 +2121,18 @@ unsafe fn message(dlg: HWND, st: &mut State<'_>, msg: u32, wp: WPARAM, lp: LPARA
             WM_APP_ADAPTERS => {
                 let choice = network_choice(dlg, st);
                 fill_networks(dlg, st, &choice);
+                // Transfer Cap's Count traffic lists the adapters too, keeping its choice (an
+                // adapter no longer there stays listed, as for the stored setting)
+                if let Some(&(id, f)) = st.cap_fields.iter().find(|(_, f)| f.key == transfer_cap::CAP_SCOPE) {
+                    let value = cap_value(dlg, st, id, &f);
+                    if let pref_pages::Control::Choice { choices, .. } = f.control {
+                        let mut chosen = st.opts.clone();
+                        if !value.is_empty() {
+                            let _ = f.apply(&mut chosen, &value);
+                        }
+                        fill_cap_choice(dlg, st, id, choices(&chosen), &value);
+                    }
+                }
                 1
             }
             WM_NOTIFY => {
@@ -2242,7 +2384,7 @@ unsafe fn show_page(dlg: HWND, st: &mut State<'_>, page: usize) {
         for p in 0..PAGES.len() {
             let cmd = if p == page { SW_SHOW } else { SW_HIDE };
             for n in 0..100 {
-                let h = item(dlg, id(p as u16, n));
+                let h = item(dlg, id(p, n));
                 if !h.is_null() {
                     ShowWindow(h, cmd);
                 }
@@ -2256,6 +2398,9 @@ unsafe fn show_page(dlg: HWND, st: &mut State<'_>, page: usize) {
         }
         if page == PAGE_BITTORRENT && checked(dlg, ID_IPF_FROM_URL) {
             update_ip_filter_status(dlg, st, None);
+        }
+        if page == PAGE_TRANSFER_CAP {
+            refresh_cap_page(dlg, st);
         }
         // a lock from the tray or a reset may have changed it meanwhile
         if page == PAGE_UI_LOCK {
@@ -2327,6 +2472,7 @@ unsafe fn write_controls(dlg: HWND, st: &mut State<'_>) {
         st.shown.push((ID_NET_RANGE, range));
         sched_grid::set(item(dlg, ID_SCHED_GRID), &st.opts.gui.schedule.table);
         st.shown.push((ID_SCHED_GRID, st.opts.gui.schedule.table_text()));
+        write_cap_controls(dlg, st);
         update_ip_filter_status(dlg, st, None);
         update_tracker_status(dlg, st);
         write_integration(dlg, st);
@@ -2349,6 +2495,7 @@ unsafe fn update_dependents(dlg: HWND, st: &mut State<'_>) {
         update_tracker_controls(dlg);
         update_run_controls(dlg, st);
         update_proxy_controls(dlg);
+        update_cap_controls(dlg, st);
         // D92: Windows cannot pre-allocate without writing the files twice; a remote window's
         // engine may be on Linux, FreeBSD or macOS, which can (the help text says which)
         EnableWindow(
@@ -2356,6 +2503,138 @@ unsafe fn update_dependents(dlg: HWND, st: &mut State<'_>) {
             (rookparcel_core::PREALLOCATE_SUPPORTED || remote_window(st)) as i32,
         );
     }
+}
+
+/// The Transfer Cap page's fields from the working options, through the shared fields: the
+/// boxes and numbers as they show them, each drop-down filled with its choices; remembers what
+/// was written. The usage lines and chart as last reported.
+unsafe fn write_cap_controls(dlg: HWND, st: &mut State<'_>) {
+    unsafe {
+        st.cap_choices.clear();
+        for i in 0..st.cap_fields.len() {
+            let (id, f) = st.cap_fields[i];
+            let value = f.shown(&st.opts);
+            let shown = match f.control {
+                pref_pages::Control::Check { .. } => {
+                    set_check(dlg, id, value == "true");
+                    value
+                }
+                pref_pages::Control::Choice { choices, .. } => {
+                    let list = choices(&st.opts);
+                    fill_cap_choice(dlg, st, id, list, &value)
+                }
+                pref_pages::Control::Number { .. } | pref_pages::Control::Text { .. } => {
+                    set_text(item(dlg, id), &value);
+                    value
+                }
+            };
+            st.shown.push((id, shown));
+        }
+        update_cap_usage(dlg, st);
+    }
+}
+
+/// Fills the Transfer Cap drop-down `id` with `choices` and selects `value`'s (the first when
+/// it is not one of them); the value selected.
+unsafe fn fill_cap_choice(
+    dlg: HWND,
+    st: &mut State<'_>,
+    id: u16,
+    choices: Vec<(String, String)>,
+    value: &str,
+) -> String {
+    unsafe {
+        let combo = item(dlg, id);
+        send(combo, CB_RESETCONTENT, 0, 0);
+        for (_, text) in &choices {
+            let w = wide(text);
+            send(combo, CB_ADDSTRING, 0, w.as_ptr() as LPARAM);
+        }
+        let sel = choices.iter().position(|(v, _)| v == value).unwrap_or(0);
+        send(combo, CB_SETCURSEL, sel, 0);
+        let values: Vec<String> = choices.into_iter().map(|(v, _)| v).collect();
+        let selected = values.get(sel).cloned().unwrap_or_default();
+        st.cap_choices.retain(|(i, _)| *i != id);
+        st.cap_choices.push((id, values));
+        selected
+    }
+}
+
+/// A Transfer Cap control's value as the shared field reads it ([`pref_pages::Field::apply`]):
+/// `true` / `false`, the typed number, the drop-down's choice.
+unsafe fn cap_value(dlg: HWND, st: &State<'_>, id: u16, f: &pref_pages::Field) -> String {
+    unsafe {
+        match f.control {
+            pref_pages::Control::Check { .. } => checked(dlg, id).to_string(),
+            pref_pages::Control::Choice { .. } => {
+                let sel = send(item(dlg, id), CB_GETCURSEL, 0, 0);
+                let values = st.cap_choices.iter().find(|(i, _)| *i == id).map(|(_, v)| v.as_slice());
+                usize::try_from(sel).ok().and_then(|i| values?.get(i)).cloned().unwrap_or_default()
+            }
+            pref_pages::Control::Number { .. } | pref_pages::Control::Text { .. } => {
+                window_text(item(dlg, id))
+            }
+        }
+    }
+}
+
+/// The Transfer Cap page greys as the shared fields say ([`pref_pages::Field::enabled`]): every
+/// setting under "Enable Transfer Cap", Days while the period is monthly, Starts on day unless
+/// it is (a drop-down is on past its first choice, [`pref_pages::is_on`], as the proxy type).
+unsafe fn update_cap_controls(dlg: HWND, st: &State<'_>) {
+    unsafe {
+        let on = |key: &str| {
+            st.cap_fields
+                .iter()
+                .find(|(_, f)| f.key == key)
+                .is_some_and(|(id, f)| pref_pages::is_on(&f.control, &cap_value(dlg, st, *id, f)))
+        };
+        for (id, f) in &st.cap_fields {
+            EnableWindow(item(dlg, *id), (!f.fixed && f.enabled(on)) as i32);
+        }
+    }
+}
+
+/// The usage lines and the chart as the engine last reported them (`transfer_cap::status` and
+/// `history`), for the period the applied settings say; Resume Anyway only while the cap holds
+/// the transfers.
+unsafe fn update_cap_usage(dlg: HWND, st: &mut State<'_>) {
+    unsafe {
+        let (status, history) = (transfer_cap::status(), transfer_cap::history());
+        let s = &st.opts.settings;
+        let lines = transfer_cap::usage_lines(&status, &history, s).join("\n");
+        if lines != st.cap_lines {
+            set_text(item(dlg, ID_CAP_USAGE), &lines);
+            st.cap_lines = lines;
+        }
+        let chart = transfer_cap::chart(
+            &history,
+            &status,
+            s.transfer_cap_type,
+            transfer_cap::today(),
+            crate::cap_chart::DAYS,
+        );
+        crate::cap_chart::set(item(dlg, ID_CAP_CHART), chart);
+        EnableWindow(item(dlg, ID_CAP_RESUME), status.stopped as i32);
+    }
+}
+
+/// The Transfer Cap page shown: the history asked for again, the lines and chart as they stand
+/// (the answer comes within a second, `TRACKERS_TIMER`).
+unsafe fn refresh_cap_page(dlg: HWND, st: &mut State<'_>) {
+    (st.hooks.transfer_cap)(CapAct::History);
+    st.cap_ticks = 0;
+    unsafe { update_cap_usage(dlg, st) };
+}
+
+/// Reset History: after the user says yes (it cannot be undone), the engine forgets every day
+/// at once, not on OK; the page shows the history it has afterwards.
+unsafe fn reset_cap_history(dlg: HWND, st: &mut State<'_>) {
+    if !dialogs::confirm_risk(dlg, tr!(CapResetConfirm)) {
+        return;
+    }
+    (st.hooks.transfer_cap)(CapAct::Reset);
+    unsafe { refresh_cap_page(dlg, st) };
 }
 
 /// Fills the "Network" drop-down with the choices for `rule` (the adapters last reported) and
@@ -2833,6 +3112,18 @@ unsafe fn read_controls(dlg: HWND, st: &mut State<'_>) -> Result<(), (u16, Strin
         if let Err(e) = network::check_rule(&o.settings.network_rule) {
             return Err((ID_NET_RANGE, e));
         }
+        // Transfer Cap through its shared fields, in their order (the amount before its unit),
+        // then the shared check: a cap of nothing, or the adapter scope without an adapter
+        for (id, f) in &st.cap_fields {
+            let now = cap_value(dlg, st, *id, f);
+            if shown(*id) != Some(now.as_str()) {
+                f.apply(&mut o, &now).map_err(|e| (*id, e))?;
+            }
+        }
+        if let Err((key, e)) = transfer_cap::check(&o.settings) {
+            let id = CAP_FIELDS.iter().find(|(_, k)| *k == key).map_or(ID_CAP_ENABLE, |(id, _)| *id);
+            return Err((id, e));
+        }
         if o.gui.download_dir.trim().is_empty() {
             return Err((ID_DL_DIR, tr!(PrefNoDownloadDir).to_owned()));
         }
@@ -3009,6 +3300,12 @@ unsafe fn command(dlg: HWND, st: &mut State<'_>, id: u16, code: u32) -> bool {
             ID_PROXY_TYPE if code == CBN_SELCHANGE => update_proxy_controls(dlg),
             ID_PROXY_AUTH if code == BN_CLICKED => update_proxy_controls(dlg),
             ID_NET_RULE if code == CBN_SELCHANGE => update_network_controls(dlg),
+            ID_CAP_ENABLE if code == BN_CLICKED => update_cap_controls(dlg, st),
+            ID_CAP_PERIOD if code == CBN_SELCHANGE => update_cap_controls(dlg, st),
+            ID_CAP_RESET if code == BN_CLICKED => reset_cap_history(dlg, st),
+            ID_CAP_RESUME if code == BN_CLICKED => {
+                (st.hooks.transfer_cap)(CapAct::Resume);
+            }
             ID_AUTOSTART if code == BN_CLICKED && rookparcel_frontend::STORE => {
                 crate::app::open_url(dlg, "ms-settings:startupapps");
             }
@@ -3477,6 +3774,8 @@ mod tests {
         ip_updates: IpUpdates,
         /// The fake lock: its state, whether a PIN dialog's OK goes through, and what was asked.
         lock: Rc<RefCell<FakeLock>>,
+        /// What the Transfer Cap page asked of the engine.
+        cap_acts: Rc<RefCell<Vec<CapAct>>>,
     }
 
     struct FakeLock {
@@ -3519,7 +3818,10 @@ mod tests {
                 asked: Vec::new(),
             }));
             let l = lock.clone();
+            let cap_acts: Rc<RefCell<Vec<CapAct>>> = Rc::default();
+            let acts = cap_acts.clone();
             let hooks = Hooks {
+                transfer_cap: Box::new(move |act| acts.borrow_mut().push(act)),
                 // the fake lock: a PIN dialog's OK goes through when `pin_ok` says so
                 ui_lock: Box::new(move |_, act| {
                     use ui_lock::State::{NoPin, Off, Pin};
@@ -3616,6 +3918,7 @@ mod tests {
                 tracker_updates,
                 ip_updates,
                 lock,
+                cap_acts,
             }
         }
 
@@ -3737,8 +4040,8 @@ mod tests {
             for page in 0..PAGES.len() {
                 f.page(page);
                 assert_eq!(f.st.page, page);
-                let on_page = shown(item(dlg, id(page as u16, 51)));
-                let other = shown(item(dlg, id(((page + 1) % PAGES.len()) as u16, 51)));
+                let on_page = shown(item(dlg, id(page, 51)));
+                let other = shown(item(dlg, id((page + 1) % PAGES.len(), 51)));
                 assert!(on_page && !other, "page {page}");
             }
             assert_eq!(send(item(dlg, ID_ADV_LIST), LVM_GETITEMCOUNT, 0, 0) as usize, settings::TABLE.len());
@@ -3761,7 +4064,7 @@ mod tests {
         };
         let pages = pref_pages::pages(all);
         for f in pref_pages::fields(&pages) {
-            assert!(FIELD_KEYS.iter().any(|(_, k)| *k == f.key), "{} has no control in FIELD_KEYS", f.key);
+            assert!(field_keys().any(|(_, k)| *k == f.key), "{} has no control in FIELD_KEYS", f.key);
         }
         let mut f = Fixture::new(defaults());
         let dlg = f.dlg;
@@ -5915,7 +6218,7 @@ mod tests {
         let mut opts = defaults();
         opts.gui.schedule.set(2, 5, Mode::Off);
         let mut f = Fixture::new(opts);
-        f.page(7);
+        f.page(PAGE_SCHEDULER);
         let grid = unsafe { item(f.dlg, ID_SCHED_GRID) };
         unsafe {
             for id in [ID_SCHED, ID_SCHED_GRID, ID_SCHED_UL, ID_SCHED_DL, ID_SCHED_DHT] {
@@ -5960,5 +6263,176 @@ mod tests {
         unsafe { write_controls(f.dlg, &mut f.st) };
         f.click(ID_APPLY);
         assert_eq!(f.last_applied().gui.schedule.get(6, 23), Mode::SeedOnly);
+    }
+
+    /// The tree is the shared pages in their order (Transfer Cap between BitTorrent and
+    /// Queueing, D108), with the Win32 Web UI page among them; each shared field's control has
+    /// its page's ids, so a page inserted in the middle moved every later page's controls with
+    /// it. Pure: nothing is shown.
+    #[test]
+    fn the_pages_are_the_shared_pages_in_their_order() {
+        let all = Features {
+            tray: true,
+            desktop: true,
+            packaged: false,
+            updates: true,
+            alternate_rows: true,
+            theme: true,
+            icon_packs: true,
+        };
+        let pages = pref_pages::pages(all);
+        let shared: Vec<S> = pages.iter().map(|p| p.title).collect();
+        let ours: Vec<S> = PAGES.iter().copied().filter(|t| *t != S::PageWebUi).collect();
+        assert_eq!(ours, shared);
+        for p in &pages {
+            let at = PAGES.iter().position(|t| *t == p.title).unwrap();
+            for item in &p.items {
+                if let pref_pages::Item::Field(f) = item {
+                    let (id, _) = field_keys().find(|(_, k)| *k == f.key).unwrap();
+                    assert_eq!(page_of(*id), Some(at), "{} is on {:?}", f.key, p.title);
+                }
+            }
+        }
+        for (page, title) in [
+            (PAGE_CONNECTION, S::PageConnection),
+            (PAGE_BANDWIDTH, S::PageBandwidth),
+            (PAGE_BITTORRENT, S::PageBitTorrent),
+            (PAGE_TRANSFER_CAP, S::PageTransferCap),
+            (PAGE_QUEUEING, S::PageQueueing),
+            (PAGE_SCHEDULER, S::PageScheduler),
+            (PAGE_WEBUI, S::PageWebUi),
+            (PAGE_GAMING, S::PageGaming),
+            (PAGE_ADVANCED, S::PageAdvanced),
+            (PAGE_DISK_CACHE, S::PageDiskCache),
+            (PAGE_TRACKERS, S::PageTrackers),
+            (PAGE_RUN_PROGRAM, S::PageRunProgram),
+            (PAGE_UI_LOCK, S::PageUiLock),
+        ] {
+            assert_eq!(PAGES[page], title, "page {page}");
+        }
+        // the pages' own controls, which no shared field names, moved with their pages
+        for (id, page) in [
+            (ID_SEED_LIMIT_KIB, PAGE_QUEUEING),
+            (ID_SCHED_GRID, PAGE_SCHEDULER),
+            (ID_WEBUI_SUBNETS, PAGE_WEBUI),
+            (ID_ADV_RESET, PAGE_ADVANCED),
+            (ID_TRK_NOTE, PAGE_TRACKERS),
+            (ID_RUN_SAFETY_NOTE, PAGE_RUN_PROGRAM),
+            (ID_LOCK_NOTE, PAGE_UI_LOCK),
+            (ID_CAP_CHART, PAGE_TRANSFER_CAP),
+            (ID_CAP_RESUME, PAGE_TRANSFER_CAP),
+        ] {
+            assert_eq!(page_of(id), Some(page), "control {id}");
+        }
+        // one control per field
+        let mut ids: Vec<u16> = field_keys().map(|(id, _)| *id).collect();
+        ids.sort_unstable();
+        let n = ids.len();
+        ids.dedup();
+        assert_eq!(ids.len(), n, "two fields share a control id");
+        // the cap's fields in the shared page's order: the amount before its unit
+        let cap = pages.iter().find(|p| p.key == "transfer_cap").unwrap();
+        let keys: Vec<&str> = pref_pages::fields(std::slice::from_ref(cap)).map(|f| f.key).collect();
+        assert_eq!(keys, CAP_FIELDS.map(|(_, k)| k));
+        assert_eq!(cap_fields().len(), CAP_FIELDS.len());
+    }
+
+    /// Transfer Cap (D108): the shared fields grey and apply as the shared page says, the page
+    /// asks the engine for the history when it opens, Resume Anyway asks at once, and the chart
+    /// shows a month.
+    #[test]
+    fn the_transfer_cap_page_sets_the_cap() {
+        let enabled = |f: &Fixture, id| unsafe { IsWindowEnabled(item(f.dlg, id)) != 0 };
+        let pick = |f: &Fixture, id: u16, i: usize| unsafe {
+            send(item(f.dlg, id), CB_SETCURSEL, i, 0);
+            SendMessageW(f.dlg, WM_COMMAND, id as usize | (CBN_SELCHANGE as usize) << 16, 0);
+        };
+        const SETTINGS: [u16; 8] = [
+            ID_CAP_TYPE,
+            ID_CAP_AMOUNT,
+            ID_CAP_UNIT,
+            ID_CAP_PERIOD,
+            ID_CAP_DAYS,
+            ID_CAP_RESET_DAY,
+            ID_CAP_SCOPE,
+            ID_CAP_WARN,
+        ];
+        let mut f = Fixture::new(defaults());
+        assert!(f.cap_acts.borrow().is_empty(), "nothing asked before the page shows");
+        f.page(PAGE_TRANSFER_CAP);
+        assert_eq!(*f.cap_acts.borrow(), [CapAct::History]);
+        unsafe {
+            for id in SETTINGS.into_iter().chain([ID_CAP_ENABLE, ID_CAP_NOTE, ID_CAP_USAGE, ID_CAP_CHART]) {
+                assert!(shown(item(f.dlg, id)), "control {id}");
+            }
+            assert!(!checked(f.dlg, ID_CAP_ENABLE), "off by default");
+            assert!(checked(f.dlg, ID_CAP_WARN));
+            assert_eq!(send(item(f.dlg, ID_CAP_TYPE), CB_GETCOUNT, 0, 0), 3);
+            assert_eq!(send(item(f.dlg, ID_CAP_UNIT), CB_GETCOUNT, 0, 0), 2);
+            assert_eq!(send(item(f.dlg, ID_CAP_PERIOD), CB_GETCOUNT, 0, 0), 2);
+            assert!(send(item(f.dlg, ID_CAP_SCOPE), CB_GETCOUNT, 0, 0) >= 2);
+            // 30 GB, both ways, the last days
+            assert_eq!(send(item(f.dlg, ID_CAP_UNIT), CB_GETCURSEL, 0, 0), 1);
+            assert_eq!(send(item(f.dlg, ID_CAP_TYPE), CB_GETCURSEL, 0, 0), 2);
+            assert_eq!(send(item(f.dlg, ID_CAP_PERIOD), CB_GETCURSEL, 0, 0), 0);
+            let chart = crate::cap_chart::get(item(f.dlg, ID_CAP_CHART)).expect("a chart");
+            assert_eq!(chart.days.len(), crate::cap_chart::DAYS);
+        }
+        assert_eq!(f.text(ID_CAP_AMOUNT), "30");
+        assert!(!f.text(ID_CAP_USAGE).is_empty());
+        assert!(SETTINGS.iter().all(|&id| !enabled(&f, id)), "greyed while the cap is off");
+
+        // on: the settings live, Days for the last days, Starts on day for a month
+        f.check(ID_CAP_ENABLE, true);
+        f.click(ID_CAP_ENABLE);
+        assert!(SETTINGS.iter().filter(|&&id| id != ID_CAP_RESET_DAY).all(|&id| enabled(&f, id)));
+        assert!(!enabled(&f, ID_CAP_RESET_DAY));
+        pick(&f, ID_CAP_PERIOD, 1);
+        assert!(enabled(&f, ID_CAP_RESET_DAY) && !enabled(&f, ID_CAP_DAYS));
+
+        // 500 MB a month from the 15th, downloads only
+        f.set(ID_CAP_AMOUNT, "500");
+        pick(&f, ID_CAP_UNIT, 0);
+        pick(&f, ID_CAP_TYPE, 1);
+        f.set(ID_CAP_RESET_DAY, "15");
+        f.click(ID_APPLY);
+        let s = f.last_applied().settings;
+        assert!(s.transfer_cap_enabled && s.transfer_cap_warn);
+        assert_eq!((s.transfer_cap_mib, s.transfer_cap_type), (500, 1));
+        assert_eq!((s.transfer_cap_period, s.transfer_cap_reset_day, s.transfer_cap_days), (1, 15, 31));
+        assert_eq!((f.text(ID_CAP_AMOUNT), f.text(ID_CAP_RESET_DAY)), ("500".into(), "15".into()));
+
+        // only the unit: 500 GB
+        pick(&f, ID_CAP_UNIT, 1);
+        f.click(ID_APPLY);
+        assert_eq!(f.last_applied().settings.transfer_cap_mib, 500 * 1024);
+
+        // a cap of nothing, or a day past 31, is refused on this page
+        f.set(ID_CAP_AMOUNT, "0");
+        let err = unsafe { read_controls(f.dlg, &mut f.st) }.unwrap_err();
+        assert_eq!((err.0, page_of(err.0)), (ID_CAP_AMOUNT, Some(PAGE_TRANSFER_CAP)));
+        f.set(ID_CAP_AMOUNT, "500");
+        f.set(ID_CAP_RESET_DAY, "32");
+        assert_eq!(unsafe { read_controls(f.dlg, &mut f.st) }.unwrap_err().0, ID_CAP_RESET_DAY);
+        f.set(ID_CAP_RESET_DAY, "15");
+
+        // Resume Anyway asks the engine at once, nothing else; the next tick asks for the
+        // history again after a few seconds
+        f.cap_acts.borrow_mut().clear();
+        f.click(ID_CAP_RESUME);
+        assert_eq!(*f.cap_acts.borrow(), [CapAct::Resume]);
+        for _ in 0..CAP_HISTORY_TICKS {
+            unsafe { SendMessageW(f.dlg, WM_TIMER, TRACKERS_TIMER, 0) };
+        }
+        assert_eq!(*f.cap_acts.borrow(), [CapAct::Resume, CapAct::History]);
+
+        // a stored cap opens with its settings live, the unit as stored
+        let mut o = defaults();
+        o.settings.transfer_cap_enabled = true;
+        o.settings.transfer_cap_mib = 1500;
+        let g = Fixture::new(o);
+        assert!(enabled(&g, ID_CAP_AMOUNT) && enabled(&g, ID_CAP_DAYS) && !enabled(&g, ID_CAP_RESET_DAY));
+        assert_eq!(g.text(ID_CAP_AMOUNT), "1500");
+        assert_eq!(unsafe { send(item(g.dlg, ID_CAP_UNIT), CB_GETCURSEL, 0, 0) }, 0);
     }
 }

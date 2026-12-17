@@ -248,7 +248,8 @@ impl Mock {
         }
         if s.stop != self.cap_stopped {
             self.cap_stopped = s.stop;
-            let event = if s.stop { crate::status::CapEvent::Reached } else { crate::status::CapEvent::Cleared };
+            let event =
+                if s.stop { crate::status::CapEvent::Reached } else { crate::status::CapEvent::Cleared };
             self.out.push(Alert::TransferCap { event, used, limit });
             for t in self.slots.iter_mut().filter_map(|s| s.torrent.as_mut()) {
                 t.dirty = true;
@@ -906,7 +907,10 @@ impl Mock {
                 t.st.waiting_for_network = waiting;
                 t.dirty = true;
             }
-            let running = !t.st.flags.contains(TorrentFlags::PAUSED) && !self.session_paused && !self.held && !self.cap_stopped;
+            let running = !t.st.flags.contains(TorrentFlags::PAUSED)
+                && !self.session_paused
+                && !self.held
+                && !self.cap_stopped;
             if !running {
                 if t.st.download_payload_rate != 0 || t.st.upload_payload_rate != 0 || t.st.num_peers != 0 {
                     zero_activity(&mut t.st);
@@ -1029,7 +1033,11 @@ impl Mock {
         s.has_incoming_connections = self.ticks > 10;
         let (mut peers, mut dl, mut seeding) = (0, 0, 0);
         for t in self.slots.iter().filter_map(|s| s.torrent.as_ref()) {
-            if !t.st.flags.contains(TorrentFlags::PAUSED) && !self.session_paused && !self.held && !self.cap_stopped {
+            if !t.st.flags.contains(TorrentFlags::PAUSED)
+                && !self.session_paused
+                && !self.held
+                && !self.cap_stopped
+            {
                 peers += t.st.num_peers;
                 if t.st.is_seeding { seeding += 1 } else { dl += 1 }
             }

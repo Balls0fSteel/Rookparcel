@@ -1079,6 +1079,14 @@ fn run(mut o: Opts, mode: Mode) -> ExitCode {
                     moving.remove(&id);
                     eprintln!("! {}", a.message());
                 }
+                // the transfer cap (D108), in the GUIs' words: a stop or a warning on stderr
+                Alert::TransferCap { event, used, limit } => {
+                    let line = rookparcel_frontend::transfer_cap::alert_text(event, used, limit);
+                    match event {
+                        rookparcel_core::CapEvent::Cleared => println!("* {line}"),
+                        _ => eprintln!("! {line}"),
+                    }
+                }
                 Alert::FileRenamed { .. } => println!("* {}", a.message()),
                 Alert::FileRenameFailed { .. } => eprintln!("! {}", a.message()),
                 Alert::StateUpdate(v) => {

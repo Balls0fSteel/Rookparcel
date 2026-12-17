@@ -88,7 +88,8 @@ impl CapPeriod {
             CapPeriod::Monthly { day } => {
                 let day = u32::from(day.clamp(1, 31));
                 let (y, m, d) = civil_from_days(today);
-                let start_in = |y: i64, m: u32| days_from_civil(y, m.into(), day.min(month_days(y, m)).into());
+                let start_in =
+                    |y: i64, m: u32| days_from_civil(y, m.into(), day.min(month_days(y, m)).into());
                 if d >= day.min(month_days(y, m)) {
                     start_in(y, m)
                 } else if m == 1 {

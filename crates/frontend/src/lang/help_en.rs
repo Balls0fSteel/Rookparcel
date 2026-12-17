@@ -810,4 +810,30 @@ helps! {
     AddSequential = "Downloads the torrent's pieces in order, from the start of the data to its end, so a video can be played while it downloads. Off for every new torrent; Torrent menu > Advanced changes it later.";
     /// frontend add.rs AddChoice::first_last -> AddChoice::apply_to, apply_to_torrent (TorrentFlags::FIRST_LAST_PIECES); off on every add
     AddFirstLast = "Downloads the first and last pieces of each wanted file before the rest, so a player can read a video's header and index early. Off for every new torrent; Torrent menu > Advanced changes it later.";
+
+    // ---- Transfer Cap (D108)
+    /// core engine/transfer_cap.rs (CapRule::of, Engine::update_transfer_cap, set_cap_stop: session_halted, stop_dht)
+    PrefCapEnable = "Stops every transfer once the traffic in the period below reaches the cap, as µTorrent's Transfer Cap did, until the period drops below it, the cap is raised or Resume Anyway is chosen. The DHT stops too.";
+    /// core engine/transfer_cap.rs (CapRule::of: transfer_cap_type, CapKind::of)
+    PrefCapType = "Which traffic counts toward the cap: what Rookparcel sends, what it receives, or both.";
+    /// core engine/transfer_cap.rs (CapRule::of: transfer_cap_mib << 20); frontend transfer_cap.rs (amount_of, mib_for)
+    PrefCapAmount = "The cap. MB and GB here are binary units, as everywhere in Rookparcel: 1 GB is 1024 MB.";
+    /// core engine/usage.rs (CapPeriod::window_start: Rolling, Monthly)
+    PrefCapPeriod = "The last days: today and the days before it, so each day the oldest day leaves. Each month: from midnight on the day below, as a phone plan's bill; past a shorter month's end, its last day.";
+    /// core engine/usage.rs (CapPeriod::Rolling, days clamped to 1-31)
+    PrefCapDays = "How many days, today included, the cap covers.";
+    /// core engine/usage.rs (CapPeriod::Monthly, window_start: the month's last day when shorter)
+    PrefCapResetDay = "The day of the month the period starts again at local midnight. Day 29, 30 or 31 means the last day of a shorter month.";
+    /// core engine/transfer_cap.rs (Engine::cap_scope, count_usage scoped); hosts' set_metered
+    PrefCapScope = "When traffic counts. On metered connections counts while the system says the connection is metered, and also when it cannot tell. While an adapter is connected counts while that adapter is up. Traffic that does not count is still in the history.";
+    /// core engine/transfer_cap.rs (judge: warn at 90 %, again after falling below 80 %)
+    PrefCapWarn = "Shows a notice once the period reaches 90 % of the cap; again only after it has fallen below 80 %.";
+    /// frontend transfer_cap.rs (usage_lines, chart); core engine/usage.rs (usage.dat, 400 days)
+    PrefCapHistory = "The traffic counted toward the cap in the current period, and a chart of each day's. Rookparcel keeps 400 days of history in usage.dat.";
+    /// core engine/transfer_cap.rs (Engine::reset_usage: Usage::reset)
+    CapReset = "Forgets every day's traffic, so the period starts again from nothing. It cannot be undone.";
+    /// core engine/transfer_cap.rs (Engine::ignore_transfer_cap: overridden, cleared below the cap or on a change of the cap)
+    CapResume = "Lets transfers run past the cap until the period drops below it or the cap's settings change. It lasts across a restart.";
+    /// core settings.rs transfer_cap_adapter (a network_rule: adapter:<id>); engine/transfer_cap.rs update_cap_adapter
+    AdvTransferCapAdapter = "The adapter whose connection makes traffic count when Count traffic is set to an adapter, written as a network rule (adapter:<id>). Set it on the Transfer Cap page.";
 }

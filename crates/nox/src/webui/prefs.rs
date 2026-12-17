@@ -40,6 +40,7 @@ use rookparcel_frontend::scheduler;
 use rookparcel_frontend::settings::{self, Entry, Kind as SettingKind, TABLE, Value};
 use rookparcel_frontend::tr;
 use rookparcel_frontend::tracker_list;
+use rookparcel_frontend::transfer_cap;
 
 use super::auth::{self, PasswordHash};
 use super::json::Json;
@@ -73,6 +74,10 @@ pub enum Kind {
     /// The Web UI's theme (D63, `super::theme`): an id, listed as `[value, text]` like
     /// [`Kind::Language`], the built-ins and the third-party files.
     Theme,
+    /// The transfer cap's Count traffic (D108, `frontend::transfer_cap::scope_choices`):
+    /// always, on metered connections, or while an adapter is connected (its network rule),
+    /// listed as `[value, text]` like [`Kind::Network`].
+    CapScope,
 }
 
 impl Kind {
@@ -86,7 +91,7 @@ impl Kind {
             Kind::Enum(_) => "enum",
             Kind::Password => "password",
             Kind::Schedule => "schedule",
-            Kind::Language | Kind::Network | Kind::Theme => "choice",
+            Kind::Language | Kind::Network | Kind::Theme | Kind::CapScope => "choice",
         }
     }
 }
@@ -418,6 +423,15 @@ pub(crate) static FIELDS: &[Field] = &[
         Kind::Text,
         |w| Value::Str(network::range_of(&w.settings.network_rule)),
         |w, v| w.settings.network_rule = network::rule_for_range(&w.settings.network_rule, &string(v))
+    ),
+    // Transfer Cap's Count traffic (D108): the scope and, for an adapter, its rule; both
+    // engine rows (`transfer_cap_scope`, `transfer_cap_adapter`) stay on Advanced
+    field!(
+        "transfer_cap.scope",
+        Some(S::PrefCapScope),
+        Kind::CapScope,
+        |w| Value::Str(transfer_cap::scope_of(&w.settings)),
+        |w, v| transfer_cap::set_scope(&mut w.settings, &string(v))
     ),
     // Disk Cache: each box before its number (changes apply in this order)
     field!(
@@ -824,6 +838,13 @@ const LABELS: &[(&str, S)] = &[
     ("disk_in_order", S::PrefDiskInOrder),
     ("append_incomplete_ext", S::PrefAppendIncomplete),
     ("preallocate_files", S::PrefPreallocate),
+    ("transfer_cap_enabled", S::PrefCapEnable),
+    ("transfer_cap_type", S::PrefCapType),
+    ("transfer_cap_mib", S::PrefCapAmount),
+    ("transfer_cap_period", S::PrefCapPeriod),
+    ("transfer_cap_days", S::PrefCapDays),
+    ("transfer_cap_reset_day", S::PrefCapResetDay),
+    ("transfer_cap_warn", S::PrefCapWarn),
 ];
 
 /// Engine settings the pages show without a caption: a number beside its check box, whose
@@ -977,6 +998,14 @@ impl Def {
             Kind::Lines => Ok(Value::Str(text.replace("\r\n", "\n").replace('\r', "\n"))),
             Kind::Theme if theme::valid_id(t) => Ok(Value::Str(t.to_owned())),
             Kind::Theme => Err(tr!(PrefBadTheme).to_owned()),
+            // `transfer_cap::set_scope`'s values: a scope, or an adapter's rule
+            Kind::CapScope => match t {
+                "0" | "1" | "2" => Ok(Value::Str(t.to_owned())),
+                _ if t.strip_prefix("adapter:").is_some_and(|id| !id.trim().is_empty()) => {
+                    Ok(Value::Str(t.to_owned()))
+                }
+                _ => Err(tr!(SettingNotOneOf, value = t, options = "0, 1, adapter:<id>")),
+            },
             Kind::Schedule => match scheduler::parse_table(t) {
                 Some(_) => Ok(Value::Str(t.to_owned())),
                 None => Err(tr!(SettingBadSchedule, count = scheduler::CELLS)),
@@ -1079,6 +1108,66 @@ fn group(title: Option<&str>, items: Vec<Json>) -> Json {
 
 fn page(id: &str, title: &str, groups: Vec<Json>) -> Json {
     Json::obj().with("id", id).with("title", title).with("groups", Json::Arr(groups))
+}
+
+/// `[value, text]` pairs for an item's `choices`.
+fn choices(list: Vec<(String, String)>) -> Json {
+    Json::Arr(list.into_iter().map(|(v, t)| Json::Arr(vec![v.into(), t.into()])).collect())
+}
+
+/// Transfer Cap (D108), `frontend::pref_pages::transfer_cap_page`'s fields, greyed as its
+/// `needs` / `unless` say. The engine rows keep their ids; the drop-downs over a number come
+/// as the item's `choices`, the amount with its MB / GB unit (`unit`: the page shows the MiB
+/// in either and sends MiB), and the usage lines, chart and buttons act at once
+/// (`GET /pa/session/usage`, `POST /pa/session/usage/reset`, `POST /pa/session/cap/resume`).
+fn transfer_cap_page() -> Json {
+    const ON: &str = transfer_cap::CAP_ENABLE;
+    let both = format!("{ON} {}", transfer_cap::CAP_PERIOD);
+    page(
+        "transfer_cap",
+        tr!(PageTransferCap),
+        vec![
+            group(None, vec![f(ON)]),
+            group(
+                Some(tr!(PrefCapSettings)),
+                vec![
+                    enabled_by(
+                        f("transfer_cap_type").with("choices", choices(transfer_cap::type_choices())),
+                        ON,
+                    ),
+                    enabled_by(f("transfer_cap_mib").with("unit", choices(transfer_cap::unit_choices())), ON),
+                    enabled_by(
+                        f(transfer_cap::CAP_PERIOD).with("choices", choices(transfer_cap::period_choices())),
+                        ON,
+                    ),
+                    disabled_by(
+                        enabled_by(f("transfer_cap_days"), ON).with("indent", true),
+                        transfer_cap::CAP_PERIOD,
+                    ),
+                    enabled_by(f("transfer_cap_reset_day"), &both).with("indent", true),
+                    enabled_by(f("transfer_cap.scope"), ON),
+                    enabled_by(f("transfer_cap_warn"), ON),
+                    note(tr!(PrefCapNote)),
+                ],
+            ),
+            group(
+                Some(tr!(PrefCapHistory)),
+                vec![
+                    Json::obj().with("usage", true).with("help", lang::help(H::PrefCapHistory)),
+                    row(vec![
+                        Json::obj()
+                            .with("button", lang::plain(tr!(CapReset)))
+                            .with("action", "cap_reset")
+                            .with("help", lang::help(H::CapReset)),
+                        Json::obj()
+                            .with("button", lang::plain(tr!(CapResume)))
+                            .with("action", "cap_resume")
+                            .with("help", lang::help(H::CapResume)),
+                    ]),
+                ],
+            ),
+        ],
+    )
 }
 
 /// The tree, in µTorrent 2.2.1's order; Disk Cache and Rookparcel's Disk I/O and Trackers sit
@@ -1275,6 +1364,7 @@ fn pages(settings_dir: &Path, hosted: bool, run_open: bool) -> Vec<Json> {
                 group(Some(tr!(PrefIpFilter)), ip_filter),
             ],
         ),
+        transfer_cap_page(),
         page(
             "queueing",
             tr!(PageQueueing),
@@ -1538,6 +1628,11 @@ pub(crate) fn model(shared: &Shared, st: &State, run: RunGate) -> Json {
                 let options = choices.into_iter().map(|(v, t)| Json::Arr(vec![v.into(), t.into()])).collect();
                 j.set("options", Json::Arr(options));
             }
+            Kind::CapScope => {
+                let choices = transfer_cap::scope_choices(&w.settings);
+                let options = choices.into_iter().map(|(v, t)| Json::Arr(vec![v.into(), t.into()])).collect();
+                j.set("options", Json::Arr(options));
+            }
             Kind::Theme => {
                 let choices = theme::choices(&shared.settings_dir, &w.prefs.theme);
                 let options = choices.into_iter().map(|(v, t)| Json::Arr(vec![v.into(), t.into()])).collect();
@@ -1791,6 +1886,10 @@ pub(crate) fn validate(w: &Working) -> Result<(), Refusal> {
     }
     if let Err(why) = network::check_rule(&w.settings.network_rule) {
         return refuse("net.network_range", &why);
+    }
+    // the GUIs' check (D108); the page's Count traffic is `transfer_cap.scope` here
+    if let Err((id, why)) = transfer_cap::check(&w.settings) {
+        return refuse(if id == transfer_cap::CAP_SCOPE { "transfer_cap.scope" } else { id }, &why);
     }
     if !theme::valid_id(&w.prefs.theme) {
         return refuse("webui.theme", tr!(PrefBadTheme));
@@ -2833,6 +2932,119 @@ mod tests {
         assert_eq!(text("enable_dht"), lang::help(H::PrefDht));
         assert_eq!(text("connection_speed"), lang::help(H::AdvConnectionSpeed));
         assert_eq!(text("webui.ban_duration"), lang::help(H::WebBanFor));
+        // Transfer Cap (D108): the GUIs' texts (`frontend::pref_pages::item_help`)
+        assert_eq!(text("transfer_cap_enabled"), lang::help(H::PrefCapEnable));
+        assert_eq!(text("transfer_cap_type"), lang::help(H::PrefCapType));
+        assert_eq!(text("transfer_cap_mib"), lang::help(H::PrefCapAmount));
+        assert_eq!(text("transfer_cap_period"), lang::help(H::PrefCapPeriod));
+        assert_eq!(text("transfer_cap_days"), lang::help(H::PrefCapDays));
+        assert_eq!(text("transfer_cap_reset_day"), lang::help(H::PrefCapResetDay));
+        assert_eq!(text("transfer_cap.scope"), lang::help(H::PrefCapScope));
+        assert_eq!(text("transfer_cap_warn"), lang::help(H::PrefCapWarn));
+        // Count traffic lists always, metered, then the adapters
+        let scope = fields.get("transfer_cap.scope").unwrap();
+        assert_eq!(scope.get("type").and_then(Json::as_str), Some("choice"));
+        let Some(Json::Arr(options)) = scope.get("options") else { panic!("{scope:?}") };
+        assert_eq!(options[0], Json::Arr(vec!["0".into(), "Always".into()]));
+        assert_eq!(options[1], Json::Arr(vec!["1".into(), "On metered connections".into()]));
+    }
+
+    /// Transfer Cap (D108): the page holds `frontend::pref_pages::transfer_cap_page`'s fields,
+    /// greyed as its `needs` / `unless` say, and refuses what `transfer_cap::check` refuses.
+    #[test]
+    fn the_transfer_cap_page() {
+        let pages_json = pages(Path::new("S"), false, true);
+        let page =
+            pages_json.iter().find(|p| p.get("id").and_then(Json::as_str) == Some("transfer_cap")).unwrap();
+        let text = page.to_json();
+        assert_eq!(page.get("title").and_then(Json::as_str), Some("Transfer Cap"));
+        for id in [
+            "transfer_cap_enabled",
+            "transfer_cap_type",
+            "transfer_cap_mib",
+            "transfer_cap_period",
+            "transfer_cap_days",
+            "transfer_cap_reset_day",
+            "transfer_cap.scope",
+            "transfer_cap_warn",
+        ] {
+            assert!(text.contains(&format!(r#""f":"{id}""#)), "{id} is not on the page: {text}");
+        }
+        // the shared page's fields are all here (the unit is the amount's `unit` here)
+        let shared = pref_pages::pages(pref_pages::Features::default());
+        let cap = shared.iter().find(|p| p.key == "transfer_cap").unwrap();
+        for it in &cap.items {
+            if let pref_pages::Item::Field(f) = it {
+                let id = match f.key {
+                    transfer_cap::CAP_SCOPE => "transfer_cap.scope",
+                    transfer_cap::CAP_UNIT => continue,
+                    k => k,
+                };
+                assert!(text.contains(&format!(r#""f":"{id}""#)), "{id} is not on the page");
+            }
+        }
+        assert!(text.contains(r#""f":"transfer_cap_days","enabled_by":"transfer_cap_enabled","indent":true,"disabled_by":"transfer_cap_period""#), "{text}");
+        assert!(
+            text.contains(
+                r#""f":"transfer_cap_reset_day","enabled_by":"transfer_cap_enabled transfer_cap_period""#
+            ),
+            "{text}"
+        );
+        assert!(text.contains(r#""unit":[["0","MB"],["1","GB"]]"#), "{text}");
+        assert!(
+            text.contains(r#""choices":[["0","Uploads"],["1","Downloads"],["2","Uploads + Downloads"]]"#),
+            "{text}"
+        );
+        assert!(text.contains(r#""action":"cap_reset""#) && text.contains(r#""action":"cap_resume""#));
+        assert!(text.contains(r#""button":"Reset History""#), "{text}");
+        assert!(text.contains(r#""usage":true"#));
+
+        let st = state();
+        let w = edited(
+            &st,
+            r#"{"transfer_cap_enabled":true,"transfer_cap_mib":10240,"transfer_cap_period":1,"transfer_cap_reset_day":15,"transfer_cap_type":1}"#,
+        )
+        .unwrap();
+        let s = &w.settings;
+        assert!(s.transfer_cap_enabled);
+        assert_eq!(
+            (s.transfer_cap_mib, s.transfer_cap_period, s.transfer_cap_reset_day, s.transfer_cap_type),
+            (10240, 1, 15, 1)
+        );
+        // Count traffic: a scope, or an adapter's rule
+        let w = edited(&st, r#"{"transfer_cap.scope":"1"}"#).unwrap();
+        assert_eq!(w.settings.transfer_cap_scope, 1);
+        let w = edited(&st, r#"{"transfer_cap_enabled":true,"transfer_cap.scope":"adapter:en0"}"#).unwrap();
+        assert_eq!(
+            (w.settings.transfer_cap_scope, w.settings.transfer_cap_adapter.as_str()),
+            (2, "adapter:en0")
+        );
+        assert_eq!(
+            Def::Own(FIELDS.iter().find(|f| f.id == "transfer_cap.scope").unwrap()).get(&w),
+            Value::Str("adapter:en0".into())
+        );
+        let bad = |body: &str| edited(&st, body).err().unwrap();
+        assert_eq!(bad(r#"{"transfer_cap.scope":"eth0"}"#).0, "transfer_cap.scope");
+        assert_eq!(bad(r#"{"transfer_cap.scope":"adapter:"}"#).0, "transfer_cap.scope");
+        // transfer_cap::check: an adapter named when the adapter scope is chosen
+        assert_eq!(
+            bad(r#"{"transfer_cap_enabled":true,"transfer_cap.scope":"2"}"#),
+            ("transfer_cap.scope".to_owned(), tr!(CapBadAdapter).to_owned())
+        );
+        // off, the same choice is kept for later
+        assert!(edited(&st, r#"{"transfer_cap.scope":"2"}"#).is_ok());
+        // the cap greater than zero, the days and type in range
+        assert!(bad(r#"{"transfer_cap_mib":0}"#).1.contains("outside"));
+        assert_eq!(bad(r#"{"transfer_cap_days":32}"#).0, "transfer_cap_days");
+        assert_eq!(bad(r#"{"transfer_cap_reset_day":0}"#).0, "transfer_cap_reset_day");
+        assert_eq!(bad(r#"{"transfer_cap_type":3}"#).0, "transfer_cap_type");
+        assert_eq!(bad(r#"{"transfer_cap_period":2}"#).0, "transfer_cap_period");
+        let mut zero = state();
+        zero.settings.transfer_cap_mib = 0;
+        assert_eq!(
+            edited(&zero, r#"{"transfer_cap_enabled":true}"#).err().unwrap(),
+            ("transfer_cap_mib".to_owned(), tr!(CapBadAmount).to_owned())
+        );
     }
 
     #[test]
@@ -2857,6 +3069,7 @@ mod tests {
                 "connection",
                 "bandwidth",
                 "bittorrent",
+                "transfer_cap",
                 "queueing",
                 "scheduler",
                 "webui",
@@ -2870,15 +3083,17 @@ mod tests {
         let titles: Vec<&str> =
             pages_json.iter().map(|p| p.get("title").and_then(Json::as_str).unwrap()).collect();
         assert_eq!(titles[1], "UI Settings");
-        assert_eq!(titles[9], "Gaming");
-        assert_eq!(pages_json[9].get("under"), None, "a page of its own above Advanced (D80)");
-        assert_eq!(titles[11], "Disk Cache");
-        assert_eq!(titles[12], "Trackers");
-        assert_eq!(pages_json[11].get("under").and_then(Json::as_str), Some("advanced"));
+        // µTorrent's place for it (D108)
+        assert_eq!(titles[6], "Transfer Cap");
+        assert_eq!(titles[10], "Gaming");
+        assert_eq!(pages_json[10].get("under"), None, "a page of its own above Advanced (D80)");
+        assert_eq!(titles[12], "Disk Cache");
+        assert_eq!(titles[13], "Trackers");
         assert_eq!(pages_json[12].get("under").and_then(Json::as_str), Some("advanced"));
-        assert_eq!(titles[13], "Run Program");
         assert_eq!(pages_json[13].get("under").and_then(Json::as_str), Some("advanced"));
-        assert_eq!(pages_json[10].get("advanced"), Some(&Json::Bool(true)));
+        assert_eq!(titles[14], "Run Program");
+        assert_eq!(pages_json[14].get("under").and_then(Json::as_str), Some("advanced"));
+        assert_eq!(pages_json[11].get("advanced"), Some(&Json::Bool(true)));
         let mut placed = Vec::new();
         fn walk(items: &[Json], placed: &mut Vec<String>) {
             for it in items {

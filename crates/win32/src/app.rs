@@ -20,8 +20,9 @@ use rookparcel_core::run_program::RunProgram;
 use rookparcel_core::util::lockfile;
 use rookparcel_core::util::time::{local_utc_offset, unix_now};
 use rookparcel_core::{
-    AddTorrentParams, Alert, IpFilter, MockConfig, MoveCompleted, MoveFlags, QueueMove, RemoveFlags, Session,
-    SessionHandle, SessionParams, SessionStats, Settings, TorrentFlags, TorrentId, TorrentSource, same_dir,
+    AddTorrentParams, Alert, CapEvent, IpFilter, MockConfig, MoveCompleted, MoveFlags, QueueMove,
+    RemoveFlags, Session, SessionHandle, SessionParams, SessionStats, Settings, TorrentFlags, TorrentId,
+    TorrentSource, same_dir,
 };
 use rookparcel_frontend::auto_shutdown::{self, AutoShutdown, Mode as AutoMode, Step};
 use rookparcel_frontend::columns::Column;
@@ -3936,6 +3937,8 @@ unsafe fn on_alerts(hwnd: HWND) {
     let _timing = bench::span("on_alerts");
     let mut errors: Vec<String> = Vec::new();
     let mut balloons: Vec<String> = Vec::new();
+    // the transfer cap's (D108): they name no torrent, so a lock does not hold them back
+    let mut cap_balloons: Vec<String> = Vec::new();
     let mut suspend = None;
     let mut magnet_ready = false;
     let mut adapters = false;
@@ -4178,6 +4181,16 @@ unsafe fn on_alerts(hwnd: HWND) {
                 Alert::NetworkAdapters(_) => adapters = true,
                 // the transfer cap's history (D108), for Preferences and the Speed tab
                 Alert::UsageHistory(_) => {}
+                // the transfer cap's notices (D108) in the user's language; the warning and the
+                // stop in a balloon too
+                Alert::TransferCap { event, used, limit } => {
+                    let text = rookparcel_frontend::transfer_cap::alert_text(event, used, limit);
+                    a.detail.push_log(format!("{} {text}", now_hms()));
+                    if matches!(event, CapEvent::Warning | CapEvent::Reached) {
+                        cap_balloons.push(text);
+                    }
+                    lists_changed = true;
+                }
                 // Failed announces and scrapes are on the Trackers tab: public trackers that do
                 // not answer are common, and the engine logs a line of its own when a private
                 // torrent has no tracker left (`Torrent::trackers_went_silent`).
@@ -4235,11 +4248,17 @@ unsafe fn on_alerts(hwnd: HWND) {
         }
         // locked (D69): no balloon names a torrent, and the error boxes wait for the PIN
         let locked = is_locked();
-        if locked || with_app(|a| a.prefs.get_bool("ui.balloons", true)) != Some(true) {
+        let balloons_on = with_app(|a| a.prefs.get_bool("ui.balloons", true)) == Some(true);
+        if locked || !balloons_on {
             balloons.clear();
         }
         for name in balloons {
             tray::balloon(hwnd, tr!(BalloonComplete), &name);
+        }
+        if balloons_on {
+            for text in cap_balloons {
+                tray::balloon(hwnd, tr!(PageTransferCap), &text);
+            }
         }
         for e in errors {
             show_or_hold(hwnd, Popup::Error(e));
@@ -6905,6 +6924,15 @@ unsafe fn show_preferences_at(hwnd: HWND, page: usize) {
         }),
         // the UI Lock page (D71): saved at once, never on OK
         ui_lock: Box::new(move |owner, act| unsafe { ui_lock_page(hwnd, owner, act) }),
+        // the Transfer Cap page (D108): the engine's at once, never on OK
+        transfer_cap: Box::new(|act| {
+            use crate::preferences::CapAct;
+            with_app(|a| match act {
+                CapAct::History => a.handle.post_usage_history(),
+                CapAct::Reset => a.handle.reset_usage(),
+                CapAct::Resume => a.handle.ignore_transfer_cap(),
+            });
+        }),
     };
     if crate::preferences::show_at(hwnd, opts, &dir, hooks, page) {
         unsafe { update_menu(hwnd) };
@@ -10205,6 +10233,18 @@ unsafe fn on_notify(hwnd: HWND, nm: *const NMHDR) -> LRESULT {
             {
                 let download = limit_part((*(nm as *const NMMOUSE)).dwItemSpec) == Some(true);
                 limit_menu(hwnd, download);
+                0
+            }
+            // the network part, while it says "Stopped by transfer cap": the cap's page, as
+            // µTorrent's status bar led there (D108)
+            (IDC_STATUS, NM_CLICK)
+                if with_app(|a| {
+                    a.stats.transfer_cap.stopped
+                        && (*(nm as *const NMMOUSE)).dwItemSpec == usize::from(a.updates.notice().is_some())
+                })
+                .unwrap_or(false) =>
+            {
+                show_preferences_at(hwnd, crate::preferences::PAGE_TRANSFER_CAP);
                 0
             }
             // the network part, while it says the listen port is in use

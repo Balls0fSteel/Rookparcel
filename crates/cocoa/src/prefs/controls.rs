@@ -23,7 +23,7 @@ use rookparcel_frontend::lang::{self, H};
 use rookparcel_frontend::options::Options;
 use rookparcel_frontend::pref_pages::{self, Control, Field, Item, Page, TextKind};
 
-use super::{Act, Ctl, FieldUi, LockUi, advanced, sched_grid};
+use super::{Act, CapUi, Ctl, FieldUi, LockUi, advanced, cap_chart, sched_grid};
 use crate::canvas::RPCanvas;
 use crate::commands::Command;
 use crate::ui::{self, layout};
@@ -60,6 +60,8 @@ pub(crate) struct Builder {
     pub lock: LockUi,
     pub advanced: Option<advanced::Advanced>,
     pub sched: Option<Retained<RPCanvas>>,
+    /// Transfer Cap's usage lines, chart and Resume Anyway (D108).
+    pub cap: CapUi,
     /// The multi-line boxes' end-of-editing observers, kept with the window.
     pub observers: Vec<Retained<ProtocolObject<dyn NSObjectProtocol>>>,
     /// The widest page's grid (the window is made wide enough for it).
@@ -78,6 +80,7 @@ impl Builder {
             lock: LockUi::default(),
             advanced: None,
             sched: None,
+            cap: CapUi::default(),
             observers: Vec::new(),
             widest: 0.0,
         }
@@ -133,6 +136,9 @@ impl Builder {
                     if let Some(form) = action.pin_form() {
                         self.lock.buttons.push((form, b.clone()));
                     }
+                    if *action == pref_pages::Action::ResumeAnyway {
+                        self.cap.resume = Some(b.clone());
+                    }
                     match &last {
                         Some(row) => {
                             row.addArrangedSubview(&b);
@@ -182,6 +188,19 @@ impl Builder {
                 Item::AdvancedTable => {
                     let view = advanced::build(self);
                     rows.push(Row::Wide(view));
+                    last = None;
+                }
+                Item::CapUsage => {
+                    let l = ui::wrapping_label("", mtm);
+                    l.setPreferredMaxLayoutWidth(NOTE_WIDTH);
+                    l.setSelectable(true);
+                    self.help(&l, pref_pages::item_help(item));
+                    rows.push(Row::Pair(None, into_view(&l)));
+                    let chart = cap_chart::build(mtm);
+                    self.help(&chart, pref_pages::item_help(item));
+                    rows.push(Row::Wide(Retained::into_super(chart.clone())));
+                    self.cap.lines = Some(l);
+                    self.cap.chart = Some(chart);
                     last = None;
                 }
                 Item::SchedTable => {

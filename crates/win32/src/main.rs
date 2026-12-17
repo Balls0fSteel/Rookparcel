@@ -15,6 +15,8 @@ mod add;
 #[cfg(windows)]
 mod app;
 #[cfg(windows)]
+mod cap_chart;
+#[cfg(windows)]
 mod closing;
 #[cfg(windows)]
 mod controls;

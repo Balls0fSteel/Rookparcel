@@ -53,8 +53,8 @@ use rookparcel_core::run_program::RunProgram;
 use rookparcel_core::util::private_file;
 use rookparcel_core::util::time::local_utc_offset;
 use rookparcel_core::{
-    Alert, AnnounceEntry, Bitfield, FileEntry, MoveCompleted, PartialPiece, PeerInfo, PeerSourceEntry,
-    SessionHandle, SessionStats, Settings, TorrentFlags, TorrentId, TorrentStatus,
+    Alert, AnnounceEntry, Bitfield, CapEvent, FileEntry, MoveCompleted, PartialPiece, PeerInfo,
+    PeerSourceEntry, SessionHandle, SessionStats, Settings, TorrentFlags, TorrentId, TorrentStatus,
 };
 use rookparcel_frontend::exclude::Pending;
 use rookparcel_frontend::geoip::GeoIp;
@@ -631,6 +631,9 @@ pub(crate) struct State {
     pub hosted: bool,
     pub next_version: u64,
     pub stats: SessionStats,
+    /// The transfer cap's notice (D108): the last Warning or Reached, numbered so a page shows
+    /// each once; a Cleared takes it away. The status bar carries it ([`native`]).
+    pub cap_notice: Option<(u64, String)>,
     pub settings: Settings,
     pub prefs: Prefs,
     /// Where third-party themes are looked for ([`Shared::settings_dir`]).
@@ -1441,6 +1444,7 @@ impl WebUi {
                 hosted: hosted.is_some(),
                 next_version: 1,
                 stats: SessionStats::default(),
+                cap_notice: None,
                 settings,
                 prefs,
                 username,
@@ -1926,6 +1930,7 @@ impl WebUi {
                     st.stats = *s;
                     ticked = true;
                 }
+                Alert::TransferCap { event, used, limit } => st.on_transfer_cap(*event, *used, *limit),
                 Alert::FileList { id, files } => {
                     st.reply(*id, ReplyKind::Files, Reply::Files(files.clone()));
                     replied = true;
@@ -2219,10 +2224,27 @@ fn logged(a: &Alert) -> bool {
 }
 
 impl State {
+    /// The transfer cap's notice (D108) for the pages' banner, as the GUIs' notification.
+    fn on_transfer_cap(&mut self, event: CapEvent, used: u64, limit: u64) {
+        self.cap_notice = match event {
+            CapEvent::Warning | CapEvent::Reached => {
+                let seq = self.cap_notice.as_ref().map_or(0, |n| n.0) + 1;
+                Some((seq, rookparcel_frontend::transfer_cap::alert_text(event, used, limit)))
+            }
+            CapEvent::Cleared => None,
+        };
+    }
+
     /// Appends an alert's line to the Logger ring: `name: message` for a torrent's alert.
     fn log_line(&mut self, a: &Alert, now: i64) {
         let torrent = a.torrent();
-        let message = a.message();
+        let message = match a {
+            // the GUIs' translated line (`frontend::app::alerts`)
+            Alert::TransferCap { event, used, limit } => {
+                rookparcel_frontend::transfer_cap::alert_text(*event, *used, *limit)
+            }
+            _ => a.message(),
+        };
         let text = match torrent.and_then(|id| self.torrents.get(&id)) {
             // some messages (added, failed to add) name the torrent themselves
             Some(e) if !e.status.name.is_empty() && !message.starts_with(&e.status.name) => {
@@ -2828,6 +2850,7 @@ impl State {
             hosted: false,
             next_version: 1,
             stats: SessionStats::default(),
+            cap_notice: None,
             settings: Settings::default(),
             prefs: Prefs { alt_dl_limit: 0, alt_up_limit: 0, ..Prefs::defaults("", &Settings::default()) },
             username: "admin".into(),

@@ -37,22 +37,34 @@ enum Via {
 
 thread_local! {
     static VIA: Cell<Via> = const { Cell::new(Via::Unknown) };
-    static QUEUE: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    /// (title, body) waiting for the answer.
+    static QUEUE: RefCell<Vec<(String, String)>> = const { RefCell::new(Vec::new()) };
     static COUNT: Cell<u64> = const { Cell::new(0) };
 }
 
 /// Downloads that completed (`Events::completed`), by name.
 pub fn completed(names: &[String]) {
-    if !crate::app::peek(|c| c.gui_options().balloons).unwrap_or(true) {
+    let title = tr!(BalloonComplete);
+    post_all(names.iter().map(|n| (title.to_owned(), n.clone())).collect());
+}
+
+/// The transfer cap's warning or stop (`Events::cap_notices`, D108).
+pub fn cap(texts: &[String]) {
+    let title = rookparcel_frontend::lang::text(rookparcel_frontend::lang::S::PageTransferCap);
+    post_all(texts.iter().map(|t| (crate::ui::text(title), t.clone())).collect());
+}
+
+fn post_all(items: Vec<(String, String)>) {
+    if items.is_empty() || !crate::app::peek(|c| c.gui_options().balloons).unwrap_or(true) {
         return;
     }
     match VIA.with(Cell::get) {
-        Via::User => names.iter().for_each(|n| post_user(n)),
-        Via::Legacy => names.iter().for_each(|n| post_legacy(n)),
+        Via::User => items.iter().for_each(|(t, b)| post_user(t, b)),
+        Via::Legacy => items.iter().for_each(|(t, b)| post_legacy(t, b)),
         Via::Nowhere => {}
-        Via::Asking => QUEUE.with(|q| q.borrow_mut().extend(names.iter().cloned())),
+        Via::Asking => QUEUE.with(|q| q.borrow_mut().extend(items)),
         Via::Unknown => {
-            QUEUE.with(|q| q.borrow_mut().extend(names.iter().cloned()));
+            QUEUE.with(|q| q.borrow_mut().extend(items));
             if super::assoc::bundle_id().is_none() {
                 eprintln!("notifications: none outside Rookparcel.app (no bundle id)");
                 QUEUE.with(|q| q.borrow_mut().clear());
@@ -93,8 +105,8 @@ fn answered(via: Via, why: String) {
     if crate::lock::is_locked() {
         return;
     }
-    for n in queued {
-        if via == Via::User { post_user(&n) } else { post_legacy(&n) }
+    for (t, b) in queued {
+        if via == Via::User { post_user(&t, &b) } else { post_legacy(&t, &b) }
     }
 }
 
@@ -106,26 +118,26 @@ fn next_id() -> String {
     format!("complete-{}-{n}", std::process::id())
 }
 
-fn post_user(name: &str) {
+fn post_user(title: &str, name: &str) {
     let content = UNMutableNotificationContent::new();
-    content.setTitle(&NSString::from_str(tr!(BalloonComplete)));
+    content.setTitle(&NSString::from_str(title));
     content.setBody(&NSString::from_str(name));
     let request = UNNotificationRequest::requestWithIdentifier_content_trigger(
         &NSString::from_str(&next_id()),
         &content,
         None,
     );
-    let name = name.to_owned();
+    let (title, name) = (title.to_owned(), name.to_owned());
     let done = RcBlock::new(move |error: *mut NSError| {
         // SAFETY: null or an error valid for this call.
         match unsafe { error.as_ref() } {
             Some(e) => {
                 let why = e.localizedDescription().to_string();
                 eprintln!("notifications: {name}: {why}; NSUserNotificationCenter from now on");
-                let name = name.clone();
+                let (title, name) = (title.clone(), name.clone());
                 mainq::on_main(move || {
                     VIA.with(|v| v.set(Via::Legacy));
-                    post_legacy(&name);
+                    post_legacy(&title, &name);
                 });
             }
             None => eprintln!("notifications: posted \"{name}\""),
@@ -136,9 +148,9 @@ fn post_user(name: &str) {
 }
 
 #[allow(deprecated)]
-fn post_legacy(name: &str) {
+fn post_legacy(title: &str, name: &str) {
     let n = NSUserNotification::new();
-    n.setTitle(Some(&NSString::from_str(tr!(BalloonComplete))));
+    n.setTitle(Some(&NSString::from_str(title)));
     n.setInformativeText(Some(&NSString::from_str(name)));
     n.setIdentifier(Some(&NSString::from_str(&next_id())));
     let center: Retained<NSUserNotificationCenter> =

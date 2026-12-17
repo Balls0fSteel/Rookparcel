@@ -1086,6 +1086,11 @@ fn status_bar(st: &State) -> Json {
         // "Waiting for the network" (D54; empty otherwise) and where trackers see us
         .with("net", rookparcel_frontend::network::status_text(s).unwrap_or_default())
         .with("net_tip", rookparcel_frontend::network::tooltip(s))
+        // the transfer cap holds (D108): a click on the network part opens its page
+        .with("cap_stopped", s.transfer_cap.stopped)
+        // its last Warning or Reached (`State::cap_notice`), for the page's banner
+        .with("cap_notice", st.cap_notice.as_ref().map_or(String::new(), |n| n.1.clone()))
+        .with("cap_seq", st.cap_notice.as_ref().map_or(0, |n| n.0))
         .with("dht", s.dht_nodes)
         .with("down", fmt::speed_always(s.download_rate))
         .with("up", fmt::speed_always(s.upload_rate))
@@ -1179,6 +1184,30 @@ mod tests {
             })
             .collect();
         PartialPiece { piece, size: 2_000_000, blocks }
+    }
+
+    /// The transfer cap in the status bar (D108): the stop for the network part's click, and
+    /// the last Warning or Reached for the banner until a Cleared.
+    #[test]
+    fn the_status_bar_carries_the_transfer_cap() {
+        use rookparcel_core::CapEvent;
+        let mut st = State::for_tests();
+        let bar = status_bar(&st);
+        assert_eq!(bar.get("cap_stopped"), Some(&Json::Bool(false)));
+        assert_eq!(bar.get("cap_notice"), Some(&Json::from("")));
+        st.on_transfer_cap(CapEvent::Warning, 900 << 20, 1000 << 20);
+        assert_eq!(status_bar(&st).get("cap_seq"), Some(&Json::Int(1)));
+        st.on_transfer_cap(CapEvent::Reached, 1000 << 20, 1000 << 20);
+        st.stats.transfer_cap.stopped = true;
+        let bar = status_bar(&st);
+        assert_eq!(bar.get("cap_seq"), Some(&Json::Int(2)));
+        assert_eq!(bar.get("cap_stopped"), Some(&Json::Bool(true)));
+        let notice = bar.get("cap_notice").and_then(Json::as_str).unwrap();
+        assert!(notice.starts_with("Transfer cap reached (0.98 GB of 0.98 GB)"), "{notice}");
+        // the network part says so (`network::status_text`)
+        assert_eq!(bar.get("net").and_then(Json::as_str), Some("Stopped by transfer cap"));
+        st.on_transfer_cap(CapEvent::Cleared, 0, 1000 << 20);
+        assert_eq!(status_bar(&st).get("cap_notice"), Some(&Json::from("")));
     }
 
     #[test]

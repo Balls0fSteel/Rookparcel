@@ -1950,4 +1950,100 @@ strings! {
     AddSuspicious = "This torrent looks suspicious. The files the reasons name start unchecked.";
     /// The Add New Torrent window: the same, when no other file would be left to download.
     AddSuspiciousAll = "This torrent looks suspicious.";
+
+    // ---- The transfer cap (D108): Preferences > Transfer Cap, the status bar, its notices
+
+    /// Preferences: the page's name in the page tree (µTorrent 2.2.1's page).
+    PageTransferCap = "Transfer Cap";
+    /// Transfer Cap: the switch for the whole page.
+    PrefCapEnable = "&Enable Transfer Cap";
+    /// Transfer Cap: a group's title.
+    PrefCapSettings = "Cap Settings";
+    /// Transfer Cap: which traffic counts; one of the three choices below follows.
+    PrefCapType = "&Limit type:";
+    /// Transfer Cap: a Limit type choice.
+    CapTypeUp = "Uploads";
+    /// Transfer Cap: a Limit type choice.
+    CapTypeDown = "Downloads";
+    /// Transfer Cap: a Limit type choice.
+    CapTypeBoth = "Uploads + Downloads";
+    /// Transfer Cap: the amount of data; a unit (MB or GB) follows.
+    PrefCapAmount = "&Bandwidth cap:";
+    /// Transfer Cap: the span of days the cap covers; one of the two choices below follows.
+    PrefCapPeriod = "Time &period:";
+    /// Transfer Cap: a Time period choice: today and the days before it, as many as "Days" says.
+    CapPeriodRolling = "The last days";
+    /// Transfer Cap: a Time period choice: from a day of each month, as a phone plan's bill.
+    CapPeriodMonthly = "Each month";
+    /// Transfer Cap: how many days the last-days period covers (1 to 31).
+    PrefCapDays = "&Days:";
+    /// Transfer Cap: the day of the month a monthly period starts again (1 to 31).
+    PrefCapResetDay = "&Starts on day:";
+    /// Transfer Cap: when traffic counts toward the cap; one of the choices below follows.
+    PrefCapScope = "&Count traffic:";
+    /// Transfer Cap: a Count traffic choice.
+    CapScopeAlways = "Always";
+    /// Transfer Cap: a Count traffic choice: when the system says the connection is metered
+    /// (a mobile plan, a hotspot).
+    CapScopeMetered = "On metered connections";
+    /// Transfer Cap: a Count traffic choice. {name} is a network adapter's name.
+    CapScopeAdapter = "While {name} is connected";
+    /// Transfer Cap: a check box.
+    PrefCapWarn = "&Warn me at 90 % of the cap";
+    /// Transfer Cap: a note under the settings.
+    PrefCapNote = "Counts all of Rookparcel's traffic on the network, headers included, so your provider's meter may still differ a little. RSS feeds, searches and update checks are not counted.";
+    /// Transfer Cap: a group's title (µTorrent 2.2.1's text).
+    PrefCapHistory = "Usage history for selected period";
+    /// Transfer Cap and the status bar's tooltip. {used} and {cap} are sizes, {percent} is like
+    /// "45.3 %".
+    CapUsedOf = "{used} of {cap} used ({percent})";
+    /// Transfer Cap: shown instead of the usage while the cap is switched off.
+    CapOff = "The transfer cap is off.";
+    /// Transfer Cap: the period's uploads. {size} is like "1.25 GB".
+    CapUploaded = "Uploaded: {size}";
+    /// Transfer Cap: the period's downloads. {size} is like "1.25 GB".
+    CapDownloaded = "Downloaded: {size}";
+    /// Transfer Cap: {date} is the period's first day, like 2026-12-01.
+    CapSince = "Since {date}";
+    /// Transfer Cap: a monthly period's next start. {date} is like 2027-01-01.
+    CapNextStart = "Starts again on {date}";
+    /// Transfer Cap: the system does not say whether the connection is metered.
+    CapScopeUnknown = "This system cannot tell whether the connection is metered, so all traffic counts.";
+    /// Transfer Cap: the connection is not metered, or the chosen adapter is not connected.
+    CapScopeOff = "The cap does not apply now: traffic does not count toward it.";
+    /// Transfer Cap: the history file could not be read when Rookparcel started.
+    CapProblemDamaged = "The usage history could not be read and started again.";
+    /// Transfer Cap: the history file cannot be written.
+    CapProblemSave = "The usage history cannot be saved.";
+    /// Transfer Cap: a button (µTorrent 2.2.1's text).
+    CapReset = "&Reset History";
+    /// The question after Reset History.
+    CapResetConfirm = "Reset the transfer cap's usage history? This cannot be undone.";
+    /// Transfer Cap and the status bar's menu: transfers run past the cap until the period
+    /// drops below it or the cap is changed.
+    CapResume = "Resume &Anyway";
+    /// The status bar while the cap holds every transfer (µTorrent 2.2.1's text).
+    CapStopped = "Stopped by transfer cap";
+    /// The status bar's tooltip on the text above (µTorrent 2.2.1's text).
+    CapStoppedTip = "Click to open the transfer cap settings";
+    /// The status bar after Resume Anyway, while the period is over the cap.
+    CapOverridden = "Over the transfer cap";
+    /// A notification and Logger line. {used} and {cap} are sizes, {percent} like "90.2 %".
+    CapWarning = "Transfer cap: {percent} used ({used} of {cap}).";
+    /// A notification and Logger line. {used} and {cap} are sizes.
+    CapReached = "Transfer cap reached ({used} of {cap}): every transfer is stopped.";
+    /// A notification and Logger line.
+    CapCleared = "Transfer cap: transfers run again.";
+    /// Preferences: why OK is refused (µTorrent 2.2.1's text).
+    CapBadAmount = "The transfer cap must be greater than zero.";
+    /// Preferences: why OK is refused: "While ... is connected" lost its adapter.
+    CapBadAdapter = "Choose the network adapter whose traffic counts toward the cap.";
+    /// Help > Statistics, a group's title: the bytes counted today on the network.
+    StatsToday = "Today";
+    /// Help > Statistics, a group's title.
+    StatsCap = "Transfer Cap";
+    /// Help > Statistics: the cap's usage, as CapUsedOf, or CapOff.
+    StatsCapUsed = "Used:";
+    /// Help > Statistics: the first day of the cap's period.
+    StatsCapSince = "Period Since:";
 }

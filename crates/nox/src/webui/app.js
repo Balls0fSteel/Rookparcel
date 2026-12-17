@@ -1550,6 +1550,9 @@
     // "Waiting for the network" while the chosen network is missing; the network parts'
     // tooltip says where trackers see us (D54)
     setText("st-net", s.net || "");
+    // stopped by the transfer cap: a click opens its page (D108), as µTorrent's status bar did
+    $("st-net").classList.toggle("link", !!s.cap_stopped);
+    capNotice(s.cap_notice, s.cap_seq);
     for (const id of ["st-net", "st-dht"]) {
       const el = $(id);
       if (s.net_tip !== undefined && el.title !== s.net_tip) el.title = s.net_tip;
@@ -1566,6 +1569,31 @@
     setText("st-up", bar("BarUp", s.up, s.up_limit, s.up_auto, s.up_total));
     lastStatus = s;
   }
+  $("st-net").addEventListener("click", () => {
+    if (!lastStatus || !lastStatus.cap_stopped || prefsDlg.open) return;
+    prefsPageId = "transfer_cap";
+    openPrefs();
+  });
+  // The transfer cap's Warning or Reached (D108), as the GUIs' notification: a banner until it
+  // is closed or the cap lets go; each notice once (its number is kept for this browser).
+  function capNotice(text, seq) {
+    // the number restarts with the server: the text (with its amounts) tells notices apart too
+    const id = seq + ":" + (text || "");
+    const show = !!text && id !== store.get("pa.capSeen", "");
+    $("cap-banner").hidden = !show;
+    if (show) setText("cap-banner-text", text);
+    $("cap-banner").dataset.id = id;
+  }
+  $("cap-banner-close").addEventListener("click", () => {
+    store.set("pa.capSeen", $("cap-banner").dataset.id);
+    $("cap-banner").hidden = true;
+  });
+  $("cap-banner-text").addEventListener("click", () => {
+    if (prefsDlg.open) return;
+    prefsPageId = "transfer_cap";
+    openPrefs();
+  });
+
   // ---- the status bar's limit menus: a click on the download or upload part offers the
   // global limits (the Bandwidth page's), the one set checked, and Custom... (that page)
   let lastStatus = null;
@@ -5278,6 +5306,10 @@
       el.appendChild(box);
     }
     updateEnabled(el);
+    // Transfer Cap (D108): its usage follows while the page is shown (after openPrefs shows the
+    // dialog, hence the microtask)
+    capPolls = 0;
+    if (page.id === "transfer_cap") Promise.resolve().then(pollCapUsage);
   }
   function renderItem(it) {
     if (it.row) {
@@ -5300,7 +5332,25 @@
       if (it.help) b.title = it.help;
       if (it.enabled_by) b.dataset.enabledBy = it.enabled_by;
       if (it.disabled_by) b.dataset.disabledBy = it.disabled_by;
+      // Resume Anyway only while the transfer cap holds (D108)
+      if (it.action === "cap_resume") b.disabled = !(capUsage && capUsage.stopped);
       return b;
+    }
+    if (it.usage) {
+      // the transfer cap's usage lines and daily chart (D108), filled by pollCapUsage
+      const box = document.createElement("div");
+      box.className = "cap-usage";
+      box.dataset.capUsage = "1";
+      if (it.help) box.title = it.help;
+      const lines = document.createElement("div");
+      lines.className = "cap-lines";
+      lines.setAttribute("aria-live", "polite");
+      const chart = document.createElement("div");
+      chart.className = "cap-chart";
+      box.appendChild(lines);
+      box.appendChild(chart);
+      if (capUsage) drawCapUsage(box, capUsage);
+      return box;
     }
     if (it.status) {
       // the fetched tracker list's (D66), block list's (D75) or country database's (D82) status
@@ -5365,13 +5415,19 @@
       l.appendChild(inp);
       l.appendChild(document.createTextNode(" " + f.label));
     } else {
-      l.className = "pf " + (f.type === "int" ? "num" : f.type === "enum" || f.type === "choice" ? "sel" : "txt");
+      l.className =
+        "pf " + (it.choices ? "sel" : f.type === "int" ? "num" : f.type === "enum" || f.type === "choice" ? "sel" : "txt");
       if (f.label) {
         const sp = document.createElement("span");
         sp.textContent = f.label;
         l.appendChild(sp);
       }
-      if (f.type === "enum") {
+      if (it.choices) {
+        // a drop-down over a number: the transfer cap's limit type and period (D108)
+        inp = document.createElement("select");
+        for (const [value, text] of it.choices) inp.appendChild(new Option(text, value));
+        inp.value = String(v);
+      } else if (f.type === "enum") {
         inp = document.createElement("select");
         f.options.forEach((o, i) => {
           const op = document.createElement("option");
@@ -5390,16 +5446,16 @@
         if (f.type === "int") {
           // kB/s on the page, bytes on the wire; a value that is not a whole kB shows rounded and
           // is kept unless the field is edited
-          const scale = it.kb ? 1024 : 1;
+          // the transfer cap's MiB (D108) in GB when it is a whole number of them, as
+          // frontend::transfer_cap::amount_of shows it
+          const scale = it.kb || (it.unit && v > 0 && v % 1024 === 0) ? 1024 : 1;
           const min = it.min !== undefined ? it.min : f.min;
           const max = it.max !== undefined ? it.max : f.max;
           inp.type = "number";
           inp.step = 1;
-          inp.min = Math.ceil(min / scale);
-          inp.max = Math.floor(max / scale);
           inp.dataset.min = min;
           inp.dataset.max = max;
-          inp.dataset.scale = scale;
+          setScale(inp, scale);
           inp.value = Math.trunc(v / scale);
         } else {
           inp.type = f.type === "password" || it.secret ? "password" : "text";
@@ -5426,7 +5482,21 @@
         if (!f.label) inp.setAttribute("aria-label", (by && by.label) || it.f);
       }
       l.appendChild(inp);
+      if (it.unit) {
+        // the amount's MB / GB beside it (D108): the number shown stays, its unit changes
+        const num = inp;
+        const u = document.createElement("select");
+        for (const [value, text] of it.unit) u.appendChild(new Option(text, value));
+        u.value = num.dataset.scale === "1024" ? "1" : "0";
+        if (f.label) u.setAttribute("aria-label", f.label);
+        u.addEventListener("change", () => {
+          setScale(num, u.value === "1" ? 1024 : 1);
+          num.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        l.appendChild(u);
+      }
     }
+    if (it.indent) l.classList.add("indent");
     inp.dataset.id = it.f;
     if (inp.dataset.fixed) {
       inp.disabled = true;
@@ -5437,6 +5507,12 @@
     markHelp(l, it.f);
     if (f.help) inp.title = f.help;
     return l;
+  }
+  /// A number's unit on the page (kB, or the transfer cap's MB / GB): its bounds follow.
+  function setScale(inp, scale) {
+    inp.dataset.scale = scale;
+    inp.min = Math.ceil(Number(inp.dataset.min) / scale);
+    inp.max = Math.floor(Number(inp.dataset.max) / scale);
   }
   /// A control's value as the server takes it; an int that is not a whole number comes back as
   /// the text, for the range check to refuse.
@@ -5662,8 +5738,121 @@
       updateTrackers();
     } else if (b.dataset.action === "update_ipfilter") {
       updateIpFilter();
+    } else if (b.dataset.action === "cap_reset") {
+      // Reset History (D108): at once, after µTorrent's question
+      if (!confirm(T("CapResetConfirm"))) return;
+      capAction("session/usage/reset");
+    } else if (b.dataset.action === "cap_resume") {
+      capAction("session/cap/resume");
     }
   });
+
+  // Preferences > Transfer Cap (D108): the usage lines and the chart of the last month, asked
+  // every few seconds while the page is shown (GET pa/session/usage, which also asks the engine
+  // for the history again); the buttons act at once, not on Apply.
+  let capUsage = null;
+  let capTimer = 0;
+  let capPolls = 0;
+  async function pollCapUsage() {
+    clearTimeout(capTimer);
+    const shown = () => prefsDlg.open && prefsModel && prefsPageId === "transfer_cap";
+    if (!shown()) return;
+    let u;
+    try {
+      u = await pa("session/usage");
+    } catch (e) {
+      return;
+    }
+    if (!shown()) return;
+    capUsage = u;
+    const box = $("prefs-page").querySelector("[data-cap-usage]");
+    if (box) drawCapUsage(box, u);
+    const resume = $("prefs-page").querySelector('button[data-action="cap_resume"]');
+    if (resume) resume.disabled = !u.stopped;
+    // the first answer may come before the engine's history: the next one soon after
+    clearTimeout(capTimer);
+    capTimer = setTimeout(pollCapUsage, capPolls++ < 1 ? 700 : 3000);
+  }
+  async function capAction(path) {
+    try {
+      await pa(path, {});
+    } catch (e) {
+      setPrefsMsg(e.msg || T("WebPrefsNotApplied"), true);
+      return;
+    }
+    capPolls = 0;
+    setTimeout(pollCapUsage, 300);
+  }
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  function svg(tag, attrs, parent) {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(el);
+    return el;
+  }
+  /// The lines, then the chart (frontend::transfer_cap::chart): a bar a day, downloads under
+  /// uploads; the cap's period shaded, its running total as a line against the dashed cap line.
+  function drawCapUsage(box, u) {
+    const lines = box.querySelector(".cap-lines");
+    lines.textContent = "";
+    for (const t of u.lines) {
+      const p = document.createElement("div");
+      p.textContent = t;
+      lines.appendChild(p);
+    }
+    const holder = box.querySelector(".cap-chart");
+    holder.textContent = "";
+    const days = u.chart.days;
+    if (!days.length) return;
+    const BW = 12, H = 120, TOP = 6, FOOT = 16;
+    const W = days.length * BW;
+    const top = Math.max(1, u.chart.top);
+    const y = (bytes) => TOP + (H - TOP) * (1 - bytes / top);
+    const g = svg("svg", { viewBox: `0 0 ${W} ${H + FOOT}`, class: "cap-svg", role: "img", "aria-label": T("PrefCapHistory") }, holder);
+    days.forEach((d, i) => {
+      const x = i * BW;
+      const day = svg("g", {}, g);
+      svg("title", {}, day).textContent = d.tip;
+      // the whole column, so the tip shows over an empty day too
+      svg("rect", { x, y: 0, width: BW, height: H, class: d.in ? "cap-in" : "cap-out" }, day);
+      const yDown = y(d.down);
+      if (d.down > 0) svg("rect", { x: x + 2, y: yDown, width: BW - 4, height: H - yDown, class: "cap-down" }, day);
+      const yUp = y(d.down + d.up);
+      if (d.up > 0) svg("rect", { x: x + 2, y: yUp, width: BW - 4, height: yDown - yUp, class: "cap-up" }, day);
+      // a date under the first day, every week and today (not today when a week's date is too
+      // near); the ends kept inside the chart
+      const last = i === days.length - 1;
+      if ((i % 7 === 0 && days.length - 1 - i >= 4) || last) {
+        const anchor = i === 0 ? "start" : last ? "end" : "middle";
+        const tx = i === 0 ? x : last ? x + BW : x + BW / 2;
+        const t = svg("text", { x: tx, y: H + FOOT - 4, class: "cap-date", "text-anchor": anchor }, g);
+        t.textContent = d.date.slice(5);
+      }
+    });
+    if (u.chart.limit > 0) {
+      const ly = y(u.chart.limit);
+      svg("line", { x1: 0, x2: W, y1: ly, y2: ly, class: "cap-limit" }, g);
+      const pts = [];
+      days.forEach((d, i) => d.in && pts.push(`${i * BW + BW / 2},${y(d.run)}`));
+      if (pts.length) svg("polyline", { points: pts.join(" "), class: "cap-run" }, g);
+    }
+    svg("line", { x1: 0, x2: W, y1: H, y2: H, class: "cap-axis" }, g);
+    // the legend
+    const legend = document.createElement("div");
+    legend.className = "cap-legend";
+    const key = (cls, text) => {
+      const s = document.createElement("span");
+      const sw = document.createElement("i");
+      sw.className = cls;
+      s.appendChild(sw);
+      s.appendChild(document.createTextNode(text));
+      legend.appendChild(s);
+    };
+    key("cap-up", T("CapTypeUp"));
+    key("cap-down", T("CapTypeDown"));
+    if (u.chart.limit > 0) key("cap-limit", u.chart.limit_text);
+    holder.appendChild(legend);
+  }
 
   // Advanced > Trackers (D66): Update Now applies the dialog first (the address is only ever the
   // saved one: the command itself carries nothing), then the status line follows the fetch.
