@@ -241,6 +241,8 @@ impl Core {
             Alert::PortmapLog { .. } => {}
             // kept by `network::on_alert` for Preferences > Connection
             Alert::NetworkAdapters(_) => {}
+            // the transfer cap's history (D108), for Preferences and the Speed tab
+            Alert::UsageHistory(_) => {}
             // on the Trackers tab; the engine logs a private torrent left without a tracker
             Alert::TrackerError { .. } | Alert::ScrapeFailed { .. } => {}
             // "received N peers" after every announce: the Trackers tab has the numbers

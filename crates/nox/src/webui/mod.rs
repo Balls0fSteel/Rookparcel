@@ -2200,6 +2200,7 @@ fn logged(a: &Alert) -> bool {
         Alert::StateUpdate(_)
             | Alert::SessionStats(_)
             | Alert::NetworkAdapters(_)
+            | Alert::UsageHistory(_)
             | Alert::PeerInfo { .. }
             | Alert::FileList { .. }
             | Alert::FileProgress { .. }

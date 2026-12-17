@@ -42,6 +42,7 @@ mod smart_ban;
 mod super_seed;
 pub(crate) mod torrent;
 pub(crate) mod tracker;
+pub(crate) mod transfer_cap;
 mod upnp;
 pub(crate) mod usage;
 mod v2;
@@ -535,6 +536,7 @@ pub(crate) struct Engine {
     /// and their ledger per local day.
     meter: Arc<usage::Meter>,
     usage: usage::Usage,
+    cap: transfer_cap::CapState,
     wasted: u64,
     last_auto_manage: Instant,
     /// When peer turnover runs next (libtorrent `m_disconnect_time_scaler`).
@@ -790,6 +792,7 @@ impl Engine {
             lifetime: lifetime::Lifetime::default(),
             meter,
             usage: usage::Usage::default(),
+            cap: transfer_cap::CapState::default(),
             wasted: 0,
             last_auto_manage: now,
             // libtorrent's first turnover comes 90 s after the start; a shorter interval sooner
@@ -829,12 +832,15 @@ impl Engine {
             let (usage, how) = usage::Usage::load(dir);
             self.usage = usage;
             if let usage::Loaded::Damaged(e) = how {
-                self.out.push(Alert::Log {
-                    id: None,
-                    message: format!("the transfer cap's history starts again: {}: {e}", usage::FILE),
-                });
+                self.cap.problem = crate::status::CapProblem::Damaged;
+                let message = format!("transfer cap: {} could not be read ({e}): the history started again", usage::FILE);
+                self.out.push(Alert::Log { id: None, message });
             }
         }
+        if let Ok(ifs) = self.net_interfaces() {
+            self.update_cap_adapter(&ifs);
+        }
+        self.update_transfer_cap();
         self.update_proxy(now);
         self.open_listen_sockets();
         self.start_ip_notifier(now);
@@ -2015,6 +2021,10 @@ impl Engine {
             Command::HoldTransfers(held) => self.hold_transfers(held),
             // the GUI's own (D105): only a remote session's server keeps it
             Command::WhatsNewSeen(_) => {}
+            Command::SetMetered(m) => self.set_metered(m),
+            Command::IgnoreTransferCap => self.ignore_transfer_cap(),
+            Command::ResetUsage => self.reset_usage(),
+            Command::PostUsageHistory => self.post_usage_history(),
             #[cfg(test)]
             Command::SetFakeNetwork(net) => {
                 self.network.fake = net;
@@ -2049,6 +2059,7 @@ impl Engine {
         let count_slow_changed = s.dont_count_slow_torrents != self.settings.dont_count_slow_torrents;
         let lsd_changed = s.enable_lsd != self.settings.enable_lsd;
         let dht_changed = s.enable_dht != self.settings.enable_dht;
+        let cap_changed = transfer_cap::cap_settings_changed(&s, &self.settings);
         let natpmp_changed = s.enable_natpmp != self.settings.enable_natpmp;
         let upnp_changed = s.enable_upnp != self.settings.enable_upnp;
         let listen_changed = listen::listen_settings_changed(&self.settings, &s);
@@ -2127,6 +2138,9 @@ impl Engine {
             self.start_portmap();
         }
         self.update_upnp_settings();
+        if cap_changed {
+            self.transfer_cap_settings_changed();
+        }
     }
 
     // --- Adding and removing ------------------------------------------------------------------
@@ -4121,6 +4135,7 @@ impl Engine {
         self.last_tick = now;
         self.stat.tick(dt);
         self.count_usage();
+        self.update_transfer_cap();
         self.update_mixed_mode();
         self.update_auto_limit(now);
         self.update_disk_limit(now);
@@ -4932,16 +4947,6 @@ impl Engine {
 
     // --- Persistence --------------------------------------------------------------------------
 
-    /// Moves the meter's bytes into the ledger, on today's local date (D108).
-    fn count_usage(&mut self) {
-        let (up, down) = self.meter.take();
-        if up == 0 && down == 0 {
-            return;
-        }
-        let unix = crate::util::time::unix_now();
-        let day = usage::local_day(unix, crate::util::time::local_utc_offset(unix));
-        self.usage.add(day, up, down, true);
-    }
 
     fn save_resume(&mut self, force: bool) {
         // D77: renames to or from `.!ut` that failed are tried again
@@ -4957,9 +4962,7 @@ impl Engine {
             self.out.push(Alert::Log { id: None, message: format!("cannot save the statistics: {e}") });
         }
         self.count_usage();
-        if let Err(e) = self.usage.save() {
-            self.out.push(Alert::Log { id: None, message: format!("cannot save the transfer cap's history: {e}") });
-        }
+        self.save_usage();
         let Some(store) = self.store.as_mut() else { return };
         let mut errors = Vec::new();
         // D83: the running checks' progress, once a minute: what a crash or a power cut can cost
@@ -5080,6 +5083,7 @@ impl Engine {
             alltime_download,
             alltime_since: self.lifetime.since(),
             wasted_bytes: self.wasted,
+            transfer_cap: self.cap_status(),
             num_peers_connected: self.peers.iter().filter(|(_, p)| p.state == PeerState::Active).count()
                 as u32,
             recv_bytes: self.stat.total_download(),

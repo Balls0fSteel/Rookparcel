@@ -351,6 +351,16 @@ pub enum Alert {
     /// [`SessionHandle::post_network_adapters`](crate::SessionHandle::post_network_adapters),
     /// and sent again whenever they change.
     NetworkAdapters(Vec<NetAdapter>),
+    /// The transfer cap (D108) warned, stopped the transfers or let them run again; `used` and
+    /// `limit` in bytes, as in [`crate::status::CapStatus`].
+    TransferCap {
+        event: crate::status::CapEvent,
+        used: u64,
+        limit: u64,
+    },
+    /// The transfer cap's daily history, oldest first (the reply to
+    /// [`SessionHandle::post_usage_history`](crate::SessionHandle::post_usage_history)).
+    UsageHistory(Vec<crate::DayUsage>),
     /// Every torrent's resume data has been written (the reply to
     /// [`SessionHandle::save_resume_data`](crate::SessionHandle::save_resume_data); sent also
     /// when the session keeps no state).
@@ -439,6 +449,8 @@ impl Alert {
             | ListenFailed { .. }
             | SessionStats(_)
             | NetworkAdapters(_)
+            | UsageHistory(_)
+            | TransferCap { .. }
             | ResumeDataSaved
             | PeerInfo { .. }
             | FileList { .. }
@@ -499,6 +511,7 @@ impl Alert {
             | TorrentFinished { .. }
             | MetadataReceived { .. }
             | ListenSucceeded { .. }
+            | TransferCap { .. }
             | ExternalIp { .. } => C::STATUS,
             TorrentDeleted { .. } | StorageMoved { .. } | FileRenamed { .. } => C::STORAGE,
             TorrentDeleteFailed { .. } | StorageMovedFailed { .. } | FileRenameFailed { .. } => {
@@ -525,6 +538,7 @@ impl Alert {
             StateUpdate(_)
             | SessionStats(_)
             | NetworkAdapters(_)
+            | UsageHistory(_)
             | ResumeDataSaved
             | PeerInfo { .. }
             | FileList { .. }
@@ -672,6 +686,15 @@ impl Alert {
             StateUpdate(v) => write!(s, "state update for {} torrents", v.len()),
             SessionStats(_) => write!(s, "session stats"),
             NetworkAdapters(a) => write!(s, "{} network adapters", a.len()),
+            TransferCap { event, used, limit } => {
+                let what = match event {
+                    crate::status::CapEvent::Warning => "transfer cap: 90 % used",
+                    crate::status::CapEvent::Reached => "transfer cap reached: transfers stopped",
+                    crate::status::CapEvent::Cleared => "transfer cap: transfers run again",
+                };
+                write!(s, "{what} ({used} of {limit} bytes)")
+            }
+            UsageHistory(d) => write!(s, "usage history of {} days", d.len()),
             ResumeDataSaved => write!(s, "resume data saved"),
             PeerInfo { peers, .. } => write!(s, "{} peers", peers.len()),
             FileList { files, .. } => write!(s, "{} files", files.len()),

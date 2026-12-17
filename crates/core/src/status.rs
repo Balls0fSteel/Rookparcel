@@ -278,6 +278,72 @@ pub struct SessionStats {
     /// Bytes thrown away since session start: pieces that failed their hash check and blocks
     /// nobody was waiting for.
     pub wasted_bytes: u64,
+    /// The transfer cap as it stands (D108).
+    pub transfer_cap: CapStatus,
+}
+
+/// The transfer cap as it stands (D108, `Settings::transfer_cap_*`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CapStatus {
+    pub enabled: bool,
+    /// The bytes of the cap's kind counted in the window (those counted while its scope
+    /// applied), and the cap; bytes.
+    pub used: u64,
+    pub limit: u64,
+    /// The window's first local day and the next window's (days since 1970-01-01, local time;
+    /// a rolling window moves on a day at a time).
+    pub window_start: i64,
+    pub next_window: i64,
+    /// Transfers are stopped by the cap.
+    pub stopped: bool,
+    /// The user chose to go on past the cap; cleared when the window drops below it or the
+    /// cap's settings change.
+    pub overridden: bool,
+    pub scope: CapScope,
+    /// All bytes today, whatever the scope (µTorrent's Statistics "Today").
+    pub today_uploaded: u64,
+    pub today_downloaded: u64,
+    /// Something wrong with the history (the Logger has the details).
+    pub problem: CapProblem,
+}
+
+/// What is wrong with the transfer cap's history, `usage.dat`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CapProblem {
+    #[default]
+    None,
+    /// It could not be read at the start: the history started again.
+    Damaged,
+    /// It cannot be saved: a restart would lose the bytes counted since.
+    CannotSave,
+}
+
+/// Whether the transfer cap's scope applies now.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CapScope {
+    /// Every byte counts.
+    #[default]
+    Always,
+    /// The connection is metered, or the chosen adapter is connected: bytes count.
+    Applies,
+    /// Not metered, or the adapter is not connected: bytes do not count and the cap does not
+    /// stop anything.
+    DoesNotApply,
+    /// The host cannot tell whether the connection is metered: bytes count, to be safe.
+    Unknown,
+}
+
+/// What a [`crate::Alert::TransferCap`] reports.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CapEvent {
+    /// The window reached 90 % of the cap (`Settings::transfer_cap_warn`); once until it falls
+    /// below 80 %.
+    Warning,
+    /// The cap is reached: transfers are stopped.
+    Reached,
+    /// Transfers run again: the window dropped below the cap, the cap changed, its scope no
+    /// longer applies, or the user chose to go on.
+    Cleared,
 }
 
 /// "Use only this network" as it stands (D54, `Settings::network_rule`).

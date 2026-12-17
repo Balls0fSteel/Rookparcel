@@ -54,6 +54,8 @@ impl Engine {
     /// (D70). The adapters are sent to the frontends when they changed.
     pub(super) fn evaluate_network_rule(&mut self, ifs: &[IpInterface]) -> String {
         self.send_network_adapters(bind::adapters(ifs), false);
+        // the transfer cap's adapter scope: the next tick acts on it
+        self.update_cap_adapter(ifs);
         let rule_text = self.settings.network_rule.clone();
         let (binding, status) = if self.rules.held {
             // held transfers bind to nothing, whatever the rule says (D70)
@@ -188,7 +190,7 @@ impl Engine {
 
     /// Torrents do not run: the session is paused, waits for the network or is held (D70).
     pub(super) fn session_halted(&self) -> bool {
-        self.session_paused || self.rules.hold
+        self.session_paused || self.rules.hold || self.cap.stopped
     }
 
     /// The local address an outgoing connection to `remote` binds to (see

@@ -169,7 +169,7 @@ impl Meter {
 
 /// What [`Usage::load`] found.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum Loaded {
+pub(crate) enum Loaded {
     File,
     /// No file: nothing counted yet.
     New,
@@ -178,7 +178,7 @@ pub(super) enum Loaded {
 }
 
 #[derive(Debug, Default)]
-pub(super) struct Usage {
+pub(crate) struct Usage {
     path: Option<PathBuf>,
     days: BTreeMap<i64, DayUsage>,
     /// The window (its first day) the 90 % warning was given for.
@@ -191,7 +191,7 @@ pub(super) struct Usage {
 
 impl Usage {
     /// Reads `dir`'s file.
-    pub(super) fn load(dir: &Path) -> (Usage, Loaded) {
+    pub(crate) fn load(dir: &Path) -> (Usage, Loaded) {
         let path = dir.join(FILE);
         let mut u = Usage { path: Some(path.clone()), ..Usage::default() };
         let text = match std::fs::metadata(&path) {
@@ -213,7 +213,7 @@ impl Usage {
     }
 
     /// Counts bytes on local day `day`; `scoped` when the cap's scope applies.
-    pub(super) fn add(&mut self, day: i64, up: u64, down: u64, scoped: bool) {
+    pub(crate) fn add(&mut self, day: i64, up: u64, down: u64, scoped: bool) {
         if up == 0 && down == 0 {
             return;
         }
@@ -236,26 +236,26 @@ impl Usage {
     }
 
     /// The scoped (uploaded, downloaded) of days `from..=to`.
-    pub(super) fn scoped_between(&self, from: i64, to: i64) -> (u64, u64) {
+    pub(crate) fn scoped_between(&self, from: i64, to: i64) -> (u64, u64) {
         self.days.range(from..=to).fold((0, 0), |(u, d), (_, x)| {
             (u.saturating_add(x.scoped_uploaded), d.saturating_add(x.scoped_downloaded))
         })
     }
 
     /// All (uploaded, downloaded) of days `from..=to`.
-    pub(super) fn between(&self, from: i64, to: i64) -> (u64, u64) {
+    pub(crate) fn between(&self, from: i64, to: i64) -> (u64, u64) {
         self.days
             .range(from..=to)
             .fold((0, 0), |(u, d), (_, x)| (u.saturating_add(x.uploaded), d.saturating_add(x.downloaded)))
     }
 
     /// The days from `from` on that have any bytes, oldest first.
-    pub(super) fn history(&self, from: i64) -> Vec<DayUsage> {
+    pub(crate) fn history(&self, from: i64) -> Vec<DayUsage> {
         self.days.range(from..).map(|(_, d)| *d).collect()
     }
 
     /// Reset History: every day, the warning and the override are forgotten.
-    pub(super) fn reset(&mut self) {
+    pub(crate) fn reset(&mut self) {
         self.days.clear();
         self.warned = None;
         self.overridden = None;
@@ -263,12 +263,12 @@ impl Usage {
     }
 
     /// Something to write: [`Usage::save`] would write the file.
-    pub(super) fn mark_dirty(&mut self) {
+    pub(crate) fn mark_dirty(&mut self) {
         self.dirty = true;
     }
 
     /// Writes the file if anything changed since the last save.
-    pub(super) fn save(&mut self) -> std::io::Result<()> {
+    pub(crate) fn save(&mut self) -> std::io::Result<()> {
         let Some(path) = &self.path else { return Ok(()) };
         if !self.dirty {
             return Ok(());

@@ -199,6 +199,30 @@ fn every_alert() -> Vec<Alert> {
             ..Default::default()
         }),
         Alert::SessionStats(SessionStats { network: NetworkStatus::Held, ..Default::default() }),
+        Alert::SessionStats(SessionStats {
+            transfer_cap: crate::status::CapStatus {
+                enabled: true,
+                used: 31 << 30,
+                limit: 30 << 30,
+                window_start: 20_500,
+                next_window: 20_531,
+                stopped: true,
+                overridden: false,
+                scope: crate::status::CapScope::Unknown,
+                today_uploaded: 1,
+                today_downloaded: u64::MAX,
+                problem: crate::status::CapProblem::CannotSave,
+            },
+            ..Default::default()
+        }),
+        Alert::TransferCap { event: crate::status::CapEvent::Warning, used: 9, limit: 10 },
+        Alert::TransferCap { event: crate::status::CapEvent::Reached, used: 10, limit: 10 },
+        Alert::TransferCap { event: crate::status::CapEvent::Cleared, used: 0, limit: 0 },
+        Alert::UsageHistory(vec![
+            crate::DayUsage { day: 20_500, uploaded: 5, downloaded: 6, scoped_uploaded: 4, scoped_downloaded: 3 },
+            crate::DayUsage { day: -1, uploaded: u64::MAX, ..Default::default() },
+        ]),
+        Alert::UsageHistory(Vec::new()),
         Alert::ResumeDataSaved,
         Alert::PeerInfo {
             id,
@@ -328,6 +352,9 @@ fn commands_round_trip() {
         allowed_enc_level: EncLevel::Rc4,
         proxy_type: ProxyType::Socks5Pw,
         proxy_port: 1080,
+        transfer_cap_enabled: true,
+        transfer_cap_mib: 7,
+        transfer_cap_adapter: "name:wwan0".into(),
         ..Default::default()
     };
     let commands = vec![
@@ -384,6 +411,9 @@ fn commands_round_trip() {
         Command::HoldTransfers(true),
         Command::HoldTransfers(false),
         Command::WhatsNewSeen("1.3.17".into()),
+        Command::IgnoreTransferCap,
+        Command::ResetUsage,
+        Command::PostUsageHistory,
     ];
     for c in commands {
         let mut e = wire::Enc::default();
@@ -396,6 +426,9 @@ fn commands_round_trip() {
         Command::Shutdown,
         Command::SetPortFilter(Default::default()),
         Command::SetExtraTrackers(vec![vec!["udp://t/announce".into()]]),
+        // the server's host says whether its connection is metered (D108)
+        Command::SetMetered(Some(true)),
+        Command::SetMetered(None),
     ] {
         assert!(!wire::encode_command(&c, &mut wire::Enc::default()));
     }

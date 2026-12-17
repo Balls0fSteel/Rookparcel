@@ -179,6 +179,29 @@ pub struct Settings {
     /// answers.
     pub auto_limit_probe_hosts: String,
 
+    /// Transfer cap (D108, µTorrent 2.2.1's Transfer Cap page; Rookparcel's own settings):
+    /// once the bytes in the cap's window reach `transfer_cap_mib`, every transfer stops until
+    /// the window drops below it, the cap changes or the user resumes anyway. The bytes are all
+    /// of the engine's traffic on the wire, headers included, counted per local day.
+    pub transfer_cap_enabled: bool,
+    /// What counts: 0 uploads, 1 downloads, 2 both.
+    pub transfer_cap_type: i32,
+    /// The cap, MiB (1 to 2^31 − 1).
+    pub transfer_cap_mib: i32,
+    /// The window: 0 today and the `transfer_cap_days − 1` days before it, 1 each month from
+    /// local midnight on `transfer_cap_reset_day`.
+    pub transfer_cap_period: i32,
+    /// 1-31.
+    pub transfer_cap_days: i32,
+    /// 1-31; past a shorter month's end, its last day.
+    pub transfer_cap_reset_day: i32,
+    /// When bytes count: 0 always, 1 on a metered connection (or when the host cannot tell),
+    /// 2 while the adapter `transfer_cap_adapter` names (a `network_rule`) is connected.
+    pub transfer_cap_scope: i32,
+    pub transfer_cap_adapter: String,
+    /// Warn once the window reaches 90 % of the cap.
+    pub transfer_cap_warn: bool,
+
     /// Queueing limits; -1 = unlimited.
     pub active_downloads: i32,
     pub active_seeds: i32,
@@ -481,6 +504,15 @@ impl Default for Settings {
             auto_rate_limit: false,
             auto_limit_delay_ms: 15,
             auto_limit_probe_hosts: "1.1.1.1,8.8.8.8,9.9.9.9".to_owned(),
+            transfer_cap_enabled: false,
+            transfer_cap_type: 2,
+            transfer_cap_mib: 30 * 1024,
+            transfer_cap_period: 0,
+            transfer_cap_days: 31,
+            transfer_cap_reset_day: 1,
+            transfer_cap_scope: 0,
+            transfer_cap_adapter: String::new(),
+            transfer_cap_warn: true,
             active_downloads: 3,
             // libtorrent 5 and 8: every finished torrent seeds, and every interested peer can be
             // uploaded to, within the per-torrent slots (D86, issue #8)

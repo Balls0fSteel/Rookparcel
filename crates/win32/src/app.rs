@@ -4176,6 +4176,8 @@ unsafe fn on_alerts(hwnd: HWND) {
                 Alert::PortmapLog { .. } => {}
                 // kept by `network::on_alert`; an open Preferences lists them
                 Alert::NetworkAdapters(_) => adapters = true,
+                // the transfer cap's history (D108), for Preferences and the Speed tab
+                Alert::UsageHistory(_) => {}
                 // Failed announces and scrapes are on the Trackers tab: public trackers that do
                 // not answer are common, and the engine logs a line of its own when a private
                 // torrent has no tracker left (`Torrent::trackers_went_silent`).

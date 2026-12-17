@@ -171,6 +171,15 @@ Every engine setting, in the table's order. A row a Preferences page edits under
 | `auto_rate_limit` | `PrefKeepPingLow` | Measures the delay on your line with pings and uTP peers and caps uploads and downloads automatically while it grows, for games and calls. It never raises your own limits; the status bar shows the cap as auto. | (the page's) |
 | `auto_limit_delay_ms` | `AdvAutoLimitDelayMs` | Milliseconds of extra ping the automatic rate limit allows above the line's idle ping before it lowers the speed caps. Lower keeps games and calls smoother; higher allows more speed. Only used while the automatic limit is on. | engine: crates/core/src/engine/auto_limit.rs (Engine::auto_limit step, allowance), default 15 |
 | `auto_limit_probe_hosts` | `AdvAutoLimitProbeHosts` | Comma-separated IP addresses the automatic rate limit pings to measure the line's delay when no router past the line answers. Read when the automatic limit is switched on. Rarely needs changing. | engine: crates/core/src/engine/auto_limit.rs (Prober::start with probe::parse_hosts), default 1.1.1.1,8.8.8.8,9.9.9.9 |
+| `transfer_cap_enabled` | (none) | | |
+| `transfer_cap_type` | (none) | | |
+| `transfer_cap_mib` | (none) | | |
+| `transfer_cap_period` | (none) | | |
+| `transfer_cap_days` | (none) | | |
+| `transfer_cap_reset_day` | (none) | | |
+| `transfer_cap_scope` | (none) | | |
+| `transfer_cap_adapter` | (none) | | |
+| `transfer_cap_warn` | (none) | | |
 | `active_downloads` | `PrefActiveDownloads` | The most queued torrents downloading at once; the next one in the queue starts when one finishes or stops. -1 means no limit. | (the page's) |
 | `active_seeds` | `PrefActiveSeeds` | The most finished queued torrents seeding at once; the others wait. -1 means no limit. | (the page's) |
 | `active_checking` | `PrefActiveChecking` | How many drives are checked at the same time, one torrent per drive; torrents on the same drive wait their turn. At most eight; on the Advanced page, -1 also means eight. | (the page's) |

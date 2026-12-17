@@ -159,7 +159,12 @@ impl Engine {
     /// sockets the engine opened beside the TCP listeners. At the session's start, and when
     /// `enable_dht` is switched on (libtorrent `update_dht`); nothing while it runs or starts.
     pub(super) fn start_dht(&mut self) {
-        if !self.settings.enable_dht || self.dht.tracker.is_some() || self.dht.pending_routers > 0 {
+        // the transfer cap stops the DHT too (D108)
+        if !self.settings.enable_dht
+            || self.cap.stopped
+            || self.dht.tracker.is_some()
+            || self.dht.pending_routers > 0
+        {
             return;
         }
         let now = Instant::now();
@@ -217,7 +222,7 @@ impl Engine {
     /// for a new listen socket): the DHT runs a node on it, or starts if it was waiting for a
     /// socket.
     pub(super) fn dht_socket_opened(&mut self, v4: bool) {
-        if !self.settings.enable_dht {
+        if !self.settings.enable_dht || self.cap.stopped {
             return;
         }
         if self.dht.waiting_for_socket {
@@ -250,8 +255,9 @@ impl Engine {
 
     /// A bootstrap router's or a node's name resolved (or failed).
     pub(super) fn on_dht_resolved(&mut self, r: Resolved) {
-        // the DHT was switched off since (and maybe on again: a router lookup of another start)
-        if !self.settings.enable_dht {
+        // the DHT was switched off or stopped by the transfer cap since (and maybe on again: a
+        // router lookup of another start)
+        if !self.settings.enable_dht || self.cap.stopped {
             return;
         }
         let port = ((r.cookie >> 32) & 0xffff) as u16;

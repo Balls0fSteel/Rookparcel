@@ -290,3 +290,20 @@ These findings take precedence over the sections above where they differ.
 13. **Mock engine.** `core/src/mock.rs` gets cap handling, so `--mock-library` shows the page and
     the stop. End-to-end tests also run against a real daemon: no client attached, a Docker restart
     with persistent state, and unknown metering.
+
+## Progress
+
+- **Step 1 (1.3.45, 1dddb00d):** the meter at the sockets and `usage.dat` (`engine/usage.rs`).
+- **Step 2 (1.3.46):** the settings `transfer_cap_*`, the stop (`engine/transfer_cap.rs`),
+  `CapStatus` in `SessionStats`, `Alert::TransferCap` and `Alert::UsageHistory`, the commands
+  (`set_metered` host-only, `ignore_transfer_cap`, `reset_usage`, `post_usage_history`), remote
+  protocol 30, and the mock engine. The settings table has rows; their help texts come with the
+  page (step 3; `docs/HELP_TEXTS.md` shows them as "(none)" until then).
+- **Decided while building:**
+  - No `SetUtcOffset`: the engine asks the OS for the zone each tick (`util::time`), as the
+    GUIs do. This removes the startup-order and remote-authority problems the review found.
+  - `CapStatus::problem` is an enum (`CapProblem`), since `SessionStats` is `Copy`; the
+    Logger has the details.
+  - The adapter scope takes a `network_rule` string, so the UI reuses the network rule's
+    adapter picker.
+  - The default cap is 30 GB (the owner's example); the cap is off by default.

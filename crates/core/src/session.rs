@@ -80,6 +80,15 @@ pub(crate) enum Command {
     /// [`SessionHandle::whats_new_seen`] (D105): a remote session's server keeps it; a local
     /// engine has nothing to do with it.
     WhatsNewSeen(String),
+    /// [`SessionHandle::set_metered`] (D108): stays with the process that owns the engine,
+    /// whose host's connection it describes.
+    SetMetered(Option<bool>),
+    /// [`SessionHandle::ignore_transfer_cap`] (D108).
+    IgnoreTransferCap,
+    /// [`SessionHandle::reset_usage`] (D108).
+    ResetUsage,
+    /// [`SessionHandle::post_usage_history`] (D108).
+    PostUsageHistory,
     /// Tests: the engine sees these interfaces and routes instead of the OS's (`None`: the
     /// OS's again) and reacts as to a network change.
     #[cfg(test)]
@@ -441,6 +450,29 @@ impl SessionHandle {
     /// `whats_new_seen`); a local engine ignores it (the GUI keeps its own).
     pub fn whats_new_seen(&self, version: &str) {
         self.send(Command::WhatsNewSeen(version.to_owned()));
+    }
+
+    /// Transfer cap (D108): whether the host's connection is metered, as its OS says; `None`
+    /// when it cannot tell (the cap's "on metered connections" then counts, to be safe). Only
+    /// the process that owns the engine says this: a remote session does not send it.
+    pub fn set_metered(&self, metered: Option<bool>) {
+        self.send(Command::SetMetered(metered));
+    }
+
+    /// Transfer cap (D108): go on past the cap until the window drops below it or the cap's
+    /// settings change (µTorrent had no such choice; it waited for the window).
+    pub fn ignore_transfer_cap(&self) {
+        self.send(Command::IgnoreTransferCap);
+    }
+
+    /// Transfer cap (D108): forgets every day's bytes (µTorrent's Reset History).
+    pub fn reset_usage(&self) {
+        self.send(Command::ResetUsage);
+    }
+
+    /// Requests an [`Alert::UsageHistory`] (D108).
+    pub fn post_usage_history(&self) {
+        self.send(Command::PostUsageHistory);
     }
 
     /// See [`AlertQueue::set_notify`].

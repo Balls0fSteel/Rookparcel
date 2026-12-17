@@ -903,7 +903,7 @@ fn blob(data: &[u8]) -> CRYPT_INTEGER_BLOB {
 /// A Unix time as the UTC `SYSTEMTIME` CryptoAPI takes.
 fn system_time(unix: i64) -> SYSTEMTIME {
     let (days, secs) = (unix.div_euclid(86_400), unix.rem_euclid(86_400));
-    let (y, m, d) = pem::civil_from_days(days);
+    let (y, m, d) = crate::util::time::civil_from_days(days);
     SYSTEMTIME {
         wYear: y as u16,
         wMonth: m as u16,

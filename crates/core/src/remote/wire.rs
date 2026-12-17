@@ -26,11 +26,13 @@ use crate::params::{
 use crate::session::Command;
 use crate::settings::{EncLevel, EncPolicy, MixedModeAlgorithm, ProxyType, Settings};
 use crate::status::{
-    AnnounceEntry, BlockState, FileEntry, FileSizes, NetAdapter, NetworkStatus, PartialPiece, PeerFlags,
+    AnnounceEntry, BlockState, CapEvent, CapProblem, CapScope, CapStatus, FileEntry, FileSizes, NetAdapter,
+    NetworkStatus, PartialPiece, PeerFlags,
     PeerInfo, PeerSource, PeerSourceEntry, PeerSourceKind, PeerSourceState, SessionStats, TorrentState,
     TorrentStatus, TrackerStatus,
 };
 use crate::types::{InfoHashes, Sha1Hash, Sha256Hash, TorrentId};
+use crate::DayUsage;
 use crate::util::bitfield::Bitfield;
 
 /// A bencode writer.
@@ -479,7 +481,25 @@ wire_struct!(SessionStats {
     alltime_download,
     alltime_since,
     wasted_bytes,
+    transfer_cap,
 });
+wire_struct!(CapStatus {
+    enabled,
+    used,
+    limit,
+    window_start,
+    next_window,
+    stopped,
+    overridden,
+    scope,
+    today_uploaded,
+    today_downloaded,
+    problem,
+});
+wire_unit!(CapScope { Always, Applies, DoesNotApply, Unknown });
+wire_unit!(CapProblem { None, Damaged, CannotSave });
+wire_unit!(CapEvent { Warning, Reached, Cleared });
+wire_struct!(DayUsage { day, uploaded, downloaded, scoped_uploaded, scoped_downloaded });
 wire_struct!(NetAdapter { id, name, vpn, addresses });
 wire_struct!(PeerInfo {
     ip,
@@ -526,6 +546,15 @@ wire_struct!(Settings {
     auto_rate_limit,
     auto_limit_delay_ms,
     auto_limit_probe_hosts,
+    transfer_cap_enabled,
+    transfer_cap_type,
+    transfer_cap_mib,
+    transfer_cap_period,
+    transfer_cap_days,
+    transfer_cap_reset_day,
+    transfer_cap_scope,
+    transfer_cap_adapter,
+    transfer_cap_warn,
     active_downloads,
     active_seeds,
     active_checking,
@@ -838,7 +867,12 @@ pub(crate) fn encode_command(c: &Command, e: &mut Enc) -> bool {
         Command::ReopenNetworkSockets => message!(e, "reopen_network_sockets"),
         Command::HoldTransfers(held) => message!(e, "hold_transfers", held),
         Command::WhatsNewSeen(version) => message!(e, "whats_new_seen", version),
-        Command::SetIpFilter(_)
+        Command::IgnoreTransferCap => message!(e, "ignore_transfer_cap"),
+        Command::ResetUsage => message!(e, "reset_usage"),
+        Command::PostUsageHistory => message!(e, "post_usage_history"),
+        // the server's host says whether its own connection is metered (D108)
+        Command::SetMetered(_)
+        | Command::SetIpFilter(_)
         | Command::SetPortFilter(_)
         | Command::SetExtraTrackers(_)
         | Command::PeerClass(_)
@@ -898,6 +932,9 @@ pub(crate) fn decode_command(frame: &[u8]) -> Option<Command> {
             "reopen_network_sockets" => Command::ReopenNetworkSockets,
             "hold_transfers" => Command::HoldTransfers(f.next()?),
             "whats_new_seen" => Command::WhatsNewSeen(f.next()?),
+            "ignore_transfer_cap" => Command::IgnoreTransferCap,
+            "reset_usage" => Command::ResetUsage,
+            "post_usage_history" => Command::PostUsageHistory,
             _ => return None,
         })
     })
@@ -966,6 +1003,8 @@ pub(crate) fn encode_alert(a: &Alert, e: &mut Enc) {
         Alert::StateUpdate(v) => message!(e, "StateUpdate", v),
         Alert::SessionStats(s) => message!(e, "SessionStats", s),
         Alert::NetworkAdapters(a) => message!(e, "NetworkAdapters", a),
+        Alert::TransferCap { event, used, limit } => message!(e, "TransferCap", event, used, limit),
+        Alert::UsageHistory(d) => message!(e, "UsageHistory", d),
         Alert::ResumeDataSaved => message!(e, "ResumeDataSaved"),
         Alert::PeerInfo { id, peers } => message!(e, "PeerInfo", id, peers),
         Alert::FileList { id, files } => message!(e, "FileList", id, files),
@@ -1068,6 +1107,8 @@ pub(crate) fn decode_alert(frame: &[u8]) -> Option<Alert> {
             "StateUpdate" => Alert::StateUpdate(f.next()?),
             "SessionStats" => Alert::SessionStats(f.next()?),
             "NetworkAdapters" => Alert::NetworkAdapters(f.next()?),
+            "TransferCap" => Alert::TransferCap { event: f.next()?, used: f.next()?, limit: f.next()? },
+            "UsageHistory" => Alert::UsageHistory(f.next()?),
             "ResumeDataSaved" => Alert::ResumeDataSaved,
             "PeerInfo" => Alert::PeerInfo { id: f.next()?, peers: f.next()? },
             "FileList" => Alert::FileList { id: f.next()?, files: f.next()? },

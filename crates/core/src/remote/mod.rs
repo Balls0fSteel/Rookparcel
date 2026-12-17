@@ -54,8 +54,9 @@ pub const VERSION_HEADER: &str = "X-Rookparcel-Remote";
 /// and `write_cache_size`; 24 with `Settings::preallocate_files` (D92); 25 with
 /// `PeerInfo::remote_dl_rate` (D96); 26 with `Alert::TrackerList`'s `sources` (D97); 27 with
 /// `Settings::disk_in_order` (D103); 28 with `Hello::whats_new_seen` and `Command::WhatsNewSeen`
-/// (D105); 29 with `TorrentStatus::file_sizes` (issue #33).
-pub const PROTOCOL: u32 = 29;
+/// (D105); 29 with `TorrentStatus::file_sizes` (issue #33); 30 with the transfer cap (D108):
+/// `Settings::transfer_cap_*`, `SessionStats::transfer_cap` and its commands and alerts.
+pub const PROTOCOL: u32 = 30;
 /// The largest frame either side accepts (a status update of 100,000 torrents is about
 /// 60 MB).
 pub const MAX_FRAME: usize = 256 << 20;

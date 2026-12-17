@@ -144,6 +144,13 @@ struct Mock {
     needs_auto_manage: bool,
     ticks: u64,
     stats: SessionStats,
+    /// The transfer cap (D108): a made-up history of four months, today's bytes added as the
+    /// simulation moves them.
+    usage: crate::engine::usage::Usage,
+    cap_stopped: bool,
+    metered: Option<bool>,
+    /// The session's bytes already in `usage`.
+    counted: (u64, u64),
 }
 
 impl Mock {
@@ -218,7 +225,48 @@ impl Mock {
             needs_auto_manage: false,
             ticks: 0,
             stats: SessionStats::default(),
+            usage: mock_usage(),
+            cap_stopped: false,
+            metered: None,
+            counted: (0, 0),
             config,
+        }
+    }
+
+    /// The transfer cap after the simulation moved bytes, or a command or setting changed it.
+    fn update_transfer_cap(&mut self) {
+        use crate::engine::transfer_cap::{local_today, step};
+        let today = local_today();
+        let (sent, recv) = (self.stats.sent_bytes, self.stats.recv_bytes);
+        let applies = self.cap_scope() != crate::status::CapScope::DoesNotApply;
+        self.usage.add(today, sent - self.counted.0, recv - self.counted.1, applies);
+        self.counted = (sent, recv);
+        let s = step(&mut self.usage, &self.settings, applies, today);
+        let (used, limit) = (s.used, s.limit);
+        if s.warn {
+            self.out.push(Alert::TransferCap { event: crate::status::CapEvent::Warning, used, limit });
+        }
+        if s.stop != self.cap_stopped {
+            self.cap_stopped = s.stop;
+            let event = if s.stop { crate::status::CapEvent::Reached } else { crate::status::CapEvent::Cleared };
+            self.out.push(Alert::TransferCap { event, used, limit });
+            for t in self.slots.iter_mut().filter_map(|s| s.torrent.as_mut()) {
+                t.dirty = true;
+            }
+        }
+    }
+
+    fn cap_scope(&self) -> crate::status::CapScope {
+        use crate::status::CapScope;
+        match self.settings.transfer_cap_scope {
+            1 => match self.metered {
+                Some(true) => CapScope::Applies,
+                Some(false) => CapScope::DoesNotApply,
+                None => CapScope::Unknown,
+            },
+            // the mock's one adapter, "mock0", is always connected
+            2 => CapScope::Applies,
+            _ => CapScope::Always,
         }
     }
 
@@ -466,6 +514,13 @@ impl Mock {
             Command::PostSessionStats => {
                 let mut s = self.stats;
                 s.num_torrents = self.by_hash.len() as u32;
+                s.transfer_cap = crate::engine::transfer_cap::status(
+                    &self.usage,
+                    &self.settings,
+                    crate::engine::transfer_cap::local_today(),
+                    self.cap_stopped,
+                    self.cap_scope(),
+                );
                 if self.held {
                     s.network = crate::status::NetworkStatus::Held;
                 }
@@ -546,13 +601,36 @@ impl Mock {
                 }
             }
             Command::ApplySettings(s) => {
+                let cap_changed = crate::engine::transfer_cap::cap_settings_changed(&s, &self.settings);
                 self.settings = *s;
                 self.needs_auto_manage = true;
+                if cap_changed {
+                    self.usage.overridden = None;
+                    self.update_transfer_cap();
+                }
             }
             Command::PauseSession => self.session_paused = true,
             Command::ResumeSession => self.session_paused = false,
             Command::HoldTransfers(held) => self.held = held,
             Command::WhatsNewSeen(_) => {}
+            Command::SetMetered(m) => {
+                self.metered = m;
+                self.update_transfer_cap();
+            }
+            Command::IgnoreTransferCap => {
+                if self.cap_stopped {
+                    self.usage.overridden = Some(crate::engine::transfer_cap::local_today());
+                    self.update_transfer_cap();
+                }
+            }
+            Command::ResetUsage => {
+                self.usage.reset();
+                self.update_transfer_cap();
+            }
+            Command::PostUsageHistory => {
+                let from = crate::engine::transfer_cap::local_today() - crate::engine::usage::KEEP_DAYS + 1;
+                self.out.push(Alert::UsageHistory(self.usage.history(from)));
+            }
             Command::Shutdown => {}
         }
     }
@@ -828,7 +906,7 @@ impl Mock {
                 t.st.waiting_for_network = waiting;
                 t.dirty = true;
             }
-            let running = !t.st.flags.contains(TorrentFlags::PAUSED) && !self.session_paused && !self.held;
+            let running = !t.st.flags.contains(TorrentFlags::PAUSED) && !self.session_paused && !self.held && !self.cap_stopped;
             if !running {
                 if t.st.download_payload_rate != 0 || t.st.upload_payload_rate != 0 || t.st.num_peers != 0 {
                     zero_activity(&mut t.st);
@@ -951,12 +1029,13 @@ impl Mock {
         s.has_incoming_connections = self.ticks > 10;
         let (mut peers, mut dl, mut seeding) = (0, 0, 0);
         for t in self.slots.iter().filter_map(|s| s.torrent.as_ref()) {
-            if !t.st.flags.contains(TorrentFlags::PAUSED) && !self.session_paused && !self.held {
+            if !t.st.flags.contains(TorrentFlags::PAUSED) && !self.session_paused && !self.held && !self.cap_stopped {
                 peers += t.st.num_peers;
                 if t.st.is_seeding { seeding += 1 } else { dl += 1 }
             }
         }
         (s.num_peers_connected, s.num_downloading, s.num_seeding) = (peers, dl, seeding);
+        self.update_transfer_cap();
     }
 }
 
@@ -1531,6 +1610,22 @@ impl Rng {
     fn chance(&mut self, p: f64) -> bool {
         self.unit() < p
     }
+}
+
+/// The transfer cap's history of a library that has been running for a while: four months of
+/// days between about 0.5 and 9 GB, some days off.
+fn mock_usage() -> crate::engine::usage::Usage {
+    let mut u = crate::engine::usage::Usage::default();
+    let today = crate::engine::transfer_cap::local_today();
+    for i in 1..=120i64 {
+        if i % 9 == 4 {
+            continue;
+        }
+        let up = ((i * 7919) % 13 + 1) as u64 * (150 << 20);
+        let down = ((i * 104_729) % 11 + 1) as u64 * (700 << 20);
+        u.add(today - i, up, down, i % 5 != 0);
+    }
+    u
 }
 
 #[cfg(test)]
