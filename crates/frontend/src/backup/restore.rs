@@ -33,10 +33,18 @@ pub const JOURNAL: &str = "journal.ini";
 pub const BEFORE_PREFIX: &str = "before-restore-";
 
 /// What a restore replaces in the settings folder (`webui/themes` is a folder inside one).
-const SETTINGS_NAMES: &[&str] = &["rookparcel.ini", "rss.dat", "remote.ini", "ipfilter.dat", "remote", "webui/themes"];
+const SETTINGS_NAMES: &[&str] =
+    &["rookparcel.ini", "rss.dat", "remote.ini", "ipfilter.dat", "remote", "webui/themes"];
 /// ... and in the library folder.
-const LIBRARY_NAMES: &[&str] =
-    &["resume.db", "resume.log", "metadata.pack", "resume.db.tmp", "metadata.pack.tmp", "stats.dat", "usage.dat"];
+const LIBRARY_NAMES: &[&str] = &[
+    "resume.db",
+    "resume.log",
+    "metadata.pack",
+    "resume.db.tmp",
+    "metadata.pack.tmp",
+    "stats.dat",
+    "usage.dat",
+];
 
 /// The torrent as it may be restored ([`rookparcel_core::library::TorrentRecord::distrust`]).
 fn distrusted(t: &BackupTorrent) -> BackupTorrent {
@@ -69,7 +77,9 @@ pub fn add_torrents(b: &Backup, prefs: &mut Prefs, known: impl Fn(&str) -> bool)
         }
         let t = distrusted(t);
         let mut params = match &t.info {
-            Some(info) => AddTorrentParams::new(TorrentSource::Resume(t.record.to_resume(info)), t.record.save_path()),
+            Some(info) => {
+                AddTorrentParams::new(TorrentSource::Resume(t.record.to_resume(info)), t.record.save_path())
+            }
             None => t.record.magnet_params(),
         };
         params.flags.insert(TorrentFlags::DUPLICATE_IS_ERROR);
@@ -107,7 +117,12 @@ pub fn into_new_profile(b: &Backup, layout: &Layout) -> Result<(), String> {
 
 /// The backup's files in `settings` and `library` (created; `library` may be `settings`),
 /// paths below `portable` written relative to it as a portable profile's are.
-pub fn write_profile(b: &Backup, settings: &Path, library: &Path, portable: Option<&Path>) -> Result<(), String> {
+pub fn write_profile(
+    b: &Backup,
+    settings: &Path,
+    library: &Path,
+    portable: Option<&Path>,
+) -> Result<(), String> {
     let err = |what: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", what.display());
     private_file::create_dir_all(settings).map_err(|e| err(settings, &e))?;
     private_file::create_dir_all(library).map_err(|e| err(library, &e))?;
@@ -250,7 +265,8 @@ pub fn apply_pending(layout: &Layout) -> Result<Option<PathBuf>, String> {
         return Ok(None);
     };
     let same = layout.settings == layout.library;
-    let mut parts: Vec<(&Path, &Path, Vec<&str>)> = vec![(&layout.settings, &settings_p, SETTINGS_NAMES.to_vec())];
+    let mut parts: Vec<(&Path, &Path, Vec<&str>)> =
+        vec![(&layout.settings, &settings_p, SETTINGS_NAMES.to_vec())];
     if same {
         parts[0].2.extend_from_slice(LIBRARY_NAMES);
     } else {

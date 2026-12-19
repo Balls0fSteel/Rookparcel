@@ -3,7 +3,7 @@
 **Erste Schritte**
 - [Installation](Rookparcel-installieren)
 - [Erster Start](Erster-Start)
-- [Wo die Dateien liegen](Wo-Rookparcel-seine-Dateien-ablegt)
+- [Sichern und umziehen](Rookparcel-sichern-und-umziehen)
 - [Profile](Profile)
 - [Aktualisieren](Rookparcel-aktualisieren)
 

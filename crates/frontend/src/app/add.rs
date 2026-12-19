@@ -228,9 +228,30 @@ impl Core {
     /// question: the labels and pause marks go to the preferences (read when the torrents
     /// first show up), the torrents to the engine. Returns the summary to show.
     pub fn import(&mut self, client: Client, found: Found) -> String {
-        let keys: std::collections::HashSet<String> =
-            self.list.ids().filter_map(|id| self.list.get(id)).map(|s| s.info_hashes.key_hex()).collect();
+        let keys = self.torrent_keys();
         let done = crate::import::finish(client, found, &mut self.prefs, |key| keys.contains(key));
+        self.save_prefs();
+        for line in &done.log {
+            self.log(line);
+        }
+        for p in done.add {
+            self.add_to_session(p);
+        }
+        done.summary
+    }
+
+    /// The info-hash keys (`InfoHashes::key_hex`) of the torrents in the list: what File >
+    /// Import Backup's question and Add leave out.
+    pub fn torrent_keys(&self) -> std::collections::HashSet<String> {
+        self.list.ids().filter_map(|id| self.list.get(id)).map(|s| s.info_hashes.key_hex()).collect()
+    }
+
+    /// File > Import Backup's Add its torrents (D109), after the user said yes: as
+    /// [`Core::import`], the torrents not in the list go to the engine with their preferences
+    /// and Logger lines. Returns the summary to show.
+    pub fn import_backup(&mut self, backup: &crate::backup::Backup) -> String {
+        let keys = self.torrent_keys();
+        let done = crate::backup::wizard::add(backup, &mut self.prefs, |key| keys.contains(key));
         self.save_prefs();
         for line in &done.log {
             self.log(line);

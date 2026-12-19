@@ -103,7 +103,12 @@ impl Layout {
     }
 
     /// The GTK or Mac GUI's layout from its [`crate::app::Dirs`].
-    pub fn from_dirs(gui: Gui, dirs: &crate::app::Dirs, portable: Option<PathBuf>, profile: Option<String>) -> Layout {
+    pub fn from_dirs(
+        gui: Gui,
+        dirs: &crate::app::Dirs,
+        portable: Option<PathBuf>,
+        profile: Option<String>,
+    ) -> Layout {
         Layout { gui, settings: dirs.config.clone(), library: dirs.data.clone(), portable, profile }
     }
 }

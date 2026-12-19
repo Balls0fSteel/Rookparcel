@@ -12,6 +12,8 @@ A **Súgó > A Rookparcel névjegye** (macOS-en **Rookparcel > A Rookparcel név
 
 A Windows-os ablak mindent egyetlen mappában tárol: `%APPDATA%\Rookparcel`, ami általában `C:\Users\<Ön>\AppData\Roaming\Rookparcel`. A telepített és a zipből futó példányok ugyanezt a mappát használják, kivéve ha a zipből futó példány hordozható.
 
+A Microsoft Store-os verzió nem osztozik rajta. A fájlok saját másolatát a csomag mappájában tartja, `%LOCALAPPDATA%\Packages\...\LocalCache\Roaming\Rookparcel`, ugyanúgy felépítve. A Store-os verzió eltávolítása törli ezt a mappát, ezért előbb exportáljon mentést. A beállítások két verzió közti átviteléről lásd: [A Rookparcel mentése és költöztetése](A-Rookparcel-mentése-és-költöztetése#a-microsoft-store-os-verzió).
+
 | Fájl vagy mappa | Mit tartalmaz |
 |---|---|
 | `rookparcel.ini` | a beállítások |
@@ -88,22 +90,30 @@ Ha szándékosan két Rookparcelt szeretne egymás mellett futtatni, használjon
 
 ## Biztonsági mentés
 
-1. Lépjen ki a Rookparcelből (**Fájl > Kilépés**; macOS-en **Rookparcel > Kilépés a Rookparcel alkalmazásból**), hogy minden elmentődjön.
-2. Másolja le a teljes mappát: Windowson a `%APPDATA%\Rookparcel` mappát, Linuxon a `~/.config/rookparcel` és a `~/.local/share/rookparcel` mappát is, macOS-en a `~/Library/Application Support/Rookparcel` mappát, vagy a hordozható mappát.
+Válassza a **Fájl > Exportálás/importálás > Biztonsági mentés exportálása...** parancsot. A Rookparcel a beállításokat, a torrentlistát az egyes torrentek állapotával, az RSS-hírcsatornákat és a profil többi beállítását egyetlen zip-fájlba menti, miközben tovább fut. A **Fájl > Exportálás/importálás > Biztonsági mentés importálása...** visszahozza őket. A lépések, az, hogy mi marad ki, és a jelszavak beállítása az [A Rookparcel mentése és költöztetése](A-Rookparcel-mentése-és-költöztetése) oldalon vannak (*új az 1.3.52-ben; még nincs kiadott verzióban*).
 
-A mentés tartalmazza a beállításokat, a torrentlistát az egyes torrentek haladásával, az RSS-csatornákat és az összes profilt. A letöltött fájlokat nem tartalmazza.
+A mappa kézi másolásához (ugyanazon a rendszeren):
+
+1. Lépjen ki a Rookparcelből (**Fájl > Kilépés**; macOS-en **Rookparcel > Kilépés a Rookparcelből**), hogy minden elmentődjön.
+2. Másolja le az egész mappát: Windowson `%APPDATA%\Rookparcel`, Linuxon a `~/.config/rookparcel` és a `~/.local/share/rookparcel` is, macOS-en `~/Library/Application Support/Rookparcel`, vagy a hordozható mappát.
+
+A másolat tartalmazza a beállításokat, a torrentlistát az egyes torrentek előrehaladásával, az RSS-hírcsatornákat és minden profilt. A letöltött fájlokat nem tartalmazza. Egy mentési zip egy profilt tartalmaz.
 
 ## Átvitel másik számítógépre
 
-1. Lépjen ki a Rookparcelből a régi számítógépen, és másolja le a mappát, ahogy a biztonsági mentésnél.
+Exportáljon mentést a régi számítógépen, telepítse a Rookparcelt az újra, és ott válassza a **Fájl > Exportálás/importálás > Biztonsági mentés importálása...** parancsot. Ha az új számítógép más rendszer (Windows, Linux vagy macOS), vagy a mappái mások, az importálás lehetővé teszi, hogy minden mentési mappának megadja az új helyét. Lásd: [A Rookparcel mentése és költöztetése](A-Rookparcel-mentése-és-költöztetése#költözés-másik-számítógépre).
+
+A mappa kézi átviteléhez, ugyanazon a rendszeren:
+
+1. Lépjen ki a Rookparcelből a régi számítógépen, és másolja le a mappát, mint fent.
 2. Telepítse a Rookparcelt az új számítógépre, de még ne indítsa el.
-3. Tegye a mappát ugyanarra a helyre az új gépen.
+3. Tegye a mappát ugyanarra a helyre.
 4. Másolja vagy helyezze át a letöltéseit.
 5. Indítsa el a Rookparcelt.
 
-Hordozható módon kívül a torrentlista teljes útvonalakat tárol. Tegye a letöltéseket az új számítógépen ugyanazokra az útvonalakra (Windowson ugyanarra a meghajtóbetűre és ugyanazokba a mappákba), különben a torrentek nem találják a fájljaikat.
+Hordozható módon kívül a torrentlista teljes útvonalakat tárol. Tegye a letöltéseket ugyanazokra az útvonalakra az új számítógépen (Windowson ugyanaz a meghajtóbetű és ugyanazok a mappák), különben a torrentek nem találják a fájljaikat.
 
-Egy hordozható mappával egyszerűbb: másolja le az egész mappát a letöltésekkel együtt, és indítsa el a benne lévő programot. Az útvonalai relatívak, ezért mindegy, hogy más a meghajtóbetű vagy a felhasználónév.
+Egy hordozható mappa egyszerűbb: másolja le az egész mappát a letöltésekkel együtt, és indítsa el benne a programot. Az útvonalai relatívak, ezért egy másik meghajtóbetű vagy felhasználónév nem számít.
 
 ## Elölről kezdés
 

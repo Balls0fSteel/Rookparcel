@@ -44,8 +44,25 @@ mod tests {
         assert_eq!(page("pt-BR").0, "en");
         assert_eq!(page("fr_CA").0, "fr");
         let t = "https://example.org/wiki/{lang}/preferences#{anchor}";
-        assert_eq!(url_in(t, "hu").unwrap(), "https://example.org/wiki/hu/A-Rookparcel-mentése-és-költöztetése");
+        assert_eq!(
+            url_in(t, "hu").unwrap(),
+            "https://example.org/wiki/hu/A-Rookparcel-mentése-és-költöztetése"
+        );
         assert_eq!(url_in(t, "ja").unwrap(), "https://example.org/wiki/Backing-up-and-moving-Rookparcel");
         assert_eq!(url_in("https://example.org/wiki", "de"), None);
+    }
+
+    /// Each page the program links to is in `docs/wiki/`.
+    #[test]
+    fn the_pages_are_written() {
+        let wiki = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/wiki");
+        for (lang, name) in PAGES {
+            let file = if *lang == "en" {
+                wiki.join(format!("{name}.md"))
+            } else {
+                wiki.join(lang).join(format!("{name}.md"))
+            };
+            assert!(file.is_file(), "{}", file.display());
+        }
     }
 }

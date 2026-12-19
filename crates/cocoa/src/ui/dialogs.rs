@@ -183,9 +183,32 @@ pub fn save_panel(
     done: impl FnOnce(Option<PathBuf>) + 'static,
     mtm: MainThreadMarker,
 ) {
+    save_panel_for(window, name, start, "", &[], done, mtm);
+}
+
+/// [`save_panel`] with a line above the files (`message`, empty: none) and only files with one
+/// of `extensions` (empty: any; AppKit adds the first to a name without one).
+pub fn save_panel_for(
+    window: Option<&NSWindow>,
+    name: &str,
+    start: Option<PathBuf>,
+    message: &str,
+    extensions: &[&str],
+    done: impl FnOnce(Option<PathBuf>) + 'static,
+    mtm: MainThreadMarker,
+) {
     let panel = NSSavePanel::savePanel(mtm);
     panel.setNameFieldStringValue(&ns(name));
     panel.setCanCreateDirectories(true);
+    if !message.is_empty() {
+        panel.setMessage(Some(&ns(message)));
+    }
+    let types: Vec<Retained<UTType>> =
+        extensions.iter().filter_map(|e| UTType::typeWithFilenameExtension(&NSString::from_str(e))).collect();
+    if !types.is_empty() {
+        let refs: Vec<&UTType> = types.iter().map(|t| &**t).collect();
+        panel.setAllowedContentTypes(&NSArray::from_slice(&refs));
+    }
     if let Some(s) = &start {
         panel.setDirectoryURL(Some(&dir_url(s)));
     }

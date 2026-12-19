@@ -96,4 +96,3 @@ pub fn read_folder(layout: &Layout, store: bool, now: i64) -> Result<(Backup, Re
 pub fn store_layout(root: &Path, name: Option<&str>) -> Layout {
     Layout::win32(crate::profile::within(root, name), None, name.map(str::to_owned))
 }
-

@@ -256,3 +256,10 @@ path = "fuzz_targets/import.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "torrent_record"
+path = "fuzz_targets/torrent_record.rs"
+test = false
+doc = false
+bench = false

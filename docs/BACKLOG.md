@@ -34,6 +34,20 @@ Original gate numbers are retained for references in source comments and release
 | 13 | Web UI on a real phone | Android/iOS: detail/action sheets, drawer, sort, long-press multi-select, Back behavior, Properties and reconnection. Also verify desktop keyboard, selection, columns, Preferences and dark mode on the real engine. |
 | 14 | Release engineering | `docs/releases/<version>.md` is the release text. Keep the parser/security review (SECURITY-REVIEW.md) at each release. Register `RP` (D59) with libtorrent, Transmission, WebTorrent and the BEP 20 list. |
 
+## Backups (D109; built 2026-12-19, 1.3.52-1.3.54)
+
+- **Not run yet:** each GUI's export dialog and wizard by hand; a real Replace across a restart on each system; the Windows
+  11 VM checks in [backup.md](work/backup.md) (Store-only install, the Store copy as a source,
+  Store → uninstall → setup → import, the reverse); a Windows backup imported on macOS and Linux.
+- **nox and the Web UI:** no export or import. A `rookparcel-nox export|import` command and a Web
+  UI page could reuse `backup::export`/`read`/`restore` (nox's layout is one folder).
+- **Win32:** the language of the start after a Replace is read before `after_start`, so that one
+  start speaks the old profile's language.
+- **Strings:** file pickers name the filter "*.zip"; a `FilterBackups = "Backups (*.zip)"` key
+  would read better (34 languages).
+- **Scale:** export and import of a 10,000-torrent library: time and memory not measured.
+- **Fuzzing:** `torrent_record` builds; give it and `zip` a long run.
+
 ## Transfer cap (D108; built 2026-12-17, 1.3.45-1.3.50)
 
 Work file: [transfer-cap.md](work/done/transfer-cap.md). Checked: core and frontend tests, the

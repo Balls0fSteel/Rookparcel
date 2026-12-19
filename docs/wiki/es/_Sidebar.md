@@ -3,7 +3,7 @@
 **Primeros pasos**
 - [Instalación](Instalar-Rookparcel)
 - [Primer inicio](Primer-inicio)
-- [Dónde están los archivos](Dónde-guarda-Rookparcel-sus-archivos)
+- [Copia de seguridad y traslado](Copia-de-seguridad-y-traslado-de-Rookparcel)
 - [Perfiles](Perfiles)
 - [Actualización](Actualizar-Rookparcel)
 

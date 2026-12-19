@@ -4,6 +4,7 @@
 - [Installing](Installing-Rookparcel)
 - [First start](First-start-and-the-Setup-Guide)
 - [Where files are kept](Where-Rookparcel-keeps-its-files)
+- [Backing up and moving](Backing-up-and-moving-Rookparcel)
 - [Profiles](Profiles)
 - [Updating](Updating-Rookparcel)
 

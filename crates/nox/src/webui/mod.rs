@@ -1240,8 +1240,10 @@ pub(crate) fn whats_new_model(st: &State, all: bool) -> Json {
     use rookparcel_frontend::whats_new;
     let opts =
         Options { settings: st.settings.clone(), gui: st.prefs.gui(), integration: Default::default() };
-    let entries =
+    let mut entries =
         if all { whats_new::all() } else { whats_new::pending(&whats_new::seen(&st.options), &opts) };
+    // what only the windows have stays out
+    entries.retain(|e| e.web);
     let list: Vec<Json> = entries
         .iter()
         .map(|e| {

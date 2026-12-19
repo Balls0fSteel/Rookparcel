@@ -22,6 +22,7 @@ Most pages describe the Windows window and then say what differs in the GTK wind
 - [Installing Rookparcel](Installing-Rookparcel)
 - [First start and the Setup Guide](First-start-and-the-Setup-Guide)
 - [Where Rookparcel keeps its files](Where-Rookparcel-keeps-its-files) (and portable mode)
+- [Backing up and moving Rookparcel](Backing-up-and-moving-Rookparcel): export and import a backup, move to another computer or system
 - [Profiles](Profiles): several independent Rookparcels side by side
 - [Updating Rookparcel](Updating-Rookparcel)
 

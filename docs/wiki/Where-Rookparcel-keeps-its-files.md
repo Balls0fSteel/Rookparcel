@@ -10,6 +10,8 @@ This page says where Rookparcel keeps its settings and torrent list on each plat
 
 The Windows window keeps everything in one folder: `%APPDATA%\Rookparcel`, which is usually `C:\Users\<you>\AppData\Roaming\Rookparcel`. Installed and zip copies use the same folder, unless the zip copy is portable.
 
+The Microsoft Store version does not share it. It keeps its own copy of these files in the package's folder, `%LOCALAPPDATA%\Packages\...\LocalCache\Roaming\Rookparcel`, laid out the same way. Uninstalling the Store version deletes that folder, so export a backup first. To move settings between the two versions, see [Backing up and moving Rookparcel](Backing-up-and-moving-Rookparcel#the-microsoft-store-version).
+
 | File or folder | What it holds |
 |---|---|
 | `rookparcel.ini` | the settings |
@@ -86,14 +88,22 @@ To run two Rookparcels side by side on purpose, use [profiles](Profiles).
 
 ## Backing up
 
+Choose **File > Export/Import > Export Backup...**. Rookparcel saves the settings, the torrent list with each torrent's state, the RSS feeds and the other options of the profile in one zip file, while it keeps running. **File > Export/Import > Import Backup...** brings it back. The steps, what is left out and the passwords option are in [Backing up and moving Rookparcel](Backing-up-and-moving-Rookparcel) (*new in 1.3.52; not in a published release yet*).
+
+To copy the folder by hand instead (on the same system):
+
 1. Exit Rookparcel (**File > Exit**; on macOS **Rookparcel > Quit Rookparcel**), so everything is saved.
 2. Copy the whole folder: `%APPDATA%\Rookparcel` on Windows, both `~/.config/rookparcel` and `~/.local/share/rookparcel` on Linux, `~/Library/Application Support/Rookparcel` on macOS, or the portable folder.
 
-The backup holds the settings, the torrent list with each torrent's progress, the RSS feeds and every profile. It does not hold the downloaded files.
+The copy holds the settings, the torrent list with each torrent's progress, the RSS feeds and every profile. It does not hold the downloaded files. A backup zip holds one profile.
 
 ## Moving to another computer
 
-1. Exit Rookparcel on the old computer and copy the folder, as for a backup.
+Export a backup on the old computer, install Rookparcel on the new one, and choose **File > Export/Import > Import Backup...** there. If the new computer is another system (Windows, Linux or macOS) or its folders differ, the import lets you choose the new place of each save folder. See [Backing up and moving Rookparcel](Backing-up-and-moving-Rookparcel#moving-to-another-computer).
+
+To move the folder by hand, on the same system:
+
+1. Exit Rookparcel on the old computer and copy the folder, as above.
 2. Install Rookparcel on the new computer, but do not start it yet.
 3. Put the folder in the same place there.
 4. Copy or move your downloads.

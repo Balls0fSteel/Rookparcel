@@ -936,8 +936,10 @@ mod tests {
             keys,
             ["transfer_cap_enabled", "disk_in_order", "disk_slow_downloads", "files.add_collapsed"]
         );
-        // the first page (the transfer cap) shows its check box only; the second (Selected
-        // Size) none
+        // the first page (backups) shows no setting; the second (the transfer cap) its check
+        // box only; the third (Selected Size) none
+        assert!(f.st.ctls.iter().all(|c| !shown(&f, c.id)));
+        f.click(ID_NEXT);
         assert!(f.st.ctls.iter().all(|c| shown(&f, c.id) == (c.key == "transfer_cap_enabled")));
         f.click(ID_NEXT);
         assert!(f.st.ctls.iter().all(|c| !shown(&f, c.id)));

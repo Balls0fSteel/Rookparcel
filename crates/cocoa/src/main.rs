@@ -16,6 +16,8 @@
 #[cfg(target_os = "macos")]
 mod app;
 #[cfg(target_os = "macos")]
+mod backup;
+#[cfg(target_os = "macos")]
 mod canvas;
 mod commands;
 #[cfg(target_os = "macos")]
@@ -64,6 +66,17 @@ mod ui;
 #[cfg(target_os = "macos")]
 mod window;
 
+/// How long a start with `--after-restore` waits for the old process to let go of the library.
+const AFTER_RESTORE_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Takes `switch` out of `args` (every time it is there): whether it was there. D109's
+/// `--after-restore` goes first, so nothing else sees it.
+fn take_switch(args: &mut Vec<String>, switch: &str) -> bool {
+    let before = args.len();
+    args.retain(|a| a != switch);
+    args.len() != before
+}
+
 /// `--demo N`, if given.
 fn demo_arg(args: &[String]) -> Option<usize> {
     let i = args.iter().position(|a| a == "--demo")?;
@@ -81,7 +94,11 @@ fn main() -> std::process::ExitCode {
     use rookparcel_frontend::{fmt, lang, profile, tr};
 
     let started = std::time::Instant::now();
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    // D109: Replace this profile restarted the program: wait for the old one rather than hand
+    // the start to it (`app::open`)
+    let after_restore = take_switch(&mut args, rookparcel_frontend::backup::restore::AFTER_RESTORE)
+        .then(|| started + AFTER_RESTORE_WAIT);
     // before AppKit, so it needs no window server (the release job runs it)
     if matches!(args.first().map(String::as_str), Some("--version" | "-V")) {
         println!("rookparcel-mac {}", rookparcel_frontend::BUILD);
@@ -135,7 +152,10 @@ fn main() -> std::process::ExitCode {
     let remote = remote::requested(&args);
     // D69: Option held now (as early as can be: the key is let go soon), or `--reset-lock`
     let reset = lock::Reset::at_start(lock::option_held(), &args);
-    let delegate = app::RPAppDelegate::new(app::Args { demo: demo_arg(&args), started, remote, reset }, mtm);
+    let delegate = app::RPAppDelegate::new(
+        app::Args { demo: demo_arg(&args), started, remote, reset, after_restore },
+        mtm,
+    );
     app.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
     app.run();
     ExitCode::SUCCESS
@@ -174,6 +194,7 @@ fn set_appkit_language(code: &str, rtl: bool) {
 #[cfg(not(target_os = "macos"))]
 fn main() {
     let _ = demo_arg(&[]);
+    let _ = take_switch(&mut Vec::new(), "");
     eprintln!(
         "rookparcel-mac is the GUI for macOS; on Windows use rookparcel.exe, elsewhere rookparcel-gtk."
     );
@@ -189,5 +210,18 @@ mod tests {
         assert_eq!(super::demo_arg(&a(&["--profile", "x", "--demo", "5"])), Some(5));
         assert_eq!(super::demo_arg(&a(&["--demo"])), None);
         assert_eq!(super::demo_arg(&a(&[])), None);
+    }
+
+    #[test]
+    fn after_restore_is_taken_out_first() {
+        let a = |s: &[&str]| s.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let switch = rookparcel_frontend::backup::restore::AFTER_RESTORE;
+        let mut args = a(&["--profile", "work", switch, "x.torrent"]);
+        assert!(super::take_switch(&mut args, switch));
+        assert_eq!(args, a(&["--profile", "work", "x.torrent"]));
+        assert_eq!(rookparcel_frontend::profile::split_args(&args).unwrap().0.as_deref(), Some("work"));
+        let mut args = a(&["--profile", "work"]);
+        assert!(!super::take_switch(&mut args, switch));
+        assert_eq!(args.len(), 2);
     }
 }

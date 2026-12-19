@@ -50,6 +50,7 @@ End users of Rookparcel, not developers. Task-oriented: "how do I...". Cover the
 | Installing-Rookparcel.md | A | downloads per platform, installer vs zip, SmartScreen/Gatekeeper, AppImage/Flatpak/tar, uninstalling |
 | First-start-and-the-Setup-Guide.md | A | the Setup Guide window and what each step sets; skipping; running it again |
 | Where-Rookparcel-keeps-its-files.md | A | settings/torrent folders per platform, portable mode, moving to another PC, backing up, reset |
+| Backing-up-and-moving-Rookparcel.md | A | File > Export/Import: what a backup holds, Export Backup, Import Backup and its three ways, refused imports, moving between computers and systems, the Microsoft Store version |
 | Profiles.md | A | several independent Rookparcels (profiles), portable profiles, command-line switches |
 | Updating-Rookparcel.md | A | the update check, self-update from the installer, beta channel, turning it off, nox |
 | Adding-torrents.md | B | .torrent files, magnet links, URLs, drag and drop, browser/file associations, the Add New Torrent window, adding stopped, watched/auto-load folder if any |
@@ -139,6 +140,7 @@ exactly the names in the table below (file = name + `.md`). Each folder has its 
 | Installing-Rookparcel | Installer-Rookparcel | Instalar-Rookparcel | Rookparcel-installieren | A-Rookparcel-telepítése |
 | First-start-and-the-Setup-Guide | Premier-démarrage | Primer-inicio | Erster-Start | Első-indítás |
 | Where-Rookparcel-keeps-its-files | Emplacement-des-fichiers-de-Rookparcel | Dónde-guarda-Rookparcel-sus-archivos | Wo-Rookparcel-seine-Dateien-ablegt | Hol-tárolja-a-Rookparcel-a-fájljait |
+| Backing-up-and-moving-Rookparcel | Sauvegarder-et-déplacer-Rookparcel | Copia-de-seguridad-y-traslado-de-Rookparcel | Rookparcel-sichern-und-umziehen | A-Rookparcel-mentése-és-költöztetése |
 | Profiles | Profils | Perfiles | Profile | Profilok |
 | Updating-Rookparcel | Mettre-à-jour-Rookparcel | Actualizar-Rookparcel | Rookparcel-aktualisieren | A-Rookparcel-frissítése |
 | Adding-torrents | Ajouter-des-torrents | Añadir-torrents | Torrents-hinzufügen | Torrentek-hozzáadása |

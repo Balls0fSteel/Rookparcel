@@ -51,7 +51,8 @@ fn profile(dir: &Path) -> (String, String) {
     let (bytes, h) = torrent("show");
     let (_, magnet) = torrent("other");
     let parts = library::parse_torrent_file(&bytes).unwrap();
-    let t = record(h, "show", "/data/tv", "num_pieces=3\npiece_length=16384\npieces=all\nfile=1 /etc/passwd\n");
+    let t =
+        record(h, "show", "/data/tv", "num_pieces=3\npiece_length=16384\npieces=all\nfile=1 /etc/passwd\n");
     let m = record(magnet, "other", "/data/new", "tracker=0 udp://t:80\npaused=1\nauto_managed=0\n");
     let (tk, mk) = (t.key(), m.key());
     let lib = vec![
@@ -123,20 +124,31 @@ fn export_holds_what_it_should() {
     for gone in ["hunter2", "webui.password", "ui.lock_pin", "torrent.", "user:pass"] {
         assert!(!settings.contains(gone), "{gone} in\n{settings}");
     }
-    assert!(settings.contains("dir.download=/data/tv\n") && settings.contains("trackers.url=https://lists.example/t.txt"), "{settings}");
+    assert!(
+        settings.contains("dir.download=/data/tv\n")
+            && settings.contains("trackers.url=https://lists.example/t.txt"),
+        "{settings}"
+    );
     assert!(!text_of(&files, "settings/remote/nas_8080/rookparcel.ini").contains("webui.password"));
     let rec = text_of(&files, &format!("torrents/{tk}.ini"));
     assert!(rec.contains("pref.label=TV\n") && rec.contains("pieces=all\n"), "{rec}");
     assert!(text_of(&files, &format!("torrents/{mk}.ini")).contains("pref.tags=x,y\n"));
     let manifest = text_of(&files, MANIFEST);
-    assert!(manifest.contains("format=rookparcel-backup\nversion=1\n") && manifest.contains("secrets=0\ntorrents=2\n"), "{manifest}");
+    assert!(
+        manifest.contains("format=rookparcel-backup\nversion=1\n")
+            && manifest.contains("secrets=0\ntorrents=2\n"),
+        "{manifest}"
+    );
     assert!(manifest.contains(&format!("sha256.{SETTINGS}=")), "{manifest}");
     // the same profile gives the same bytes
     assert_eq!(export::to_zip(&export_of(&dir, false)).unwrap(), zip);
     // with secrets, in plain text
     let with = files_of(&export::to_zip(&export_of(&dir, true)).unwrap());
     let settings = text_of(&with, SETTINGS);
-    assert!(settings.contains("lt.proxy_password=hunter2\n") && settings.contains("ui.lock_pin=1234\n"), "{settings}");
+    assert!(
+        settings.contains("lt.proxy_password=hunter2\n") && settings.contains("ui.lock_pin=1234\n"),
+        "{settings}"
+    );
     assert!(text_of(&with, MANIFEST).contains("secrets=1\n"));
 }
 
@@ -169,7 +181,11 @@ fn zips_packed_again_by_other_tools_still_read() {
     for (name, data) in &files {
         z.add(&format!("Rookparcel-backup/{name}"), data).unwrap();
     }
-    for extra in ["__MACOSX/Rookparcel-backup/._rookparcel-backup.ini", "Rookparcel-backup/.DS_Store", "Rookparcel-backup/torrents/Thumbs.db"] {
+    for extra in [
+        "__MACOSX/Rookparcel-backup/._rookparcel-backup.ini",
+        "Rookparcel-backup/.DS_Store",
+        "Rookparcel-backup/torrents/Thumbs.db",
+    ] {
         z.add(extra, b"junk").unwrap();
     }
     let (b, report) = from_zip(&z.finish()).unwrap();
@@ -181,7 +197,8 @@ fn zips_packed_again_by_other_tools_still_read() {
 fn refused(edit: impl FnOnce(&mut BTreeMap<String, Vec<u8>>)) -> Vec<String> {
     let dir = temp("refused");
     profile(&dir);
-    let mut files: BTreeMap<String, Vec<u8>> = export::zip_files(&export_of(&dir, true)).into_iter().collect();
+    let mut files: BTreeMap<String, Vec<u8>> =
+        export::zip_files(&export_of(&dir, true)).into_iter().collect();
     edit(&mut files);
     let mut report = Report::default();
     from_files(files, &mut report);
@@ -268,7 +285,8 @@ fn broken_backups_are_refused_with_the_place_named() {
 fn what_needs_a_look_is_a_warning() {
     let dir = temp("warnings");
     profile(&dir);
-    let mut files: BTreeMap<String, Vec<u8>> = export::zip_files(&export_of(&dir, false)).into_iter().collect();
+    let mut files: BTreeMap<String, Vec<u8>> =
+        export::zip_files(&export_of(&dir, false)).into_iter().collect();
     // edited by hand: UTF-16 with a BOM and CRLF, as Notepad's "Unicode"; an extra file
     let t = String::from_utf8(files[SETTINGS].clone()).unwrap().replace('\n', "\r\n");
     let mut utf16 = vec![0xff, 0xfe];
@@ -330,7 +348,11 @@ fn add_only_adds_the_new_torrents() {
     assert_eq!(p.trackers, ["udp://t:80"]);
     assert!(p.flags.contains(rookparcel_core::TorrentFlags::PAUSED));
     assert_eq!(prefs.get(&format!("torrent.{mk}.tags")), Some("x,y"));
-    assert!(prefs.get("tags.list").is_some_and(|l| l.contains('x') && l.contains("old")), "{:?}", prefs.get("tags.list"));
+    assert!(
+        prefs.get("tags.list").is_some_and(|l| l.contains('x') && l.contains("old")),
+        "{:?}",
+        prefs.get("tags.list")
+    );
 }
 
 #[test]
@@ -414,8 +436,13 @@ fn the_store_copy_is_found_and_read_in_place() {
     // read only
     assert_eq!(std::fs::read(root.join("state/resume.log")).ok(), before);
     // refused while that copy runs
-    let _lock = rookparcel_core::util::lockfile::Lock::take(&root.join(rookparcel_core::util::lockfile::FILE_NAME)).unwrap();
-    assert!(matches!(sources::read_folder(&sources::store_layout(&root, None), true, 1), Err(sources::FolderError::InUse)));
+    let _lock =
+        rookparcel_core::util::lockfile::Lock::take(&root.join(rookparcel_core::util::lockfile::FILE_NAME))
+            .unwrap();
+    assert!(matches!(
+        sources::read_folder(&sources::store_layout(&root, None), true, 1),
+        Err(sources::FolderError::InUse)
+    ));
 }
 
 #[test]
@@ -454,5 +481,9 @@ fn manifest_round_trip() {
     Manifest::parse("format=rookparcel-backup\nversion=1\napp=99.0.0\nfuture=1\n", &mut r);
     assert!(r.is_ok());
     assert_eq!(r.warnings.len(), 2, "{r:?}");
-    assert!(manifest::newer("1.10.0", "1.9.9") && !manifest::newer("1.3.52", "1.3.52") && !manifest::newer("x", "1"));
+    assert!(
+        manifest::newer("1.10.0", "1.9.9")
+            && !manifest::newer("1.3.52", "1.3.52")
+            && !manifest::newer("x", "1")
+    );
 }

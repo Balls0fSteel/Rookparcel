@@ -4,6 +4,31 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-19_095210_1797670330 — Backups in every window: File > Export/Import (D109, 1.3.54)
+
+- **Menus:** File > Export/Import on Win32, GTK and macOS holds Export Backup..., Import
+  Backup..., then the qBittorrent and µTorrent imports; greyed in remote windows.
+- **Export:** a dialog with "Include passwords and keys" (off); the engine writes every
+  torrent's state first, the settings are saved as at exit, the zip is written on a worker.
+- **Import wizard:** source (a zip; the Store copy in a non-Store Windows build; guides for the
+  regular version and other computers), the refusal report with Copy Report, the warnings, the
+  folders page across systems, then Add its torrents, a new profile or Replace this profile.
+  Replace stages, quits, and starts the profile again with `--after-restore`, which waits for
+  the old process instead of handing it the start; every start applies a staged Replace right
+  after taking the lock. macOS adds through the new `Core::import_backup`.
+- **Store build:** Open Profile Folder and About show the package's real folder.
+- **Strings:** the 63 new keys in all 34 languages (Claude workers; checked for placeholders,
+  line breaks, access keys and their clashes); each language's own word for AI. Three menu help
+  texts. What's New gets a Backups page, for the windows only (`Entry::web`: the Web UI and nox
+  have no backups).
+- **Wiki:** "Backing up and moving Rookparcel" in en, de, es, fr, hu; the files, import and
+  install pages updated (the Store version keeps its own settings). A test checks the linked
+  pages exist. A fuzz target for torrent records; `cargo fmt` over the backup code.
+- **Checked:** core, frontend, macOS and nox tests (2,266) and clippy on macOS; clippy for
+  Windows x64; GTK and frontend tests (679) and clippy on the Debian VM under xvfb; the Win32
+  tests (242) and clippy on the Windows VM (ARM64, now 12 GB). **Not run:** any GUI by hand,
+  the VM end-to-end checks.
+
 ## 2026-12-19_091359_1797668039 — Backups, shared part: export, checked import, three restores (D109, 1.3.52-1.3.53)
 
 - **1.3.52 (core):** CRC-32, an in-house zip writer and reader (fixtures from Info-ZIP, `ditto`
@@ -151,36 +176,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
   Also seen: resume data is saved every 30 s, so both earlier kills (at 25 and 29 s) predated the
   first save.
 - Website: "Security first" and "Performance" in the home page's features (five languages).
-
-## 2026-12-17_090521_1797494721 — nox-static passes on GitHub
-
-- Pushed dca532a1 and ran the Release workflow by hand (run 50002786612). Both `nox-static`
-  jobs passed: x86_64 static-pie and aarch64 static, 5.9 and 5.8 MB archives; `--version` in
-  busybox; the HTTPS update check in Alpine, Debian, Fedora, openSUSE (and Arch on x86_64); the
-  empty trust store refused. Windows, Linux, AppImage, Docker and macOS jobs passed as well.
-- Both Flatpak jobs stopped at "The metainfo's release is the workspace version" (1.3.39 against
-  1.3.43): expected between releases, as the metainfo gains its entry when a release is
-  prepared. Publishing jobs run only on a tag and were skipped.
-
-## 2026-12-17_083704_1797493024 — rookparcel-nox-static (D107, 1.3.43)
-
-- **New release file** (the owner: "just one executable for arm64 and amd64 Linux"):
-  `rookparcel-nox-static-<version>-linux-x86_64.tar.gz` and `-aarch64`, `rookparcel-nox` built
-  in Alpine for musl with OpenSSL 3 linked in: no interpreter, no shared library. The archive has
-  the systemd units, the licences and `licenses/` (musl 1.2.6's COPYRIGHT, OpenSSL's Apache-2.0).
-  `packaging/nox-static/build.sh` (Docker or Podman) and `test.sh`; release job `nox-static` on
-  both architectures' runners; site, README, RELEASING, DAEMON.md and the wiki's install pages
-  (five languages) name it "from 1.3.43".
-- **TLS in a musl build** (`net/tls/openssl.rs`, musl only): openSUSE's `/etc/ssl/openssl.cnf`
-  stopped every TLS context ("unknown option": it is for the system's OpenSSL), so a static
-  build reads no config file unless `OPENSSL_CONF` names one; and it adds the first distribution
-  CA bundle found (Fedora's lives outside `/etc/ssl`) unless `SSL_CERT_FILE`/`SSL_CERT_DIR` is set.
-- **Checked** in the Debian VM with Podman (installed there for this): aarch64 natively (58 s
-  build), x86_64 under qemu (11 min); both start in busybox and pass the HTTPS update check in
-  Alpine, Debian, Fedora, openSUSE and (x86_64) Arch, and fail it with an empty trust store.
-  Clippy and the TLS tests pass on glibc and on musl. Not yet run: the release job itself.
-- **musl's allocator** (`tools/bench` many, 10,000 torrents, two rounds, aarch64 VM): adding
-  them took 4.2 s CPU against glibc's 3.8 s (+13%); restart 0.32 s and idle CPU under 0.12% for
-  both; memory after a restart 46 MB against 71 MB RSS. No allocator crate needed.
-- **nox AppImage:** it bundled OpenSSL without its licence; it now carries
-  `usr/share/licenses/openssl/LICENSE.txt`, and THIRD-PARTY-NOTICES says which builds ship OpenSSL.

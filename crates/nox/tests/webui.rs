@@ -961,7 +961,7 @@ fn whats_new_after_an_update() {
         assert_eq!(hello.get("whats_new"), Some(&Json::Bool(false)), "a first start");
         assert!(entries(&t.get(&sid, "/pa/whats-new").json()).is_empty());
         let all = t.get(&sid, "/pa/whats-new?all=1").json();
-        assert_eq!(entries(&all).len(), whats_new::ENTRIES.len());
+        assert_eq!(entries(&all).len(), whats_new::ENTRIES.iter().filter(|e| e.web).count());
         assert_eq!(s(all.get("title")), "What's New");
         let Some(Json::Arr(list)) = all.get("entries") else { panic!() };
         assert_eq!(s(list[0].get("title")), "Transfer Cap");
@@ -1017,7 +1017,10 @@ fn whats_new_after_an_update() {
     assert_eq!(hello.get("whats_new"), Some(&Json::Bool(false)));
     let file = std::fs::read_to_string(&path).unwrap();
     assert!(file.contains(&format!(r#""{}":"{}""#, whats_new::SEEN_KEY, whats_new::current())), "{file}");
-    assert_eq!(entries(&t.get(&sid, "/pa/whats-new?all=1").json()).len(), whats_new::ENTRIES.len());
+    assert_eq!(
+        entries(&t.get(&sid, "/pa/whats-new?all=1").json()).len(),
+        whats_new::ENTRIES.iter().filter(|e| e.web).count()
+    );
 }
 
 #[test]

@@ -58,7 +58,8 @@ impl Manifest {
     }
 
     pub fn to_text(&self) -> String {
-        let mut s = String::from("# Rookparcel backup: what this zip is (README.txt says what each file holds)\n");
+        let mut s =
+            String::from("# Rookparcel backup: what this zip is (README.txt says what each file holds)\n");
         let mut line = |k: &str, v: &str| s.push_str(&format!("{k}={v}\n"));
         line("format", FORMAT);
         line("version", &self.version.to_string());
@@ -143,7 +144,12 @@ impl Manifest {
         }
         match format.as_deref() {
             Some(FORMAT) => {}
-            Some(_) => report.error(MANIFEST, 0, "", "format is not rookparcel-backup: this is not a Rookparcel backup"),
+            Some(_) => report.error(
+                MANIFEST,
+                0,
+                "",
+                "format is not rookparcel-backup: this is not a Rookparcel backup",
+            ),
             None => report.error(MANIFEST, 0, "", "there is no format=rookparcel-backup line"),
         }
         match version {

@@ -12,6 +12,8 @@ Diese Seite sagt, wo Rookparcel auf jeder Plattform seine Einstellungen und sein
 
 Das Windows-Fenster legt alles in einem Ordner ab: `%APPDATA%\Rookparcel`, meist `C:\Users\<Sie>\AppData\Roaming\Rookparcel`. Installierte und ZIP-Kopien verwenden denselben Ordner, außer die ZIP-Kopie ist portabel.
 
+Die Microsoft-Store-Version teilt ihn nicht. Sie legt eine eigene Kopie dieser Dateien im Ordner ihres Pakets ab, `%LOCALAPPDATA%\Packages\...\LocalCache\Roaming\Rookparcel`, genauso aufgebaut. Das Deinstallieren der Store-Version löscht diesen Ordner, exportieren Sie also vorher eine Sicherung. Wie Sie Einstellungen zwischen den beiden Versionen übertragen, steht in [Rookparcel sichern und umziehen](Rookparcel-sichern-und-umziehen#die-microsoft-store-version).
+
 | Datei oder Ordner | Was darin ist |
 |---|---|
 | `rookparcel.ini` | die Einstellungen |
@@ -88,14 +90,22 @@ Um absichtlich zwei Rookparcel nebeneinander laufen zu lassen, verwenden Sie [Pr
 
 ## Sichern
 
+Wählen Sie **Datei > Export/Import > Sicherung exportieren...**. Rookparcel speichert die Einstellungen, die Torrent-Liste mit dem Zustand jedes Torrents, die RSS-Feeds und die übrigen Optionen des Profils in einer ZIP-Datei, während es weiterläuft. **Datei > Export/Import > Sicherung importieren...** holt sie zurück. Die Schritte, was nicht enthalten ist und die Option für Passwörter stehen in [Rookparcel sichern und umziehen](Rookparcel-sichern-und-umziehen) (*neu in 1.3.52; noch nicht in einer veröffentlichten Version*).
+
+Um stattdessen den Ordner von Hand zu kopieren (auf demselben System):
+
 1. Beenden Sie Rookparcel (**Datei > Beenden**; unter macOS **Rookparcel > Rookparcel beenden**), damit alles gespeichert ist.
 2. Kopieren Sie den ganzen Ordner: `%APPDATA%\Rookparcel` unter Windows, sowohl `~/.config/rookparcel` als auch `~/.local/share/rookparcel` unter Linux, `~/Library/Application Support/Rookparcel` unter macOS oder den portablen Ordner.
 
-Die Sicherung enthält die Einstellungen, die Torrent-Liste mit dem Fortschritt jedes Torrents, die RSS-Feeds und jedes Profil. Die heruntergeladenen Dateien enthält sie nicht.
+Die Kopie enthält die Einstellungen, die Torrent-Liste mit dem Fortschritt jedes Torrents, die RSS-Feeds und jedes Profil. Die heruntergeladenen Dateien enthält sie nicht. Eine Sicherungs-ZIP-Datei enthält ein Profil.
 
 ## Auf einen anderen Computer übertragen
 
-1. Beenden Sie Rookparcel auf dem alten Computer und kopieren Sie den Ordner, wie bei einer Sicherung.
+Exportieren Sie auf dem alten Computer eine Sicherung, installieren Sie Rookparcel auf dem neuen und wählen Sie dort **Datei > Export/Import > Sicherung importieren...**. Ist der neue Computer ein anderes System (Windows, Linux oder macOS) oder sind seine Ordner anders, lässt Sie der Import den neuen Ort jedes Speicherordners wählen. Siehe [Rookparcel sichern und umziehen](Rookparcel-sichern-und-umziehen#auf-einen-anderen-computer-umziehen).
+
+Um den Ordner von Hand zu übertragen, auf demselben System:
+
+1. Beenden Sie Rookparcel auf dem alten Computer und kopieren Sie den Ordner, wie oben.
 2. Installieren Sie Rookparcel auf dem neuen Computer, starten Sie es aber noch nicht.
 3. Legen Sie den Ordner dort an dieselbe Stelle.
 4. Kopieren oder verschieben Sie Ihre Downloads.

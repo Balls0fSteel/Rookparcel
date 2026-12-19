@@ -598,6 +598,12 @@ helps! {
     MenuAddUrl = "Asks for a magnet link or an http or https address of a .torrent file and adds it. A link on the clipboard is filled in.";
     /// win32 app.rs cmd::CREATE -> create_torrent -> create::show, create::seed_params
     MenuCreate = "Makes a new .torrent file from a file or folder on this computer, and can start seeding it at once.";
+    /// win32 app.rs main_menu: the submenu of the backups (D109) and the two client imports
+    MenuBackup = "Saves this profile in a backup zip file, brings one back, or imports the torrents of another BitTorrent client.";
+    /// win32 app.rs cmd::EXPORT_BACKUP -> backup::export_dialog, export_run -> frontend backup::wizard::export_zip
+    MenuExportBackup = "Saves this profile's settings and torrent list in a zip file, to bring back later, on another computer or system, or in the Microsoft Store version. The files in it are text you can read and edit.";
+    /// win32 app.rs cmd::IMPORT_BACKUP -> backup::import_wizard -> frontend backup::wizard
+    MenuImportBackup = "Checks a backup zip file and brings it back: its torrents into this list, as a new profile, or in place of this profile. Nothing changes if a file in it is wrong; a report says what.";
     /// win32 app.rs cmd::IMPORT_BASE -> import_from(Client::QBittorrent) -> frontend import::begin, import::finish
     MenuImportQbt = "Adds the torrents of qBittorrent on this computer with their data, statistics, trackers and labels. qBittorrent must not be running; the files are checked.";
     /// win32 app.rs cmd::IMPORT_BASE -> import_from(Client::UTorrent) -> frontend import::begin, import::finish

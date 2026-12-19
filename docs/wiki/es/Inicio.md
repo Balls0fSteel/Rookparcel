@@ -24,6 +24,7 @@ La mayoría de las páginas describen la ventana de Windows y después indican q
 - [Instalar Rookparcel](Instalar-Rookparcel)
 - [Primer inicio y la Guía de configuración](Primer-inicio)
 - [Dónde guarda Rookparcel sus archivos](Dónde-guarda-Rookparcel-sus-archivos) (y el modo portátil)
+- [Copia de seguridad y traslado de Rookparcel](Copia-de-seguridad-y-traslado-de-Rookparcel): exportar e importar una copia, pasar a otro equipo u otro sistema
 - [Perfiles](Perfiles): varios Rookparcel independientes a la vez
 - [Actualizar Rookparcel](Actualizar-Rookparcel)
 

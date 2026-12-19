@@ -155,7 +155,7 @@ fn cannot_start(e: std::io::Error) {
 }
 
 /// Starts profile `name` (`None`: the default one) in a process of its own.
-fn start_profile(name: Option<&str>) {
+pub(crate) fn start_profile(name: Option<&str>) {
     let folder = format!("profile-{}", name.unwrap_or(profile::DEFAULT_NAME));
     if let Err(e) = launch(&profile::args_for(name), &folder) {
         cannot_start(e);

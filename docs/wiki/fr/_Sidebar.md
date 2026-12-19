@@ -3,7 +3,7 @@
 **Pour commencer**
 - [Installer](Installer-Rookparcel)
 - [Premier démarrage](Premier-démarrage)
-- [Emplacement des fichiers](Emplacement-des-fichiers-de-Rookparcel)
+- [Sauvegarder et déplacer](Sauvegarder-et-déplacer-Rookparcel)
 - [Profils](Profils)
 - [Mise à jour](Mettre-à-jour-Rookparcel)
 

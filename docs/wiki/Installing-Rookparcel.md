@@ -9,7 +9,7 @@ Every release is on the [Releases page](https://github.com/Balls0fSteel/Rookparc
 | Platform | File | What is inside |
 |---|---|---|
 | Windows 10 / 11, x64, installer | `rookparcel-<version>-windows-x64-setup.exe` | `rookparcel.exe` (the window) and `rookparcel-nox.exe` (the headless daemon), installed with a Start menu entry and an uninstaller |
-| Windows 10 / 11, Microsoft Store | [Rookparcel in the Microsoft Store](https://apps.microsoft.com/detail/9P2XGGT0T8D3) | the window alone (x64; Windows on Arm runs it too), installed and kept up to date by Windows, with no SmartScreen warning; it shares its settings with the installer |
+| Windows 10 / 11, Microsoft Store | [Rookparcel in the Microsoft Store](https://apps.microsoft.com/detail/9P2XGGT0T8D3) | the window alone (x64; Windows on Arm runs it too), installed and kept up to date by Windows, with no SmartScreen warning; it keeps its own settings and torrent list, apart from the installer's (**File > Export/Import** moves them: [Backing up and moving Rookparcel](Backing-up-and-moving-Rookparcel)) |
 | Windows 10 / 11, x64, portable | `rookparcel-<version>-windows-x64.zip` | the same two programs; nothing to install |
 | Linux desktop, x86_64 or aarch64 | `Rookparcel-<version>-<arch>.AppImage` | the GTK 4 window with its libraries bundled (needs glibc 2.35 or newer: Ubuntu 22.04, Debian 12, Fedora 36 or later) |
 | Linux desktop, Flatpak | `Rookparcel-<version>-<arch>.flatpak` | the GTK 4 window on the GNOME 51 runtime from Flathub |

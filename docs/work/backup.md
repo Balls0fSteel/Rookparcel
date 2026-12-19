@@ -158,24 +158,29 @@ UI lock PIN, plus `helper.ini` and the hosted Web UI's `webui-key.pem`.
 
 - [x] Core (1.3.52): `crypto/crc32.rs`, `util/zip.rs` (shared `clean_name` with
   `search/helper/archive.rs`), `store::read_only`/`write_new`, `library` (records ⇄ text,
-  `.torrent` files, `distrust`, `magnet_params`), the zip fuzz target. A record fuzz target is
-  still to write.
+  `.torrent` files, `distrust`, `magnet_params`), the zip fuzz target; the record fuzz target
+  `fuzz/fuzz_targets/torrent_record.rs` (1.3.54, built, not run long).
 - [x] Frontend `backup/` (1.3.53): `manifest`, `export`, `read` + `report`, `paths`, `restore`
   (add, new profile, `stage`/`apply_pending`/`cancel`), `sources` (Store copy), `wizard`,
-  `guide` (page names; the wiki-file check comes with the pages), 20 tests.
-- [ ] Menus: File > Export/Import on Win32, GTK and macOS; disabled in remote windows.
-- [ ] UIs: an export dialog with the secrets box and progress; the import wizard (source, file,
-  report with Copy Report, path mapping, target, confirm, done) on each toolkit.
-- [ ] Startup: `--after-restore` and `apply_pending` on each toolkit.
-- [ ] Store build: Open Profile Folder and About show the package's real folder.
-- [ ] Strings: English done (`MenuBackup` to `RestoreFailed`, `en.lng`); 34 translations
-  waiting (helpers out of quota on 2026-12-19). Then drop `awaiting_translation` in
-  `lang/mod.rs`'s tests.
-- [ ] Wiki: "Backing up and moving Rookparcel" in en, de, es, fr, hu. Updates to "Where Rookparcel
-  keeps its files", the import page and Installing (the Store line).
-- [ ] What's New entry. STORE.md and D46 Q4 updated.
-- [ ] Tests: zip round trip and outside zips (`zip`, `ditto`, Python); each report class;
-  path mapping; `apply_pending` resume; export → import → export; 10k torrents.
+  `guide`, 20 tests; `Core::import_backup` and `Core::torrent_keys` (1.3.54).
+- [x] Menus (1.3.54): File > Export/Import on Win32, GTK and macOS (Export Backup..., Import
+  Backup..., then the two client imports); greyed in remote windows.
+- [x] UIs (1.3.54): the export dialog (secrets box, the state saved first, the zip written on a
+  worker) and the import wizard on each toolkit: `crates/win32/src/backup.rs`,
+  `crates/gtk/src/app/backup.rs`, `crates/cocoa/src/backup/`.
+- [x] Startup (1.3.54): `--after-restore` waits for the old process (Win32: its mutex and the
+  lock; GTK: the lock, then its bus name; macOS: the lock) and never hands the start over;
+  `after_start` runs on every start right after the lock, before the profile is read.
+- [x] Store build (1.3.54): Open Profile Folder and About show the package's real folder
+  (`backup::real_folder`, `GetCurrentPackageFamilyName`).
+- [x] Strings (1.3.54): 63 keys in all 34 languages; three menu help texts.
+- [x] Wiki (1.3.54): "Backing up and moving Rookparcel" in en, de, es, fr, hu; "Where Rookparcel
+  keeps its files", the import page and Installing (the Store line) updated.
+- [x] What's New entry (1.3.54, windows only: `Entry::web`). STORE.md and D46 Q4 updated.
+- [x] Tests: zip round trip and outside zips (`zip`, `ditto`, Python); each report class; path
+  mapping; `apply_pending` resume; export → import; the menus and `--after-restore` on each
+  toolkit. Not yet: a 10k-torrent library, a hand-run of each GUI.
+- [x] Win32 tests on the Windows VM: 242 passed, clippy clean (2026-12-19).
 - [ ] End to end on the Windows 11 VM: a Store-only fresh install (confirm the private folder);
   a non-Store copy importing from the Store copy; Store → uninstall → setup → import with
   SHA-256 checks; a Store import of a setup export. Cross-OS: Windows → macOS and Linux.
@@ -204,3 +209,11 @@ UI lock PIN, plus `helper.ini` and the hosted Web UI's `webui-key.pem`.
   (`Layout::lock_dir`).
 - The Store copy is read without `Prefs::load` (which keeps a copy beside a damaged file), made
   into a backup with secrets (nothing leaves the computer) and checked as a zip is.
+- 2026-12-19 (GUIs): Win32 and GTK drive the engine from their own `App`, so their Add calls
+  `wizard::add` and their own add path; macOS goes through `Core::import_backup`. Export waits
+  for `ResumeDataSaved` (Win32, GTK) or for an engine answer queued after the save (macOS:
+  the engine writes the state before it answers the next command), 30 s at most.
+- The language of the start after a Replace: GTK and macOS read the restored file; Win32 reads
+  the language before `after_start`, so that one start speaks the old profile's.
+- Replace is greyed in macOS's `--demo`; the folder mapping is applied to a copy, so Back and
+  Next never apply it twice.

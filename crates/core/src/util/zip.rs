@@ -115,9 +115,13 @@ impl fmt::Display for ZipError {
             ZipError::Method { name, method } => {
                 write!(f, "{name}: compression method {method} is not supported (use stored or deflate)")
             }
-            ZipError::BadCrc { name } => write!(f, "{name}: the checksum does not match, the data is damaged"),
+            ZipError::BadCrc { name } => {
+                write!(f, "{name}: the checksum does not match, the data is damaged")
+            }
             ZipError::BadData { name } => write!(f, "{name}: the compressed data is damaged"),
-            ZipError::SizeMismatch { name } => write!(f, "{name}: the size does not match the zip's directory"),
+            ZipError::SizeMismatch { name } => {
+                write!(f, "{name}: the size does not match the zip's directory")
+            }
             ZipError::UnsafeName { name } => write!(f, "{name:?}: this name is not allowed in a zip"),
             ZipError::Duplicate { name } => write!(f, "{name}: the zip has this name more than once"),
             ZipError::TooLarge { name } => write!(f, "{name}: too large"),
@@ -869,7 +873,9 @@ mod tests {
     #[test]
     fn encrypted_method_and_symlink_refused() {
         let enc = Raw { flags: FLAG_UTF8 | 1, ..raw("secret.txt", b"x") };
-        assert!(matches!(rd(&build(&[enc], b"", false)), Err(ZipError::Encrypted { name }) if name == "secret.txt"));
+        assert!(
+            matches!(rd(&build(&[enc], b"", false)), Err(ZipError::Encrypted { name }) if name == "secret.txt")
+        );
         let strong = Raw { flags: FLAG_UTF8 | FLAG_STRONG, ..raw("s.txt", b"x") };
         assert!(matches!(rd(&build(&[strong], b"", false)), Err(ZipError::Encrypted { .. })));
         let aes = Raw { method: 99, flags: FLAG_UTF8 | 1, ..raw("aes.txt", b"x") };
@@ -926,8 +932,12 @@ mod tests {
     fn overlapping_entries_refused() {
         let mut z = build(&[raw("a", b"data"), raw("b", b"more")], b"", false);
         // point b's header at a's
-        let cds: Vec<usize> =
-            z.windows(4).enumerate().filter(|(_, w)| *w == CENTRAL_SIG.to_le_bytes()).map(|(i, _)| i).collect();
+        let cds: Vec<usize> = z
+            .windows(4)
+            .enumerate()
+            .filter(|(_, w)| *w == CENTRAL_SIG.to_le_bytes())
+            .map(|(i, _)| i)
+            .collect();
         z[cds[1] + 42..cds[1] + 46].copy_from_slice(&0u32.to_le_bytes());
         assert!(matches!(rd(&z), Err(ZipError::Overlap { .. })));
     }
@@ -969,7 +979,11 @@ mod tests {
     fn data_descriptors_and_sizes_from_the_directory() {
         let big = b"stream ".repeat(300);
         let e = Raw { descriptor: true, ..deflated("streamed.txt", &big) };
-        let z = build(&[e, Raw { descriptor: true, ..raw("plain.txt", b"abc") }, raw("after.txt", b"zz")], b"", false);
+        let z = build(
+            &[e, Raw { descriptor: true, ..raw("plain.txt", b"abc") }, raw("after.txt", b"zz")],
+            b"",
+            false,
+        );
         let v = rd(&z).unwrap();
         assert_eq!(names(&v), ["streamed.txt", "plain.txt", "after.txt"]);
         assert_eq!(v[0].data, big);

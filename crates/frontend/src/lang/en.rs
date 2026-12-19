@@ -1588,7 +1588,7 @@ strings! {
     ImportPathsTo = "On this computer";
     /// A column: how many settings and torrents use the folder.
     ImportPathsUses = "Used by";
-    ImportPathsBrowse = "&Browse...";
+    ImportPathsBrowse = "Bro&wse...";
     /// {folder} is a folder of the backup.
     ImportPathsNeeded = "Choose a folder on this computer for {folder}.";
     ImportPathsNotFull = "{folder} is not a full path on this computer.";
@@ -1619,6 +1619,9 @@ strings! {
     /// Logger lines; {name} is a torrent's name.
     LogImportedBackup = "Imported from the backup: {name}";
     LogImportSkippedBackup = "Not imported from the backup: {name}: already in the list";
+    /// Help > What's New's page for backups: its title and text.
+    NewBackupTitle = "Backups";
+    NewBackupText = "File > Export/Import saves this profile's settings and torrent list in a zip file and brings them back: on another computer, on Windows, Linux or macOS, or between the Microsoft Store version and the regular one. The import checks every file first and changes nothing if one is wrong.";
     /// At the start after Replace this profile; {folder} is where the replaced files went.
     RestoreDone = "The backup was restored. The settings and torrent list from before are in {folder}.";
     /// At the start after Replace this profile, when moving the files did not finish.

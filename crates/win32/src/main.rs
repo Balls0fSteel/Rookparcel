@@ -15,6 +15,8 @@ mod add;
 #[cfg(windows)]
 mod app;
 #[cfg(windows)]
+mod backup;
+#[cfg(windows)]
 mod cap_chart;
 #[cfg(windows)]
 mod closing;
@@ -81,6 +83,8 @@ fn main() {
     // while the key is still down
     let ctrl_held = ctrl_held();
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // the start after Import Backup's Replace (D109): never a source, never handed over
+    let (after_restore, args) = after_restore(args);
     // first: every folder below depends on it (D42); never a source
     let args = match rookparcel_frontend::profile::split_args(&args) {
         Ok((name, rest)) => {
@@ -104,11 +108,26 @@ fn main() {
     }
     let mut parsed = app::parse_args(&args);
     parsed.reset = lock::reset_by(ctrl_held, parsed.reset.is_some());
-    // a remote window is not the single local instance, and takes no forwarded torrents
-    if parsed.demo.is_none() && !parsed.remote && instance::forward(&parsed.sources, parsed.reset) {
+    parsed.after_restore = after_restore;
+    if after_restore {
+        // the old process is still saving: this one waits for it to end instead of handing
+        // it the start, then is the single instance (the profile's lock is waited for too)
+        instance::wait_for_first(app::RESTORE_WAIT);
+    } else if parsed.demo.is_none() && !parsed.remote && instance::forward(&parsed.sources, parsed.reset) {
+        // a remote window is not the single local instance, and takes no forwarded torrents
         return;
     }
     std::process::exit(app::run(parsed));
+}
+
+/// The arguments without `--after-restore` (`backup::restore::AFTER_RESTORE`), and whether it
+/// was there.
+#[cfg(windows)]
+fn after_restore(args: Vec<String>) -> (bool, Vec<String>) {
+    use rookparcel_frontend::backup::restore::AFTER_RESTORE;
+    let before = args.len();
+    let rest: Vec<String> = args.into_iter().filter(|a| a != AFTER_RESTORE).collect();
+    (rest.len() != before, rest)
 }
 
 /// Whether Ctrl is down now (`GetAsyncKeyState`'s high bit).
@@ -153,17 +172,34 @@ mod instance {
     use crate::lock::{COPYDATA_RESET_LOCK, ResetBy};
     use crate::util::wide;
 
-    /// Returns true if another instance took the arguments. A reset of the lock's PIN (D69) goes
-    /// first, so the running copy asks it before it shows anything for the arguments.
-    pub fn forward(sources: &[String], reset: Option<ResetBy>) -> bool {
-        // One instance per settings directory, so a portable copy can run beside an installed one.
+    /// The mutex's name: one instance per settings directory, so a portable copy can run beside
+    /// an installed one.
+    fn mutex_name() -> Vec<u16> {
         let key: String = data_dir()
             .to_string_lossy()
             .to_lowercase()
             .chars()
             .map(|c| if c.is_alphanumeric() { c } else { '_' })
             .collect();
-        let name = wide(&format!(r"Local\Rookparcel-{key}"));
+        wide(&format!(r"Local\Rookparcel-{key}"))
+    }
+
+    /// The start after a restore (D109): waits, at most `wait`, for the instance that is
+    /// quitting to end, then owns the mutex as the first one (later starts hand over to this
+    /// one). Past the wait it goes on: the profile's lock says whether the old one still runs.
+    pub fn wait_for_first(wait: std::time::Duration) {
+        let name = mutex_name();
+        // leaked on purpose, as in `forward`
+        let m = unsafe { CreateMutexW(null(), 1, name.as_ptr()) };
+        if !m.is_null() && unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+            acquired(m, wait.as_millis().min(u32::MAX as u128 - 1) as u32);
+        }
+    }
+
+    /// Returns true if another instance took the arguments. A reset of the lock's PIN (D69) goes
+    /// first, so the running copy asks it before it shows anything for the arguments.
+    pub fn forward(sources: &[String], reset: Option<ResetBy>) -> bool {
+        let name = mutex_name();
         // Leaked on purpose: the mutex lives as long as the process. A new one is owned by
         // this (the main) thread; an existing one is not.
         let m = unsafe { CreateMutexW(null(), 1, name.as_ptr()) };
@@ -454,6 +490,22 @@ mod tests {
     fn a_hand_over_a_closing_window_declines_is_not_taken() {
         assert_eq!(outcome(1, 0, 0), Outcome::Declined);
         assert_ne!(outcome(1, 0, 0), Outcome::Taken);
+    }
+
+    /// `--after-restore` (D109) is taken out wherever it is, before the profile and the sources
+    /// are read; without it the arguments stay as they are.
+    #[test]
+    fn the_restart_after_a_restore() {
+        let (on, rest) = super::after_restore(args(&["--profile", "work", "--after-restore"]));
+        assert!(on);
+        assert_eq!(rest, args(&["--profile", "work"]));
+        let (on, rest) = super::after_restore(args(&["--after-restore", "a.torrent"]));
+        assert!(on);
+        assert_eq!(rest, args(&["a.torrent"]));
+        let (on, rest) = super::after_restore(args(&["a.torrent", "--minimized"]));
+        assert!(!on);
+        assert_eq!(rest, args(&["a.torrent", "--minimized"]));
+        assert!(!super::app::parse_args(&rest).after_restore);
     }
 
     /// Ctrl counts as held only while it is down, not for having been pressed before (D69).

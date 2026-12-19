@@ -1805,7 +1805,7 @@ ImportPathsTo=On this computer
 
 # A column: how many settings and torrents use the folder.
 ImportPathsUses=Used by
-ImportPathsBrowse=&Browse...
+ImportPathsBrowse=Bro&wse...
 
 # {folder} is a folder of the backup.
 ImportPathsNeeded=Choose a folder on this computer for {folder}.
@@ -1845,6 +1845,10 @@ ImportBackupFailed=The backup could not be imported: {error}
 # Logger lines; {name} is a torrent's name.
 LogImportedBackup=Imported from the backup: {name}
 LogImportSkippedBackup=Not imported from the backup: {name}: already in the list
+
+# Help > What's New's page for backups: its title and text.
+NewBackupTitle=Backups
+NewBackupText=File > Export/Import saves this profile's settings and torrent list in a zip file and brings them back: on another computer, on Windows, Linux or macOS, or between the Microsoft Store version and the regular one. The import checks every file first and changes nothing if one is wrong.
 
 # At the start after Replace this profile; {folder} is where the replaced files went.
 RestoreDone=The backup was restored. The settings and torrent list from before are in {folder}.
@@ -2805,6 +2809,9 @@ help.MenuHelp=Opens the Rookparcel website, checks for updates, and shows the ve
 help.MenuAddTorrent=Picks one or more .torrent files and adds them, through the Add New Torrent dialog when Preferences has it turned on.
 help.MenuAddUrl=Asks for a magnet link or an http or https address of a .torrent file and adds it. A link on the clipboard is filled in.
 help.MenuCreate=Makes a new .torrent file from a file or folder on this computer, and can start seeding it at once.
+help.MenuBackup=Saves this profile in a backup zip file, brings one back, or imports the torrents of another BitTorrent client.
+help.MenuExportBackup=Saves this profile's settings and torrent list in a zip file, to bring back later, on another computer or system, or in the Microsoft Store version. The files in it are text you can read and edit.
+help.MenuImportBackup=Checks a backup zip file and brings it back: its torrents into this list, as a new profile, or in place of this profile. Nothing changes if a file in it is wrong; a report says what.
 help.MenuImportQbt=Adds the torrents of qBittorrent on this computer with their data, statistics, trackers and labels. qBittorrent must not be running; the files are checked.
 help.MenuImportUt=Adds the torrents listed in µTorrent's resume.dat with their data, statistics, trackers and labels. µTorrent must not be running; the files are checked.
 help.MenuProfiles=Lists the settings profiles; picking one starts Rookparcel in that profile in a window of its own, or brings it to the front.

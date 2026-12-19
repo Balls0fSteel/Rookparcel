@@ -28,7 +28,8 @@ use crate::util::bitfield::Bitfield;
 use crate::util::hex;
 
 /// The first line [`TorrentRecord::to_text`] writes.
-pub const RECORD_HEADER: &str = "# Rookparcel torrent record, backup format 1 (README.txt says how to edit it)";
+pub const RECORD_HEADER: &str =
+    "# Rookparcel torrent record, backup format 1 (README.txt says how to edit it)";
 
 /// The prefix of the frontend's keys in a record: `pref.label` is `torrent.<key>.label`.
 pub const PREF_PREFIX: &str = "pref.";
@@ -68,7 +69,12 @@ pub fn read(dir: &Path, root: Option<&Path>) -> Result<Library, Error> {
     let torrents = r
         .torrents
         .into_iter()
-        .map(|(key, rec, info, layers)| LibraryTorrent { key, record: TorrentRecord(clean(rec)), info, layers })
+        .map(|(key, rec, info, layers)| LibraryTorrent {
+            key,
+            record: TorrentRecord(clean(rec)),
+            info,
+            layers,
+        })
         .collect();
     Ok(Library { torrents, problems: r.problems })
 }
@@ -76,8 +82,10 @@ pub fn read(dir: &Path, root: Option<&Path>) -> Result<Library, Error> {
 /// Writes `torrents` as a new store in `dir`, which must hold none yet; `root` is the new
 /// session's portable folder, if any (paths inside it are stored relative to it).
 pub fn write(dir: &Path, root: Option<&Path>, torrents: &[LibraryTorrent]) -> Result<(), Error> {
-    let parts: Vec<_> =
-        torrents.iter().map(|t| (t.key.clone(), t.record.0.clone(), t.info.clone(), t.layers.clone())).collect();
+    let parts: Vec<_> = torrents
+        .iter()
+        .map(|t| (t.key.clone(), t.record.0.clone(), t.info.clone(), t.layers.clone()))
+        .collect();
     crate::store::write_new(dir, root, &parts)
 }
 
@@ -103,7 +111,10 @@ pub fn check_stats_file(text: &str) -> Result<(), String> {
 pub fn check_usage_file(text: &str) -> Result<(), String> {
     match crate::engine::usage::parse(text) {
         Some(_) => Ok(()),
-        None => Err("not a usage file: the first line must be rookparcel-usage 1, then one day= line per day".to_owned()),
+        None => {
+            Err("not a usage file: the first line must be rookparcel-usage 1, then one day= line per day"
+                .to_owned())
+        }
     }
 }
 
@@ -180,7 +191,8 @@ impl TorrentRecord {
 
     /// Whether every piece is there (a seed, or a finished download).
     pub fn is_complete(&self) -> bool {
-        self.0.num_pieces > 0 && self.0.pieces.as_ref().is_some_and(|p| p.count() >= self.0.num_pieces as usize)
+        self.0.num_pieces > 0
+            && self.0.pieces.as_ref().is_some_and(|p| p.count() >= self.0.num_pieces as usize)
     }
 
     /// A magnet still waiting for its metadata, to add by its info-hash: its name, save
@@ -245,7 +257,9 @@ impl TorrentRecord {
         let r = &self.0;
         let mut errors = Vec::new();
         let have = ti.info_hashes();
-        if r.info_hashes.v1.is_some_and(|h| have.v1 != Some(h)) || r.info_hashes.v2.is_some_and(|h| have.v2 != Some(h)) {
+        if r.info_hashes.v1.is_some_and(|h| have.v1 != Some(h))
+            || r.info_hashes.v2.is_some_and(|h| have.v2 != Some(h))
+        {
             errors.push(format!(
                 "the .torrent's info-hash ({}) is not the record's ({})",
                 hashes_text(have),
@@ -256,11 +270,18 @@ impl TorrentRecord {
             errors.push(format!("num_pieces is {}, the torrent has {}", r.num_pieces, ti.num_pieces()));
         }
         if r.piece_length != 0 && r.piece_length != ti.piece_length() {
-            errors.push(format!("piece_length is {}, the torrent's is {}", r.piece_length, ti.piece_length()));
+            errors.push(format!(
+                "piece_length is {}, the torrent's is {}",
+                r.piece_length,
+                ti.piece_length()
+            ));
         }
         let files = ti.num_files();
         if !r.file_priority.is_empty() && r.file_priority.len() != files {
-            errors.push(format!("file_priority has {} entries, the torrent has {files} files", r.file_priority.len()));
+            errors.push(format!(
+                "file_priority has {} entries, the torrent has {files} files",
+                r.file_priority.len()
+            ));
         }
         if let Some(&i) = r.mapped_files.keys().find(|&&i| i as usize >= files) {
             errors.push(format!("file {i} is renamed, but the torrent has only {files} files"));
@@ -281,8 +302,9 @@ impl TorrentRecord {
             *e.key("announce") = s(first);
         }
         if r.trackers.iter().flatten().nth(1).is_some() {
-            *e.key("announce-list") =
-                Entry::List(r.trackers.iter().map(|t| Entry::List(t.iter().map(|u| s(u)).collect())).collect());
+            *e.key("announce-list") = Entry::List(
+                r.trackers.iter().map(|t| Entry::List(t.iter().map(|u| s(u)).collect())).collect(),
+            );
         }
         if !r.comment.is_empty() {
             *e.key("comment") = s(&r.comment);
@@ -571,7 +593,8 @@ impl TorrentRecord {
             let parsed = split_number(&v).and_then(|(piece, mask)| Ok((piece, hex_bytes(mask)?)));
             match parsed {
                 Ok((piece, mask)) if !mask.is_empty() && (r.num_pieces == 0 || piece < r.num_pieces) => {
-                    r.unfinished.push((piece, Bitfield::from_bytes(&mask, mask.len() * 8).expect("whole bytes")));
+                    r.unfinished
+                        .push((piece, Bitfield::from_bytes(&mask, mask.len() * 8).expect("whole bytes")));
                 }
                 Ok((piece, _)) => errors.push(LineError {
                     line: n,
@@ -586,7 +609,9 @@ impl TorrentRecord {
                 r.file_sizes = Some(crate::FileSizes { total, selected });
             }
             (None, None) => {}
-            _ => errors.push(whole("file_size and selected_size come together, selected_size not over file_size".to_owned())),
+            _ => errors.push(whole(
+                "file_size and selected_size come together, selected_size not over file_size".to_owned(),
+            )),
         }
         r.trackers = tiers.into_values().collect();
         if errors.is_empty() { Ok((TorrentRecord(r), extra)) } else { Err(errors) }
@@ -650,7 +675,8 @@ fn list<T: std::str::FromStr>(v: &str) -> Result<Vec<T>, String> {
 
 /// `"<number> <rest>"`.
 fn split_number(v: &str) -> Result<(u32, &str), String> {
-    let (n, rest) = v.split_once(' ').ok_or_else(|| format!("expected a number, a space and the rest, not {v:?}"))?;
+    let (n, rest) =
+        v.split_once(' ').ok_or_else(|| format!("expected a number, a space and the rest, not {v:?}"))?;
     Ok((int(n)?, rest))
 }
 
@@ -703,7 +729,10 @@ mod tests {
             file_sizes: Some(crate::FileSizes { total: 160_000, selected: 100_000 }),
             file_priority: vec![4, 0, 7],
             mapped_files: [(1, "sub/b.bin".to_owned()), (2, "/elsewhere/c.bin".to_owned())].into(),
-            trackers: vec![vec!["http://a/announce".into(), "http://b/announce".into()], vec!["udp://c:80".into()]],
+            trackers: vec![
+                vec!["http://a/announce".into(), "http://b/announce".into()],
+                vec!["udp://c:80".into()],
+            ],
             url_seeds: vec!["http://seed/".into()],
             max_connections: Some(50),
             max_uploads: None,

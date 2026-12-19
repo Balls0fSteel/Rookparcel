@@ -28,7 +28,7 @@ Az importálás után ne futtassa mindkét programot ugyanazokon a torrenteken: 
 
 ## Importálás
 
-1. Válassza a **Fájl > Importálás a qBittorrentből...** vagy a **Fájl > Importálás a µTorrentből...** parancsot.
+1. Válassza a **Fájl > Exportálás/importálás > Importálás a qBittorrentből...** vagy a **Fájl > Exportálás/importálás > Importálás a µTorrentből...** parancsot.
 2. A Rookparcel megnézi a program szokásos mappáját (lásd alább). Ha nincs ott, megnyílik egy mappaválasztó: „Válassza ki a(z) qBittorrent mappáját” vagy „Válassza ki a(z) µTorrent mappáját”. Válassza ki az alább leírt mappát.
 3. A Rookparcel megkérdezi: „Importál 47 torrentet a(z) qBittorrent programból? Adataik a helyükön maradnak, a(z) qBittorrent fájljai nem változnak. A már a listában lévő torrentek kimaradnak.” A kérdés felsorolja azokat a mappákat, amelyekben az adatok vannak. Ellenőrizze őket, majd kattintson az **Igen** gombra.
 4. Egy üzenet közli, hány torrent került hozzáadásra, például „45 torrent hozzáadva a(z) qBittorrent programból. 2 kimaradt; az indokokat a Napló lap sorolja fel.”

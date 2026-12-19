@@ -24,6 +24,7 @@ Die meisten Seiten beschreiben das Windows-Fenster und sagen dann, was im GTK-Fe
 - [Rookparcel installieren](Rookparcel-installieren)
 - [Erster Start und der Einrichtungsassistent](Erster-Start)
 - [Wo Rookparcel seine Dateien ablegt](Wo-Rookparcel-seine-Dateien-ablegt) (und der portable Modus)
+- [Rookparcel sichern und umziehen](Rookparcel-sichern-und-umziehen): Sicherung exportieren und importieren, auf einen anderen Computer oder ein anderes System umziehen
 - [Profile](Profile): mehrere unabhängige Rookparcel nebeneinander
 - [Rookparcel aktualisieren](Rookparcel-aktualisieren)
 

@@ -1294,7 +1294,10 @@ fn whats_new_is_held_for_the_window() {
     s.prefs.set(crate::guard::VERSION_KEY, "1.3.14");
     let mut core = s.start("whats-new");
     let news = core.take_whats_new().expect("held");
-    assert_eq!(news.iter().map(|e| e.since).collect::<Vec<_>>(), ["1.3.47", "1.3.28", "1.3.16", "1.3.15"]);
+    assert_eq!(
+        news.iter().map(|e| e.since).collect::<Vec<_>>(),
+        ["1.3.54", "1.3.47", "1.3.28", "1.3.16", "1.3.15"]
+    );
     assert!(core.take_whats_new().is_none(), "taken once");
     core.whats_new_seen();
     assert_eq!(core.prefs().get(crate::whats_new::SEEN_KEY), Some(crate::whats_new::current()));
@@ -1309,7 +1312,7 @@ fn whats_new_is_held_for_the_window() {
     s.remote = Some(Remote { label: "nas:8080".into(), whats_new_seen: "1.3.15".into() });
     let mut core = s.start("whats-new-remote");
     let news = core.take_whats_new().expect("held");
-    assert_eq!(news.iter().map(|e| e.since).collect::<Vec<_>>(), ["1.3.47", "1.3.28", "1.3.16"]);
+    assert_eq!(news.iter().map(|e| e.since).collect::<Vec<_>>(), ["1.3.54", "1.3.47", "1.3.28", "1.3.16"]);
     // the server keeps it, not this window's settings
     core.whats_new_seen();
     assert_eq!(core.prefs().get(crate::whats_new::SEEN_KEY), None);

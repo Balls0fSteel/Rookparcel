@@ -247,16 +247,28 @@ mod tests {
 
     #[test]
     fn windows_and_unix_paths_move() {
-        assert_eq!(moved(r"C:\Users\u\Downloads\TV", r"C:\Users\u", "/home/u", false).as_deref(), Some("/home/u/Downloads/TV"));
+        assert_eq!(
+            moved(r"C:\Users\u\Downloads\TV", r"C:\Users\u", "/home/u", false).as_deref(),
+            Some("/home/u/Downloads/TV")
+        );
         assert_eq!(moved(r"c:\users\U\x", r"C:\Users\u", "/home/u", false).as_deref(), Some("/home/u/x"));
-        assert_eq!(moved("/home/u/Downloads", "/home/u", r"D:\Data", true).as_deref(), Some(r"D:\Data\Downloads"));
+        assert_eq!(
+            moved("/home/u/Downloads", "/home/u", r"D:\Data", true).as_deref(),
+            Some(r"D:\Data\Downloads")
+        );
         assert_eq!(moved("/home/u", "/home/u", r"D:\Data", true).as_deref(), Some(r"D:\Data"));
         assert_eq!(moved("/home/other", "/home/u", "/x", false), None);
         // case matters on Unix
         assert_eq!(moved("/home/U/a", "/home/u", "/x", false), None);
-        assert_eq!(moved("./Downloads/a", ".", "/mnt/stick", false).as_deref(), Some("/mnt/stick/Downloads/a"));
+        assert_eq!(
+            moved("./Downloads/a", ".", "/mnt/stick", false).as_deref(),
+            Some("/mnt/stick/Downloads/a")
+        );
         assert_eq!(moved(r".\Downloads", ".", r"E:\R", true).as_deref(), Some(r"E:\R\Downloads"));
-        assert_eq!(moved(r"\\nas\share\tv", r"\\nas\share", "/mnt/nas", false).as_deref(), Some("/mnt/nas/tv"));
+        assert_eq!(
+            moved(r"\\nas\share\tv", r"\\nas\share", "/mnt/nas", false).as_deref(),
+            Some("/mnt/nas/tv")
+        );
     }
 
     #[test]
@@ -274,7 +286,11 @@ mod tests {
         assert_eq!(froms, [r"C:\Users\u", r"D:\Media\TV"]);
         assert!(r.iter().all(|r| r.foreign && r.proposed.is_none()));
         assert_eq!(r[0].uses, 2);
-        apply(&mut b, &[(r"C:\Users\u".into(), "/home/u".into()), (r"D:\Media\TV".into(), "/srv/tv".into())], false);
+        apply(
+            &mut b,
+            &[(r"C:\Users\u".into(), "/home/u".into()), (r"D:\Media\TV".into(), "/srv/tv".into())],
+            false,
+        );
         assert_eq!(b.setting("dir.download"), Some("/home/u/Downloads"));
         assert_eq!(b.setting("add.recent_dirs"), Some("/home/u/Videos|/srv/tv"));
         assert_eq!(b.setting("ui.theme"), Some("dark"));

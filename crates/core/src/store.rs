@@ -585,10 +585,11 @@ pub(crate) fn read_only(dir: &Path, root: Option<&Path>) -> Result<ReadOnly, Err
     };
     let mut torrents = Vec::with_capacity(records.len());
     for (key, bytes) in &records {
-        let decoded = bdecode(bytes).map_err(|e| e.kind.message().to_owned()).and_then(|doc| match doc.root() {
-            Some(root) => ResumeData::from_node(root).map_err(|e| e.to_string()),
-            None => Err("empty record".to_owned()),
-        });
+        let decoded =
+            bdecode(bytes).map_err(|e| e.kind.message().to_owned()).and_then(|doc| match doc.root() {
+                Some(root) => ResumeData::from_node(root).map_err(|e| e.to_string()),
+                None => Err("empty record".to_owned()),
+            });
         match decoded {
             Ok(mut r) => {
                 if let Some(root) = root {
@@ -604,11 +605,7 @@ pub(crate) fn read_only(dir: &Path, root: Option<&Path>) -> Result<ReadOnly, Err
 
 /// Writes `torrents` as a new store in `dir` (D109: a restored backup), which must not hold a
 /// store yet: an existing one is never mixed with a backup's.
-pub(crate) fn write_new(
-    dir: &Path,
-    root: Option<&Path>,
-    torrents: &[StoredTorrent],
-) -> Result<(), Error> {
+pub(crate) fn write_new(dir: &Path, root: Option<&Path>, torrents: &[StoredTorrent]) -> Result<(), Error> {
     if [RESUME_DB, RESUME_LOG, METADATA_PACK].iter().any(|f| dir.join(f).exists()) {
         return Err(Error::Io {
             kind: io::ErrorKind::AlreadyExists,

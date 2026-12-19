@@ -115,7 +115,8 @@ fn plain_values(prefs: &Prefs, options: Options) -> Vec<(String, String)> {
         if !options.secrets && is_secret_key(k) {
             continue;
         }
-        let mut value = if is_sealed_key(k) { prefs.get(k).unwrap_or_default().to_owned() } else { stored.to_owned() };
+        let mut value =
+            if is_sealed_key(k) { prefs.get(k).unwrap_or_default().to_owned() } else { stored.to_owned() };
         if !options.secrets && is_address_key(k) {
             if let Some(clean) = address_without_secrets(&value) {
                 value = clean;
@@ -128,15 +129,17 @@ fn plain_values(prefs: &Prefs, options: Options) -> Vec<(String, String)> {
 
 /// The entries of `dir`, by name; none when it is not there.
 fn sorted_dir(dir: &Path) -> Vec<std::path::PathBuf> {
-    let mut v: Vec<_> =
-        std::fs::read_dir(dir).map(|r| r.filter_map(Result::ok).map(|e| e.path()).collect()).unwrap_or_default();
+    let mut v: Vec<_> = std::fs::read_dir(dir)
+        .map(|r| r.filter_map(Result::ok).map(|e| e.path()).collect())
+        .unwrap_or_default();
     v.sort();
     v
 }
 
 /// The settings as `rookparcel.ini` text.
 pub fn settings_text(settings: &[(String, String)]) -> String {
-    let mut s = String::from("# Rookparcel preferences (from a backup; the torrents' own values are in torrents/)\n");
+    let mut s =
+        String::from("# Rookparcel preferences (from a backup; the torrents' own values are in torrents/)\n");
     for (k, v) in settings {
         s.push_str(k);
         s.push('=');
@@ -149,7 +152,8 @@ pub fn settings_text(settings: &[(String, String)]) -> String {
 /// The files of the zip, by path, in the order they go in: the settings, the other files,
 /// the torrents, then the manifest (with every other file's SHA-256) and the README.
 pub fn zip_files(b: &Backup) -> Vec<(String, Vec<u8>)> {
-    let mut out: Vec<(String, Vec<u8>)> = vec![(SETTINGS.to_owned(), settings_text(&b.settings).into_bytes())];
+    let mut out: Vec<(String, Vec<u8>)> =
+        vec![(SETTINGS.to_owned(), settings_text(&b.settings).into_bytes())];
     out.extend(b.files.iter().map(|(k, v)| (k.clone(), v.clone())));
     for t in &b.torrents {
         let key = t.key();

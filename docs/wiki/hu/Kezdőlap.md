@@ -26,6 +26,7 @@ A legtöbb oldal a Windows-os ablakot írja le, majd megmondja, miben tér el a 
 - [A Rookparcel telepítése](A-Rookparcel-telepítése)
 - [Első indítás és a beállítási útmutató](Első-indítás)
 - [Hol tárolja a Rookparcel a fájljait](Hol-tárolja-a-Rookparcel-a-fájljait) (és a hordozható mód)
+- [A Rookparcel mentése és költöztetése](A-Rookparcel-mentése-és-költöztetése): mentés exportálása és importálása, költözés másik számítógépre vagy rendszerre
 - [Profilok](Profilok): több független Rookparcel egymás mellett
 - [A Rookparcel frissítése](A-Rookparcel-frissítése)
 

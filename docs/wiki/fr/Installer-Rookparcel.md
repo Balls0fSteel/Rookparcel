@@ -11,7 +11,7 @@ Chaque version se trouve sur la [page des versions](https://github.com/Balls0fSt
 | Plateforme | Fichier | Contenu |
 |---|---|---|
 | Windows 10 / 11, x64, installeur | `rookparcel-<version>-windows-x64-setup.exe` | `rookparcel.exe` (la fenêtre) et `rookparcel-nox.exe` (le démon sans fenêtre), installés avec une entrée du menu Démarrer et un désinstalleur |
-| Windows 10 / 11, Microsoft Store | [Rookparcel dans le Microsoft Store](https://apps.microsoft.com/detail/9P2XGGT0T8D3) | la fenêtre seule (x64 ; Windows sur Arm la fait tourner aussi), installée et tenue à jour par Windows, sans avertissement SmartScreen ; elle partage ses réglages avec l'installeur |
+| Windows 10 / 11, Microsoft Store | [Rookparcel dans le Microsoft Store](https://apps.microsoft.com/detail/9P2XGGT0T8D3) | la fenêtre seule (x64 ; Windows sur Arm la fait tourner aussi), installée et tenue à jour par Windows, sans avertissement SmartScreen ; elle garde ses propres réglages et sa propre liste de torrents, à part de ceux de l'installeur (**Fichier > Exporter/Importer** les déplace : [Sauvegarder et déplacer Rookparcel](Sauvegarder-et-déplacer-Rookparcel)) |
 | Windows 10 / 11, x64, portable | `rookparcel-<version>-windows-x64.zip` | les deux mêmes programmes ; rien à installer |
 | Bureau Linux, x86_64 ou aarch64 | `Rookparcel-<version>-<arch>.AppImage` | la fenêtre GTK 4 avec ses bibliothèques incluses (demande glibc 2.35 ou plus récent : Ubuntu 22.04, Debian 12, Fedora 36 ou plus récent) |
 | Bureau Linux, Flatpak | `Rookparcel-<version>-<arch>.flatpak` | la fenêtre GTK 4 sur l'environnement d'exécution GNOME 51 de Flathub |

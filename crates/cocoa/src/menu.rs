@@ -132,8 +132,8 @@ pub fn tree() -> Vec<Item> {
         c(AddUrl, tr!(MenuAddUrl), cmd("u")),
         c(CreateTorrent, tr!(MenuCreate), cmd("n")),
         Item::Sep,
-        c(ImportQbt, tr!(MenuImportQbt), None),
-        c(ImportUt, tr!(MenuImportUt), None),
+        // D109: the backups, then the two client imports
+        sub(tr!(MenuBackup), backup_items(), Role::Plain),
         Item::Sep,
         sub(tr!(MenuProfiles), profiles(&[]), Role::Profiles),
         c(ConnectRemote, tr!(MenuConnectRemote), None),
@@ -182,6 +182,18 @@ pub fn tree() -> Vec<Item> {
         sub(tr!(MenuOptions), options, Role::Plain),
         sub(tr!(MacMenuWindow), window, Role::Window),
         sub(tr!(MenuHelp), help, Role::Help),
+    ]
+}
+
+/// File > Export/Import (D109): Export Backup, Import Backup, then the imports from other clients.
+fn backup_items() -> Vec<Item> {
+    use Command::*;
+    vec![
+        c(ExportBackup, tr!(MenuExportBackup), None),
+        c(ImportBackup, tr!(MenuImportBackup), None),
+        Item::Sep,
+        c(ImportQbt, tr!(MenuImportQbt), None),
+        c(ImportUt, tr!(MenuImportUt), None),
     ]
 }
 
@@ -706,6 +718,29 @@ mod tests {
         assert!(ctx.iter().all(|(_, k)| k.is_none()));
         assert!(ctx.contains(&(Command::Label(0), None)));
         assert!(ctx.contains(&(Command::Tag(0), None)));
+    }
+
+    #[test]
+    fn file_holds_export_import() {
+        let t = tree();
+        let Item::Sub { items: file, .. } = &t[1] else { panic!("File is the second menu") };
+        let sub = file.iter().find_map(|i| match i {
+            Item::Sub { title, items, .. } if *title == text(tr!(MenuBackup)) => Some(items),
+            _ => None,
+        });
+        let sub = sub.expect("File > Export/Import");
+        let cmds: Vec<Option<Command>> = sub
+            .iter()
+            .map(|i| match i {
+                Item::Cmd { cmd, .. } => Some(*cmd),
+                _ => None,
+            })
+            .collect();
+        use Command::*;
+        assert_eq!(cmds, [Some(ExportBackup), Some(ImportBackup), None, Some(ImportQbt), Some(ImportUt)]);
+        assert!(matches!(sub[2], Item::Sep));
+        // the client imports are only in the submenu now
+        assert!(!file.iter().any(|i| matches!(i, Item::Cmd { cmd: ImportQbt | ImportUt, .. })));
     }
 
     #[test]

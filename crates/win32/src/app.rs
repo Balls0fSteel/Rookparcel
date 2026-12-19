@@ -25,6 +25,8 @@ use rookparcel_core::{
     TorrentSource, same_dir,
 };
 use rookparcel_frontend::auto_shutdown::{self, AutoShutdown, Mode as AutoMode, Step};
+use rookparcel_frontend::backup::wizard::{self, Target};
+use rookparcel_frontend::backup::{Layout, restore};
 use rookparcel_frontend::columns::Column;
 use rookparcel_frontend::detail::{self, PRIORITIES};
 use rookparcel_frontend::fake_check::Level;
@@ -424,6 +426,9 @@ mod cmd {
     /// The General tab's menu (issue #34): Copy (the field under the pointer) and Copy All.
     pub const GENERAL_COPY: u16 = 175;
     pub const GENERAL_COPY_ALL: u16 = 176;
+    /// File > Export/Import > Export Backup... and Import Backup... (D109).
+    pub const EXPORT_BACKUP: u16 = 177;
+    pub const IMPORT_BACKUP: u16 = 178;
     /// A detail table's header menu (issue #24): [`cmd::DETAIL_COLUMN_BASE`] + the model's column.
     pub const DETAIL_COLUMN_BASE: u16 = 2400;
     /// File > Profiles' list, by `profile::menu` index (at most 256 entries).
@@ -823,10 +828,20 @@ pub struct Args {
     /// Remove the lock's PIN after asking (D69): `--reset-lock`, or Ctrl held (`main` adds it).
     pub reset: Option<ResetBy>,
     pub sources: Vec<String>,
+    /// The start after Import Backup's Replace (D109, `--after-restore`, which `main` takes out
+    /// first): the old process's lock is waited for, then the staged files go in.
+    pub after_restore: bool,
 }
 
 pub fn parse_args(args: &[String]) -> Args {
-    let mut out = Args { demo: None, remote: false, minimized: false, reset: None, sources: Vec::new() };
+    let mut out = Args {
+        demo: None,
+        remote: false,
+        minimized: false,
+        reset: None,
+        sources: Vec::new(),
+        after_restore: false,
+    };
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -879,13 +894,27 @@ fn icon_pack_choice() -> String {
         .to_owned()
 }
 
+/// How long the start after a restore (D109) waits for the old process to end and let go of
+/// the profile's lock.
+pub const RESTORE_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
+
 /// `rookparcel.lock` in `dir`, held until the process ends; `Err` after telling the user that
-/// another process has it, or that a portable folder cannot be written (never a fall-back to
-/// `%APPDATA%`, which would split one user's data in two); `None` when it cannot be made
-/// otherwise (a read-only folder fails later, and says so, where the settings are written).
-fn lock_folder(dir: &Path) -> Result<Option<lockfile::Lock>, ()> {
-    let made = rookparcel_core::util::private_file::create_dir_all(dir);
-    match made.and_then(|()| lockfile::Lock::take(&dir.join(lockfile::FILE_NAME))) {
+/// another process has it (after trying again for `wait`: the start after a restore, D109), or
+/// that a portable folder cannot be written (never a fall-back to `%APPDATA%`, which would
+/// split one user's data in two); `None` when it cannot be made otherwise (a read-only folder
+/// fails later, and says so, where the settings are written).
+fn lock_folder(dir: &Path, wait: std::time::Duration) -> Result<Option<lockfile::Lock>, ()> {
+    let deadline = std::time::Instant::now() + wait;
+    let taken = loop {
+        let made = rookparcel_core::util::private_file::create_dir_all(dir);
+        match made.and_then(|()| lockfile::Lock::take(&dir.join(lockfile::FILE_NAME))) {
+            Err(e) if lockfile::is_taken(&e) && std::time::Instant::now() < deadline => {
+                std::thread::sleep(std::time::Duration::from_millis(250));
+            }
+            r => break r,
+        }
+    };
+    match taken {
         Ok(l) => Ok(Some(l)),
         Err(e) if lockfile::is_taken(&e) => {
             dialogs::error(null_mut(), &tr!(FolderInUse, folder = dir.display()));
@@ -957,9 +986,20 @@ pub fn run(args: Args) -> i32 {
     let dir = data_dir();
     // one process per folder, also from another session or a computer sharing it (D42); a
     // second start in this session has already handed its torrents over (`instance`)
-    let _lock = match local.then(|| lock_folder(&dir)) {
+    let wait = if args.after_restore { RESTORE_WAIT } else { std::time::Duration::ZERO };
+    let _lock = match local.then(|| lock_folder(&dir, wait)) {
         Some(Err(())) => return 1,
         l => l.and_then(Result::ok).flatten(),
+    };
+    // a Replace staged by Import Backup (D109) goes in with the lock held and before anything
+    // reads the profile's files; what it did reaches the Logger once the window has one
+    let restored = match local.then(|| wizard::after_start(&this_layout())).flatten() {
+        Some(Err(e)) => {
+            dialogs::error(null_mut(), &e);
+            return 1;
+        }
+        Some(Ok(text)) => Some(text),
+        None => None,
     };
     let mut prefs = Prefs::load(dir.join("rookparcel.ini"));
     // D70: what the file says before anything is written to it; an unreadable file or proxy
@@ -1136,6 +1176,9 @@ pub fn run(args: Args) -> i32 {
         for p in lang_problems {
             log_line(&p);
         }
+        if let Some(text) = &restored {
+            log_line(text);
+        }
         if pin_removed {
             log_line(tr!(LogLockPinRemoved));
         }
@@ -1245,11 +1288,31 @@ pub fn run(args: Args) -> i32 {
         }
         DestroyAcceleratorTable(haccel);
     }
+    // Import Backup's Replace (D109): everything saved, a new process of this profile waits
+    // for this one to end and puts the backup in
+    if RESTART_AFTER_RESTORE.get() {
+        let mut restart = profile::args_for(profile::current().name.as_deref());
+        restart.push(restore::AFTER_RESTORE.to_owned());
+        if let Err(e) = std::process::Command::new(exe_path()).args(restart).spawn() {
+            dialogs::error(null_mut(), &tr!(ErrStartRookparcel, error = e));
+        }
+    }
     // Auto Shutdown's Shut Down, once the session has saved its state and stopped
     if let Some(Err(e)) = shutdown::take_after_exit().map(shutdown::perform) {
         dialogs::error(null_mut(), &e);
     }
     0
+}
+
+thread_local! {
+    /// Import Backup's Replace quit the window: a new process starts once the session is saved.
+    static RESTART_AFTER_RESTORE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// This profile's folders (D109): the settings folder with the library in its `state`.
+fn this_layout() -> Layout {
+    let p = profile::current();
+    Layout::win32(base_data_dir(), p.portable_root.clone(), p.name.clone())
 }
 
 unsafe fn main_menu() -> HMENU {
@@ -1262,9 +1325,15 @@ unsafe fn main_menu() -> HMENU {
         separator(file);
         // a remote server would read its own disk, not this computer's
         let remote = crate::remote_ui::is_remote();
+        // File > Export/Import (D109): the backups, then the other clients' imports
+        let backup = CreatePopupMenu();
+        append_flags(backup, grayed(remote), cmd::EXPORT_BACKUP, tr!(MenuExportBackup));
+        append_flags(backup, grayed(remote), cmd::IMPORT_BACKUP, tr!(MenuImportBackup));
+        separator(backup);
         for (i, c) in import::Client::ALL.iter().enumerate() {
-            append_flags(file, grayed(remote), cmd::IMPORT_BASE + i as u16, c.menu_text());
+            append_flags(backup, grayed(remote), cmd::IMPORT_BASE + i as u16, c.menu_text());
         }
+        submenu(file, backup, tr!(MenuBackup));
         separator(file);
         let profiles = CreatePopupMenu();
         fill_profiles(profiles);
@@ -3835,8 +3904,7 @@ unsafe fn import_from(hwnd: HWND, client: import::Client) {
         }
     };
     let Some((done, handle)) = with_app(|a| {
-        let known: HashSet<String> =
-            a.list.ids().filter_map(|id| a.list.get(id)).map(|st| st.info_hashes.key_hex()).collect();
+        let known = known_keys(a);
         let done = import::finish(client, found, &mut a.prefs, |k| known.contains(k));
         let _ = a.prefs.save();
         (done, a.handle.clone())
@@ -3850,6 +3918,86 @@ unsafe fn import_from(hwnd: HWND, client: import::Client) {
         handle.add_torrent(p);
     }
     dialogs::info(hwnd, &done.summary);
+}
+
+/// The torrents in the list by `InfoHashes::key_hex`, which an import leaves out.
+fn known_keys(a: &App) -> HashSet<String> {
+    a.list.ids().filter_map(|id| a.list.get(id)).map(|st| st.info_hashes.key_hex()).collect()
+}
+
+/// File > Export/Import > Export Backup... (D109): the engine writes every torrent's state, the
+/// window its settings, then the zip is made on a thread of its own.
+fn export_backup(hwnd: HWND) {
+    let now = unix_now();
+    let Some((secrets, path)) = crate::backup::export_dialog(hwnd, now) else { return };
+    let done = crate::backup::export_run(
+        hwnd,
+        this_layout(),
+        secrets,
+        path,
+        now,
+        || {
+            with_app(|a| a.handle.save_resume_data());
+        },
+        || {
+            with_app(|a| {
+                save_window_state(a);
+                a.prefs.clone()
+            })
+        },
+    );
+    match done {
+        Ok(text) => dialogs::info(hwnd, &text),
+        Err(e) => dialogs::error(hwnd, &e),
+    }
+}
+
+/// File > Export/Import > Import Backup... (D109): the wizard, then its torrents added as File >
+/// Import adds them, a new profile made and started, or this profile replaced at a restart.
+fn import_backup(hwnd: HWND) {
+    let Some(known) = with_app(|a| known_keys(a)) else { return };
+    let Some(crate::backup::Import { backup, target }) = crate::backup::import_wizard(hwnd, &known) else {
+        return;
+    };
+    match target {
+        Target::Add => {
+            let Some((done, handle)) = with_app(|a| {
+                let done = wizard::add(&backup, &mut a.prefs, |k| known.contains(k));
+                save_prefs_now(a);
+                (done, a.handle.clone())
+            }) else {
+                return;
+            };
+            for line in &done.log {
+                log_line(line);
+            }
+            for p in done.add {
+                handle.add_torrent(p);
+            }
+            dialogs::info(hwnd, &done.summary);
+        }
+        Target::NewProfile(name) => {
+            let dir = profile::within(&app_root(), Some(&name));
+            let layout = Layout::win32(dir, profile::current().portable_root.clone(), Some(name.clone()));
+            match wizard::new_profile(&backup, &layout) {
+                Ok(text) => {
+                    dialogs::info(hwnd, &text);
+                    start_profile(hwnd, Some(&name));
+                }
+                Err(e) => dialogs::error(hwnd, &e),
+            }
+        }
+        Target::Replace => match wizard::replace(&backup, &this_layout(), unix_now()) {
+            Ok(()) => {
+                // quit as File > Exit does; `run` starts the new process once all is saved
+                RESTART_AFTER_RESTORE.set(true);
+                dialogs::close_pin_prompt();
+                with_app(|a| a.quitting = true);
+                unsafe { DestroyWindow(hwnd) };
+            }
+            Err(e) => dialogs::error(hwnd, &e),
+        },
+    }
 }
 
 /// Preferences > Directories "Automatically load .torrents from": the new files in the folder
@@ -4110,7 +4258,11 @@ unsafe fn on_alerts(hwnd: HWND) {
                     a.detail.push_speed(s.download_rate, s.upload_rate);
                     repaint_page |= a.page == Page::Speed;
                 }
-                Alert::ResumeDataSaved => suspend = a.suspend_pending.take(),
+                Alert::ResumeDataSaved => {
+                    suspend = a.suspend_pending.take();
+                    // an Export Backup waiting for it (D109) goes on
+                    crate::backup::resume_saved();
+                }
                 Alert::TorrentAdded { id, info_hashes, ref name } => {
                     a.detail.push_log(format!("{} {}", now_hms(), tr!(LogAdded, name)));
                     if a.queue_top.remove(&info_hashes.key_hex()) {
@@ -4869,6 +5021,31 @@ unsafe fn on_destroy(hwnd: HWND) {
     }
 }
 
+/// The window's settings (its layout, columns, panes) into the preferences, saved with the RSS
+/// feeds: at exit, and before Export Backup reads them (D109).
+fn save_window_state(a: &mut App) {
+    sync_columns(a);
+    save_files_order(a);
+    // SAFETY: the main window of this thread, as at exit
+    unsafe { save_placement(a) };
+    let cols = a.columns.clone();
+    a.prefs.set_columns(&cols);
+    a.prefs.set_sort(a.list.sort());
+    a.prefs.set("ui.tree_width", a.tree_w);
+    a.prefs.set("ui.detail_height", a.detail_h);
+    a.prefs.set_bool("ui.toolbar", a.show_toolbar);
+    a.prefs.set_bool("ui.details", a.show_details);
+    a.prefs.set_bool("ui.status", a.show_status);
+    a.prefs.set_bool("ui.tree", a.show_tree);
+    a.prefs.set("ui.tab", a.page.key());
+    if let Err(e) = a.prefs.save() {
+        eprintln!("cannot save preferences: {e}");
+    }
+    if let Err(e) = rss_lock(&a.rss).d.save(&rss_file()) {
+        eprintln!("cannot save {}: {e}", rss_file().display());
+    }
+}
+
 /// Saves the window's settings and stops the engine, which saves the resume data; returns when
 /// it is done, or once Quit Now has got it past saving (D47, the closing window: once a step
 /// takes a second, or at once for a Windows sign-out, `end_session`). Once: later calls find no app.
@@ -4876,27 +5053,7 @@ unsafe fn close_session(hwnd: HWND, end_session: bool) {
     unsafe {
         SetPropW(hwnd, EXITING_PROP, std::ptr::without_provenance_mut(1));
         KillTimer(hwnd, TIMER_REFRESH);
-        with_app(|a| {
-            sync_columns(a);
-            save_files_order(a);
-            save_placement(a);
-            let cols = a.columns.clone();
-            a.prefs.set_columns(&cols);
-            a.prefs.set_sort(a.list.sort());
-            a.prefs.set("ui.tree_width", a.tree_w);
-            a.prefs.set("ui.detail_height", a.detail_h);
-            a.prefs.set_bool("ui.toolbar", a.show_toolbar);
-            a.prefs.set_bool("ui.details", a.show_details);
-            a.prefs.set_bool("ui.status", a.show_status);
-            a.prefs.set_bool("ui.tree", a.show_tree);
-            a.prefs.set("ui.tab", a.page.key());
-            if let Err(e) = a.prefs.save() {
-                eprintln!("cannot save preferences: {e}");
-            }
-            if let Err(e) = rss_lock(&a.rss).d.save(&rss_file()) {
-                eprintln!("cannot save {}: {e}", rss_file().display());
-            }
-        });
+        with_app(save_window_state);
         // Stopping the session saves resume data; take it out of the RefCell first so nothing
         // is borrowed while the closing window runs its message loop.
         let app = APP.with(|a| a.borrow_mut().take());
@@ -5282,6 +5439,7 @@ fn command_icon(id: u16) -> Option<UiIcon> {
         cmd::FEED_ADD => UiIcon::AddFeed,
         cmd::FEED_UPDATE => UiIcon::Refresh,
         cmd::ITEM_DOWNLOAD => UiIcon::Download,
+        cmd::IMPORT_BACKUP => UiIcon::Import,
         _ if (cmd::IMPORT_BASE..cmd::IMPORT_BASE + import::Client::ALL.len() as u16).contains(&id) => {
             UiIcon::Import
         }
@@ -5987,6 +6145,8 @@ unsafe fn on_command(hwnd: HWND, id: u16) {
             {
                 search_mode_picked((id - cmd::SEARCH_MODE_BASE) as usize);
             }
+            cmd::EXPORT_BACKUP if !crate::remote_ui::is_remote() => export_backup(hwnd),
+            cmd::IMPORT_BACKUP if !crate::remote_ui::is_remote() => import_backup(hwnd),
             id if (cmd::IMPORT_BASE..cmd::IMPORT_BASE + import::Client::ALL.len() as u16).contains(&id) => {
                 import_from(hwnd, import::Client::ALL[(id - cmd::IMPORT_BASE) as usize]);
             }
@@ -6017,7 +6177,9 @@ unsafe fn on_command(hwnd: HWND, id: u16) {
             cmd::CONNECT_REMOTE => crate::remote_ui::start_remote_window(hwnd),
             cmd::PROFILE_NEW => new_profile(hwnd),
             cmd::PROFILE_SHORTCUT if !STORE => profile_shortcut(hwnd),
-            cmd::PROFILE_FOLDER => open_url(hwnd, &base_data_dir().to_string_lossy()),
+            cmd::PROFILE_FOLDER => {
+                open_url(hwnd, &crate::backup::real_folder(&base_data_dir()).to_string_lossy())
+            }
             id if (cmd::PROFILE_BASE..cmd::PROFILE_BASE + 256).contains(&id) => {
                 let name = PROFILES.with(|p| p.borrow().1.get((id - cmd::PROFILE_BASE) as usize).cloned());
                 if let Some(name) = name {
@@ -6029,9 +6191,12 @@ unsafe fn on_command(hwnd: HWND, id: u16) {
                 &tr!(
                     AboutText,
                     version = profile::version(),
-                    path = with_app(|a| a.prefs.path().map(|p| p.display().to_string()))
-                        .flatten()
-                        .unwrap_or_default()
+                    path = with_app(|a| a
+                        .prefs
+                        .path()
+                        .map(|p| crate::backup::real_folder(p).display().to_string()))
+                    .flatten()
+                    .unwrap_or_default()
                 ),
             ),
             cmd::NOTICES => crate::notices::show(hwnd),
@@ -11653,6 +11818,44 @@ mod tests {
         let search = &src[src.find("\nunsafe fn search_menu(").unwrap()..];
         let body = &search[..search.find("\n}\n").unwrap()];
         assert!(body.find("is_locked()").unwrap() < body.find("CreatePopupMenu").unwrap());
+    }
+
+    /// File > Export/Import (D109) after Create: Export Backup..., Import Backup..., a separator
+    /// and the other clients' imports, which File itself no longer lists.
+    #[test]
+    fn the_export_import_submenu() {
+        unsafe fn text(menu: HMENU, i: i32) -> String {
+            let mut buf = [0u16; 128];
+            let n =
+                unsafe { GetMenuStringW(menu, i as u32, buf.as_mut_ptr(), buf.len() as i32, MF_BYPOSITION) };
+            String::from_utf16_lossy(&buf[..n.max(0) as usize])
+        }
+        unsafe {
+            let bar = main_menu();
+            let file = GetSubMenu(bar, 0);
+            let count = GetMenuItemCount(file);
+            let at = (0..count).find(|&i| text(file, i) == tr!(MenuBackup)).expect("File > Export/Import");
+            assert_eq!(GetMenuItemID(file, at - 2), cmd::CREATE as u32, "Create, a separator, then it");
+            assert_eq!(GetMenuItemID(file, at + 1), 0, "a separator under it");
+            let first_import = (cmd::IMPORT_BASE) as u32;
+            assert!((0..count).all(|i| GetMenuItemID(file, i) != first_import), "the imports moved");
+            let sub = GetSubMenu(file, at);
+            assert!(!sub.is_null());
+            let ids: Vec<u32> = (0..GetMenuItemCount(sub)).map(|i| GetMenuItemID(sub, i)).collect();
+            let mut want = vec![cmd::EXPORT_BACKUP as u32, cmd::IMPORT_BACKUP as u32, 0];
+            want.extend((0..import::Client::ALL.len()).map(|i| (cmd::IMPORT_BASE + i as u16) as u32));
+            assert_eq!(ids, want);
+            assert_eq!(text(sub, 0), tr!(MenuExportBackup));
+            assert_eq!(text(sub, 1), tr!(MenuImportBackup));
+            for (i, c) in import::Client::ALL.iter().enumerate() {
+                assert_eq!(text(sub, 3 + i as i32), c.menu_text());
+            }
+            // a local window may use them all (a remote one has them greyed)
+            for i in [0, 1, 3] {
+                assert_eq!(GetMenuState(sub, i, MF_BYPOSITION) & MF_GRAYED, 0, "{i}");
+            }
+            DestroyMenu(bar);
+        }
     }
 
     /// File > Lock Rookparcel with its shortcut above Exit (D69), gone while the lock is off and

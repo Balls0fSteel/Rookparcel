@@ -698,6 +698,9 @@ fn tour_steps() -> Vec<Step> {
         ("new-label", true, cmd(Command::NewLabel)),
         ("new-tag", true, cmd(Command::NewTag)),
         ("new-profile", true, cmd(Command::NewProfile)),
+        // D109: File > Export/Import's two windows
+        ("export-backup", true, cmd(Command::ExportBackup)),
+        ("import-backup", true, cmd(Command::ImportBackup)),
         ("about", true, cmd(Command::About)),
         (
             "add-torrent",

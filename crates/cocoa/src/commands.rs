@@ -23,6 +23,10 @@ pub enum Command {
     CreateTorrent,
     ImportQbt,
     ImportUt,
+    /// File > Export/Import > Export Backup... (D109).
+    ExportBackup,
+    /// File > Export/Import > Import Backup... (D109): the import wizard.
+    ImportBackup,
     /// Starts the profile at this index of `profile::menu` (or brings this one forward).
     Profile(u16),
     NewProfile,
@@ -211,7 +215,7 @@ pub const FILES: [Command; 8] = [
 ];
 
 /// Every command: those without a value, then those with one (at index 0).
-pub const ALL: [Command; 89] = [
+pub const ALL: [Command; 91] = [
     Command::About,
     Command::CheckUpdates,
     Command::Preferences,
@@ -222,6 +226,8 @@ pub const ALL: [Command; 89] = [
     Command::CreateTorrent,
     Command::ImportQbt,
     Command::ImportUt,
+    Command::ExportBackup,
+    Command::ImportBackup,
     Command::NewProfile,
     Command::ProfileFolder,
     Command::ConnectRemote,
@@ -435,6 +441,9 @@ impl Command {
             PeersPortColumn => (97, 0),
             // its Peer dl. column (issue #17: kind 98, after the Port column's)
             PeersDlColumn => (98, 0),
+            // backups (D109: kinds 111-112, after the Speed tab's graph)
+            ExportBackup => (111, 0),
+            ImportBackup => (112, 0),
         }
     }
 
@@ -554,6 +563,9 @@ impl Command {
             97 => plain(PeersPortColumn),
             // the Peers tab's Peer dl. column
             98 => plain(PeersDlColumn),
+            // backups
+            111 => plain(ExportBackup),
+            112 => plain(ImportBackup),
             _ => None,
         }
     }
@@ -747,6 +759,19 @@ mod tests {
         assert_eq!(Command::from_tag(c.tag() + 1), None, "a plain command takes no value");
         assert!(ALL.contains(&c));
         assert!(c.needs_selection() && !c.works_locked());
+    }
+
+    /// D109: File > Export/Import's two backup items.
+    #[test]
+    fn the_backup_kinds_are_their_own() {
+        use Command::*;
+        for (c, kind) in [(ExportBackup, 111), (ImportBackup, 112)] {
+            assert_eq!(c.tag() >> SHIFT, kind, "{c:?}");
+            assert_eq!(Command::from_tag(c.tag()), Some(c));
+            assert_eq!(Command::from_tag(c.tag() + 1), None, "a plain command takes no value");
+            assert!(ALL.contains(&c));
+            assert!(!c.needs_selection() && !c.works_locked(), "{c:?}");
+        }
     }
 
     #[test]

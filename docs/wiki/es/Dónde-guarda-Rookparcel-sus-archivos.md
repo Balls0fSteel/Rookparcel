@@ -12,6 +12,8 @@ Esta página indica dónde guarda Rookparcel sus ajustes y su lista de torrents 
 
 La ventana de Windows guarda todo en una carpeta: `%APPDATA%\Rookparcel`, que normalmente es `C:\Users\<usted>\AppData\Roaming\Rookparcel`. Las copias instaladas y las del zip usan la misma carpeta, salvo que la copia del zip sea portátil.
 
+La versión de la Microsoft Store no la comparte. Guarda su propia copia de estos archivos en la carpeta de su paquete, `%LOCALAPPDATA%\Packages\...\LocalCache\Roaming\Rookparcel`, con la misma estructura. Desinstalar la versión de la Store borra esa carpeta, así que exporte antes una copia de seguridad. Para pasar los ajustes entre las dos versiones, vea [Copia de seguridad y traslado de Rookparcel](Copia-de-seguridad-y-traslado-de-Rookparcel#la-versión-de-microsoft-store).
+
 | Archivo o carpeta | Qué contiene |
 |---|---|
 | `rookparcel.ini` | los ajustes |
@@ -88,14 +90,22 @@ Para ejecutar dos Rookparcel a la vez a propósito, use [perfiles](Perfiles).
 
 ## Copia de seguridad
 
+Elija **Archivo > Exportar/Importar > Exportar copia de seguridad...**. Rookparcel guarda los ajustes, la lista de torrents con el estado de cada uno, las fuentes RSS y las demás opciones del perfil en un archivo zip, sin dejar de funcionar. **Archivo > Exportar/Importar > Importar copia de seguridad...** las recupera. Los pasos, lo que queda fuera y la opción de las contraseñas están en [Copia de seguridad y traslado de Rookparcel](Copia-de-seguridad-y-traslado-de-Rookparcel) (*nuevo en la 1.3.52; aún no está en una versión publicada*).
+
+Para copiar la carpeta a mano (en el mismo sistema):
+
 1. Cierre Rookparcel (**Archivo > Salir**; en macOS **Rookparcel > Salir de Rookparcel**), para que todo quede guardado.
 2. Copie la carpeta entera: `%APPDATA%\Rookparcel` en Windows, tanto `~/.config/rookparcel` como `~/.local/share/rookparcel` en Linux, `~/Library/Application Support/Rookparcel` en macOS, o la carpeta portátil.
 
-La copia contiene los ajustes, la lista de torrents con el progreso de cada torrent, los canales RSS y todos los perfiles. No contiene los archivos descargados.
+La copia contiene los ajustes, la lista de torrents con el progreso de cada uno, las fuentes RSS y todos los perfiles. No contiene los archivos descargados. Un zip de copia contiene un perfil.
 
 ## Mover a otro equipo
 
-1. Cierre Rookparcel en el equipo antiguo y copie la carpeta, como para una copia de seguridad.
+Exporte una copia en el equipo antiguo, instale Rookparcel en el nuevo y elija allí **Archivo > Exportar/Importar > Importar copia de seguridad...**. Si el equipo nuevo es de otro sistema (Windows, Linux o macOS) o sus carpetas son distintas, la importación le deja elegir el nuevo lugar de cada carpeta de guardado. Vea [Copia de seguridad y traslado de Rookparcel](Copia-de-seguridad-y-traslado-de-Rookparcel#trasladar-a-otro-equipo).
+
+Para mover la carpeta a mano, en el mismo sistema:
+
+1. Cierre Rookparcel en el equipo antiguo y copie la carpeta, como arriba.
 2. Instale Rookparcel en el equipo nuevo, pero no lo inicie todavía.
 3. Ponga la carpeta en el mismo lugar allí.
 4. Copie o mueva sus descargas.

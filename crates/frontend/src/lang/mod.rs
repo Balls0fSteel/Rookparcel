@@ -1100,15 +1100,6 @@ mod tests {
         }
     }
 
-    /// Keys whose translations are not made yet: the tables show the English text for them
-    /// (`Table::get`). File > Export/Import's (D109), from `MenuBackup` to `RestoreFailed`,
-    /// wait for the next translation round (PLAN.md); this list then goes.
-    fn awaiting_translation(s: S) -> bool {
-        let keys = en::KEYS;
-        let at = |k: &str| keys.iter().position(|x| *x == k).unwrap();
-        (at("MenuBackup")..=at("RestoreFailed")).contains(&(s as usize))
-    }
-
     /// Every `lang/<code>.lng` but English's is shipped, inflates back to the file's texts, and
     /// gives a text for every key with the English text's placeholders, mnemonic and line breaks.
     #[test]
@@ -1135,11 +1126,8 @@ mod tests {
             assert!(problems.is_empty(), "{}: {problems:?}", l.code);
             assert_eq!(shipped.code(), l.code);
             assert!(S::ALL.iter().all(|&s| shipped.get(s) == t.get(s)), "{}: shipped texts differ", l.code);
-            let missing: Vec<&str> = S::ALL
-                .iter()
-                .filter(|&&s| t.texts[s as usize].is_none() && !awaiting_translation(s))
-                .map(|s| s.key())
-                .collect();
+            let missing: Vec<&str> =
+                S::ALL.iter().filter(|&&s| t.texts[s as usize].is_none()).map(|s| s.key()).collect();
             assert!(missing.is_empty(), "{}.lng lacks {missing:?}", l.code);
             for &s in S::ALL {
                 let (en, tr) = (s.english(), t.get(s));
@@ -1291,8 +1279,7 @@ mod tests {
             let text = |s: S| table.as_ref().map_or(s.english(), |t| t.get(s));
             for menu in &menus {
                 let mut seen = std::collections::HashMap::new();
-                // an English text standing in for a translation is no letter of that language's
-                for &s in menu.iter().filter(|&&s| table.is_none() || !awaiting_translation(s)) {
+                for &s in menu {
                     let m = mnemonic(text(s)).map(|c| c.to_lowercase().to_string());
                     if let Some(prev) = seen.insert(m.clone(), s) {
                         panic!("{}: {:?} and {:?} share {m:?}", l.code, prev, s);

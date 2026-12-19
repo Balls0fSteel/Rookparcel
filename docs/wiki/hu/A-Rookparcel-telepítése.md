@@ -11,7 +11,7 @@ Minden kiadás megtalálható a [Kiadások oldalon](https://github.com/Balls0fSt
 | Platform | Fájl | Mi van benne |
 |---|---|---|
 | Windows 10 / 11, x64, telepítő | `rookparcel-<version>-windows-x64-setup.exe` | a `rookparcel.exe` (az ablak) és a `rookparcel-nox.exe` (a fej nélküli démon), Start menü-bejegyzéssel és eltávolítóval telepítve |
-| Windows 10 / 11, Microsoft Store | [A Rookparcel a Microsoft Store-ban](https://apps.microsoft.com/detail/9P2XGGT0T8D3) | csak az ablak (x64; a Windows on Arm is futtatja), a Windows telepíti és frissíti, SmartScreen-figyelmeztetés nélkül; a beállításait megosztja a telepítővel |
+| Windows 10 / 11, Microsoft Store | [A Rookparcel a Microsoft Store-ban](https://apps.microsoft.com/detail/9P2XGGT0T8D3) | csak az ablak (x64; a Windows on Arm is futtatja), a Windows telepíti és frissíti, SmartScreen-figyelmeztetés nélkül; a saját beállításait és torrentlistáját használja, a telepítőétől elkülönítve (a **Fájl > Exportálás/importálás** átviszi őket: [A Rookparcel mentése és költöztetése](A-Rookparcel-mentése-és-költöztetése)) |
 | Windows 10 / 11, x64, hordozható | `rookparcel-<version>-windows-x64.zip` | ugyanez a két program; nincs mit telepíteni |
 | Linux asztali gép, x86_64 vagy aarch64 | `Rookparcel-<version>-<arch>.AppImage` | a GTK 4-es ablak a könyvtáraival együtt (glibc 2.35 vagy újabb kell hozzá: Ubuntu 22.04, Debian 12, Fedora 36 vagy újabb) |
 | Linux asztali gép, Flatpak | `Rookparcel-<version>-<arch>.flatpak` | a GTK 4-es ablak a Flathubról származó GNOME 51 futtatókörnyezeten |

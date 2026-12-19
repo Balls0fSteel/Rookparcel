@@ -24,6 +24,7 @@ La plupart des pages décrivent la fenêtre Windows, puis indiquent ce qui diff�
 - [Installer Rookparcel](Installer-Rookparcel)
 - [Premier démarrage et assistant de configuration](Premier-démarrage)
 - [Emplacement des fichiers de Rookparcel](Emplacement-des-fichiers-de-Rookparcel) (et mode portable)
+- [Sauvegarder et déplacer Rookparcel](Sauvegarder-et-déplacer-Rookparcel) : exporter et importer une sauvegarde, passer à un autre ordinateur ou un autre système
 - [Profils](Profils) : plusieurs Rookparcel indépendants côte à côte
 - [Mettre à jour Rookparcel](Mettre-à-jour-Rookparcel)
 

@@ -12,6 +12,8 @@ Cette page indique où Rookparcel garde ses réglages et sa liste de torrents su
 
 La fenêtre Windows garde tout dans un seul dossier : `%APPDATA%\Rookparcel`, qui est en général `C:\Users\<vous>\AppData\Roaming\Rookparcel`. Les copies installées et celles du zip utilisent le même dossier, sauf si la copie du zip est portable.
 
+La version du Microsoft Store ne le partage pas. Elle garde sa propre copie de ces fichiers dans le dossier de son paquet, `%LOCALAPPDATA%\Packages\...\LocalCache\Roaming\Rookparcel`, organisé de la même façon. Désinstaller la version du Store supprime ce dossier : exportez donc d'abord une sauvegarde. Pour passer les réglages d'une version à l'autre, voir [Sauvegarder et déplacer Rookparcel](Sauvegarder-et-déplacer-Rookparcel#la-version-du-microsoft-store).
+
 | Fichier ou dossier | Ce qu'il contient |
 |---|---|
 | `rookparcel.ini` | les réglages |
@@ -88,22 +90,30 @@ Pour faire tourner volontairement deux Rookparcel côte à côte, utilisez les [
 
 ## Sauvegarder
 
-1. Quittez Rookparcel (**Fichier > Quitter** ; sous macOS **Rookparcel > Quitter Rookparcel**), pour que tout soit enregistré.
-2. Copiez le dossier entier : `%APPDATA%\Rookparcel` sous Windows, à la fois `~/.config/rookparcel` et `~/.local/share/rookparcel` sous Linux, `~/Library/Application Support/Rookparcel` sous macOS, ou le dossier portable.
+Choisissez **Fichier > Exporter/Importer > Exporter la sauvegarde...**. Rookparcel enregistre les réglages, la liste des torrents avec l'état de chacun, les flux RSS et les autres options du profil dans un fichier zip, sans s'arrêter. **Fichier > Exporter/Importer > Importer la sauvegarde...** les rend. Les étapes, ce qui est laissé de côté et l'option des mots de passe sont dans [Sauvegarder et déplacer Rookparcel](Sauvegarder-et-déplacer-Rookparcel) (*nouveau dans la 1.3.52 ; pas encore dans une version publiée*).
 
-La sauvegarde contient les réglages, la liste des torrents avec la progression de chacun, les flux RSS et tous les profils. Elle ne contient pas les fichiers téléchargés.
+Pour copier le dossier à la main (sur le même système) :
+
+1. Quittez Rookparcel (**Fichier > Quitter** ; sous macOS **Rookparcel > Quitter Rookparcel**), pour que tout soit enregistré.
+2. Copiez le dossier entier : `%APPDATA%\Rookparcel` sous Windows, à la fois `~/.config/rookparcel` et `~/.local/share/rookparcel` sous Linux, `~/Library/Application Support/Rookparcel` sous macOS, ou le dossier portable.
+
+La copie contient les réglages, la liste des torrents avec la progression de chacun, les flux RSS et tous les profils. Elle ne contient pas les fichiers téléchargés. Un zip de sauvegarde contient un profil.
 
 ## Passer à un autre ordinateur
 
-1. Quittez Rookparcel sur l'ancien ordinateur et copiez le dossier, comme pour une sauvegarde.
+Exportez une sauvegarde sur l'ancien ordinateur, installez Rookparcel sur le nouveau et choisissez-y **Fichier > Exporter/Importer > Importer la sauvegarde...**. Si le nouvel ordinateur est d'un autre système (Windows, Linux ou macOS) ou si ses dossiers diffèrent, l'import vous laisse choisir le nouvel emplacement de chaque dossier d'enregistrement. Voir [Sauvegarder et déplacer Rookparcel](Sauvegarder-et-déplacer-Rookparcel#passer-à-un-autre-ordinateur).
+
+Pour déplacer le dossier à la main, sur le même système :
+
+1. Quittez Rookparcel sur l'ancien ordinateur et copiez le dossier, comme ci-dessus.
 2. Installez Rookparcel sur le nouvel ordinateur, mais ne le lancez pas encore.
-3. Placez le dossier au même endroit là-bas.
+3. Placez-y le dossier au même endroit.
 4. Copiez ou déplacez vos téléchargements.
 5. Lancez Rookparcel.
 
-Hors du mode portable, la liste des torrents garde des chemins complets. Placez les téléchargements aux mêmes chemins sur le nouvel ordinateur (la même lettre de lecteur et les mêmes dossiers sous Windows), sinon les torrents ne retrouveront pas leurs fichiers.
+Hors du mode portable, la liste des torrents stocke des chemins complets. Mettez les téléchargements aux mêmes chemins sur le nouvel ordinateur (la même lettre de lecteur et les mêmes dossiers sous Windows), sinon les torrents ne retrouveront pas leurs fichiers.
 
-Un dossier portable est plus simple : copiez le dossier entier, téléchargements compris, et lancez le programme qu'il contient. Ses chemins sont relatifs, donc une autre lettre de lecteur ou un autre nom d'utilisateur n'a aucune importance.
+Un dossier portable est plus simple : copiez le dossier entier, téléchargements compris, et lancez le programme qu'il contient. Ses chemins sont relatifs, une autre lettre de lecteur ou un autre nom d'utilisateur n'a donc pas d'importance.
 
 ## Repartir de zéro
 

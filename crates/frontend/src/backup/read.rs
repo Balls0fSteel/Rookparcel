@@ -28,7 +28,8 @@ pub fn from_zip(bytes: &[u8]) -> Result<(Backup, Report), Report> {
             return Err(report);
         }
     };
-    let files = unwrap_folder(entries.into_iter().filter(|e| !is_junk(&e.name)).map(|e| (e.name, e.data)).collect());
+    let files =
+        unwrap_folder(entries.into_iter().filter(|e| !is_junk(&e.name)).map(|e| (e.name, e.data)).collect());
     let backup = from_files(files, &mut report);
     if report.is_ok() { Ok((backup, report)) } else { Err(report) }
 }
@@ -49,7 +50,12 @@ pub fn from_files(mut files: BTreeMap<String, Vec<u8>>, report: &mut Report) -> 
     for (path, want) in &manifest.sha256 {
         match files.get(path) {
             Some(data) if Sha256::digest(data).to_hex() != *want => {
-                report.warning(path, 0, "", "edited since the export (its SHA-256 is not the one in rookparcel-backup.ini)");
+                report.warning(
+                    path,
+                    0,
+                    "",
+                    "edited since the export (its SHA-256 is not the one in rookparcel-backup.ini)",
+                );
             }
             Some(_) => {}
             None => report.warning(path, 0, "", "in rookparcel-backup.ini, but not in the zip"),
@@ -95,17 +101,28 @@ pub fn from_files(mut files: BTreeMap<String, Vec<u8>>, report: &mut Report) -> 
         let ini_path = format!("{TORRENTS}{key}.ini");
         let torrent_path = format!("{TORRENTS}{key}.torrent");
         let Some(ini) = ini else {
-            report.error(&torrent_path, 0, "", &format!("has no record beside it ({ini_path}): add the record or remove the .torrent"));
+            report.error(
+                &torrent_path,
+                0,
+                "",
+                &format!("has no record beside it ({ini_path}): add the record or remove the .torrent"),
+            );
             continue;
         };
         if let Some(t) = torrent(&key, &ini_path, &torrent_path, &ini, file.as_deref(), report) {
             // a hybrid torrent saved under both its hashes would be added twice
-            for h in [t.record.info_hashes().v1.map(|h| h.to_hex()), t.record.info_hashes().v2.map(|h| h.to_hex())]
-                .into_iter()
-                .flatten()
+            for h in
+                [t.record.info_hashes().v1.map(|h| h.to_hex()), t.record.info_hashes().v2.map(|h| h.to_hex())]
+                    .into_iter()
+                    .flatten()
             {
                 if let Some(first) = by_hash.insert(h.clone(), ini_path.clone()) {
-                    report.error(&ini_path, 0, "", &format!("the same torrent as {first} (info-hash {h}): keep one of them"));
+                    report.error(
+                        &ini_path,
+                        0,
+                        "",
+                        &format!("the same torrent as {first} (info-hash {h}): keep one of them"),
+                    );
                 }
             }
             b.torrents.push(t);
@@ -116,7 +133,12 @@ pub fn from_files(mut files: BTreeMap<String, Vec<u8>>, report: &mut Report) -> 
         match b.torrents.iter_mut().find(|t| t.key() == hash) {
             Some(t) if !t.prefs.iter().any(|(s, _)| *s == suffix) => t.prefs.push((suffix, value)),
             Some(_) => {}
-            None => report.warning(SETTINGS, 0, "", &format!("torrent.{hash}.{suffix} is for a torrent not in the backup: ignored")),
+            None => report.warning(
+                SETTINGS,
+                0,
+                "",
+                &format!("torrent.{hash}.{suffix} is for a torrent not in the backup: ignored"),
+            ),
         }
     }
     if b.manifest.torrents != b.torrents.len() && report.is_ok() {
@@ -132,7 +154,8 @@ pub fn from_files(mut files: BTreeMap<String, Vec<u8>>, report: &mut Report) -> 
         let known_settings = path.strip_prefix("settings/").is_some_and(|n| {
             SETTINGS_FILES.contains(&n)
                 || is_remote_settings(n)
-                || n.strip_prefix("webui/themes/").is_some_and(|t| !t.contains('/') && t.to_ascii_lowercase().ends_with(".css"))
+                || n.strip_prefix("webui/themes/")
+                    .is_some_and(|t| !t.contains('/') && t.to_ascii_lowercase().ends_with(".css"))
         });
         let known_library = path.strip_prefix("library/").is_some_and(|n| LIBRARY_FILES.contains(&n));
         if !(known_settings || known_library) {
@@ -175,7 +198,8 @@ fn unwrap_folder(files: BTreeMap<String, Vec<u8>>) -> BTreeMap<String, Vec<u8>> 
     if files.contains_key(MANIFEST) {
         return files;
     }
-    let tops: std::collections::BTreeSet<&str> = files.keys().map(|k| k.split('/').next().unwrap_or("")).collect();
+    let tops: std::collections::BTreeSet<&str> =
+        files.keys().map(|k| k.split('/').next().unwrap_or("")).collect();
     match tops.into_iter().collect::<Vec<_>>()[..] {
         [top] if files.contains_key(&format!("{top}/{MANIFEST}")) => {
             let prefix = format!("{top}/");
@@ -219,7 +243,12 @@ fn settings(t: &str, report: &mut Report) -> (Vec<(String, String)>, Vec<(String
             continue;
         }
         if let Some((first, _)) = lines_of.insert(k.to_owned(), (n + 1, line.to_owned())) {
-            report.error(SETTINGS, n + 1, line, &format!("{k} is set twice (first on line {first}): keep one"));
+            report.error(
+                SETTINGS,
+                n + 1,
+                line,
+                &format!("{k} is set twice (first on line {first}): keep one"),
+            );
             continue;
         }
         if is_sealed_key(k) && crate::secret::is_sealed(v) && crate::secret::open(v).is_empty() {
@@ -231,7 +260,9 @@ fn settings(t: &str, report: &mut Report) -> (Vec<(String, String)>, Vec<(String
             );
         }
         match torrent_pref(k) {
-            Some((hash, suffix)) => torrents.push((hash.to_ascii_lowercase(), suffix.to_owned(), v.to_owned())),
+            Some((hash, suffix)) => {
+                torrents.push((hash.to_ascii_lowercase(), suffix.to_owned(), v.to_owned()))
+            }
             None => values.push((k.to_owned(), v.to_owned())),
         }
     }
@@ -277,9 +308,15 @@ fn torrent(
     let mut ok = true;
     if record.key() != key {
         let h = record.info_hashes();
-        let named = h.v1.map(|x| x.to_hex()) == Some(key.to_owned()) || h.v2.map(|x| x.to_hex()) == Some(key.to_owned());
+        let named = h.v1.map(|x| x.to_hex()) == Some(key.to_owned())
+            || h.v2.map(|x| x.to_hex()) == Some(key.to_owned());
         if !named {
-            report.error(ini_path, 0, "", &format!("the file is named {key}, but its info_hash is {}", record.key()));
+            report.error(
+                ini_path,
+                0,
+                "",
+                &format!("the file is named {key}, but its info_hash is {}", record.key()),
+            );
             ok = false;
         }
     }
@@ -321,8 +358,11 @@ fn check_file(path: &str, data: &[u8], report: &mut Report) {
         }
         "stats.dat" | "usage.dat" => match std::str::from_utf8(data) {
             Ok(t) => {
-                let checked =
-                    if name == "stats.dat" { library::check_stats_file(t) } else { library::check_usage_file(t) };
+                let checked = if name == "stats.dat" {
+                    library::check_stats_file(t)
+                } else {
+                    library::check_usage_file(t)
+                };
                 if let Err(e) = checked {
                     report.error(path, 0, "", &e);
                 }

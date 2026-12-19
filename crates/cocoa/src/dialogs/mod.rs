@@ -308,12 +308,25 @@ pub fn save_panel(
     done: impl FnOnce(Option<PathBuf>) + 'static,
     mtm: MainThreadMarker,
 ) {
+    save_panel_for(window, name, start, "", &[], done, mtm);
+}
+
+/// [`save_panel`] with a message and file types (`ui::save_panel_for`).
+pub fn save_panel_for(
+    window: Option<&NSWindow>,
+    name: &str,
+    start: Option<PathBuf>,
+    message: &str,
+    extensions: &[&str],
+    done: impl FnOnce(Option<PathBuf>) + 'static,
+    mtm: MainThreadMarker,
+) {
     match test_answer("ROOKPARCEL_TEST_SAVE") {
         Some(paths) => {
             eprintln!("ROOKPARCEL_TEST_SAVE: answering a save panel with {paths:?}");
             done(paths.into_iter().next())
         }
-        None => ui::save_panel(window, name, start, done, mtm),
+        None => ui::save_panel_for(window, name, start, message, extensions, done, mtm),
     }
 }
 

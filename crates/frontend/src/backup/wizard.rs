@@ -31,7 +31,12 @@ const MAX_FOLDERS_SHOWN: usize = 12;
 
 /// The export's zip: this profile's files and `prefs` (as the GUI holds them) at `now` (Unix
 /// time), and how many torrents are in it.
-pub fn export_zip(layout: &Layout, prefs: &Prefs, secrets: bool, now: i64) -> Result<(Vec<u8>, usize), String> {
+pub fn export_zip(
+    layout: &Layout,
+    prefs: &Prefs,
+    secrets: bool,
+    now: i64,
+) -> Result<(Vec<u8>, usize), String> {
     let lib = library::read(&layout.library, layout.portable.as_deref())
         .map_err(|e| tr!(BackupExportFailed, error = format!("{}: {e}", layout.library.display())))?;
     let b = export::collect(layout, prefs, lib, export::Options { secrets }, now);
@@ -127,7 +132,9 @@ pub enum Refusal {
 
 /// Reads the zip at `path`.
 pub fn open_zip(path: &Path) -> Result<Opened, Refusal> {
-    let failed = |e: &dyn std::fmt::Display| Refusal::Message(tr!(ImportBackupFailed, error = format!("{}: {e}", path.display())));
+    let failed = |e: &dyn std::fmt::Display| {
+        Refusal::Message(tr!(ImportBackupFailed, error = format!("{}: {e}", path.display())))
+    };
     match std::fs::metadata(path) {
         Ok(m) if m.len() > MAX_ZIP => return Err(failed(&"larger than 4 GiB")),
         Ok(_) => {}
@@ -165,7 +172,13 @@ impl Opened {
             "freebsd" => "FreeBSD",
             other => other,
         };
-        let mut s = tr!(ImportAbout, version = m.app, os = os, date = crate::fmt::date_time(m.created), count = self.backup.torrents.len());
+        let mut s = tr!(
+            ImportAbout,
+            version = m.app,
+            os = os,
+            date = crate::fmt::date_time(m.created),
+            count = self.backup.torrents.len()
+        );
         if m.store {
             s.push(' ');
             s.push_str(tr!(ImportAboutStore));
@@ -256,8 +269,7 @@ pub fn check_profile_name(typed: &str, exists: impl Fn(&str) -> bool) -> Result<
 /// The question before the import, with the save folders the torrents expect their files in;
 /// `known` tells the torrents in the list (left out by [`Target::Add`]).
 pub fn confirm(b: &Backup, target: &Target, known: impl Fn(&str) -> bool) -> String {
-    let torrents: Vec<_> =
-        b.torrents.iter().filter(|t| *target != Target::Add || !known(&t.key())).collect();
+    let torrents: Vec<_> = b.torrents.iter().filter(|t| *target != Target::Add || !known(&t.key())).collect();
     let mut text = match target {
         Target::Add => tr!(ImportConfirmAdd, count = torrents.len()),
         Target::NewProfile(name) => tr!(ImportConfirmNew, name = name),
@@ -344,7 +356,13 @@ mod tests {
     fn folders_page_answers() {
         let roots = vec![
             Root { from: r"C:\Users\u".into(), uses: 3, foreign: true, missing: true, proposed: None },
-            Root { from: "/Volumes/Big".into(), uses: 1, foreign: false, missing: true, proposed: Some("/Volumes/Big".into()) },
+            Root {
+                from: "/Volumes/Big".into(),
+                uses: 1,
+                foreign: false,
+                missing: true,
+                proposed: Some("/Volumes/Big".into()),
+            },
         ];
         assert!(needs_paths(&roots));
         let rows = path_rows(&roots);
@@ -353,7 +371,10 @@ mod tests {
         assert!(rows[1].note.is_some() && rows[0].note.is_none());
         assert!(check_paths(&roots, &["".into(), "".into()], false).unwrap_err().contains(r"C:\Users\u"));
         assert!(check_paths(&roots, &["home/u".into(), "".into()], false).is_err());
-        assert_eq!(check_paths(&roots, &[" /home/u ".into(), "".into()], false).unwrap(), [(r"C:\Users\u".to_owned(), "/home/u".to_owned())]);
+        assert_eq!(
+            check_paths(&roots, &[" /home/u ".into(), "".into()], false).unwrap(),
+            [(r"C:\Users\u".to_owned(), "/home/u".to_owned())]
+        );
     }
 
     #[test]

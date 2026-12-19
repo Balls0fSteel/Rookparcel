@@ -22,6 +22,7 @@ use rookparcel_core::{
     SessionHandle, SessionParams, SessionStats, TorrentFlags, TorrentId, TorrentSource, same_dir,
 };
 use rookparcel_frontend::auto_shutdown::{self, AutoShutdown, Mode as AutoMode, Step};
+use rookparcel_frontend::backup::restore::AFTER_RESTORE;
 use rookparcel_frontend::columns::Column;
 use rookparcel_frontend::detail::{
     Detail, FILES_PIECE_BARS_KEY, FILES_SORT_KEY, FILES_TREE_KEY, FileMarks, FileSort, PEERS_DL_KEY,
@@ -66,6 +67,8 @@ use crate::shutdown::{self, Power};
 use crate::sidebar::{Pick, Sidebar};
 use crate::table::Table;
 use crate::tray::{Command as TrayCommand, Tray};
+
+mod backup;
 
 /// The application id (D-Bus name, desktop file, single instance).
 pub const APP_ID: &str = rookparcel_frontend::integration::APP_ID;
@@ -210,6 +213,11 @@ thread_local! {
     static HELD_WHATS_NEW: RefCell<Option<String>> = const { RefCell::new(None) };
     /// That reset removed the PIN before the Logger was there: it says so once it is.
     static PIN_RESET: Cell<bool> = const { Cell::new(false) };
+    /// A Replace this profile (D109) applied at this start: the Logger's line, once it is there.
+    static RESTORED: RefCell<Option<String>> = const { RefCell::new(None) };
+    /// Import Backup's Replace this profile is staged: once this process has ended, `run` starts
+    /// the profile again with `--after-restore` (D109).
+    static RESTART: Cell<bool> = const { Cell::new(false) };
 }
 
 /// The windows' lock (D69) while it holds them.
@@ -316,8 +324,10 @@ fn now_hms() -> String {
 }
 
 pub fn run() -> ExitCode {
-    // first: the folders and the application id depend on it (D42)
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    // first: the folders and the application id depend on it (D42); `--after-restore` (D109)
+    // is no other switch's
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let after_restore = take_after_restore(&mut args);
     let bad_profile = match profile::split_args(&args) {
         Ok((name, _)) => {
             profile::init(name);
@@ -327,6 +337,14 @@ pub fn run() -> ExitCode {
     };
     // PaTorrent's folders become ours before anything reads them (D59)
     let still_patorrent = rookparcel_frontend::legacy::migrate().err();
+    // after Replace this profile (D109): the old process is on its way out; this one waits for
+    // it to let go of the profile, then applies the restore before the language is read
+    let id = profile::current().app_id(APP_ID);
+    let old_on_bus = after_restore && wait_after_restore(&id);
+    let restore_failed = match after_restore && profile_locked() {
+        true => apply_restore().err(),
+        false => None,
+    };
     // before the menu bar is built (`startup`); no Logger yet, so problems go to stderr
     let prefs = Prefs::load(paths::config_dir().join("rookparcel.ini"));
     if let Ok(now) = glib::DateTime::now_local() {
@@ -342,16 +360,19 @@ pub fn run() -> ExitCode {
     if let Some(old) = still_patorrent {
         return say_and_quit(tr!(FolderInUse, folder = old.display()));
     }
+    if let Some(text) = restore_failed {
+        return say_and_quit(text);
+    }
     // the raw command line, so links reach us as typed (GIO's file handling would turn a
     // `magnet:` argument into a file); a second start hands it to the first. A remote window
     // is a process of its own, never that first one (`crate::remote`)
     let remote = crate::remote::requested();
     let mut flags = gio::ApplicationFlags::HANDLES_COMMAND_LINE;
-    if remote {
+    // (and a start after a restore whose old process still has its name: it would get the start)
+    if remote || old_on_bus {
         flags |= gio::ApplicationFlags::NON_UNIQUE;
     }
     // one instance per profile; `APP_ID` stays the icon's, the desktop entry's and the tray's
-    let id = profile::current().app_id(APP_ID);
     // X11's WM_CLASS is the program name, which a dock matches to a desktop entry's name: the
     // profile's id, not the executable's (`AppRun.wrapped` in an AppImage). Wayland's app id is
     // the application's own.
@@ -440,7 +461,84 @@ pub fn run() -> ExitCode {
     if let Some(Err(e)) = shutdown::take_after_exit().map(shutdown::perform) {
         eprintln!("{e}");
     }
+    // Import Backup's Replace this profile (D109): the new process waits for this one to end
+    if RESTART.with(Cell::get) {
+        let mut args = profile::current().args();
+        args.push(AFTER_RESTORE.to_owned());
+        match program() {
+            Some(p) => {
+                if let Err(e) = std::process::Command::new(p).args(args).spawn() {
+                    eprintln!("{}", tr!(ErrStartRookparcel, error = e));
+                }
+            }
+            None => eprintln!("the program's path is not known"),
+        }
+    }
     ExitCode::from(u8::from(code))
+}
+
+/// Takes `--after-restore` (D109) out of the arguments; whether it was there.
+fn take_after_restore(args: &mut Vec<String>) -> bool {
+    let before = args.len();
+    args.retain(|a| a != AFTER_RESTORE);
+    args.len() != before
+}
+
+/// After Replace this profile (D109, `--after-restore`): the old process is quitting. Waits up to
+/// a minute for it to let go of the library (then takes it, so no other start gets it first),
+/// and of its name on the session bus, so this start is not handed to it. Whether it still has
+/// the name then.
+fn wait_after_restore(id: &str) -> bool {
+    use rookparcel_core::util::lockfile;
+    use std::time::{Duration, Instant};
+    let deadline = Instant::now() + Duration::from_secs(60);
+    let pause = || std::thread::sleep(Duration::from_millis(200));
+    let data = paths::data_dir();
+    while lockfile::is_held(&data.join(lockfile::FILE_NAME)) && Instant::now() < deadline {
+        pause();
+    }
+    // a lock still held is `build`'s message
+    let _ = lock_library(&data);
+    let Ok(bus) = gio::bus_get_sync(gio::BusType::Session, None::<&gio::Cancellable>) else { return false };
+    let owned = || {
+        bus.call_sync(
+            Some("org.freedesktop.DBus"),
+            "/org/freedesktop/DBus",
+            "org.freedesktop.DBus",
+            "NameHasOwner",
+            Some(&(id,).to_variant()),
+            Some(glib::VariantTy::new("(b)").expect("a type")),
+            gio::DBusCallFlags::NONE,
+            1000,
+            None::<&gio::Cancellable>,
+        )
+        .ok()
+        .and_then(|v| v.get::<(bool,)>())
+        .is_some_and(|(b,)| b)
+    };
+    while owned() && Instant::now() < deadline {
+        pause();
+    }
+    owned()
+}
+
+/// [`backup::wizard::after_start`] for this profile, with its library's lock held and before
+/// anything reads its files: a staged Replace this profile goes in (D109). Its Logger line waits
+/// in [`RESTORED`]; `Err` is the message to show before quitting.
+fn apply_restore() -> Result<(), String> {
+    match rookparcel_frontend::backup::wizard::after_start(&backup::this_layout()) {
+        None => Ok(()),
+        Some(Ok(text)) => {
+            RESTORED.with(|r| *r.borrow_mut() = Some(text));
+            Ok(())
+        }
+        Some(Err(text)) => Err(text),
+    }
+}
+
+/// This executable, or the AppImage file.
+fn program() -> Option<PathBuf> {
+    std::env::var_os("APPIMAGE").map(PathBuf::from).or_else(|| std::env::current_exe().ok())
 }
 
 /// Shows `text` in a window of its own and ends: a message for a start that cannot go on before
@@ -622,12 +720,11 @@ fn startup(app: &gtk::Application) {
     item(&file, tr!(MenuAddTorrent), "win.add");
     item(&file, tr!(MenuAddUrl), "win.add-url");
     item(&file, tr!(MenuCreate), "win.create");
-    // a remote window's server would not have the other client's files and folders
+    // a remote window's server would not have the other client's files and folders, nor this
+    // profile's (D109)
     if !crate::remote::requested() {
         let import_section = gio::Menu::new();
-        for client in Client::ALL {
-            item(&import_section, client.menu_text(), &format!("win.import-{}", client.id()));
-        }
+        import_section.append_submenu(Some(&gtk_mnemonic(tr!(MenuBackup))), &backup_menu());
         file.append_section(None, &import_section);
     }
     let remote_section = gio::Menu::new();
@@ -667,6 +764,21 @@ fn startup(app: &gtk::Application) {
     help.append_section(None, &about);
     menubar.append_submenu(Some(&gtk_mnemonic(tr!(MenuHelp))), &help);
     app.set_menubar(Some(&menubar));
+}
+
+/// File > Export/Import (D109): Export Backup and Import Backup, then the other clients' imports.
+fn backup_menu() -> gio::Menu {
+    let menu = gio::Menu::new();
+    let backups = gio::Menu::new();
+    item(&backups, tr!(MenuExportBackup), "win.export-backup");
+    item(&backups, tr!(MenuImportBackup), "win.import-backup");
+    menu.append_section(None, &backups);
+    let clients = gio::Menu::new();
+    for client in Client::ALL {
+        item(&clients, client.menu_text(), &format!("win.import-{}", client.id()));
+    }
+    menu.append_section(None, &clients);
+    menu
 }
 
 /// The menu bar's Options: Preferences, Setup Guide and RSS, then Columns (`columns`, the list
@@ -1137,8 +1249,7 @@ fn fill_profiles(menu: &gio::Menu) {
 /// Starts another Rookparcel in profile `name` (`None`: the default one): this executable, or the
 /// AppImage file; a running one of that profile comes to the front instead.
 fn start_profile(name: Option<&str>) {
-    let program = std::env::var_os("APPIMAGE").map(PathBuf::from).or_else(|| std::env::current_exe().ok());
-    let started = match program {
+    let started = match program() {
         Some(p) => std::process::Command::new(p).args(profile::args_for(name)).spawn(),
         None => Err(std::io::Error::other("the program's path is not known")),
     };
@@ -1379,13 +1490,14 @@ fn super_seed_state(a: &App, ids: &[TorrentId]) -> (bool, bool) {
 /// fails at the engine's start, which says why.
 fn lock_library(dir: &std::path::Path) -> Result<(), String> {
     use rookparcel_core::util::lockfile;
-    thread_local! {
-        static LOCK: RefCell<Option<lockfile::Lock>> = const { RefCell::new(None) };
+    // taken once (a start after a restore takes it before the window, D109)
+    if LIBRARY_LOCK.with(|k| k.borrow().is_some()) {
+        return Ok(());
     }
     let made = rookparcel_core::util::private_file::create_dir_all(dir);
     match made.and_then(|()| lockfile::Lock::take(&dir.join(lockfile::FILE_NAME))) {
         Ok(l) => {
-            LOCK.with(|k| *k.borrow_mut() = Some(l));
+            LIBRARY_LOCK.with(|k| *k.borrow_mut() = Some(l));
             Ok(())
         }
         Err(e) if lockfile::is_taken(&e) => Err(tr!(FolderInUse, folder = dir.display())),
@@ -1395,6 +1507,25 @@ fn lock_library(dir: &std::path::Path) -> Result<(), String> {
         }
         Err(_) => Ok(()),
     }
+}
+
+thread_local! {
+    /// [`lock_library`]'s lock, held until the process ends.
+    static LIBRARY_LOCK: RefCell<Option<rookparcel_core::util::lockfile::Lock>> = const { RefCell::new(None) };
+}
+
+/// Whether this process holds its library's lock.
+fn profile_locked() -> bool {
+    LIBRARY_LOCK.with(|k| k.borrow().is_some())
+}
+
+/// A start that cannot go on before its window: `text` (its first paragraph the heading), then
+/// the application ends.
+fn start_failed(app: &gtk::Application, text: &str) {
+    let (message, detail) = text.split_once("\n\n").unwrap_or((text, ""));
+    let hold = app.hold();
+    let d = gtk::AlertDialog::builder().message(message).detail(detail).modal(true).build();
+    d.choose(None::<&gtk::Window>, None::<&gio::Cancellable>, move |_| drop(hold));
 }
 
 /// A profile's first start (D53): the Setup Guide as the only window; Finish stores its answers
@@ -1482,6 +1613,15 @@ fn watch_metered(handle: &SessionHandle) {
 fn build(app: &gtk::Application, remote_session: Option<Session>) {
     let config = paths::settings_dir();
     let data = paths::data_dir();
+    // one process per library, also from another session or a computer sharing the folder
+    // (D42; a second start in this session reached the first through D-Bus instead), taken before
+    // anything reads the profile's files: a restore Replace this profile left goes in first (D109)
+    if remote_session.is_none() {
+        if let Err(text) = lock_library(&data).and_then(|()| apply_restore()) {
+            start_failed(app, &text);
+            return;
+        }
+    }
     let mut prefs = Prefs::load(config.join("rookparcel.ini"));
     let remote = crate::remote::get();
     // D70: what the file says before anything is written to it; an unreadable file or proxy
@@ -1597,25 +1737,17 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
         window.set_title(Some(&tr!(TitleRemote, version = profile::version(), label = r.label)));
     }
 
-    // one process per library, also from another session or a computer sharing the folder
-    // (D42); a second start in this session reached the first through D-Bus instead
+    // (the library's lock was taken above)
     let started = match remote_session {
         Some(s) => Ok(s),
-        None => match lock_library(&data) {
-            Ok(()) => Session::start(SessionParams {
-                settings: opts.settings.clone(),
-                state_dir: Some(data),
-                label: rookparcel_frontend::profile::current().engine_label(),
-                portable_root: rookparcel_frontend::profile::current().portable_root.clone(),
-                hold_transfers: check.hold,
-            })
-            .map_err(|e| (tr!(CannotStartEngine).to_owned(), e.to_string())),
-            // its first paragraph is the dialog's heading, the rest the text below it
-            Err(text) => Err(match text.split_once("\n\n") {
-                Some((head, rest)) => (head.to_owned(), rest.to_owned()),
-                None => (text, String::new()),
-            }),
-        },
+        None => Session::start(SessionParams {
+            settings: opts.settings.clone(),
+            state_dir: Some(data),
+            label: rookparcel_frontend::profile::current().engine_label(),
+            portable_root: rookparcel_frontend::profile::current().portable_root.clone(),
+            hold_transfers: check.hold,
+        })
+        .map_err(|e| (tr!(CannotStartEngine).to_owned(), e.to_string())),
     };
     let session = match started {
         Ok(s) => s,
@@ -2139,6 +2271,9 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
     pin_changed();
     if PIN_RESET.with(|r| r.replace(false)) {
         log_line(tr!(LogLockPinRemoved));
+    }
+    if let Some(text) = RESTORED.with(RefCell::take) {
+        log_line(&text);
     }
     for line in &check.log {
         log_line(line);
@@ -2935,21 +3070,25 @@ fn apply_integration(o: &Options) {
 
 /// Saves the layout, then stops the engine (it saves its state; D47's closing window shows what
 /// it waits for).
+/// What the main window keeps of itself (columns, sort, panes, tab, size), into `prefs`: at exit,
+/// and before Export Backup (D109).
+fn store_window(prefs: &mut Prefs, ui: &Ui, window: &gtk::ApplicationWindow) {
+    prefs.set_columns(&ui.list.layout());
+    prefs.set_sort(ui.list.sort());
+    prefs.set("gtk.sidebar", ui.paned.position());
+    prefs.set("ui.tab", ui.details.tab().key());
+    prefs.set("gtk.split", ui.split.position());
+    let (w, h) = window.default_size();
+    prefs.set("gtk.width", w);
+    prefs.set("gtk.height", h);
+    prefs.set_bool("gtk.maximized", window.is_maximized());
+}
+
 fn shutdown() {
     let Some(ui) = ui() else { return };
-    let (layout, sort, sidebar) = (ui.list.layout(), ui.list.sort(), ui.paned.position());
-    let (tab, split) = (ui.details.tab(), ui.split.position());
     let app = APP.with(|a| a.borrow_mut().take());
     let Some(mut app) = app else { return };
-    app.prefs.set_columns(&layout);
-    app.prefs.set_sort(sort);
-    app.prefs.set("gtk.sidebar", sidebar);
-    app.prefs.set("ui.tab", tab.key());
-    app.prefs.set("gtk.split", split);
-    let (w, h) = app.window.default_size();
-    app.prefs.set("gtk.width", w);
-    app.prefs.set("gtk.height", h);
-    app.prefs.set_bool("gtk.maximized", app.window.is_maximized());
+    store_window(&mut app.prefs, &ui, &app.window);
     if let Err(e) = app.prefs.save() {
         eprintln!("cannot save the settings: {e}");
     }
@@ -2974,6 +3113,8 @@ fn on_alerts() {
     let mut errors = Vec::new();
     let mut magnet_ready = false;
     let mut suspend = None;
+    // an export waits for it (D109)
+    let mut resume_saved = false;
     let mut completed = Vec::new();
     // the transfer cap's warnings and stops (D108), for the desktop notification
     let mut cap_notices = Vec::new();
@@ -3160,7 +3301,10 @@ fn on_alerts() {
                     a.detail.set_have(have);
                 }
                 // standby and hibernation wait for the state on disk
-                Alert::ResumeDataSaved => suspend = a.suspend_pending.take(),
+                Alert::ResumeDataSaved => {
+                    suspend = a.suspend_pending.take();
+                    resume_saved = true;
+                }
                 Alert::PeerInfo { .. }
                 | Alert::TrackerList { .. }
                 | Alert::FileList { .. }
@@ -3242,6 +3386,9 @@ fn on_alerts() {
     if let Some(Err(e)) = suspend.map(shutdown::perform) {
         log_line(&tr!(LogShutdown, what = e.replace('\n', " ")));
         error(&e, "");
+    }
+    if resume_saved {
+        backup::resume_data_saved();
     }
 }
 
@@ -3512,6 +3659,15 @@ fn add_actions(window: &gtk::ApplicationWindow, list: &List) {
         let a = action(&format!("import-{}", client.id()), None);
         a.connect_activate(move |_, _| import_from(client, None));
         // the files and folders are this computer's, not a remote server's
+        a.set_enabled(!crate::remote::is_remote());
+        window.add_action(&a);
+    }
+    // so is the profile (D109)
+    let backups: [(&str, fn()); 2] =
+        [("export-backup", backup::export_backup), ("import-backup", backup::import_backup)];
+    for (name, f) in backups {
+        let a = action(name, None);
+        a.connect_activate(move |_, _| f());
         a.set_enabled(!crate::remote::is_remote());
         window.add_action(&a);
     }
@@ -6048,6 +6204,30 @@ mod tests {
                 menu_actions(&sub, &label.unwrap_or_default(), out);
             }
         }
+    }
+
+    /// File > Export/Import (D109): Export and Import Backup, then the other clients' imports, in
+    /// sections of their own.
+    #[test]
+    fn export_import_holds_the_backups_then_the_client_imports() {
+        let menu = backup_menu();
+        assert_eq!(menu.n_items(), 2);
+        let mut out = Vec::new();
+        menu_actions(menu.upcast_ref(), "", &mut out);
+        let actions: Vec<String> = out.into_iter().map(|(_, a)| a).collect();
+        let mut expected = vec!["win.export-backup".to_owned(), "win.import-backup".to_owned()];
+        expected.extend(Client::ALL.iter().map(|c| format!("win.import-{}", c.id())));
+        assert_eq!(actions, expected);
+    }
+
+    #[test]
+    fn after_restore_is_taken_out_of_the_arguments() {
+        let mut args: Vec<String> =
+            ["--profile", "work", AFTER_RESTORE, "a.torrent"].map(String::from).to_vec();
+        assert!(take_after_restore(&mut args));
+        assert_eq!(args, ["--profile", "work", "a.torrent"]);
+        assert!(!take_after_restore(&mut args));
+        assert_eq!(args.len(), 3);
     }
 
     /// G1: while the windows are locked an action does nothing, whether a menu, a shortcut or

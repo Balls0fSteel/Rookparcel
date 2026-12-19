@@ -52,6 +52,9 @@ pub struct Args {
     pub remote: bool,
     /// D69: Option held at the start or `--reset-lock`: remove the lock's PIN (`lock`).
     pub reset: Option<crate::lock::Reset>,
+    /// D109: `--after-restore` (Replace this profile restarted the program): until when to wait
+    /// for the old process to let go of the library, instead of handing the start to it.
+    pub after_restore: Option<Instant>,
 }
 
 /// The application: the controller, and what `--demo` measures.
@@ -71,7 +74,7 @@ thread_local! {
 }
 
 /// Started with `--demo N` (the simulated engine).
-fn is_demo() -> bool {
+pub(crate) fn is_demo() -> bool {
     APP.with(|a| a.try_borrow().ok().and_then(|a| a.as_ref().map(|a| a.demo.is_some())).unwrap_or(false))
 }
 
@@ -177,6 +180,11 @@ define_class!(
                 exit.wait();
             }
             crate::mac::defaults::restore();
+            // D109: after Replace this profile, the next start (which waits for the lock)
+            if crate::backup::restart_asked() {
+                LOCK.with(|k| k.borrow_mut().take());
+                crate::backup::restart();
+            }
         }
 
         /// A click on the Dock icon with no window shown brings the main window back.
@@ -275,10 +283,36 @@ fn open(mtm: MainThreadMarker, args: Args, remote: Option<crate::remote::Connect
             if args.demo.is_none() && LOCK.with(|k| k.borrow().is_none()) {
                 match fapp::lock_library(&dirs.data) {
                     Ok(lock) => LOCK.with(|k| *k.borrow_mut() = lock),
+                    // D109: after Replace this profile the old process is still ending: wait
+                    // for it (a while), never hand the start to it
+                    Err((heading, text)) if args.after_restore.is_some() => {
+                        let waiting = args.after_restore.is_some_and(|until| Instant::now() < until);
+                        let held = rookparcel_core::util::lockfile::is_held(
+                            &dirs.data.join(rookparcel_core::util::lockfile::FILE_NAME),
+                        );
+                        if !(waiting && held) {
+                            return give_up(&heading, &text, mtm);
+                        }
+                        std::thread::spawn(move || {
+                            std::thread::sleep(std::time::Duration::from_millis(250));
+                            mainq::on_main(move || {
+                                if let Some(mtm) = MainThreadMarker::new() {
+                                    open(mtm, args, None);
+                                }
+                            });
+                        });
+                        return;
+                    }
                     // slice G: a Rookparcel of this profile runs: it gets what this start opens
                     // (D69: and asks the lock's reset question)
                     Err(_) if crate::mac::open::forward_to_running(&dirs.data, args.reset, mtm) => return,
                     Err((heading, text)) => return give_up(&heading, &text, mtm),
+                }
+                // D109: a staged Replace this profile goes into place before anything reads
+                // the profile's files
+                if let Err(text) = crate::backup::after_lock(&dirs) {
+                    let (heading, rest) = text.split_once("\n\n").unwrap_or((&text, ""));
+                    return give_up(heading, rest, mtm);
                 }
             }
             let mut prefs = Prefs::load(dirs.config.join("rookparcel.ini"));
@@ -370,6 +404,8 @@ fn open(mtm: MainThreadMarker, args: Args, remote: Option<crate::remote::Connect
     if pin_removed {
         log_line(tr!(LogLockPinRemoved));
     }
+    // D109: what the start's restore did
+    crate::backup::log_restored();
     for line in &check.log {
         log_line(line);
     }
@@ -633,6 +669,8 @@ pub fn run(cmd: Command) {
         CreateTorrent => crate::dialogs::create::open(),
         ImportQbt => crate::import::import(true),
         ImportUt => crate::import::import(false),
+        ExportBackup => crate::backup::export::open(),
+        ImportBackup => crate::backup::import::open(),
         Profile(i) => crate::profiles::start(i as usize),
         NewProfile => crate::profiles::new_profile(),
         ProfileFolder => crate::profiles::open_folder(),
@@ -724,6 +762,8 @@ pub fn state(cmd: Command) -> (bool, Option<bool>) {
         Command::StartAll | Command::StopAll => peek(|c| !c.list().is_empty()).unwrap_or(false),
         // slice J: the client's files are on this Mac, not a remote server
         Command::ImportQbt | Command::ImportUt => crate::import::enabled(),
+        // D109: a backup is of this Mac's profile, not a remote server's
+        Command::ExportBackup | Command::ImportBackup => crate::backup::enabled(),
         // D71: no Lock while the lock is switched off (the item is hidden too, `hidden`)
         Command::Lock => crate::lock::enabled() == Some(true),
         // D76: greyed on the Tags heading and No Tag, as on Win32, GTK and the Web page

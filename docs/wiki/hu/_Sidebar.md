@@ -3,7 +3,7 @@
 **Első lépések**
 - [Telepítés](A-Rookparcel-telepítése)
 - [Első indítás](Első-indítás)
-- [Hol vannak a fájlok](Hol-tárolja-a-Rookparcel-a-fájljait)
+- [Mentés és költöztetés](A-Rookparcel-mentése-és-költöztetése)
 - [Profilok](Profilok)
 - [Frissítés](A-Rookparcel-frissítése)
 

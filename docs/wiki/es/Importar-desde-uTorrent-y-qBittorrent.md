@@ -28,7 +28,7 @@ Después de la importación, no ejecute los dos programas sobre los mismos torre
 
 ## Importar
 
-1. Elija **Archivo > Importar de qBittorrent...** o **Archivo > Importar de µTorrent...**.
+1. Elija **Archivo > Exportar/Importar > Importar de qBittorrent...** o **Archivo > Exportar/Importar > Importar de µTorrent...**. (Junto a ellos están **Exportar copia de seguridad...** e **Importar copia de seguridad...**, para las copias propias de Rookparcel: vea [Copia de seguridad y traslado de Rookparcel](Copia-de-seguridad-y-traslado-de-Rookparcel).)
 2. Rookparcel busca en la carpeta habitual del programa (más abajo). Si no está allí, se abre un selector de carpeta: «Seleccione la carpeta de qBittorrent» o «Seleccione la carpeta de µTorrent». Elija la carpeta descrita más abajo.
 3. Rookparcel pregunta: «¿Importar 47 torrents de qBittorrent? Sus datos se quedan donde están y los archivos de qBittorrent no se modifican. Los torrents que ya están en la lista se omiten.» La pregunta enumera las carpetas donde están los datos. Revíselas y haga clic en **Sí**.
 4. Un mensaje dice cuántos se añadieron, por ejemplo «Se añadieron 45 torrents de qBittorrent. Se omitieron 2; la pestaña Registro indica el motivo.»
