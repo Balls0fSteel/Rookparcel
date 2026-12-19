@@ -1728,6 +1728,130 @@ ImportNoTorrentFile=its .torrent file is missing
 ImportBadRecord=its resume record cannot be read
 ImportBadTorrent=its .torrent file cannot be read: {error}
 
+# The File menu's submenu holding the items below and the two Import from items above.
+MenuBackup=&Export/Import
+MenuExportBackup=&Export Backup...
+MenuImportBackup=&Import Backup...
+
+# The export dialog: its title, the text above the box, the box and the note below it.
+BackupExportTitle=Export Backup
+BackupExportIntro=Saves this profile's settings and torrent list in a zip file, to import on another computer, on another system or into another copy of Rookparcel. The downloaded files are not in it. The files in the zip are text you can read and edit.
+BackupExportSecrets=Include &passwords and keys
+BackupExportSecretsNote=Passwords and keys are written in plain text: anyone who has the file can read them. Without them, you type them again after the import.
+
+# The button that opens the save picker, and the picker's title.
+BackupExportSave=&Save...
+BackupExportSaveTitle=Save Backup As
+
+# While the engine writes every torrent's state before it is read.
+BackupExportWorking=Saving the torrents' state...
+
+# {count} is a number, {path} the zip file.
+BackupExportDone=Saved the settings and {count} torrents to {path}.
+BackupExportFailed=The backup could not be saved: {error}
+
+# The import wizard's title and its first page.
+ImportBackupTitle=Import Backup
+ImportFromWhere=Where is the backup?
+ImportSourceFile=A backup &file (.zip)
+ImportSourceFileNote=Made with File > Export/Import > Export Backup... by Rookparcel on Windows, Linux or macOS.
+
+# Shown outside the Store version when the Store version's files are on this computer.
+ImportSourceStore=The &Microsoft Store version of Rookparcel on this computer
+ImportSourceStoreNote=It keeps its settings and torrents apart from this copy's. Close it first.
+
+# Shown in the Store version.
+ImportSourceRegular=The &regular Windows version (installed with setup, or from the zip)
+ImportSourceElsewhere=&Another computer or system
+
+# The page after "The regular Windows version" (Store version).
+ImportGuideRegular=The Microsoft Store version keeps its files apart from the regular version's, so the two do not share settings. To bring the regular version's over:\n\n1. Start the regular Rookparcel.\n2. Choose File > Export/Import > Export Backup... and save the zip file.\n3. Close it, come back here and choose Choose the Backup.
+
+# The page after "Another computer or system".
+ImportGuideElsewhere=On the other computer, choose File > Export/Import > Export Backup... in Rookparcel and save the zip file. Bring it here (a USB stick, a shared folder, an email), then choose Choose the Backup. Backups from Windows, Linux and macOS all work: the next steps move their folders to this computer's.
+
+# A button opening the guide on the wiki, in the user's language when it has one.
+ImportGuideMore=More &Help
+
+# The button that opens the file picker, and the picker's title.
+ImportChooseZip=&Choose the Backup...
+ImportOpenTitle=Open Backup
+
+# The Store version's profiles, when it has more than one.
+ImportStoreProfile=Profile:
+ImportStoreRunning=The Microsoft Store version of Rookparcel is running. Close it (also from the notification area), then try again: it rewrites its files when it exits.
+
+# Above the list of problems in a backup that cannot be imported.
+ImportRefused=This backup cannot be imported, and nothing was changed. Each problem below names its file and line. Fix those files in the zip (any text editor will do, or ask someone, or an AI, to fix them with this list), then import it again.
+
+# Above the warnings of a backup that can be imported.
+ImportWarnings=Rookparcel can import this backup. Check these first:
+ImportCopyReport=&Copy Report
+
+# What the backup is; {version} is Rookparcel's version, {os} Windows, Linux or macOS,
+# {date} the date it was made, {count} a number.
+ImportAbout=Made by Rookparcel {version} on {os}, {date}: the settings and {count} torrents.
+
+# Follows ImportAbout for a backup of the Store version.
+ImportAboutStore=From the Microsoft Store version.
+
+# Follows ImportAbout for a backup of a named profile; {name} is its name.
+ImportAboutProfile=Profile: {name}.
+
+# The folders page: its text, its columns, its button and its problems.
+ImportPathsIntro=The backup's folders are on another system, or not on this computer. Choose where each one is here: the folders inside it follow.
+ImportPathsFrom=In the backup
+ImportPathsTo=On this computer
+
+# A column: how many settings and torrents use the folder.
+ImportPathsUses=Used by
+ImportPathsBrowse=&Browse...
+
+# {folder} is a folder of the backup.
+ImportPathsNeeded=Choose a folder on this computer for {folder}.
+ImportPathsNotFull={folder} is not a full path on this computer.
+
+# A folder of the same system that is not there now (a drive not plugged in).
+ImportPathsAbsent=Not on this computer now (a drive that is not plugged in?): kept unless you choose another folder.
+
+# The last page: how to import, and its three choices.
+ImportHow=How should it be imported?
+ImportAddOnly=&Add its torrents to this list
+ImportAddOnlyNote=This profile's settings stay as they are. Torrents already in the list are left out.
+ImportNewProfile=Make a &new profile from it
+ImportNewProfileNote=This profile stays as it is. The new one starts in a window of its own and is in File > Profiles.
+ImportReplace=&Replace this profile with it
+ImportReplaceNote=Rookparcel restarts, and this profile's settings and torrent list are replaced. The ones it has now are kept in a folder beside them.
+
+# {name} is a profile's name.
+ImportProfileExists=There is a profile named {name} already.
+
+# The last page's button that imports.
+ImportGo=&Import
+
+# The questions before the import; {count} is a number, {name} a profile's name.
+ImportConfirmAdd=Add {count} torrents from the backup?
+ImportConfirmNew=Make the profile {name} from the backup and start it?
+ImportConfirmReplace=Replace this profile with the backup? Rookparcel restarts to do it.
+
+# Follows each question.
+ImportChecked=Rookparcel checks the torrents' files before they resume, as after any import. Their files are expected in:
+
+# The answers after the import; {added} and {count} are numbers, {name} a profile's name.
+ImportBackupDone=Added {added} torrents from the backup.
+ImportNewDone=The profile {name} was made from the backup.
+ImportBackupFailed=The backup could not be imported: {error}
+
+# Logger lines; {name} is a torrent's name.
+LogImportedBackup=Imported from the backup: {name}
+LogImportSkippedBackup=Not imported from the backup: {name}: already in the list
+
+# At the start after Replace this profile; {folder} is where the replaced files went.
+RestoreDone=The backup was restored. The settings and torrent list from before are in {folder}.
+
+# At the start after Replace this profile, when moving the files did not finish.
+RestoreFailed=Restoring the backup did not finish: {error}\n\nNothing else is changed until it does. Close what may hold the files (a file manager, a backup or antivirus scan), then start Rookparcel again.
+
 # The search window's title and the toolbar button's tooltip.
 SearchTitle=Search Torrents
 

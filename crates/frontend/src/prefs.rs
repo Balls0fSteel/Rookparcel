@@ -494,7 +494,7 @@ fn read(path: &Path) -> (String, Option<LoadProblem>) {
             }
         }
     };
-    let text = match decode(&bytes) {
+    let text = match decode_text(&bytes) {
         // text with no setting in it (zeroes or another encoding after a crash) is damage too;
         // an empty file, or one of comments only, is not (a new portable folder's marker)
         Some(text) if !has_setting_or_nothing(&text) => text,
@@ -553,7 +553,7 @@ pub(crate) fn damaged_copies(path: &Path) -> Vec<PathBuf> {
 
 /// `bytes` as text: UTF-8 (`parse` drops a byte order mark), or UTF-16 with its byte order
 /// mark, as Windows Notepad's "Unicode" saves it; `None` when it is neither.
-fn decode(bytes: &[u8]) -> Option<String> {
+pub(crate) fn decode_text(bytes: &[u8]) -> Option<String> {
     match utf16_units(bytes) {
         Some((units, false)) => String::from_utf16(&units).ok(),
         Some((_, true)) => None,

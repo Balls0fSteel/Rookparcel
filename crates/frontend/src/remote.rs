@@ -20,6 +20,9 @@ use crate::tr;
 /// The connection details and pinned certificates, beside `rookparcel.ini`.
 pub const FILE_NAME: &str = "remote.ini";
 
+/// The folder of the remote windows' own folders, in the settings folder ([`data_dir`]).
+pub const DIR_NAME: &str = "remote";
+
 /// How long connecting (and each certificate check) may take before it is given up.
 pub const TIMEOUT: Duration = Duration::from_secs(15);
 
@@ -98,7 +101,7 @@ pub fn label(host: &str, port: u16) -> String {
 pub fn data_dir(base: &Path, label: &str) -> PathBuf {
     let name: String =
         label.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' { c } else { '_' }).collect();
-    base.join("remote").join(name)
+    base.join(DIR_NAME).join(name)
 }
 
 fn pin_key(label: &str) -> String {

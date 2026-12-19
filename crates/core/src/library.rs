@@ -183,6 +183,49 @@ impl TorrentRecord {
         self.0.num_pieces > 0 && self.0.pieces.as_ref().is_some_and(|p| p.count() >= self.0.num_pieces as usize)
     }
 
+    /// A magnet still waiting for its metadata, to add by its info-hash: its name, save
+    /// folder, trackers, web seeds, limits and paused state.
+    pub fn magnet_params(&self) -> crate::AddTorrentParams {
+        use crate::{AddTorrentParams, TorrentFlags, TorrentSource};
+        let r = &self.0;
+        let mut p = AddTorrentParams::new(TorrentSource::InfoHash(r.info_hashes), r.save_path.clone());
+        p.name = (!r.name.is_empty()).then(|| r.name.clone());
+        for (tier, urls) in r.trackers.iter().enumerate() {
+            for u in urls {
+                p.trackers.push(u.clone());
+                p.tracker_tiers.push(tier as u32);
+            }
+        }
+        p.url_seeds = r.url_seeds.clone();
+        p.http_seeds = r.http_seeds.clone();
+        p.download_limit = r.download_rate_limit;
+        p.upload_limit = r.upload_rate_limit;
+        p.max_connections = r.max_connections;
+        p.max_uploads = r.max_uploads;
+        p.flags.set(TorrentFlags::PAUSED, r.paused);
+        p.flags.set(TorrentFlags::AUTO_MANAGED, r.auto_managed);
+        p
+    }
+
+    /// What a restored record may not decide (D36, SEC-16): a zip from anywhere could claim
+    /// pieces of any file of the right length and get it seeded, or put files anywhere. The
+    /// claimed and partial pieces go, so the engine checks the files, and each renamed file's
+    /// path is cleaned like a torrent's file names and stays inside the save folder.
+    pub fn distrust(&mut self) {
+        let r = &mut self.0;
+        r.pieces = None;
+        r.unfinished.clear();
+        r.check_point = None;
+        for path in r.mapped_files.values_mut() {
+            let mut out = String::new();
+            for part in path.split(['/', '\\']).filter(|p| !p.is_empty()) {
+                crate::metainfo::sanitize::sanitize_append_path_element(&mut out, part.as_bytes());
+            }
+            *path = out;
+        }
+        r.mapped_files.retain(|_, p| !p.is_empty());
+    }
+
     /// The record as fast-resume data with `info` embedded, for
     /// [`TorrentSource::Resume`](crate::TorrentSource::Resume).
     pub fn to_resume(&self, info: &[u8]) -> Vec<u8> {

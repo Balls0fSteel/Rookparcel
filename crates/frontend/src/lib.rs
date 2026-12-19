@@ -20,6 +20,7 @@
 //! * [`scheduler`]: the weekly scheduler (table, modes, what to change when the hour turns).
 //! * [`torrent_folders`]: the `.torrent` folders (stored copies, finished jobs, auto-load).
 //! * [`export`]: Copy Magnet Link and Export .torrent (D73).
+//! * [`backup`]: File > Export/Import: a profile as an editable zip, checked on the way back (D109).
 //! * [`exclude`]: files left unchecked when a torrent is added (D74), by [`patterns`].
 //! * [`ip_filter_list`]: the IP filter's block list fetched from a web address (D75).
 //! * [`rss`]: RSS / Atom feeds and the RSS Downloader (filters, episodes, history, `rss.dat`).
@@ -51,6 +52,7 @@ pub mod actions;
 pub mod add;
 pub mod app;
 pub mod auto_shutdown;
+pub mod backup;
 pub mod closing;
 pub mod columns;
 pub mod create;

@@ -4,6 +4,27 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-19_091359_1797668039 — Backups, shared part: export, checked import, three restores (D109, 1.3.52-1.3.53)
+
+- **1.3.52 (core):** CRC-32, an in-house zip writer and reader (fixtures from Info-ZIP, `ditto`
+  and Python; a fuzz target), a read-only store reader, `library` (torrent records as editable
+  `key=value` text, `.torrent` files with v2 layers). `ditto.zip` was rebuilt without extended
+  attributes, which macOS stamps with a per-machine provenance id.
+- **1.3.53 (frontend `backup/`, no GUI yet):** export (secrets only when asked, list addresses
+  without their user names and passwords, remote windows' settings, Web UI themes, RSS,
+  statistics); a strict reader whose report names file, line and reason (zips repacked by
+  Archive Utility or Explorer read the same); folder mapping across Windows, Linux and macOS;
+  add to this list, a new profile, or replace this profile through a staged swap with a journal
+  that a crash resumes; the Store copy read in place; the wizard's model and 78 English strings.
+- **Decided on the way:** restored torrents follow D36 (pieces checked again, renamed files kept
+  in the save folder); the store writes `resume.db` only when it compacts, so "holds a profile"
+  checks all three library files; v2 piece layers are not carried by Add (the engine reads only
+  `info` from a resume record).
+- **Checked:** 1327 core and 631 frontend tests on the Mac, clippy for macOS and Windows.
+- **Blocked:** the 34 translations of the new strings. Claude was at 87 % of its week, Codex at
+  92 %, and Gemini had no quota and no prepaid credit (HTTP 402). Until then the tables show
+  English for them; the language tests list the keys (`awaiting_translation`).
+
 ## 2026-12-19_081319_1797664399 — Store-only install: where the profile goes (desk check)
 
 - With no setup copy, the Store build creates `%APPDATA%\Rookparcel` itself. MSIX virtualization
@@ -163,36 +184,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
   both; memory after a restart 46 MB against 71 MB RSS. No allocator crate needed.
 - **nox AppImage:** it bundled OpenSSL without its licence; it now carries
   `usr/share/licenses/openssl/LICENSE.txt`, and THIRD-PARTY-NOTICES says which builds ship OpenSSL.
-
-## 2026-12-17_074959_1797490199 — Microsoft Store on the website
-
-- **Store live:** the Store catalogue lists Rookparcel (publisher B0S, free, 1.3.35, x64).
-- **Download page** (all five languages): the Windows card has a "Get it from the Microsoft
-  Store" button beside the download, and the Windows section new "Microsoft Store" and "Scoop"
-  parts (what the Store edition leaves out, the shared `%APPDATA%\Rookparcel`, the review
-  delay; the bucket's two commands); Updating lists both. The home page's Windows line links the
-  Store. README too.
-- **News:** "Rookparcel is in the Microsoft Store", the first entry that is not a release; the
-  news tests now accept word ids for announcements (docs/WEBSITE.md).
-- **Status:** winget-pkgs#506957 still waits for a moderator (no change since 2026-12-15). The
-  Scoop bucket is unchanged since its arm64 entry. Windows Arm64 files are not released yet (1.3.42
-  is unreleased); the Download page lists them by itself once a release has them.
-
-## 2026-12-16_220733_1797455253 — Security checkup
-
-- Reviewed Web UI authentication, request parsing, path policy, URL fetching and update trust;
-  no new exploitable issue confirmed. Focused Web UI tests (114) and URL fetch tests (27) passed.
-- Corrected SECURITY.md's stale 1.0.x support claim to match the current and maintained 1.2 lines.
-
-## 2026-12-16_160800_1797433680 — Store updates tested; libtorrent check before releases
-
-- **libtorrent check:** AGENTS.md and RELEASING step 0: before tagging, look for a libtorrent
-  release newer than the last one triaged in PORTING.md (2.0.16 and 2.1.3 now; none newer on
-  2026-12-16) and tell the owner before releasing, since parts may need porting.
-- **Store updates:** new `packaging/msix/upgrade-test.ps1`. From the 1.3.35 Store build (x64)
-  of a set-up profile to 1.3.42, all three ways Windows applies a Store update passed on the
-  Arm64 VM: forced shutdown mid-download (to Arm64), deferred while running (to Arm64, applied
-  at the next launch) and closed (to x64). Torrents, category, tags, preferences and settings
-  kept; the interrupted download resumed and both files matched. Details: [msix.md](docs/work/msix.md).
-- **Store update notice:** already as wanted, no change: Store builds have no update check or
-  notice, and Help > Check for Updates opens Rookparcel's Store page.

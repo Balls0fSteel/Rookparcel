@@ -156,17 +156,21 @@ UI lock PIN, plus `helper.ini` and the hosted Web UI's `webui-key.pem`.
 
 ## Checklist
 
-- [ ] Core: `crypto/crc32.rs`, `util/zip.rs` (writer and in-memory reader, shared `safe_path`
-  and caps with `search/helper/archive.rs`), `store::read_only`, `store::write_snapshot`,
-  `resume_text` (record ⇄ text), fuzz targets.
-- [ ] Frontend `backup/`: `manifest`, `record` (with `pref.*`), `export`, `validate`/`Report`,
-  `paths`, `restore`, `apply_pending`, `sources` (Store copy), `wizard` model, `guide` links.
+- [x] Core (1.3.52): `crypto/crc32.rs`, `util/zip.rs` (shared `clean_name` with
+  `search/helper/archive.rs`), `store::read_only`/`write_new`, `library` (records ⇄ text,
+  `.torrent` files, `distrust`, `magnet_params`), the zip fuzz target. A record fuzz target is
+  still to write.
+- [x] Frontend `backup/` (1.3.53): `manifest`, `export`, `read` + `report`, `paths`, `restore`
+  (add, new profile, `stage`/`apply_pending`/`cancel`), `sources` (Store copy), `wizard`,
+  `guide` (page names; the wiki-file check comes with the pages), 20 tests.
 - [ ] Menus: File > Export/Import on Win32, GTK and macOS; disabled in remote windows.
 - [ ] UIs: an export dialog with the secrets box and progress; the import wizard (source, file,
   report with Copy Report, path mapping, target, confirm, done) on each toolkit.
 - [ ] Startup: `--after-restore` and `apply_pending` on each toolkit.
 - [ ] Store build: Open Profile Folder and About show the package's real folder.
-- [ ] Strings in `en.rs`/`help_en.rs`, `en.lng`, `HELP_TEXTS.md`, 34 translations.
+- [ ] Strings: English done (`MenuBackup` to `RestoreFailed`, `en.lng`); 34 translations
+  waiting (helpers out of quota on 2026-12-19). Then drop `awaiting_translation` in
+  `lang/mod.rs`'s tests.
 - [ ] Wiki: "Backing up and moving Rookparcel" in en, de, es, fr, hu. Updates to "Where Rookparcel
   keeps its files", the import page and Installing (the Store line).
 - [ ] What's New entry. STORE.md and D46 Q4 updated.
@@ -182,5 +186,21 @@ UI lock PIN, plus `helper.ini` and the hosted Web UI's `webui-key.pem`.
   and its `Alert::ResumeDataSaved`, then reads the files with `store::read_only`. No new engine
   command is needed: the store's files are consistent once that alert comes, and a journal
   tail torn by a later append is cut off by the reader, as at startup.
-- `ResumeData` is `pub(crate)`. The record ⇄ text conversion lives in core (`resume_text`),
-  and the frontend adds the `pref.*` lines.
+- `ResumeData` is `pub(crate)`. The record ⇄ text conversion lives in core (`library`), and the
+  frontend adds the `pref.*` lines.
+- 2026-12-19 (implementation): restored torrents follow D36 like File > Import's: claimed and
+  partial pieces dropped, renamed files cleaned into the save folder. A zip can come from
+  anyone; the price is a recheck after an import.
+- Export writes absolute paths (the manifest's `portable_root` names a portable folder); left
+  out besides the caches: `webui-cert.pem`, `webui-key.pem` (made again) and
+  `search-helper/helper.ini` (set up again). Without "Include passwords and keys" the list
+  addresses (`trackers.url`, `ipfilter.url`) lose their user names and passwords too.
+- The store writes `resume.log` and `metadata.pack`; `resume.db` only at compaction.
+- Replace moves the old files to `before-restore-<time>` in each folder: on Windows the
+  library's go to `state\before-restore-<time>`. Journal phases: `staged`, `old`, `new`.
+- Add carries no v2 piece layers (the engine reads only `info` from a resume record): a v2
+  torrent gets them from peers. A new profile and Replace keep them (`library::write`).
+- The Windows GUI's lock is in its settings folder, GTK's and macOS's in the library folder
+  (`Layout::lock_dir`).
+- The Store copy is read without `Prefs::load` (which keeps a copy beside a damaged file), made
+  into a backup with secrets (nothing leaves the computer) and checked as a zip is.
