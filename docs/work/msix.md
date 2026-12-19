@@ -4,6 +4,36 @@
 without losing files or allowing concurrent writers (D46). See the
 [release checklist](../STORE.md) and [build and test commands](../../packaging/msix/README.md).
 
+## A Store-only install from scratch (desk check 2026-12-19_081319_1797664399)
+
+From Microsoft's MSIX docs and our code, not yet run on Windows. The shipped manifest has no
+virtualization opt-out, and the Store build uses `%APPDATA%\Rookparcel` like setup (`app_root`).
+Windows (10 1903+, 11) writes **newly created** AppData files and folders to a private per-user,
+per-package store and merges it into the app's own view. Existing files are changed in place.
+All earlier tests seeded the folder first, which is why they passed. With no setup copy ever:
+
+- The package creates `%APPDATA%\Rookparcel` itself, so the whole tree (`rookparcel.ini`,
+  `state\`, `profiles\`, the lock) goes to the private store. The Microsoft pages do not name the
+  path. The usual one is `%LOCALAPPDATA%\Packages\<PFN>\LocalCache\Roaming\Rookparcel`. The app
+  works normally, but Explorer and every unpackaged program see no folder. So File > Open
+  Profile Folder probably shows a missing folder (untested).
+- **Uninstalling the Store app deletes settings, the library and resume data.** Downloads
+  outside AppData stay. Package updates should keep the private store (standard behaviour; ours
+  were tested only with a seeded folder).
+- Setup installed later (Store copy still present) starts empty in a real folder of the same
+  name: two libraries. Reads try the private copy first, file by file, so the Store copy keeps its
+  own files and falls back to setup's where it has none (for example a profile setup made).
+  Each takes its lock in a different place, so both can run at once. Both default windows use
+  the class `RookparcelMainWnd`, so one may take the other's magnets and `.torrent` files.
+- D46 Q4 (one folder shared with setup) therefore holds only when setup ran first. Fixes (the
+  owner's choice, STORE.md "Release checks"): exclude `$(KnownFolder:RoamingAppData)\Rookparcel`
+  with `virtualization:ExcludedDirectories` plus `rescap:unvirtualizedResources`. This is
+  Windows 11 only, which fits the no-Windows-10 call, but it is a restricted capability that
+  needs a justification in the submission. The alternative is to accept separate storage and
+  document it, with a migration on first run.
+- [ ] Confirm on the Windows 11 VM: a fresh user, the Store package alone, then check where the
+  files are, Open Profile Folder, uninstall, and setup installed afterwards.
+
 ## A lagging Store copy on a newer profile (2026-12-17_135950_1797512390)
 
 - [x] On macOS, 1.3.51 → 1.3.35 (the Store's) → 1.3.51 on one profile: torrents, the proxy and the

@@ -4,6 +4,14 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-19_081319_1797664399 — Store-only install: where the profile goes (desk check)
+
+- With no setup copy, the Store build creates `%APPDATA%\Rookparcel` itself. MSIX virtualization
+  then puts the whole profile in the package's private store, which unpackaged programs cannot
+  see and uninstall deletes. Setup installed later gets a separate, empty library with its own
+  lock. D46 Q4's shared folder holds only when setup ran first; earlier tests always seeded the
+  folder. The fix is the owner's choice (docs/work/msix.md); this check has not been run on Windows yet.
+
 ## 2026-12-17_150109_1797516069 — 1.3.51 published
 
 - **GitHub:** [v1.3.51](https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.51)
