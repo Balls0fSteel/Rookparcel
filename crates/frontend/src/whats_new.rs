@@ -47,8 +47,30 @@ fn always(_: &Options) -> bool {
     true
 }
 
+/// The languages D110's first wave added in 1.3.56.
+const WAVE_1: &[&str] = &[
+    "af", "az", "be", "bn", "bs", "es-419", "et", "eu", "fil", "gl", "gu", "hi", "hy", "is", "ka",
+    "kk", "kn", "lt", "lv", "mk", "ml", "mr", "ms", "nn", "pa", "sl", "sq", "sr-Latn", "sw", "ta",
+    "te", "ur", "uz",
+];
+
+/// Whether the language shown (`code`) is one of the new ones: Automatic switched to it after
+/// the update, and the page tells where to choose another.
+fn new_language(code: &str) -> bool {
+    WAVE_1.contains(&code)
+}
+
 /// The features, newest first. A new one goes on top, with its strings in every language.
 pub const ENTRIES: &[Entry] = &[
+    Entry {
+        since: "1.3.56",
+        title: S::NewLanguagesTitle,
+        text: S::NewLanguagesText,
+        fields: &["ui.language"],
+        offer: |_| new_language(crate::lang::current()),
+        // the windows' language: the Web UI is asked from another computer
+        web: false,
+    },
     Entry {
         since: "1.3.54",
         title: S::NewBackupTitle,
@@ -215,6 +237,12 @@ mod tests {
         Options::load(&Prefs::default(), "/dl")
     }
 
+    /// The pages these options are offered: all but the new languages' (the tests run in
+    /// English).
+    fn offered(o: &Options) -> usize {
+        ENTRIES.iter().filter(|e| (e.offer)(o)).count()
+    }
+
     fn versions(entries: &[&Entry]) -> Vec<&'static str> {
         entries.iter().map(|e| e.since).collect()
     }
@@ -259,8 +287,8 @@ mod tests {
         // a pre-release of a version has not seen that version's features
         assert_eq!(versions(&pending("1.3.16-rc.1", &o)), ["1.3.54", "1.3.47", "1.3.28", "1.3.16"]);
         // nothing known, or nothing readable: everything
-        assert_eq!(pending("", &o).len(), ENTRIES.len());
-        assert_eq!(pending("x", &o).len(), ENTRIES.len());
+        assert_eq!(pending("", &o).len(), offered(&o));
+        assert_eq!(pending("x", &o).len(), offered(&o));
         // a newer version seen (a downgrade): nothing
         assert!(pending("9.0.0", &o).is_empty());
     }
@@ -277,6 +305,17 @@ mod tests {
         let mut o = opts();
         o.settings.disk_slow_downloads = false;
         assert_eq!(versions(&pending("1.3.14", &o)), ["1.3.54", "1.3.47", "1.3.28", "1.3.15"]);
+    }
+
+    #[test]
+    fn the_new_languages_are_offered_to_their_speakers() {
+        assert!(new_language("hi") && new_language("es-419") && new_language("sr-Latn"));
+        assert!(!new_language("en") && !new_language("es") && !new_language("sr"));
+        // the tests run in English: the page is not offered here
+        assert!(!pending("1.3.55", &opts()).iter().any(|e| e.since == "1.3.56"));
+        for c in WAVE_1 {
+            assert!(crate::lang::LANGUAGES.iter().any(|l| l.code == *c), "{c}");
+        }
     }
 
     #[test]
@@ -319,7 +358,7 @@ mod tests {
         prefs.save().unwrap();
         let mut again = Prefs::load(&path);
         guard::on_start_for(&mut again, None);
-        assert_eq!(at_start(&again, &o).len(), ENTRIES.len());
+        assert_eq!(at_start(&again, &o).len(), offered(&o));
         // a first start pins nothing
         let mut empty = Prefs::default();
         pin(&mut empty);
@@ -333,7 +372,7 @@ mod tests {
         assert!(at_start(&Prefs::default(), &o).is_empty(), "the Setup Guide's turn");
         let mut prefs = Prefs::default();
         prefs.set("net.port", 6881);
-        assert_eq!(at_start(&prefs, &o).len(), ENTRIES.len(), "a file older than the stamp");
+        assert_eq!(at_start(&prefs, &o).len(), offered(&o), "a file older than the stamp");
         prefs.set(guard::VERSION_KEY, "1.3.15");
         assert_eq!(versions(&at_start(&prefs, &o)), ["1.3.54", "1.3.47", "1.3.28", "1.3.16"]);
         mark_seen(&mut prefs);

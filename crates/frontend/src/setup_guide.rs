@@ -667,9 +667,9 @@ mod tests {
         assert_eq!(news.text(0), lang_text(all[0].text));
         assert_eq!(news.next_label(0), crate::tr!(GuideNext));
         assert_eq!(news.step(0), format!("New in version {} \u{b7} Step 1 of {}", all[0].since, all.len()));
-        assert_eq!(news.page_of("disk_in_order"), Some(3));
-        let one = Guide::whats_new(&all[3..4]);
-        assert_eq!(one.step(0), format!("New in version {}", all[3].since));
+        assert_eq!(news.page_of("disk_in_order"), Some(4));
+        let one = Guide::whats_new(&all[4..5]);
+        assert_eq!(one.step(0), format!("New in version {}", all[4].since));
         assert_eq!(one.page_of("disk_in_order"), Some(0));
     }
 

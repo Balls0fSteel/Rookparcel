@@ -130,7 +130,9 @@ Page custom UsersPage UsersPageLeave
 !insertmacro MUI_UNPAGE_INSTFILES
 
 ;--------------------------------
-; Languages: English first (the fallback), then the app's other 33 (crates/frontend/lang)
+; Languages: English first (the fallback), then the app's others (crates/frontend/lang) that
+; NSIS has (D110: es-419, az, bn, fil, gu, kk, kn, ml, mr, pa, ta, te and ur have no NSIS language
+; and get English; Latin American Spanish gets Spanish)
 
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "Arabic"
@@ -167,6 +169,26 @@ Page custom UsersPage UsersPageLeave
 !insertmacro MUI_LANGUAGE "Vietnamese"
 !insertmacro MUI_LANGUAGE "SimpChinese"
 !insertmacro MUI_LANGUAGE "TradChinese"
+!insertmacro MUI_LANGUAGE "Afrikaans"
+!insertmacro MUI_LANGUAGE "Albanian"
+!insertmacro MUI_LANGUAGE "Armenian"
+!insertmacro MUI_LANGUAGE "Basque"
+!insertmacro MUI_LANGUAGE "Belarusian"
+!insertmacro MUI_LANGUAGE "Bosnian"
+!insertmacro MUI_LANGUAGE "Estonian"
+!insertmacro MUI_LANGUAGE "Galician"
+!insertmacro MUI_LANGUAGE "Georgian"
+!insertmacro MUI_LANGUAGE "Hindi"
+!insertmacro MUI_LANGUAGE "Icelandic"
+!insertmacro MUI_LANGUAGE "Latvian"
+!insertmacro MUI_LANGUAGE "Lithuanian"
+!insertmacro MUI_LANGUAGE "Macedonian"
+!insertmacro MUI_LANGUAGE "Malay"
+!insertmacro MUI_LANGUAGE "NorwegianNynorsk"
+!insertmacro MUI_LANGUAGE "SerbianLatin"
+!insertmacro MUI_LANGUAGE "Slovenian"
+!insertmacro MUI_LANGUAGE "Swahili"
+!insertmacro MUI_LANGUAGE "Uzbek"
 !insertmacro MUI_RESERVEFILE_LANGDLL
 
 !include /CHARSET=UTF8 "${__FILEDIR__}\strings.nsh"

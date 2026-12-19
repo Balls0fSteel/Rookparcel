@@ -934,10 +934,13 @@ mod tests {
         let keys: Vec<&str> = f.st.ctls.iter().map(|c| c.key).collect();
         assert_eq!(
             keys,
-            ["transfer_cap_enabled", "disk_in_order", "disk_slow_downloads", "files.add_collapsed"]
+            ["ui.language", "transfer_cap_enabled", "disk_in_order", "disk_slow_downloads", "files.add_collapsed"]
         );
-        // the first page (backups) shows no setting; the second (the transfer cap) its check
-        // box only; the third (Selected Size) none
+        // the first page (the new languages) shows the language choice only; the second
+        // (backups) no setting; the third (the transfer cap) its check box only; the fourth
+        // (Selected Size) none
+        assert!(f.st.ctls.iter().all(|c| shown(&f, c.id) == (c.key == "ui.language")));
+        f.click(ID_NEXT);
         assert!(f.st.ctls.iter().all(|c| !shown(&f, c.id)));
         f.click(ID_NEXT);
         assert!(f.st.ctls.iter().all(|c| shown(&f, c.id) == (c.key == "transfer_cap_enabled")));

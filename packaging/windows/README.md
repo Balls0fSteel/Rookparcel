@@ -4,7 +4,8 @@
 `-windows-arm64-setup.exe`), the installer that each
 release has beside the portable zip (which stays as it is: settings beside the exe when a
 `rookparcel.ini` is there, D7). It is an NSIS 3 Unicode installer with the Modern UI 2;
-`strings.nsh` holds its own few texts in the 34 languages Rookparcel has. The release workflow
+`strings.nsh` holds its own few texts in the 54 of Rookparcel's languages that NSIS has
+(the other 13 get the English setup; D110). The release workflow
 builds and tests it ([docs/RELEASING.md](../../docs/RELEASING.md#windows-installer)).
 
 ## Building it

@@ -143,37 +143,70 @@ macro_rules! translated {
 /// but English's is listed here, and every listed table is complete (tests).
 pub const LANGUAGES: &[Language] = &[
     Language { code: "en", name: "English", rtl: false, deflated: &[] },
+    translated!("af", "Afrikaans"),
     translated!("ar", "العربية", rtl),
+    translated!("az", "Azərbaycan dili"),
+    translated!("be", "Беларуская"),
     translated!("bg", "Български"),
+    translated!("bn", "বাংলা"),
+    translated!("bs", "Bosanski"),
     translated!("ca", "Català"),
     translated!("cs", "Čeština"),
     translated!("da", "Dansk"),
     translated!("de", "Deutsch"),
     translated!("el", "Ελληνικά"),
     translated!("es", "Español"),
+    translated!("es-419", "Español (Latinoamérica)"),
+    translated!("et", "Eesti"),
+    translated!("eu", "Euskara"),
     translated!("fa", "فارسی", rtl),
     translated!("fi", "Suomi"),
+    translated!("fil", "Filipino"),
     translated!("fr", "Français"),
+    translated!("gl", "Galego"),
+    translated!("gu", "ગુજરાતી"),
     translated!("he", "עברית", rtl),
+    translated!("hi", "हिन्दी"),
     translated!("hr", "Hrvatski"),
     translated!("hu", "Magyar"),
+    translated!("hy", "Հայերեն"),
     translated!("id", "Bahasa Indonesia"),
+    translated!("is", "Íslenska"),
     translated!("it", "Italiano"),
     translated!("ja", "日本語"),
+    translated!("ka", "ქართული"),
+    translated!("kk", "Қазақ тілі"),
+    translated!("kn", "ಕನ್ನಡ"),
     translated!("ko", "한국어"),
+    translated!("lt", "Lietuvių"),
+    translated!("lv", "Latviešu"),
+    translated!("mk", "Македонски"),
+    translated!("ml", "മലയാളം"),
+    translated!("mr", "मराठी"),
+    translated!("ms", "Bahasa Melayu"),
     translated!("nb", "Norsk bokmål"),
     translated!("nl", "Nederlands"),
+    translated!("nn", "Norsk nynorsk"),
+    translated!("pa", "ਪੰਜਾਬੀ"),
     translated!("pl", "Polski"),
     translated!("pt-BR", "Português (Brasil)"),
     translated!("pt-PT", "Português (Portugal)"),
     translated!("ro", "Română"),
     translated!("ru", "Русский"),
     translated!("sk", "Slovenčina"),
+    translated!("sl", "Slovenščina"),
+    translated!("sq", "Shqip"),
     translated!("sr", "Српски"),
+    translated!("sr-Latn", "Srpski (latinica)"),
     translated!("sv", "Svenska"),
+    translated!("sw", "Kiswahili"),
+    translated!("ta", "தமிழ்"),
+    translated!("te", "తెలుగు"),
     translated!("th", "ไทย"),
     translated!("tr", "Türkçe"),
     translated!("uk", "Українська"),
+    translated!("ur", "اردو", rtl),
+    translated!("uz", "Oʻzbekcha"),
     translated!("vi", "Tiếng Việt"),
     translated!("zh-Hans", "简体中文"),
     translated!("zh-Hant", "繁體中文"),
@@ -307,9 +340,13 @@ fn best_match_in<'a>(preferred: &[String], available: &[&'a str]) -> Option<&'a 
 }
 
 /// An OS locale name as the tag Rookparcel's tables use: `de_AT.UTF-8@euro` is `de-AT`, Chinese
-/// by script (`zh-Hans`, `zh-Hant`), Portuguese by country (`pt-BR` unless `pt-PT`), Norwegian
-/// as Bokmål (`nb`), the old `iw` / `in` as `he` / `id`. `None` for `C` and `POSIX`.
+/// by script (`zh-Hans`, `zh-Hant`), Portuguese by country (`pt-BR` unless `pt-PT`), Spanish of
+/// the Americas as `es-419`, Serbian in Latin script (`sr-Latn`, `sr_RS@latin`, Montenegro) as
+/// `sr-Latn`, Norwegian as Bokmål (`nb`) unless Nynorsk (`nn`), Tagalog as Filipino (`fil`),
+/// the old `iw` / `in` as `he` / `id`. Punjabi in Arabic script (`pa-Arab`, Pakistan) is `pnb`,
+/// so the Gurmukhi table (`pa`) does not answer for it. `None` for `C` and `POSIX`.
 fn canonical(name: &str) -> Option<String> {
+    let latin_modifier = name.split('@').nth(1).is_some_and(|m| m.eq_ignore_ascii_case("latin"));
     let name = name.split(['.', '@']).next().unwrap_or_default().trim().replace('_', "-");
     if name.is_empty() || name.eq_ignore_ascii_case("C") || name.eq_ignore_ascii_case("POSIX") {
         return None;
@@ -324,12 +361,23 @@ fn canonical(name: &str) -> Option<String> {
         "zh" => "zh-Hans".to_owned(),
         "pt" if has("pt") => "pt-PT".to_owned(),
         "pt" => "pt-BR".to_owned(),
-        "no" | "nn" | "nb" => "nb".to_owned(),
+        "es" if rest.iter().any(|r| AMERICAS.contains(r)) => "es-419".to_owned(),
+        "sr" if latin_modifier || has("latn") || has("me") => "sr-Latn".to_owned(),
+        "pa" if has("arab") || has("pk") => "pnb".to_owned(),
+        "no" | "nb" => "nb".to_owned(),
+        "tl" | "fil" => "fil".to_owned(),
         "iw" => "he".to_owned(),
         "in" => "id".to_owned(),
         _ => name,
     })
 }
+
+/// The regions whose Spanish is `es-419`'s: Latin America (`419`), the Caribbean and the United
+/// States, as lower-case subtags.
+const AMERICAS: &[&str] = &[
+    "419", "ar", "bo", "cl", "co", "cr", "cu", "do", "ec", "gt", "hn", "mx", "ni", "pa", "pe", "pr",
+    "py", "sv", "us", "uy", "ve",
+];
 
 /// What `ui.language` names: its code, or for an empty choice the system's language.
 pub fn resolve(choice: &str, system: &[String]) -> String {
@@ -1007,6 +1055,30 @@ mod tests {
         assert_eq!(best_match(&["eo".to_owned(), "zh_TW.UTF-8".to_owned()]), "zh-Hant");
         assert_eq!(best_match(&["eo_XX".to_owned()]), "en");
         assert_eq!(best_match(&[]), "en");
+        // D110's languages: by region, script or old name
+        let d110 = ["en", "es", "es-419", "sr", "sr-Latn", "nb", "nn", "fil", "pa"];
+        let m2 = |names: &[&str]| {
+            let names: Vec<String> = names.iter().map(|s| s.to_string()).collect();
+            best_match_in(&names, &d110)
+        };
+        assert_eq!(m2(&["es_MX.UTF-8"]), Some("es-419"));
+        assert_eq!(m2(&["es-419"]), Some("es-419"));
+        assert_eq!(m2(&["es-US"]), Some("es-419"));
+        assert_eq!(m2(&["es-ES"]), Some("es"));
+        assert_eq!(m2(&["es"]), Some("es"));
+        assert_eq!(m2(&["sr-Latn-RS"]), Some("sr-Latn"));
+        assert_eq!(m2(&["sr_RS@latin"]), Some("sr-Latn"));
+        assert_eq!(m2(&["sr_ME"]), Some("sr-Latn"));
+        assert_eq!(m2(&["sr-Cyrl-RS"]), Some("sr"));
+        assert_eq!(m2(&["sr_RS.UTF-8"]), Some("sr"));
+        assert_eq!(m2(&["nn_NO.UTF-8"]), Some("nn"));
+        assert_eq!(m2(&["nb-NO"]), Some("nb"));
+        assert_eq!(m2(&["no"]), Some("nb"));
+        assert_eq!(m2(&["tl_PH"]), Some("fil"));
+        assert_eq!(m2(&["fil-PH"]), Some("fil"));
+        assert_eq!(m2(&["pa-IN"]), Some("pa"));
+        assert_eq!(m2(&["pa-Arab-PK", "en"]), Some("en"));
+        assert_eq!(m2(&["pa_PK"]), None);
     }
 
     /// Windows always names at least one user-interface language.
@@ -1150,7 +1222,7 @@ mod tests {
                     assert!(tr.ends_with("...") || tr.ends_with('\u{2026}'), "{}: {key}: {tr:?}", l.code);
                 }
             }
-            assert_eq!(l.rtl, matches!(l.code, "ar" | "fa" | "he"), "{}", l.code);
+            assert_eq!(l.rtl, matches!(l.code, "ar" | "fa" | "he" | "ur"), "{}", l.code);
             assert!(!l.name.is_empty() && l.name != "English");
             total += l.deflated_len();
         }

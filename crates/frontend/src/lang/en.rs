@@ -1319,7 +1319,8 @@ strings! {
     ThemeSolarizedDark = "Solarized Dark";
     ThemeSolarizedLight = "Solarized Light";
     ThemeHighContrast = "High Contrast";
-    /// The program's own colours, named after its icon, the postal rook.
+    /// The program's own colours, named after its icon, the postal rook: the bird (a crow), as a
+    /// mail courier, not the chess piece.
     ThemePostalRook = "Postal Rook";
     /// The phone toolbar's More menu: the theme submenu.
     WebTheme = "Theme";
@@ -1622,6 +1623,10 @@ strings! {
     /// Help > What's New's page for backups: its title and text.
     NewBackupTitle = "Backups";
     NewBackupText = "File > Export/Import saves this profile's settings and torrent list in a zip file and brings them back: on another computer, on Windows, Linux or macOS, or between the Microsoft Store version and the regular one. The import checks every file first and changes nothing if one is wrong.";
+    /// Help > What's New's page for the 33 new languages (D110): its title and text. Under it is
+    /// the Language choice; its first entry follows the system's language.
+    NewLanguagesTitle = "More languages";
+    NewLanguagesText = "Rookparcel now speaks 68 languages, 33 of them new: from Hindi, Bengali and Urdu to Swahili, Icelandic and Georgian. Choose yours below. The first choice follows the system's language.";
     /// At the start after Replace this profile; {folder} is where the replaced files went.
     RestoreDone = "The backup was restored. The settings and torrent list from before are in {folder}.";
     /// At the start after Replace this profile, when moving the files did not finish.
@@ -1706,7 +1711,8 @@ strings! {
 
     // The search helper (D51): Jackett, downloaded at the user's click
 
-    /// The search source the search helper adds. Keep "(all)": it searches all its sites.
+    /// The search source the search helper adds. Keep the brackets with "all" translated in them: it
+    /// searches all its sites.
     SearchHelperSource = "Search helper (all)";
     /// The button in Search Sources. Jackett is the program's name: do not translate it.
     SearchHelperGet = "Get the Search Helper (Jackett)...";

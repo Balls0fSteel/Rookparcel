@@ -16,7 +16,77 @@
   <Dependencies>
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0"/>
   </Dependencies>
-  <Resources><Resource Language="en-US"/></Resources>
+  <!-- en-US first (the default), then every UI language (D110). -->
+  <Resources>
+    <Resource Language="en-US"/>
+    <Resource Language="af"/>
+    <Resource Language="ar"/>
+    <Resource Language="az-Latn"/>
+    <Resource Language="be"/>
+    <Resource Language="bg"/>
+    <Resource Language="bn"/>
+    <Resource Language="bs"/>
+    <Resource Language="ca"/>
+    <Resource Language="cs"/>
+    <Resource Language="da"/>
+    <Resource Language="de"/>
+    <Resource Language="el"/>
+    <Resource Language="es"/>
+    <Resource Language="es-419"/>
+    <Resource Language="et"/>
+    <Resource Language="eu"/>
+    <Resource Language="fa"/>
+    <Resource Language="fi"/>
+    <Resource Language="fil"/>
+    <Resource Language="fr"/>
+    <Resource Language="gl"/>
+    <Resource Language="gu"/>
+    <Resource Language="he"/>
+    <Resource Language="hi"/>
+    <Resource Language="hr"/>
+    <Resource Language="hu"/>
+    <Resource Language="hy"/>
+    <Resource Language="id"/>
+    <Resource Language="is"/>
+    <Resource Language="it"/>
+    <Resource Language="ja"/>
+    <Resource Language="ka"/>
+    <Resource Language="kk"/>
+    <Resource Language="kn"/>
+    <Resource Language="ko"/>
+    <Resource Language="lt"/>
+    <Resource Language="lv"/>
+    <Resource Language="mk"/>
+    <Resource Language="ml"/>
+    <Resource Language="mr"/>
+    <Resource Language="ms"/>
+    <Resource Language="nb"/>
+    <Resource Language="nl"/>
+    <Resource Language="nn"/>
+    <Resource Language="pa"/>
+    <Resource Language="pl"/>
+    <Resource Language="pt-BR"/>
+    <Resource Language="pt-PT"/>
+    <Resource Language="ro"/>
+    <Resource Language="ru"/>
+    <Resource Language="sk"/>
+    <Resource Language="sl"/>
+    <Resource Language="sq"/>
+    <Resource Language="sr-Cyrl"/>
+    <Resource Language="sr-Latn"/>
+    <Resource Language="sv"/>
+    <Resource Language="sw"/>
+    <Resource Language="ta"/>
+    <Resource Language="te"/>
+    <Resource Language="th"/>
+    <Resource Language="tr"/>
+    <Resource Language="uk"/>
+    <Resource Language="ur"/>
+    <Resource Language="uz"/>
+    <Resource Language="vi"/>
+    <Resource Language="zh-Hans"/>
+    <Resource Language="zh-Hant"/>
+  </Resources>
   <Applications>
     <Application Id="Rookparcel" Executable="rookparcel.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements DisplayName="Rookparcel Prototype" Description="BitTorrent client"

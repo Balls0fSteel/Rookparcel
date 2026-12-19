@@ -2,9 +2,9 @@
 
 Draft for the first Microsoft Store release. Use the customer copy below
 for English (United States). [Localized descriptions](descriptions.csv)
-cover the other 34 UI languages. The CSV is an editing sheet. Map the
-text into a fresh Partner Center export before bulk import. Check the
-language offers in the draft because the current MSIX declares only en-US.
+cover the other 67 UI languages (D110). The CSV is an editing sheet. Map the
+text into a fresh Partner Center export before bulk import. The MSIX declares all
+68 languages (en-US first).
 Have speakers review translations before publication.
 
 ## Product details

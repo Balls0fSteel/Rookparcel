@@ -1,12 +1,13 @@
 # Menu icons, accessibility and shortcuts, more languages
 
-Planned 2026-12-19_205355_1797710035 from the owner's three wishes. Nothing is built yet. Each
+Planned 2026-12-19_205355_1797710035 from the owner's three wishes. C2 (wave 1, 33 languages)
+was built 2026-12-20 in 1.3.56; the rest is not started. Each
 track stands on its own: take one, mark its checklist, and leave the others alone. Read the
 "Questions for the owner" first: B3 waits on a spike and the owner's choice; C has its
 direction (D110) but Q5 (binary size) is decided after wave 1.
 
 Rules that apply to every track: the patch-version bump (AGENTS.md, D37) with each program
-change; new strings go into every shipped table (`crates/frontend/lang/*.lng`, 35 today) in the same change, as
+change; new strings go into every shipped table (`crates/frontend/lang/*.lng`, 68 today) in the same change, as
 D109 did; run builds and tests with `nice -n 19`; GUI checks through `tools/gui-drive/` rather
 than by taking the owner's screen.
 
@@ -114,8 +115,10 @@ Icons come from `rookparcel_frontend::icons::UiIcon` (Win32, GTK) and SF Symbols
    table with its help texts is about 50 KB deflated (strings ~25 KB, help ~22 KB), so ~95
    languages add about 4.5 MB to each binary (`rookparcel-nox` is 5.9 MB today). Keep them all
    compiled in (recommended: one file stays one file, and it is still far below other clients),
-   or compile in a core set and offer the rest as `.lng` downloads? Measure after wave 1 and
-   decide then.
+   or compile in a core set and offer the rest as `.lng` downloads? **Measured after wave 1
+   (2026-12-20):** the 33 new tables deflate to 1.30 MB in all (40 KB each; Indic scripts take
+   three bytes a letter); the 34 older ones, still without help texts, are 0.62 MB. So wave 1
+   adds 1.3 MB to every binary; their help texts would add ~0.7 MB more, wave 2 ~1.1 MB.
 
 ## Track A: menu icons
 
@@ -157,6 +160,10 @@ menu or dialog has two items with one access key in any of the 35 languages, all
   table into a function so the test can read it.
 - [ ] GTK: the same over the `set_accels_for_action` lists, including `LIST_KEYS`, and across
   actions shared between `app.` and `win.`.
+- [ ] **Found 2026-12-19:** `tools/lang/check_lng.py` (written for D110) already checks the
+  main menu bar's menus. It finds 24 of the 34 older tables giving two items of the **Options**
+  menu one access key (ar 4, tr 4, bg/el/fi/fr/hr/id/nb 3, cs/da/he/hu/it/sk/sr/sv/vi 2,
+  ca/de/fa/nl/pl/ru 1): `python3 tools/lang/check_lng.py crates/frontend/lang/*.lng`. Fix them.
 - [ ] All languages: generalize `a_pages_access_keys_differ` to menus. Give each menu its list
   of string keys (the menu builders already name them; a shared list in `frontend` that the
   builders and the test both use is best) and assert no two items share an access key per
@@ -229,10 +236,12 @@ binary-size question (Q5) is settled.
 - [ ] **Language picker:** Preferences' list at ~95 entries: sorted by own name? Grouped?
   Check it on all GUIs and the Web UI; make the English name visible beside the native one if
   it helps finding.
-- [ ] **Detection:** extend `system_languages` → code matching for `es-419` (all Latin
+- [x] **Detection** (1.3.56): extend `system_languages` → code matching for `es-419` (all Latin
   American Spanish locales), `sr-Latn` (Serbian locales in Latin script; `sr` stays
   Cyrillic), `nn`, `fil` (`tl`), `ckb`, and fall back sensibly (`pa-Arab` has no table: English).
-- [ ] **Translation pipeline:** a script that hands one language's table (English source +
+- [x] **Translation pipeline** (1.3.56: [TRANSLATING.md](../TRANSLATING.md) and
+  `tools/lang/check_lng.py`; wave 1 was translated by Codex `gpt-6.3-astra` at medium effort
+  from a brief per language and reviewed by Claude, the reverse of the plan below): a script that hands one language's table (English source +
   comments) to a Claude worker and checks the result with the table tests; one worker per
   language file at a time. Write it down in `docs/HELP_TEXTS.md` or a new `docs/TRANSLATING.md`.
 
@@ -245,7 +254,28 @@ binary-size question (Q5) is settled.
   Store wants per-language listing text (docs/STORE.md, docs/work/msix.md). The owner uploads.
 - [ ] Ask for native reviewers in the release notes or an issue (hu/tr, hr/sr first).
 
-### C2 Wave 1 (large speaker bases, strong machine translation; ~33)
+### C2 Wave 1 (large speaker bases, strong machine translation; ~33) — done in 1.3.56
+
+Built 2026-12-20 at the owner's word ("let's do the first batch"), **before plural forms**: the
+new tables word counts the way the 34 old ones do, so C0's plural work covers all 67 at once.
+How it went, for wave 2:
+
+- Codex wrote each full table (strings and help texts, ~13-16 minutes and ~125k tokens each,
+  three at a time). Claude agents back-translated a fixed 60-key sample of each blind; a table
+  with 3 or more real errors was proofread whole and sampled again (sw, af, fil, ta, az: all
+  passed the second sample). Then six weak keys were compared across all 33 tables.
+- Mistakes that recurred across languages (check these first in wave 2): "never" dropped
+  (FcProgramIn*, help.PrefCurrentPassword); "the selected seeds" read as people
+  (help.MenuInitialSeeding); "gently" as "slowly" (PrefCheckGently); "Peer dl." losing
+  "download"; "Postal Rook" as the chess piece; "(all)" left in English (its note was wrong,
+  fixed in en.rs); bracketed access keys must be one uppercase ASCII letter; tray-menu access
+  keys (now in the checker).
+- Not done: the look of each new script (C0 "Scripts"; Win32's fit tests measure every
+  language's text and pass, after shortening two Malayalam labels); GTK's tests on Linux;
+  native speakers' review.
+- Setup: 20 of the 33 have an NSIS language (`MUI_LANGUAGE` + `strings.nsh`); es-419, az, bn,
+  fil, gu, kk, kn, ml, mr, pa, ta, te, ur get the English setup (Latin American Spanish gets
+  Spanish). The Store manifest declares all 68; the listing CSV has all 67 descriptions.
 
 Hindi `hi`, Bengali `bn`, Urdu `ur` (RTL), Tamil `ta`, Telugu `te`, Marathi `mr`, Gujarati
 `gu`, Kannada `kn`, Malayalam `ml`, Punjabi `pa` (Gurmukhi), Malay `ms`, Filipino `fil`,

@@ -4,6 +4,35 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-20_002857_1797722937 — 33 more languages (D110 wave 1, 1.3.56)
+
+- **Tables:** hi, bn, ur (RTL), ta, te, mr, gu, kn, ml, pa, ms, fil, sw, af, es-419, sr-Latn,
+  lt, lv, et, sl, mk, sq, bs, be, is, gl, eu, ka, hy, az, kk, uz and nn, each with all 1,302
+  strings and 371 help texts: 68 languages. Written by Codex (`gpt-6.3-astra`, medium) from a
+  brief per language; reviewed by Claude agents through blind back-translation of a 60-key
+  sample; sw, af, fil, ta and az proofread whole and passed a second sample; six weak keys
+  compared across all 33 ([work file](docs/work/menus-a11y-languages.md#c2-wave-1-large-speaker-bases-strong-machine-translation-33--done-in-1356)).
+  Unreviewed by native speakers. Plural forms not done first (C0): the new tables word counts
+  as the old ones do.
+- **Detection:** `es_MX` and the other Latin American locales pick es-419, Serbian in Latin
+  script (`sr-Latn`, `@latin`, `sr_ME`) sr-Latn, `tl` Filipino, `no`/`nb` Bokmål, `nn`
+  Nynorsk; `pa-Arab` (Shahmukhi) stays English.
+- **What's New:** a page for the new languages with the Language choice, offered when the
+  language shown is a new one (Automatic switched to it).
+- **Setup and Store:** NSIS has 20 of the 33 (the setup's 14 texts translated); es-419 gets
+  Spanish, 12 get English. The MSIX declares all 68 languages (`az-Latn`, `sr-Cyrl`); the
+  listing CSV has 67 descriptions.
+- **Tools:** `tools/lang/check_lng.py` checks a table without a build (placeholders, line
+  breaks, access keys per menu and page, the tray menu included); [TRANSLATING.md](docs/TRANSLATING.md).
+  It shows Options-menu access-key clashes in 24 of the older tables (B1).
+- **Fixed in older tables:** Serbian's certificate warning ("someone may be in between") and
+  Queued Seed; en.rs's notes for Search Helper's "(all)" and the Postal Rook.
+- **Size:** the 33 tables add 1.30 MB to every binary (40 KB each deflated; the 34 older ones
+  without help texts are 0.62 MB).
+- **Validation:** workspace tests (2,282) and clippy on macOS; Win32's tests on the Windows VM,
+  where the per-language fit tests found two Malayalam check boxes too wide (shortened). Not
+  checked: GTK under Linux, how each new script looks (C0), the setup build (CI's makensis).
+
 ## 2026-12-19_181219_1797700339 — Backups driven in the real windows on every system; three fixes (1.3.55)
 
 - **GUI drivers** (`tools/gui-drive/`): Windows through its own UI Automation from PowerShell
@@ -145,50 +174,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
   for macOS and Windows, GTK clippy and 44 tests and the GIO monitor type on the Debian VM, the
   Web UI's Speed tab in a browser.
 
-## 2026-12-17_120527_1797505527 — Transfer cap, as in µTorrent 2.2.1, on every UI (1.3.45-1.3.50, D108)
-
-- **What:** Preferences > Transfer Cap stops every transfer when an amount of traffic is reached,
-  over the last N days or each month from a billing day, counting all of Rookparcel's wire bytes.
-  Beyond µTorrent: a warning at 90 % (re-armed below 80 %), "On metered connections" or one
-  adapter as the scope, Resume Anyway, local-day history in `usage.dat` (400 days), Help >
-  Statistics' Today and cap lines, and the Speed tab's Transfer Cap and Transfer History graphs.
-  The cap lives in the engine, so nox, the hosted Web UI and remote windows share it (protocol 30).
-- **Steps:** 1.3.45 ledger; 1.3.46 enforcement; 1.3.47 the page, status, notices and charts on
-  Windows, GTK, macOS and the Web UI; 1.3.48 metered detection (Windows `INetworkCostManager`,
-  macOS `nw_path_monitor`, GTK `GNetworkMonitor`, nox NetworkManager through `busctl`); 1.3.49
-  the Speed tab; 1.3.50 What's New (offered while the cap is off), wiki page in five languages,
-  a website feature (marked "coming in the next release"), WEBUI.md's `?graph=` query.
-- **Found and fixed on the way:** the cap line drew red beside red upload bars (now the text
-  colour, the running total blue); the Web UI's date labels overlapped; the macOS and Web UI
-  Speed tab graphs were empty for 30 s after being chosen, as the first answer comes before the
-  engine's history (both ask again at once now); a pt-PT name clashed with the page title.
-- **Checked:** workspace tests (2224 on the Mac), clippy for macOS and Windows targets, GTK clippy
-  and 44 tests on the Debian VM, screenshots from GTK (Xvfb), a macOS 26 VM and the Web UI in a
-  browser. Open checks (Windows by hand, end to end with a seed, metered by hand) are in BACKLOG
-  "Transfer cap". Translations of the new strings are machine-made.
-
-## 2026-12-17_101410_1797498850 — More nox-static tests; a second SIGTERM no longer loses state (1.3.44)
-
-- **Tests** of the GitHub-built aarch64 `rookparcel-nox-static` in the Debian VM (Podman): the
-  Arch Linux 2026.12.01 ISO torrent (no tracker; DHT and hundreds of HTTPS web seeds) downloaded at
-  about 50 MB/s in a Fedora container and matched Arch's SHA-256; 35 minutes of seeding after
-  (1.04 GB uploaded, 46 MB RSS, 17 s CPU at 4 minutes, clean `--seconds` stop); the Web UI over
-  HTTPS with its own certificate (TLS 1.3, login, "Fails." for a wrong password, 403 without the
-  cookie, HTTP redirected); the shipped system unit on the VM itself with its whole sandbox
-  (`Type=notify` status text, a torrent added through the API, `systemctl reload`, stop in
-  0.05 s with exit 0; unit, account and files removed after); `SSL_CERT_FILE` in an empty
-  busybox. The Fedora image there was the amd64 one from the qemu run; the binary is aarch64 and
-  reads only its certificate files.
-- **Found:** a rootless Podman container stopped at the user's logout lost its progress. nox got
-  two SIGTERMs (systemd's and conmon's), and a second stop during shutdown meant "quit at once,
-  without saving" (exit 143). That is right for a second Ctrl+C at a console, not for a SIGTERM
-  that can have two senders; SIGKILL is the forced stop, as `docker stop` and systemd use after
-  their timeouts. **1.3.44:** only a second SIGINT (and on Windows, as before, Ctrl+C or
-  Ctrl+Break) quits at once; the stop line names that only for those. The GTK GUI made the same
-  choice in 1.2.54. DAEMON.md, the wiki's nox and Docker pages (five languages) updated.
-- Checked: the new test `only_a_repeated_interrupt_quits_at_once` and nox's other signal test,
-  clippy for macOS and Windows; the static 1.3.44 build in the VM at the same logout stopped
-  cleanly ("SIGTERM received", "stopped"), and a resume restored the torrent at 36.6 %, not 0.
-  Also seen: resume data is saved every 30 s, so both earlier kills (at 25 and 29 s) predated the
-  first save.
-- Website: "Security first" and "Performance" in the home page's features (five languages).

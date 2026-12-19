@@ -106,9 +106,10 @@ to migration or separate storage.
   The Store build omits donations from Help and the hosted Web UI. Other
   distributions and the public website retain them.
 - **Listing.** Review the [copy, screenshots and certification notes](../packaging/msix/listing/README.md)
-  and [34 localized descriptions](../packaging/msix/listing/descriptions.csv).
+  and [67 localized descriptions](../packaging/msix/listing/descriptions.csv) (D110).
   Check [supported languages](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements)
-  against Partner Center before importing. Serbian uses `sr-Cyrl`.
+  against Partner Center before importing. Serbian uses `sr-Cyrl` and `sr-Latn`,
+  Azerbaijani `az-Latn` (the Store's list has no bare `az`).
   [Screenshot requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/screenshots-and-images)
   apply to every listing.
 - **Certification.** Supply a small lawful test torrent and magnet link,

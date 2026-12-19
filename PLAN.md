@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-19_205648_1797710208
+Updated: 2026-12-20_002857_1797722937
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -41,11 +41,13 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 ## Next steps
 
 - **[Menu icons, accessibility, more languages](docs/work/menus-a11y-languages.md)** (planned
-  2026-12-19, not started). Mac menus have no icons at all; Win32 misses a dozen; Win32's drawn
-  views are invisible to screen readers; no test for menu access-key clashes per language; help
-  texts English-only in all 35 languages. Languages (D110): as many as we can do well, in two
-  waves (~33, ~28) after plural forms and the help texts. Open: GTK menu icons, Mac standard
-  items, website/wiki languages, binary size after wave 1.
+  2026-12-19). **Wave 1 of D110 is in 1.3.56: 33 new languages, 68 in all**, machine-translated
+  and model-reviewed, not yet by native speakers; it adds 1.30 MB to each binary (Q5). Next:
+  plural forms (C0) for all 67 tables, help texts for the 34 older ones, the per-script look
+  (C0), wave 2 (~28). Not started: menu icons (Mac none, Win32 a dozen short), Win32's drawn
+  views for screen readers, Options-menu access-key clashes in 24 old tables (B1). Open: GTK
+  menu icons, Mac standard items, website/wiki languages, Q5. Next release: the site's and
+  wiki FAQ's "34 more languages" become 67.
 - **[File > Export/Import (D109)](docs/work/backup.md).** Built and driven in every window
   (1.3.52-1.3.55): tests pass on all three systems, the GUI drivers in `tools/gui-drive/` pass
   every check, the Store cases and all cross-system imports. Left: BACKLOG "Backups".
