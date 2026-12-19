@@ -25,12 +25,9 @@ All earlier tests seeded the folder first, which is why they passed. With no set
   own files and falls back to setup's where it has none (for example a profile setup made).
   Each takes its lock in a different place, so both can run at once. Both default windows use
   the class `RookparcelMainWnd`, so one may take the other's magnets and `.torrent` files.
-- D46 Q4 (one folder shared with setup) therefore holds only when setup ran first. Fixes (the
-  owner's choice, STORE.md "Release checks"): exclude `$(KnownFolder:RoamingAppData)\Rookparcel`
-  with `virtualization:ExcludedDirectories` plus `rescap:unvirtualizedResources`. This is
-  Windows 11 only, which fits the no-Windows-10 call, but it is a restricted capability that
-  needs a justification in the submission. The alternative is to accept separate storage and
-  document it, with a migration on first run.
+- D46 Q4 (one folder shared with setup) holds only when setup ran first. The owner chose
+  (2026-12-19, D109) not to opt out of virtualization: File > Export/Import moves a profile
+  between the copies ([backup](backup.md)).
 - [ ] Confirm on the Windows 11 VM: a fresh user, the Store package alone, then check where the
   files are, Open Profile Folder, uninstall, and setup installed afterwards.
 

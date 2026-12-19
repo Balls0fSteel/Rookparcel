@@ -57,6 +57,8 @@ Run Rookparcel as a standard user with synthetic data.
 | Launch the other build while the same profile is open. | It forwards the request or refuses to open. Only one process writes to the profile. Check [the profile lock](../crates/core/src/util/lockfile.rs). |
 | Upgrade to a higher MSIX version, then uninstall it with setup still installed. | Setup opens both profiles, including torrents created by MSIX. Verify downloaded file hashes. Repeat removal with MSIX as the only installation, then install setup. |
 
+**Found 2026-12-19 (D109):** a Store copy that creates the folder itself keeps it private (docs/work/msix.md). The owner accepted separate storage, with File > Export/Import as the way between the copies; the opt-out below is not used.
+
 **If the files diverge, stop the release.** Windows 11 can exclude just
 `$(KnownFolder:RoamingAppData)\Rookparcel` from redirection. Windows 10 from
 1903 has a [broader AppData setting](https://learn.microsoft.com/en-us/windows/msix/desktop/flexible-virtualization).
