@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-19_181219_1797700339
+Updated: 2026-12-19_205355_1797710035
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -40,6 +40,10 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Next steps
 
+- **[Menu icons, accessibility, more languages](docs/work/menus-a11y-languages.md)** (planned
+  2026-12-19, not started). Mac menus have no icons at all; Win32 misses a dozen; Win32's drawn
+  views are invisible to screen readers; no test for menu access-key clashes per language; help
+  texts English-only in all 35 languages. Four owner questions in the work file.
 - **[File > Export/Import (D109)](docs/work/backup.md).** Built and driven in every window
   (1.3.52-1.3.55): tests pass on all three systems, the GUI drivers in `tools/gui-drive/` pass
   every check, the Store cases and all cross-system imports. Left: BACKLOG "Backups".
