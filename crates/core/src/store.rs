@@ -511,6 +511,120 @@ impl Store {
     }
 }
 
+/// A torrent of a store as its parts: its key, record, info dictionary and v2 piece layers.
+pub(crate) type StoredTorrent = (String, ResumeData, Option<Vec<u8>>, Option<Vec<u8>>);
+
+/// A store's torrents as [`read_only`] finds them.
+pub(crate) struct ReadOnly {
+    /// Each torrent's key, record (paths resolved against the portable root, if any), info
+    /// dictionary and v2 piece layers, in key order.
+    pub torrents: Vec<StoredTorrent>,
+    /// What could not be read, one line each: a damaged record, a torn journal tail, a pack
+    /// that ends in the middle of a record. The rest is still returned.
+    pub problems: Vec<String>,
+}
+
+/// Reads the store in `dir` without changing it (D109): no journal cut, no pack truncation, no
+/// compaction, so another program's store (the Store copy's, a backup's) can be read while it
+/// stays as it is. `Err` only when `resume.db` is there but is not a resume database, or a file
+/// cannot be read at all; everything finer goes to [`ReadOnly::problems`]. A folder without
+/// any of the three files is an empty library.
+pub(crate) fn read_only(dir: &Path, root: Option<&Path>) -> Result<ReadOnly, Error> {
+    let read = |name: &str| match std::fs::read(dir.join(name)) {
+        Ok(buf) => Ok(Some(buf)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(Error::from(e)),
+    };
+    let db = read(RESUME_DB)?;
+    let log = read(RESUME_LOG)?.unwrap_or_default();
+    let pack = read(METADATA_PACK)?.unwrap_or_default();
+    let mut problems = Vec::new();
+    let mut records = BTreeMap::new();
+    if let Some(db) = &db {
+        parse_db(db, &mut records)?;
+    }
+    let intact = replay_log(&log, &mut records);
+    if intact < log.len() {
+        problems.push(format!(
+            "{RESUME_LOG}: the last {} bytes are a torn or foreign entry (after a crash); the entries before them were read",
+            log.len() - intact
+        ));
+    }
+    // the pack, scanned as `open_pack` does: later records win
+    let mut infos: HashMap<String, (usize, usize)> = HashMap::new();
+    let mut layers: HashMap<String, (usize, usize)> = HashMap::new();
+    let mut pos = 0usize;
+    while pos < pack.len() {
+        let Some(head) = pack.get(pos..pos + 6) else { break };
+        if &head[..4] != PACK_MAGIC {
+            break;
+        }
+        let klen = u16::from_le_bytes([head[4], head[5]]) as usize;
+        let Some(key) = pack.get(pos + 6..pos + 6 + klen) else { break };
+        let Some(len) = pack.get(pos + 6 + klen..pos + 10 + klen) else { break };
+        let len = u32::from_le_bytes(len.try_into().expect("four bytes")) as usize;
+        let at = pos + 10 + klen;
+        if at.checked_add(len).is_none_or(|end| end > pack.len()) {
+            break;
+        }
+        let key = String::from_utf8_lossy(key).into_owned();
+        match key.strip_suffix(LAYERS_SUFFIX) {
+            Some(base) => layers.insert(base.to_owned(), (at, len)),
+            None => infos.insert(key, (at, len)),
+        };
+        pos = at + len;
+    }
+    if pos < pack.len() {
+        problems.push(format!(
+            "{METADATA_PACK}: the last {} bytes are not a whole record; the records before them were read",
+            pack.len() - pos
+        ));
+    }
+    let slice = |m: &HashMap<String, (usize, usize)>, k: &str| {
+        m.get(k).filter(|&&(_, len)| len > 0).map(|&(at, len)| pack[at..at + len].to_vec())
+    };
+    let mut torrents = Vec::with_capacity(records.len());
+    for (key, bytes) in &records {
+        let decoded = bdecode(bytes).map_err(|e| e.kind.message().to_owned()).and_then(|doc| match doc.root() {
+            Some(root) => ResumeData::from_node(root).map_err(|e| e.to_string()),
+            None => Err("empty record".to_owned()),
+        });
+        match decoded {
+            Ok(mut r) => {
+                if let Some(root) = root {
+                    r.resolve_paths(root);
+                }
+                torrents.push((key.clone(), r, slice(&infos, key), slice(&layers, key)));
+            }
+            Err(e) => problems.push(format!("{key}: {e}")),
+        }
+    }
+    Ok(ReadOnly { torrents, problems })
+}
+
+/// Writes `torrents` as a new store in `dir` (D109: a restored backup), which must not hold a
+/// store yet: an existing one is never mixed with a backup's.
+pub(crate) fn write_new(
+    dir: &Path,
+    root: Option<&Path>,
+    torrents: &[StoredTorrent],
+) -> Result<(), Error> {
+    if [RESUME_DB, RESUME_LOG, METADATA_PACK].iter().any(|f| dir.join(f).exists()) {
+        return Err(Error::Io {
+            kind: io::ErrorKind::AlreadyExists,
+            message: format!("{} already holds a torrent list", dir.display()),
+        });
+    }
+    let (mut store, _, _) = Store::open_in(dir, root)?;
+    for (key, record, info, layers) in torrents {
+        store.put(key, record, info.as_deref())?;
+        if let Some(layers) = layers {
+            store.put_piece_layers(key, layers)?;
+        }
+    }
+    store.flush()
+}
+
 /// The hash `put` compares records by.
 fn record_hash(bytes: &[u8]) -> u64 {
     let mut h = DefaultHasher::new();

@@ -8,6 +8,7 @@
 
 mod block;
 pub mod chacha20;
+pub mod crc32;
 pub mod crc32c;
 pub mod mse;
 pub mod password;

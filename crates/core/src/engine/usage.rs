@@ -303,7 +303,7 @@ type Parsed = (BTreeMap<i64, DayUsage>, Option<i64>, Option<i64>);
 
 /// A file's days and markers; `None` when it is not ours or a line is malformed. Unknown keys
 /// are skipped, for later versions.
-fn parse(text: &str) -> Option<Parsed> {
+pub(crate) fn parse(text: &str) -> Option<Parsed> {
     let mut lines = text.lines();
     if lines.next()?.trim() != HEADER {
         return None;

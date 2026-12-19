@@ -19,7 +19,7 @@ mod disk_limit;
 mod external_ip;
 mod interest;
 mod ip_filter;
-mod lifetime;
+pub(crate) mod lifetime;
 mod listen;
 mod lsd;
 mod metadata;

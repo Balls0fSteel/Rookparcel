@@ -98,7 +98,7 @@ fn format(up: u64, down: u64, since: i64) -> String {
 
 /// (uploaded, downloaded, since) of a file's text; `None` when it is not ours or a number is
 /// missing or malformed. Unknown keys are skipped, for later versions.
-fn parse(text: &str) -> Option<(u64, u64, i64)> {
+pub(crate) fn parse(text: &str) -> Option<(u64, u64, i64)> {
     let mut lines = text.lines();
     if lines.next()?.trim() != "rookparcel-stats 1" {
         return None;

@@ -25,6 +25,7 @@ mod engine;
 mod error;
 mod exit;
 mod flags;
+pub mod library;
 pub mod metainfo;
 mod move_completed;
 mod net;

@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 
 use rookparcel_core::util::gzip::inflate_gzip;
 use rookparcel_core::util::puff::inflate;
+use rookparcel_core::util::zip::clean_name;
 
 /// The most an archive may unpack to, all entries together.
 pub const MAX_TOTAL: u64 = 1 << 30;
@@ -24,20 +25,11 @@ pub const MAX_ENTRIES: usize = 100_000;
 /// root (`./`, an empty name), an error for anything that would leave the target (an
 /// absolute path, a drive or UNC prefix, a `..` component) or a NUL.
 pub fn safe_path(name: &str) -> Result<Option<PathBuf>, String> {
-    let bad = || Err(format!("refused: an archive entry named {name:?}"));
-    if name.contains('\0') || name.starts_with(['/', '\\']) {
-        return bad();
+    // one implementation for every archive reader: rookparcel_core::util::zip
+    match clean_name(name) {
+        Ok(rel) => Ok(rel.map(|r| r.split('/').collect::<PathBuf>())),
+        Err(_) => Err(format!("refused: an archive entry named {name:?}")),
     }
-    let mut out = PathBuf::new();
-    for part in name.split(['/', '\\']) {
-        match part {
-            "" | "." => {}
-            ".." => return bad(),
-            p if p.contains(':') => return bad(),
-            p => out.push(p),
-        }
-    }
-    Ok((!out.as_os_str().is_empty()).then_some(out))
 }
 
 /// What [`unpack_zip`] and [`unpack_tar_gz`] did.
