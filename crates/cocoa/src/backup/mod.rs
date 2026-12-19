@@ -68,7 +68,7 @@ pub fn after_lock(dirs: &Dirs) -> Result<(), String> {
     match wizard::after_start(&layout_of(dirs)) {
         None => Ok(()),
         Some(Ok(text)) => {
-            eprintln!("{text}");
+            // (printed once, by `log_line`, when it reaches the Logger)
             RESTORED.with(|r| *r.borrow_mut() = Some(text));
             Ok(())
         }

@@ -5218,6 +5218,7 @@ fn apply_resume(t: &mut Torrent, r: &ResumeData) {
     let mut flags = TorrentFlags::empty();
     flags.set(TorrentFlags::PAUSED, r.paused);
     flags.set(TorrentFlags::AUTO_MANAGED, r.auto_managed);
+    flags.set(TorrentFlags::STOP_WHEN_READY, r.stop_when_ready);
     flags.set(TorrentFlags::SEQUENTIAL_DOWNLOAD, r.sequential_download);
     flags.set(TorrentFlags::FIRST_LAST_PIECES, r.first_last_pieces);
     flags.set(TorrentFlags::SUPER_SEEDING, r.super_seeding);

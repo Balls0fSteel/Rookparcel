@@ -496,8 +496,13 @@ impl Wizard {
             self.folders.remove(&child);
         }
         let mut entries = Vec::new();
+        let mut to_heading = None;
         for (col, h) in [(0, tr!(ImportPathsFrom)), (1, tr!(ImportPathsTo)), (3, tr!(ImportPathsUses))] {
-            self.folders.attach(&heading(h), col, 0, if col == 1 { 2 } else { 1 }, 1);
+            let h = heading(h);
+            self.folders.attach(&h, col, 0, if col == 1 { 2 } else { 1 }, 1);
+            if col == 1 {
+                to_heading = Some(h);
+            }
         }
         let mut row = 1;
         for r in wizard::path_rows(roots) {
@@ -508,6 +513,13 @@ impl Wizard {
             let entry = gtk::Entry::new();
             entry.set_text(&r.to);
             entry.set_hexpand(true);
+            // a screen reader says "On this computer" and the backup's folder it stands for
+            if let Some(h) = &to_heading {
+                entry.update_relation(&[gtk::accessible::Relation::LabelledBy(&[
+                    h.upcast_ref(),
+                    from.upcast_ref(),
+                ])]);
+            }
             self.folders.attach(&entry, 1, row, 1, 1);
             let browse = button(tr!(ImportPathsBrowse));
             let (win, e) = (self.window.downgrade(), entry.downgrade());
@@ -771,6 +783,7 @@ pub(super) fn import_backup() {
             prompt.set_margin_start(0);
             row.append(&prompt);
             row.append(&name);
+            name.update_relation(&[gtk::accessible::Relation::LabelledBy(&[prompt.upcast_ref()])]);
             row.set_sensitive(false);
             let r = row.downgrade();
             b.connect_toggled(move |b| {

@@ -166,12 +166,26 @@ const DEFAULT_MAIN_CLASS: &str = "RookparcelMainWnd";
 /// never to a portable copy's, or the other way round.
 pub fn main_class() -> PCWSTR {
     static CLASS: std::sync::OnceLock<Vec<u16>> = std::sync::OnceLock::new();
-    CLASS
-        .get_or_init(|| {
-            let p = profile::current();
-            wide(&main_class_name(&base_data_dir(), p.is_default() && p.portable_root.is_none()))
-        })
-        .as_ptr()
+    CLASS.get_or_init(|| wide(&own_main_class_name())).as_ptr()
+}
+
+/// [`main_class_name`] for this copy: keyed by the folder it really keeps its files in
+/// ([`instance_dir`]). The Microsoft Store build with a private AppData folder (D109,
+/// `docs/work/msix.md`) gets a class of its own, so the regular copy's second start never
+/// hands its torrents to the Store copy's window, nor the other way round; one sharing the
+/// real folder (setup installed first, D46) keeps the installed copy's class.
+fn own_main_class_name() -> String {
+    let p = profile::current();
+    let (dir, real) = (base_data_dir(), instance_dir(&base_data_dir()));
+    main_class_name(&real, p.is_default() && p.portable_root.is_none() && real == dir)
+}
+
+/// The folder that tells this copy's single instance apart (its mutex and main window class):
+/// `dir`, or for the Microsoft Store build the package's private copy of it when Windows keeps
+/// it there ([`crate::backup::real_folder`]). Two copies with separate files are separate
+/// instances; two on the same files are one.
+pub fn instance_dir(dir: &Path) -> PathBuf {
+    crate::backup::real_folder(dir)
 }
 
 /// The class of the hidden window that takes a second start's arguments while a first start's
@@ -179,13 +193,7 @@ pub fn main_class() -> PCWSTR {
 /// `.Waiting`, which `instance` in `main.rs` looks for when it finds no main window.
 pub fn waiting_class() -> PCWSTR {
     static CLASS: std::sync::OnceLock<Vec<u16>> = std::sync::OnceLock::new();
-    CLASS
-        .get_or_init(|| {
-            let p = profile::current();
-            let main = main_class_name(&base_data_dir(), p.is_default() && p.portable_root.is_none());
-            wide(&format!("{main}.Waiting"))
-        })
-        .as_ptr()
+    CLASS.get_or_init(|| wide(&format!("{}.Waiting", own_main_class_name()))).as_ptr()
 }
 
 /// What second starts handed to the waiting window, added once the main window exists.

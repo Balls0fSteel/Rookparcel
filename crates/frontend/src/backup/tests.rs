@@ -355,6 +355,29 @@ fn add_only_adds_the_new_torrents() {
     );
 }
 
+/// GTK's split folders: Replace's Logger line names both folders of old files.
+#[test]
+fn replace_names_both_folders_of_old_files() {
+    let config = temp("replace-split");
+    profile(&config);
+    let data = temp("replace-split-data");
+    std::fs::remove_dir_all(&data).ok();
+    std::fs::rename(config.join("state"), &data).unwrap();
+    let b = export_of(&config, false);
+    let layout = Layout {
+        gui: crate::backup::Gui::Gtk,
+        settings: config.clone(),
+        library: data.clone(),
+        portable: None,
+        profile: None,
+    };
+    restore::stage(&b, &layout, "2026-12-19_101500").unwrap();
+    let text = crate::backup::wizard::after_start(&layout).unwrap().unwrap();
+    let name = "before-restore-2026-12-19_101500";
+    assert!(text.contains(&config.join(name).display().to_string()), "{text}");
+    assert!(text.contains(&data.join(name).display().to_string()), "{text}");
+}
+
 #[test]
 fn replace_stages_then_applies_at_the_next_start() {
     let live = temp("replace");

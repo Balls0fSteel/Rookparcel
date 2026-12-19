@@ -216,15 +216,24 @@ impl TorrentRecord {
         p.max_uploads = r.max_uploads;
         p.flags.set(TorrentFlags::PAUSED, r.paused);
         p.flags.set(TorrentFlags::AUTO_MANAGED, r.auto_managed);
+        p.flags.set(TorrentFlags::STOP_WHEN_READY, r.stop_when_ready);
         p
     }
 
     /// What a restored record may not decide (D36, SEC-16): a zip from anywhere could claim
     /// pieces of any file of the right length and get it seeded, or put files anywhere. The
     /// claimed and partial pieces go, so the engine checks the files, and each renamed file's
-    /// path is cleaned like a torrent's file names and stays inside the save folder.
+    /// path is cleaned like a torrent's file names and stays inside the save folder. A torrent
+    /// the user had stopped runs that check, then stops again (`stop_when_ready`): stopped, it
+    /// would never check and show 0 %.
     pub fn distrust(&mut self) {
         let r = &mut self.0;
+        // (one with nothing to check, a magnet waiting for its metadata, stays stopped)
+        let claimed = r.pieces.as_ref().is_some_and(|p| !p.none_set()) || !r.unfinished.is_empty();
+        if r.paused && !r.auto_managed && claimed {
+            r.paused = false;
+            r.stop_when_ready = true;
+        }
         r.pieces = None;
         r.unfinished.clear();
         r.check_point = None;
@@ -346,6 +355,9 @@ impl TorrentRecord {
         line("save_path", &r.save_path);
         line("paused", b(r.paused));
         line("auto_managed", b(r.auto_managed));
+        if r.stop_when_ready {
+            line("stop_when_ready", "1");
+        }
         line("added", &r.added_time.to_string());
         line("completed", &r.completed_time.to_string());
         line("uploaded", &r.total_uploaded.to_string());
@@ -478,6 +490,7 @@ impl TorrentRecord {
                     }
                     "paused" => r.paused = flag(v)?,
                     "auto_managed" => r.auto_managed = flag(v)?,
+                    "stop_when_ready" => r.stop_when_ready = flag(v)?,
                     "added" => r.added_time = int(v)?,
                     "completed" => r.completed_time = int(v)?,
                     "uploaded" => r.total_uploaded = int(v)?,
@@ -711,6 +724,37 @@ fn relative_escapes(path: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A restored torrent the user had stopped checks its files, then stops (D109); a queued
+    /// one (auto-managed) is left to the queue; both survive the text form and resume data.
+    #[test]
+    fn a_stopped_torrent_is_checked_then_stopped_again() {
+        let mut t = sample();
+        t.0.paused = true;
+        t.0.auto_managed = false;
+        assert!(t.0.pieces.as_ref().is_some_and(|p| !p.none_set()), "the sample claims pieces");
+        let mut nothing = t.clone();
+        nothing.0.pieces = None;
+        nothing.0.unfinished.clear();
+        nothing.distrust();
+        assert!(nothing.0.paused && !nothing.0.stop_when_ready);
+        t.distrust();
+        assert!(!t.0.paused && t.0.stop_when_ready && t.0.pieces.is_none());
+        let p = t.magnet_params();
+        assert!(
+            p.flags.contains(crate::TorrentFlags::STOP_WHEN_READY)
+                && !p.flags.contains(crate::TorrentFlags::PAUSED)
+        );
+        let (back, _) = TorrentRecord::from_text(&t.to_text(&[])).unwrap();
+        assert!(back.0.stop_when_ready);
+        assert!(ResumeData::decode(&t.0.encode()).unwrap().stop_when_ready);
+        let mut q = sample();
+        q.0.paused = true;
+        q.0.auto_managed = true;
+        q.distrust();
+        assert!(q.0.paused && !q.0.stop_when_ready);
+        assert!(!ResumeData::decode(&q.0.encode()).unwrap().stop_when_ready);
+    }
 
     fn sample() -> TorrentRecord {
         let mut r = ResumeData {

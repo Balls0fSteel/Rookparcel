@@ -34,11 +34,15 @@ Original gate numbers are retained for references in source comments and release
 | 13 | Web UI on a real phone | Android/iOS: detail/action sheets, drawer, sort, long-press multi-select, Back behavior, Properties and reconnection. Also verify desktop keyboard, selection, columns, Preferences and dark mode on the real engine. |
 | 14 | Release engineering | `docs/releases/<version>.md` is the release text. Keep the parser/security review (SECURITY-REVIEW.md) at each release. Register `RP` (D59) with libtorrent, Transmission, WebTorrent and the BEP 20 list. |
 
-## Backups (D109; built 2026-12-19, 1.3.52-1.3.54)
+## Backups (D109; built 2026-12-19, 1.3.52-1.3.55)
 
-- **Not run yet:** each GUI's export dialog and wizard by hand; a real Replace across a restart on each system; the Windows
-  11 VM checks in [backup.md](work/backup.md) (Store-only install, the Store copy as a source,
-  Store → uninstall → setup → import, the reverse); a Windows backup imported on macOS and Linux.
+- **Checked by GUI drivers** (`tools/gui-drive/`, 2026-12-19) on all three systems, the Store
+  cases and every cross-system import. Not covered: `setup.exe` itself (no NSIS in the Windows
+  VM; the plain exe stood in), the remote window's greying on Linux and macOS, the system
+  save/open panels on macOS (the app's `ROOKPARCEL_TEST_SAVE`/`_PICK` stood in).
+- **File > Import (qBittorrent, µTorrent):** a torrent stopped there likely comes in at 0 %
+  until started, as backups did before 1.3.55; `stop_when_ready` would fix it the same way.
+- **Strings:** "Add 1 torrents": no plural forms anywhere in the tables yet.
 - **nox and the Web UI:** no export or import. A `rookparcel-nox export|import` command and a Web
   UI page could reuse `backup::export`/`read`/`restore` (nox's layout is one folder).
 - **Win32:** the language of the start after a Replace is read before `after_start`, so that one

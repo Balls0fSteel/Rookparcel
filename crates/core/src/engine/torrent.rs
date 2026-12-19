@@ -1111,6 +1111,7 @@ impl Torrent {
             completed_time: self.completed_time,
             paused: self.is_paused(),
             auto_managed: self.flags.contains(TorrentFlags::AUTO_MANAGED),
+            stop_when_ready: self.flags.contains(TorrentFlags::STOP_WHEN_READY),
             sequential_download: self.flags.contains(TorrentFlags::SEQUENTIAL_DOWNLOAD),
             first_last_pieces: self.flags.contains(TorrentFlags::FIRST_LAST_PIECES),
             allocated: self.allocated().to_vec(),

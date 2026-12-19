@@ -4,6 +4,22 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-19_181219_1797700339 — Backups driven in the real windows on every system; three fixes (1.3.55)
+
+- **GUI drivers** (`tools/gui-drive/`): Windows through its own UI Automation from PowerShell
+  (no install), GTK through AT-SPI under Xvfb with its own session bus, macOS through background
+  accessibility; a shared generator of private test torrents with their data.
+- **Passed** on Windows (VM), Linux (Debian VM) and macOS: the menu, export with and without
+  secrets, refusals with Copy Report, Add, a new profile, Replace across a restart (also killed
+  midway, and started twice), GTK's two folders, every system importing the other two's zips
+  through the folders page to 100 %; the Store build's private folder, the regular exe importing
+  the Store copy, Store → uninstall → regular → Replace (data SHA-256 unchanged), and back.
+- **Fixed:** a stopped torrent restored at 0 % (it now checks, then stops: `stop_when_ready` in
+  resume data and records); the Store app and a regular exe sharing one instance (now keyed by
+  the real folder); the Logger after Replace names GTK's data folder too; accessible names for
+  GTK's wizard fields; macOS printed the restore message twice.
+- **Not covered:** `setup.exe` (no NSIS in the VM), macOS's system file panels (test hooks).
+
 ## 2026-12-19_095210_1797670330 — Backups in every window: File > Export/Import (D109, 1.3.54)
 
 - **Menus:** File > Export/Import on Win32, GTK and macOS holds Export Backup..., Import

@@ -179,11 +179,15 @@ UI lock PIN, plus `helper.ini` and the hosted Web UI's `webui-key.pem`.
 - [x] What's New entry (1.3.54, windows only: `Entry::web`). STORE.md and D46 Q4 updated.
 - [x] Tests: zip round trip and outside zips (`zip`, `ditto`, Python); each report class; path
   mapping; `apply_pending` resume; export → import; the menus and `--after-restore` on each
-  toolkit. Not yet: a 10k-torrent library, a hand-run of each GUI.
+  toolkit. Not yet: a 10k-torrent library.
 - [x] Win32 tests on the Windows VM: 242 passed, clippy clean (2026-12-19).
-- [ ] End to end on the Windows 11 VM: a Store-only fresh install (confirm the private folder);
-  a non-Store copy importing from the Store copy; Store → uninstall → setup → import with
-  SHA-256 checks; a Store import of a setup export. Cross-OS: Windows → macOS and Linux.
+- [x] Driven in the real windows (1.3.55, `tools/gui-drive/`): checks 1-7 (menu, export with
+  and without secrets, refusals and Copy Report, Add, new profile, Replace with a kill and a
+  double start, cross-OS imports with the folders page) on Windows, Linux and macOS; GTK's two
+  folders and the bus-name handover; macOS's direct restart and `--demo`. Windows VM: Store-only
+  install (private folder, Open Profile Folder), the regular exe importing the Store copy
+  (refused while it runs), Store → export → uninstall → regular → Replace (SHA-256 unchanged),
+  and a regular export into the Store build. Every pair of systems imported each other's zip.
 
 ## Decisions and findings
 
@@ -217,3 +221,12 @@ UI lock PIN, plus `helper.ini` and the hosted Web UI's `webui-key.pem`.
   the language before `after_start`, so that one start speaks the old profile's.
 - Replace is greyed in macOS's `--demo`; the folder mapping is applied to a copy, so Back and
   Next never apply it twice.
+- 2026-12-19 (hand checks): a torrent the user had stopped came back at 0 % "Stopped" after any
+  restore (its pieces dropped, D36, and a stopped torrent never checks). `distrust` now sets
+  libtorrent's `stop_when_ready` instead of `paused` for a stopped torrent that claimed pieces:
+  it checks, then stops. The resume format and the text record carry the key. A magnet without
+  metadata stays stopped.
+- The Store build used the regular build's instance mutex and window class, so a regular exe
+  started beside the running Store app handed its start over and quit. Both are now keyed by the
+  real folder (`app::instance_dir`).
+- After Replace, the Logger names both folders of old files where they differ (GTK).

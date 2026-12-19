@@ -335,7 +335,16 @@ pub fn stamp(now: i64) -> String {
 pub fn after_start(layout: &Layout) -> Option<Result<String, String>> {
     match restore::apply_pending(layout) {
         Ok(None) => None,
-        Ok(Some(folder)) => Some(Ok(tr!(RestoreDone, folder = folder.display()))),
+        Ok(Some(folder)) => {
+            // GTK keeps its settings and library apart: the library's old files have a folder of
+            // their own (Windows' is in the settings folder's `state`, already inside it)
+            let mut folders = vec![folder.display().to_string()];
+            let twin = folder.file_name().map(|n| layout.library.join(n));
+            if let Some(t) = twin.filter(|t| !t.starts_with(&layout.settings) && t.is_dir()) {
+                folders.push(t.display().to_string());
+            }
+            Some(Ok(tr!(RestoreDone, folder = folders.join(", "))))
+        }
         Err(e) => Some(Err(tr!(RestoreFailed, error = e))),
     }
 }

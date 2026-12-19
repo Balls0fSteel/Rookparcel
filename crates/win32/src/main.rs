@@ -173,9 +173,10 @@ mod instance {
     use crate::util::wide;
 
     /// The mutex's name: one instance per settings directory, so a portable copy can run beside
-    /// an installed one.
+    /// an installed one, and the Store copy with its private folder beside the regular one
+    /// (`app::instance_dir`).
     fn mutex_name() -> Vec<u16> {
-        let key: String = data_dir()
+        let key: String = crate::app::instance_dir(&data_dir())
             .to_string_lossy()
             .to_lowercase()
             .chars()

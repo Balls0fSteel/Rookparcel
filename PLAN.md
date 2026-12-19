@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-19_095210_1797670330
+Updated: 2026-12-19_181219_1797700339
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -40,11 +40,9 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Next steps
 
-- **[File > Export/Import (D109)](docs/work/backup.md).** Built in every window (1.3.52-1.3.54):
-  export, the checked import wizard, the three restores, the Store build's real folder, 34
-  languages, the wiki page, What's New. All tests pass on
-  macOS, Linux and Windows. Next: a hand-run of each GUI, then the VM end-to-end checks
-  (Store-only, Store ⇄ setup) and a cross-OS import. Later (BACKLOG): nox CLI and Web UI export/import.
+- **[File > Export/Import (D109)](docs/work/backup.md).** Built and driven in every window
+  (1.3.52-1.3.55): tests pass on all three systems, the GUI drivers in `tools/gui-drive/` pass
+  every check, the Store cases and all cross-system imports. Left: BACKLOG "Backups".
 - **[1.3.51 published](docs/releases/1.3.51.md) (1.3.40–1.3.51, 2026-12-17).** [Transfer cap](docs/work/done/transfer-cap.md) (D108; open checks: BACKLOG "[Transfer cap](docs/BACKLOG.md#transfer-cap-d108-built-2026-12-17-1345-1350)"), Windows Arm64 (D106; untested: the Arm64 setup's refusal on an x64 PC), `rookparcel-nox-static` (D107; open: a NAS or Pi, BACKLOG), nox's second SIGTERM, Copy on the General tab. Protocol 30, peer ID `-RP1017-`. **Open after the release:** answer [#34](https://github.com/Balls0fSteel/Rookparcel/issues/34); the Store submission with x64 and arm64 MSIX together ([msix](docs/work/msix.md), owner uploads); winget by hand until `WINGET_SUBMIT` is set (the 1.3.39 PR still waits); check Scoop's Excavator took 1.3.51 for both architectures; snaps by hand.
 - **[Seeding stops after hours (#30)](docs/work/seeding-stall.md).** 1.3.38 admits incoming peers at the connection limit by replacing idle peers; 1.3.39 limits each remote host to one replacement and shortens the trial handshake. Check peer interest, connection count and router mappings during a real stall. Review Windows runs after Dec 15 13:17 UTC (UPnP off) and Dec 16 11:23 UTC (UPnP on).
 - **1.3.26.** Answer [#28](https://github.com/Balls0fSteel/Rookparcel/issues/28) and [#29](https://github.com/Balls0fSteel/Rookparcel/issues/29) about the Windows fixes.

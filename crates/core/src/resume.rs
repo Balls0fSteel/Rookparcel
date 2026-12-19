@@ -39,6 +39,9 @@ pub(crate) struct ResumeData {
     pub completed_time: i64,
     pub paused: bool,
     pub auto_managed: bool,
+    /// libtorrent `stop_when_ready`: stop once checked (a restored torrent the user had stopped,
+    /// whose pieces are checked again, D109).
+    pub stop_when_ready: bool,
     pub sequential_download: bool,
     /// BEP 16 (libtorrent `super_seeding`).
     pub super_seeding: bool,
@@ -140,6 +143,9 @@ impl ResumeData {
         *e.key("completed_time") = int(self.completed_time);
         *e.key("paused") = int(self.paused as i64);
         *e.key("auto_managed") = int(self.auto_managed as i64);
+        if self.stop_when_ready {
+            *e.key("stop_when_ready") = int(1);
+        }
         *e.key("sequential_download") = int(self.sequential_download as i64);
         *e.key("super_seeding") = int(self.super_seeding as i64);
         *e.key("disable_dht") = int(self.disable_dht as i64);
@@ -298,6 +304,7 @@ impl ResumeData {
             completed_time: int("completed_time"),
             paused: int("paused") != 0,
             auto_managed: int("auto_managed") != 0,
+            stop_when_ready: int("stop_when_ready") != 0,
             sequential_download: int("sequential_download") != 0,
             super_seeding: int("super_seeding") != 0,
             disable_dht: int("disable_dht") != 0,
