@@ -2,10 +2,11 @@
 
 Planned 2026-12-19_205355_1797710035 from the owner's three wishes. Nothing is built yet. Each
 track stands on its own: take one, mark its checklist, and leave the others alone. Read the
-"Questions for the owner" before starting tracks B3 or C, which need the owner's answers.
+"Questions for the owner" first: B3 waits on a spike and the owner's choice; C has its
+direction (D110) but Q5 (binary size) is decided after wave 1.
 
 Rules that apply to every track: the patch-version bump (AGENTS.md, D37) with each program
-change; new strings go into all 35 tables (`crates/frontend/lang/*.lng`) in the same change, as
+change; new strings go into every shipped table (`crates/frontend/lang/*.lng`, 35 today) in the same change, as
 D109 did; run builds and tests with `nice -n 19`; GUI checks through `tools/gui-drive/` rather
 than by taking the owner's screen.
 
@@ -87,7 +88,8 @@ Icons come from `rookparcel_frontend::icons::UiIcon` (Win32, GTK) and SF Symbols
 - **Website and wiki: 5 languages** (en, de, es, fr, hu: `site/i18n/*.json`, `docs/wiki/<code>/`).
   V2.0 goal 4 already wants the wiki in the other D24 languages.
 - **Cost of each language:** about 75 KB of text, about 25 KB deflated, in **every** binary
-  (D26). 65 more would add about 1.6 MB to each (`rookparcel-nox` is 5.9 MB today). More
+  (D26); with its help texts translated too, about 50 KB. ~60 more languages plus the 34
+  tables' help texts would add about 4.5 MB to each (`rookparcel-nox` is 5.9 MB today; Q5). More
   important is the running cost: every new string must then be translated 100 times, as D109's
   63 keys were translated 34 times.
 - **Not every script will just work.** Indic scripts (Hindi, Bengali, Tamil ...), Khmer,
@@ -103,19 +105,17 @@ Icons come from `rookparcel_frontend::icons::UiIcon` (Win32, GTK) and SF Symbols
    build custom menu rows to show icons anyway?
 2. **Mac standard items:** give our own items symbols that match AppKit's (recommended), and
    also give symbols to items AppKit leaves bare, such as Quit and the Torrent menu's toggles?
-3. **How many languages:** (a) finish the 35 first: help texts, plurals, Store listing
-   (recommended before growing); (b) add a second tier of about 20-30 widely used languages
-   (list below); (c) go to ~100. With (b) or (c), may a new feature ship with English plus
-   machine translations done in the same change, as now, with no native check?
-4. **Website and wiki:** keep 5, or bring them up to the app's 35? Each extra language there
-   means 28 wiki pages and the site's strings, kept current on every change.
-
-A possible second tier (more than ~10 M speakers each, with Windows, macOS and GNOME support):
-Hindi, Bengali, Urdu (RTL), Malay, Filipino, Swahili, Tamil, Telugu, Marathi, Gujarati,
-Punjabi (Gurmukhi), Kannada, Malayalam, Lithuanian, Latvian, Estonian, Slovenian, Belarusian,
-Kazakh, Uzbek, Azerbaijani, Georgian, Armenian, Galician, Basque, Albanian, Macedonian,
-Bosnian, Spanish (Latin America), Serbian (Latin), Afrikaans, Amharic, Khmer, Nepali,
-Mongolian, Icelandic, Welsh, Esperanto.
+3. ~~How many languages~~ **Answered 2026-12-19 (D110):** "it's okay if we support most
+   languages that we can". Track C below turns that into criteria and two waves.
+4. **Website and wiki:** keep 5, or bring them up to the app's languages? Each extra language
+   there means 28 wiki pages and the site's strings, kept current on every change.
+   Recommended: keep 5 for now; revisit after wave 1.
+5. **Binary size (new, from D110):** the tables are compiled into every binary (D26). A full
+   table with its help texts is about 50 KB deflated (strings ~25 KB, help ~22 KB), so ~95
+   languages add about 4.5 MB to each binary (`rookparcel-nox` is 5.9 MB today). Keep them all
+   compiled in (recommended: one file stays one file, and it is still far below other clients),
+   or compile in a core set and offer the rest as `.lng` downloads? Measure after wave 1 and
+   decide then.
 
 ## Track A: menu icons
 
@@ -198,41 +198,84 @@ menu or dialog has two items with one access key in any of the 35 languages, all
 - [ ] Run an automated check (axe-core in a headless browser) over the Web UI pages; fix
   missing labels, contrast, landmarks. Keep it out of the shipped page.
 
-## Track C: languages (after the owner answers Q3 and Q4)
+## Track C: languages (D110)
 
-Done when the chosen languages are complete and tested, and the cost of keeping them is written
-down.
+The owner's direction: as many languages as we can do well. Done when waves 1 and 2 ship,
+every table (old and new) has its help texts, counts read correctly in every language, and the
+binary-size question (Q5) is settled.
 
-### C1 Finish the 35 (recommended first)
+**A language goes in when all three hold:**
 
-- [ ] Translate the 371 help texts (`help.<Key>=` lines) into the 34 tables, with Claude workers
-  in batches by language, checked by the existing table tests (placeholders, line breaks).
-- [ ] Plural forms: design first (a new decision). Options: CLDR plural categories with
-  `Key[one]=`/`Key[few]=`/`Key[other]=` lines and a small built-in rule table per language,
-  or rewording the 69 strings to avoid counts next to nouns ("Files: 3"). Measure the size.
-- [ ] Store listing: add the 35 languages to `AppxManifest.xml` `<Resources>`, check whether
-  the Store wants per-language listing text (docs/STORE.md, docs/work/msix.md). The owner
-  uploads.
+1. **The systems support it:** Windows offers it as a display language or language
+   interface pack, or macOS or GNOME as a UI language, so users have its fonts and locale.
+2. **The translation is good:** Claude translates the table; a second model (Gemini or Codex,
+   per the owner's helper notes, no personal data) back-translates a sample of 60 strings
+   (menus, Preferences, errors, help) and flags meaning changes. A language with more than a
+   few real errors after one fix round is left out rather than shipped poor, and recorded here.
+3. **It renders:** text shows correctly in all three GUIs and the Web UI (C0 checks the
+   scripts once; after that a language in a checked script needs no new look).
+
+### C0 Before adding languages (prerequisites)
+
+- [ ] **Plural forms first:** otherwise every new table would be redone. Design it as a new
+  decision: CLDR plural categories with `Key[one]=`/`Key[few]=`/`Key[many]=`/`Key[other]=` lines
+  and a small built-in rule table per language (CLDR's rules are short; no new dependency),
+  or reword the 69 counted strings so no noun follows a number ("Files: 3"). Keep the `.lng`
+  format readable for translators and the table tests strict (placeholders per form).
+- [ ] **Scripts:** add a test table in Devanagari (hi), one in Khmer (km), one in Myanmar
+  (my) and one RTL with a new script feature (ur, Nastaliq fonts). Look at Win32's hand-drawn
+  text (General tab, status bar, list cells, the toolbar's search box) on the Windows VM, GTK
+  under Xvfb, and the Mac. Fix the drawing code where shaping or font fallback fails.
+- [ ] **Language picker:** Preferences' list at ~95 entries: sorted by own name? Grouped?
+  Check it on all GUIs and the Web UI; make the English name visible beside the native one if
+  it helps finding.
+- [ ] **Detection:** extend `system_languages` → code matching for `es-419` (all Latin
+  American Spanish locales), `sr-Latn` (Serbian locales in Latin script; `sr` stays
+  Cyrillic), `nn`, `fil` (`tl`), `ckb`, and fall back sensibly (`pa-Arab` has no table: English).
+- [ ] **Translation pipeline:** a script that hands one language's table (English source +
+  comments) to a Claude worker and checks the result with the table tests; one worker per
+  language file at a time. Write it down in `docs/HELP_TEXTS.md` or a new `docs/TRANSLATING.md`.
+
+### C1 Finish the 35
+
+- [ ] Translate the 371 help texts (`help.<Key>=` lines) into the 34 tables, in batches by
+  language, checked by the existing tests (placeholders, line breaks).
+- [ ] Plural forms in the 34 tables (after C0).
+- [ ] Store listing: add the languages to `AppxManifest.xml` `<Resources>`; check whether the
+  Store wants per-language listing text (docs/STORE.md, docs/work/msix.md). The owner uploads.
 - [ ] Ask for native reviewers in the release notes or an issue (hu/tr, hr/sr first).
 
-### C2 More languages (if chosen)
+### C2 Wave 1 (large speaker bases, strong machine translation; ~33)
 
-- [ ] Write down the decision (next free number: D110): which languages, and the rule for new
-  strings (all languages in the same change, or English first with a later batch).
-- [ ] Before adding many: a pseudo-locale pass already exists (`pseudo_keeps_placeholders_and_mnemonics`);
-  add one long and one complex-script test language and look at Win32's hand-drawn text
-  (General tab, status bar, list cells) on the Windows VM with a Devanagari and a Khmer table.
-- [ ] Measure the binary size per added table; if 100 languages is chosen, consider keeping
-  a smaller set compiled in and the rest as downloadable `.lng` files. D26 chose
-  compiled-in tables, so this needs a new decision.
-- [ ] Add to `LANGUAGES` (sorted list in Preferences still readable at 100?), the language
-  detection mapping (`system_languages` → our codes, e.g. `es-419`, `sr-Latn`), the NSIS
-  `MUI_LANGUAGE` list (NSIS has no strings for some languages: fall back to English there),
-  `macos_bundle.py`'s `CFBundleLocalizations`, the Web UI's list, and What's New.
-- [ ] Translate with Claude workers, a batch of languages per worker, one language file per
-  worker at a time (never two workers on one file). Check every table with the existing tests.
+Hindi `hi`, Bengali `bn`, Urdu `ur` (RTL), Tamil `ta`, Telugu `te`, Marathi `mr`, Gujarati
+`gu`, Kannada `kn`, Malayalam `ml`, Punjabi `pa` (Gurmukhi), Malay `ms`, Filipino `fil`,
+Swahili `sw`, Afrikaans `af`, Spanish (Latin America) `es-419`, Serbian (Latin) `sr-Latn`,
+Lithuanian `lt`, Latvian `lv`, Estonian `et`, Slovenian `sl`, Macedonian `mk`, Albanian `sq`,
+Bosnian `bs`, Belarusian `be`, Icelandic `is`, Galician `gl`, Basque `eu`, Georgian `ka`,
+Armenian `hy`, Azerbaijani `az`, Kazakh `kk`, Uzbek `uz` (Latin), Norwegian Nynorsk `nn`.
 
-### C3 Website and wiki (if chosen)
+### C3 Wave 2 (smaller, or harder to translate or render; ~28)
+
+Amharic `am`, Khmer `km`, Lao `lo`, Burmese `my`, Nepali `ne`, Sinhala `si`, Odia `or`,
+Assamese `as`, Mongolian `mn` (Cyrillic), Kyrgyz `ky`, Tajik `tg`, Turkmen `tk`, Tatar `tt`,
+Sorani Kurdish `ckb` (RTL), Pashto `ps` (RTL), Uyghur `ug` (RTL), Welsh `cy`, Irish `ga`,
+Maltese `mt`, Luxembourgish `lb`, Hausa `ha`, Yoruba `yo`, Igbo `ig`, Zulu `zu`, Xhosa `xh`,
+Somali `so`, Esperanto `eo` (no OS support, but a long FOSS tradition: criterion 1 waived
+if the owner wants it), Quechua `qu`. Expect several to fail criterion 2; that is fine.
+
+### For each wave
+
+- [ ] Write each table with its help texts and plural forms, checked by the tests and the
+  back-translation sample (criterion 2).
+- [ ] Add it to `LANGUAGES` (with `rtl`), the NSIS `MUI_LANGUAGE` list where NSIS 3 has the
+  language (its `Contrib/Language files`; otherwise the setup stays English for it) and
+  `packaging/windows/strings.nsh`, `macos_bundle.py`'s `CFBundleLocalizations`, the Store
+  manifest, the Web UI's list, and What's New's text for the release.
+- [ ] Measure each binary's size before and after (record in CHANGELOG); after wave 1 bring
+  the numbers to the owner for Q5.
+- [ ] Screenshot a sample (one per script) through `tools/gui-drive/` on each GUI.
+
+### C4 Website and wiki (only if Q4 says so)
 
 - [ ] `site/i18n/<code>.json` and `site/build.py` for each new site language;
   `docs/wiki/<code>/` per BRIEF.md. Five languages today; each new one is 28 pages to keep

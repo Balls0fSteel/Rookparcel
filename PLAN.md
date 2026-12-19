@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-19_205355_1797710035
+Updated: 2026-12-19_205648_1797710208
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -43,7 +43,9 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - **[Menu icons, accessibility, more languages](docs/work/menus-a11y-languages.md)** (planned
   2026-12-19, not started). Mac menus have no icons at all; Win32 misses a dozen; Win32's drawn
   views are invisible to screen readers; no test for menu access-key clashes per language; help
-  texts English-only in all 35 languages. Four owner questions in the work file.
+  texts English-only in all 35 languages. Languages (D110): as many as we can do well, in two
+  waves (~33, ~28) after plural forms and the help texts. Open: GTK menu icons, Mac standard
+  items, website/wiki languages, binary size after wave 1.
 - **[File > Export/Import (D109)](docs/work/backup.md).** Built and driven in every window
   (1.3.52-1.3.55): tests pass on all three systems, the GUI drivers in `tools/gui-drive/` pass
   every check, the Store cases and all cross-system imports. Left: BACKLOG "Backups".
