@@ -73,7 +73,16 @@
 }
 
 * { box-sizing: border-box; }
-html, body { height: 100%; }
+html, body, main { height: 100%; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#tree button.t, .rss-row button {
+  font: inherit; text-align: start; color: inherit; background: none; padding: 0;
+  border: 0; border-radius: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#tree button.t:focus-visible, .rss-row button:focus-visible, [tabindex]:focus-visible,
+.body:focus-visible, #add-files:focus-visible, .files-tab:focus-visible {
+  outline: 2px solid var(--focus); outline-offset: -2px;
+}
 body {
   margin: 0;
   font: 12px/1.3 "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -276,6 +285,7 @@ body.drag-size { cursor: col-resize; user-select: none; }
 .row.st-paused, .row.st-stopped, .row.st-finished, .row.st-queued { color: var(--muted); }
 .body:focus .row.sel.st-paused, .body:focus .row.sel.st-stopped, .body:focus .row.sel.st-finished, .body:focus .row.sel.st-queued { color: var(--sel-fg); }
 .row.st-error { color: var(--err); }
+.body .row.sel { color: var(--fg); }
 .row .cell.done { position: relative; padding: 0 6px; }
 .row .bar {
   position: absolute;
@@ -370,7 +380,7 @@ body.drag-size { cursor: col-resize; user-select: none; }
 .gen .pbar { height: 12px; background: var(--bar-bg); border: 1px solid var(--line); border-radius: 2px; overflow: hidden; }
 .gen .pbar i { display: block; height: 100%; width: 0; background: var(--bar-dl); }
 .gen .pbar.avail i { background: var(--bar-seed); }
-.gen h4 { margin: 10px 0 2px; font-size: 12px; font-weight: 600; border-bottom: 1px solid var(--line); }
+.gen h2 { margin: 10px 0 2px; font-size: 12px; font-weight: 600; border-bottom: 1px solid var(--line); }
 /* two label/value columns; a label column grows to its longest label ("Your address as
    trackers see it:"), so the values under it stay in line */
 .gen .pairs {
@@ -457,8 +467,9 @@ body.drag-size { cursor: col-resize; user-select: none; }
   overflow: hidden;
   white-space: nowrap;
 }
-#statusbar > span { padding: 0 8px; border-inline-end: 1px solid var(--line); }
-#statusbar > span:empty { display: none; }
+#statusbar > button { border: 0; border-radius: 0; background: none; font: inherit; opacity: 1; }
+#statusbar > * { padding: 0 8px; border-inline-end: 1px solid var(--line); }
+#statusbar > :empty { display: none; }
 #statusbar > .grow { border: 0; }
 #st-conn.bad { color: var(--err); }
 #st-net { color: var(--err); }
@@ -602,10 +613,10 @@ div.pg { border: 0; padding: 0 8px; }
 #st-net.link { cursor: pointer; text-decoration: underline; }
 #cap-banner { display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: var(--sel); color: var(--sel-fg); border-top: 1px solid var(--line); }
 #cap-banner[hidden] { display: none; }
-#cap-banner-text { flex: 1; cursor: pointer; }
+#cap-banner-text { flex: 1; border: 0; background: none; color: inherit; text-align: start; }
 #cap-banner-close { border: 0; background: none; color: inherit; cursor: pointer; }
 .sched { display: flex; flex-direction: column; gap: 6px; }
-.sched.disabled { opacity: 0.5; }
+button.sched-c { padding: 0; border-radius: 0; min-width: 0; }
 .sched-grid { display: grid; grid-template-columns: 3em repeat(24, minmax(0, 1fr)); gap: 1px; touch-action: none; user-select: none; }
 .sched-h { font-size: 0.85em; color: var(--muted); text-align: start; }
 .sched-d { line-height: 18px; }
@@ -959,7 +970,7 @@ div.pg { border: 0; padding: 0 8px; }
     transition: transform 0.18s ease-out, visibility 0.18s;
   }
   [dir="rtl"] #tree { transform: translateX(105%); box-shadow: -2px 0 10px var(--shadow); }
-  body.drawer #tree { transform: none; visibility: visible; }
+  body.drawer #tree { transform: none; visibility: visible; transition-property: transform; }
   #tree .item { height: 44px; line-height: 44px; padding: 0 16px 0 20px; padding-inline: 20px 16px; }
   #tree .group { padding: 12px 12px 4px; }
   #tree .tree-btn { width: 34px; height: 34px; line-height: 34px; font-size: 20px; }
@@ -980,7 +991,7 @@ div.pg { border: 0; padding: 0 8px; }
     visibility: hidden;
     transition: transform 0.2s ease-out, visibility 0.2s;
   }
-  body.sheet #detail { transform: none; visibility: visible; }
+  body.sheet #detail { transform: none; visibility: visible; transition-property: transform; }
   #sheet-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; padding-inline: 14px 8px; flex: none; }
   #sheet-title { flex: 1 1 auto; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #sheet-close { min-width: 40px; min-height: 36px; }
@@ -1005,8 +1016,9 @@ div.pg { border: 0; padding: 0 8px; }
   }
   .row.prow .pn { grid-column: 1; grid-row: 1; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
   .row.prow .bar { position: relative; inset: auto; grid-column: 1; grid-row: 2; height: 12px; }
-  .row.prow .bar span { position: absolute; inset: 0; font-size: 10px; line-height: 10px; text-align: center; }
+  .row.prow .bar span { color: var(--bar-fg); position: absolute; inset: 0; font-size: 10px; line-height: 10px; text-align: center; }
   .row.prow .pi { grid-column: 1; grid-row: 3; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .row.prow .mb button { width: 100%; height: 100%; background: none; padding: 0; border: 0; font: inherit; }
   .row.prow .mb {
     grid-column: 2;
     grid-row: 1 / 4;

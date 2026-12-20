@@ -381,7 +381,7 @@ fn template() -> Vec<u16> {
     t.item(BUTTON, ID_HISTORY_CLEAR, PUSH, [397, 247, 60, 14], tr!(RssClearHistory));
 
     // last, so it lies under the pages' controls (and does not take their clicks)
-    t.item(Class::Name("SysTabControl32"), ID_TABS, C | WS_CLIPSIBLINGS, [154, 7, 309, 261], "");
+    t.item(Class::Name("SysTabControl32"), ID_TABS, C | WS_CLIPSIBLINGS | WS_TABSTOP, [154, 7, 309, 261], "");
     t.item(BUTTON, IDOK as u16, TAB | BS_DEFPUSHBUTTON as u32, [413, 273, 50, 14], tr!(BtnClose));
     t.finish()
 }
@@ -578,6 +578,9 @@ unsafe fn init(dlg: HWND, st: &mut State<'_>) {
         set_text(dlg, tr!(RssTitle));
         st.host.set_dialog(dlg);
         let tabs = item(dlg, ID_TABS);
+        set_text(tabs, tr!(RssTitle));
+        crate::uia::label(item(dlg, ID_FILTERS), tr!(RssTabFilters));
+        crate::uia::label(item(dlg, ID_HISTORY), tr!(RssTabHistory));
         for (i, name) in [tr!(RssTabFilters), tr!(RssTabHistory)].into_iter().enumerate() {
             let mut text = wide(name);
             let mut tab: TCITEMW = zeroed();

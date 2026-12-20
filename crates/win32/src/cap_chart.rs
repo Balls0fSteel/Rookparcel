@@ -36,6 +36,9 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 use crate::details::rgb;
 use crate::theme::{self, Brush};
 use crate::util::{point_from_lparam, rtl, scale, send, wide};
+use windows_sys::Win32::Graphics::Gdi::DrawFocusRect;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetFocus;
+use windows_sys::Win32::UI::WindowsAndMessaging::{WM_GETOBJECT, WM_KILLFOCUS, WM_SETFOCUS};
 
 pub const CLASS: &str = "RookparcelCapChart";
 
@@ -72,6 +75,12 @@ pub unsafe fn set(hwnd: HWND, chart: Chart) {
             if s.hover.is_some_and(|i| i >= chart.days.len()) {
                 s.hover = None;
             }
+            crate::uia::update(
+                hwnd,
+                windows_sys::Win32::UI::Accessibility::UIA_ImageControlTypeId,
+                tr!(PageTransferCap),
+                &chart.summary(),
+            );
             s.chart = Some(chart);
             true
         });
@@ -201,6 +210,9 @@ unsafe fn paint(hwnd: HWND, s: &State) {
         let bmp = CreateCompatibleBitmap(window, w, h);
         let old_bmp = SelectObject(dc, bmp as HGDIOBJ);
         draw(hwnd, dc, &rc, s);
+        if GetFocus() == hwnd {
+            DrawFocusRect(dc, &rc);
+        }
         BitBlt(window, 0, 0, w, h, dc, 0, 0, SRCCOPY);
         SelectObject(dc, old_bmp);
         DeleteObject(bmp as HGDIOBJ);
@@ -382,12 +394,20 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
             return DefWindowProcW(hwnd, msg, wp, lp);
         }
         if msg == WM_NCDESTROY {
+            crate::uia::remove(hwnd);
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
             drop(Box::from_raw(p));
             return DefWindowProcW(hwnd, msg, wp, lp);
         }
         let with = |f: &mut dyn FnMut(&mut State)| crate::dialogs::with_state_at(hwnd, GWLP_USERDATA, f);
         match msg {
+            WM_GETOBJECT => {
+                crate::uia::object(hwnd, wp, lp).unwrap_or_else(|| DefWindowProcW(hwnd, msg, wp, lp))
+            }
+            WM_SETFOCUS | WM_KILLFOCUS => {
+                InvalidateRect(hwnd, null(), 0);
+                0
+            }
             WM_PAINT => {
                 if with(&mut |s| paint(hwnd, s)).is_none() {
                     return DefWindowProcW(hwnd, msg, wp, lp);

@@ -189,6 +189,12 @@ fn show(parent: &NSWindow, ids: Vec<TorrentId>, title: &str, props: Properties, 
     dht.setEnabled(props.can_dht_pex);
     pex.setEnabled(props.can_dht_pex);
 
+    ui::accessible_name(&trackers, tr!(PropsTrackers));
+    ui::accessible_name(&upload, tr!(PropsUpRate));
+    ui::accessible_name(&download, tr!(PropsDownRate));
+    ui::accessible_name(&slots, tr!(PropsSlots));
+    ui::accessible_name(&ratio, tr!(PropsRatio));
+    ui::accessible_name(&minutes, tr!(PropsSeedTime));
     let caption = |s: &str| ui::label_tr(s, mtm);
     let (c_up, c_down, c_slots, c_ratio, c_minutes) = (
         caption(tr!(PropsUpRate)),

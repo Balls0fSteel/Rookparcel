@@ -285,6 +285,7 @@ unsafe fn message(dlg: HWND, st: &mut State, msg: u32, wp: WPARAM, lp: LPARAM) -
 unsafe fn init(dlg: HWND, r: &Remembered) {
     unsafe {
         set_text(dlg, tr!(CreateTitle));
+        set_text(item(dlg, ID_PROGRESS), tr!(CreateTitle));
         set_text(item(dlg, ID_TRACKERS), &r.trackers);
         let combo = item(dlg, ID_PIECE);
         for bytes in PIECE_SIZES {

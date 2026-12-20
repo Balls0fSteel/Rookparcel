@@ -108,6 +108,13 @@ fn show(r: Remembered, remote: bool, mtm: MainThreadMarker) {
     let formats: Vec<String> = FORMATS.iter().map(|(t, _)| ui::text(lang::text(*t))).collect();
     // BEP 52 (not in µTorrent 2.2.1): hybrid, v1 or v2
     let format = ui::popup(&formats, r.format.index(), cmd(id, FORMAT), mtm);
+    ui::accessible_name(&source, tr!(CreateSource));
+    ui::accessible_name(&skip, tr!(CreateSkip));
+    ui::accessible_name(&trackers, tr!(CreateTrackers));
+    ui::accessible_name(&web_seeds, tr!(CreateWebSeeds));
+    ui::accessible_name(&comment, tr!(CreateComment));
+    ui::accessible_name(&piece, tr!(CreatePieceSize));
+    ui::accessible_name(&format, tr!(CreateVersion));
     let caption = |s: &str| ui::label_tr(s, mtm);
     let (c_trackers, c_seeds, c_comment, c_piece, c_version) = (
         caption(tr!(CreateTrackers)),

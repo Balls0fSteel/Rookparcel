@@ -1434,47 +1434,33 @@ mod tests {
         None
     }
 
-    /// The menus that share items with the tray menu have a letter per item in every language:
-    /// the tray menu (with Show or Hide), the File menu and a Bandwidth submenu (the torrent
-    /// menu's Set Download / Upload Limit).
+    /// A group contains the commands or dialog controls visible at the same time.
+    /// Keep the translator's standalone checker and every platform on the same list.
     #[test]
-    fn the_tray_and_file_menus_have_a_letter_per_item() {
-        const TRAY: [S; 8] = [
-            S::MenuAddTorrent,
-            S::MenuAddUrl,
-            S::MenuStartAll,
-            S::MenuStopAll,
-            S::MenuSetDownLimit,
-            S::MenuSetUpLimit,
-            S::MenuLock,
-            S::MenuExit,
-        ];
-        let menus: Vec<Vec<S>> = vec![
-            [&[S::MenuShow][..], &TRAY].concat(),
-            [&[S::MenuHide][..], &TRAY].concat(),
-            vec![
-                S::MenuAddTorrent,
-                S::MenuAddUrl,
-                S::MenuCreate,
-                S::MenuBackup,
-                S::MenuProfiles,
-                S::MenuConnectRemote,
-                S::MenuLock,
-                S::MenuExit,
-            ],
-            vec![S::MenuSetDownLimit, S::MenuSetUpLimit],
-            // File > Export/Import (D109)
-            vec![S::MenuExportBackup, S::MenuImportBackup, S::MenuImportQbt, S::MenuImportUt],
-        ];
+    fn menu_and_dialog_access_keys_are_present_and_unique() {
+        let groups: Vec<_> = include_str!("access_keys.txt")
+            .lines()
+            .map(|line| {
+                let (name, keys) = line.split_once(':').unwrap();
+                let items: Vec<_> = keys
+                    .split_whitespace()
+                    .map(|k| S::from_key(k).unwrap_or_else(|| panic!("{name}: unknown control {k}")))
+                    .collect();
+                assert!(items.len() > 1, "{name}");
+                (name, items)
+            })
+            .collect();
         for l in LANGUAGES {
-            let table = if l.code == "en" { None } else { Some(l.table().unwrap().unwrap().0) };
-            let text = |s: S| table.as_ref().map_or(s.english(), |t| t.get(s));
-            for menu in &menus {
+            let table = l.table().unwrap().map(|(t, _)| t);
+            for (name, items) in &groups {
                 let mut seen = std::collections::HashMap::new();
-                for &s in menu {
-                    let m = mnemonic(text(s)).map(|c| c.to_lowercase().to_string());
-                    if let Some(prev) = seen.insert(m.clone(), s) {
-                        panic!("{}: {:?} and {:?} share {m:?}", l.code, prev, s);
+                for &s in items {
+                    let text = table.as_ref().map_or(s.english(), |t| t.get(s));
+                    let key = mnemonic(text)
+                        .unwrap_or_else(|| panic!("{}: {name}: {} needs a key", l.code, s.key()));
+                    let key = key.to_lowercase().to_string();
+                    if let Some(prev) = seen.insert(key.clone(), s) {
+                        panic!("{}: {name}: {prev:?} and {s:?} share {key:?}", l.code);
                     }
                 }
             }

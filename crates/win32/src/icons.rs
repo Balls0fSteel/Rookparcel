@@ -230,8 +230,7 @@ thread_local! {
     static MENU_BITMAPS: RefCell<HashMap<(UiIcon, u32, bool, bool), HBITMAP>> = RefCell::default();
 }
 
-fn menu_bitmap(icon: UiIcon, px: u32, gray: bool) -> HBITMAP {
-    let dark = crate::theme::is_dark();
+fn menu_bitmap(icon: UiIcon, px: u32, gray: bool, dark: bool) -> HBITMAP {
     MENU_BITMAPS.with(|m| {
         *m.borrow_mut().entry((icon, px, gray, dark)).or_insert_with(|| unsafe {
             let bgra = match icon.from_pack(px, dark) {
@@ -266,6 +265,17 @@ pub unsafe fn tag_item(menu: HMENU, icon: UiIcon) {
 /// themed menu draws the bitmap as it is. Check-marked items are left to `icon_of` to skip:
 /// the mark and the icon share a place.
 pub unsafe fn menu_icons(menu: HMENU, dpi: u32, icon_of: &dyn Fn(u16) -> Option<UiIcon>) {
+    unsafe {
+        menu_icons_for_theme(menu, dpi, icon_of, crate::theme::is_dark());
+    }
+}
+
+pub(crate) unsafe fn menu_icons_for_theme(
+    menu: HMENU,
+    dpi: u32,
+    icon_of: &dyn Fn(u16) -> Option<UiIcon>,
+    dark: bool,
+) {
     let px = icons::state_size(crate::util::scale(16, dpi) as u32);
     unsafe {
         for i in 0..GetMenuItemCount(menu).max(0) as u32 {
@@ -279,14 +289,14 @@ pub unsafe fn menu_icons(menu: HMENU, dpi: u32, icon_of: &dyn Fn(u16) -> Option<
             let icon = if mii.hSubMenu.is_null() {
                 icon_of(mii.wID as u16).or(tagged)
             } else {
-                menu_icons(mii.hSubMenu, dpi, icon_of);
+                menu_icons_for_theme(mii.hSubMenu, dpi, icon_of, dark);
                 tagged
             };
             if let Some(icon) = icon {
                 let mut set: MENUITEMINFOW = zeroed();
                 set.cbSize = size_of::<MENUITEMINFOW>() as u32;
                 set.fMask = MIIM_BITMAP;
-                set.hbmpItem = menu_bitmap(icon, px, mii.fState & MFS_DISABLED != 0);
+                set.hbmpItem = menu_bitmap(icon, px, mii.fState & MFS_DISABLED != 0, dark);
                 SetMenuItemInfoW(menu, i, 1, &set);
             }
         }

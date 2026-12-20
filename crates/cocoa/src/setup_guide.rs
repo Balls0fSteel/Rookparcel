@@ -459,6 +459,7 @@ fn field(
                 let list = choices(o);
                 let texts: Vec<String> = list.iter().map(|(_, t)| t.clone()).collect();
                 let p = ui::popup(&texts, 0, cmd(id, dialogs::NOTHING), mtm);
+                ui::accessible_name(&p, f.label.map(lang::text).unwrap_or_default());
                 tip(&p);
                 grey.push(Retained::into_super(Retained::into_super(p.clone())));
                 caption_row(label.as_deref(), &p, f.indent, views, mtm);
@@ -468,6 +469,10 @@ fn field(
                 let t = ui::field("", "", mtm);
                 t.setAlignment(NSTextAlignment::Right);
                 layout::width(&t, 90.0);
+                ui::accessible_name(
+                    &t,
+                    f.label.map(lang::text).or_else(|| f.help_key().map(lang::help)).unwrap_or_default(),
+                );
                 tip(&t);
                 grey.push(Retained::into_super(t.clone()));
                 caption_row(label.as_deref(), &t, f.indent, views, mtm);
@@ -477,6 +482,10 @@ fn field(
                 let t = ui::field("", "", mtm);
                 layout::min_width(&t, 320.0);
                 layout::stretch(&t);
+                ui::accessible_name(
+                    &t,
+                    f.label.map(lang::text).or_else(|| f.help_key().map(lang::help)).unwrap_or_default(),
+                );
                 tip(&t);
                 grey.push(Retained::into_super(t.clone()));
                 let mut parts: Vec<Retained<NSView>> =
@@ -494,6 +503,7 @@ fn field(
                         }
                         None => browse.setTitle(&ns("\u{2026}")),
                     }
+                    ui::accessible_name(&browse, lang::text(title));
                     tip(&browse);
                     grey.push(Retained::into_super(browse.clone()));
                     parts.push(Retained::into_super(Retained::into_super(browse)));

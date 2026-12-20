@@ -167,7 +167,7 @@ pub fn menu_items(local: bool) -> Vec<Item> {
         .enumerate()
         .map(|(i, &(_, prio))| c(Command::FilePriority(i as u16), priority_text(prio)))
         .collect();
-    items.push(Item::Sub { title: ui::text(tr!(ColPriority)), items: levels, role: Role::Plain });
+    items.push(Item::Sub { title: ui::text(tr!(ColPriority)), items: levels, role: Role::Priority });
     items.push(Item::Sep);
     items.push(c(Command::FilePriority(last as u16), priority_text(PRIORITIES[last].1)));
     if local {

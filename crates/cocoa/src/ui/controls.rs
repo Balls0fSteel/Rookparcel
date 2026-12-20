@@ -20,6 +20,14 @@ pub fn auto(view: &NSView) {
     view.setTranslatesAutoresizingMaskIntoConstraints(false);
 }
 
+/// Name the control itself, including when a stack or scroll view separates it from its caption.
+pub fn accessible_name(view: &NSView, title: &str) {
+    use objc2_app_kit::NSAccessibility;
+    if !title.is_empty() {
+        view.setAccessibilityLabel(Some(&super::nstext(title)));
+    }
+}
+
 /// A one-line label (not editable, not selectable).
 pub fn label(s: &str, mtm: MainThreadMarker) -> Retained<NSTextField> {
     let l = NSTextField::labelWithString(&ns(s), mtm);
@@ -81,6 +89,7 @@ pub fn secure_field(value: &str, mtm: MainThreadMarker) -> Retained<NSSecureText
 pub fn search_field(placeholder: &str, cmd: Command, mtm: MainThreadMarker) -> Retained<NSSearchField> {
     let f = NSSearchField::new(mtm);
     f.setPlaceholderString(Some(&ns(placeholder)));
+    accessible_name(&f, placeholder);
     wire(&f, cmd, mtm);
     auto(&f);
     f

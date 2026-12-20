@@ -73,7 +73,8 @@ use windows_sys::Win32::UI::Controls::*;
 use windows_sys::Win32::UI::HiDpi::{GetDpiForWindow, SystemParametersInfoForDpi};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetFocus, GetKeyState, IsWindowEnabled, ReleaseCapture, SetCapture, SetFocus, VK_ADD, VK_CONTROL,
-    VK_DELETE, VK_DOWN, VK_ESCAPE, VK_LEFT, VK_RETURN, VK_RIGHT, VK_SHIFT, VK_SUBTRACT,
+    VK_DELETE, VK_DOWN, VK_END, VK_ESCAPE, VK_HOME, VK_LEFT, VK_RETURN, VK_RIGHT, VK_SHIFT, VK_SUBTRACT,
+    VK_TAB, VK_UP,
 };
 use windows_sys::Win32::UI::Shell::{
     DefSubclassProc, DragAcceptFiles, DragFinish, DragQueryFileW, FOLDERID_Downloads, HDROP,
@@ -299,6 +300,7 @@ pub const EXITING_PROP: PCWSTR = w!("Rookparcel.Exiting");
 /// A remote window's class: a second local start looks for [`main_class`] only, so it never
 /// hands its torrents to a remote window.
 const REMOTE_CLASS: PCWSTR = w!("RookparcelRemoteWnd");
+const FIELD_CLASS: PCWSTR = w!("RookparcelGeneralField");
 const PANEL_CLASS: PCWSTR = w!("RookparcelPanel");
 const TIMER_REFRESH: usize = 1;
 
@@ -958,6 +960,9 @@ unsafe fn register_main_classes(instance: windows_sys::Win32::Foundation::HINSTA
         wc.style = CS_HREDRAW | CS_VREDRAW;
         wc.lpszClassName = PANEL_CLASS;
         RegisterClassExW(&wc);
+        wc.lpfnWndProc = Some(field_proc);
+        wc.lpszClassName = FIELD_CLASS;
+        RegisterClassExW(&wc);
     }
 }
 
@@ -1249,23 +1254,7 @@ pub fn run(args: Args) -> i32 {
             PostMessageW(hwnd, WM_APP_UNLOCK, 0, 0);
         }
 
-        let accels = [
-            ACCEL { fVirt: FCONTROL | FVIRTKEY, key: b'O' as u16, cmd: cmd::ADD },
-            ACCEL { fVirt: FCONTROL | FVIRTKEY, key: b'U' as u16, cmd: cmd::ADD_URL },
-            ACCEL { fVirt: FCONTROL | FVIRTKEY, key: b'N' as u16, cmd: cmd::CREATE },
-            ACCEL { fVirt: FCONTROL | FVIRTKEY, key: b'P' as u16, cmd: cmd::PREFS },
-            ACCEL { fVirt: FCONTROL | FVIRTKEY, key: b'G' as u16, cmd: cmd::SETUP_GUIDE },
-            ACCEL { fVirt: FCONTROL | FVIRTKEY, key: b'A' as u16, cmd: cmd::SELECT_ALL },
-            ACCEL { fVirt: FCONTROL | FVIRTKEY, key: b'F' as u16, cmd: cmd::FIND },
-            ACCEL { fVirt: FCONTROL | FVIRTKEY, key: b'L' as u16, cmd: cmd::LOCK },
-            ACCEL { fVirt: FVIRTKEY, key: VK_DELETE, cmd: cmd::REMOVE },
-            ACCEL { fVirt: FSHIFT | FVIRTKEY, key: VK_DELETE, cmd: cmd::REMOVE_DATA },
-            ACCEL { fVirt: FCONTROL | FVIRTKEY, key: b'S' as u16, cmd: cmd::START },
-            ACCEL { fVirt: FCONTROL | FVIRTKEY, key: b'T' as u16, cmd: cmd::STOP },
-            ACCEL { fVirt: FCONTROL | FSHIFT | FVIRTKEY, key: b'P' as u16, cmd: cmd::PAUSE },
-            // Properties; only from the torrent list, see the loop
-            ACCEL { fVirt: FVIRTKEY, key: VK_RETURN, cmd: cmd::PROPERTIES },
-        ];
+        let accels = accelerators();
         let haccel = CreateAcceleratorTableW(accels.as_ptr(), accels.len() as i32);
         let mut msg: MSG = zeroed();
         while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
@@ -1281,6 +1270,9 @@ pub fn run(args: Args) -> i32 {
             // the same for the modeless Statistics window: Enter and Esc close it
             let statistics = crate::statistics::window();
             if !statistics.is_null() && IsDialogMessageW(statistics, &msg) != 0 {
+                continue;
+            }
+            if msg.message == WM_KEYDOWN && msg.wParam as u16 == VK_TAB && main_tab(msg.hwnd) {
                 continue;
             }
             // typing in the search box or the Files filter: Delete and Ctrl+A edit its text,
@@ -1334,6 +1326,26 @@ fn this_layout() -> Layout {
     Layout::win32(base_data_dir(), p.portable_root.clone(), p.name.clone())
 }
 
+fn accelerators() -> [ACCEL; 14] {
+    [
+        ACCEL { fVirt: FCONTROL | FVIRTKEY, key: b'O' as u16, cmd: cmd::ADD },
+        ACCEL { fVirt: FCONTROL | FVIRTKEY, key: b'U' as u16, cmd: cmd::ADD_URL },
+        ACCEL { fVirt: FCONTROL | FVIRTKEY, key: b'N' as u16, cmd: cmd::CREATE },
+        ACCEL { fVirt: FCONTROL | FVIRTKEY, key: b'P' as u16, cmd: cmd::PREFS },
+        ACCEL { fVirt: FCONTROL | FVIRTKEY, key: b'G' as u16, cmd: cmd::SETUP_GUIDE },
+        ACCEL { fVirt: FCONTROL | FVIRTKEY, key: b'A' as u16, cmd: cmd::SELECT_ALL },
+        ACCEL { fVirt: FCONTROL | FVIRTKEY, key: b'F' as u16, cmd: cmd::FIND },
+        ACCEL { fVirt: FCONTROL | FVIRTKEY, key: b'L' as u16, cmd: cmd::LOCK },
+        ACCEL { fVirt: FVIRTKEY, key: VK_DELETE, cmd: cmd::REMOVE },
+        ACCEL { fVirt: FSHIFT | FVIRTKEY, key: VK_DELETE, cmd: cmd::REMOVE_DATA },
+        ACCEL { fVirt: FCONTROL | FVIRTKEY, key: b'S' as u16, cmd: cmd::START },
+        ACCEL { fVirt: FCONTROL | FVIRTKEY, key: b'T' as u16, cmd: cmd::STOP },
+        ACCEL { fVirt: FCONTROL | FSHIFT | FVIRTKEY, key: b'P' as u16, cmd: cmd::PAUSE },
+        // Properties; only from the torrent list, see the loop
+        ACCEL { fVirt: FVIRTKEY, key: VK_RETURN, cmd: cmd::PROPERTIES },
+    ]
+}
+
 unsafe fn main_menu() -> HMENU {
     unsafe {
         let bar = CreateMenu();
@@ -1352,11 +1364,11 @@ unsafe fn main_menu() -> HMENU {
         for (i, c) in import::Client::ALL.iter().enumerate() {
             append_flags(backup, grayed(remote), cmd::IMPORT_BASE + i as u16, c.menu_text());
         }
-        submenu(file, backup, tr!(MenuBackup));
+        submenu_icon(file, backup, tr!(MenuBackup), UiIcon::Import);
         separator(file);
         let profiles = CreatePopupMenu();
         fill_profiles(profiles);
-        submenu(file, profiles, tr!(MenuProfiles));
+        submenu_icon(file, profiles, tr!(MenuProfiles), UiIcon::Peers);
         append(file, cmd::CONNECT_REMOTE, tr!(MenuConnectRemote));
         separator(file);
         append(file, cmd::LOCK, &shortcut(tr!(MenuLock), Hotkey::Ctrl('L')));
@@ -1373,7 +1385,7 @@ unsafe fn main_menu() -> HMENU {
         // Options > Columns: the header's column menu, filled as it opens
         let columns = CreatePopupMenu();
         COLUMNS_MENU.with(|m| m.set(columns));
-        submenu(options, columns, tr!(MenuColumns));
+        submenu_icon(options, columns, tr!(MenuColumns), UiIcon::Files);
         separator(options);
         let auto = CreatePopupMenu();
         for (i, &m) in AutoMode::MENU.iter().enumerate() {
@@ -1675,7 +1687,10 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
                     hwnd,
                     PANEL_CLASS,
                     "",
-                    WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN,
+                    WS_CHILD
+                        | WS_CLIPSIBLINGS
+                        | WS_TABSTOP
+                        | if page == Page::General { 0 } else { WS_CLIPCHILDREN },
                     0,
                     IDC_PAGE + i,
                 );
@@ -1753,6 +1768,29 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
         let status =
             child(hwnd, STATUSCLASSNAMEW, "", WS_CHILD | SBARS_SIZEGRIP | SBARS_TOOLTIPS, 0, IDC_STATUS);
         crate::theme::status_bar(status);
+        for (control, text) in [
+            (toolbar, tr!(MenuShowToolbar)),
+            (tabs, tr!(MenuShowDetails)),
+            (search_menu, tr!(SearchSourcesTitle)),
+        ] {
+            SetWindowTextW(control, wide(&lang::plain(text)).as_ptr());
+        }
+
+        for (control, name) in [
+            (search, tr!(SearchCue)),
+            (tree, tr!(MenuShowTree)),
+            (lv, tr!(CatTorrents)),
+            (piece_list, tr!(TabPieces)),
+            (speed_combo, tr!(TabSpeed)),
+            (files_filter, tr!(FilesFilterCue)),
+        ] {
+            crate::uia::label(control, name);
+        }
+        for page in Page::ALL {
+            if page.is_list() {
+                crate::uia::label(pages[page.index()], lang::text(page.title()));
+            }
+        }
 
         let handle = session.handle();
         let target = hwnd as isize;
@@ -2297,6 +2335,7 @@ unsafe fn layout(hwnd: HWND) {
             let x = rc.right - gap - arrow_w;
             SetWindowPos(search_menu, HWND_TOP, x, top + (tb_h - h) / 2, arrow_w, h, 0);
             SetWindowPos(search, HWND_TOP, x - w, top + (tb_h - h) / 2, w, h, 0);
+            crate::uia::position_label(search);
             top += tb_h;
         }
         if show_st {
@@ -2342,6 +2381,7 @@ unsafe fn layout(hwnd: HWND) {
                     // the × on the box's right while it filters, the box narrower by its width
                     let cx = if filtering { h.min(w) } else { 0 };
                     SetWindowPos(files_filter, HWND_TOP, x, area.top, w - cx, h, place);
+                    crate::uia::position_label(files_filter);
                     if filtering {
                         SetWindowPos(files_clear, HWND_TOP, x + w - cx, area.top, cx, h, place);
                     } else {
@@ -2366,6 +2406,9 @@ unsafe fn layout(hwnd: HWND) {
                         area.bottom - area.top,
                         SWP_SHOWWINDOW,
                     );
+                    if p.is_list() {
+                        crate::uia::position_label(w);
+                    }
                 } else {
                     ShowWindow(w, SW_HIDE);
                 }
@@ -2523,13 +2566,13 @@ unsafe fn update_menu(hwnd: HWND) {
             check_auto_shutdown(menu, mode);
         }
         if let Some(on) = with_app(|a| ui_lock::enabled(&a.prefs)) {
-            show_lock_item(menu, on);
+            show_lock_item(menu, on, GetDpiForWindow(hwnd));
         }
     }
 }
 
 /// File > Lock Rookparcel is there, above Exit, only while the lock is on (D71).
-unsafe fn show_lock_item(menu: HMENU, on: bool) {
+unsafe fn show_lock_item(menu: HMENU, on: bool, dpi: u32) {
     unsafe {
         let file = GetSubMenu(menu, 0);
         if file.is_null() {
@@ -2539,6 +2582,7 @@ unsafe fn show_lock_item(menu: HMENU, on: bool) {
         if on && !there {
             let t = wide(&shortcut(tr!(MenuLock), Hotkey::Ctrl('L')));
             InsertMenuW(file, cmd::EXIT as u32, MF_BYCOMMAND | MF_STRING, cmd::LOCK as usize, t.as_ptr());
+            icons::menu_icons(file, dpi, &command_icon);
         } else if !on && there {
             DeleteMenu(file, cmd::LOCK as u32, MF_BYCOMMAND);
         }
@@ -2897,6 +2941,11 @@ unsafe fn selection_changed() {
         });
         update_toolbar();
         if changed == Some(true) {
+            // Invalidate retained providers even when General is hidden. No
+            // queued Copy command should see the previous torrent's values.
+            if let Some(panel) = with_app(|a| a.pages[Page::General.index()]) {
+                sync_fields(panel, Vec::new());
+            }
             update_detail_lists();
             request_detail();
             invalidate_page();
@@ -4677,6 +4726,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             // File > Profiles opening: the profiles as they are now
             WM_INITMENUPOPUP if PROFILES.with(|p| p.borrow().0) == wparam as HMENU => {
                 fill_profiles(wparam as HMENU);
+                icons::menu_icons(wparam as HMENU, GetDpiForWindow(hwnd), &command_icon);
                 0
             }
             WM_APP_MAGNET => {
@@ -5418,13 +5468,26 @@ unsafe fn reset_lock(hwnd: HWND, by: ResetBy) {
 }
 
 /// A menu command's icon. Check-marked commands (the Show and tray options, Initial Seeding,
-/// the download order, labels, tags, limits, columns, Auto Shutdown modes) have none, nor do Exit,
-/// Remove And, and Copy Magnet Link and Export .torrent (no symbol of the set says copy or
-/// export).
+/// the download order, labels, tags, limits, columns, Auto Shutdown modes) and Exit stay bare.
 /// Disable / Enable Feed is tagged where its menu is built ([`icons::tag_item`]).
 fn command_icon(id: u16) -> Option<UiIcon> {
     Some(match id {
         cmd::ADD => UiIcon::AddTorrent,
+        cmd::LOCK => UiIcon::Lock,
+        cmd::SETUP_GUIDE => UiIcon::Connection,
+        cmd::STATISTICS => UiIcon::Speed,
+        cmd::WHATS_NEW => UiIcon::Notices,
+        cmd::DONATE => UiIcon::Website,
+        cmd::PROFILE_NEW => UiIcon::NewLabel,
+        cmd::PROFILE_SHORTCUT => UiIcon::Window,
+        cmd::PROFILE_FOLDER => UiIcon::OpenFolder,
+        cmd::EXPORT_BACKUP | cmd::EXPORT_TORRENT => UiIcon::DiskCache,
+        cmd::GENERAL_COPY | cmd::GENERAL_COPY_ALL | cmd::COPY_MAGNET => UiIcon::Files,
+        cmd::FILE_OPEN => UiIcon::Files,
+        cmd::FILE_BY_ORDER => UiIcon::Queueing,
+        cmd::FILE_RELOCATE => UiIcon::SetLocation,
+        cmd::LIMIT_CUSTOM | cmd::SEARCH_MANAGE => UiIcon::Edit,
+        cmd::WHY_SUSPICIOUS => UiIcon::Suspicious,
         cmd::WEBSITE => UiIcon::Website,
         cmd::CHECK_UPDATES => UiIcon::CheckUpdates,
         cmd::NOTICES => UiIcon::Notices,
@@ -5685,7 +5748,7 @@ unsafe fn on_context_menu(hwnd: HWND, target: HWND, lparam: LPARAM) {
 }
 
 /// The General tab's menu (issue #34): Copy puts the value of the field under the pointer on
-/// the clipboard (greyed elsewhere, and from the keyboard), Copy All every field as
+/// the clipboard (the focused field from the keyboard), Copy All every field as
 /// `Label: value` lines (greyed while no torrent is selected).
 unsafe fn general_menu(hwnd: HWND, panel: HWND, p: POINT, keyboard: bool) {
     unsafe {
@@ -5693,13 +5756,27 @@ unsafe fn general_menu(hwnd: HWND, panel: HWND, p: POINT, keyboard: bool) {
         ScreenToClient(panel, &mut at);
         let (value, all) = GENERAL_FIELDS.with(|f| {
             let f = f.borrow();
-            let value =
-                if keyboard { None } else { crate::details::field_at(&f, at).map(|f| f.value.clone()) };
+            let value = if keyboard {
+                focused_field(panel).and_then(|i| f.get(i))
+            } else {
+                crate::details::field_at(&f, at)
+            }
+            .map(|f| f.value.clone());
             (value.filter(|v| !v.is_empty()), crate::details::copy_all(&f))
         });
         let menu = CreatePopupMenu();
-        append_flags(menu, grayed(value.is_none()), cmd::GENERAL_COPY, tr!(GenCopy));
-        append_flags(menu, grayed(all.is_empty()), cmd::GENERAL_COPY_ALL, tr!(GenCopyAll));
+        append_flags(
+            menu,
+            grayed(value.is_none()),
+            cmd::GENERAL_COPY,
+            &shortcut(tr!(GenCopy), Hotkey::Ctrl('C')),
+        );
+        append_flags(
+            menu,
+            grayed(all.is_empty()),
+            cmd::GENERAL_COPY_ALL,
+            &shortcut(tr!(GenCopyAll), Hotkey::CtrlShift('C')),
+        );
         let text = match popup(hwnd, menu, p.x, p.y) {
             cmd::GENERAL_COPY => value,
             cmd::GENERAL_COPY_ALL => Some(all),
@@ -5894,6 +5971,9 @@ unsafe fn build_torrent_menu(m: &TorrentMenu) -> HMENU {
             cmd::OPEN_FOLDER,
             if m.single_done { tr!(MenuOpenFolder) } else { tr!(MenuOpenFolderMany) },
         );
+        if !m.single_done {
+            crate::help::mark_many_folders(menu, cmd::OPEN_FOLDER);
+        }
         append(menu, cmd::COPY_MAGNET, tr!(MenuCopyMagnet));
         append_flags(menu, grayed(!m.has_metadata), cmd::EXPORT_TORRENT, tr!(MenuExportTorrent));
         separator(menu);
@@ -5910,7 +5990,7 @@ unsafe fn build_torrent_menu(m: &TorrentMenu) -> HMENU {
         append(menu, cmd::REMOVE, &shortcut(tr!(MenuRemove), Hotkey::Del));
         let remove_and = CreatePopupMenu();
         append(remove_and, cmd::REMOVE_DATA, &shortcut(tr!(MenuDeleteData), Hotkey::ShiftDel));
-        submenu(menu, remove_and, tr!(MenuRemoveAnd));
+        submenu_icon(menu, remove_and, tr!(MenuRemoveAnd), UiIcon::Remove);
         separator(menu);
         append(menu, cmd::RECHECK, tr!(MenuRecheck));
         append(menu, cmd::REANNOUNCE, tr!(MenuUpdateTracker));
@@ -6007,7 +6087,7 @@ unsafe fn files_menu(hwnd: HWND, files_lv: HWND, p: POINT) {
         for (i, &(_, prio)) in levels.iter().enumerate() {
             append(sub, cmd::FILE_PRIO_BASE + i as u16, detail::priority_text(prio));
         }
-        submenu(menu, sub, tr!(ColPriority));
+        submenu_icon(menu, sub, tr!(ColPriority), UiIcon::PriorityHigh);
         separator(menu);
         append(menu, cmd::FILE_PRIO_BASE + levels.len() as u16, detail::priority_text(skip[0].1));
         if local {
@@ -11177,9 +11257,209 @@ unsafe fn speed_hover(panel: HWND, at: Option<(i32, i32)>) {
     }
 }
 
+const FIELD_BASE: i32 = 6100;
+
+// The main window has no dialog manager. General is one Tab stop, with arrows
+// between its fields. The Pieces list and Speed combo are nested in their panels.
+unsafe fn main_tab(current: HWND) -> bool {
+    unsafe {
+        let Some((main, general, mut order)) = with_app(|a| {
+            (
+                a.hwnd,
+                a.pages[Page::General.index()],
+                [
+                    a.search,
+                    a.tree,
+                    a.lv,
+                    a.tabs,
+                    a.detail_view,
+                    a.files_filter,
+                    a.files_clear,
+                    a.pages[a.page.index()],
+                    a.piece_list,
+                    a.speed_combo,
+                ],
+            )
+        }) else {
+            return false;
+        };
+        if current != main && IsChild(main, current) == 0 {
+            return false;
+        }
+        if GetKeyState(VK_SHIFT as i32) < 0 {
+            order.reverse();
+        }
+        let current = if GetParent(current) == general { general } else { current };
+        let start = order.iter().position(|&w| w == current).map_or(0, |i| i + 1);
+        for &w in order.iter().cycle().skip(start).take(order.len()) {
+            if IsWindowVisible(w) != 0 && IsWindowEnabled(w) != 0 {
+                if w == general {
+                    UpdateWindow(w);
+                    let first = GetDlgItem(w, FIELD_BASE);
+                    if !first.is_null() {
+                        SetFocus(first);
+                        return true;
+                    }
+                }
+                SetFocus(w);
+                return true;
+            }
+        }
+        false
+    }
+}
+
+unsafe fn focused_field(panel: HWND) -> Option<usize> {
+    unsafe {
+        let focus = GetFocus();
+        if focus.is_null() || GetParent(focus) != panel {
+            return None;
+        }
+        (GetDlgCtrlID(focus) as usize).checked_sub(FIELD_BASE as usize)
+    }
+}
+
+/// Transparent HWNDs give each painted field its own UIA element. No child
+/// paints or intercepts the panel's pointer events. Reuse them across ticks.
+unsafe fn sync_fields(panel: HWND, fields: Vec<details::Field>) {
+    unsafe {
+        let old = GENERAL_FIELDS.take();
+        let focus = focused_field(panel);
+        // Downloaded and Remaining each occur twice. Keep the same occurrence
+        // when an optional warning or Comment row appears or disappears.
+        let target = focus
+            .and_then(|i| {
+                let f = old.get(i)?;
+                let occurrence = old[..i].iter().filter(|v| v.label == f.label).count();
+                fields.iter().enumerate().filter(|(_, v)| v.label == f.label).nth(occurrence).map(|(i, _)| i)
+            })
+            .unwrap_or(0);
+        for (i, f) in fields.iter().enumerate() {
+            let id = i + FIELD_BASE as usize;
+            let mut w = GetDlgItem(panel, id as i32);
+            let new = w.is_null();
+            if new {
+                w = child(panel, FIELD_CLASS, "", WS_CHILD | WS_TABSTOP, WS_EX_TRANSPARENT, id);
+                if w.is_null() {
+                    continue;
+                }
+            }
+            crate::uia::update(
+                w,
+                windows_sys::Win32::UI::Accessibility::UIA_TextControlTypeId,
+                &f.label,
+                &f.value,
+            );
+            let r = f.rect;
+            if new || old.get(i).is_none_or(|o| EqualRect(&o.rect, &r) == 0) {
+                SetWindowPos(
+                    w,
+                    null_mut(),
+                    r.left,
+                    r.top,
+                    (r.right - r.left).max(1),
+                    r.bottom - r.top,
+                    SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOREDRAW,
+                );
+            }
+        }
+        let count = fields.len();
+        GENERAL_FIELDS.set(fields);
+        if (count > 0 && GetFocus() == panel) || focus.is_some_and(|i| i != target || count == 0) {
+            SetFocus(if count == 0 { panel } else { GetDlgItem(panel, target as i32 + FIELD_BASE) });
+        }
+        for i in count..old.len() {
+            DestroyWindow(GetDlgItem(panel, i as i32 + FIELD_BASE));
+        }
+    }
+}
+
+/// Keep the key handling independent of the system clipboard so tests can
+/// check exactly what would be copied without touching the user's clipboard.
+fn field_copy(fields: &[details::Field], index: usize, key: u16, ctrl: bool, shift: bool) -> Option<String> {
+    if !ctrl || key != b'C' as u16 {
+        return None;
+    }
+    let text = if shift { details::copy_all(fields) } else { fields.get(index)?.value.clone() };
+    (!text.is_empty()).then_some(text)
+}
+
+unsafe extern "system" fn field_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    unsafe {
+        let panel = GetParent(hwnd);
+        let index = (GetDlgCtrlID(hwnd) as usize).saturating_sub(FIELD_BASE as usize);
+        match msg {
+            WM_GETOBJECT => {
+                crate::uia::object(hwnd, wp, lp).unwrap_or_else(|| DefWindowProcW(hwnd, msg, wp, lp))
+            }
+            WM_NCDESTROY => {
+                crate::uia::remove(hwnd);
+                DefWindowProcW(hwnd, msg, wp, lp)
+            }
+            WM_NCHITTEST => HTTRANSPARENT as LRESULT,
+            WM_SETFOCUS | WM_KILLFOCUS => {
+                if msg == WM_SETFOCUS {
+                    let mut view: RECT = zeroed();
+                    GetClientRect(panel, &mut view);
+                    let rect = GENERAL_FIELDS.with_borrow(|f| f.get(index).map(|f| f.rect));
+                    if let Some(r) = rect {
+                        scroll_general(panel, |pos, _| pos + r.top.min(0) + (r.bottom - view.bottom).max(0));
+                    }
+                }
+                InvalidateRect(panel, std::ptr::null(), 0);
+                0
+            }
+            WM_CONTEXTMENU => {
+                if !is_locked() {
+                    general_menu(GetParent(panel), panel, menu_point(hwnd, lp), lp == -1);
+                }
+                0
+            }
+            WM_KEYDOWN if !is_locked() => {
+                let last = GENERAL_FIELDS.with_borrow(|f| f.len().saturating_sub(1));
+                let next = match wp as u16 {
+                    VK_HOME => 0,
+                    VK_END => last,
+                    VK_UP | VK_LEFT => index.saturating_sub(1),
+                    VK_DOWN | VK_RIGHT => (index + 1).min(last),
+                    key => {
+                        let text = GENERAL_FIELDS.with_borrow(|f| {
+                            field_copy(
+                                f,
+                                index,
+                                key,
+                                GetKeyState(VK_CONTROL as i32) < 0,
+                                GetKeyState(VK_SHIFT as i32) < 0,
+                            )
+                        });
+                        if let Some(text) = text {
+                            dialogs::set_clipboard_text(GetParent(panel), &text);
+                            return 0;
+                        }
+                        return DefWindowProcW(hwnd, msg, wp, lp);
+                    }
+                };
+                SetFocus(GetDlgItem(panel, next as i32 + FIELD_BASE));
+                0
+            }
+            _ => DefWindowProcW(hwnd, msg, wp, lp),
+        }
+    }
+}
+
 unsafe extern "system" fn panel_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     unsafe {
         match msg {
+            WM_GETOBJECT => crate::uia::object(hwnd, wparam, lparam)
+                .unwrap_or_else(|| DefWindowProcW(hwnd, msg, wparam, lparam)),
+            WM_NCDESTROY => {
+                crate::uia::remove(hwnd);
+                DefWindowProcW(hwnd, msg, wparam, lparam)
+            }
+            WM_SETFOCUS | WM_KILLFOCUS => {
+                InvalidateRect(hwnd, std::ptr::null(), 0);
+                0
+            }
             WM_ERASEBKGND => 1,
             // the Pieces panel's list: placed under the map, its notifications handled with the
             // main window's; the General tab's scroll bar fitted to the new height
@@ -11255,6 +11535,7 @@ unsafe extern "system" fn panel_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpara
                     sync_general_scroll(hwnd);
                 }
                 let mut cut = None;
+                let mut fields = None;
                 with_app(|a| {
                     // read from the engine once per selection (`Detail::comment`)
                     let comment =
@@ -11288,12 +11569,33 @@ unsafe extern "system" fn panel_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpara
                         crate::details::paint(p, &ctx);
                     }
                     if page == Some(Page::General) {
+                        crate::uia::update(
+                            hwnd,
+                            windows_sys::Win32::UI::Accessibility::UIA_GroupControlTypeId,
+                            tr!(GenGeneral),
+                            if ctx.status.is_some() { "" } else { tr!(GenSelectTorrent) },
+                        );
                         cut = ctx.comment_cut.get().zip(ctx.comment.as_ref().map(|(_, t)| t.clone()));
-                        GENERAL_FIELDS.with(|f| *f.borrow_mut() = ctx.fields.take());
+                        fields = Some(ctx.fields.take());
+                    } else if let Some(page) = page {
+                        details::describe(hwnd, page, &ctx);
                     }
                 });
                 if page == Some(Page::General) {
                     sync_comment_tip(hwnd, cut);
+                }
+                if let Some(fields) = fields {
+                    sync_fields(hwnd, fields);
+                    if let Some(i) = focused_field(hwnd) {
+                        GENERAL_FIELDS.with_borrow(|f| {
+                            if let Some(field) = f.get(i) {
+                                DrawFocusRect(mem, &field.rect);
+                            }
+                        });
+                    }
+                }
+                if GetFocus() == hwnd {
+                    DrawFocusRect(mem, &rc);
                 }
                 BitBlt(hdc, 0, 0, rc.right, rc.bottom, mem, 0, 0, SRCCOPY);
                 SelectObject(mem, old);
@@ -11457,6 +11759,123 @@ mod tests {
         assert_eq!((p.x, p.y), (500, 212));
         let p = title_point(&rect(0, 0, 400, 10));
         assert_eq!((p.x, p.y), (200, 5));
+    }
+
+    #[test]
+    fn general_copy_shortcuts_follow_the_focused_field() {
+        let fields = [("Name:", "Alpha"), ("Comment:", ""), ("Hash:", "1234")].map(|(label, value)| {
+            details::Field { rect: RECT::default(), label: label.to_owned(), value: value.to_owned() }
+        });
+        let copy = |i, ctrl, shift| field_copy(&fields, i, b'C' as u16, ctrl, shift);
+        assert_eq!(copy(2, true, false).as_deref(), Some("1234"));
+        assert_eq!(copy(1, true, false), None);
+        assert_eq!(copy(0, false, true), None);
+        assert_eq!(copy(1, true, true).as_deref(), Some("Name: Alpha\r\nHash: 1234"));
+        assert_eq!(field_copy(&[], 2, b'C' as u16, true, true), None);
+    }
+
+    #[test]
+    fn accelerators_are_unique() {
+        let mut keys = std::collections::HashSet::new();
+        for a in accelerators() {
+            assert!(keys.insert((a.fVirt, a.key)), "duplicate shortcut for {}", a.cmd);
+        }
+    }
+
+    #[test]
+    fn menu_commands_have_icons_except_exit_and_check_marks() {
+        unsafe fn walk(menu: HMENU, bar: bool, px: i32) {
+            unsafe {
+                for i in 0..GetMenuItemCount(menu) {
+                    let mut m: MENUITEMINFOW = zeroed();
+                    m.cbSize = size_of::<MENUITEMINFOW>() as u32;
+                    m.fMask = MIIM_FTYPE | MIIM_SUBMENU | MIIM_ID | MIIM_BITMAP;
+                    assert_ne!(GetMenuItemInfoW(menu, i as u32, 1, &mut m), 0);
+                    if m.fType & MFT_SEPARATOR != 0 {
+                        continue;
+                    }
+                    if !m.hbmpItem.is_null() {
+                        let mut bmp: BITMAP = zeroed();
+                        assert_ne!(
+                            GetObjectW(m.hbmpItem, size_of::<BITMAP>() as i32, (&raw mut bmp).cast()),
+                            0
+                        );
+                        assert_eq!((bmp.bmWidth, bmp.bmHeight), (px, px));
+                    }
+                    if !m.hSubMenu.is_null() {
+                        assert_eq!(m.hbmpItem.is_null(), bar, "submenu at {i}");
+                        walk(m.hSubMenu, false, px);
+                        continue;
+                    }
+                    let id = m.wID as u16;
+                    let bare = matches!(
+                        id,
+                        cmd::EXIT
+                            | cmd::SHOW_TOOLBAR
+                            | cmd::SHOW_DETAILS
+                            | cmd::SHOW_STATUS
+                            | cmd::SHOW_TREE
+                            | cmd::CLOSE_TO_TRAY
+                            | cmd::MIN_TO_TRAY
+                            | cmd::SUPER_SEED
+                            | cmd::SEQUENTIAL
+                            | cmd::FIRST_LAST
+                    ) || (cmd::PROFILE_BASE..cmd::PROFILE_BASE + 256).contains(&id)
+                        || (cmd::AUTO_SHUTDOWN_BASE..cmd::AUTO_SHUTDOWN_BASE + AutoMode::MENU.len() as u16)
+                            .contains(&id)
+                        || [cmd::DL_LIMIT_BASE, cmd::UL_LIMIT_BASE]
+                            .iter()
+                            .any(|&b| (b..b + LIMITS.len() as u16).contains(&id));
+                    assert_eq!(m.hbmpItem.is_null(), bare, "command {id}");
+                }
+            }
+        }
+        unsafe {
+            for code in ["en", "ar"] {
+                lang::for_this_thread(code);
+                assert_eq!(lang::right_to_left(), code == "ar");
+                let bar = main_menu();
+                for m in [
+                    bar,
+                    build_torrent_menu(&TorrentMenu { suspicious: true, ..Default::default() }),
+                    build_tag_menu(false),
+                ] {
+                    for dark in [false, true] {
+                        for (dpi, px) in [(96, 16), (120, 20), (144, 24), (192, 32)] {
+                            icons::menu_icons_for_theme(m, dpi, &command_icon, dark);
+                            walk(m, m == bar, px);
+                        }
+                    }
+                    DestroyMenu(m);
+                }
+            }
+            lang::for_this_thread("en");
+            for bmp in icons::take_menu_bitmaps() {
+                DeleteObject(bmp);
+            }
+        }
+        for id in [
+            cmd::PROFILE_SHORTCUT,
+            cmd::DONATE,
+            cmd::FILE_OPEN,
+            cmd::FILE_OPEN_FOLDER,
+            cmd::FILE_RELOCATE,
+            cmd::FILE_BY_ORDER,
+            cmd::GENERAL_COPY,
+            cmd::GENERAL_COPY_ALL,
+            cmd::FEED_ADD,
+            cmd::FEED_REMOVE,
+            cmd::FEED_UPDATE,
+            cmd::FEED_EDIT,
+            cmd::ITEM_DOWNLOAD,
+            cmd::LIMIT_CUSTOM,
+            cmd::SEARCH_MANAGE,
+        ] {
+            assert!(command_icon(id).is_some(), "command {id}");
+        }
+        for (id, _) in tray_items(true, false, true).into_iter().flatten() {
+            assert_eq!(command_icon(id).is_none(), id == cmd::EXIT, "tray command {id}");
+        }
     }
 
     /// Every item of the menu bar, its submenus included, and every toolbar button has a help
@@ -11910,15 +12329,15 @@ mod tests {
                 String::from_utf16_lossy(&buf[..len as usize]),
                 shortcut(tr!(MenuLock), Hotkey::Ctrl('L'))
             );
-            show_lock_item(bar, true);
+            show_lock_item(bar, true, 96);
             assert_eq!(GetMenuItemCount(file), n, "already there");
-            show_lock_item(bar, false);
+            show_lock_item(bar, false, 96);
             assert_eq!(GetMenuState(bar, cmd::LOCK as u32, MF_BYCOMMAND), u32::MAX);
             assert_eq!(GetMenuItemCount(file), n - 1);
             assert_eq!(GetMenuItemID(file, n - 2), cmd::EXIT as u32);
-            show_lock_item(bar, false);
+            show_lock_item(bar, false, 96);
             assert_eq!(GetMenuItemCount(file), n - 1);
-            show_lock_item(bar, true);
+            show_lock_item(bar, true, 96);
             assert_eq!(GetMenuItemID(file, n - 2), cmd::LOCK as u32);
             assert_eq!(GetMenuItemID(file, n - 1), cmd::EXIT as u32);
             let len =
@@ -11927,6 +12346,11 @@ mod tests {
                 String::from_utf16_lossy(&buf[..len as usize]),
                 shortcut(tr!(MenuLock), Hotkey::Ctrl('L'))
             );
+            let mut info: MENUITEMINFOW = zeroed();
+            info.cbSize = size_of::<MENUITEMINFOW>() as u32;
+            info.fMask = MIIM_BITMAP;
+            assert_ne!(GetMenuItemInfoW(file, cmd::LOCK as u32, 0, &mut info), 0);
+            assert!(!info.hbmpItem.is_null(), "restored Lock command has its icon");
             // Options ends with the tray items: no Lock PIN submenu
             let options = GetSubMenu(bar, 1);
             let last = GetMenuItemCount(options) - 1;

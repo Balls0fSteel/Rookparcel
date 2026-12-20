@@ -4,6 +4,17 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-20_170129_1797782489 — Keyboard navigation, menu icons and accessibility (1.3.58)
+
+- Windows exposes General's drawn fields through UI Automation. Tab enters the panel,
+  arrows select a field, Ctrl+C copies its value and Ctrl+Shift+C copies the whole panel.
+  Windows uses the existing menu artwork and macOS 26 uses SF Symbols. GTK keeps native menus.
+- All four schedulers support keyboard editing. Added chart summaries, control names and focus
+  indicators. Shared access-key groups now cover menus and dialogs in all 68 languages.
+- Windows passed 246 tests, GTK 49 and the combined Mac, frontend and daemon run 951.
+  The Web UI passed 78 axe checks. UI Automation and AT-SPI checks covered keyboard navigation.
+  [Work notes](docs/work/menus-a11y-languages.md) list outstanding screen reader and visual checks.
+
 ## 2026-12-20_164601_1797781561 — Release checks and Docker publication
 
 - The macOS bundle test checks the app's language registry instead of expecting 35 entries.

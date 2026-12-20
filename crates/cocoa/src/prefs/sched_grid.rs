@@ -13,12 +13,12 @@ use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{AllocAnyThread, MainThreadMarker};
 use objc2_app_kit::{
-    NSColor, NSFont, NSFontAttributeName, NSStringDrawing, NSTextAlignment, NSTrackingArea,
-    NSTrackingAreaOptions, NSUserInterfaceLayoutDirection,
+    NSAccessibility, NSColor, NSEvent, NSEventModifierFlags, NSFont, NSFontAttributeName, NSStringDrawing,
+    NSTextAlignment, NSTrackingArea, NSTrackingAreaOptions, NSUserInterfaceLayoutDirection,
 };
 use objc2_foundation::{NSDictionary, NSString};
 use rookparcel_frontend::lang::{self, S};
-use rookparcel_frontend::scheduler::{CELLS, DAY_NAMES, DAYS, HOURS, Mode, drag_line, hover_text};
+use rookparcel_frontend::scheduler::{CELLS, DAY_NAMES, DAYS, GridKey, HOURS, Mode, drag_line, hover_text};
 
 use crate::canvas::{self, Kind, Mouse, Painter, RPCanvas, rect};
 use crate::ui::layout;
@@ -30,6 +30,8 @@ pub(crate) struct Grid {
     /// The mode a drag paints and the cell it painted last, while the button is down.
     painting: Option<(Mode, usize)>,
     hover: Option<usize>,
+    cursor: usize,
+    focused: bool,
     enabled: bool,
     rtl: bool,
 }
@@ -37,8 +39,16 @@ pub(crate) struct Grid {
 /// A new grid canvas (its painter registered).
 pub(crate) fn build(mtm: MainThreadMarker) -> Retained<RPCanvas> {
     canvas::register(Kind::SchedGrid, draw, Some(mouse));
-    let grid = Grid { table: [Mode::Full; CELLS], painting: None, hover: None, enabled: true, rtl: false };
-    let c = RPCanvas::new(Kind::SchedGrid, Box::new(grid), mtm);
+    let grid = Grid {
+        table: [Mode::Full; CELLS],
+        painting: None,
+        hover: None,
+        cursor: 0,
+        focused: false,
+        enabled: true,
+        rtl: false,
+    };
+    let c = RPCanvas::new(Kind::SchedGrid, Box::new(()), mtm);
     layout::height(&c, 214.0);
     layout::min_width(&c, 500.0);
     layout::stretch(&c);
@@ -59,7 +69,7 @@ pub(crate) fn build(mtm: MainThreadMarker) -> Retained<RPCanvas> {
         )
     };
     c.addTrackingArea(&area);
-    c.set_accessibility(&crate::ui::text(lang::text(S::PrefSchedTable)), "");
+    set(&c, grid);
     c
 }
 
@@ -68,9 +78,68 @@ fn grid_of(c: &RPCanvas) -> Option<Grid> {
 }
 
 fn set(c: &RPCanvas, g: Grid) {
-    let hover = g.hover.map(|cell| hover_text(&g.table, cell)).unwrap_or_default();
+    let cell = if g.focused { g.cursor } else { g.hover.unwrap_or(g.cursor) };
+    let hover = hover_text(&g.table, cell);
+    c.setAccessibilityEnabled(g.enabled);
     c.set_value(Box::new(g));
     c.set_accessibility(&crate::ui::text(lang::text(S::PrefSchedTable)), &hover);
+}
+
+pub(crate) fn enabled(c: &RPCanvas) -> bool {
+    c.kind() == Kind::SchedGrid && c.with_value::<Grid, _>(|g| g.enabled).unwrap_or(false)
+}
+
+pub(crate) fn focus(c: &RPCanvas, focused: bool) {
+    if let Some(mut g) = grid_of(c) {
+        g.focused = focused;
+        set(c, g);
+    }
+}
+
+pub(crate) fn key(c: &RPCanvas, event: &NSEvent) -> bool {
+    let Some(mut g) = grid_of(c) else { return false };
+    let mods = event.modifierFlags();
+    if mods.intersects(
+        NSEventModifierFlags::Command | NSEventModifierFlags::Control | NSEventModifierFlags::Option,
+    ) {
+        return false;
+    }
+    if event.keyCode() == 48 {
+        let Some(window) = c.window() else { return false };
+        if mods.contains(NSEventModifierFlags::Shift) {
+            window.selectPreviousKeyView(Some(c));
+        } else {
+            window.selectNextKeyView(Some(c));
+        }
+        return true;
+    }
+    if !g.enabled || g.painting.is_some() {
+        return false;
+    }
+    let key = match event.keyCode() {
+        123 => GridKey::Left,
+        124 => GridKey::Right,
+        125 => GridKey::Down,
+        126 => GridKey::Up,
+        115 => GridKey::Home,
+        119 => GridKey::End,
+        49 => GridKey::Space,
+        _ => return false,
+    };
+    g.cursor = key.apply(&mut g.table, g.cursor, g.rtl);
+    let table = g.table;
+    set(c, g);
+    if key == GridKey::Space {
+        super::schedule_changed(table);
+    }
+    // SAFETY: the live view is the accessibility element whose value just changed.
+    unsafe {
+        objc2_app_kit::NSAccessibilityPostNotification(
+            c,
+            objc2_app_kit::NSAccessibilityValueChangedNotification,
+        );
+    }
+    true
 }
 
 /// Shows `table` (as applied).
@@ -201,6 +270,12 @@ fn draw(p: &Painter, value: &dyn Any) {
             p.frame(r, &line);
         }
     }
+    if g.focused && g.enabled {
+        let (x, y, w, h) = l.cell(g.cursor / HOURS, g.cursor % HOURS);
+        let x = l.x(x, w + 1.0);
+        p.frame(rect(x, y, w + 1.0, h + 1.0), &NSColor::blackColor());
+        p.frame(rect(x + 1.0, y + 1.0, w - 1.0, h - 1.0), &NSColor::whiteColor());
+    }
     // the legend: a swatch and the mode's name, four in equal slots, or packed from the edge
     // when a translation does not fit its slot
     let sw = l.line_h - 4.0;
@@ -218,7 +293,7 @@ fn draw(p: &Painter, value: &dyn Any) {
         p.text(m.label(), rect(l.x(x + sw + 4.0, tw), l.legend_y, tw, l.line_h), natural, 0.0, &ink);
         x += if packed { mw + gap } else { slot };
     }
-    if let Some(cell) = g.hover {
+    if let Some(cell) = g.focused.then_some(g.cursor).or(g.hover) {
         let w = l.w - l.label_w;
         p.text(
             &hover_text(&g.table, cell),
@@ -241,6 +316,7 @@ pub(super) fn mouse(c: &RPCanvas, m: Mouse) {
             if let Some(cell) = l.hit(x, y) {
                 let mode = g.table[cell].next();
                 g.table[cell] = mode;
+                g.cursor = cell;
                 g.painting = Some((mode, cell));
                 g.hover = Some(cell);
             }
@@ -252,6 +328,7 @@ pub(super) fn mouse(c: &RPCanvas, m: Mouse) {
                 for i in drag_line(from, to) {
                     g.table[i] = mode;
                 }
+                g.cursor = to;
                 g.painting = Some((mode, to));
             }
         }

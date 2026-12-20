@@ -175,6 +175,31 @@ pub struct SpeedView {
     pub hover: Option<usize>,
 }
 
+/// Keep the graph's accessible value in step with the sample being painted.
+pub fn describe(hwnd: windows_sys::Win32::Foundation::HWND, page: Page, c: &PaintCtx<'_>) {
+    let name = rookparcel_frontend::lang::plain(if page == Page::Speed {
+        c.speed.graph.label()
+    } else {
+        rookparcel_frontend::lang::text(page.title())
+    });
+    let value = match page {
+        Page::Pieces if c.detail.have.is_some() => c.detail.pieces_summary(),
+        Page::Pieces if c.status.is_some() => tr!(PiecesWaiting).to_owned(),
+        Page::Pieces => tr!(PiecesSelectTorrent).to_owned(),
+        Page::Speed if c.speed.graph == SpeedGraph::Rates => {
+            let (down, up) = c.detail.speed.back().copied().unwrap_or_default();
+            format!(
+                "{}, {}",
+                tr!(SpeedDownload, rate = fmt::speed_always(down)),
+                tr!(SpeedUpload, rate = fmt::speed_always(up))
+            )
+        }
+        Page::Speed => c.speed.chart.as_ref().map(Chart::summary).unwrap_or_else(|| tr!(CapOff).to_owned()),
+        _ => return,
+    };
+    crate::uia::update(hwnd, windows_sys::Win32::UI::Accessibility::UIA_ImageControlTypeId, &name, &value);
+}
+
 /// Where the Speed tab's drop-down goes in a panel at `dpi`: left, top and width (its height
 /// is the combo box's own).
 pub fn speed_combo_place(dpi: u32) -> (i32, i32, i32) {

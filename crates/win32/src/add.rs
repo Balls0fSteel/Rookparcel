@@ -503,6 +503,7 @@ unsafe fn dlu(dlg: HWND, x: i32) -> i32 {
 unsafe fn init(dlg: HWND, st: &mut State) {
     unsafe {
         set_text(dlg, tr!(AddTitle));
+        crate::uia::label(item(dlg, ID_FILES), tr!(TabFiles));
         let save = item(dlg, ID_SAVE);
         for d in &st.setup.save_dirs {
             let w = wide(d);
@@ -1222,6 +1223,8 @@ unsafe fn context_menu(dlg: HWND, st: &mut State, lp: LPARAM) {
         let item_icon = |id: u16| match id as usize {
             MENU_CHECK => Some(UiIcon::SelectAll),
             MENU_UNCHECK => Some(UiIcon::ClearSelection),
+            MENU_EXPAND => Some(UiIcon::QueueDown),
+            MENU_COLLAPSE => Some(UiIcon::QueueUp),
             id => id.checked_sub(MENU_PRIO).and_then(|i| PRIORITY_ICONS.get(i).copied()),
         };
         crate::icons::menu_icons(menu, GetDpiForWindow(dlg), &item_icon);

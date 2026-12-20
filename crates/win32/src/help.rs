@@ -376,9 +376,7 @@ unsafe fn dlu(dlg: HWND, x: i32) -> i32 {
 
 /// The help for a menu item or toolbar button by the text it shows (`&Add Torrent...\tCtrl+O`):
 /// the help key named like the string key whose current text it is, among the menus', the
-/// toolbar's and Auto Shutdown's. Matching the text rather than the command covers the items
-/// that share a command (Open Containing Folder for one torrent or several, Hide / Show) and
-/// the submenus, which have none.
+/// toolbar's and Auto Shutdown's. This also covers Hide / Show and submenus without commands.
 pub fn for_menu_text(text: &str) -> Option<H> {
     let text = text.split('\t').next().unwrap_or(text);
     if text.is_empty() {
@@ -392,6 +390,25 @@ pub fn for_menu_text(text: &str) -> Option<H> {
             || k.starts_with("Peers"))
             && S::from_key(k).is_some_and(|s| lang::text(s) == text)
     })
+}
+
+/// When the captions (including access keys) are the same in a language,
+/// distinguish the two folder commands by the item tag. The icon mapper uses
+/// small positive indices and ignores this sentinel.
+const MANY_FOLDERS: usize = usize::MAX;
+pub unsafe fn mark_many_folders(menu: windows_sys::Win32::UI::WindowsAndMessaging::HMENU, id: u16) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::*;
+    unsafe {
+        let mut info: MENUITEMINFOW = zeroed();
+        info.cbSize = size_of::<MENUITEMINFOW>() as u32;
+        info.fMask = MIIM_DATA;
+        info.dwItemData = MANY_FOLDERS;
+        SetMenuItemInfoW(menu, id as u32, 0, &info);
+    }
+}
+
+fn item_help(shown: &str, tag: usize) -> Option<H> {
+    if tag == MANY_FOLDERS { Some(H::MenuOpenFolderMany) } else { for_menu_text(shown) }
 }
 
 /// `WM_MENUSELECT` on the main window: the highlighted item's help in the status bar (in its
@@ -413,7 +430,12 @@ pub unsafe fn menu_select(status: HWND, wparam: usize, lparam: LPARAM) {
             let mut buf = [0u16; 260];
             let n = GetMenuStringW(menu, item, buf.as_mut_ptr(), buf.len() as i32, by);
             let shown = String::from_utf16_lossy(&buf[..n.max(0) as usize]);
-            if let Some(h) = for_menu_text(&shown) {
+            use windows_sys::Win32::UI::WindowsAndMessaging::{GetMenuItemInfoW, MENUITEMINFOW, MIIM_DATA};
+            let mut info: MENUITEMINFOW = zeroed();
+            info.cbSize = size_of::<MENUITEMINFOW>() as u32;
+            info.fMask = MIIM_DATA;
+            GetMenuItemInfoW(menu, item, (by == MF_BYPOSITION) as i32, &mut info);
+            if let Some(h) = item_help(&shown, info.dwItemData) {
                 text = lang::help(h).to_owned();
             }
         }
@@ -473,7 +495,8 @@ mod tests {
     fn menu_texts_find_their_help() {
         let add = format!("{}\tCtrl+O", lang::text(S::MenuAddTorrent));
         assert_eq!(for_menu_text(&add), Some(H::MenuAddTorrent));
-        assert_eq!(for_menu_text(lang::text(S::MenuOpenFolderMany)), Some(H::MenuOpenFolderMany));
+        assert_eq!(item_help(lang::text(S::MenuOpenFolder), 0), Some(H::MenuOpenFolder));
+        assert_eq!(item_help(lang::text(S::MenuOpenFolderMany), MANY_FOLDERS), Some(H::MenuOpenFolderMany));
         assert_eq!(for_menu_text(lang::text(S::ShutdownQuitDownloads)), Some(H::ShutdownQuitDownloads));
         assert_eq!(for_menu_text(lang::text(S::MenuProfiles)), Some(H::MenuProfiles));
         // a label or profile name is not a menu text

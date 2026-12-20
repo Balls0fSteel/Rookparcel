@@ -12,6 +12,7 @@
 #   rpmac.sh start INST [-- ARGS]             `open -g -n` it (env RP_ENV="K=V K=V" passed on);
 #                                             log in INST/app.log; prints the pid
 #   rpmac.sh pids INST                        the pids running INST's executable
+#   rpmac.sh dump INST                        dump all windows with roles, names, focus and values
 #   rpmac.sh menu INST "File" "Sub" "Item"    presses a menu item by accessibility (no focus)
 #   rpmac.sh quit INST                        Quit from the app menu; kill after 30 s
 #   rpmac.sh front                            the frontmost application (to check nothing
@@ -23,7 +24,7 @@ exe() { echo "$1/Rookparcel.app/Contents/MacOS/Rookparcel"; }
 pids() { pgrep -f "^$(exe "$1")( |$)" || true; }
 root() { cd "$(dirname "$0")/../../.." && pwd; }
 
-cmd=${1:?usage: rpmac.sh bundle|prep|start|pids|menu|quit|front|ini ...}
+cmd=${1:?usage: rpmac.sh bundle|prep|start|pids|dump|menu|quit|front|ini ...}
 shift
 case "$cmd" in
 bundle)
@@ -57,6 +58,11 @@ start)
     echo "start: it did not start" >&2; exit 1
     ;;
 pids) pids "${1:?INST}" ;;
+dump)
+    pid=$(pids "${1:?INST}" | head -1)
+    [ -n "$pid" ] || { echo "dump: not running" >&2; exit 1; }
+    nice -n 19 swift "$(dirname "$0")/dump.swift" "$pid"
+    ;;
 menu)
     inst=${1:?INST}; shift
     pid=$(pids "$inst" | head -1); [ -n "$pid" ] || { echo "menu: not running" >&2; exit 1; }

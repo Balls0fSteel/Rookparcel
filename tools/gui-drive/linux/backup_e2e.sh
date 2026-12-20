@@ -37,6 +37,9 @@ main_pid() { for p in $(mine); do tr '\0' ' ' </proc/"$p"/cmdline | grep -q -- '
 profile_pid() { for p in $(mine); do tr '\0' ' ' </proc/"$p"/cmdline | grep -q -- "--profile $1 *\$" && echo "$p"; done | head -1; }
 start() { (setsid nohup "$BIN" >>"$RUN/app.log" 2>&1 &); }
 rows() { D --pid "${1:-$(main_pid)}" tree | grep -o "table row: 'xos-[^']*'" | sort; }
+# frontend::status_text calls a manually stopped torrent Finished once its data has
+# been verified. A restored profile can already have that progress when we read it.
+stopped_rows() { grep -E " % (Stopped|Finished)( |')"; }
 row_of() { rows "${2:-}" | grep "'$1 "; }
 wait_rows() { # until N torrents show and none is checking
   for _ in $(seq 1 60); do
@@ -157,7 +160,7 @@ D click "button:Import"; D wait "label:~Make the profile e2enew"; D click "butto
 sleep 5; D click "button:Close"
 p=$(profile_pid e2enew)
 if [ -n "$p" ] && wait_rows 3 "$p" && row_of xos-single.bin "$p" | grep -q xoslabel \
-   && row_of xos-small.txt "$p" | grep -q Stopped \
+   && row_of xos-small.txt "$p" | stopped_rows >/dev/null \
    && grep -qx lt.proxy_username=xosuser "$HOME/.config/rookparcel/profiles/e2enew/gtk/rookparcel.ini" \
    && [ -f "$HOME/.local/share/rookparcel/profiles/e2enew/gtk/resume.log" ]; then
   pass "5 new profile (8: both XDG folders)"
@@ -240,12 +243,12 @@ for z in ${ZIPS:+"$ZIPS"/*.zip}; do
   labelled=$(echo "$labels" | grep -c .)
   if [ -n "$p" ] && wait_rows 3 "$p"; then
     r=$(rows "$p")
-    # stopped torrents are not checked until they are started (they show 0.0 %)
+    # Start any stopped torrents still waiting for their first check.
     for n in $(echo "$r" | grep Stopped | sed "s/table row: '\([^ ]*\) .*/\1/"); do
       select_row "$n" "$p"; D --pid "$p" click "button:~Hands the selected"
     done
     sleep 4; r2=$(rows "$p")
-    if [ "$(echo "$r" | grep -c Stopped)" = "$stopped" ] && [ "$(echo "$r" | grep -cF "${labels:-no label}")" = "$labelled" ] \
+    if [ "$(echo "$r" | stopped_rows | wc -l)" = "$stopped" ] && [ "$(echo "$r" | grep -cF "${labels:-no label}")" = "$labelled" ] \
        && [ "$(echo "$r2" | grep -c '100.0 %')" = 3 ]; then
       pass "7 $os backup: mapped, 3 at 100 %, $labelled labelled, $stopped stopped"
     else fail "7 $os backup: $r2"; fi

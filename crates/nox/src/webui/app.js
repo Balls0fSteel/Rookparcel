@@ -391,6 +391,14 @@
       const h = document.createElement("div");
       h.className = "hc" + (c.align === "right" ? " r" : "");
       h.dataset.col = id;
+      h.tabIndex = 0;
+      h.setAttribute("role", "button");
+      h.addEventListener("keydown", (ev) => {
+        if (ev.key !== "Enter" && ev.key !== " ") return;
+        ev.preventDefault();
+        clickSort(id);
+        [...hdrRow.children].find((item) => item.dataset.col === id)?.focus();
+      });
       h.textContent = c.title;
       // the whole title (a narrow column clips it), and what a click and a right-click do
       h.title = c.title + "\n" + T("HeaderTip");
@@ -424,16 +432,20 @@
       info.className = "pi";
       const mb = document.createElement("button");
       mb.type = "button";
-      mb.className = "mb";
+      const actions = document.createElement("div");
+      actions.className = "mb";
+      actions.appendChild(mb);
       mb.tabIndex = -1;
       mb.setAttribute("aria-label", T("WebActions"));
       mb.textContent = "⋯";
-      row.append(name, bar, info, mb);
+      for (const cell of [name, bar, info, actions]) cell.setAttribute("role", "gridcell");
+      row.append(name, bar, info, actions);
       return;
     }
     for (const id of cols) {
       const c = colById.get(id);
       const cell = document.createElement("div");
+      cell.setAttribute("role", "gridcell");
       cell.className = "cell" + (c.align === "right" ? " r" : "");
       if (id === "done") {
         cell.classList.add("done");
@@ -697,11 +709,25 @@
   }
 
   // ---- the virtual list ----------------------------------------------------------------
+  function markRow(el, selected, focused) {
+    el.classList.toggle("sel", selected);
+    el.classList.toggle("cur", focused);
+    if (el.getAttribute("aria-selected") !== String(selected)) el.setAttribute("aria-selected", selected);
+  }
+  function markCursor() {
+    const row = pool[cur - winFirst];
+    const id = row && !row.hidden && row._index === cur ? row.id : null;
+    if (body.getAttribute("aria-activedescendant") === id) return;
+    if (id) body.setAttribute("aria-activedescendant", id);
+    else body.removeAttribute("aria-activedescendant");
+  }
   function render() {
+    if (body.getAttribute("aria-rowcount") !== String(total)) body.setAttribute("aria-rowcount", total);
     const cols = viewColumns();
     while (pool.length < ids.length) {
       const el = document.createElement("div");
       el.className = "row";
+      el.id = "torrent-row-" + pool.length;
       el.setAttribute("role", "row");
       buildCells(el, cols);
       spacer.appendChild(el);
@@ -725,10 +751,11 @@
       }
       if (el._gen !== colsGen) buildCells(el, cols);
       if (c && (el._id !== id || el._v !== c.v)) fillRow(el, id, c, cols);
+      if (el._index !== index) el.setAttribute("aria-rowindex", index + 1);
       el._index = index;
-      el.classList.toggle("sel", isSel(id));
-      el.classList.toggle("cur", index === cur);
+      markRow(el, isSel(id), index === cur);
     }
+    markCursor();
   }
   function fillRow(el, id, c, cols) {
     el._id = id;
@@ -802,9 +829,9 @@
   function updateSelClasses() {
     for (const el of pool) {
       if (el.hidden) continue;
-      el.classList.toggle("sel", isSel(el._id));
-      el.classList.toggle("cur", el._index === cur);
+      markRow(el, isSel(el._id), el._index === cur);
     }
+    markCursor();
     updateSelStatus();
   }
   function updateSelStatus() {
@@ -942,6 +969,10 @@
         if (ev.ctrlKey && cur >= 0) focusRow(cur, "add");
         else command("pause");
         break;
+      case "Enter":
+        if (phone) openSheet();
+        else openProps(false);
+        break;
       case "Delete":
         command(ev.shiftKey ? "remove_data" : "remove");
         break;
@@ -1070,6 +1101,7 @@
     sheetOpen = true;
     document.body.classList.add("sheet");
     layerOpened(closeSheet);
+    $("sheet-close").focus({ preventScroll: true });
     const c = cells.get(id);
     const nameAt = viewColumns().indexOf("name");
     $("sheet-title").textContent = c && nameAt >= 0 ? c.c[nameAt] : "";
@@ -1081,6 +1113,7 @@
     sheetOpen = false;
     document.body.classList.remove("sheet");
     layerClosed(closeSheet);
+    if ($("detail").contains(document.activeElement)) body.focus();
     if (phone) setDetail(null);
     syncScrim();
   }
@@ -1088,8 +1121,13 @@
   function setDrawer(open) {
     drawerOpen = open && phone;
     document.body.classList.toggle("drawer", drawerOpen);
-    if (drawerOpen) layerOpened(closeDrawer);
-    else layerClosed(closeDrawer);
+    if (drawerOpen) {
+      layerOpened(closeDrawer);
+      $("tree").querySelector(".item.on button.t")?.focus();
+    } else {
+      layerClosed(closeDrawer);
+      if (phone && $("tree").contains(document.activeElement)) $("tb-menu").focus();
+    }
     $("tb-menu").setAttribute("aria-expanded", String(drawerOpen));
     syncScrim();
   }
@@ -1349,7 +1387,8 @@
         it.dataset.auto = "1";
         it.hidden = filter.category !== c.id;
       }
-      const t = document.createElement("span");
+      const t = document.createElement("button");
+      t.type = "button";
       t.className = "t";
       t.textContent = c.title;
       const n = document.createElement("span");
@@ -1366,7 +1405,8 @@
       const it = document.createElement("div");
       it.className = "item";
       it.dataset.label = l;
-      const t = document.createElement("span");
+      const t = document.createElement("button");
+      t.type = "button";
       t.className = "t";
       t.textContent = l || T("CatNoLabel");
       t.title = t.textContent;
@@ -1389,7 +1429,8 @@
       const it = document.createElement("div");
       it.className = "item";
       it.dataset.tag = name;
-      const t = document.createElement("span");
+      const t = document.createElement("button");
+      t.type = "button";
       t.className = "t";
       t.textContent = name || T("CatNoTag");
       t.title = t.textContent;
@@ -1428,6 +1469,7 @@
             ? it.dataset.label === filter.label
             : it.dataset.cat === filter.category;
       it.classList.toggle("on", on);
+      it.querySelector(".t").setAttribute("aria-pressed", on);
     }
   }
   /// Shows every torrent again (the selected label or tag went away).
@@ -1552,6 +1594,7 @@
     setText("st-net", s.net || "");
     // stopped by the transfer cap: a click opens its page (D108), as µTorrent's status bar did
     $("st-net").classList.toggle("link", !!s.cap_stopped);
+    $("st-net").disabled = !s.cap_stopped;
     capNotice(s.cap_notice, s.cap_seq);
     for (const id of ["st-net", "st-dht"]) {
       const el = $(id);
@@ -1948,11 +1991,18 @@
         if (typeof it !== "object") continue;
         if (it.key && checks.has(it.key)) {
           it.chk = checks.get(it.key);
-          if (it.el) it.el.classList.toggle("chk", it.chk);
+          if (it.el) {
+            it.el.classList.toggle("chk", it.chk);
+            it.el.setAttribute("role", "menuitemcheckbox");
+            it.el.setAttribute("aria-checked", it.chk);
+          }
         }
         if (it.key && grey.has(it.key)) {
           it.dis = grey.get(it.key);
-          if (it.el) it.el.classList.toggle("dis", it.dis);
+          if (it.el) {
+            it.el.classList.toggle("dis", it.dis);
+            it.el.setAttribute("aria-disabled", it.dis);
+          }
         }
         if (it.sub) walk(it.sub);
       }
@@ -1963,25 +2013,25 @@
   // ---- menus ---------------------------------------------------------------------------
   const menus = []; // open menu elements, root first
   /// Where menus live: inside the topmost open dialog (a modal dialog's top layer covers the
-  /// page and makes the rest of it inert), else the body.
+  /// page and makes the rest of it inert), else the main landmark.
   function menuHost() {
     const open = document.querySelectorAll("dialog[open]");
-    return open.length ? open[open.length - 1] : document.body;
+    return open.length ? open[open.length - 1] : $("app");
   }
   function openMenu(items, x, y) {
     closeMenu();
     const root = $("menu");
     const host = menuHost();
     if (root.parentNode !== host) host.appendChild(root);
+    root._opener = document.activeElement;
     buildMenu(root, items);
     showMenuAt(root, x, y);
     menus.push(root);
+    root.focus({ preventScroll: true });
     layerOpened(closeMenu);
     syncScrim();
-    setTimeout(() => {
-      document.addEventListener("pointerdown", onDocPointer, true);
-      document.addEventListener("keydown", onMenuKey, true);
-    });
+    document.addEventListener("pointerdown", onDocPointer, true);
+    document.addEventListener("keydown", onMenuKey, true);
     window.addEventListener("blur", closeMenu, { once: true });
   }
   function buildMenu(el, items) {
@@ -1990,6 +2040,7 @@
     // a phone's menu is a sheet from the bottom, and a submenu replaces it (with a way back)
     el.className = "menu" + (phone ? " sheet" : "");
     el.setAttribute("role", "menu");
+    el.tabIndex = -1;
     el._items = items;
     for (const it of items) {
       if (it === "-") {
@@ -2005,6 +2056,8 @@
       mi.setAttribute("role", check ? "menuitemcheckbox" : "menuitem");
       if (check) mi.setAttribute("aria-checked", String(it.chk));
       if (it.dis) mi.setAttribute("aria-disabled", "true");
+      mi.tabIndex = -1;
+      if (it.sub) mi.setAttribute("aria-haspopup", "menu");
       mi.textContent = it.label;
       if (it.hint) mi.title = it.hint;
       it.el = mi;
@@ -2077,6 +2130,8 @@
     if (root) {
       root.hidden = true;
       root.textContent = "";
+      root._opener?.focus({ preventScroll: true });
+      root._opener = null;
     }
     document.removeEventListener("pointerdown", onDocPointer, true);
     document.removeEventListener("keydown", onMenuKey, true);
@@ -2091,21 +2146,34 @@
     if (!menu) return;
     const items = [...menu.children].filter((c) => c.classList.contains("mi"));
     const at = items.findIndex((c) => c.classList.contains("open"));
-    const step = (d) => {
-      let i = at;
+    const step = (d, start = at) => {
+      let i = start;
       for (let n = 0; n < items.length; n++) {
         i = (i + d + items.length) % items.length;
         if (!items[i].classList.contains("dis")) break;
       }
       highlight(menu, items[i]);
+      items[i]?.focus();
     };
     // right to left, a submenu opens towards the left
+    if (ev.key === "Tab") {
+      closeMenu();
+      return;
+    }
     const flip = { ArrowLeft: "ArrowRight", ArrowRight: "ArrowLeft" };
     switch (RTL ? flip[ev.key] || ev.key : ev.key) {
       case "Escape":
+      case "ArrowLeft":
         if (menus.length > 1) {
           menus.pop().remove();
-        } else closeMenu();
+          menu._parent.querySelector(".mi.open")?.focus();
+        } else if (ev.key === "Escape") closeMenu();
+        break;
+      case "Home":
+        step(1, -1);
+        break;
+      case "End":
+        step(-1, 0);
         break;
       case "ArrowDown":
         step(1);
@@ -2118,11 +2186,11 @@
           openSub(menu, items[at], items[at]._item.sub);
           const sub = menus[menus.length - 1];
           const first = sub.querySelector(".mi:not(.dis)");
-          if (first) highlight(sub, first);
+          if (first) {
+            highlight(sub, first);
+            first.focus();
+          }
         }
-        break;
-      case "ArrowLeft":
-        if (menus.length > 1) menus.pop().remove();
         break;
       case "Enter":
       case " ":
@@ -2394,7 +2462,7 @@
         (m.groups || []).forEach((g, gi) => {
           let grp = groups[gi];
           if (!grp) {
-            const h = document.createElement("h4");
+            const h = document.createElement("h2");
             const pairs = document.createElement("div");
             pairs.className = "pairs";
             el.append(h, pairs);
@@ -3513,16 +3581,45 @@
     };
   }
 
+  // One stop per tab strip. The detail tabs reuse a panel, RSS keeps one per tab.
+  function selectTab(strip, selected) {
+    for (const b of strip.children) {
+      const active = b.dataset.tab === selected;
+      const panel = strip.id === "tabs" ? $("tab-body") : rssDlg.querySelector('.rss-page[data-tab="' + b.dataset.tab + '"]');
+      b.id = strip.id + "-" + b.dataset.tab;
+      if (!panel.id) panel.id = b.id + "-panel";
+      panel.setAttribute("role", "tabpanel");
+      if (active || strip.id !== "tabs") panel.setAttribute("aria-labelledby", b.id);
+      b.setAttribute("aria-controls", panel.id);
+      b.setAttribute("aria-selected", active);
+      b.tabIndex = active ? 0 : -1;
+      b.classList.toggle("on", active);
+    }
+  }
+  for (const strip of [$("tabs"), $("rss-tabs")]) {
+    strip.addEventListener("keydown", (ev) => {
+      const tabs = [...strip.children];
+      let i = tabs.indexOf(ev.target);
+      if (ev.key === "Home") i = 0;
+      else if (ev.key === "End") i = tabs.length - 1;
+      else if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") {
+        i = (i + tabs.length + ((ev.key === "ArrowRight") !== RTL ? 1 : -1)) % tabs.length;
+      } else return;
+      ev.preventDefault();
+      tabs[i].focus();
+      tabs[i].click();
+    });
+  }
   $("tabs").addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-tab]");
     if (!b || b.dataset.tab === detailTab) return;
     detailTab = b.dataset.tab;
     store.set("pa.tab", detailTab);
-    for (const t of $("tabs").children) t.classList.toggle("on", t === b);
+    selectTab($("tabs"), detailTab);
     clearDetail();
     if (detailId) sendDetail();
   });
-  for (const t of $("tabs").children) t.classList.toggle("on", t.dataset.tab === detailTab);
+  selectTab($("tabs"), detailTab);
 
   // ---- adding: the Add New Torrent dialog --------------------------------------------------
   // A .torrent (the Add Torrent button, a drop) is parsed by the server first (pa/torrent-info)
@@ -3931,6 +4028,12 @@
     for (const [title, cls] of [["", "c"], [T("ColName"), ""], [T("ColSize"), "r"], [T("ColPriority"), ""]]) {
       const th = document.createElement("th");
       th.textContent = title;
+      if (!title) {
+        const label = document.createElement("span");
+        label.className = "sr-only";
+        label.textContent = T("MenuDownload");
+        th.appendChild(label);
+      }
       if (cls) th.className = cls;
       hr.appendChild(th);
     }
@@ -3947,6 +4050,7 @@
       const cb = document.createElement("input");
       cb.type = "checkbox";
       cb.tabIndex = -1;
+      cb.setAttribute("aria-label", node.name);
       if (node.dir) {
         cb.checked = node.wanted > 0 && node.wanted === node.files;
         cb.indeterminate = node.wanted > 0 && node.wanted < node.files;
@@ -4341,7 +4445,8 @@
     for (const f of rssModel.feeds) {
       const it = rssEl("div", "fitem rss-t");
       it.dataset.feed = f.id;
-      const t = rssEl("span", "t", f.name);
+      const t = rssEl("button", "t", f.name);
+      t.type = "button";
       t.title = f.status;
       it.append(t, rssEl("span", "n", String(f.items)));
       tree.appendChild(it);
@@ -4369,7 +4474,7 @@
     rssDlg.close();
     // the filters may have changed: they run over the feeds' current items
     pa("rss/process", {}).catch(() => {});
-    body.focus();
+    if (document.activeElement === document.body) body.focus();
   }
   rssDlg.addEventListener("close", () => layerClosed(closeRss));
   rssDlg.addEventListener("cancel", (ev) => {
@@ -4382,7 +4487,7 @@
   function rssShowTab(tab) {
     rssTab = tab;
     store.set("pa.rssTab", tab);
-    for (const b of $("rss-tabs").children) b.classList.toggle("on", b.dataset.tab === tab);
+    selectTab($("rss-tabs"), tab);
     for (const p of rssDlg.querySelectorAll(".rss-page")) p.hidden = p.dataset.tab !== tab;
     if (tab === "items" && rssModel) rssLoadItems();
   }
@@ -4393,6 +4498,8 @@
 
   // a list of rows, one picked; `check` adds the check boxes of the filter list
   function rssList(el, rows, picked, check) {
+    const active = document.activeElement;
+    const restore = el.contains(active) && active.closest(".rss-row");
     el.textContent = "";
     rows.forEach(([key, text, on, tip]) => {
       const r = rssEl("div", "rss-row" + (key === picked ? " on" : ""));
@@ -4402,10 +4509,18 @@
         const c = rssEl("input");
         c.type = "checkbox";
         c.checked = on;
+        c.setAttribute("aria-label", text);
         r.appendChild(c);
       }
-      r.appendChild(rssEl("span", "", text));
+      const preview = el.id === "rss-preview";
+      const title = rssEl(preview ? "span" : "button", "", text);
+      if (!preview) {
+        title.type = "button";
+        title.setAttribute("aria-pressed", key === picked);
+      }
+      r.appendChild(title);
       el.appendChild(r);
+      if (restore && restore.dataset.key === r.dataset.key) r.querySelector(active.tagName).focus();
     });
   }
 
@@ -4590,7 +4705,7 @@
       rssPreview();
     }, now ? 0 : 400);
     if (k === "name") {
-      const row = $("rss-filter-list").querySelector(".rss-row.on span");
+      const row = $("rss-filter-list").querySelector(".rss-row.on button");
       if (row) row.textContent = v;
     }
   }
@@ -4633,7 +4748,10 @@
       return;
     }
     rssFilter = id;
-    for (const x of $("rss-filter-list").children) x.classList.toggle("on", x === r);
+    for (const x of $("rss-filter-list").children) {
+      x.classList.toggle("on", x === r);
+      x.querySelector("button").setAttribute("aria-pressed", x === r);
+    }
     rssShowFilter();
   });
   $("rss-filter-add").addEventListener("click", async () => {
@@ -4740,7 +4858,7 @@
   function closeFind() {
     if (!findDlg.open) return;
     findDlg.close();
-    body.focus();
+    if (document.activeElement === document.body) body.focus();
   }
   findDlg.addEventListener("close", () => layerClosed(closeFind));
   findDlg.addEventListener("cancel", (ev) => {
@@ -5299,7 +5417,7 @@
     if (prefsDlg.open) prefsDlg.close();
     prefsEdits = new Map();
     adv = null;
-    body.focus();
+    if (document.activeElement === document.body) body.focus();
   }
 
   // the tree
@@ -5709,7 +5827,9 @@
       s.textContent = SCHED_DAYS[d];
       grid.appendChild(s);
       for (let h = 0; h < 24; h++) {
-        const c = document.createElement("span");
+        const c = document.createElement("button");
+        c.type = "button";
+        c.tabIndex = cells.length === 0 ? 0 : -1;
         c.className = "sched-c";
         c.dataset.i = d * 24 + h;
         grid.appendChild(c);
@@ -5730,20 +5850,46 @@
     }
     const paint = () => {
       const t = table();
-      cells.forEach((c, i) => (c.className = "sched-c m" + t[i]));
-    };
-    const describe = (i) => {
-      const t = table();
-      const d = Math.floor(i / 24), h = i % 24;
       const two = (n) => String(n).padStart(2, "0");
-      info.textContent = T("SchedHover", { day: SCHED_DAYS[d], from: two(h), to: two((h + 1) % 24), mode: SCHED_MODES[t[i]] });
+      cells.forEach((c, i) => {
+        if (c.className === "sched-c m" + t[i]) return;
+        c.className = "sched-c m" + t[i];
+        const h = i % 24;
+        c.setAttribute("aria-label", T("SchedHover", {
+          day: SCHED_DAYS[Math.floor(i / 24)], from: two(h), to: two((h + 1) % 24), mode: SCHED_MODES[t[i]],
+        }));
+      });
     };
+    const describe = (i) => { info.textContent = cells[i].getAttribute("aria-label"); };
     const setCell = (i, code) => {
       const t = table();
       if (t[i] === code) return;
       prefSet(id, t.slice(0, i) + code + t.slice(i + 1));
       paint();
     };
+    grid.addEventListener("focusin", (ev) => {
+      const i = Number(ev.target.dataset.i);
+      for (const cell of cells) cell.tabIndex = cell === ev.target ? 0 : -1;
+      describe(i);
+    });
+    grid.addEventListener("keydown", (ev) => {
+      const i = Number(ev.target.dataset.i);
+      const step = RTL ? -1 : 1;
+      const delta = { ArrowLeft: -step, ArrowRight: step, ArrowUp: -24, ArrowDown: 24,
+        Home: -(i % 24), End: 23 - (i % 24) }[ev.key];
+      if (delta === undefined) return;
+      ev.preventDefault();
+      // Horizontal movement stays within the current day, like the desktop grids.
+      if (Math.abs(delta) === 1 && Math.floor(i / 24) !== Math.floor((i + delta) / 24)) return;
+      cells[i + delta]?.focus();
+    });
+    // Pointer presses paint on down. Keyboard and assistive activation send a click alone.
+    grid.addEventListener("click", (ev) => {
+      if (ev.detail || !ev.target.matches(".sched-c:enabled")) return;
+      const i = Number(ev.target.dataset.i);
+      setCell(i, SCHED_NEXT[table()[i]]);
+      describe(i);
+    });
     let painting = null;
     let last = null; // the cell the drag last painted
     // every cell on the line from `last` to `i`, so a fast drag leaves no gaps
@@ -6027,7 +6173,8 @@
 
     const ed = document.createElement("div");
     ed.className = "adv-edit";
-    const vl = document.createElement("span");
+    const vl = document.createElement("label");
+    vl.htmlFor = "adv-value";
     vl.textContent = T("PrefValue");
     const value = document.createElement("input");
     value.type = "text";
@@ -6062,11 +6209,23 @@
       advFilter = filt.value.trim().toLowerCase();
       fillAdvanced();
     });
+    tbody.addEventListener("keydown", (ev) => {
+      const tr = ev.target;
+      const next = { ArrowDown: tr.nextElementSibling, ArrowUp: tr.previousElementSibling,
+        Home: tbody.firstElementChild, End: tbody.lastElementChild, Enter: tr, " ": tr }[ev.key];
+      if (!next) return;
+      ev.preventDefault();
+      next.click();
+      next.focus();
+    });
     tbody.addEventListener("click", (ev) => {
       const tr = ev.target.closest("tr[data-id]");
       if (!tr) return;
       advSel = tr.dataset.id;
-      for (const r of tbody.children) r.classList.toggle("sel", r.dataset.id === advSel);
+      for (const r of tbody.children) {
+        r.classList.toggle("sel", r === tr);
+        r.tabIndex = r === tr ? 0 : -1;
+      }
       showAdvEditor();
     });
     tbody.addEventListener("dblclick", (ev) => {
@@ -6097,6 +6256,8 @@
       tbody.appendChild(tr);
     }
     if (advSel && !ids.includes(advSel)) advSel = null;
+    const entry = tbody.querySelector(".sel") || tbody.firstElementChild;
+    if (entry) entry.tabIndex = 0;
     showAdvEditor();
   }
   /// The value field for the selected row: True / False for switches, a text field otherwise.
@@ -6319,7 +6480,7 @@
   function closeProps() {
     if (propsDlg.open) propsDlg.close();
     props = null;
-    body.focus();
+    if (document.activeElement === document.body) body.focus();
   }
   /// The slot count and the goal's values are edited only while their override is not off,
   /// Initial Seeding only when every torrent is a seed, the download order only while some

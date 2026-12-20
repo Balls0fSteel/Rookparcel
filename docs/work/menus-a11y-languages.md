@@ -18,6 +18,25 @@ Use count-neutral wording throughout. Retain the five documentation languages.
 - [ ] Tag and check the draft, real language download and versioned Docker image.
   Keep latest unchanged until publication.
 
+## Verification in 1.3.58
+
+- Windows UI Automation read General's fields, changed with the selection, reached a field
+  using Tab and moved to the end. The keyboard copy test compares the selected value and the
+  full text. It does not write to the clipboard. The scheduler announced the selected mode
+  through UI Automation. Audited detail tabs, Preferences and the main dialogs. Guest focus
+  prevented a final Add Torrent pass. Bitmap checks covered English and Arabic, both themes
+  and 96, 120, 144 and 192 DPI. Exit and checkable menu choices keep their native space.
+- GTK AT-SPI exposed seven tabs, 15 Preferences pages and the main dialogs. Fixed labels in
+  Add, Create, Properties and RSS. Arrows and Space changed the scheduler's hour and mode.
+  Local backup checks passed across reruns, including restored completed torrents.
+- Mac tests loaded the menu symbols and checked keyboard shortcuts. Quit and system selectors
+  stay with AppKit. Dynamic choices with check marks have no added symbol. The external
+  accessibility driver lacked permission for a live run.
+- Headless Chrome passed 39 views in light English and 39 in dark Arabic. The checks include
+  the mobile drawer, menu focus and scheduler edits at day boundaries.
+- Still unverified are live Narrator, Orca and VoiceOver, visual menu appearance and clipping,
+  actual clipboard writes, and script rendering. Keep these separate from automated tests.
+
 ## What the survey found (2026-12-19)
 
 ### Menu icons
@@ -111,26 +130,26 @@ Icons come from `rookparcel_frontend::icons::UiIcon` (Win32, GTK) and SF Symbols
 Done when every menu item on Win32 and macOS 26+ that is not check-marked has an icon (or is
 on a short written list of items left bare on purpose), and a test keeps it that way.
 
-- [ ] A1 **Mac (the visible gap).** In `menu.rs` `make()`, for `Item::Cmd` and `Item::Sub`, set
+- [x] A1 **Mac (the visible gap).** In `menu.rs` `make()`, for `Item::Cmd` and `Item::Sub`, set
   an image from `symbols::command` (submenus need a symbol per `Role` or per title) **only on
   macOS 26 and later**. Earlier systems show no menu icons, and D98's 1.2 line serves them.
   Check items keep no image (the mark and an image fight). Use `images::symbol` so the PNG
   fallback still applies. First look at what AppKit itself draws for Settings, About, Hide,
   Quit on macOS 26, and use the same symbols for ours.
-- [ ] A2 Fill the missing commands in `symbols::command` (list above), SF Symbols 2 names only
+- [x] A2 Fill the missing commands in `symbols::command` (list above), SF Symbols 2 names only
   (the existing test checks the form, not existence; consider a macOS-only test that
   `NSImage(systemSymbolName:)` returns Some for every name).
-- [ ] A3 **Win32.** Add `command_icon` entries: `EXPORT_BACKUP` (an export icon; draw one if the
+- [x] A3 **Win32.** Add `command_icon` entries: `EXPORT_BACKUP` (an export icon; draw one if the
   set has none: the D27 bold set, `assets/`), `LOCK` → `Lock`, `SETUP_GUIDE`, `STATISTICS`,
   `WHATS_NEW`, `DONATE`, `PROFILE_NEW`, `PROFILE_SHORTCUT`, `PROFILE_FOLDER` → `OpenFolder`;
   `submenu_icon` for Export/Import, Profiles, Columns. Exit stays bare (BACKLOG records it was
   chosen). New icons need artwork in light and dark at 16/20/24/32 px (BACKLOG "UI icon coverage").
-- [ ] A4 Walk the Win32 context menus (torrent list, tray, Files tab, RSS, Add dialog, the
+- [x] A4 Walk the Win32 context menus (torrent list, tray, Files tab, RSS, Add dialog, the
   category list's) the same way; list what is left bare and why.
-- [ ] A5 A test per GUI: every command in a menu has an icon or is on the allow-list. Mac's
+- [x] A5 A test per GUI: every command in a menu has an icon or is on the allow-list. Mac's
   tree is plain data and testable anywhere; on Win32, build `main_menu()` in the window
   tests and walk it.
-- [ ] A6 Keep GTK menus native.
+- [x] A6 Keep GTK menus native.
 - [ ] A7 Check on screen through the gui-drive tools: light, dark, 100-200 % DPI, an RTL
   language (mirrored menus may mirror bitmaps: BACKLOG).
 
@@ -142,15 +161,15 @@ menu or dialog has two items with one access key in any of the shipped languages
 
 ### B1 Shortcut and access-key tests (start here: cheap, no decisions)
 
-- [ ] Win32: a test that the accelerator table has no repeated key+modifier set. Move the
+- [x] Win32: a test that the accelerator table has no repeated key+modifier set. Move the
   table into a function so the test can read it.
-- [ ] GTK: the same over the `set_accels_for_action` lists, including `LIST_KEYS`, and across
+- [x] GTK: the same over the `set_accels_for_action` lists, including `LIST_KEYS`, and across
   actions shared between `app.` and `win.`.
-- [ ] **Found 2026-12-19:** `tools/lang/check_lng.py` (written for D110) already checks the
+- [x] **Found 2026-12-19:** `tools/lang/check_lng.py` (written for D110) already checks the
   main menu bar's menus. It finds 24 of the 34 older tables giving two items of the **Options**
   menu one access key (ar 4, tr 4, bg/el/fi/fr/hr/id/nb 3, cs/da/he/hu/it/sk/sr/sv/vi 2,
   ca/de/fa/nl/pl/ru 1): `python3 tools/lang/check_lng.py crates/frontend/lang/*.lng`. Fix them.
-- [ ] All languages: generalize `a_pages_access_keys_differ` to menus. Give each menu its list
+- [x] All languages: generalize `a_pages_access_keys_differ` to menus. Give each menu its list
   of string keys (the menu builders already name them; a shared list in `frontend` that the
   builders and the test both use is best) and assert no two items share an access key per
   language. Fix the clashes it finds in the `.lng` files. Then do the same for dialogs whose
@@ -161,11 +180,11 @@ menu or dialog has two items with one access key in any of the shipped languages
 
 ### B2 Audit with the gui-drive tools
 
-- [ ] Add a "dump the accessibility tree" mode to each driver (`RpUia.psm1`, `rpdrive.py`,
+- [x] Add a "dump the accessibility tree" mode to each driver (`RpUia.psm1`, `rpdrive.py`,
   `rpmac.sh`). It lists every focusable element with its role, name and value, and flags those
   with an empty name. Run it over the main window, each detail tab, Preferences (every page),
   Add Torrent, Create, RSS, Properties, Setup Guide, the backup wizard.
-- [ ] Record the findings per GUI in this file. Fix the small ones (missing names, labels not
+- [x] Record the findings per GUI in this file. Fix the small ones (missing names, labels not
   linked to their fields, tab order) as found.
 - [ ] Check keyboard-only use: everything reachable by Tab/arrows, visible focus, Esc closes
   dialogs.
@@ -185,7 +204,7 @@ menu or dialog has two items with one access key in any of the shipped languages
 
 ### B4 Web UI
 
-- [ ] Run an automated check (axe-core in a headless browser) over the Web UI pages; fix
+- [x] Run an automated check (axe-core in a headless browser) over the Web UI pages; fix
   missing labels, contrast, landmarks. Keep it out of the shipped page.
 
 ## Track C: languages (D110)

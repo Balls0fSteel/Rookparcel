@@ -79,10 +79,11 @@ $w   = Wait-RpWindow -ProcessId $pid -Title 'Rookparcel*'
 Invoke-RpMenu $w @('File', 'Export/Import', 'Export Backup...')
 $dlg = Wait-RpWindow -ProcessId $pid -Title 'Export Backup'
 Set-RpCheck (Find-RpControl -Parent $dlg -ControlType CheckBox -Name 'Include passwords and keys')
+Get-RpAccessibility $dlg | Format-Table -Wrap # role, name, value and MissingName for keyboard controls
+Show-RpTree $dlg 3        # names, types, automation ids: to find a control
 Push-RpButton $dlg 'Save'
 Complete-RpFileDialog -ProcessId $pid -Title 'Save Backup As' -Path C:\out\b.zip -Overwrite
 $box = Wait-RpMessageBox -ProcessId $pid; $box.Text; Close-RpMessageBox $box 'OK'
-Show-RpTree $dlg 3        # names, types, automation ids: to find a control
 ```
 
 Names are compared without the `&` of access keys, a tab and shortcut, or a trailing `...`;
@@ -115,3 +116,26 @@ with a screenshot.
   `Write-RpSeed` drops the guard, as a new file has none.
 - The Store copy's AppData folder is private when it made the folder itself: unpackaged
   programs (this harness too) find it under `%LOCALAPPDATA%\Packages\<family>\LocalCache\Roaming\Rookparcel`.
+
+## Keyboard and UI Automation
+
+In an isolated Windows desktop session, from the repository root, run
+
+```powershell
+.\tools\gui-drive\windows\accessibility.ps1 -Exe .\target\debug\rookparcel.exe
+```
+
+This starts a private portable demo, walks the detail tabs, Preferences and major
+dialogs, and reports empty names. It checks selection changes, General field
+navigation, chart values and scheduler edits. It sends keys to the demo and
+removes its temporary copy on exit. The count includes blank list cells. The
+summary omits their IDs to keep the controls easy to find.
+
+Run `Get-RpAccessibility $main` on each detail tab and on the active window of each
+dialog or wizard page. Use a disposable demo profile. The dump skips password
+values but may contain file names, URLs, paths and other private data.
+For General, filter on `Class -eq 'RookparcelGeneralField'`. Check that Tab from
+the tab strip enters the fields, arrows and Home/End reveal the focused field,
+Ctrl+C copies its value, and Ctrl+Shift+C copies all fields. Change torrents
+and compare the dump again. For Scheduler, enable the schedule, Tab into the
+grid and compare the reported day, hour and mode before and after arrows and Space.

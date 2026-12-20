@@ -55,3 +55,10 @@ tools/gui-drive/linux/session.sh down ~/gd
   location and press Open/Save/Select.
 - Two programs in one run: `--pid` picks one (each profile is an application of its own on the
   bus, `io.github.balls0fsteel.Rookparcel.profile_<name>`).
+
+## Accessibility inspection
+
+Run `rpdrive.py dump` with the desired tab, page or dialog open. The dump includes roles, names,
+focus and values and flags focusable items without names as `UNNAMED`. Inspect the parent
+and children too, since composite controls can share a label. Use a disposable test profile.
+Secure fields are redacted but other values can include private data. Keep dumps local.

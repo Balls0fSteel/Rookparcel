@@ -1732,7 +1732,7 @@ fn build_at(points: Option<u16>) -> (Vec<u16>, Vec<(u16, u16)>) {
     b.ctl(STATIC, ID_CAP_USAGE, C | SS_NOPREFIX, [8, 181, 214, 40], "");
     b.ctl(BUTTON, ID_CAP_RESET, PUSH, [226, 180, 76, 14], tr!(CapReset));
     b.ctl(BUTTON, ID_CAP_RESUME, PUSH, [226, 197, 76, 14], tr!(CapResume));
-    b.ctl(Class::Name(crate::cap_chart::CLASS), ID_CAP_CHART, C, [8, 223, 294, 49], "");
+    b.ctl(Class::Name(crate::cap_chart::CLASS), ID_CAP_CHART, TAB, [8, 223, 294, 49], "");
 
     b.page(PAGE_QUEUEING);
     b.group([0, 0, W, 78], tr!(PrefQueue));
@@ -1750,7 +1750,7 @@ fn build_at(points: Option<u16>) -> (Vec<u16>, Vec<(u16, u16)>) {
     b.page(PAGE_SCHEDULER);
     b.ctl(BUTTON, ID_SCHED, CHECK, [0, 0, 200, 10], tr!(PrefScheduler));
     b.group([0, 14, W, 132], tr!(PrefSchedTable));
-    b.ctl(Class::Name(crate::sched_grid::CLASS), ID_SCHED_GRID, C, [6, 25, W - 12, 117], "");
+    b.ctl(Class::Name(crate::sched_grid::CLASS), ID_SCHED_GRID, TAB, [6, 25, W - 12, 117], "");
     b.group([0, 152, W, 64], tr!(PrefSchedSettings));
     b.number(165, ID_SCHED_UL, NUMBER, tr!(PrefSchedUp));
     b.number(181, ID_SCHED_DL, NUMBER, tr!(PrefSchedDown));
@@ -2262,6 +2262,28 @@ unsafe fn init(dlg: HWND, st: &mut State<'_>) {
         let page = st.page;
         send(tree, TVM_SELECTITEM, TVGN_CARET as usize, st.tree_items[page]);
         show_page(dlg, st, page);
+        crate::uia::label(tree, tr!(PrefTitle));
+        crate::uia::label(lv, tr!(PageAdvanced));
+        crate::uia::label(item(dlg, ID_CAP_UNIT), tr!(PrefCapAmount));
+        for (field, caption) in [
+            (ID_EXCLUDE_LIST, ID_EXCLUDE),
+            (ID_MOVE_DIR, ID_MOVE),
+            (ID_STORE_DIR, ID_STORE),
+            (ID_MOVE_TORRENTS_DIR, ID_MOVE_TORRENTS),
+            (ID_AUTOLOAD_DIR, ID_AUTOLOAD),
+            (ID_IPF_PATH, ID_IPF),
+            (ID_IPF_URL, ID_IPF_FROM_URL),
+            (ID_SEED_LIMIT_KIB, ID_SEED_LIMIT),
+            (ID_CHECK_RATE_MB, ID_CHECK_RATE_LIMIT),
+            (ID_CACHE_MB, ID_CACHE_OVERRIDE),
+            (ID_CACHE_EXPIRY, ID_CACHE_EXPIRE),
+            (ID_TRK_LIST, ID_TRK_APPEND),
+            (ID_TRK_URL, ID_TRK_FROM_URL),
+            (ID_RUN_ADDED, ID_RUN_ADDED_ON),
+            (ID_RUN_FINISHED, ID_RUN_FINISHED_ON),
+        ] {
+            crate::uia::label(item(dlg, field), &crate::util::window_text(item(dlg, caption)));
+        }
     }
 }
 
@@ -6247,6 +6269,10 @@ mod tests {
             SendMessageW(grid, WM_MOUSEMOVE, 1, at(0, 3));
             SendMessageW(grid, WM_LBUTTONUP, 0, at(0, 3));
             SendMessageW(grid, WM_MOUSEMOVE, 0, at(0, 4));
+            use windows_sys::Win32::UI::Input::KeyboardAndMouse::{VK_DOWN, VK_END, VK_SPACE};
+            for key in [VK_DOWN, VK_END, VK_SPACE] {
+                SendMessageW(grid, windows_sys::Win32::UI::WindowsAndMessaging::WM_KEYDOWN, key as usize, 0);
+            }
         }
         f.set(ID_SCHED_UL, "20");
         f.set(ID_SCHED_DL, "300");
@@ -6258,6 +6284,7 @@ mod tests {
         let row: Vec<Mode> = (0..5).map(|h| s.get(0, h)).collect();
         assert_eq!(row, [Mode::Full, Mode::Limited, Mode::Limited, Mode::Limited, Mode::Full]);
         assert_eq!(s.get(2, 5), Mode::Off);
+        assert_eq!(s.get(1, 23), Mode::Limited);
         // an untouched grid keeps a table set elsewhere (the controls are rewritten on Apply)
         f.st.opts.gui.schedule.set(6, 23, Mode::SeedOnly);
         unsafe { write_controls(f.dlg, &mut f.st) };

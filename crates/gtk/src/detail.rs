@@ -334,6 +334,7 @@ impl Details {
             SpeedGraph::ALL.iter().map(|g| lang::gtk_mnemonic(g.label()).replace('_', "")).collect();
         let label_refs: Vec<&str> = labels.iter().map(String::as_str).collect();
         let speed_dd = gtk::DropDown::from_strings(&label_refs);
+        speed_dd.update_property(&[gtk::accessible::Property::Label(lang::text(Tab::Speed.title()))]);
         let speed_bar = strip();
         speed_bar.append(&speed_dd);
         let speed_page = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -671,6 +672,7 @@ impl Details {
                 })
                 .unwrap_or_default();
                 set_text(&self.pieces_summary, &summary);
+                self.piece_map.describe(lang::text(Tab::Pieces.title()), &summary);
                 if self.map_pieces.replace(n) != n {
                     self.piece_map.queue_resize();
                 }
@@ -679,9 +681,22 @@ impl Details {
             }
             Tab::Speed => {
                 let g = self.speed_mode.get();
-                if g != SpeedGraph::Rates {
+                let summary = if g == SpeedGraph::Rates {
+                    let (down, up) = with(peek, |d, _| d.speed.back().copied()).flatten().unwrap_or_default();
+                    format!(
+                        "{}, {}",
+                        tr!(SpeedDownload, rate = fmt::speed_always(down)),
+                        tr!(SpeedUpload, rate = fmt::speed_always(up))
+                    )
+                } else {
                     self.refresh_speed_chart(g);
-                }
+                    match self.speed_chart.borrow().as_ref() {
+                        None => tr!(CapOff).to_owned(),
+                        Some(_) if g == SpeedGraph::Cap => transfer_cap::used_text(&transfer_cap::status()),
+                        Some(chart) => chart.summary(),
+                    }
+                };
+                self.speed.describe(&lang::plain(g.label()), &summary);
                 self.speed.queue_draw();
             }
             Tab::Logger => {
@@ -949,6 +964,7 @@ impl General {
         for ((l, c, v), (label, value)) in self.bars.iter().zip(&g.bars) {
             set_text(l, label);
             set_text(v, value);
+            c.describe(label, value);
             c.queue_draw();
         }
         // held or marked by the fake download check: the Status column's text, and why (D93)

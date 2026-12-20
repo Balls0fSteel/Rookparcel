@@ -8,9 +8,10 @@
 use std::mem::zeroed;
 use std::ptr::null;
 
-use rookparcel_frontend::lang;
 use rookparcel_frontend::scheduler::{CELLS, DAY_NAMES, DAYS, HOURS, Mode, drag_line, hover_text};
+use rookparcel_frontend::{lang, scheduler::GridKey, tr};
 use windows_sys::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows_sys::Win32::Graphics::Gdi::DrawFocusRect;
 use windows_sys::Win32::Graphics::Gdi::{
     BeginPaint, BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, CreateSolidBrush, DT_CALCRECT, DT_CENTER,
     DT_END_ELLIPSIS, DT_LEFT, DT_RTLREADING, DT_SINGLELINE, DT_VCENTER, DeleteDC, DeleteObject, DrawTextW,
@@ -18,7 +19,13 @@ use windows_sys::Win32::Graphics::Gdi::{
     SetBkMode, SetTextColor, TRANSPARENT,
 };
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+    GetFocus, SetFocus, VK_DOWN, VK_END, VK_HOME, VK_LEFT, VK_RIGHT, VK_SPACE, VK_UP,
+};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{IsWindowEnabled, ReleaseCapture, SetCapture};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    DLGC_WANTARROWS, DLGC_WANTCHARS, WM_GETDLGCODE, WM_GETOBJECT, WM_KEYDOWN, WM_KILLFOCUS, WM_SETFOCUS,
+};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     DefWindowProcW, GWLP_USERDATA, GetClassNameW, GetClientRect, GetParent, GetWindowLongPtrW, IDC_ARROW,
     LoadCursorW, RegisterClassExW, SetWindowLongPtrW, WM_CAPTURECHANGED, WM_ENABLE, WM_ERASEBKGND,
@@ -46,7 +53,12 @@ unsafe fn with_grid<R>(hwnd: HWND, f: impl FnOnce(&mut Grid) -> R) -> Option<R> 
 /// program can post a window message.
 pub unsafe fn set(hwnd: HWND, table: &[Mode; CELLS]) {
     unsafe {
-        if with_grid(hwnd, |g| g.table = *table).is_some() {
+        if with_grid(hwnd, |g| {
+            g.table = *table;
+            g.describe(hwnd);
+        })
+        .is_some()
+        {
             InvalidateRect(hwnd, null(), 0);
         }
     }
@@ -62,12 +74,22 @@ struct Grid {
     /// The mode a drag paints and the cell it last painted, while the button is down.
     painting: Option<(Mode, usize)>,
     hover: Option<usize>,
+    cursor: usize,
 }
 
 /// `WM_MOUSEMOVE`'s `wParam` bit for the left button held (`MK_LBUTTON`).
 const MK_LBUTTON: WPARAM = 0x0001;
 
 impl Grid {
+    fn describe(&self, hwnd: HWND) {
+        crate::uia::update(
+            hwnd,
+            windows_sys::Win32::UI::Accessibility::UIA_CustomControlTypeId,
+            tr!(PageScheduler),
+            &hover_text(&self.table, self.cursor),
+        );
+    }
+
     /// The pointer moved over `cell` (`None`: off the cells), the left button `down` or not:
     /// a drag paints the cells passed over; one whose button was let go elsewhere (its
     /// `WM_LBUTTONUP` lost) paints no more. Whether the grid needs repainting.
@@ -268,7 +290,15 @@ unsafe fn draw(hwnd: HWND, dc: HDC, rc: &RECT, g: &Grid) {
             text(dc, m.label(), &r, DT_LEFT | DT_END_ELLIPSIS);
             x = next;
         }
-        if let Some(cell) = g.hover {
+        if GetFocus() == hwnd {
+            let mut cell = l.cell_rect(g.cursor / HOURS, g.cursor % HOURS);
+            cell.left += 1;
+            cell.top += 1;
+            cell.right -= 1;
+            cell.bottom -= 1;
+            DrawFocusRect(dc, &cell);
+        }
+        if let Some(cell) = g.hover.or_else(|| (GetFocus() == hwnd).then_some(g.cursor)) {
             let y = l.legend_y + l.line_h;
             let r = RECT { left: l.label_w, top: y, right: rc.right, bottom: y + l.line_h };
             text(dc, &hover_text(&g.table, cell), &r, DT_LEFT);
@@ -284,7 +314,7 @@ unsafe fn draw(hwnd: HWND, dc: HDC, rc: &RECT, g: &Grid) {
 unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     unsafe {
         if msg == WM_NCCREATE {
-            let g = Box::new(Grid { table: [Mode::Full; CELLS], painting: None, hover: None });
+            let g = Box::new(Grid { cursor: 0, table: [Mode::Full; CELLS], painting: None, hover: None });
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(g) as isize);
             return DefWindowProcW(hwnd, msg, wp, lp);
         }
@@ -293,6 +323,7 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
             return DefWindowProcW(hwnd, msg, wp, lp);
         }
         if msg == WM_NCDESTROY {
+            crate::uia::remove(hwnd);
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
             drop(Box::from_raw(p));
             return DefWindowProcW(hwnd, msg, wp, lp);
@@ -301,6 +332,39 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
         // `ReleaseCapture` sends `WM_CAPTURECHANGED`, back here
         let with = |f: &mut dyn FnMut(&mut Grid)| crate::dialogs::with_state_at(hwnd, GWLP_USERDATA, f);
         match msg {
+            WM_GETOBJECT => {
+                crate::uia::object(hwnd, wp, lp).unwrap_or_else(|| DefWindowProcW(hwnd, msg, wp, lp))
+            }
+            WM_SETFOCUS | WM_KILLFOCUS => {
+                InvalidateRect(hwnd, null(), 0);
+                0
+            }
+            WM_GETDLGCODE => (DLGC_WANTARROWS | DLGC_WANTCHARS) as LRESULT,
+            WM_KEYDOWN => {
+                let key = match wp as u16 {
+                    VK_LEFT => GridKey::Left,
+                    VK_RIGHT => GridKey::Right,
+                    VK_UP => GridKey::Up,
+                    VK_DOWN => GridKey::Down,
+                    VK_HOME => GridKey::Home,
+                    VK_END => GridKey::End,
+                    VK_SPACE => GridKey::Space,
+                    _ => return DefWindowProcW(hwnd, msg, wp, lp),
+                };
+                let mut change = None;
+                with(&mut |g| {
+                    let before = hover_text(&g.table, g.cursor);
+                    g.cursor = key.apply(&mut g.table, g.cursor, lang::right_to_left());
+                    g.hover = None;
+                    g.describe(hwnd);
+                    change = Some((before, hover_text(&g.table, g.cursor)));
+                });
+                if let Some((before, after)) = change {
+                    crate::uia::announce(hwnd, &before, &after);
+                }
+                InvalidateRect(hwnd, null(), 0);
+                0
+            }
             WM_PAINT => {
                 if with(&mut |g| paint(hwnd, g)).is_none() {
                     // turned away: validated, painted once the state is free
@@ -323,9 +387,12 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
                         g.table[cell] = m;
                         g.painting = Some((m, cell));
                         g.hover = Some(cell);
+                        g.cursor = cell;
+                        g.describe(hwnd);
                         hit = true;
                     });
                     if hit {
+                        SetFocus(hwnd);
                         SetCapture(hwnd);
                         InvalidateRect(hwnd, null(), 0);
                     }
@@ -336,7 +403,13 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
                 let (x, y) = point_from_lparam(lp);
                 let cell = layout(hwnd).hit(x, y);
                 let mut dirty = false;
-                with(&mut |g| dirty = g.mouse_move(cell, wp & MK_LBUTTON != 0));
+                with(&mut |g| {
+                    dirty = g.mouse_move(cell, wp & MK_LBUTTON != 0);
+                    if let Some((_, cell)) = g.painting {
+                        g.cursor = cell;
+                        g.describe(hwnd);
+                    }
+                });
                 if dirty {
                     InvalidateRect(hwnd, null(), 0);
                 }
@@ -380,7 +453,8 @@ mod tests {
     /// after the capture was lost, bug hunt 28) ends the drag and only moves the hover.
     #[test]
     fn a_drag_stops_painting_without_the_button() {
-        let mut g = Grid { table: [Mode::Full; CELLS], painting: Some((Mode::Off, 0)), hover: Some(0) };
+        let mut g =
+            Grid { cursor: 0, table: [Mode::Full; CELLS], painting: Some((Mode::Off, 0)), hover: Some(0) };
         assert!(g.mouse_move(Some(2), true));
         // the cell the drag started on was painted by the button-down
         assert_eq!(g.table[..4], [Mode::Full, Mode::Off, Mode::Off, Mode::Full]);

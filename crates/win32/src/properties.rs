@@ -239,6 +239,7 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
 unsafe fn init(dlg: HWND, st: &State) {
     unsafe {
         set_text(dlg, &st.title);
+        set_text(item(dlg, ID_TABS), tr!(TabGeneral));
         let mut text = wide(tr!(TabGeneral));
         let mut tab: TCITEMW = zeroed();
         tab.mask = TCIF_TEXT;

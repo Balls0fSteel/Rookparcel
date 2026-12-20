@@ -93,6 +93,39 @@ impl Mode {
     }
 }
 
+/// Keyboard navigation of the week grid. Coordinates always follow time order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GridKey {
+    Left,
+    Right,
+    Up,
+    Down,
+    Home,
+    End,
+    Space,
+}
+
+impl GridKey {
+    /// Move within one row or column, or edit the selected hour in place.
+    pub fn apply(self, table: &mut [Mode; CELLS], cell: usize, rtl: bool) -> usize {
+        let start = cell / HOURS * HOURS;
+        let end = start + HOURS - 1;
+        match self {
+            Self::Left | Self::Right if (self == Self::Left) != rtl => cell.saturating_sub(1).max(start),
+            Self::Left | Self::Right => (cell + 1).min(end),
+            Self::Up if cell >= HOURS => cell - HOURS,
+            Self::Down if cell + HOURS < CELLS => cell + HOURS,
+            Self::Home => start,
+            Self::End => end,
+            Self::Space => {
+                table[cell] = table[cell].next();
+                cell
+            }
+            Self::Up | Self::Down => cell,
+        }
+    }
+}
+
 /// The table's line under the cells for the hour `cell` (`day * HOURS + hour`) of `table`:
 /// "Mon 09:00 - 10:00: Full speed".
 pub fn hover_text(table: &[Mode; CELLS], cell: usize) -> String {
@@ -337,6 +370,31 @@ mod tests {
         let mut prefs = Prefs::default();
         prefs.set("sched.table", "0123");
         assert_eq!(Schedule::load(&prefs).table, [Mode::Full; CELLS]);
+    }
+
+    #[test]
+    fn keyboard_stays_in_the_grid_and_edits_only_on_space() {
+        use GridKey::*;
+        let mut table = [Mode::Full; CELLS];
+        for cell in 0..CELLS {
+            for key in [Left, Right, Up, Down, Home, End] {
+                let next = key.apply(&mut table, cell, false);
+                assert!(next < CELLS);
+                if matches!(key, Up | Down) {
+                    assert_eq!(next % HOURS, cell % HOURS);
+                } else {
+                    assert_eq!(next / HOURS, cell / HOURS);
+                }
+            }
+        }
+        assert_eq!(Right.apply(&mut table, 1, true), 0);
+        assert_eq!(Left.apply(&mut table, 1, true), 2);
+        assert_eq!(Down.apply(&mut table, 1, false), HOURS + 1);
+        assert_eq!(Up.apply(&mut table, HOURS, false), 0);
+        assert_eq!(table, [Mode::Full; CELLS]);
+        assert_eq!(Space.apply(&mut table, 1, false), 1);
+        assert_eq!(table[1], Mode::Full.next());
+        assert_eq!(table.iter().filter(|&&m| m != Mode::Full).count(), 1);
     }
 
     #[test]

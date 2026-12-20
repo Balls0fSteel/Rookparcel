@@ -52,6 +52,13 @@ pub const BACKSPACE: &str = "\u{8}";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Role {
     Plain,
+    Backup,
+    AutoShutdown,
+    Advanced,
+    Bandwidth,
+    Download,
+    Upload,
+    Priority,
     /// The application menu (its title is the bundle's name, whatever is set).
     App,
     /// Services ▸: AppKit fills it.
@@ -72,6 +79,27 @@ pub enum Role {
     /// The sidebar's context menu, filled for the row clicked: the Feeds rows' (slice H, `rss`)
     /// and the Tags rows' (D76, `sidebar`).
     Sidebar,
+}
+
+impl Role {
+    fn symbol(self) -> Option<&'static str> {
+        Some(match self {
+            Self::Backup => "arrow.up.arrow.down",
+            Self::AutoShutdown => "power",
+            Self::Advanced => "slider.horizontal.3",
+            Self::Bandwidth => "speedometer",
+            Self::Download => "arrow.down",
+            Self::Upload => "arrow.up",
+            Self::Priority => "flag",
+            Self::Profiles => "person.2",
+            Self::Labels => "tag",
+            Self::Tags => "tag.fill",
+            Self::Columns => "tablecells",
+            Self::Plain | Self::App | Self::Services | Self::Window | Self::Help | Self::Sidebar => {
+                return None;
+            }
+        })
+    }
 }
 
 /// A menu item.
@@ -133,7 +161,7 @@ pub fn tree() -> Vec<Item> {
         c(CreateTorrent, tr!(MenuCreate), cmd("n")),
         Item::Sep,
         // D109: the backups, then the two client imports
-        sub(tr!(MenuBackup), backup_items(), Role::Plain),
+        sub(tr!(MenuBackup), backup_items(), Role::Backup),
         Item::Sep,
         sub(tr!(MenuProfiles), profiles(&[]), Role::Profiles),
         c(ConnectRemote, tr!(MenuConnectRemote), None),
@@ -157,8 +185,11 @@ pub fn tree() -> Vec<Item> {
         sys(c"toggleFullScreen:", tr!(MacEnterFullScreen), control_cmd("f")),
     ];
     // (D71: the lock's PIN is in Preferences > Advanced > UI Lock, no Lock PIN submenu here)
-    let options =
-        vec![c(Rss, tr!(MenuRss), None), Item::Sep, sub(tr!(MenuAutoShutdown), auto_shutdown(), Role::Plain)];
+    let options = vec![
+        c(Rss, tr!(MenuRss), None),
+        Item::Sep,
+        sub(tr!(MenuAutoShutdown), auto_shutdown(), Role::AutoShutdown),
+    ];
     let window = vec![
         sys(c"performMiniaturize:", tr!(MacMinimize), cmd("m")),
         sys(c"performZoom:", tr!(MacZoom), None),
@@ -269,15 +300,15 @@ pub fn torrent(labels: &[String], tags: &[String], shortcuts: bool, why: bool) -
                 c(Sequential, tr!(MenuSequential), None),
                 c(FirstLast, tr!(MenuFirstLast), None),
             ],
-            Role::Plain,
+            Role::Advanced,
         ),
         sub(
             tr!(MenuBandwidth),
             vec![
-                sub(tr!(MenuSetDownLimit), limits(DownLimit), Role::Plain),
-                sub(tr!(MenuSetUpLimit), limits(UpLimit), Role::Plain),
+                sub(tr!(MenuSetDownLimit), limits(DownLimit), Role::Download),
+                sub(tr!(MenuSetUpLimit), limits(UpLimit), Role::Upload),
             ],
-            Role::Plain,
+            Role::Bandwidth,
         ),
         sub(tr!(MenuLabel), label_items(labels), Role::Labels),
         sub(tr!(MenuTags), tag_items(tags), Role::Tags),
@@ -421,8 +452,8 @@ pub fn dock(window_visible: bool, locked: bool, can_lock: bool) -> Vec<Item> {
         c(StartAll, tr!(MenuStartAll), None),
         c(StopAll, tr!(MenuStopAll), None),
         Item::Sep,
-        sub(tr!(MenuSetDownLimit), global_limits(true), Role::Plain),
-        sub(tr!(MenuSetUpLimit), global_limits(false), Role::Plain),
+        sub(tr!(MenuSetDownLimit), global_limits(true), Role::Download),
+        sub(tr!(MenuSetUpLimit), global_limits(false), Role::Upload),
     ]);
     items
 }
@@ -534,12 +565,31 @@ mod sys {
         }
     }
 
+    /// Dialog commands encode a window-local action, so the caller supplies the symbol.
+    pub fn dialog_item(
+        cmd: crate::commands::Command,
+        title: &str,
+        symbol: &str,
+        mtm: MainThreadMarker,
+    ) -> Retained<NSMenuItem> {
+        let title = crate::ui::text(title);
+        let item = new_item(&title, None, None, mtm);
+        wire(&item, cmd, mtm);
+        if objc2::available!(macos = 26.0) {
+            item.setImage(crate::images::symbol(symbol, &title).as_deref());
+        }
+        item
+    }
+
     fn make(item: &Item, mtm: MainThreadMarker) -> Retained<NSMenuItem> {
         match item {
             Item::Sep => NSMenuItem::separatorItem(mtm),
             Item::Cmd { cmd, title, key } => {
                 let i = new_item(title, None, key.as_ref(), mtm);
                 wire(&i, *cmd, mtm);
+                if objc2::available!(macos = 26.0) {
+                    i.setImage(crate::images::menu_command(*cmd, title, mtm).as_deref());
+                }
                 i
             }
             Item::Sys { action, title, key } => {
@@ -547,6 +597,11 @@ mod sys {
             }
             Item::Sub { title, items, role } => {
                 let i = new_item(title, None, None, mtm);
+                if objc2::available!(macos = 26.0) {
+                    if let Some(name) = role.symbol() {
+                        i.setImage(crate::images::symbol(name, title).as_deref());
+                    }
+                }
                 let sub = build(title, items, mtm);
                 if matches!(role, Role::Profiles | Role::Labels | Role::Tags | Role::Columns) {
                     sub.setDelegate(Some(ProtocolObject::from_ref(&*target(mtm))));
@@ -655,6 +710,70 @@ mod sys {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn menu_symbols_cover_commands_and_submenus() {
+        use Command::*;
+        fn check(name: &str) {
+            assert!(!name.is_empty());
+            #[cfg(target_os = "macos")]
+            assert!(crate::images::symbol(name, "").is_some(), "missing SF Symbol {name}");
+        }
+        for &cmd in crate::commands::ALL.iter().chain(&crate::commands::FILES) {
+            let bare = matches!(
+                cmd,
+                Quit | LimitNote
+                    | Profile(_)
+                    | Label(_)
+                    | Tag(_)
+                    | AutoShutdown(_)
+                    | InitialSeeding
+                    | Sequential
+                    | FirstLast
+                    | DownLimit(_)
+                    | UpLimit(_)
+                    | GlobalDownLimit(_)
+                    | GlobalUpLimit(_)
+                    | SearchNames
+                    | SearchSource(_)
+                    | SearchAllSources
+                    | FilesTree
+                    | FilesPieceBars
+                    | ResolveCountries
+                    | PeersPortColumn
+                    | PeersDlColumn
+                    | Dialog(_)
+                    | Pref(_)
+                    | Search
+                    | FileFilter
+                    | SpeedGraph
+                    | StatusItem
+                    | QuitNow
+                    | CancelShutdown
+            );
+            let name = crate::symbols::command(cmd);
+            assert_eq!(name.is_none(), bare, "{cmd:?}");
+            if let Some(name) = name {
+                check(name);
+            }
+        }
+        fn walk(items: &[Item], bar: bool) {
+            for item in items {
+                if let Item::Sub { title, role, items } = item {
+                    if !bar && *role != Role::Services {
+                        check(role.symbol().unwrap_or_else(|| panic!("missing symbol for {title}")));
+                    }
+                    walk(items, false);
+                }
+            }
+        }
+        walk(&tree(), true);
+        walk(&status_item(true, false, true), false);
+        check(Role::Priority.symbol().unwrap());
+        for i in 0..rookparcel_frontend::detail::PRIORITIES.len() {
+            check(crate::symbols::priority(i));
+        }
+    }
 
     #[test]
     fn every_command_is_somewhere_and_keys_are_unique() {

@@ -228,6 +228,11 @@ pub fn command(cmd: Command, description: &str, mtm: MainThreadMarker) -> Option
     if let Some(i) = pack.and_then(|i| pack_toolbar(i, description, app_is_dark(mtm))) {
         return Some(i);
     }
+    menu_command(cmd, description, mtm)
+}
+
+/// Menus keep their SF Symbols even with a custom toolbar pack (D61).
+pub fn menu_command(cmd: Command, description: &str, mtm: MainThreadMarker) -> Option<Retained<NSImage>> {
     crate::symbols::command(cmd)
         .and_then(|n| symbol(n, description))
         .or_else(|| toolbar_icon(cmd).map(|i| toolbar(i, app_is_dark(mtm))))

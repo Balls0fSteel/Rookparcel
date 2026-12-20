@@ -14,14 +14,16 @@
 <!-- Texts come from the string table (lang.js, app.js `translatePage`): data-t is an element's
      text, data-t-title / data-t-aria / data-t-ph its title, aria-label and placeholder. The
      English stays in place for a page without scripts; a test keeps it equal to the table. -->
+<main>
 <form id="login" hidden>
   <h1>Rookparcel</h1>
-  <input name="username" placeholder="User name" data-t-ph="WebUserName" autocomplete="username" required>
-  <input name="password" type="password" placeholder="Password" data-t-ph="WebPassword" autocomplete="current-password" required>
+  <input name="username" placeholder="User name" data-t-ph="WebUserName" data-t-aria="WebUserName" autocomplete="username" required>
+  <input name="password" type="password" placeholder="Password" data-t-ph="WebPassword" data-t-aria="WebPassword" autocomplete="current-password" required>
   <button data-t="WebLogIn">Log in</button>
-  <p id="login-error"></p>
+  <p id="login-error" role="alert"></p>
 </form>
 <div id="app" hidden>
+  <h1 class="sr-only">Rookparcel</h1>
   <div id="toolbar" role="toolbar">
     <button type="button" id="tb-menu" class="only-phone" title="Categories" aria-label="Categories" data-t-title="WebCategories" data-t-aria="WebCategories" aria-expanded="false">&#9776;</button>
     <button type="button" id="tb-add" title="Add Torrent" data-t-title="ToolAddTorrent"><span class="only-desk" data-t="ToolAddTorrent">Add Torrent</span><span class="only-phone" data-t="WebAdd">Add</span></button>
@@ -74,21 +76,21 @@
           <button type="button" role="tab" data-tab="speed" data-t="TabSpeed">Speed</button>
           <button type="button" role="tab" data-tab="logger" data-t="TabLogger">Logger</button>
         </div>
-        <div id="tab-body" role="tabpanel"></div>
+        <div id="tab-body" role="tabpanel" tabindex="0"></div>
       </div>
     </div>
   </div>
   <!-- the transfer cap's Warning or Reached (D108): the text opens Preferences > Transfer Cap -->
   <div id="cap-banner" role="alert" hidden>
-    <span id="cap-banner-text"></span>
+    <button type="button" id="cap-banner-text"></button>
     <button type="button" id="cap-banner-close" title="Close" aria-label="Close" data-t-title="BtnClose" data-t-aria="BtnClose">&#10005;</button>
   </div>
   <div id="statusbar">
     <span id="st-conn"></span>
-    <span id="st-net"></span>
+    <button type="button" id="st-net" disabled></button>
     <span id="st-dht"></span>
-    <span id="st-down"></span>
-    <span id="st-up"></span>
+    <button type="button" id="st-down" aria-haspopup="menu"></button>
+    <button type="button" id="st-up" aria-haspopup="menu"></button>
     <span class="grow"></span>
     <span id="st-update" hidden><a id="st-update-link" target="_blank" rel="noopener noreferrer"></a></span>
     <span id="st-sel"></span>
@@ -97,6 +99,7 @@
   <div id="menu" class="menu" role="menu" hidden></div>
   <div id="gate" hidden></div>
 </div>
+</main>
 <dialog id="add" aria-labelledby="add-title">
   <form id="add-form">
     <h2 id="add-title" data-t="AddTitle">Add New Torrent</h2>
@@ -139,7 +142,7 @@
           <input id="add-filter" type="search" placeholder="Filter files" data-t-ph="FilesFilterCue" autocomplete="off" aria-label="Filter files" data-t-aria="FilesFilterCue">
           <span id="add-filter-count" hidden></span>
         </div>
-        <div id="add-files" role="tree" tabindex="0" aria-label="Torrent Contents" data-t-aria="AddContents"></div>
+        <div id="add-files" role="group" tabindex="0" aria-label="Torrent Contents" data-t-aria="AddContents"></div>
         <div class="add-btns">
           <button type="button" id="add-all" data-t="MenuSelectAll">Select All</button>
           <button type="button" id="add-none" data-t="MenuSelectNone">Select None</button>
@@ -158,7 +161,7 @@
   <form id="prefs-form">
     <h2 id="prefs-title" data-t="PrefTitle">Preferences</h2>
     <div class="prefs-cols">
-      <nav id="prefs-tree" role="tree" aria-label="Preference pages" data-t-aria="WebPrefPages"></nav>
+      <div id="prefs-tree" role="tree" aria-label="Preference pages" data-t-aria="WebPrefPages"></div>
       <div class="prefs-right">
         <div id="prefs-page"></div>
         <!-- D55: the help of the focused control, or of the hovered one -->
@@ -220,7 +223,7 @@
     <div class="rss-cols">
       <div class="rss-left">
         <div class="rss-cap" data-t="RssFeeds">Feeds</div>
-        <div id="rss-feed-list" class="rss-list" role="listbox" aria-label="Feeds" data-t-aria="RssFeeds"></div>
+        <div id="rss-feed-list" class="rss-list" role="group" aria-label="Feeds" data-t-aria="RssFeeds"></div>
         <div id="rss-feed-status" class="rss-status" role="status"></div>
         <div class="rss-btns">
           <button type="button" id="rss-feed-add" data-t="RssFeedsAdd">Add...</button>
@@ -241,7 +244,7 @@
         </div>
         <div class="rss-page rss-filters" data-tab="filters">
           <div class="rss-fl">
-            <div id="rss-filter-list" class="rss-list" aria-label="Filters" data-t-aria="RssTabFilters"></div>
+            <div id="rss-filter-list" class="rss-list" role="group" aria-label="Filters" data-t-aria="RssTabFilters"></div>
             <div class="rss-btns">
               <button type="button" id="rss-filter-add" data-t="RssFilterAdd">Add</button>
               <button type="button" id="rss-filter-remove" data-t="RssFilterRemove">Remove</button>
@@ -253,7 +256,7 @@
             <label><span data-t="RssName">Name:</span><input id="rss-x-name" autocomplete="off"></label>
             <label><span data-t="RssFilter">Filter:</span><input id="rss-x-pattern" autocomplete="off"></label>
             <label><span data-t="RssNot">Not:</span><input id="rss-x-not" autocomplete="off"></label>
-            <label><span data-t="RssSaveIn">Save in:</span><span class="rss-pair"><input id="rss-x-save_in" autocomplete="off"><button type="button" id="rss-browse">...</button></span></label>
+            <label><span data-t="RssSaveIn">Save in:</span><span class="rss-pair"><input id="rss-x-save_in" autocomplete="off"><button type="button" id="rss-browse" data-t-aria="WebRssSaveIn">...</button></span></label>
             <label><span data-t="RssFeed">Feed:</span><select id="rss-x-feed"></select></label>
             <label><span data-t="RssQuality">Quality:</span><button type="button" id="rss-x-quality" data-t="RssQualityAll">All</button></label>
             <label><span data-t="RssEpisodes">Episode number:</span><span class="rss-pair"><input id="rss-x-episodes" autocomplete="off"><span class="rss-hint" data-t="RssEpisodesExample">[ex. 1x12-14]</span></span></label>
@@ -316,7 +319,7 @@
   <dialog id="find-sources" aria-labelledby="find-sources-title">
     <div id="find-sources-body">
       <h2 id="find-sources-title" data-t="SearchSourcesTitle">Search Sources</h2>
-      <div id="find-src-list" class="rss-list" role="listbox" aria-label="Search Sources" data-t-aria="SearchSourcesTitle"></div>
+      <div id="find-src-list" class="rss-list" role="group" aria-label="Search Sources" data-t-aria="SearchSourcesTitle"></div>
       <div id="find-src-status" class="rss-status" role="status"></div>
       <div class="rss-btns">
         <button type="button" id="find-src-add" data-t="RssFeedsAdd">Add...</button>
@@ -340,7 +343,7 @@
     <form id="fh-form">
       <h2 id="fh-title"></h2>
       <p id="fh-text" class="find-pre"></p>
-      <progress id="fh-bar"></progress>
+      <progress aria-labelledby="fh-title" id="fh-bar"></progress>
       <p id="fh-prog" class="find-hint"></p>
       <p id="fh-page-box"><code id="fh-pass"></code> <a id="fh-link" target="_blank" rel="noopener noreferrer" data-t="SearchHelperOpenPage">Open the Helper's Page</a></p>
       <label class="rss-line" id="fh-pass-line"><span data-t="WebSearchPassword">Current Web UI password:</span><input id="fh-pass-in" type="password" autocomplete="current-password"></label>

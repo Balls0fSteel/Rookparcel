@@ -193,7 +193,7 @@ pub fn refresh(t: &SpeedTab) {
     t.off.setHidden(chart.is_some());
     t.chart.setHidden(chart.is_none());
     if let Some(chart) = chart {
-        let lines = if g == SpeedGraph::Cap { cap::used_text(&status) } else { ui::text(g.label()) };
+        let lines = if g == SpeedGraph::Cap { cap::used_text(&status) } else { chart.summary() };
         cap_chart::set(&t.chart, chart, &lines);
     }
 }

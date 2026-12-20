@@ -23,26 +23,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LANG_DIR = os.path.join(HERE, '..', '..', 'crates', 'frontend', 'lang')
 PLACEHOLDER = re.compile(r'\{([a-z0-9_]+)\}')
 
-# Menus whose items must not share an access key (the main menu bar on Windows and GTK).
-MENUS = {
-    'menu bar': ['MenuFile', 'MenuOptions', 'MenuHelp'],
-    'File': ['MenuAddTorrent', 'MenuAddUrl', 'MenuCreate', 'MenuBackup', 'MenuProfiles',
-             'MenuConnectRemote', 'MenuLock', 'MenuExit'],
-    'File > Export/Import': ['MenuExportBackup', 'MenuImportBackup', 'MenuImportQbt',
-                             'MenuImportUt'],
-    # The tray menu (with Show or Hide) and the torrent menu's Bandwidth submenu share items
-    # with the File menu (test the_tray_and_file_menus_have_a_letter_per_item).
-    'tray (Show)': ['MenuShow', 'MenuAddTorrent', 'MenuAddUrl', 'MenuStartAll', 'MenuStopAll',
-                    'MenuSetDownLimit', 'MenuSetUpLimit', 'MenuLock', 'MenuExit'],
-    'tray (Hide)': ['MenuHide', 'MenuAddTorrent', 'MenuAddUrl', 'MenuStartAll', 'MenuStopAll',
-                    'MenuSetDownLimit', 'MenuSetUpLimit', 'MenuLock', 'MenuExit'],
-    'Bandwidth': ['MenuSetDownLimit', 'MenuSetUpLimit'],
-    'Options': ['MenuPreferences', 'MenuSetupGuide', 'MenuRss', 'MenuShowToolbar',
-                'MenuShowDetails', 'MenuShowStatus', 'MenuShowTree', 'MenuColumns',
-                'MenuAutoShutdown', 'MenuCloseToTray', 'MenuMinimizeToTray'],
-    'Help': ['MenuWebsite', 'MenuCheckUpdates', 'MenuStatistics', 'MenuWhatsNew', 'MenuDonate',
-             'MenuAbout', 'MenuNotices'],
-}
+# Same sets of simultaneously visible controls as the Rust tests. Alternative menu
+# states (e.g. Show or Hide in the tray) are separate groups.
+with open(os.path.join(LANG_DIR, '..', 'src', 'lang', 'access_keys.txt'), encoding='utf-8') as f:
+    MENUS = {name: keys.split() for name, keys in (line.split(':', 1) for line in f)}
 
 
 def unescape(s):

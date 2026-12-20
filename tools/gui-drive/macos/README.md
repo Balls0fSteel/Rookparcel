@@ -51,3 +51,10 @@ Copy `.torrent` files into the autoload folder to add them without the Add dialo
   match the new pid, not the argument, when waiting for (or killing) the restart.
 - The background tools see one process of the bundle id at a time: quit the other instance (or
   profile) to look at a window of the one started second.
+
+## Accessibility inspection
+
+Run `rpmac.sh dump INST` with the desired tab, page or dialog open. The dump includes roles, names,
+focus and values and flags focusable items without names as `UNNAMED`. Inspect the parent
+and children too, since composite controls can share a label. Use a disposable test profile.
+Secure fields are redacted but other values can include private data. Keep dumps local.

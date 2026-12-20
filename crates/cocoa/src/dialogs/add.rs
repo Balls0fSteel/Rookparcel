@@ -42,7 +42,7 @@ use rookparcel_frontend::{fake_hold, fmt, lang, tr};
 
 use super::{NOTHING, Observer, cmd};
 use crate::app::{apply, peek, with_core};
-use crate::menu::{self, Item};
+use crate::menu;
 use crate::table::{self, Align, CellKind, CellValue, ColumnSpec, Hooks, RPTableSource, TableKind};
 use crate::ui::{self, layout, ns};
 
@@ -60,6 +60,7 @@ const UNCHECK: u8 = 10;
 const FILTER: u8 = 11;
 const EXPAND_ALL: u8 = 12;
 const COLLAPSE_ALL: u8 = 13;
+const TOGGLE: u8 = 14;
 /// `PRIORITY + i`: `PRIORITIES[i]`.
 const PRIORITY: u8 = 16;
 
@@ -282,7 +283,7 @@ fn check_image(c: Check) -> Option<Retained<NSImage>> {
         Check::Off => ("square", tr!(MenuUncheck)),
         Check::Mixed => ("minus.square.fill", tr!(AddMixed)),
     };
-    NSImage::imageWithSystemSymbolName_accessibilityDescription(&ns(name), Some(&ns(description)))
+    NSImage::imageWithSystemSymbolName_accessibilityDescription(&ns(name), Some(&ui::nstext(description)))
 }
 
 fn show(req: AddRequest, mtm: MainThreadMarker) {
@@ -311,6 +312,10 @@ fn show(req: AddRequest, mtm: MainThreadMarker) {
     let sequential = check(tr!(AddSequential), false);
     let first_last = check(tr!(AddFirstLast), false);
     let label = combo(&setup.labels, "", cmd(id, NOTHING), mtm);
+    ui::accessible_name(&save, tr!(AddSaveIn));
+    ui::accessible_name(&browse, tr!(AddPickFolder));
+    ui::accessible_name(&name, tr!(AddName));
+    ui::accessible_name(&label, tr!(AddLabel));
     layout::stretch(&label);
     let label_row = layout::hstack(&[&ui::label_tr(tr!(AddLabel), mtm), &label], mtm);
     let options = super::column(&[&skip, &start, &top, &sequential, &first_last, &label_row], mtm);
@@ -510,6 +515,13 @@ fn files_outline(
         tree.children(parent).into_iter().map(|n| n as u64 + 1).collect()
     }));
     let t = tree.clone();
+    hooks.key = Some(Box::new(move |key, _| {
+        if key != table::Key::Space {
+            return false;
+        }
+        super::act(id, TOGGLE);
+        true
+    }));
     hooks.type_select = Some(Box::new(move |item| {
         let tree = t.try_borrow().ok()?;
         let n = item.checked_sub(1)?;
@@ -531,23 +543,20 @@ fn files_outline(
     ui::target::wire(&outline, cmd(id, CLICK), mtm);
     // SAFETY: `perform:` is RPTarget's action, the target `wire` set.
     unsafe { outline.setDoubleAction(Some(ui::target::perform())) };
-    let mut items: Vec<Item> = PRIORITIES
-        .iter()
-        .enumerate()
-        .map(|(i, (s, _))| Item::Cmd {
-            cmd: cmd(id, PRIORITY + i as u8),
-            title: ui::text(lang::text(*s)),
-            key: None,
-        })
-        .collect();
-    items.push(Item::Sep);
-    items.push(Item::Cmd { cmd: cmd(id, CHECK), title: ui::text(tr!(MenuCheck)), key: None });
-    items.push(Item::Cmd { cmd: cmd(id, UNCHECK), title: ui::text(tr!(MenuUncheck)), key: None });
-    items.push(Item::Sep);
-    items.push(Item::Cmd { cmd: cmd(id, EXPAND_ALL), title: ui::text(tr!(AddExpandAll)), key: None });
-    items.push(Item::Cmd { cmd: cmd(id, COLLAPSE_ALL), title: ui::text(tr!(AddCollapseAll)), key: None });
+    let menu = objc2_app_kit::NSMenu::new(mtm);
+    let add =
+        |act, title: &str, symbol: &str| menu.addItem(&menu::dialog_item(cmd(id, act), title, symbol, mtm));
+    for (i, (s, _)) in PRIORITIES.iter().enumerate() {
+        add(PRIORITY + i as u8, lang::text(*s), crate::symbols::priority(i));
+    }
+    menu.addItem(&objc2_app_kit::NSMenuItem::separatorItem(mtm));
+    add(CHECK, tr!(MenuCheck), "checkmark.square");
+    add(UNCHECK, tr!(MenuUncheck), "square");
+    menu.addItem(&objc2_app_kit::NSMenuItem::separatorItem(mtm));
+    add(EXPAND_ALL, tr!(AddExpandAll), "chevron.down");
+    add(COLLAPSE_ALL, tr!(AddCollapseAll), "chevron.up");
     // SAFETY: the outline keeps its menu; the items' target is the shared RPTarget.
-    unsafe { outline.setMenu(Some(&menu::build("", &items, mtm))) };
+    unsafe { outline.setMenu(Some(&menu)) };
     (scroll, outline, source)
 }
 
@@ -602,6 +611,14 @@ impl Dialog {
                 self.expand_all(act == EXPAND_ALL);
             }
             CLICK => self.click(mtm),
+            TOGGLE => {
+                let nodes: Vec<_> = table::rows_of_set(&self.outline.selectedRowIndexes())
+                    .into_iter()
+                    .filter_map(|row| self.node_at(row as isize))
+                    .collect();
+                self.tree.borrow_mut().toggle_node_checks(&nodes);
+                self.changed();
+            }
             CHECK | UNCHECK => {
                 let nodes = self.targets();
                 self.tree.borrow_mut().set_node_checks(&nodes, act == CHECK);

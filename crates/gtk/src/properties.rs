@@ -112,6 +112,7 @@ pub fn show(
     let trackers = gtk::TextView::new();
     trackers.set_wrap_mode(gtk::WrapMode::None);
     trackers.set_accepts_tab(false);
+    trackers.update_property(&[gtk::accessible::Property::Label(&lang::plain(tr!(PropsTrackers)))]);
     trackers.set_left_margin(4);
     trackers.set_right_margin(4);
     let d = Rc::new(Dialog {

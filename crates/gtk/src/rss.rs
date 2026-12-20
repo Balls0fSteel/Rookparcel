@@ -283,7 +283,7 @@ pub fn show(
         l.set_activate_on_single_click(false);
         l
     };
-    let (label_row, label) = crate::add::entry_with_choices(&host.labels());
+    let (label_row, label) = crate::add::entry_with_choices(&host.labels(), tr!(RssLabel));
     let preview_rows: Rc<RefCell<Vec<[String; 2]>>> = Rc::default();
     let history_rows: Rc<RefCell<Vec<[String; 3]>>> = Rc::default();
     let rows = preview_rows.clone();
@@ -409,21 +409,21 @@ pub fn show(
     fields.set_row_spacing(6);
     fields.set_column_spacing(8);
     fields.set_hexpand(true);
-    let rows: [(&str, gtk::Widget); 9] = [
-        (tr!(RssName), d.name.clone().upcast()),
-        (tr!(RssFilter), d.pattern.clone().upcast()),
-        (tr!(RssNot), d.not.clone().upcast()),
-        (tr!(RssSaveIn), save_row.upcast()),
-        (tr!(RssFeed), d.feed.clone().upcast()),
-        (tr!(RssQuality), d.quality.clone().upcast()),
-        (tr!(RssEpisodes), episodes_row.upcast()),
-        (tr!(RssMinInterval), d.interval.clone().upcast()),
-        (tr!(RssLabel), d.label_row.clone().upcast()),
+    let rows: [(&str, gtk::Widget, Option<&gtk::Entry>); 9] = [
+        (tr!(RssName), d.name.clone().upcast(), None),
+        (tr!(RssFilter), d.pattern.clone().upcast(), None),
+        (tr!(RssNot), d.not.clone().upcast(), None),
+        (tr!(RssSaveIn), save_row.upcast(), Some(&d.save)),
+        (tr!(RssFeed), d.feed.clone().upcast(), None),
+        (tr!(RssQuality), d.quality.clone().upcast(), None),
+        (tr!(RssEpisodes), episodes_row.upcast(), Some(&d.episodes)),
+        (tr!(RssMinInterval), d.interval.clone().upcast(), None),
+        (tr!(RssLabel), d.label_row.clone().upcast(), Some(&d.label)),
     ];
-    for (i, (caption, widget)) in rows.into_iter().enumerate() {
+    for (i, (caption, widget, entry)) in rows.into_iter().enumerate() {
         let l = gtk::Label::with_mnemonic(&gtk_mnemonic(caption));
         l.set_xalign(0.0);
-        l.set_mnemonic_widget(Some(&widget));
+        l.set_mnemonic_widget(Some(entry.map_or(&widget, |e| e.upcast_ref())));
         fields.attach(&l, 0, i as i32, 1, 1);
         widget.set_hexpand(true);
         fields.attach(&widget, 1, i as i32, 1, 1);

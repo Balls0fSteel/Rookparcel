@@ -283,6 +283,17 @@ pub struct Chart {
     pub top: u64,
 }
 
+impl Chart {
+    /// Text equivalent of the totals for the displayed days, including days before the cap period.
+    pub fn summary(&self) -> String {
+        let (up, down) = self
+            .days
+            .iter()
+            .fold((0u64, 0u64), |(u, d), day| (u.saturating_add(day.up), d.saturating_add(day.down)));
+        format!("{}, {}", tr!(CapUploaded, size = fmt::size(up)), tr!(CapDownloaded, size = fmt::size(down)))
+    }
+}
+
 /// The chart of the `days` days up to `today` (a local day number; days without traffic are
 /// empty bars), with the cap's period marked and its running total for the cap line. `kind`
 /// is the setting `transfer_cap_type` (which bytes the running total counts).
@@ -404,6 +415,8 @@ mod tests {
         assert_eq!((h.days[0].day, h.days[59].day), (41, 100));
         assert_eq!((h.days[39].up, h.days[39].down), (5, 5));
         assert_eq!((h.limit, h.top), (0, 14));
+        assert!(h.summary().contains(&tr!(CapUploaded, size = fmt::size(15))));
+        assert!(h.summary().contains(&tr!(CapDownloaded, size = fmt::size(15))));
         assert!(h.days.iter().all(|d| !d.in_period && d.running == 0));
         // the cap: its period so far (at least a week), scoped bytes against the limit
         let on = CapStatus { enabled: true, limit: 100, window_start: 95, ..CapStatus::default() };

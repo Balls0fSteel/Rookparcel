@@ -176,6 +176,7 @@ pub fn key(key: Key, ids: &[u64]) -> bool {
     }
     match key {
         Key::Return => crate::app::run(Command::Properties),
+        Key::Space => return false,
         Key::Delete => crate::app::run(Command::Remove),
     }
     true

@@ -9,7 +9,7 @@ use std::rc::Rc;
 use gtk::prelude::*;
 use rookparcel_frontend::lang;
 use rookparcel_frontend::palette::DrawPalette;
-use rookparcel_frontend::scheduler::{CELLS, DAY_NAMES, DAYS, HOURS, Mode, drag_line, hover_text};
+use rookparcel_frontend::scheduler::{CELLS, DAY_NAMES, DAYS, GridKey, HOURS, Mode, drag_line, hover_text};
 
 use crate::canvas::{self, Canvas, faded, fill, frame, rgb};
 use crate::icons;
@@ -21,6 +21,7 @@ struct Grid {
     /// Where the drag started, in widget coordinates.
     origin: (f64, f64),
     hover: Option<usize>,
+    cursor: usize,
 }
 
 pub struct SchedGrid {
@@ -87,6 +88,17 @@ impl Layout {
     }
 }
 
+impl Grid {
+    fn describe(&self, w: &impl IsA<gtk::Widget>) {
+        use gtk::accessible::Property;
+        let name = lang::plain(rookparcel_frontend::tr!(PrefSchedTable));
+        w.as_ref().update_property(&[
+            Property::Label(&name),
+            Property::Description(&hover_text(&self.table, self.cursor)),
+        ]);
+    }
+}
+
 impl SchedGrid {
     pub fn new() -> SchedGrid {
         let grid = Rc::new(RefCell::new(Grid {
@@ -94,9 +106,44 @@ impl SchedGrid {
             painting: None,
             origin: (0.0, 0.0),
             hover: None,
+            cursor: 0,
         }));
         let g = grid.clone();
         let widget = Canvas::new(move |w, s, width, height| paint(w, s, width, height, &g.borrow()));
+        widget.set_accessible_role(gtk::AccessibleRole::Group);
+        widget.set_focusable(true);
+        grid.borrow().describe(&widget);
+        let keys = gtk::EventControllerKey::new();
+        let g = grid.clone();
+        keys.connect_key_pressed(move |controller, key, _, mods| {
+            use gtk::gdk::{Key, ModifierType};
+            use gtk::glib::Propagation;
+            if mods.intersects(ModifierType::CONTROL_MASK | ModifierType::ALT_MASK | ModifierType::SUPER_MASK)
+            {
+                return Propagation::Proceed;
+            }
+            let key = match key {
+                Key::Left => GridKey::Left,
+                Key::Right => GridKey::Right,
+                Key::Up => GridKey::Up,
+                Key::Down => GridKey::Down,
+                Key::Home => GridKey::Home,
+                Key::End => GridKey::End,
+                Key::space => GridKey::Space,
+                _ => return Propagation::Proceed,
+            };
+            let Some(w) = controller.widget() else { return Propagation::Proceed };
+            let mut g = g.borrow_mut();
+            if g.painting.is_none() {
+                let cell = g.cursor;
+                g.cursor = key.apply(&mut g.table, cell, w.direction() == gtk::TextDirection::Rtl);
+                g.hover = Some(g.cursor);
+                g.describe(&w);
+                w.queue_draw();
+            }
+            Propagation::Stop
+        });
+        widget.add_controller(keys);
         widget.set_size_request(420, 200);
         widget.set_hexpand(true);
         // the cells fade with the rest of the page while the scheduler is off
@@ -113,6 +160,8 @@ impl SchedGrid {
             g.table[cell] = m;
             g.painting = Some((m, cell));
             g.origin = (x, y);
+            g.cursor = cell;
+            g.describe(&w);
             g.hover = Some(cell);
             w.queue_draw();
         });
@@ -131,6 +180,8 @@ impl SchedGrid {
                     g.table[i] = m;
                 }
                 g.painting = Some((m, c));
+                g.cursor = c;
+                g.describe(&w);
             }
             if dirty {
                 w.queue_draw();
@@ -162,6 +213,7 @@ impl SchedGrid {
     /// Shows `table`.
     pub fn set(&self, table: &[Mode; CELLS]) {
         self.grid.borrow_mut().table = *table;
+        self.grid.borrow().describe(&self.widget);
         self.widget.queue_draw();
     }
 
@@ -209,6 +261,12 @@ fn paint(w: &gtk::Widget, s: &gtk::Snapshot, width: f32, height: f32, g: &Grid) 
             frame(s, x, y, cw, ch, &line);
         }
     }
+    if w.has_focus() {
+        let (x, y, cw, ch) = l.cell(g.cursor / HOURS, g.cursor % HOURS);
+        let x = l.x(x, cw);
+        frame(s, x, y, cw, ch, &gtk::gdk::RGBA::BLACK);
+        frame(s, x + 1.0, y + 1.0, cw - 2.0, ch - 2.0, &gtk::gdk::RGBA::WHITE);
+    }
     // the legend: a swatch and the mode's name, four to the line in equal slots; when a
     // translation does not fit its slot, packed from the edge instead
     let sw = l.line_h - 4.0;
@@ -225,7 +283,7 @@ fn paint(w: &gtk::Widget, s: &gtk::Snapshot, width: f32, height: f32, g: &Grid) 
         text(m.label(), x + sw + 4.0, l.legend_y, None);
         x += if packed { mw + gap } else { slot };
     }
-    if let Some(cell) = g.hover {
+    if let Some(cell) = w.has_focus().then_some(g.cursor).or(g.hover) {
         text(&hover_text(&g.table, cell), l.label_w, l.legend_y + l.line_h, None);
     }
 }

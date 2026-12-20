@@ -93,7 +93,7 @@ pub fn show(
     crate::app::lock_key(&window);
 
     // Save In: the folder, the remembered ones and a folder picker
-    let (save_row, save) = entry_with_choices(&setup.save_dirs);
+    let (save_row, save) = entry_with_choices(&setup.save_dirs, tr!(AddSaveIn));
     save.set_text(setup.save_dirs.first().map_or("", String::as_str));
     save.set_hexpand(true);
     let browse = gtk::Button::with_label("...");
@@ -113,7 +113,7 @@ pub fn show(
     // the download order (D73): off each time, not remembered
     let sequential = gtk::CheckButton::with_mnemonic(&gtk_mnemonic(tr!(AddSequential)));
     let first_last = gtk::CheckButton::with_mnemonic(&gtk_mnemonic(tr!(AddFirstLast)));
-    let (label_row, label) = entry_with_choices(&setup.labels);
+    let (label_row, label) = entry_with_choices(&setup.labels, tr!(AddLabel));
     label.set_hexpand(true);
     label.set_activates_default(true);
     let label_caption = gtk::Label::with_mnemonic(&gtk_mnemonic(tr!(AddLabel)));
@@ -642,6 +642,13 @@ impl Dialog {
                 c.expander.set_margin_start(i32::from(row.depth) * 16);
                 c.expander.set_opacity(if row.folder.is_some() { 1.0 } else { 0.0 });
                 c.expander.set_can_target(row.folder.is_some());
+                c.expander.set_focusable(row.folder.is_some());
+                c.expander.update_state(&[
+                    gtk::accessible::State::Hidden(row.folder.is_none()),
+                    gtk::accessible::State::Expanded(row.folder),
+                ]);
+                c.expander.update_property(&[gtk::accessible::Property::Label(row.name)]);
+                c.check.update_property(&[gtk::accessible::Property::Label(row.name)]);
                 c.expander.set_icon_name(match row.folder {
                     Some(true) => "pan-down-symbolic",
                     _ if lang::right_to_left() => "pan-start-symbolic",
@@ -804,8 +811,8 @@ fn files_menu() -> gio::Menu {
     }
     menu.append_section(None, &prios);
     let checks = gio::Menu::new();
-    checks.append(Some(tr!(MenuCheck)), Some("add.check"));
-    checks.append(Some(tr!(MenuUncheck)), Some("add.uncheck"));
+    checks.append(Some(&gtk_mnemonic(tr!(MenuCheck))), Some("add.check"));
+    checks.append(Some(&gtk_mnemonic(tr!(MenuUncheck))), Some("add.uncheck"));
     menu.append_section(None, &checks);
     let folders = gio::Menu::new();
     folders.append(Some(tr!(AddExpandAll)), Some("add.expand-all"));
@@ -833,7 +840,7 @@ fn framed(title: &str, child: &impl IsA<gtk::Widget>, target: Option<&gtk::Entry
 }
 
 /// An entry with a drop-down of `choices` beside it (none when there are none).
-pub(crate) fn entry_with_choices(choices: &[String]) -> (gtk::Box, gtk::Entry) {
+pub(crate) fn entry_with_choices(choices: &[String], name: &str) -> (gtk::Box, gtk::Entry) {
     let entry = gtk::Entry::new();
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     row.add_css_class("linked");
@@ -862,6 +869,7 @@ pub(crate) fn entry_with_choices(choices: &[String]) -> (gtk::Box, gtk::Entry) {
         list.append(&b);
     }
     let more = gtk::MenuButton::new();
+    more.set_tooltip_text(Some(&lang::plain(name)));
     more.set_popover(Some(&popover));
     row.append(&more);
     (row, entry)

@@ -130,6 +130,8 @@ pub enum CellValue {
 pub enum Key {
     /// Return or Enter.
     Return,
+    /// Toggle checked files in Add New Torrent.
+    Space,
     /// ⌫ or ⌦.
     Delete,
 }
@@ -1356,6 +1358,7 @@ fn source_of(tv: &NSTableView) -> Option<Retained<RPTableSource>> {
 fn key_of(event: &NSEvent) -> Option<Key> {
     match event.keyCode() {
         36 | 76 => Some(Key::Return),
+        49 => Some(Key::Space),
         51 | 117 => Some(Key::Delete),
         _ => None,
     }

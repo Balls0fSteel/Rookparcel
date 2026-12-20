@@ -117,6 +117,35 @@ define_class!(
             self.setNeedsDisplay(true);
         }
 
+        #[unsafe(method(acceptsFirstResponder))]
+        fn accepts_first_responder(&self) -> bool {
+            crate::prefs::sched_grid::enabled(self)
+        }
+
+        #[unsafe(method(becomeFirstResponder))]
+        fn become_first_responder(&self) -> bool {
+            // SAFETY: NSResponder's focus transition, with no arguments.
+            let accepted: bool = unsafe { msg_send![super(self), becomeFirstResponder] };
+            if accepted { crate::prefs::sched_grid::focus(self, true); }
+            accepted
+        }
+
+        #[unsafe(method(resignFirstResponder))]
+        fn resign_first_responder(&self) -> bool {
+            // SAFETY: NSResponder's focus transition, with no arguments.
+            let accepted: bool = unsafe { msg_send![super(self), resignFirstResponder] };
+            if accepted { crate::prefs::sched_grid::focus(self, false); }
+            accepted
+        }
+
+        #[unsafe(method(keyDown:))]
+        fn key_down(&self, event: &NSEvent) {
+            if !crate::prefs::sched_grid::key(self, event) {
+                // SAFETY: Pass unhandled keys on to the superclass, including Tab and Escape.
+                unsafe { msg_send![super(self), keyDown: event] }
+            }
+        }
+
         #[unsafe(method(mouseDown:))]
         fn mouse_down(&self, event: &NSEvent) {
             self.mouse(event, Mouse::Down);
@@ -185,9 +214,15 @@ impl RPCanvas {
         // SAFETY: NSView answers the NSAccessibility setters with an NSString (`id` for the
         // value, which takes a string).
         unsafe {
-            let _: () = msg_send![self, setAccessibilityElement: true];
-            let _: () = msg_send![self, setAccessibilityLabel: &*l];
-            let _: () = msg_send![self, setAccessibilityValue: &*v as &AnyObject];
+            use objc2_app_kit::{NSAccessibility, NSAccessibilityGroupRole, NSAccessibilityImageRole};
+            self.setAccessibilityElement(true);
+            self.setAccessibilityRole(Some(if self.kind() == Kind::SchedGrid {
+                NSAccessibilityGroupRole
+            } else {
+                NSAccessibilityImageRole
+            }));
+            self.setAccessibilityLabel(Some(&l));
+            self.setAccessibilityValue(Some(&v));
         }
     }
 

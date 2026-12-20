@@ -121,6 +121,7 @@ pub fn show(
     source_buttons.append(&d.add_file);
     source_buttons.append(&d.add_dir);
     let source = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    d.source.update_property(&[gtk::accessible::Property::Label(&lang::plain(tr!(CreateSource)))]);
     source.append(&d.source);
     source.append(&source_buttons);
     let props = gtk::Grid::new();

@@ -485,6 +485,7 @@ impl Wizard {
                 replace.setEnabled(!crate::app::is_demo());
                 let prompt = cui::label(&cui::text(tr!(ProfileNewPrompt)), mtm);
                 let name = cui::field(&self.name.borrow(), "", mtm);
+                cui::accessible_name(&name, tr!(ProfileNewPrompt));
                 layout::min_width(&name, 200.0);
                 let name_row = layout::hstack(&[&prompt, &name], mtm);
                 layout::insets(&name_row, 0.0, INDENT, 0.0, 0.0);
@@ -550,6 +551,7 @@ impl Wizard {
             };
             let value = answers.get(i).cloned().unwrap_or_else(|| row.to.clone());
             let field = cui::field(&value, "", mtm);
+            cui::accessible_name(&field, &format!("{} {}", tr!(ImportPathsTo), row.from));
             layout::min_width(&field, 200.0);
             let mut to: Vec<Retained<NSView>> =
                 vec![Retained::into_super(Retained::into_super(field.clone()))];

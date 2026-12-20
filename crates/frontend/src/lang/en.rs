@@ -245,13 +245,13 @@ strings! {
     MenuStopAll = "St&op All Torrents";
     /// Shown when one finished torrent is selected.
     MenuOpenFolder = "Open &Containing Folder";
-    MenuOpenFolderMany = "Open Containing &Folder";
+    MenuOpenFolderMany = "Open &Containing Folder";
     /// The Files tab's menu: opens the file in its default program.
     MenuOpenFile = "&Open";
     /// The Files tab's menu: the selected files download in their order in the torrent.
-    MenuPrioritizeByOrder = "Prioritize by File Order";
+    MenuPrioritizeByOrder = "Prioritize by &File Order";
     /// The Files tab's menu: moves the file, or points it at where it is now.
-    MenuRelocate = "Relocate...";
+    MenuRelocate = "&Relocate...";
     PickRelocate = "Select the file's new location";
     MenuForceStart = "&Force Start";
     MenuStart = "&Start";
@@ -259,14 +259,14 @@ strings! {
     MenuStop = "S&top";
     MenuQueueUp = "Move &Up Queue";
     MenuQueueDown = "Move &Down Queue";
-    MenuQueueTop = "Move to &Top of Queue";
-    MenuQueueBottom = "Move to &Bottom of Queue";
+    MenuQueueTop = "Move to Top of &Queue";
+    MenuQueueBottom = "Move to Bott&om of Queue";
     MenuRemove = "&Remove";
     /// "Remove And" > "Delete Data": remove the torrent and delete its files.
     MenuRemoveAnd = "Remove &And";
     MenuDeleteData = "Delete &Data";
-    MenuRecheck = "Force Re-&Check";
-    MenuUpdateTracker = "&Update Tracker";
+    MenuRecheck = "Force Re-Chec&k";
+    MenuUpdateTracker = "Update Track&er";
     MenuAdvanced = "Ad&vanced";
     MenuSetLocation = "Set &Download Location...";
     MenuInitialSeeding = "&Initial Seeding";
@@ -277,7 +277,7 @@ strings! {
     MenuLabel = "&Label";
     MenuNewLabel = "&New Label...";
     MenuRemoveLabel = "&Remove Label";
-    MenuProperties = "Pr&operties";
+    MenuProperties = "Propert&ies";
     MenuDownload = "&Download";
     MenuAddFeed = "&Add RSS Feed...";
     MenuEditFeed = "&Edit Feed...";
@@ -285,8 +285,8 @@ strings! {
     MenuEnableFeed = "E&nable Feed";
     MenuUpdateFeed = "&Update Feed";
     MenuDeleteFeed = "De&lete Feed";
-    MenuCheck = "Check";
-    MenuUncheck = "Uncheck";
+    MenuCheck = "&Check";
+    MenuUncheck = "&Uncheck";
     MenuSelectAll = "Select &All";
     MenuSelectNone = "Select N&one";
     /// Options menu (D53): opens the Setup Guide, the few questions asked at a profile's first
@@ -2053,7 +2053,7 @@ strings! {
     /// The question after "Download anyway". {name} is the torrent's name.
     FcConfirmAnyway = "Download “{name}” anyway, with the files the warning is about? Only open them if you trust where they came from.";
     /// The torrent list's right-click menu: opens the window above. Shown for suspicious torrents.
-    MenuWhySuspicious = "Why Suspicious?";
+    MenuWhySuspicious = "Wh&y Suspicious?";
     /// The General tab: a line under Status with the first reason.
     GenSuspicious = "Suspicious:";
     /// Logger: a torrent was held. {reason} is one of the reasons above.

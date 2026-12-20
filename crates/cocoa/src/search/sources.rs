@@ -112,6 +112,7 @@ fn hooks() -> Hooks {
         let (Some(m), Some(&row)) = (open_window(), ids.first()) else { return false };
         match key {
             Key::Return => m.open_editor(Some(row as usize)),
+            Key::Space => return false,
             Key::Delete => m.ask_remove(),
         }
         true

@@ -367,6 +367,16 @@ pub(super) fn show(feed: Option<FeedId>) {
     let example = ui::note(&ui::text(tr!(RssEpisodesExample)), mtm);
     let episodes_row = layout::hstack(&[&episodes, &example], mtm);
     let caption = |t: &str| ui::label_tr(t, mtm);
+    ui::accessible_name(&name, tr!(RssName));
+    ui::accessible_name(&pattern, tr!(RssFilter));
+    ui::accessible_name(&not, tr!(RssNot));
+    ui::accessible_name(&save, tr!(RssSaveIn));
+    ui::accessible_name(&feed_popup, tr!(RssFeed));
+    ui::accessible_name(&quality, tr!(RssQuality));
+    ui::accessible_name(&episodes, tr!(RssEpisodes));
+    ui::accessible_name(&interval, tr!(RssMinInterval));
+    ui::accessible_name(&label, tr!(RssLabel));
+    ui::accessible_name(&save_browse, tr!(AddPickFolder));
     let captions = [
         caption(tr!(RssName)),
         caption(tr!(RssFilter)),

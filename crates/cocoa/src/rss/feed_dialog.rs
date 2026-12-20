@@ -69,6 +69,8 @@ pub(super) fn show(
     let url = ui::field(&form.url, "https://", mtm);
     layout::min_width(&url, 380.0);
     let alias = ui::field(&form.alias, "", mtm);
+    ui::accessible_name(&url, tr!(RssFeedUrl));
+    ui::accessible_name(&alias, tr!(RssAlias));
     let fields = layout::grid(
         &[
             vec![Some(&*ui::label_tr(tr!(RssFeedUrl), mtm)), Some(&*url)],

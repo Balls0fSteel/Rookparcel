@@ -1,0 +1,36 @@
+menu bar: MenuFile MenuOptions MenuHelp
+File: MenuAddTorrent MenuAddUrl MenuCreate MenuBackup MenuProfiles MenuConnectRemote MenuLock MenuExit
+File > Export/Import: MenuExportBackup MenuImportBackup MenuImportQbt MenuImportUt
+tray (Show): MenuShow MenuAddTorrent MenuAddUrl MenuStartAll MenuStopAll MenuSetDownLimit MenuSetUpLimit MenuLock MenuExit
+tray (Hide): MenuHide MenuAddTorrent MenuAddUrl MenuStartAll MenuStopAll MenuSetDownLimit MenuSetUpLimit MenuLock MenuExit
+Bandwidth: MenuSetDownLimit MenuSetUpLimit
+Options: MenuPreferences MenuSetupGuide MenuRss MenuShowToolbar MenuShowDetails MenuShowStatus MenuShowTree MenuColumns MenuAutoShutdown MenuCloseToTray MenuMinimizeToTray
+Help: MenuWebsite MenuCheckUpdates MenuStatistics MenuWhatsNew MenuDonate MenuAbout MenuNotices
+Profiles: MenuProfileNew MenuProfileShortcut MenuProfileFolder
+Auto Shutdown: ShutdownDisabled ShutdownQuitDownloads ShutdownQuitEverything ShutdownStandbyDownloads ShutdownStandbyEverything ShutdownHibernateDownloads ShutdownHibernateEverything ShutdownShutDownDownloads ShutdownShutDownEverything
+General: GenCopy GenCopyAll
+Files: MenuOpenFile MenuOpenFolder MenuPrioritizeByOrder MenuRelocate MenuFilesTree MenuFilesPieceBars
+Advanced: MenuSetLocation MenuInitialSeeding MenuSequential MenuFirstLast
+Label: MenuNewLabel MenuRemoveLabel
+Tags: MenuNewTag MenuRemoveAllTags
+Tag list: MenuNewTag MenuDeleteTag
+Add Torrent: AddNameLine AddLabel AddStart AddSkipCheck AddTopOfQueue AddSequential AddFirstLast MenuSelectAll MenuSelectNone
+Torrent contents: MenuCheck MenuUncheck
+Create: CreateSource CreateAddFile CreateAddDir CreateSkip CreateTrackers CreateWebSeeds CreateComment CreatePieceSize CreateVersion CreateSeed CreatePrivate CreatePreserveOrder CreateSave
+Connect: RemoteHost RemotePort RemoteUser RemotePassword RemoteHttps
+RSS subscription: RssFeedUrl RssAlias RssNoAuto RssAuto RssSmartAuto
+RSS feeds: RssFeedsAdd RssFeedsEdit RssFeedsRemove RssFeedsUpdate
+RSS filters: RssSmart RssHighPriority RssPaused RssClearHistory
+Transfer Cap: CapReset CapResume
+Guide: GuideBack GuideNext GuideSkip
+Guide finish: GuideBack GuideFinish GuideSkip
+Backup export: BackupExportSecrets BackupExportSave
+Backup source: ImportSourceFile ImportSourceStore ImportSourceRegular ImportSourceElsewhere GuideNext
+Backup file: ImportGuideMore ImportChooseZip GuideBack GuideNext
+Backup report: ImportCopyReport GuideBack GuideNext
+Backup folders: ImportPathsBrowse GuideBack GuideNext
+Backup target: ImportAddOnly ImportNewProfile ImportReplace GuideBack ImportGo
+Torrent MenuOpenFolder: MenuOpenFolder MenuWhySuspicious MenuCopyMagnet MenuExportTorrent MenuForceStart MenuStart MenuPause MenuStop MenuQueueUp MenuQueueDown MenuQueueTop MenuQueueBottom MenuRemove MenuRemoveAnd MenuRecheck MenuUpdateTracker MenuAdvanced MenuBandwidth MenuLabel MenuTags MenuProperties
+Torrent MenuOpenFolderMany: MenuOpenFolderMany MenuWhySuspicious MenuCopyMagnet MenuExportTorrent MenuForceStart MenuStart MenuPause MenuStop MenuQueueUp MenuQueueDown MenuQueueTop MenuQueueBottom MenuRemove MenuRemoveAnd MenuRecheck MenuUpdateTracker MenuAdvanced MenuBandwidth MenuLabel MenuTags MenuProperties
+Feed MenuEnableFeed: MenuEnableFeed MenuAddFeed MenuEditFeed MenuUpdateFeed MenuDeleteFeed
+Feed MenuDisableFeed: MenuDisableFeed MenuAddFeed MenuEditFeed MenuUpdateFeed MenuDeleteFeed

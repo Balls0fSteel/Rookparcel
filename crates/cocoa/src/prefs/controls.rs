@@ -284,6 +284,12 @@ impl Builder {
         }
         // (a multi-line box is laid out, and has its help, as its scroll view)
         let view = ctl.outer().retain();
+        let name = f.label.map(lang::text).or_else(|| h.map(lang::help)).unwrap_or_default();
+        match &ctl {
+            Ctl::Lines(editor, _) => ui::accessible_name(editor, name),
+            Ctl::Check(_) => {}
+            _ => ui::accessible_name(&view, name),
+        }
         self.help(&view, h);
         grey.extend(control_of(&ctl));
         let mut parts: Vec<Retained<NSView>> = vec![view.clone()];
@@ -298,6 +304,7 @@ impl Builder {
             } else {
                 b.setTitle(&ui::ns("\u{2026}"));
             }
+            ui::accessible_name(&b, lang::text(title));
             self.help(&b, h);
             grey.push(Retained::into_super(b.clone()));
             parts.push(into_view(&b));

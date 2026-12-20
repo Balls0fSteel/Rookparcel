@@ -71,6 +71,8 @@ mod theme;
 #[cfg(windows)]
 mod tray;
 #[cfg(windows)]
+mod uia;
+#[cfg(windows)]
 mod updater;
 #[cfg(windows)]
 mod util;

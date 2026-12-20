@@ -700,23 +700,7 @@ fn startup(app: &gtk::Application) {
         }
         app.add_action(&a);
     }
-    for (action, keys) in [
-        ("win.add", &["<Control>o"][..]),
-        ("win.add-url", &["<Control>u"]),
-        ("win.create", &["<Control>n"]),
-        ("win.find", &["<Control>f"]),
-        ("win.preferences", &["<Control>p"]),
-        ("win.setup-guide", &["<Control>g"]),
-        // as the Win32 GUI's; Enter for Properties is the torrent list's own (`build`)
-        ("win.start", &["<Control>s"]),
-        ("win.stop", &["<Control>t"]),
-        ("win.pause", &["<Control><Shift>p"]),
-        // File > Lock Rookparcel (D69)
-        ("win.lock", &[LOCK_KEY]),
-        ("app.quit", &["<Control>q"]),
-    ] {
-        app.set_accels_for_action(action, keys);
-    }
+    set_keys(app, APP_KEYS, true);
     list_keys(app, true);
 
     let menubar = gio::Menu::new();
@@ -824,6 +808,22 @@ fn fill_columns(menu: &gio::Menu, columns: impl IntoIterator<Item = Column>) {
 fn column_action(column: Column) -> String {
     format!("column-{}", column.key())
 }
+
+static APP_KEYS: &[Keys] = &[
+    ("win.add", &["<Control>o"]),
+    ("win.add-url", &["<Control>u"]),
+    ("win.create", &["<Control>n"]),
+    ("win.find", &["<Control>f"]),
+    ("win.preferences", &["<Control>p"]),
+    ("win.setup-guide", &["<Control>g"]),
+    // as the Win32 GUI's; Enter for Properties is the torrent list's own (`build`)
+    ("win.start", &["<Control>s"]),
+    ("win.stop", &["<Control>t"]),
+    ("win.pause", &["<Control><Shift>p"]),
+    // File > Lock Rookparcel (D69)
+    ("win.lock", &[LOCK_KEY]),
+    ("app.quit", &["<Control>q"]),
+];
 
 /// The torrent list's shortcuts whose keys also edit text. Application shortcuts run before
 /// the focused widget sees the key, so they are taken off while the search box has the focus
@@ -6176,6 +6176,7 @@ fn about() {
 /// noms des torrents"), up to 360 px.
 pub fn fit_cue(entry: &gtk::SearchEntry, cue: &str) {
     entry.set_placeholder_text(Some(cue));
+    entry.update_property(&[gtk::accessible::Property::Label(cue)]);
     entry.set_width_chars(1);
     let text = entry.create_pango_layout(Some(cue)).pixel_size().0;
     entry.set_size_request((text + 40).clamp(200, 360), -1);
@@ -6186,6 +6187,20 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::*;
+
+    #[test]
+    fn accelerators_are_unique_across_application_window_and_list() {
+        let mut seen = std::collections::HashMap::new();
+        for &(action, keys) in APP_KEYS.iter().chain(&LIST_KEYS) {
+            for key in keys {
+                let lower = key.to_ascii_lowercase();
+                let mut parts: Vec<_> = lower.split('>').collect();
+                parts.sort_unstable();
+                let previous = seen.insert(parts.join(">"), action);
+                assert!(previous.is_none(), "{key}: {action} conflicts with {previous:?}");
+            }
+        }
+    }
 
     /// Bug hunt 14, once more: a SIGTERM while the closing window waits for a SIGTERM-started
     /// close quits again (and `quit_app` then leaves the closing window to end the application)

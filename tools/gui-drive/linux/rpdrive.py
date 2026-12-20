@@ -8,6 +8,7 @@ xdotool to the focused window.
 
     rpdrive.py [--app NAME] [--pid PID] [--timeout S] COMMAND ARGS...
 
+    dump [ROLE:NAME]          accessibility audit, with focusable unnamed controls flagged
     tree [ROLE:NAME]          print the application's tree (or one widget's)
     windows                   the application's windows
     wait ROLE:NAME            until such a widget is showing
@@ -249,7 +250,7 @@ def typ(text):
     time.sleep(0.2)
 
 
-def describe(acc, depth):
+def describe(acc, depth, audit=False):
     try:
         role = acc.get_role_name()
         name = name_of(acc)
@@ -258,7 +259,22 @@ def describe(acc, depth):
                                 ("focused", Atspi.StateType.FOCUSED)) if st.contains(t)]
         extra = ""
         ti = acc.get_text_iface()
-        if ti is not None and role in ("text", "entry", "password text", "terminal"):
+        if audit:
+            if st.contains(Atspi.StateType.FOCUSABLE):
+                flags.append("focusable")
+                if not name.strip():
+                    flags.append("UNNAMED")
+            if role == "password text":
+                extra = " = [protected]"
+            elif (vi := acc.get_value_iface()) is not None:
+                extra = f" = {Atspi.Value.get_current_value(vi)!r}"
+            elif ti is not None:
+                extra = " = " + repr(Atspi.Text.get_text(ti, 0, min(200, Atspi.Text.get_character_count(ti))))
+            elif st.contains(Atspi.StateType.CHECKABLE):
+                extra = " = " + str(st.contains(Atspi.StateType.CHECKED))
+            if description := acc.get_description():
+                extra += f" description={description!r}"
+        elif ti is not None and role in ("text", "entry", "terminal"):
             extra = " = " + repr(text_of(acc)[:200])
         return f"{'  ' * depth}{role}: {name!r} [{','.join(flags)}]{extra}"
     except Exception as e:  # a widget that went away
@@ -283,11 +299,11 @@ def main():
     d = Driver(o.app, o.pid, o.timeout)
     c, a = o.command, o.args
 
-    if c == "tree":
+    if c in ("tree", "dump"):
         roots = [d.find(a[0])] if a else d.apps()
         for r in roots:
             for acc, depth in walk(r):
-                print(describe(acc, depth))
+                print(describe(acc, depth, audit=c == "dump"))
     elif c == "windows":
         for app in d.apps():
             print(f"app {app.get_name()!r} pid {app.get_process_id()}")

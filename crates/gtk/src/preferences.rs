@@ -944,6 +944,7 @@ impl Dialog {
         let text = transfer_cap::usage_lines(&status, &history, &settings).join("\n");
         if cap.lines.text() != text {
             cap.lines.set_text(&text);
+            cap.chart.widget.describe(&lang::plain(tr!(PrefCapHistory)), &text);
         }
         let kind = settings.transfer_cap_type;
         cap.chart.set(transfer_cap::chart(&history, &status, kind, transfer_cap::today(), cap_chart::DAYS));
@@ -1429,6 +1430,11 @@ impl Builder {
         let control = ctl.widget();
         let h = f.help_key();
         self.help(&control, h);
+        if f.beside || f.label.is_none() {
+            if let Some(name) = f.label.map(lang::text).or_else(|| h.map(lang::help)) {
+                ctl.focus_widget().update_property(&[gtk::accessible::Property::Label(&lang::plain(name))]);
+            }
+        }
         if f.beside {
             if let Some(row) = &self.last_row {
                 row.append(&control);
@@ -1447,7 +1453,7 @@ impl Builder {
         }
         if let (Some(label), false) = (f.label, matches!(f.control, Control::Check { .. })) {
             let l = caption(label);
-            l.set_mnemonic_widget(Some(&control));
+            l.set_mnemonic_widget(Some(&ctl.focus_widget()));
             self.help(&l, h);
             row.append(&l);
         }

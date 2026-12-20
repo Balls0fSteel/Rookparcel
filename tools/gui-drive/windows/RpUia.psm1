@@ -64,6 +64,8 @@ public class RpEl {
     public string ClassName { get { try { return E.CurrentClassName ?? ""; } catch { return ""; } } }
     public int ProcessId { get { try { return E.CurrentProcessId; } catch { return 0; } } }
     public IntPtr Handle { get { try { return E.CurrentNativeWindowHandle; } catch { return IntPtr.Zero; } } }
+    public bool Focusable { get { try { return E.CurrentIsKeyboardFocusable != 0; } catch { return false; } } }
+    public bool Password { get { try { return E.CurrentIsPassword != 0; } catch { return true; } } }
     public bool IsEnabled { get { try { return E.CurrentIsEnabled != 0; } catch { return false; } } }
     public bool IsOffscreen { get { try { return E.CurrentIsOffscreen != 0; } catch { return true; } } }
     public bool Alive { get { try { var x = E.CurrentProcessId; return x != 0; } catch { return false; } } }
@@ -119,6 +121,7 @@ public static class RpUiaCore {
     public static string TypeName(int id) { int i = id - 50000; return i >= 0 && i < Types.Length ? Types[i] : id.ToString(); }
     public static int TypeId(string name) { int i = Array.IndexOf(Types, name); if (i < 0) throw new ArgumentException("no control type " + name); return 50000 + i; }
     public static RpEl Root() { return new RpEl(A.GetRootElement()); }
+    public static RpEl Focused() { return new RpEl(A.GetFocusedElement()); }
     public static RpEl FromHandle(IntPtr h) { return new RpEl(A.ElementFromHandle(h)); }
 
     /// A pattern call on a thread of its own: returns after waitMs at most (a call that opens a
@@ -598,6 +601,30 @@ function Save-RpScreenshot {
     $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
     $bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
     $g.Dispose(); $bmp.Dispose()
+}
+
+function Get-RpAccessibility {
+    <# List focusable controls and flag empty names. Use only with a disposable test
+       profile. Include drawn controls even if a provider fails to report focusability. #>
+    param([Parameter(Mandatory)]$Window)
+    foreach ($e in $Window.Find($true, '', 0, '')) {
+        $focusable = $e.Focusable
+        if (!$focusable -and $e.ClassName -notin @('RookparcelGeneralField','RookparcelSchedGrid','RookparcelPanel','RookparcelCapChart')) { continue }
+        $value = if ($e.Password) { '[protected]' } else {
+            $v = $e.Value
+            if ($null -eq $v) { $e.LegacyValue } else { $v }
+        }
+        $name = $e.Name
+        [pscustomobject]@{
+            Role = $e.ControlType
+            Name = $name
+            Value = $value
+            MissingName = [string]::IsNullOrWhiteSpace($name)
+            Focusable = $focusable
+            Class = $e.ClassName
+            Id = $e.AutomationId
+        }
+    }
 }
 
 function Show-RpTree {

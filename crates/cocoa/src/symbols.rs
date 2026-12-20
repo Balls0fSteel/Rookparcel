@@ -46,8 +46,55 @@ pub fn command(cmd: Command) -> Option<&'static str> {
         ConnectRemote => "network",
         NewProfile => "person.badge.plus",
         About => "info.circle",
-        _ => return None,
+        SetupGuide => "wand.and.stars",
+        Lock => "lock",
+        WhatsNew => "sparkles",
+        WhySuspicious => "exclamationmark.triangle",
+        CopyMagnet => "doc.on.doc",
+        ExportTorrent => "square.and.arrow.up",
+        NewTag | SidebarNewTag => "tag",
+        ClearTags | DeleteTag => "tag.slash",
+        ToggleToolbar => "rectangle.topthird.inset.fill",
+        ToggleSidebar => "sidebar.left",
+        ToggleStatusBar | ToggleDetails => "rectangle.bottomthird.inset.fill",
+        ToggleWindow => "macwindow",
+        LimitCustom | ManageSources => "slider.horizontal.3",
+        FileOpen => "doc",
+        FileOpenFolder => "folder",
+        FileByOrder => "list.number",
+        FilePriority(i) => priority(i.into()),
+        FileRelocate => "folder.badge.plus",
+        FeedAdd => "plus",
+        FeedEdit => "pencil",
+        FeedToggle => "power",
+        FeedUpdate => "arrow.clockwise",
+        FeedDelete => "trash",
+        FeedRss => "dot.radiowaves.up.forward",
+        FeedDownload | UpdateNotice => "arrow.down.circle",
+        NetworkStatus => "network",
+        BarDownLimit => "arrow.down",
+        BarUpLimit => "arrow.up",
+        GeoipLink => "globe",
+        // AppKit's bare Quit, a disabled explanatory row, and choices with check marks.
+        Quit | LimitNote | Profile(_) | Label(_) | Tag(_) | AutoShutdown(_) | InitialSeeding | Sequential
+        | FirstLast | DownLimit(_) | UpLimit(_) | GlobalDownLimit(_) | GlobalUpLimit(_) | SearchNames
+        | SearchSource(_) | SearchAllSources | FilesTree | FilesPieceBars | ResolveCountries
+        | PeersPortColumn | PeersDlColumn => return None,
+        // Non-menu controls. The Add dialog supplies its own symbols for local actions.
+        Dialog(_) | Pref(_) | Search | FileFilter | SpeedGraph | StatusItem | QuitNow | CancelShutdown => {
+            return None;
+        }
     })
+}
+
+/// In frontend::detail::PRIORITIES order, shared with the Add dialog.
+pub fn priority(i: usize) -> &'static str {
+    match i {
+        0 => "arrow.up",
+        1 => "equal",
+        2 => "arrow.down",
+        _ => "nosign",
+    }
 }
 
 /// A detail tab's symbol.

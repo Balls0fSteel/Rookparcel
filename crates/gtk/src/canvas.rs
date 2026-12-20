@@ -76,8 +76,15 @@ glib::wrapper! {
 impl Canvas {
     pub fn new(paint: impl Fn(&gtk::Widget, &gtk::Snapshot, f32, f32) + 'static) -> Canvas {
         let c: Canvas = glib::Object::new();
+        c.set_accessible_role(gtk::AccessibleRole::Img);
         *c.imp().paint.borrow_mut() = Some(Box::new(paint));
         c
+    }
+
+    /// AT-SPI exposes the chart name and a text alternative to the drawing.
+    pub fn describe(&self, label: &str, description: &str) {
+        use gtk::accessible::Property;
+        self.update_property(&[Property::Label(label), Property::Description(description)]);
     }
 
     pub fn set_height_for_width(&self, f: impl Fn(i32) -> i32 + 'static) {
