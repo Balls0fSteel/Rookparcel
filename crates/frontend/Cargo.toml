@@ -23,6 +23,11 @@ windows-sys = { workspace = true, features = [
     "Win32_System_JobObjects",
 ] }
 
+[features]
+# every language table compiled in, the downloaded ones too (D111): the GUIs' tests, which walk
+# every language
+all-tables = []
+
 [dev-dependencies]
 rookparcel-core = { workspace = true, features = ["mock"] }
 

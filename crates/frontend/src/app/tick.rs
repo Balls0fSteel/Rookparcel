@@ -29,6 +29,7 @@ impl Core {
         self.tracker_list_timer();
         self.ip_list_timer();
         self.geoip_timer();
+        self.languages_timer();
         let list = &self.list;
         let step = self.auto_shutdown.check(list.ids().filter_map(|id| list.get(id)), now);
         if self.updates.due(now) {

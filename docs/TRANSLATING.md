@@ -2,8 +2,10 @@
 
 Rookparcel's texts are string tables shared by the Windows, GTK and Mac programs, the Web UI and
 `rookparcel-nox` (D20, D26). English is the source; every other language is one file,
-`crates/frontend/lang/<code>.lng`, compiled into every binary. Which languages ship and why: D24
-and D110 in [DECISIONS.md](DECISIONS.md); the current work: [menus-a11y-languages](work/menus-a11y-languages.md).
+`crates/frontend/lang/<code>.lng`. English and the 34 languages from before D110 are compiled
+into every binary; every later one is downloaded from the repository at the release's tag when
+it is chosen, and checked against the SHA-256 the binary carries (D111). Which languages ship
+and why: D24, D110 and D111 in [DECISIONS.md](DECISIONS.md); the current work: [menus-a11y-languages](work/menus-a11y-languages.md).
 
 ## The file
 
@@ -70,9 +72,11 @@ rookparcel-frontend lang::`) check every shipped table, once the language is in 
 ## Adding a language
 
 1. Write `crates/frontend/lang/<code>.lng` and pass the checker.
-2. Add it to `LANGUAGES` (`crates/frontend/src/lang/mod.rs`, sorted by code; `rtl` for
-   right-to-left scripts, and the RTL list in `every_table_is_shipped_and_complete`), and teach
-   `canonical()` any locale names that should find it.
+2. Add it to `LANGUAGES` (`crates/frontend/src/lang/mod.rs`, sorted by code) as
+   `downloaded!` (D111: new languages are not compiled in; `translated!` is the core set), with
+   `rtl` for right-to-left scripts (and the RTL list in `every_table_is_shipped_and_complete`),
+   and teach `canonical()` any locale names that should find it. Fixing a downloaded table
+   after a release changes its hash: the fix reaches users with the next release.
 3. The Windows setup: `packaging/windows/rookparcel.nsi` (`MUI_LANGUAGE`, where NSIS has the
    language) and `packaging/windows/strings.nsh`.
 4. The Mac bundle lists `lang/*.lng` by itself (`.github/scripts/macos_bundle.py`); the Store

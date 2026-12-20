@@ -41,7 +41,7 @@ helps! {
 
     // ---- Preferences > General
     /// frontend: crates/frontend/src/options.rs (GuiOptions::language, used from the next start by lang::init); nox applies it at once (crates/nox/src/webui/prefs.rs)
-    PrefUiLanguage = "The language of menus, dialogs and the Web UI. The first choice follows the system's language. The desktop windows switch at their next start.";
+    PrefUiLanguage = "The language of menus, dialogs and the Web UI. The first choice follows the system's language. The desktop windows switch at their next start. A language marked (download) is fetched from Rookparcel's GitHub repository when it is chosen, and kept with the settings.";
     /// frontend: crates/win32/src/integration.rs (HKCU Software\Classes), crates/frontend/src/integration.rs (XDG entries, mimeapps.list), pref_pages.rs (greyed in a Flatpak)
     PrefAssocTorrent = "Makes this copy of Rookparcel the program that opens .torrent files, for your user account only. A program chosen in the system's own default apps settings wins over this, and only you can change that there.";
     /// frontend: crates/win32/src/integration.rs (magnet URL scheme), crates/frontend/src/integration.rs

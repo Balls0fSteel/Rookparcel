@@ -268,6 +268,7 @@ mod instance {
                     // from it (SEC-25); say so rather than drop the torrent silently
                     if outcome == Outcome::Refused && !sources.is_empty() {
                         let prefs = Prefs::load(data_dir().join("rookparcel.ini"));
+                        lang::set_tables_dir(Some(&crate::app::base_data_dir()));
                         lang::init(prefs.get("ui.language").unwrap_or_default());
                         crate::dialogs::error(null_mut(), lang::text(lang::S::ForwardRefused));
                     }
@@ -431,6 +432,7 @@ mod setup {
             Ok(Task::Associate { torrent, magnet }) => {
                 // the type names it writes in the language chosen in Preferences, if any
                 let prefs = Prefs::load(base_data_dir().join("rookparcel.ini"));
+                lang::set_tables_dir(Some(&base_data_dir()));
                 lang::init(prefs.get("ui.language").unwrap_or_default());
                 integration::associate(&keys, &exe, torrent, magnet)
             }

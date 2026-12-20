@@ -669,6 +669,8 @@ struct App {
     /// timer. In a remote window too (the lookups are this machine's); a demo's is the built-in
     /// table. `None` only before the window is set up.
     geoip: Option<GeoIp>,
+    /// The language chosen when it is downloaded rather than compiled in (D111); none in a demo.
+    languages: Option<lang::download::Downloads>,
     /// The Peers tab's flags at the window's DPI ([`icons::flag_images`]), and the table they
     /// were last drawn from (its address; 0: none): the Peers list has them only while there
     /// is a table, so the IP cells have no empty room for one otherwise ([`sync_peer_flags`]).
@@ -761,6 +763,7 @@ pub fn app_root() -> PathBuf {
 /// Says that `--profile` was given no usable name, in the default profile's language.
 pub fn bad_profile(e: &profile::NameError) {
     let prefs = Prefs::load(app_root().join("rookparcel.ini"));
+    lang::set_tables_dir(Some(&app_root()));
     lang::init(prefs.get("ui.language").unwrap_or_default());
     dialogs::error(null_mut(), &tr!(ProfileBadName, name = e.given()));
 }
@@ -872,6 +875,8 @@ pub fn parse_args(args: &[String]) -> Args {
 /// Picks the language from `rookparcel.ini` in [`base_data_dir`] (one language for every
 /// window, remote ones included); what went wrong, for the Logger.
 fn init_language() -> Vec<String> {
+    // the downloaded languages are kept beside the settings (D111)
+    lang::set_tables_dir(Some(&base_data_dir()));
     let problems = lang::init(&language_choice());
     if lang::right_to_left() {
         // every window created from here on is mirrored, its controls with it
@@ -1178,6 +1183,12 @@ pub fn run(args: Args) -> i32 {
                 GeoIp::demo(opts.gui.resolve_country)
             } else {
                 GeoIp::of(Some(dir.clone()), &opts.gui)
+            });
+            // D111: the language of every window of this computer, kept in its folder
+            a.languages = (!a.demo).then(|| {
+                let mut d = lang::download::Downloads::new();
+                d.configure(&language_choice(), &lang::system_languages());
+                d
             });
         });
         sync_peer_flags();
@@ -1878,6 +1889,7 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
             trackers: None,
             ip_list: None,
             geoip: None,
+            languages: None,
             flags: 0,
             flags_table: 0,
             demo: false,
@@ -3221,6 +3233,7 @@ fn on_timer() {
         tracker_list_timer(a);
         ip_list_timer(a);
         geoip_timer(a);
+        languages_timer(a);
         sync_web(a);
         let list = &a.list;
         let now = std::time::Instant::now();
@@ -7409,6 +7422,10 @@ fn apply_options_from(a: &mut App, old: &Options, o: &Options) {
     configure_ip_list(a, &o.gui);
     // peer countries (D82); the flags follow outside the borrow, or at the next tick
     configure_geoip(a, &o.gui);
+    // D111: a downloaded language is fetched now, for the next start
+    if let Some(d) = a.languages.as_mut() {
+        d.configure(&o.gui.language, &lang::system_languages());
+    }
     let dir = data_dir();
     if ip_filter_source(&o.gui, &dir) != ip_filter_source(&old.gui, &dir) {
         if o.gui.ip_filter {
@@ -7658,6 +7675,16 @@ fn geoip_timer(a: &mut App) {
     let Some(g) = a.geoip.as_mut() else { return };
     let (prefs, save_path) = (&a.prefs, &a.save_path);
     let lines = g.tick(|| FetchProxy::from_settings(&Options::load(prefs, save_path).settings));
+    for line in lines {
+        a.detail.push_log(format!("{} {line}", now_hms()));
+    }
+}
+
+/// Once a second: a downloaded language that is due (D111), through the feeds' proxy.
+fn languages_timer(a: &mut App) {
+    let Some(d) = a.languages.as_mut() else { return };
+    let (prefs, save_path) = (&a.prefs, &a.save_path);
+    let lines = d.tick(|| FetchProxy::from_settings(&Options::load(prefs, save_path).settings));
     for line in lines {
         a.detail.push_log(format!("{} {line}", now_hms()));
     }

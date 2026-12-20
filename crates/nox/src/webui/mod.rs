@@ -793,6 +793,11 @@ pub(crate) struct Shared {
     /// own, whose table the rows read the same way. Its lock is taken alone or after the State
     /// lock, never before it.
     pub(crate) geoip: Option<Mutex<GeoIp>>,
+    /// The Web UI's language when it is downloaded rather than compiled in (D111), kept in the
+    /// config directory's `lang/` and switched to when it arrives; ticked with peer countries.
+    /// `None` hosted (the host's own) or without a config directory. Its lock is taken alone or
+    /// after the State lock, never before it.
+    pub(crate) languages: Option<Mutex<rookparcel_frontend::lang::download::Downloads>>,
     /// Run Program (D67): the daemon's one starter of the user's programs, fed every alert by
     /// [`WebUi::on_alerts`] and pointed at `Prefs::run_commands` there, so before the first
     /// alert after a commit. `None` hosted: the host runs its own. Only the alert thread takes
@@ -1043,6 +1048,35 @@ impl Shared {
     pub(crate) fn configure_geoip(&self, p: &Prefs) {
         if let Some(mut g) = self.geoip() {
             g.configure(p.resolve_country);
+        }
+    }
+
+    /// The Web UI's language follows the preference (D111): one downloaded rather than compiled
+    /// in is fetched if it is not here. At start and with a commit.
+    pub(crate) fn configure_languages(&self, p: &Prefs) {
+        if let Some(d) = &self.languages {
+            let mut d = d.lock().unwrap_or_else(|e| e.into_inner());
+            d.configure(&p.language, &rookparcel_frontend::lang::system_languages());
+        }
+    }
+
+    /// With [`Shared::geoip_tick`]: a downloaded language that is due; one that came in is the
+    /// language from now on when it is the one chosen (the page reloads for its `lang.js`).
+    pub(crate) fn languages_tick(&self, st: &mut State) {
+        let Some(d) = &self.languages else { return };
+        let mut d = d.lock().unwrap_or_else(|e| e.into_inner());
+        let log = d.tick(|| FetchProxy::from_settings(&st.settings));
+        let arrived = d.take_arrived();
+        drop(d);
+        let now = unix_now();
+        for line in log {
+            println!("* {line}");
+            st.push_log(None, line, now);
+        }
+        if arrived && !st.hosted {
+            for p in rookparcel_frontend::lang::init(&st.prefs.language) {
+                st.push_log(None, p, now);
+            }
         }
     }
 
@@ -1544,6 +1578,14 @@ impl WebUi {
                 None if config.geoip_demo => Some(Mutex::new(GeoIp::demo(false))),
                 None => Some(Mutex::new(GeoIp::new(config.state_dir.clone(), false))),
             },
+            // D111: the downloaded languages beside webui.json; hosted, the host's own
+            languages: match (hosted, &config.state_dir) {
+                (None, Some(dir)) if !config.geoip_demo => {
+                    rookparcel_frontend::lang::set_tables_dir(Some(dir));
+                    Some(Mutex::new(rookparcel_frontend::lang::download::Downloads::new()))
+                }
+                _ => None,
+            },
             // hosted, the host starts its own programs (D67): none here
             run_program: match hosted {
                 Some(_) => None,
@@ -1580,6 +1622,9 @@ impl WebUi {
                 shared.ip_list_tick(&mut st);
                 // peer countries (D82), configured by `restore`: a due download starts here
                 shared.geoip_tick(&mut st);
+                // the Web UI's language when it is downloaded (D111): a due fetch starts here
+                shared.configure_languages(&st.prefs);
+                shared.languages_tick(&mut st);
                 // the Web UI's language (Preferences > General); ROOKPARCEL_LANG over it
                 for p in rookparcel_frontend::lang::init(&st.prefs.language) {
                     st.push_log(None, p, unix_now());
@@ -1999,6 +2044,8 @@ impl WebUi {
             self.shared.ip_list_tick(&mut st);
             // peer countries' database (D82)
             self.shared.geoip_tick(&mut st);
+            // a downloaded language (D111)
+            self.shared.languages_tick(&mut st);
             found = autoload(&mut st, &self.shared.path_policy, now);
         }
         let meta_wanted: Vec<TorrentId> = if ticked {
@@ -2844,6 +2891,7 @@ impl State {
             ip_list: Some(Mutex::new(IpFilterList::new(None, ip_filter_list::Config::default()))),
             // never a download in a test
             geoip: Some(Mutex::new(GeoIp::demo(false))),
+            languages: None,
             run_program: Some(Mutex::new(RunPrograms::new())),
             remote_run_program: false,
         }

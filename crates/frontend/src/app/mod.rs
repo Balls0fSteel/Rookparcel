@@ -329,6 +329,8 @@ pub struct Core {
     /// on. A remote window has one too: its peers are looked up here, with this Mac's copy of
     /// the list. A demo's is the built-in table, never downloaded.
     geoip: GeoIp,
+    /// The language chosen when it is downloaded rather than compiled in (D111); none in a demo.
+    languages: Option<crate::lang::download::Downloads>,
     /// The programs started when a torrent is added or finishes (D67); `None` in a remote
     /// window, whose server starts its own, and in a demo, whose torrents are not real.
     run: Option<RunProgram>,
@@ -451,6 +453,11 @@ impl Core {
         } else {
             GeoIp::of(Some(dirs.settings.clone()), &opts.gui)
         };
+        let languages = (!demo).then(|| {
+            let mut d = crate::lang::download::Downloads::new();
+            d.configure(&opts.gui.language, &crate::lang::system_languages());
+            d
+        });
         let run = (remote.is_none() && !demo).then(|| {
             let (added, finished) = opts.gui.run_commands();
             RunProgram::new(added, finished)
@@ -515,6 +522,7 @@ impl Core {
             extra_trackers: Vec::new(),
             ip_list,
             geoip,
+            languages,
             run,
             update_result: Arc::new(Mutex::new(None)),
             fetched: Arc::new(Mutex::new(Vec::new())),
@@ -847,6 +855,25 @@ impl Core {
         if table_changed(before.as_ref(), self.geoip.table()) {
             self.ev.detail = true;
         }
+        for line in lines {
+            self.log(line);
+        }
+    }
+
+    /// The language chosen (`ui.language`) from now on: one downloaded rather than compiled in
+    /// is fetched if it is not here (D111); the windows show it at their next start.
+    pub(super) fn configure_languages(&mut self, choice: &str) {
+        if let Some(d) = &mut self.languages {
+            d.configure(choice, &crate::lang::system_languages());
+        }
+    }
+
+    /// The timer's part for [`Core::configure_languages`]: a download that is due, through the
+    /// proxy the feeds use.
+    pub(super) fn languages_timer(&mut self) {
+        let Some(d) = &mut self.languages else { return };
+        let (prefs, save_path) = (&self.prefs, &self.save_path);
+        let lines = d.tick(|| FetchProxy::from_settings(&Options::load(prefs, save_path).settings));
         for line in lines {
             self.log(line);
         }

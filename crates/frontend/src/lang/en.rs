@@ -1018,6 +1018,15 @@ strings! {
     PickAutoloadDir = "Select the folder to load .torrents from";
     /// The language list's first entry: the system's language, {language} in its own name.
     LangSystemDefault = "System default ({language})";
+    /// A language in the list that is downloaded when chosen (D111): {language} in its own name.
+    LangToDownload = "{language} (download)";
+    /// Error: a downloaded language's table was not the one this version was made with.
+    LangDownloadMismatch = "the file is not this version's table";
+    /// Logger: a language's texts were downloaded (D111); {size} is like "48 KB". The windows
+    /// switch to it at their next start.
+    LogLangDownloaded = "Downloaded the texts for {language} ({size}).";
+    /// Logger: a language's texts could not be downloaded; it is tried again in an hour.
+    LogLangDownloadFailed = "The texts for {language} could not be downloaded: {error}";
     /// After the language was changed in Preferences.
     LangRestart = "Rookparcel shows the new language from its next start.";
     /// Preferences > Disk Cache: the read cache's group and controls; the two ending in ":"

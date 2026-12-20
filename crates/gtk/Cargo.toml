@@ -19,5 +19,10 @@ rookparcel-frontend.workspace = true
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 gtk = { package = "gtk4", version = "0.10", features = ["v4_12"] }
 
+
+# the tests walk every language, the downloaded ones too (D111)
+[dev-dependencies]
+rookparcel-frontend = { workspace = true, features = ["all-tables"] }
+
 [lints]
 workspace = true

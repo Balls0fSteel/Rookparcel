@@ -194,5 +194,10 @@ objc2-user-notifications = { workspace = true, features = [
     "std",
 ] }
 
+
+# the tests walk every language, the downloaded ones too (D111)
+[dev-dependencies]
+rookparcel-frontend = { workspace = true, features = ["all-tables"] }
+
 [lints]
 workspace = true

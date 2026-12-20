@@ -145,6 +145,8 @@ struct App {
     /// the option is on. A remote window has one too: the lookups are made here, in a cache of
     /// its own server's settings folder.
     geoip: GeoIp,
+    /// The language chosen when it is downloaded rather than compiled in (D111).
+    languages: lang::download::Downloads,
     /// The programs started when a torrent is added or finishes (D67, Preferences > Advanced >
     /// Run Program); `None` in a remote window, whose server starts its own.
     run: Option<RunProgram>,
@@ -350,6 +352,8 @@ pub fn run() -> ExitCode {
     if let Ok(now) = glib::DateTime::now_local() {
         fmt::set_utc_offset(now.utc_offset().as_seconds() as i32);
     }
+    // the downloaded languages are kept beside the settings (D111)
+    lang::set_tables_dir(Some(&paths::config_dir()));
     for p in lang::init(prefs.get("ui.language").unwrap_or_default()) {
         eprintln!("{p}");
     }
@@ -2220,6 +2224,11 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
                 IpFilterList::new(Some(paths::settings_dir()), ip_filter_list::Config::of(&opts.gui))
             }),
             geoip: GeoIp::of(Some(paths::settings_dir()), &opts.gui),
+            languages: {
+                let mut d = lang::download::Downloads::new();
+                d.configure(&opts.gui.language, &lang::system_languages());
+                d
+            },
             exports: Exports::new(),
             excluded,
             checks,
@@ -2300,6 +2309,7 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
             tracker_list_timer(a);
             ip_list_timer(a);
             geoip_timer(a);
+            languages_timer(a);
             let list = &a.list;
             let now = std::time::Instant::now();
             let step = a.auto_shutdown.check(list.ids().filter_map(|id| list.get(id)), now);
@@ -5493,6 +5503,8 @@ fn apply_options(a: &mut App, o: &Options) {
             }
         }
     }
+    // D111: a downloaded language is fetched now, for the next start
+    a.languages.configure(&o.gui.language, &lang::system_languages());
     // peer countries (D82): the database loads or goes, the Peers menu's check mark follows
     a.geoip.configure(o.gui.resolve_country);
     if let Some(action) = a.window.lookup_action("resolve-countries") {
@@ -5556,6 +5568,14 @@ fn ip_list_timer(a: &mut App) {
 fn geoip_timer(a: &mut App) {
     // the proxy the feeds use (`rss_proxy`), asked only when a download starts
     let lines = a.geoip.tick(|| FetchProxy::from_settings(&Options::load(&a.prefs, &a.save_path).settings));
+    for line in lines {
+        a.detail.push_log(format!("{} {line}", now_hms()));
+    }
+}
+
+/// Once a second: a downloaded language that is due (D111), through the feeds' proxy.
+fn languages_timer(a: &mut App) {
+    let lines = a.languages.tick(|| FetchProxy::from_settings(&Options::load(&a.prefs, &a.save_path).settings));
     for line in lines {
         a.detail.push_log(format!("{} {line}", now_hms()));
     }

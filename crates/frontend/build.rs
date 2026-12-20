@@ -8,7 +8,14 @@
 //! translations need not have them), and the English ones are deflated alone into
 //! `OUT_DIR/help-en.z`, the only form the binaries carry them in.
 //!
-//! The encoder is core's, included by path: a build script cannot use a crate it builds beside.
+//! Each table's SHA-256 goes beside it as `OUT_DIR/<code>.lng.sha256` (32 bytes), taken over
+//! that same shipped form ([`shipped`]), so it does not change with line endings, comments or
+//! key order: the languages that are downloaded rather than compiled in (D111) carry it to
+//! check what they fetch. `ROOKPARCEL_LANG_REF` is where in the repository they fetch it: the
+//! release tag `v<version>`, or a test build's commit.
+//!
+//! The encoder and SHA-256 are core's, included by path: a build script cannot use a crate it
+//! builds beside.
 //!
 //! It also reads which Rookparcel application icon is in use from
 //! `assets/patina-icons/app-icon.txt` (one name, such as `01-verdigris`) and passes it to
@@ -23,8 +30,35 @@ use std::{env, fs, thread};
 #[path = "../core/src/util/deflate.rs"]
 mod deflate;
 
+// Core's SHA-256 with what it needs from around it (`super::` is this crate's root here).
+#[path = "../core/src/crypto/block.rs"]
+mod block;
+#[path = "../core/src/crypto/sha256.rs"]
+#[allow(dead_code)]
+mod sha256;
+
+#[allow(dead_code)]
+fn sha_ni_available() -> bool {
+    #[cfg(target_arch = "x86_64")]
+    {
+        std::arch::is_x86_feature_detected!("sha")
+            && std::arch::is_x86_feature_detected!("sse4.1")
+            && std::arch::is_x86_feature_detected!("ssse3")
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    {
+        false
+    }
+}
+
+mod types {
+    pub struct Sha256Hash(pub [u8; 32]);
+}
+
 fn main() {
-    println!("cargo:rustc-env=ROOKPARCEL_BUILD_VERSION={}", build_version());
+    let (version, reference) = build_version();
+    println!("cargo:rustc-env=ROOKPARCEL_BUILD_VERSION={version}");
+    println!("cargo:rustc-env=ROOKPARCEL_LANG_REF={reference}");
     println!("cargo:rerun-if-changed=lang");
     println!("cargo:rerun-if-changed=../core/src/util/deflate.rs");
     println!("cargo:rerun-if-changed=../../assets/patina-icons/app-icon.txt");
@@ -64,15 +98,15 @@ fn main() {
 /// told apart. `ROOKPARCEL_BUILD` names the suffix when set (`1_build.bat` sets `-dev.<commit>`
 /// and `.dirty`; an empty value means none). Otherwise git decides: a tag `v<version>` at HEAD
 /// is a release and gets no suffix, anything else gets `-dev.<short commit>`, as the release
-/// workflow names its dry-run artifacts. Without git, the crate version alone.
-fn build_version() -> String {
+/// workflow names its dry-run artifacts. Without git, the crate version alone. Second, the
+/// repository reference the downloaded languages come from (D111): the tag `v<version>` for a
+/// release (or a packager's build), else the full commit.
+fn build_version() -> (String, String) {
     println!("cargo:rerun-if-env-changed=ROOKPARCEL_BUILD");
     println!("cargo:rerun-if-env-changed=PATORRENT_BUILD");
     let version = env::var("CARGO_PKG_VERSION").expect("cargo sets CARGO_PKG_VERSION");
     // PaTorrent's name for it still works for packagers (D59)
-    if let Ok(suffix) = env::var("ROOKPARCEL_BUILD").or_else(|_| env::var("PATORRENT_BUILD")) {
-        return format!("{version}{}", suffix.trim());
-    }
+    let tag = format!("v{version}");
     let git = |args: &[&str]| -> Option<String> {
         let out = Command::new("git").args(args).output().ok()?;
         out.status.success().then(|| String::from_utf8_lossy(&out.stdout).trim().to_owned())
@@ -84,12 +118,23 @@ fn build_version() -> String {
             println!("cargo:rerun-if-changed={}", Path::new(&dir).join(branch).display());
         }
     }
-    let Some(commit) = git(&["rev-parse", "--short=7", "HEAD"]) else { return version };
-    let tags = git(&["tag", "--points-at", "HEAD"]).unwrap_or_default();
-    if tags.lines().any(|t| t == format!("v{version}")) {
-        return version;
+    // where the downloaded languages are fetched from (D111): the release's tag when HEAD has
+    // it, else HEAD's commit (a test build, `ROOKPARCEL_BUILD=-dev.<commit>` included); the tag
+    // without git (a packager's tarball of the release)
+    let commit = git(&["rev-parse", "HEAD"]);
+    let tagged = commit.is_some() && git(&["tag", "--points-at", "HEAD"]).unwrap_or_default().lines().any(|t| t == tag);
+    let reference = match &commit {
+        Some(c) if !tagged => c.clone(),
+        _ => tag,
+    };
+    // PaTorrent's name for it still works for packagers (D59)
+    if let Ok(suffix) = env::var("ROOKPARCEL_BUILD").or_else(|_| env::var("PATORRENT_BUILD")) {
+        return (format!("{version}{}", suffix.trim()), reference);
     }
-    format!("{version}-dev.{commit}")
+    match commit {
+        Some(c) if !tagged => (format!("{version}-dev.{}", &c[..c.len().min(7)]), reference),
+        _ => (version, reference),
+    }
 }
 
 /// A `.lng` file's `(key, text)` lines, comments and blank lines left out.
@@ -100,12 +145,23 @@ fn entries(lng: &str) -> impl Iterator<Item = (&str, &str)> {
         .filter_map(|l| l.split_once('=').map(|(k, v)| (k.trim(), v)))
 }
 
+/// A table's texts alone, one line per key of `keys` (empty where it has none): what a binary
+/// carries, and what its SHA-256 is taken over. `lang::shipped` reads a downloaded file the
+/// same way.
+fn shipped(text: &str, keys: &[&str]) -> String {
+    let texts: HashMap<&str, &str> = entries(text).collect();
+    let lines: Vec<&str> = keys.iter().map(|k| texts.get(k).copied().unwrap_or_default()).collect();
+    lines.join("\n")
+}
+
 fn compress(path: &Path, keys: &[&str], out: &Path) {
     let text = fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    let texts: HashMap<&str, &str> = entries(&text).collect();
-    let shipped: Vec<&str> = keys.iter().map(|k| texts.get(k).copied().unwrap_or_default()).collect();
+    let shipped = shipped(&text, keys);
     let name = path.file_stem().and_then(|s| s.to_str()).expect("a UTF-8 file name");
     let dest = out.join(format!("{name}.lng.z"));
-    let packed = deflate::deflate(shipped.join("\n").as_bytes());
+    let packed = deflate::deflate(shipped.as_bytes());
     fs::write(&dest, packed).unwrap_or_else(|e| panic!("{}: {e}", dest.display()));
+    let sum = sha256::Sha256::digest(shipped.as_bytes()).0;
+    let dest = out.join(format!("{name}.lng.sha256"));
+    fs::write(&dest, sum).unwrap_or_else(|e| panic!("{}: {e}", dest.display()));
 }

@@ -119,6 +119,10 @@ Icons come from `rookparcel_frontend::icons::UiIcon` (Win32, GTK) and SF Symbols
    (2026-12-20):** the 33 new tables deflate to 1.30 MB in all (40 KB each; Indic scripts take
    three bytes a letter); the 34 older ones, still without help texts, are 0.62 MB. So wave 1
    adds 1.3 MB to every binary; their help texts would add ~0.7 MB more, wave 2 ~1.1 MB.
+   **Answered 2026-12-20 ("Core set plus downloads"): D111**, built in 1.3.57. The core (English
+   and the 34 older languages) stays compiled in; wave 1 and later are fetched from the
+   release tag when chosen and checked against a SHA-256 in the binary (`lang/download.rs`).
+   `rookparcel-nox` went from 7.28 MB to 5.95 MB.
 
 ## Track A: menu icons
 
@@ -301,8 +305,9 @@ if the owner wants it), Quechua `qu`. Expect several to fail criterion 2; that i
   language (its `Contrib/Language files`; otherwise the setup stays English for it) and
   `packaging/windows/strings.nsh`, `macos_bundle.py`'s `CFBundleLocalizations`, the Store
   manifest, the Web UI's list, and What's New's text for the release.
-- [ ] Measure each binary's size before and after (record in CHANGELOG); after wave 1 bring
-  the numbers to the owner for Q5.
+- [x] Measure each binary's size before and after (record in CHANGELOG); after wave 1 bring
+  the numbers to the owner for Q5 (answered: D111).
+- [ ] Add a new language as `downloaded!` (D111), not `translated!`.
 - [ ] Screenshot a sample (one per script) through `tools/gui-drive/` on each GUI.
 
 ### C4 Website and wiki (only if Q4 says so)

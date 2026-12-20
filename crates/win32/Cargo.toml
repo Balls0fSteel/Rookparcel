@@ -47,5 +47,10 @@ windows-sys = { workspace = true, features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 
+
+# the tests walk every language, the downloaded ones too (D111)
+[dev-dependencies]
+rookparcel-frontend = { workspace = true, features = ["all-tables"] }
+
 [lints]
 workspace = true

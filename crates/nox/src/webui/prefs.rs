@@ -2470,6 +2470,9 @@ fn commit_read(
     // and peer countries (D82): on, the database is loaded or downloaded now; off, dropped
     shared.configure_geoip(&st.prefs);
     shared.geoip_tick(st);
+    // a downloaded language (D111) is fetched now; it switches when it is in
+    shared.configure_languages(&st.prefs);
+    shared.languages_tick(st);
     // the server's texts switch now; the page reloads for its own (`lang.js`); hosted, the
     // host's language is the process's and the host switches it
     if !st.hosted && w.prefs.language != old.prefs.language {

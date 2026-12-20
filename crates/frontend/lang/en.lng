@@ -1138,6 +1138,19 @@ PickAutoloadDir=Select the folder to load .torrents from
 # The language list's first entry: the system's language, {language} in its own name.
 LangSystemDefault=System default ({language})
 
+# A language in the list that is downloaded when chosen (D111): {language} in its own name.
+LangToDownload={language} (download)
+
+# Error: a downloaded language's table was not the one this version was made with.
+LangDownloadMismatch=the file is not this version's table
+
+# Logger: a language's texts were downloaded (D111); {size} is like "48 KB". The windows
+# switch to it at their next start.
+LogLangDownloaded=Downloaded the texts for {language} ({size}).
+
+# Logger: a language's texts could not be downloaded; it is tried again in an hour.
+LogLangDownloadFailed=The texts for {language} could not be downloaded: {error}
+
 # After the language was changed in Preferences.
 LangRestart=Rookparcel shows the new language from its next start.
 
@@ -2556,7 +2569,7 @@ NewTransferCapText=As in µTorrent 2.2.1, Rookparcel can stop every transfer whe
 
 # ---- Help texts (D55): tooltips, the Preferences description pane and F1, one to three
 # sentences each. Optional in a translation: a missing one shows in English.
-help.PrefUiLanguage=The language of menus, dialogs and the Web UI. The first choice follows the system's language. The desktop windows switch at their next start.
+help.PrefUiLanguage=The language of menus, dialogs and the Web UI. The first choice follows the system's language. The desktop windows switch at their next start. A language marked (download) is fetched from Rookparcel's GitHub repository when it is chosen, and kept with the settings.
 help.PrefAssocTorrent=Makes this copy of Rookparcel the program that opens .torrent files, for your user account only. A program chosen in the system's own default apps settings wins over this, and only you can change that there.
 help.PrefAssocMagnet=Makes this copy of Rookparcel the program that opens magnet: links clicked in a browser, for your user account only. With profiles, only one profile can hold them.
 help.PrefCheckAssoc=At start, asks whether to take over .torrent files and magnet: links when Rookparcel is not the program that opens them; not when it starts minimized at login. Off by default.

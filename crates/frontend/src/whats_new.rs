@@ -54,10 +54,12 @@ const WAVE_1: &[&str] = &[
     "te", "ur", "uz",
 ];
 
-/// Whether the language shown (`code`) is one of the new ones: Automatic switched to it after
-/// the update, and the page tells where to choose another.
-fn new_language(code: &str) -> bool {
-    WAVE_1.contains(&code)
+/// Whether the system's language (`system`, best first) is one of the new ones and not the one
+/// chosen already: the page shows where to choose it (System default downloads it, D111) or
+/// another.
+fn new_language_for(o: &Options, system: &[String]) -> bool {
+    let best = crate::lang::best_match_any(system);
+    WAVE_1.contains(&best) && o.gui.language != best
 }
 
 /// The features, newest first. A new one goes on top, with its strings in every language.
@@ -67,7 +69,7 @@ pub const ENTRIES: &[Entry] = &[
         title: S::NewLanguagesTitle,
         text: S::NewLanguagesText,
         fields: &["ui.language"],
-        offer: |_| new_language(crate::lang::current()),
+        offer: |o| new_language_for(o, &crate::lang::system_languages()),
         // the windows' language: the Web UI is asked from another computer
         web: false,
     },
@@ -237,8 +239,8 @@ mod tests {
         Options::load(&Prefs::default(), "/dl")
     }
 
-    /// The pages these options are offered: all but the new languages' (the tests run in
-    /// English).
+    /// The pages these options are offered (the new languages' only on a computer in one of
+    /// them).
     fn offered(o: &Options) -> usize {
         ENTRIES.iter().filter(|e| (e.offer)(o)).count()
     }
@@ -309,10 +311,16 @@ mod tests {
 
     #[test]
     fn the_new_languages_are_offered_to_their_speakers() {
-        assert!(new_language("hi") && new_language("es-419") && new_language("sr-Latn"));
-        assert!(!new_language("en") && !new_language("es") && !new_language("sr"));
-        // the tests run in English: the page is not offered here
-        assert!(!pending("1.3.55", &opts()).iter().any(|e| e.since == "1.3.56"));
+        let sys = |l: &[&str]| l.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let mut o = opts();
+        assert!(new_language_for(&o, &sys(&["hi-IN", "en-US"])), "the system's language");
+        assert!(new_language_for(&o, &sys(&["es-MX"])));
+        assert!(!new_language_for(&o, &sys(&["en-US"])) && !new_language_for(&o, &sys(&["es-ES"])));
+        assert!(!new_language_for(&o, &sys(&["de-DE", "hi"])), "an older table first");
+        o.gui.language = "hi".into();
+        assert!(!new_language_for(&o, &sys(&["hi-IN"])), "chosen already");
+        o.gui.language = "en".into();
+        assert!(new_language_for(&o, &sys(&["hi-IN"])), "English chosen before Hindi existed");
         for c in WAVE_1 {
             assert!(crate::lang::LANGUAGES.iter().any(|l| l.code == *c), "{c}");
         }

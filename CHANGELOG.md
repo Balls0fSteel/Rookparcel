@@ -4,6 +4,36 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-20_012440_1797726280 — Languages downloaded when chosen (D111, 1.3.57)
+
+- **Decision (owner, Q5: "Core set plus downloads"):** English and the 34 languages from
+  before D110 stay compiled in; the 33 of wave 1, and every later one, are listed with their
+  name and the SHA-256 of their table and downloaded when chosen (or when "System default"
+  means one). `rookparcel-nox` shrinks from 7.28 MB to 5.95 MB (1.32 MB per binary).
+- **How:** `frontend::lang::download::Downloads`, shaped like GeoIP: `lang/<code>.lng` from
+  `raw.githubusercontent.com` at the release tag (a test build: its commit, also under
+  `ROOKPARCEL_BUILD`), through the session's proxy, not while the transfers are held, 1 MiB at
+  most, no redirects; written as `.part` and renamed into `<settings>/lang/` only when its
+  texts hash to the binary's. Failures go to the Logger and are retried after an hour, or at
+  once with OK in Preferences. A kept table of an older version is used while the new one is
+  fetched. The desktop windows show it from the next start; nox switches its Web UI at once.
+  `ROOKPARCEL_LANG_FILES` (a folder URL, https or local http) is for hand tests.
+- **UI:** the language list shows "<name> (download)" for one not here; four new strings and
+  the Language help text, in all 67 tables (Codex, `gpt-6.3-astra` medium). What's New's
+  language page is now offered when the system's language is a new one and not chosen yet
+  (the first start after the update is still English).
+- **Privacy page:** a line on the language download (GitHub sees the address and the language).
+- **Tests:** the hash in the binary equals the repository file's (any line endings); a
+  tampered table is refused and nothing kept; the real one is kept and loads. The feature
+  `all-tables` compiles every table into the GUIs' tests. Mac: 2,286 workspace tests; Windows
+  ARM64 VM: all 242 Win32 tests (the fit tests in all 68 languages) and 631 frontend tests;
+  Debian VM: 952 GTK, frontend and nox tests. By hand: nox with Hindi chosen fetched `hi.lng`
+  from a local server, kept it byte-identical and served the Web UI in Hindi at once. A Sonnet
+  review found the dev-build ref (fixed), the same-language retry (fixed) and a test race on the
+  tables folder (now per thread in tests).
+- **Not yet:** a download from the real tag (needs 1.3.57 tagged); the PaTorrent
+  folder-in-use dialog and nox's first start-up lines show English for a downloaded language.
+
 ## 2026-12-20_002857_1797722937 — 33 more languages (D110 wave 1, 1.3.56)
 
 - **Tables:** hi, bn, ur (RTL), ta, te, mr, gu, kn, ml, pa, ms, fil, sw, af, es-419, sr-Latn,

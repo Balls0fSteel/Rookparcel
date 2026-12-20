@@ -804,6 +804,8 @@ impl Core {
         self.configure_ip_list(&o.gui);
         // D82: the Peers tab's flags (also its menu's Resolve Countries)
         self.configure_geoip(o.gui.resolve_country);
+        // D111: a downloaded language is fetched now, for the next start
+        self.configure_languages(&o.gui.language);
         let dir = self.dirs.settings.clone();
         let source = |g: &GuiOptions| {
             (g.ip_filter, g.ip_filter_file(&dir), g.ip_filter_from_url, g.ip_filter_url.trim().to_owned())

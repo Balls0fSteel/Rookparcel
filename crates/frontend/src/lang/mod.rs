@@ -11,7 +11,11 @@
 //!   out for translators; a test keeps it equal to [`en`] (`ROOKPARCEL_WRITE_LNG=1` rewrites it).
 //! * The translations, `crates/frontend/lang/<code>.lng`, are compiled into every binary,
 //!   deflated by `build.rs` (D26) as their texts alone in the English table's key order;
-//!   [`init`] inflates the chosen one only.
+//!   [`init`] inflates the chosen one only. That is the core set: English and the 34 languages
+//!   that shipped before D110. Every later one is downloaded when chosen (D111, [`download`]):
+//!   the binary has its name and the SHA-256 of its table as built, and the table is kept in
+//!   the settings folder's `lang/` ([`set_tables_dir`]). Tests compile every table in (`cfg(test)`,
+//!   or the feature `all-tables` for the GUIs' tests).
 //! * The language is process-wide, picked once at start by [`init`]; tables are leaked, so
 //!   texts are `&'static str`.
 //! * Help texts (D55) are a second table, [`H`], keyed like the strings: `help!(PrefMaxConnections)`
@@ -25,6 +29,7 @@ use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicUsize, Ordering};
 
 use rookparcel_core::util::puff;
 
+pub mod download;
 mod en;
 mod help_en;
 
@@ -81,8 +86,12 @@ pub struct Language {
     pub rtl: bool,
     /// Its texts as `build.rs` deflated them: one `.lng`-escaped line per key in [`S::ALL`]
     /// order, then one per help key in [`H::ALL`] order, empty where the table has none. Empty
-    /// for English, whose texts are [`en`] and whose help is [`ENGLISH_HELP`].
+    /// for English, whose texts are [`en`] and whose help is [`ENGLISH_HELP`], and for a
+    /// downloaded language outside tests.
     deflated: &'static [u8],
+    /// A language downloaded rather than compiled in (D111): the SHA-256 of its table as built,
+    /// over the same texts-alone form ([`shipped`]).
+    download: Option<[u8; 32]>,
 }
 
 /// The most a table may inflate to; the biggest is under a tenth of it.
@@ -93,7 +102,9 @@ impl Language {
     /// the English ones are left out); `None` for English.
     pub fn table(&self) -> Result<Option<(Table, Vec<String>)>, String> {
         if self.deflated.is_empty() {
-            return Ok(None);
+            // a downloaded one from its kept file: texts by key, so one kept from an older
+            // version loads too (English where a key is new)
+            return Ok(self.kept().map(|text| Table::parse(self.code, &text)));
         }
         let (bytes, _) = puff::inflate(self.deflated, MAX_TABLE).map_err(|e| e.to_string())?;
         let text = String::from_utf8(bytes).map_err(|e| e.to_string())?;
@@ -119,6 +130,76 @@ impl Language {
     pub fn deflated_len(&self) -> usize {
         self.deflated.len()
     }
+
+    /// Whether it is downloaded when chosen rather than compiled in (D111).
+    pub fn is_download(&self) -> bool {
+        self.download.is_some()
+    }
+
+    /// The SHA-256 of its table as built, for a downloaded language.
+    pub fn sha256(&self) -> Option<&[u8; 32]> {
+        self.download.as_ref()
+    }
+
+    /// Whether its texts are here: compiled in, or downloaded and kept (any version). (The
+    /// tests' compiled-in copy of a downloaded one does not count: they see what a user sees.)
+    pub fn available(&self) -> bool {
+        self.download.is_none() || self.kept_path().is_some_and(|p| p.is_file())
+    }
+
+    /// Whether the kept table of a downloaded language is this build's (its texts hash to
+    /// [`Language::sha256`]); true for a compiled-in one.
+    pub fn current_here(&self) -> bool {
+        let Some(want) = &self.download else { return true };
+        self.kept().is_some_and(|text| download::sha256_of_table(&text) == *want)
+    }
+
+    /// Where a downloaded language's table is kept: `<tables dir>/<code>.lng`.
+    pub fn kept_path(&self) -> Option<std::path::PathBuf> {
+        self.download?;
+        tables_dir().map(|d| d.join(format!("{}.lng", self.code)))
+    }
+
+    /// The kept table's text, if there is one (at most [`MAX_TABLE`]).
+    fn kept(&self) -> Option<String> {
+        let path = self.kept_path()?;
+        let meta = std::fs::metadata(&path).ok()?;
+        if !meta.is_file() || meta.len() > MAX_TABLE as u64 {
+            return None;
+        }
+        std::fs::read_to_string(path).ok()
+    }
+}
+
+/// The folder downloaded tables are kept in (D111), set by the program at start.
+#[cfg(not(test))]
+static TABLES_DIR: std::sync::RwLock<Option<std::path::PathBuf>> = std::sync::RwLock::new(None);
+
+// The tests' own per thread, so that one setting it leaves the others' languages alone.
+#[cfg(test)]
+thread_local! {
+    static TABLES_DIR: std::cell::RefCell<Option<std::path::PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Keeps downloaded tables in `settings_dir`'s `lang/` from now on (`None`: nowhere, so a
+/// downloaded language is English): the program calls this with its local settings folder
+/// before [`init`].
+pub fn set_tables_dir(settings_dir: Option<&std::path::Path>) {
+    let dir = settings_dir.map(|d| d.join("lang"));
+    #[cfg(not(test))]
+    {
+        *TABLES_DIR.write().unwrap_or_else(|e| e.into_inner()) = dir;
+    }
+    #[cfg(test)]
+    TABLES_DIR.with(|t| *t.borrow_mut() = dir);
+}
+
+/// [`set_tables_dir`]'s folder.
+pub fn tables_dir() -> Option<std::path::PathBuf> {
+    #[cfg(not(test))]
+    return TABLES_DIR.read().unwrap_or_else(|e| e.into_inner()).clone();
+    #[cfg(test)]
+    TABLES_DIR.with(|t| t.borrow().clone())
 }
 
 /// A translated language, its table included from `build.rs`'s output.
@@ -135,78 +216,103 @@ macro_rules! translated {
             name: $name,
             rtl: $rtl,
             deflated: include_bytes!(concat!(env!("OUT_DIR"), "/", $code, ".lng.z")),
+            download: None,
+        }
+    };
+}
+
+/// A language downloaded when chosen (D111): its name and the SHA-256 of its table, which
+/// tests also compile in.
+macro_rules! downloaded {
+    ($code:literal, $name:literal) => {
+        downloaded!(@ $code, $name, false)
+    };
+    ($code:literal, $name:literal, rtl) => {
+        downloaded!(@ $code, $name, true)
+    };
+    (@ $code:literal, $name:literal, $rtl:literal) => {
+        Language {
+            code: $code,
+            name: $name,
+            rtl: $rtl,
+            #[cfg(any(test, feature = "all-tables"))]
+            deflated: include_bytes!(concat!(env!("OUT_DIR"), "/", $code, ".lng.z")),
+            #[cfg(not(any(test, feature = "all-tables")))]
+            deflated: &[],
+            download: Some(*include_bytes!(concat!(env!("OUT_DIR"), "/", $code, ".lng.sha256"))),
         }
     };
 }
 
 /// The languages Rookparcel ships (D24), English first, then by code. Every `lang/<code>.lng`
-/// but English's is listed here, and every listed table is complete (tests).
+/// but English's is listed here, and every listed table is complete (tests). `downloaded!`
+/// ones are fetched when chosen (D111).
 pub const LANGUAGES: &[Language] = &[
-    Language { code: "en", name: "English", rtl: false, deflated: &[] },
-    translated!("af", "Afrikaans"),
+    Language { code: "en", name: "English", rtl: false, deflated: &[], download: None },
+    downloaded!("af", "Afrikaans"),
     translated!("ar", "العربية", rtl),
-    translated!("az", "Azərbaycan dili"),
-    translated!("be", "Беларуская"),
+    downloaded!("az", "Azərbaycan dili"),
+    downloaded!("be", "Беларуская"),
     translated!("bg", "Български"),
-    translated!("bn", "বাংলা"),
-    translated!("bs", "Bosanski"),
+    downloaded!("bn", "বাংলা"),
+    downloaded!("bs", "Bosanski"),
     translated!("ca", "Català"),
     translated!("cs", "Čeština"),
     translated!("da", "Dansk"),
     translated!("de", "Deutsch"),
     translated!("el", "Ελληνικά"),
     translated!("es", "Español"),
-    translated!("es-419", "Español (Latinoamérica)"),
-    translated!("et", "Eesti"),
-    translated!("eu", "Euskara"),
+    downloaded!("es-419", "Español (Latinoamérica)"),
+    downloaded!("et", "Eesti"),
+    downloaded!("eu", "Euskara"),
     translated!("fa", "فارسی", rtl),
     translated!("fi", "Suomi"),
-    translated!("fil", "Filipino"),
+    downloaded!("fil", "Filipino"),
     translated!("fr", "Français"),
-    translated!("gl", "Galego"),
-    translated!("gu", "ગુજરાતી"),
+    downloaded!("gl", "Galego"),
+    downloaded!("gu", "ગુજરાતી"),
     translated!("he", "עברית", rtl),
-    translated!("hi", "हिन्दी"),
+    downloaded!("hi", "हिन्दी"),
     translated!("hr", "Hrvatski"),
     translated!("hu", "Magyar"),
-    translated!("hy", "Հայերեն"),
+    downloaded!("hy", "Հայերեն"),
     translated!("id", "Bahasa Indonesia"),
-    translated!("is", "Íslenska"),
+    downloaded!("is", "Íslenska"),
     translated!("it", "Italiano"),
     translated!("ja", "日本語"),
-    translated!("ka", "ქართული"),
-    translated!("kk", "Қазақ тілі"),
-    translated!("kn", "ಕನ್ನಡ"),
+    downloaded!("ka", "ქართული"),
+    downloaded!("kk", "Қазақ тілі"),
+    downloaded!("kn", "ಕನ್ನಡ"),
     translated!("ko", "한국어"),
-    translated!("lt", "Lietuvių"),
-    translated!("lv", "Latviešu"),
-    translated!("mk", "Македонски"),
-    translated!("ml", "മലയാളം"),
-    translated!("mr", "मराठी"),
-    translated!("ms", "Bahasa Melayu"),
+    downloaded!("lt", "Lietuvių"),
+    downloaded!("lv", "Latviešu"),
+    downloaded!("mk", "Македонски"),
+    downloaded!("ml", "മലയാളം"),
+    downloaded!("mr", "मराठी"),
+    downloaded!("ms", "Bahasa Melayu"),
     translated!("nb", "Norsk bokmål"),
     translated!("nl", "Nederlands"),
-    translated!("nn", "Norsk nynorsk"),
-    translated!("pa", "ਪੰਜਾਬੀ"),
+    downloaded!("nn", "Norsk nynorsk"),
+    downloaded!("pa", "ਪੰਜਾਬੀ"),
     translated!("pl", "Polski"),
     translated!("pt-BR", "Português (Brasil)"),
     translated!("pt-PT", "Português (Portugal)"),
     translated!("ro", "Română"),
     translated!("ru", "Русский"),
     translated!("sk", "Slovenčina"),
-    translated!("sl", "Slovenščina"),
-    translated!("sq", "Shqip"),
+    downloaded!("sl", "Slovenščina"),
+    downloaded!("sq", "Shqip"),
     translated!("sr", "Српски"),
-    translated!("sr-Latn", "Srpski (latinica)"),
+    downloaded!("sr-Latn", "Srpski (latinica)"),
     translated!("sv", "Svenska"),
-    translated!("sw", "Kiswahili"),
-    translated!("ta", "தமிழ்"),
-    translated!("te", "తెలుగు"),
+    downloaded!("sw", "Kiswahili"),
+    downloaded!("ta", "தமிழ்"),
+    downloaded!("te", "తెలుగు"),
     translated!("th", "ไทย"),
     translated!("tr", "Türkçe"),
     translated!("uk", "Українська"),
-    translated!("ur", "اردو", rtl),
-    translated!("uz", "Oʻzbekcha"),
+    downloaded!("ur", "اردو", rtl),
+    downloaded!("uz", "Oʻzbekcha"),
     translated!("vi", "Tiếng Việt"),
     translated!("zh-Hans", "简体中文"),
     translated!("zh-Hant", "繁體中文"),
@@ -319,9 +425,16 @@ fn windows_languages() -> Vec<String> {
     }
 }
 
-/// The shipped language for the first of `preferred` (OS locale names: `de_AT.UTF-8`, `zh-TW`,
-/// `pt`) that has one, or English.
+/// The language here for the first of `preferred` (OS locale names: `de_AT.UTF-8`, `zh-TW`,
+/// `pt`) that has one, or English: compiled in, or downloaded ([`Language::available`]).
 pub fn best_match(preferred: &[String]) -> &'static str {
+    let codes: Vec<&'static str> = LANGUAGES.iter().filter(|l| l.available()).map(|l| l.code).collect();
+    best_match_in(preferred, &codes).unwrap_or("en")
+}
+
+/// [`best_match`] among every language, those still to download too: the one "System default"
+/// wants.
+pub fn best_match_any(preferred: &[String]) -> &'static str {
     let codes: Vec<&'static str> = LANGUAGES.iter().map(|l| l.code).collect();
     best_match_in(preferred, &codes).unwrap_or("en")
 }
@@ -388,12 +501,18 @@ pub fn resolve(choice: &str, system: &[String]) -> String {
 }
 
 /// The Preferences list as `(ui.language value, text)`: "System default (<its language>)",
-/// each shipped language in its own name, and `current` when it is none of them (a value
-/// written by hand, such as `pseudo`), so it survives the dialog.
+/// each shipped language in its own name (one still to download marked so, D111), and
+/// `current` when it is none of them (a value written by hand, such as `pseudo`), so it
+/// survives the dialog.
 pub fn choices(current: &str, system: &[String]) -> Vec<(String, String)> {
-    let system_name = LANGUAGES.iter().find(|l| l.code == best_match(system)).map_or("English", |l| l.name);
+    let name = |l: &Language| match l.available() {
+        true => l.name.to_owned(),
+        false => crate::tr!(LangToDownload, language = l.name),
+    };
+    let wanted = best_match_any(system);
+    let system_name = LANGUAGES.iter().find(|l| l.code == wanted).map_or("English".to_owned(), name);
     let mut out = vec![(String::new(), crate::tr!(LangSystemDefault, language = system_name))];
-    out.extend(LANGUAGES.iter().map(|l| (l.code.to_owned(), l.name.to_owned())));
+    out.extend(LANGUAGES.iter().map(|l| (l.code.to_owned(), name(l))));
     let current = current.trim();
     if !current.is_empty() && !out.iter().any(|(c, _)| c == current) {
         out.push((current.to_owned(), current.to_owned()));
@@ -790,7 +909,8 @@ pub fn init(choice: &str) -> Vec<String> {
             }
         },
         code => match LANGUAGES.iter().find(|l| l.code.eq_ignore_ascii_case(code)) {
-            Some(l) if l.deflated.is_empty() => {
+            // English, or a downloaded language not here yet ([`download`] fetches it)
+            Some(l) if !l.available() || l.code == "en" => {
                 reset();
                 Vec::new()
             }

@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-20_002857_1797722937
+Updated: 2026-12-20_012440_1797726280
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -23,16 +23,16 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - **[1.3.39 published](docs/releases/1.3.39.md) (1.3.27–1.3.39, 2026-12-14).** #30 seeding at the limit and UPnP renewals, [Selected Size](docs/work/done/selected-size.md) (protocol 29), [Peer dl.](docs/work/done/peer-rate.md), [donations](docs/work/done/donation-links.md), peer ID `-RP1017-`. Answer #30, #32 and #33. Snaps: [GTK upload](docs/work/snap.md) needs CLI login.
 - **[Mac signing and Homebrew](docs/work/macos-homebrew.md)** stopped at the owner's request after Apple returned code 7000 twice. Developer ID signing passed locally. The team lacks notarization access. No further retries planned.
 - **[1.3.26](docs/work/done/release-1.3.26.md) (1.3.22–1.3.26).** Simpler setup, clearer Auto limits, update links, Windows tree and resize fixes, [large Mac file lists and missing drives](docs/work/done/mac-add-tree.md).
-- **1.3.0-1.3.21 (2026-12-09 to 12-11; details in CHANGELOG and the archive).** Open: answer #15-#25; BACKLOG "Peer dl. column", "Trackers tab peer sources" and the 1.3.4-1.3.12 hand checks; the owner's two Mac choices ([macos-liquid-glass](docs/work/macos-liquid-glass.md)); D103's disk pace on a hard disk, a share and a real swarm ([work file](docs/work/done/disk-pace.md)).
+- **1.3.0-1.3.21 (2026-12-09 to 12-11; CHANGELOG and the archive).** Open: answer #15-#25; BACKLOG hand checks for 1.3.4-1.3.12; the owner's two Mac choices ([macos-liquid-glass](docs/work/macos-liquid-glass.md)); D103 on a hard disk ([work file](docs/work/done/disk-pace.md)).
 - **What's New after an update (D105, 1.3.17; [work file](docs/work/done/whats-new.md)):** each new feature gets an entry in `frontend::whats_new::ENTRIES`. Open: the Win32 window by eye; hu/tr and hr/sr strings by native speakers.
 - **contrib/rookery (2026-12-11)** controls the nox service and fixes the AppImage SIGBUS on stop. On nox 1.2.147, `password` falls back to `--webui-pass` until the server is updated.
 - **Kept lines (D98, [RELEASING](docs/RELEASING.md#dropping-a-platform-d98)):** `release/1.2` (from `v1.2.147`) for `Rookparcel.app` on macOS 11-15, security and serious fixes only, until Apple stops updating macOS 15 (about autumn 2027). A fix to the parsers, the Web UI or the update check goes there too.
-- **Earlier:** 1.2.147, 1.2.146 and 1.2.145 (D93; open: BACKLOG "Fake download check"), 1.2.141 (issue #13, D92; open: answer #13, BACKLOG "Release review 1.2.140"), 1.2.137, 1.2.134 (issue #12), 1.2.127, 1.2.96 (D82-D89), 1.2.70-1.2.81; see CHANGELOG and the archive.
+- **Earlier:** 1.2.x releases (D82-D93; open: BACKLOG "Fake download check", "Release review 1.2.140", answer #13); see CHANGELOG and the archive.
 - **Settings guard (D70, 1.2.55-1.2.57):** hand checks in BACKLOG "Settings guard".
 - **Native macOS GUI (D52, D61, [MACOS_GUI.md](docs/MACOS_GUI.md)):** since 1.2.19; arm64 and Retina by hand are open (BACKLOG "macOS").
 - **Renamed PaTorrent to Rookparcel** (D59, 1.2.5). Open: upgrading a real PaTorrent 1.2 install on each platform.
 - **Artwork:** the app icon is the Postal Rook (D60; [small marks](docs/art/postal-rook-small-2026-11-05/README.md), the stamp from 48 px in `assets/rookparcel-icons`); toolbar candidate C since 1.2.99 (D90, [candidates](docs/art/toolbar-candidates-2026-12-02/README.md)).
-- **Releases.** [Notes](docs/releases/) through 1.3.39 and 1.2.153 (macOS 11–15). RELEASING.md step 5 by hand is open for 1.2.63-1.2.69. Open in BACKLOG: those features' sections, "Security review 1.2.63", "Files tab sort and the unfocused selection" (the owner's retest), "Trackers and Peers tab sort", a macOS swarm-test flake ("Validation").
+- **Releases.** [Notes](docs/releases/) through 1.3.39 and 1.2.153 (macOS 11–15). Open: RELEASING.md step 5 by hand for 1.2.63-1.2.69; BACKLOG "Security review 1.2.63", "Files tab sort and the unfocused selection", "Trackers and Peers tab sort", a macOS swarm-test flake.
 - **Version texts.** README, the GitHub wiki and site news are at 1.3.51. Each release, check `git grep -l '1\.3\.51' -- docs/wiki` for the home, installation and update pages in all five languages. Skip BRIEF.md when copying to the wiki.
 - **UI lock (D69, released in 1.2.54; D71's off switch in 1.2.63):** a 4-6 digit PIN hides all three GUIs' windows in the tray; Ctrl or Option at start, or `--reset-lock`, removes a forgotten one; wiki page `Locking-Rookparcel`. Open: BACKLOG "UI lock".
 - **Benchmarks:** [BENCHMARKS.md](docs/BENCHMARKS.md) (on the website; 10,000 torrents in 67.5 MB, qBittorrent 612 MB). BACKLOG "Disk and storage": the SHA-1 suspect without SHA-NI, an unreproduced 10,000-listing delay.
@@ -41,13 +41,15 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 ## Next steps
 
 - **[Menu icons, accessibility, more languages](docs/work/menus-a11y-languages.md)** (planned
-  2026-12-19). **Wave 1 of D110 is in 1.3.56: 33 new languages, 68 in all**, machine-translated
-  and model-reviewed, not yet by native speakers; it adds 1.30 MB to each binary (Q5). Next:
-  plural forms (C0) for all 67 tables, help texts for the 34 older ones, the per-script look
-  (C0), wave 2 (~28). Not started: menu icons (Mac none, Win32 a dozen short), Win32's drawn
-  views for screen readers, Options-menu access-key clashes in 24 old tables (B1). Open: GTK
-  menu icons, Mac standard items, website/wiki languages, Q5. Next release: the site's and
-  wiki FAQ's "34 more languages" become 67.
+  2026-12-19). **Wave 1 of D110 (1.3.56): 33 new languages, 68 in all**, machine-translated
+  and model-reviewed, not yet by native speakers. **D111 (1.3.57):** they are downloaded when
+  chosen (the core 35 stay compiled in), saving 1.32 MB per binary; a real download from the
+  release tag is first possible once 1.3.57 is tagged. Next: plural forms (C0) for all 67
+  tables, help texts for the 34 older ones, the per-script look (C0), wave 2 (~28, as
+  downloads). Not started: menu icons (Mac none, Win32 a dozen short), Win32's drawn views for
+  screen readers, Options-menu access-key clashes in 24 old tables (B1). Open: GTK menu icons,
+  Mac standard items, website/wiki languages. Next release: the site's and wiki FAQ's "34 more
+  languages" become 67 (33 of them downloaded).
 - **[File > Export/Import (D109)](docs/work/backup.md).** Built and driven in every window
   (1.3.52-1.3.55): tests pass on all three systems, the GUI drivers in `tools/gui-drive/` pass
   every check, the Store cases and all cross-system imports. Left: BACKLOG "Backups".
