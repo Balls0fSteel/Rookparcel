@@ -9,14 +9,35 @@ Use count-neutral wording throughout. Retain the five documentation languages.
 - [x] Check Mac localizations against the language registry, include the two new CI targets
   and move Docker latest promotion to publication. Offline checks passed.
 - [x] Fix counts and access keys and cover menus and dialogs in tests.
-- [ ] Verify keyboard, screen reader and icon behavior on each platform (A and B below).
+- [x] Check keyboard and icon behavior and sample assistive technology (coverage below).
   Keep GTK menus native and match AppKit for standard items. Keep the Windows General
   drawing and expose the existing fields through UI Automation.
 - [x] Translate missing help, review the next language group, then check rendering (C).
-- [ ] Update release notes, packaging and documentation. Verify builds and benchmarks,
+- [x] Update release notes, packaging and documentation. Verify builds and benchmarks,
   review the outgoing history, push main and wait for green CI on the same commit.
-- [ ] Tag and check the draft, real language download and versioned Docker image.
+- [x] Tag and check the draft, real language download and versioned Docker image.
   Keep latest unchanged until publication.
+
+## Release verification
+
+The annotated tag `v1.3.60` points to `19cee2774eacaefc6b437f894ffe93d4fbb70025`.
+[CI](https://github.com/Balls0fSteel/Rookparcel/actions/runs/50673834382),
+[FreeBSD](https://github.com/Balls0fSteel/Rookparcel/actions/runs/50673834345)
+and [Fuzz](https://github.com/Balls0fSteel/Rookparcel/actions/runs/50673834336)
+completed successfully before the tag. The upstream releases remained at the
+reviewed 2.0.16 and 2.1.3.
+
+[Release](https://github.com/Balls0fSteel/Rookparcel/actions/runs/50675460142)
+passed all 18 jobs. The draft had 19 payloads and SHA256SUMS. Their GitHub digests
+and all 19 listed sums matched. Tested both Windows upgrades, the ad-hoc signed universal
+Mac bundle, both Mac nox architectures, the ARM64 Linux bundles and both Docker
+architectures. The workflow also launched both GTK AppImages. The Hindi table
+downloaded from the tag matched all 286,341 bytes and worked on restart.
+The Docker manifest matched the digest in the release notes. The stable manifest
+still matched 1.3.51 before publication.
+
+Live Narrator, a real clipboard write and an exhaustive keyboard walkthrough
+remain unverified. VoiceOver and Orca checks sampled the controls listed below.
 
 ## Verification in 1.3.58
 
@@ -44,7 +65,7 @@ Use count-neutral wording throughout. Retain the five documentation languages.
   Right, Down and Space. Other dialog coverage used AT-SPI. The full reader pass remains open.
 - Windows measured the Add dialog's filter count in every language. Belarusian, Bengali,
   Bosnian and Malayalam clipped at 100,000 of 100,000. All fit the wider field.
-- [Web UI checks](../../tools/gui-drive/web/README.md) include a delayed local download,
+- [Web UI checks](../../../tools/gui-drive/web/README.md) include a delayed local download,
   restart from cache, an older cached table, failed refresh, retry and deferred reload
   while a dialog has unsaved edits. Desktop restart checks are separate.
 
@@ -105,7 +126,7 @@ Use count-neutral wording throughout. Retain the five documentation languages.
   shorter text for Kannada, Telugu and Tamil.
 - Each desktop restored test backups from the other two systems, checking path
   remapping, excluded secrets, torrent metadata and piece checks. See
-  [the exchange procedure](../../tools/gui-drive/README.md).
+  [the exchange procedure](../../../tools/gui-drive/README.md).
 
 ## What the survey found (2026-12-19)
 
@@ -308,7 +329,7 @@ every table (old and new) has its help texts, counts read correctly in every lan
 - [x] **Detection** (1.3.56): extend `system_languages` → code matching for `es-419` (all Latin
   American Spanish locales), `sr-Latn` (Serbian locales in Latin script; `sr` stays
   Cyrillic), `nn`, `fil` (`tl`), `ckb`, and fall back sensibly (`pa-Arab` has no table: English).
-- [x] **Translation pipeline** (1.3.56: [TRANSLATING.md](../TRANSLATING.md) and
+- [x] **Translation pipeline** (1.3.56: [TRANSLATING.md](../../TRANSLATING.md) and
   `tools/lang/check_lng.py`; wave 1 was translated by Codex `gpt-6.3-astra` at medium effort
   from a brief per language and reviewed by Claude, the reverse of the plan below): a script that hands one language's table (English source +
   comments) to a Claude worker and checks the result with the table tests; one worker per

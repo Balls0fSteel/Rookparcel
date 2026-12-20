@@ -1,6 +1,6 @@
 # Planning and changelog history
 
-Last updated: 2026-12-20_164601_1797781561
+Last updated: 2026-12-20_213825_1797799105
 
 Start with [PLAN.md](../../PLAN.md) and [CHANGELOG.md](../../CHANGELOG.md). Active decision rationale is in [DECISIONS.md](../DECISIONS.md); detailed unfinished work is in [BACKLOG.md](../BACKLOG.md).
 
@@ -174,3 +174,4 @@ Keep archives as plain Markdown so Git diffs, repository browsing and targeted s
 | [Changelog, rookparcel-nox-static](CHANGELOG-2026-12-17-nox-static-2026-12-19_095210_1797670330.md) | `2026-12-17_083704_1797493024` through `2026-12-17_090521_1797494721` | 2 entries (rookparcel-nox-static 1.3.43 and its first green release run) moved verbatim on 2026-12-19_095210_1797670330. |
 | [Changelog, transfer cap and nox tests](CHANGELOG-2026-12-17-transfer-cap-2026-12-20_002857_1797722937.md) | `2026-12-17_101410_1797498850` through `2026-12-17_120527_1797505527` | 2 entries (the transfer cap 1.3.45-1.3.50, D108; more nox-static tests 1.3.44) moved verbatim on 2026-12-20_002857_1797722937. |
 | [Changelog, 1.3.51 release](CHANGELOG-2026-12-17-release-1.3.51-2026-12-20_164601_1797781561.md) | `2026-12-17_135040_1797511840` through `2026-12-17_150109_1797516069` | Transfer cap fixes, downgrade check and publication. |
+| [Changelog, backups and languages](CHANGELOG-2026-12-19-backups-languages-2026-12-20_213825_1797799105.md) | `2026-12-19_081319_1797664399` through `2026-12-20_170129_1797782489` | Store profiles, desktop backups, language downloads, release checks, keyboard and accessibility work through 1.3.58. |

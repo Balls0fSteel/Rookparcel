@@ -4,8 +4,9 @@ Rookparcel's texts are string tables shared by the Windows, GTK and Mac programs
 `rookparcel-nox` (D20, D26). English is the source; every other language is one file,
 `crates/frontend/lang/<code>.lng`. English and the 34 languages from before D110 are compiled
 into every binary; every later one is downloaded from the repository at the release's tag when
-it is chosen, and checked against the SHA-256 the binary carries (D111). Which languages ship
-and why: D24, D110 and D111 in [DECISIONS.md](DECISIONS.md); the current work: [menus-a11y-languages](work/menus-a11y-languages.md).
+it is chosen, and checked against the SHA-256 the binary carries (D111). See D24, D110 and D111
+in [DECISIONS.md](DECISIONS.md) and the [release review](work/done/menus-a11y-languages.md)
+for the selection criteria and test results.
 
 ## The file
 
