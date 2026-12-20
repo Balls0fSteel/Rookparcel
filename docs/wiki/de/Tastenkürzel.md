@@ -36,7 +36,7 @@ Dazu passende Mauskürzel:
 
 Im Ordnerbaum der Registerkarte „Dateien“ öffnet <kbd>Right</kbd> oder <kbd>+</kbd> den Ordner mit dem Fokus, und <kbd>Left</kbd> oder <kbd>-</kbd> schließt ihn; bei einer Datei oder einem geschlossenen Ordner springt <kbd>Left</kbd> zum übergeordneten Ordner. In der Torrent-Liste und in den Detail-Registerkarten wählt die Eingabe der ersten Buchstaben eines Namens die nächste Zeile aus, deren Name damit beginnt, wie im Explorer; warten Sie eine Sekunde, um neu zu beginnen. *Die Ordnertasten und die Buchstabeneingabe sind neu in 1.2.21.*
 
-In der kommenden Windows-Version erreichen Sie **Allgemein** mit der Tabulatortaste. Wechseln Sie mit den Pfeiltasten zwischen den Feldern. Strg+C kopiert den aktuellen Wert, Strg+Umschalt+C alle nicht leeren Felder mit ihren Bezeichnungen.
+In der Windows-Version erreichen Sie **Allgemein** mit der Tabulatortaste. Wechseln Sie mit den Pfeiltasten zwischen den Feldern. Strg+C kopiert den aktuellen Wert, Strg+Umschalt+C alle nicht leeren Felder mit ihren Bezeichnungen.
 
 ## Das Suchfeld und das Filterfeld der Registerkarte „Dateien“
 
@@ -82,11 +82,11 @@ Siehe [Einstellungen im Überblick](Einstellungen-im-Überblick).
 
 Jedes Menü ist mit <kbd>Alt</kbd> und dem unterstrichenen Buchstaben erreichbar, wie in anderen Windows-Programmen: <kbd>Alt</kbd>+<kbd>D</kbd> für **Datei**, <kbd>Alt</kbd>+<kbd>O</kbd> für **Optionen**, <kbd>Alt</kbd>+<kbd>H</kbd> für **Hilfe**, danach der unterstrichene Buchstabe eines Eintrags.
 
-In der kommenden Version öffnen Sie **Export/Import** mit <kbd>Alt</kbd>+<kbd>D</kbd>, dann <kbd>X</kbd>. Mit <kbd>E</kbd> exportieren Sie eine Sicherung, mit <kbd>I</kbd> importieren Sie eine.
+In Version 1.3.60 öffnen Sie **Export/Import** mit <kbd>Alt</kbd>+<kbd>D</kbd>, dann <kbd>X</kbd>. Mit <kbd>E</kbd> exportieren Sie eine Sicherung, mit <kbd>I</kbd> importieren Sie eine.
 
 ## Zeitplaner und Screenreader
 
-Aktivieren Sie in der kommenden Desktop-Version oder Weboberfläche den Zeitplaner unter **Einstellungen > Zeitplaner**. Mit <kbd>Tab</kbd> gelangen Sie zur Tabelle. Wählen Sie mit den Pfeiltasten eine Stunde aus. <kbd>Pos1</kbd> und <kbd>Ende</kbd> springen zur ersten bzw. letzten Stunde des Tages. Die <kbd>Leertaste</kbd> wechselt den Modus. Screenreader können Tag, Uhrzeit und Modus vorlesen.
+Aktivieren Sie in der Desktop-Version oder Weboberfläche den Zeitplaner unter **Einstellungen > Zeitplaner**. Mit <kbd>Tab</kbd> gelangen Sie zur Tabelle. Wählen Sie mit den Pfeiltasten eine Stunde aus. <kbd>Pos1</kbd> und <kbd>Ende</kbd> springen zur ersten bzw. letzten Stunde des Tages. Die <kbd>Leertaste</kbd> wechselt den Modus. Screenreader können Tag, Uhrzeit und Modus vorlesen.
 
 ## GTK-Version (Linux, BSD)
 
@@ -122,7 +122,7 @@ Was sich von Windows unterscheidet:
 
 ## macOS
 
-In der kommenden Mac-App setzt oder entfernt die <kbd>Leertaste</kbd> unter **Neuen Torrent hinzufügen** die Häkchen der ausgewählten Dateien und Ordner.
+In der Mac-App setzt oder entfernt die <kbd>Leertaste</kbd> unter **Neuen Torrent hinzufügen** die Häkchen der ausgewählten Dateien und Ordner.
 
 Die macOS-App verwendet <kbd>⌘</kbd> (Command), wo Windows <kbd>Ctrl</kbd> verwendet, und die eigenen Tasten des Macs, wo sie sich unterscheiden. Die Tastenkürzel stehen neben den Menüeinträgen in der Menüleiste.
 

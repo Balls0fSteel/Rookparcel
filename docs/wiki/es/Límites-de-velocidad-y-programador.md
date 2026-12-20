@@ -88,7 +88,7 @@ El programador sigue una tabla semanal, hora por hora, y cambia Rookparcel entre
 4. En **Ajustes del programador**, defina las velocidades de las horas **Limitado**.
 5. Haga clic en **Aceptar** o **Aplicar**.
 
-En la próxima versión de escritorio y de la interfaz web, active el programador en **Preferencias > Programador**. Pulse <kbd>Tab</kbd> para llegar a la tabla. Elija una hora con las flechas. <kbd>Inicio</kbd> y <kbd>Fin</kbd> llevan a la primera y a la última hora del día. Pulse <kbd>Espacio</kbd> para cambiar de modo. Los lectores de pantalla pueden leer el día, la hora y el modo. [Uso del programador con el teclado](Atajos-de-teclado).
+En la aplicación de escritorio y en la interfaz web, active el programador en **Preferencias > Programador**. Pulse <kbd>Tab</kbd> para llegar a la tabla. Elija una hora con las flechas. <kbd>Inicio</kbd> y <kbd>Fin</kbd> llevan a la primera y a la última hora del día. Pulse <kbd>Espacio</kbd> para cambiar de modo. Los lectores de pantalla pueden leer el día, la hora y el modo. [Uso del programador con el teclado](Atajos-de-teclado).
 
 ![Preferencias, página Programador](images/prefs-scheduler.png)
 

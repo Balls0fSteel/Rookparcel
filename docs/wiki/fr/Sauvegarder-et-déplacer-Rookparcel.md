@@ -4,7 +4,7 @@
 
 Cette page explique comment enregistrer les réglages et la liste des torrents de Rookparcel dans un seul fichier, et comment les récupérer : après une réinstallation, sur un autre ordinateur, entre Windows, Linux et macOS, ou entre la version du Microsoft Store et la version Windows ordinaire. Vos fichiers téléchargés n'en font pas partie : ils restent là où vous les avez enregistrés.
 
-*Nouveau dans la 1.3.54 ; pas encore dans une version publiée.*
+*Nouveau dans la 1.3.60.*
 
 ## Ce que contient une sauvegarde
 

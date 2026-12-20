@@ -88,7 +88,7 @@ Der Zeitplaner folgt einer Wochentabelle, Stunde für Stunde, und schaltet Rookp
 4. Stellen Sie unter **Zeitplaner-Einstellungen** die Raten für die **Begrenzt**-Stunden ein.
 5. Klicken Sie auf **OK** oder **Übernehmen**.
 
-Aktivieren Sie in der kommenden Desktop-Version oder Weboberfläche den Zeitplaner unter **Einstellungen > Zeitplaner**. Mit <kbd>Tab</kbd> gelangen Sie zur Tabelle. Wählen Sie mit den Pfeiltasten eine Stunde aus. <kbd>Pos1</kbd> und <kbd>Ende</kbd> springen zur ersten bzw. letzten Stunde des Tages. Die <kbd>Leertaste</kbd> wechselt den Modus. Screenreader können Tag, Uhrzeit und Modus vorlesen. [Zeitplaner mit der Tastatur bedienen](Tastenkürzel).
+Aktivieren Sie in der Desktop-Version oder Weboberfläche den Zeitplaner unter **Einstellungen > Zeitplaner**. Mit <kbd>Tab</kbd> gelangen Sie zur Tabelle. Wählen Sie mit den Pfeiltasten eine Stunde aus. <kbd>Pos1</kbd> und <kbd>Ende</kbd> springen zur ersten bzw. letzten Stunde des Tages. Die <kbd>Leertaste</kbd> wechselt den Modus. Screenreader können Tag, Uhrzeit und Modus vorlesen. [Zeitplaner mit der Tastatur bedienen](Tastenkürzel).
 
 ![Einstellungen, Seite „Zeitplaner“](images/prefs-scheduler.png)
 

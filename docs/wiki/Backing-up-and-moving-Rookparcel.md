@@ -2,7 +2,7 @@
 
 This page explains how to save your Rookparcel settings and torrent list in one file, and how to bring them back: after a reinstall, on another computer, between Windows, Linux and macOS, or between the Microsoft Store version and the regular Windows version. It does not cover your downloaded files, which stay where you saved them.
 
-*New in 1.3.54; not in a published release yet.*
+*New in 1.3.60.*
 
 ## What a backup holds
 

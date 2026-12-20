@@ -21,7 +21,7 @@ The texts below are short versions of that built-in help. Rates on the pages are
 
 | Setting | What it does |
 |---|---|
-| **User interface:** (Language) | The language of menus, dialogs and the Web UI. The first choice follows the system's language. The desktop windows switch at their next start. *Upcoming version.* If your system or your selection calls for a language marked **(download)**, Rookparcel fetches its text file from GitHub and keeps it with your settings. Restart the desktop app after the download. The Web UI served by rookparcel-nox switches automatically. |
+| **User interface:** (Language) | The language of menus, dialogs and the Web UI. The first choice follows the system's language. The desktop windows switch at their next start. *New in 1.3.60.* If your system or your selection calls for a language marked **(download)**, Rookparcel fetches its text file from GitHub and keeps it with your settings. Restart the desktop app after the download. The Web UI served by rookparcel-nox switches automatically. |
 | **Associate with .torrent files** | Makes this copy of Rookparcel the program that opens `.torrent` files, for your user account only. A program chosen in the system's own default apps settings wins over this. |
 | **Associate with magnet: links** | Makes this copy of Rookparcel the program that opens `magnet:` links clicked in a browser, for your user account only. With profiles, only one profile can hold them. |
 | **Check association on startup** | At start, asks whether to take over `.torrent` files and `magnet:` links when Rookparcel is not the program that opens them. Off by default. |

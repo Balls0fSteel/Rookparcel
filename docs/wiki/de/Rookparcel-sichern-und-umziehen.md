@@ -4,7 +4,7 @@
 
 Diese Seite erklärt, wie Sie die Einstellungen und die Torrent-Liste von Rookparcel in einer einzigen Datei sichern und wieder zurückholen: nach einer Neuinstallation, auf einem anderen Computer, zwischen Windows, Linux und macOS oder zwischen der Microsoft-Store-Version und der normalen Windows-Version. Ihre heruntergeladenen Dateien gehören nicht dazu; sie bleiben, wo Sie sie gespeichert haben.
 
-*Neu in 1.3.54; noch nicht in einer veröffentlichten Version.*
+*Neu in 1.3.60.*
 
 ## Was eine Sicherung enthält
 

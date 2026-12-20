@@ -36,7 +36,7 @@ Hozzájuk tartozó egérparancsok:
 
 A Fájlok lap mappafájában a <kbd>Right</kbd> vagy a <kbd>+</kbd> kinyitja a fókuszban lévő mappát, a <kbd>Left</kbd> vagy a <kbd>-</kbd> becsukja; fájlon vagy zárt mappán a <kbd>Left</kbd> a tartalmazó mappára ugrik. A torrentlistában és a részletek lapjain egy név első betűit begépelve a következő olyan sor lesz kijelölve, amelynek neve ezekkel kezdődik, mint a Windows Intézőben; egy másodperc szünet után újra kezdődik a keresés. *A mappabillentyűk és a begépelés az 1.2.21-ben jelentek meg.*
 
-A következő Windows-verzióban a Tab billentyűvel léphet az **Általános** lapra. A nyílbillentyűkkel válthat a mezők között. A Ctrl+C az aktív mező értékét, a Ctrl+Shift+C az összes nem üres mezőt a nevével együtt másolja a vágólapra.
+A Windows-verzióban a Tab billentyűvel léphet az **Általános** lapra. A nyílbillentyűkkel válthat a mezők között. A Ctrl+C az aktív mező értékét, a Ctrl+Shift+C az összes nem üres mezőt a nevével együtt másolja a vágólapra.
 
 ## A keresőmező és a Fájlok lap szűrője
 
@@ -82,11 +82,11 @@ Lásd [A beállítások leírása](A-beállítások-leírása).
 
 Minden menü elérhető az <kbd>Alt</kbd> és az aláhúzott betű együttes megnyomásával, mint más Windowsos programokban: <kbd>Alt</kbd>+<kbd>F</kbd> a **Fájl**, <kbd>Alt</kbd>+<kbd>B</kbd> a **Beállítások**, <kbd>Alt</kbd>+<kbd>S</kbd> a **Súgó** menühöz, utána a menüpont aláhúzott betűje.
 
-A következő verzióban az <kbd>Alt</kbd>+<kbd>F</kbd>, majd az <kbd>E</kbd> nyitja meg az **Exportálás/importálás** menüt. Az <kbd>E</kbd> a biztonsági mentés exportálását, az <kbd>I</kbd> az importálását indítja el.
+Az 1.3.60-as verzióban az <kbd>Alt</kbd>+<kbd>F</kbd>, majd az <kbd>E</kbd> nyitja meg az **Exportálás/importálás** menüt. Az <kbd>E</kbd> a biztonsági mentés exportálását, az <kbd>I</kbd> az importálását indítja el.
 
 ## Ütemező és képernyőolvasók
 
-A következő asztali verzióban és a webes felületen kapcsolja be az ütemezőt a **Tulajdonságok > Ütemező** oldalon. A <kbd>Tab</kbd> billentyűvel lépjen a táblázatba. A nyílbillentyűkkel válasszon órát. A <kbd>Home</kbd> a nap első, az <kbd>End</kbd> az utolsó órájára ugrik. A <kbd>Szóköz</kbd> vált az üzemmódok között. A képernyőolvasó fel tudja olvasni a napot, az időpontot és az üzemmódot.
+Az asztali verzióban és a webes felületen kapcsolja be az ütemezőt a **Tulajdonságok > Ütemező** oldalon. A <kbd>Tab</kbd> billentyűvel lépjen a táblázatba. A nyílbillentyűkkel válasszon órát. A <kbd>Home</kbd> a nap első, az <kbd>End</kbd> az utolsó órájára ugrik. A <kbd>Szóköz</kbd> vált az üzemmódok között. A képernyőolvasó fel tudja olvasni a napot, az időpontot és az üzemmódot.
 
 ## GTK-s változat (Linux, BSD)
 
@@ -122,7 +122,7 @@ Ami eltér a Windowstól:
 
 ## macOS
 
-A következő Mac-verzióban az **Új torrent hozzáadása** ablakban a <kbd>Szóköz</kbd> bejelöli a kijelölt fájlokat és mappákat, vagy törli a jelölésüket.
+A Mac-verzióban az **Új torrent hozzáadása** ablakban a <kbd>Szóköz</kbd> bejelöli a kijelölt fájlokat és mappákat, vagy törli a jelölésüket.
 
 A macOS-es alkalmazás ott használja a <kbd>⌘</kbd> (Command) billentyűt, ahol a Windows a <kbd>Ctrl</kbd>-t, és a Mac saját billentyűit, ahol azok eltérnek. A billentyűparancsok a menüsor menüpontjai mellett vannak feltüntetve.
 

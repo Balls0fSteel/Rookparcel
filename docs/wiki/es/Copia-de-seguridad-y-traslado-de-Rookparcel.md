@@ -4,7 +4,7 @@
 
 Esta página explica cómo guardar los ajustes y la lista de torrents de Rookparcel en un solo archivo y cómo recuperarlos: tras reinstalar, en otro equipo, entre Windows, Linux y macOS, o entre la versión de la Microsoft Store y la versión normal de Windows. No incluye los archivos descargados, que siguen donde los guardó.
 
-*Nuevo en la 1.3.54; aún no está en una versión publicada.*
+*Nuevo en la 1.3.60.*
 
 ## Qué contiene una copia
 

@@ -163,13 +163,13 @@ Do not open a public issue. Use GitHub's private vulnerability reporting: <https
 
 **Is it related to µTorrent or qBittorrent?** No. Rookparcel recreates the look and behaviour of µTorrent 2.2.1 but uses none of its code. Its engine is an independent Rust port of libtorrent-rasterbar 2.0.11. Its Web API follows qBittorrent's published documentation so that tools such as Sonarr can talk to it.
 
-**Which languages does it speak?** English and 34 other languages are built in. The upcoming version adds 58 downloadable languages, bringing the total to 93. Rookparcel follows your system language by default. To choose another, open **Preferences > General > User interface**.
+**Which languages does it speak?** English and 34 other languages are built in. Rookparcel offers 58 downloadable languages, bringing the total to 93. Rookparcel follows your system language by default. To choose another, open **Preferences > General > User interface**.
 
 If your system or your selection calls for a language marked **(download)**, Rookparcel fetches its text file from GitHub and keeps it with your settings. Restart the desktop app after the download. The Web UI served by rookparcel-nox switches automatically. The translations are machine-made. Please [report corrections](https://github.com/Balls0fSteel/Rookparcel/issues).
 
 **Backups and moving between editions**
 
-If the Microsoft Store edition creates your profile first, it keeps its own settings and torrent list. If the installer edition ran first, the Store app can also see existing files. Uninstalling the Store edition removes its private files. Back up before switching editions or uninstalling. In the upcoming desktop version, **File > Export/Import** saves a profile to a ZIP file and restores it on another computer or in another edition. Copy the downloaded files separately. Passwords and keys are optional and readable in the ZIP if you include them. [Backups and moving between editions](Backing-up-and-moving-Rookparcel).
+If the Microsoft Store edition creates your profile first, it keeps its own settings and torrent list. If the installer edition ran first, the Store app can also see existing files. Uninstalling the Store edition removes its private files. Back up before switching editions or uninstalling. In the desktop version, **File > Export/Import** saves a profile to a ZIP file and restores it on another computer or in another edition. Copy the downloaded files separately. Passwords and keys are optional and readable in the ZIP if you include them. [Backups and moving between editions](Backing-up-and-moving-Rookparcel).
 
 **What does Rookparcel send, and to whom?** The update check downloads one small file from the project website, with nothing about you or your torrents; turn it off in **Preferences > General > Privacy**. Searches go only to the search sources you added. Like every BitTorrent client, Rookparcel shows your IP address to the trackers, the DHT and the peers of your torrents. See [Updating Rookparcel](Updating-Rookparcel).
 

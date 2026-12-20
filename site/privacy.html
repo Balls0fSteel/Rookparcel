@@ -38,7 +38,7 @@
   <div class="page-head">
     <div class="wrap narrow">
       <h1>Rookparcel privacy policy</h1>
-      <p>Microsoft Store edition for Windows · Updated 14 December 2026</p>
+      <p>Microsoft Store edition for Windows · Updated 20 December 2026</p>
     </div>
   </div>
   <div class="wrap narrow">
@@ -53,10 +53,11 @@
       <p><strong>Peer discovery.</strong> When enabled, the distributed hash table (DHT), peer exchange and local peer discovery help find other clients. The app can contact DHT bootstrap servers at startup, even before you add a torrent. They can reveal torrent identifiers or peer addresses to other participants, including devices on your local network. Automatic port mapping can ask your router to accept incoming connections. Review these options in Preferences before adding a torrent. A proxy changes how some connections are routed and cannot guarantee anonymity.</p>
       <p><strong>Services you choose.</strong> Opening a URL, fetching a web seed, refreshing RSS feeds or downloading tracker and IP filter lists contacts the relevant servers. They can see your connection address, requested resource and any credentials included in the request. Scheduled refreshes may continue while the app runs. Search sends queries and configured credentials to your selected search services, which may query other providers. Disable refreshes or remove sources to stop future requests.</p>
       <p>Showing peer countries downloads a database from DB-IP or a GitHub mirror. The app looks up addresses on your PC. It does not send individual peer addresses to the database provider for lookup. Turn this off in Preferences &gt; UI Settings.</p>
+      <p>Choosing a language that is not built into the app, or using one as your system language, downloads its text file from the project’s GitHub repository and keeps it with your settings. GitHub sees your connection address and which language was requested. English and 34 other languages need no download.</p>
     </section>
     <section class="qa">
       <h2>What stays on your device?</h2>
-      <p>To reopen your library and resume transfers, Rookparcel stores settings, torrent metadata, save paths, progress and statistics in <code>%APPDATA%&#92;Rookparcel</code>. Named profiles are in its <code>profiles</code> folder. Your settings can include feed URLs, search sources and server addresses. Files you download stay in the folders you choose. Windows, backup tools and other programs with access to those folders may also read or copy them.</p>
+      <p>Rookparcel stores settings, torrent metadata, save paths, progress and statistics to reopen your library and resume transfers. If the Microsoft Store edition creates your profile first, Windows keeps these files in the package’s private <code>LocalCache&#92;Roaming&#92;Rookparcel</code> folder. If the installer edition ran first, both editions may see existing files in <code>%APPDATA%&#92;Rookparcel</code>. Named profiles are in the <code>profiles</code> folder. Your settings can include feed URLs, search sources and server addresses. Files you download stay in the folders you choose. Windows, backup tools and other programs with access to those folders may also read or copy them.</p>
       <p>Rookparcel uses Windows account protection for saved secrets such as proxy passwords and search API keys, and stores the Web UI password as a salted hash. This protection does not encrypt the whole profile or downloaded files. Keep profiles and diagnostic logs private. If you configure a program to run when a transfer finishes, it can receive the names and paths you include in its arguments.</p>
     </section>
     <section class="qa">
@@ -66,8 +67,9 @@
     </section>
     <section class="qa">
       <h2>Review, retention and deletion</h2>
-      <p>Review or change settings in Preferences and inspect transfers in the torrent list. Removing a torrent from the list can leave downloaded files on disk. Choose the removal option carefully. Old state may remain in journals or backups. Profiles and files can persist after uninstall so you can reopen them with another Rookparcel installation.</p>
-      <p>To erase a local profile, exit all copies of Rookparcel, back up anything you want to keep and delete only that profile’s data. The main folder includes all named profiles and may be shared with the standalone edition. Delete unwanted downloads and backups separately. For a remote library, manage the data on its server. Removing local data cannot recall pieces already shared or erase records kept by peers, trackers or other providers. Their retention practices vary.</p>
+      <p>Review or change settings in Preferences and inspect transfers in the torrent list. Removing a torrent from the list can leave downloaded files on disk. Choose the removal option carefully. Old state may remain in journals or backups. Uninstalling the Store edition removes its private files. Back them up first. Downloaded files and exported backups outside the package remain on disk.</p>
+      <p>The File &gt; Export/Import feature can save your settings and torrent list in a ZIP file. Anyone with the file can read the contents, including passwords and keys if you opt to include them. Keep it private.</p>
+      <p>To erase a local profile, exit all copies of Rookparcel, back up anything you want to keep and delete only that profile’s data. The package’s Rookparcel folder includes all its named profiles. Delete unwanted downloads and backups separately. For a remote library, manage the data on its server. Removing local data cannot recall pieces already shared or erase records kept by peers, trackers or other providers. Their retention practices vary.</p>
     </section>
     <section class="qa">
       <h2>Contact and changes</h2>

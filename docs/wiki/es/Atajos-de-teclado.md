@@ -36,7 +36,7 @@ Atajos del ratón que los acompañan:
 
 En el árbol de carpetas de la pestaña Archivos, <kbd>Right</kbd> o <kbd>+</kbd> abre la carpeta enfocada, y <kbd>Left</kbd> o <kbd>-</kbd> la cierra; en un archivo o en una carpeta cerrada, <kbd>Left</kbd> pasa a la carpeta que lo contiene. En la lista de torrents y en las pestañas de detalles, al escribir las primeras letras de un nombre se selecciona la siguiente fila cuyo nombre empieza por ellas, como en el Explorador; haga una pausa de un segundo para empezar de nuevo. *Las teclas de carpeta y la escritura son novedad de la 1.2.21.*
 
-En la próxima versión para Windows, pulse Tab para llegar a **General** y use las flechas para cambiar de campo. Ctrl+C copia el valor del campo activo. Ctrl+Mayús+C copia todos los campos que contienen datos con sus etiquetas.
+En la versión para Windows, pulse Tab para llegar a **General** y use las flechas para cambiar de campo. Ctrl+C copia el valor del campo activo. Ctrl+Mayús+C copia todos los campos que contienen datos con sus etiquetas.
 
 ## El cuadro de búsqueda y el filtro de la pestaña Archivos
 
@@ -82,11 +82,11 @@ Vea [Referencia de preferencias](Referencia-de-preferencias).
 
 Se puede llegar a todos los menús con <kbd>Alt</kbd> y la letra subrayada, como en otros programas de Windows: <kbd>Alt</kbd>+<kbd>A</kbd> para **Archivo**, <kbd>Alt</kbd>+<kbd>O</kbd> para **Opciones**, <kbd>Alt</kbd>+<kbd>Y</kbd> para **Ayuda**, y después la letra subrayada de un elemento.
 
-En la próxima versión, pulse <kbd>Alt</kbd>+<kbd>A</kbd> y luego <kbd>E</kbd> para abrir **Exportar/Importar**. Pulse <kbd>E</kbd> para exportar una copia de seguridad o <kbd>I</kbd> para importarla.
+En la versión 1.3.60, pulse <kbd>Alt</kbd>+<kbd>A</kbd> y luego <kbd>E</kbd> para abrir **Exportar/Importar**. Pulse <kbd>E</kbd> para exportar una copia de seguridad o <kbd>I</kbd> para importarla.
 
 ## Programador y lectores de pantalla
 
-En la próxima versión de escritorio y de la interfaz web, active el programador en **Preferencias > Programador**. Pulse <kbd>Tab</kbd> para llegar a la tabla. Elija una hora con las flechas. <kbd>Inicio</kbd> y <kbd>Fin</kbd> llevan a la primera y a la última hora del día. Pulse <kbd>Espacio</kbd> para cambiar de modo. Los lectores de pantalla pueden leer el día, la hora y el modo.
+En la aplicación de escritorio y en la interfaz web, active el programador en **Preferencias > Programador**. Pulse <kbd>Tab</kbd> para llegar a la tabla. Elija una hora con las flechas. <kbd>Inicio</kbd> y <kbd>Fin</kbd> llevan a la primera y a la última hora del día. Pulse <kbd>Espacio</kbd> para cambiar de modo. Los lectores de pantalla pueden leer el día, la hora y el modo.
 
 ## Versión GTK (Linux, BSD)
 
@@ -122,7 +122,7 @@ En qué se diferencia de Windows:
 
 ## macOS
 
-En la próxima aplicación para Mac, <kbd>Espacio</kbd> marca o desmarca los archivos y carpetas seleccionados en **Añadir nuevo torrent**.
+En la aplicación para Mac, <kbd>Espacio</kbd> marca o desmarca los archivos y carpetas seleccionados en **Añadir nuevo torrent**.
 
 La aplicación de macOS usa <kbd>⌘</kbd> (Comando) donde Windows usa <kbd>Ctrl</kbd>, y las teclas propias del Mac donde difieren. Los atajos están escritos junto a los elementos de menú en la barra de menús.
 

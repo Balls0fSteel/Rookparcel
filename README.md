@@ -41,7 +41,7 @@ Please donate - if you can. Your support means the world to us, but only give if
 [Donate with PayPal](https://www.paypal.com/ncp/payment/2UDQNM8TGRUA4) or [sponsor on GitHub](https://github.com/sponsors/Balls0fSteel). You can also find both options on the [donation page](https://balls0fsteel.github.io/Rookparcel/donate.html), available from **Help > Donate** or **Donate** in the Web UI.
 
 > [!NOTE]
-> **Rookparcel 1.3.51 is the latest stable release.** It has been used mostly by its author so far, and nothing is code-signed. Do not use it on private trackers yet: its client ID is not whitelisted anywhere.
+> **Rookparcel 1.3.60 is the latest stable release.** It has been used mostly by its author so far, and nothing is code-signed. Do not use it on private trackers yet: its client ID is not whitelisted anywhere.
 >
 > Feedback and [bug reports](https://github.com/Balls0fSteel/Rookparcel/issues) are welcome.
 
@@ -77,12 +77,12 @@ Every GUI can also drive a `rookparcel-nox` on another machine (File > Connect t
 - **Torrents and files:** the Files tab as a folder tree with piece bars, a file filter when adding, download order for previewing a video, `.!ut` names for unfinished files, files left out by name, labels and tags, sortable lists and tabs, and columns you can drag into your own order in the torrent list and the Files tab.
 - **Peers:** each peer's country as a flag.
 - **Finding torrents:** a search box for the torrent list, RSS with a downloader, and torrent search through your own Prowlarr or Jackett (Torznab). There are no search plugins or scrapers of our own, and on Windows the search helper downloads Jackett for you ([guide](docs/SEARCH_ON_WINDOWS.md)).
-- **Your setup:** profiles (`--profile work`, File > Profiles) for several independent copies side by side, and portable mode on every platform. Also 35 built-in languages, a dark mode, nine Web UI themes plus your own CSS, and importers for µTorrent and qBittorrent torrents.
+- **Your setup:** profiles (`--profile work`, File > Profiles) for several independent copies side by side, and portable mode on every platform. Also 35 built-in languages and 58 downloadable ones, a dark mode, nine Web UI themes plus your own CSS, and importers for µTorrent and qBittorrent torrents.
 - **Staying out of the way:** a mode that keeps your ping low while downloading, and smart disk I/O, both on the Gaming page. Checks continue where they stopped, and a torrent whose drive is gone keeps its pieces and starts again when the drive is back.
 - **Safety:** all transfers are held if a proxy or network binding would be lost. A PIN lock hides the windows in the tray, and the Web UI can use HTTPS.
 - **Extras:** a transfer cap that stops at a monthly or rolling data allowance (from 1.3.47), Help > Statistics with all-time totals, Run Program on torrent events, the scheduler, Auto Shutdown, and trackers added to new downloads.
 
-### Coming in 1.3.60
+### New in 1.3.60
 
 - **Languages.** English and 34 other languages work offline. Another 58 bring the total to 93. Under **Preferences > General > User interface**, a language marked **(download)** comes from the project’s GitHub repository when selected or when it matches the system language. Rookparcel saves the file with your settings. Restart the desktop app to use it. The Web UI served by `rookparcel-nox` switches automatically.
 - **[Backups](docs/wiki/Backing-up-and-moving-Rookparcel.md).** Use **File > Export/Import** to move a desktop profile’s settings and torrent list between computers, operating systems or Windows editions. Copy the downloaded files separately. Passwords and keys are excluded by default. If you include them, anyone who has the ZIP file can read them.
@@ -92,7 +92,7 @@ For what changed release by release, see the [News](https://balls0fsteel.github.
 
 ## Download
 
-Release builds are on the [Releases page](https://github.com/Balls0fSteel/Rookparcel/releases); the newest is [1.3.51](https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.51). The archives need no installation: unpack and run. Windows also has an installer. Each release has `SHA256SUMS` and notes with the first-run steps for each platform.
+Release builds are on the [Releases page](https://github.com/Balls0fSteel/Rookparcel/releases); the newest is [1.3.60](https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.60). The archives need no installation: unpack and run. Windows also has an installer. Each release has `SHA256SUMS` and notes with the first-run steps for each platform.
 
 | Platform | File | What is inside |
 |---|---|---|

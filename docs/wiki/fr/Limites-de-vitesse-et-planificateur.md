@@ -88,7 +88,7 @@ Le planificateur suit un tableau hebdomadaire, heure par heure, et fait passer R
 4. Sous **Paramètres du planificateur**, réglez les vitesses des heures **Limité**.
 5. Cliquez sur **OK** ou **Appliquer**.
 
-Dans la prochaine version de bureau et de l’interface web, activez le planificateur dans **Préférences > Planificateur**. Appuyez sur <kbd>Tab</kbd> pour atteindre le tableau. Choisissez une heure avec les flèches. <kbd>Début</kbd> et <kbd>Fin</kbd> passent à la première et à la dernière heure du jour. Appuyez sur <kbd>Espace</kbd> pour changer de mode. Les lecteurs d’écran peuvent lire le jour, l’heure et le mode. [Utiliser le planificateur au clavier](Raccourcis-clavier).
+Dans l’application de bureau et dans l’interface web, activez le planificateur dans **Préférences > Planificateur**. Appuyez sur <kbd>Tab</kbd> pour atteindre le tableau. Choisissez une heure avec les flèches. <kbd>Début</kbd> et <kbd>Fin</kbd> passent à la première et à la dernière heure du jour. Appuyez sur <kbd>Espace</kbd> pour changer de mode. Les lecteurs d’écran peuvent lire le jour, l’heure et le mode. [Utiliser le planificateur au clavier](Raccourcis-clavier).
 
 ![Préférences, page Planificateur](images/prefs-scheduler.png)
 

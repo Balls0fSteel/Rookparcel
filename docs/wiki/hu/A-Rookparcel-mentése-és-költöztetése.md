@@ -4,7 +4,7 @@
 
 Ez az oldal azt mutatja be, hogyan mentheti a Rookparcel beállításait és torrentlistáját egyetlen fájlba, és hogyan állíthatja vissza őket: újratelepítés után, másik számítógépen, a Windows, a Linux és a macOS között, illetve a Microsoft Store-os és a rendes Windows-verzió között. A letöltött fájlok nem tartoznak bele; azok ott maradnak, ahová mentette őket.
 
-*Új az 1.3.54-ben; még nincs kiadott verzióban.*
+*Új az 1.3.60-ben.*
 
 ## Mit tartalmaz a mentés
 
