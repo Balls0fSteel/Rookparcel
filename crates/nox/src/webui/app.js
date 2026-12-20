@@ -5800,31 +5800,41 @@
     const text = (f && f.help) || "";
     if (pane.textContent !== text) {
       pane.textContent = text;
+      pane.tabIndex = text ? 0 : -1;
       pane.scrollTop = 0;
     }
   }
+  // Keep the text in place while the user reads or scrolls the help pane.
+  let helpSource = null;
   prefsDlg.addEventListener("focusin", (ev) => {
+    if (ev.target === $("prefs-help")) return;
+    helpSource = ev.target;
     helpFocusId = helpIdAt(ev.target);
     showPrefsHelp();
   });
   $("prefs-page").addEventListener("pointerover", (ev) => {
-    if (ev.pointerType === "touch") return; // a tap focuses the field instead
+    if (ev.pointerType === "touch" || document.activeElement === $("prefs-help")) return;
     helpHoverId = helpIdAt(ev.target);
     showPrefsHelp();
   });
   $("prefs-page").addEventListener("pointerleave", () => {
     helpHoverId = null;
-    showPrefsHelp();
+    if (document.activeElement !== $("prefs-help")) showPrefsHelp();
   });
   prefsDlg.addEventListener("keydown", (ev) => {
     if (ev.key !== "F1" || ev.ctrlKey || ev.metaKey || ev.altKey) return;
     ev.preventDefault();
+    if (document.activeElement === $("prefs-help")) {
+      if (helpSource && helpSource.isConnected) helpSource.focus();
+      return;
+    }
     const id = helpIdAt(document.activeElement) || (adv && advSel) || null;
     helpFocusId = id;
     helpHoverId = null;
     showPrefsHelp();
     const f = id ? prefField(id) : null;
     if (f && f.wiki) window.open(f.wiki, "_blank", "noopener");
+    else if (f && f.help) $("prefs-help").focus();
   });
 
   // The Scheduler table (frontend::scheduler): 7 days x 24 hours, one mode code per hour,

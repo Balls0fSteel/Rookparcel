@@ -119,6 +119,7 @@ pub fn report_view(text: &str, height: f64, mtm: MainThreadMarker) -> Retained<N
     let scroll = NSTextView::scrollableTextView(mtm);
     ui::auto(&scroll);
     if let Some(view) = scroll.documentView().and_then(|v| v.downcast::<NSTextView>().ok()) {
+        ui::accessible_name(&view, rookparcel_frontend::tr!(ImportBackupTitle));
         view.setEditable(false);
         view.setSelectable(true);
         view.setString(&NSString::from_str(text));

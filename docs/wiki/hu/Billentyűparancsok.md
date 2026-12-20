@@ -183,7 +183,7 @@ A webes felület más részein:
 | <kbd>Ctrl</kbd>+<kbd>P</kbd> | Megnyitja a **Tulajdonságok** ablakot (nem, ha a Hozzáadás vagy a Jellemzők ablak nyitva van) |
 | <kbd>Escape</kbd> a szűrőmezőben | Kiüríti, és a listára lép |
 | <kbd>Enter</kbd> a szűrőmezőben | A Hozzáadás ablakban: a listára lép |
-| <kbd>F1</kbd> a Tulajdonságok ablakban | Megmutatja a fókuszban lévő beállítás súgóját |
+| <kbd>F1</kbd> a Tulajdonságok ablakban | A súgópanelre helyezi a fókuszt, így görgetheti a szöveget. Az F1 újbóli megnyomásával visszatérhet a beállításhoz |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> a Tulajdonságok ablakban | **OK** |
 | <kbd>Enter</kbd> a Haladó oldal értékmezőjében | Beállítja az értéket |
 | <kbd>Escape</kbd> a Tulajdonságok ablakban | Bezárja, mint a **Mégse** |

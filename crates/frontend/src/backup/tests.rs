@@ -13,6 +13,8 @@ use super::report::Report;
 use super::*;
 use crate::prefs::Prefs;
 
+mod exchange;
+
 pub(crate) fn temp(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("rookparcel-backup-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
@@ -48,20 +50,24 @@ fn record(h: InfoHashes, name: &str, save: &str, extra: &str) -> TorrentRecord {
 /// window, an RSS file; a library of one torrent with metadata (all pieces claimed) and one
 /// magnet still waiting for it. Returns the torrent's and the magnet's keys.
 fn profile(dir: &Path) -> (String, String) {
+    profile_in(dir, &dir.join("state"), "/data/tv", "/data/new")
+}
+
+fn profile_in(dir: &Path, state: &Path, tv: &str, new: &str) -> (String, String) {
+    std::fs::create_dir_all(dir).unwrap();
     let (bytes, h) = torrent("show");
     let (_, magnet) = torrent("other");
     let parts = library::parse_torrent_file(&bytes).unwrap();
-    let t =
-        record(h, "show", "/data/tv", "num_pieces=3\npiece_length=16384\npieces=all\nfile=1 /etc/passwd\n");
-    let m = record(magnet, "other", "/data/new", "tracker=0 udp://t:80\npaused=1\nauto_managed=0\n");
+    let t = record(h, "show", tv, "num_pieces=3\npiece_length=16384\npieces=all\nfile=1 /etc/passwd\n");
+    let m = record(magnet, "other", new, "tracker=0 udp://t:80\npaused=1\nauto_managed=0\n");
     let (tk, mk) = (t.key(), m.key());
     let lib = vec![
         LibraryTorrent { key: tk.clone(), record: t, info: Some(parts.info), layers: None },
         LibraryTorrent { key: mk.clone(), record: m, info: None, layers: None },
     ];
-    library::write(&dir.join("state"), None, &lib).unwrap();
+    library::write(state, None, &lib).unwrap();
     let ini = format!(
-        "dir.download=/data/tv\nadd.recent_dirs=/data/tv|/data/new\nlt.proxy_password=hunter2\nwebui.password=pw\n\
+        "dir.download={tv}\nadd.recent_dirs={tv}|{new}\nlt.proxy_password=hunter2\nwebui.password=pw\n\
          trackers.url=https://user:pass@lists.example/t.txt\ntorrent.{tk}.label=TV\ntorrent.{mk}.tags=x,y\n\
          torrent.{}.label=gone\nui.lock_pin=1234\n",
         "0".repeat(40)
@@ -80,9 +86,13 @@ fn profile(dir: &Path) -> (String, String) {
 
 fn export_of(dir: &Path, secrets: bool) -> Backup {
     let layout = Layout::win32(dir.to_path_buf(), None, None);
-    let prefs = Prefs::from_text(&std::fs::read_to_string(dir.join("rookparcel.ini")).unwrap());
-    let lib = library::read(&dir.join("state"), None).unwrap();
-    export::collect(&layout, &prefs, lib, Options { secrets }, 1_797_000_000)
+    export_layout(&layout, secrets)
+}
+
+fn export_layout(layout: &Layout, secrets: bool) -> Backup {
+    let prefs = Prefs::from_text(&std::fs::read_to_string(layout.settings.join("rookparcel.ini")).unwrap());
+    let lib = library::read(&layout.library, None).unwrap();
+    export::collect(layout, &prefs, lib, Options { secrets }, 1_797_000_000)
 }
 
 fn files_of(zip: &[u8]) -> BTreeMap<String, Vec<u8>> {

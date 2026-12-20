@@ -263,7 +263,8 @@ pub fn build(
         let tag = ids.first().and_then(|&id| tag_of(id)).filter(|_| key == Key::Delete);
         tag.map(ask_delete_tag).is_some()
     }));
-    let (scroll, outline, source) = table::outline(TableKind("sidebar"), vec![spec], hooks, true, mtm);
+    let (scroll, outline, source) =
+        table::outline(TableKind("sidebar", tr!(WebCategories)), vec![spec], hooks, true, mtm);
     outline.setAllowsEmptySelection(false);
     // the Feeds rows' (slice H) and the Tags rows' (D76) context menu (empty, so not shown, on
     // the other rows)

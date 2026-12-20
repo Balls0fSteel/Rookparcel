@@ -4,8 +4,7 @@
 //! of `lang/en.lng`, which a test keeps equal to `en.rs`; an empty line is a text the table
 //! lacks. Without the key names the tables deflate to two thirds. `OUT_DIR/keys.txt` is that
 //! key order, for a test to compare with `en.rs`. The help texts (D55) are `en.lng`'s `help.<Key>`
-//! lines after the strings: a translation ships them in the same way (most lines empty, since
-//! translations need not have them), and the English ones are deflated alone into
+//! lines after the strings. Translations ship them in the same order. English help is deflated into
 //! `OUT_DIR/help-en.z`, the only form the binaries carry them in.
 //!
 //! Each table's SHA-256 goes beside it as `OUT_DIR/<code>.lng.sha256` (32 bytes), taken over

@@ -54,6 +54,7 @@ pub fn notices() {
     let scroll = NSTextView::scrollableTextView(mtm);
     ui::auto(&scroll);
     if let Some(view) = scroll.documentView().and_then(|v| v.downcast::<NSTextView>().ok()) {
+        ui::accessible_name(&view, tr!(MenuNotices));
         view.setEditable(false);
         view.setString(&NSString::from_str(NOTICES));
         view.setFont(Some(

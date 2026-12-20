@@ -47,11 +47,12 @@ fn always(_: &Options) -> bool {
     true
 }
 
-/// The languages D110's first wave added in 1.3.56.
-const WAVE_1: &[&str] = &[
-    "af", "az", "be", "bn", "bs", "es-419", "et", "eu", "fil", "gl", "gu", "hi", "hy", "is", "ka", "kk",
-    "kn", "lt", "lv", "mk", "ml", "mr", "ms", "nn", "pa", "sl", "sq", "sr-Latn", "sw", "ta", "te", "ur",
-    "uz",
+/// The new downloadable languages since the last stable release (D110).
+const NEW_LANGUAGES: &[&str] = &[
+    "af", "am", "as", "az", "be", "bn", "bs", "ckb", "cy", "eo", "es-419", "et", "eu", "fil", "ga", "gl",
+    "gu", "ha", "hi", "hy", "ig", "is", "ka", "kk", "km", "kn", "ky", "lb", "lo", "lt", "lv", "mk", "ml",
+    "mn", "mr", "ms", "mt", "ne", "nn", "or", "pa", "qu", "si", "sl", "sq", "sr-Latn", "sw", "ta", "te",
+    "tg", "tk", "tt", "ug", "ur", "uz", "xh", "yo", "zu",
 ];
 
 /// Whether the system's language (`system`, best first) is one of the new ones and not the one
@@ -59,11 +60,19 @@ const WAVE_1: &[&str] = &[
 /// another.
 fn new_language_for(o: &Options, system: &[String]) -> bool {
     let best = crate::lang::best_match_any(system);
-    WAVE_1.contains(&best) && o.gui.language != best
+    NEW_LANGUAGES.contains(&best) && o.gui.language != best
 }
 
 /// The features, newest first. A new one goes on top, with its strings in every language.
 pub const ENTRIES: &[Entry] = &[
+    Entry {
+        since: "1.3.60",
+        title: S::PageScheduler,
+        text: S::NewSchedulerKeys,
+        fields: &[],
+        offer: always,
+        web: true,
+    },
     Entry {
         since: "1.3.56",
         title: S::NewLanguagesTitle,
@@ -276,18 +285,22 @@ mod tests {
     #[test]
     fn only_what_came_after_the_version_seen() {
         let o = opts();
-        assert_eq!(versions(&pending("1.3.28", &o)), ["1.3.54", "1.3.47"]);
-        assert_eq!(versions(&pending("1.3.47", &o)), ["1.3.54"]);
-        assert!(pending("1.3.54", &o).is_empty());
-        assert_eq!(versions(&pending("1.3.27", &o)), ["1.3.54", "1.3.47", "1.3.28"]);
-        assert_eq!(versions(&pending("1.3.15", &o)), ["1.3.54", "1.3.47", "1.3.28", "1.3.16"]);
-        assert_eq!(versions(&pending("1.3.14", &o)), ["1.3.54", "1.3.47", "1.3.28", "1.3.16", "1.3.15"]);
+        assert_eq!(versions(&pending("1.3.28", &o)), ["1.3.60", "1.3.54", "1.3.47"]);
+        assert_eq!(versions(&pending("1.3.47", &o)), ["1.3.60", "1.3.54"]);
+        assert_eq!(versions(&pending("1.3.54", &o)), ["1.3.60"]);
+        assert!(pending("1.3.60", &o).is_empty());
+        assert_eq!(versions(&pending("1.3.27", &o)), ["1.3.60", "1.3.54", "1.3.47", "1.3.28"]);
+        assert_eq!(versions(&pending("1.3.15", &o)), ["1.3.60", "1.3.54", "1.3.47", "1.3.28", "1.3.16"]);
+        assert_eq!(
+            versions(&pending("1.3.14", &o)),
+            ["1.3.60", "1.3.54", "1.3.47", "1.3.28", "1.3.16", "1.3.15"]
+        );
         assert_eq!(
             versions(&pending("1.3.3", &o)),
-            ["1.3.54", "1.3.47", "1.3.28", "1.3.16", "1.3.15", "1.3.11", "1.3.7", "1.3.4"]
+            ["1.3.60", "1.3.54", "1.3.47", "1.3.28", "1.3.16", "1.3.15", "1.3.11", "1.3.7", "1.3.4"]
         );
         // a pre-release of a version has not seen that version's features
-        assert_eq!(versions(&pending("1.3.16-rc.1", &o)), ["1.3.54", "1.3.47", "1.3.28", "1.3.16"]);
+        assert_eq!(versions(&pending("1.3.16-rc.1", &o)), ["1.3.60", "1.3.54", "1.3.47", "1.3.28", "1.3.16"]);
         // nothing known, or nothing readable: everything
         assert_eq!(pending("", &o).len(), offered(&o));
         assert_eq!(pending("x", &o).len(), offered(&o));
@@ -302,11 +315,14 @@ mod tests {
         o.settings.disk_in_order = true;
         o.gui.add_collapsed = true;
         o.settings.transfer_cap_enabled = true;
-        assert_eq!(versions(&pending("1.3.3", &o)), ["1.3.54", "1.3.28", "1.3.15", "1.3.7", "1.3.4"]);
+        assert_eq!(
+            versions(&pending("1.3.3", &o)),
+            ["1.3.60", "1.3.54", "1.3.28", "1.3.15", "1.3.7", "1.3.4"]
+        );
         // in order does nothing while downloads do not follow the disk
         let mut o = opts();
         o.settings.disk_slow_downloads = false;
-        assert_eq!(versions(&pending("1.3.14", &o)), ["1.3.54", "1.3.47", "1.3.28", "1.3.15"]);
+        assert_eq!(versions(&pending("1.3.14", &o)), ["1.3.60", "1.3.54", "1.3.47", "1.3.28", "1.3.15"]);
     }
 
     #[test]
@@ -321,8 +337,21 @@ mod tests {
         assert!(!new_language_for(&o, &sys(&["hi-IN"])), "chosen already");
         o.gui.language = "en".into();
         assert!(new_language_for(&o, &sys(&["hi-IN"])), "English chosen before Hindi existed");
-        for c in WAVE_1 {
-            assert!(crate::lang::LANGUAGES.iter().any(|l| l.code == *c), "{c}");
+        let downloads: Vec<_> =
+            crate::lang::LANGUAGES.iter().filter(|l| l.is_download()).map(|l| l.code).collect();
+        assert_eq!(NEW_LANGUAGES, downloads);
+        // The translated announcement gives both the total and the number added.
+        // Some languages put the new count first.
+        let mut expected = [crate::lang::LANGUAGES.len(), NEW_LANGUAGES.len()];
+        expected.sort_unstable();
+        for language in crate::lang::LANGUAGES {
+            let table = language.table().unwrap().map(|(table, _)| table);
+            let key = S::NewLanguagesText;
+            let text = table.as_ref().map_or_else(|| key.english(), |t| t.get(key));
+            let mut numbers: Vec<usize> =
+                text.split(|c: char| !c.is_ascii_digit()).filter_map(|s| s.parse().ok()).collect();
+            numbers.sort_unstable();
+            assert_eq!(numbers, expected, "{}: {text}", language.code);
         }
     }
 
@@ -358,7 +387,10 @@ mod tests {
         let mut again = Prefs::load(&path);
         guard::on_start_for(&mut again, None);
         assert_eq!(again.get(guard::VERSION_KEY), Some(current()), "stamped by the save");
-        assert_eq!(versions(&at_start(&again, &o)), ["1.3.54", "1.3.47", "1.3.28", "1.3.16", "1.3.15"]);
+        assert_eq!(
+            versions(&at_start(&again, &o)),
+            ["1.3.60", "1.3.54", "1.3.47", "1.3.28", "1.3.16", "1.3.15"]
+        );
         // a file older than the stamp: everything, and still after a save
         std::fs::write(&path, "net.port=6881\n").unwrap();
         let mut prefs = Prefs::load(&path);
@@ -382,7 +414,7 @@ mod tests {
         prefs.set("net.port", 6881);
         assert_eq!(at_start(&prefs, &o).len(), offered(&o), "a file older than the stamp");
         prefs.set(guard::VERSION_KEY, "1.3.15");
-        assert_eq!(versions(&at_start(&prefs, &o)), ["1.3.54", "1.3.47", "1.3.28", "1.3.16"]);
+        assert_eq!(versions(&at_start(&prefs, &o)), ["1.3.60", "1.3.54", "1.3.47", "1.3.28", "1.3.16"]);
         mark_seen(&mut prefs);
         assert!(at_start(&prefs, &o).is_empty());
         let dir = std::env::temp_dir().join(format!("rp-whats-new-{}", std::process::id()));

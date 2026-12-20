@@ -183,7 +183,7 @@ Ailleurs dans l'interface web :
 | <kbd>Ctrl</kbd>+<kbd>P</kbd> | Ouvre les **Préférences** (pas tant que la fenêtre Ajouter ou Propriétés est ouverte) |
 | <kbd>Escape</kbd> dans le champ de filtre | Le vide et va à la liste |
 | <kbd>Enter</kbd> dans le champ de filtre | Dans la fenêtre Ajouter : va à la liste |
-| <kbd>F1</kbd> dans Préférences | Affiche l'aide du réglage qui a le focus |
+| <kbd>F1</kbd> dans Préférences | Place le focus dans l’aide du réglage pour la faire défiler. Appuyez à nouveau sur F1 pour revenir au réglage |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> dans Préférences | **OK** |
 | <kbd>Enter</kbd> dans le champ de valeur de la page Avancé | Définit la valeur |
 | <kbd>Escape</kbd> dans Préférences | Les ferme comme **Annuler** |

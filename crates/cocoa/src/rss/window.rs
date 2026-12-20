@@ -164,14 +164,14 @@ fn specs(columns: &[(S, i32, bool)]) -> Vec<ColumnSpec> {
 
 /// A table of `specs` with `hooks`, in a scroll view at least `height` points high.
 fn table_of(
-    kind: &'static str,
+    kind: TableKind,
     specs: Vec<ColumnSpec>,
     hooks: Hooks,
     height: f64,
     header: bool,
     mtm: MainThreadMarker,
 ) -> (Retained<NSScrollView>, Retained<RPTableView>, Retained<RPTableSource>) {
-    let (scroll, view, source) = table::table(TableKind(kind), specs, hooks, None, mtm);
+    let (scroll, view, source) = table::table(kind, specs, hooks, None, mtm);
     view.setAllowsMultipleSelection(false);
     view.setAllowsColumnReordering(false);
     if !header {
@@ -244,8 +244,14 @@ pub(super) fn show(feed: Option<FeedId>) {
         with_open(|d| d.store_fields());
         Some(super::window_menu(feed, mtm))
     }));
-    let (feeds_scroll, feeds_view, feeds) =
-        table_of("rss feeds", vec![ColumnSpec::text("name", "", 200.0)], hooks, 160.0, false, mtm);
+    let (feeds_scroll, feeds_view, feeds) = table_of(
+        TableKind("rss feeds", tr!(RssFeeds)),
+        vec![ColumnSpec::text("name", "", 200.0)],
+        hooks,
+        160.0,
+        false,
+        mtm,
+    );
     let feeds_title = ui::label_tr(tr!(RssFeeds), mtm);
     let feed_status = ui::note("", mtm);
     let feed_add = button(tr!(RssFeedsAdd), FEED_ADD);
@@ -306,7 +312,7 @@ pub(super) fn show(feed: Option<FeedId>) {
     let mut check = ColumnSpec::text("name", "", 180.0);
     check.kind = CellKind::Check;
     let (filters_scroll, filters_view, filters) =
-        table_of("rss filters", vec![check], hooks, 160.0, false, mtm);
+        table_of(TableKind("rss filters", tr!(RssTabFilters)), vec![check], hooks, 160.0, false, mtm);
     let filter_add = button(tr!(RssFilterAdd), FILTER_ADD);
     let filter_remove = button(tr!(RssFilterRemove), FILTER_REMOVE);
     let filter_up = button(tr!(RssFilterUp), FILTER_UP);
@@ -413,7 +419,7 @@ pub(super) fn show(feed: Option<FeedId>) {
         },
     );
     let (preview_scroll, _, preview) = table_of(
-        "rss preview",
+        TableKind("rss preview", tr!(RssMatching)),
         specs(&[(S::ColName, 220, false), (S::ColFeed, 120, false)]),
         hooks,
         100.0,
@@ -440,8 +446,14 @@ pub(super) fn show(feed: Option<FeedId>) {
                 .map_or(CellValue::Empty, CellValue::Text)
         },
     );
-    let (history_scroll, _, history) =
-        table_of("rss history", specs(&view::HISTORY_COLUMNS), hooks, 200.0, true, mtm);
+    let (history_scroll, _, history) = table_of(
+        TableKind("rss history", tr!(RssTabHistory)),
+        specs(&view::HISTORY_COLUMNS),
+        hooks,
+        200.0,
+        true,
+        mtm,
+    );
     let clear = button(tr!(RssClearHistory), CLEAR_HISTORY);
     let clear_row = layout::hstack(&[&layout::spacer(mtm), &clear], mtm);
     let history_page = filled(&[&history_scroll, &clear_row], mtm);

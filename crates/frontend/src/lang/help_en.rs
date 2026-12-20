@@ -223,7 +223,7 @@ helps! {
     /// frontend: crates/frontend/src/scheduler.rs (Schedule::mode_at: Full speed while off)
     PrefScheduler = "Follows the weekly table below hour by hour, in local time. Off, Rookparcel always runs at full speed with the normal settings.";
     /// frontend: crates/frontend/src/scheduler.rs (Mode, settings_for, Change: pause session, upload mode)
-    PrefSchedTable = "One cell per hour of the week; a click moves a cell on to the next of Full speed, Limited, Turn off and Seeding only, and dragging paints that mode over the cells passed. Limited uses the rates below, Turn off pauses every torrent, Seeding only uploads but downloads nothing.";
+    PrefSchedTable = "One cell per hour of the week; a click moves a cell on to the next of Full speed, Limited, Turn off and Seeding only, and dragging paints that mode over the cells passed. Limited uses the rates below, Turn off pauses every torrent, Seeding only uploads but downloads nothing. In the scheduler table, use the arrow keys to select an hour and Space to change its mode.";
     /// frontend: crates/frontend/src/scheduler.rs (settings_for Limited: upload_rate_limit)
     PrefSchedUp = "The global upload limit during the table's Limited hours, in place of the normal one. 0 means unlimited.";
     /// frontend: crates/frontend/src/scheduler.rs (settings_for Limited: download_rate_limit)

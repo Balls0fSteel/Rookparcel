@@ -12,7 +12,7 @@ A **Súgó > A Rookparcel névjegye** (macOS-en **Rookparcel > A Rookparcel név
 
 A Windows-os ablak mindent egyetlen mappában tárol: `%APPDATA%\Rookparcel`, ami általában `C:\Users\<Ön>\AppData\Roaming\Rookparcel`. A telepített és a zipből futó példányok ugyanezt a mappát használják, kivéve ha a zipből futó példány hordozható.
 
-A Microsoft Store-os verzió nem osztozik rajta. A fájlok saját másolatát a csomag mappájában tartja, `%LOCALAPPDATA%\Packages\...\LocalCache\Roaming\Rookparcel`, ugyanúgy felépítve. A Store-os verzió eltávolítása törli ezt a mappát, ezért előbb exportáljon mentést. A beállítások két verzió közti átviteléről lásd: [A Rookparcel mentése és költöztetése](A-Rookparcel-mentése-és-költöztetése#a-microsoft-store-os-verzió).
+Ha a Microsoft Store-verzió hozza létre először a profilt, akkor saját beállításokat és torrentlistát tárol. Ha a telepítővel felrakott verzió futott először, a Store-verzió a már meglévő fájlokat is láthatja. Váltás előtt készítsen biztonsági mentést. Eltávolításkor a Windows törli a Store-verzió saját mappáját. Ennek helye `%LOCALAPPDATA%\Packages\...\LocalCache\Roaming\Rookparcel`. A beállítások két verzió közti átviteléről lásd: [A Rookparcel mentése és költöztetése](A-Rookparcel-mentése-és-költöztetése#a-microsoft-store-os-verzió).
 
 | Fájl vagy mappa | Mit tartalmaz |
 |---|---|

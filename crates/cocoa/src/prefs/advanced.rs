@@ -73,7 +73,8 @@ pub(crate) fn build(b: &mut Builder) -> Retained<NSView> {
         }
         _ => false,
     }));
-    let (scroll, table, source) = table::table(TableKind("advanced"), specs, hooks, None, mtm);
+    let (scroll, table, source) =
+        table::table(TableKind("advanced", tr!(PageAdvanced)), specs, hooks, None, mtm);
     table.setAllowsMultipleSelection(false);
     layout::height(&scroll, 340.0);
     layout::min_width(&scroll, 480.0);

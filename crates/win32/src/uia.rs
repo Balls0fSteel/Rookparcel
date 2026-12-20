@@ -1,6 +1,6 @@
 //! UI Automation for the drawn controls. Each has a real HWND, so Windows supplies
-//! tree navigation, bounds, focus and hit testing. We provide the label and read-only
-//! value. COM can retain a provider across updates, even after its window is gone.
+//! tree navigation, bounds, focus and hit testing. We provide the label, read-only
+//! value and tab-stop status. COM can retain a provider across updates, even after its window is gone.
 //! Only the UI thread touches WINDOWS. Clients read a synchronized snapshot, never App.
 
 use crate::util::wide;
@@ -217,6 +217,9 @@ unsafe extern "system" fn property(p: This, id: i32, out: *mut VARIANT) -> HRESU
         } else if [
             UIA_IsControlElementPropertyId,
             UIA_IsContentElementPropertyId,
+            // All the drawn controls using this provider have WS_TABSTOP. The
+            // HWND host alone reports a custom Text element as non-focusable.
+            UIA_IsKeyboardFocusablePropertyId,
             UIA_ValueIsReadOnlyPropertyId,
         ]
         .contains(&id)
@@ -292,6 +295,10 @@ mod tests {
         let p = WINDOWS.with_borrow(|w| w[&hwnd].clone());
         let this = Arc::as_ptr(&p);
         unsafe {
+            let mut focusable = VARIANT::default();
+            assert_eq!(property(this, UIA_IsKeyboardFocusablePropertyId, &mut focusable), S_OK);
+            assert_eq!(focusable.Anonymous.Anonymous.vt, VT_BOOL);
+            assert_eq!(focusable.Anonymous.Anonymous.Anonymous.boolVal, -1);
             let mut raw = null_mut();
             assert_eq!(pattern(this, UIA_ValuePatternId, &mut raw), S_OK);
             let second: Second = raw.cast();

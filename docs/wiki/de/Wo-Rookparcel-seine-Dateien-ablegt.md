@@ -12,7 +12,7 @@ Diese Seite sagt, wo Rookparcel auf jeder Plattform seine Einstellungen und sein
 
 Das Windows-Fenster legt alles in einem Ordner ab: `%APPDATA%\Rookparcel`, meist `C:\Users\<Sie>\AppData\Roaming\Rookparcel`. Installierte und ZIP-Kopien verwenden denselben Ordner, außer die ZIP-Kopie ist portabel.
 
-Die Microsoft-Store-Version teilt ihn nicht. Sie legt eine eigene Kopie dieser Dateien im Ordner ihres Pakets ab, `%LOCALAPPDATA%\Packages\...\LocalCache\Roaming\Rookparcel`, genauso aufgebaut. Das Deinstallieren der Store-Version löscht diesen Ordner, exportieren Sie also vorher eine Sicherung. Wie Sie Einstellungen zwischen den beiden Versionen übertragen, steht in [Rookparcel sichern und umziehen](Rookparcel-sichern-und-umziehen#die-microsoft-store-version).
+Erstellt die Microsoft-Store-Version das Profil zuerst, hat sie eigene Einstellungen und eine eigene Torrent-Liste. Lief zuerst die normale Windows-Version, kann die Store-App auch vorhandene Dateien sehen. Erstellen Sie vor dem Wechsel eine Sicherung. Windows löscht bei der Deinstallation den privaten Ordner der Store-App unter `%LOCALAPPDATA%\Packages\...\LocalCache\Roaming\Rookparcel`. Wie Sie Einstellungen zwischen den beiden Versionen übertragen, steht in [Rookparcel sichern und umziehen](Rookparcel-sichern-und-umziehen#die-microsoft-store-version).
 
 | Datei oder Ordner | Was darin ist |
 |---|---|

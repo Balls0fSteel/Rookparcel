@@ -21,8 +21,8 @@
 //! * Help texts (D55) are a second table, [`H`], keyed like the strings: `help!(PrefMaxConnections)`
 //!   is the help for the control labelled `S::PrefMaxConnections`. Their English is in
 //!   `help_en.rs` and goes into `en.lng` as `help.<Key>=` lines after the strings; `build.rs`
-//!   deflates it from there and [`help`] inflates it on first use. A translation's help lines
-//!   are optional (none has them yet): a missing one shows the English text.
+//!   deflates it from there and [`help`] inflates it on first use. A custom or cached table
+//!   can omit help lines. Missing lines show the English text.
 
 use std::fmt::Display;
 use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicUsize, Ordering};
@@ -94,7 +94,7 @@ pub struct Language {
     download: Option<[u8; 32]>,
 }
 
-/// The most a table may inflate to; the biggest is under a tenth of it.
+/// Maximum inflated or downloaded table size, including translated help.
 const MAX_TABLE: usize = 1 << 20;
 
 impl Language {
@@ -250,17 +250,22 @@ macro_rules! downloaded {
 pub const LANGUAGES: &[Language] = &[
     Language { code: "en", name: "English", rtl: false, deflated: &[], download: None },
     downloaded!("af", "Afrikaans"),
+    downloaded!("am", "አማርኛ"),
     translated!("ar", "العربية", rtl),
+    downloaded!("as", "অসমীয়া"),
     downloaded!("az", "Azərbaycan dili"),
     downloaded!("be", "Беларуская"),
     translated!("bg", "Български"),
     downloaded!("bn", "বাংলা"),
     downloaded!("bs", "Bosanski"),
     translated!("ca", "Català"),
+    downloaded!("ckb", "کوردیی ناوەندی", rtl),
     translated!("cs", "Čeština"),
+    downloaded!("cy", "Cymraeg"),
     translated!("da", "Dansk"),
     translated!("de", "Deutsch"),
     translated!("el", "Ελληνικά"),
+    downloaded!("eo", "Esperanto"),
     translated!("es", "Español"),
     downloaded!("es-419", "Español (Latinoamérica)"),
     downloaded!("et", "Eesti"),
@@ -269,36 +274,49 @@ pub const LANGUAGES: &[Language] = &[
     translated!("fi", "Suomi"),
     downloaded!("fil", "Filipino"),
     translated!("fr", "Français"),
+    downloaded!("ga", "Gaeilge"),
     downloaded!("gl", "Galego"),
     downloaded!("gu", "ગુજરાતી"),
+    downloaded!("ha", "Hausa"),
     translated!("he", "עברית", rtl),
     downloaded!("hi", "हिन्दी"),
     translated!("hr", "Hrvatski"),
     translated!("hu", "Magyar"),
     downloaded!("hy", "Հայերեն"),
     translated!("id", "Bahasa Indonesia"),
+    downloaded!("ig", "Igbo"),
     downloaded!("is", "Íslenska"),
     translated!("it", "Italiano"),
     translated!("ja", "日本語"),
     downloaded!("ka", "ქართული"),
     downloaded!("kk", "Қазақ тілі"),
+    downloaded!("km", "ខ្មែរ"),
     downloaded!("kn", "ಕನ್ನಡ"),
     translated!("ko", "한국어"),
+    downloaded!("ky", "Кыргызча"),
+    downloaded!("lb", "Lëtzebuergesch"),
+    downloaded!("lo", "ລາວ"),
     downloaded!("lt", "Lietuvių"),
     downloaded!("lv", "Latviešu"),
     downloaded!("mk", "Македонски"),
     downloaded!("ml", "മലയാളം"),
+    downloaded!("mn", "Монгол"),
     downloaded!("mr", "मराठी"),
     downloaded!("ms", "Bahasa Melayu"),
+    downloaded!("mt", "Malti"),
     translated!("nb", "Norsk bokmål"),
+    downloaded!("ne", "नेपाली"),
     translated!("nl", "Nederlands"),
     downloaded!("nn", "Norsk nynorsk"),
+    downloaded!("or", "ଓଡ଼ିଆ"),
     downloaded!("pa", "ਪੰਜਾਬੀ"),
     translated!("pl", "Polski"),
     translated!("pt-BR", "Português (Brasil)"),
     translated!("pt-PT", "Português (Portugal)"),
+    downloaded!("qu", "Runasimi"),
     translated!("ro", "Română"),
     translated!("ru", "Русский"),
+    downloaded!("si", "සිංහල"),
     translated!("sk", "Slovenčina"),
     downloaded!("sl", "Slovenščina"),
     downloaded!("sq", "Shqip"),
@@ -308,14 +326,21 @@ pub const LANGUAGES: &[Language] = &[
     downloaded!("sw", "Kiswahili"),
     downloaded!("ta", "தமிழ்"),
     downloaded!("te", "తెలుగు"),
+    downloaded!("tg", "Тоҷикӣ"),
     translated!("th", "ไทย"),
+    downloaded!("tk", "Türkmençe"),
     translated!("tr", "Türkçe"),
+    downloaded!("tt", "Татарча"),
+    downloaded!("ug", "ئۇيغۇرچە", rtl),
     translated!("uk", "Українська"),
     downloaded!("ur", "اردو", rtl),
     downloaded!("uz", "Oʻzbekcha"),
     translated!("vi", "Tiếng Việt"),
+    downloaded!("xh", "isiXhosa"),
+    downloaded!("yo", "Yorùbá"),
     translated!("zh-Hans", "简体中文"),
     translated!("zh-Hant", "繁體中文"),
+    downloaded!("zu", "isiZulu"),
 ];
 
 /// The operating system's preferred user-interface languages, most preferred first, as it names
@@ -477,6 +502,15 @@ fn canonical(name: &str) -> Option<String> {
         "es" if rest.iter().any(|r| AMERICAS.contains(r)) => "es-419".to_owned(),
         "sr" if latin_modifier || has("latn") || has("me") => "sr-Latn".to_owned(),
         "pa" if has("arab") || has("pk") => "pnb".to_owned(),
+        // Avoid offering an incompatible writing system via the primary subtag.
+        "mn" if has("mong") || (has("cn") && !has("cyrl")) => return None,
+        "ug" if has("latn") || has("cyrl") => return None,
+        "tg" if has("arab") || has("latn") => return None,
+        "tk" if has("arab") || has("cyrl") => return None,
+        "tt" if has("latn") => return None,
+        // Windows display-language names for Central Kurdish and Peruvian Quechua.
+        "ku" if has("arab") && has("iq") => "ckb".to_owned(),
+        "quz" if has("pe") => "qu".to_owned(),
         "no" | "nb" => "nb".to_owned(),
         "tl" | "fil" => "fil".to_owned(),
         "iw" => "he".to_owned(),
@@ -512,7 +546,11 @@ pub fn choices(current: &str, system: &[String]) -> Vec<(String, String)> {
     let wanted = best_match_any(system);
     let system_name = LANGUAGES.iter().find(|l| l.code == wanted).map_or("English".to_owned(), name);
     let mut out = vec![(String::new(), crate::tr!(LangSystemDefault, language = system_name))];
-    out.extend(LANGUAGES.iter().map(|l| (l.code.to_owned(), name(l))));
+    // Keep English easy to recover. Sort the rest by the names people see,
+    // independent of the localized download marker or the current cache.
+    let mut languages: Vec<_> = LANGUAGES.iter().collect();
+    languages[1..].sort_by_cached_key(|l| l.name.to_lowercase());
+    out.extend(languages.into_iter().map(|l| (l.code.to_owned(), name(l))));
     let current = current.trim();
     if !current.is_empty() && !out.iter().any(|(c, _)| c == current) {
         out.push((current.to_owned(), current.to_owned()));
@@ -985,8 +1023,8 @@ fn english_lng() -> String {
         out.push('\n');
     }
     out.push_str(
-        "\n# ---- Help texts (D55): tooltips, the Preferences description pane and F1, one to three\n\
-         # sentences each. Optional in a translation: a missing one shows in English.\n",
+        "\n# ---- Help texts (D55): tooltips, the Preferences description pane and F1. Required in\n\
+         # shipped tables. A missing line in a custom or older table shows in English.\n",
     );
     for (key, text) in help_en::HELP_KEYS.iter().zip(help_en::HELP_ENGLISH) {
         out.push_str(HELP_PREFIX);
@@ -1172,11 +1210,14 @@ mod tests {
         assert_eq!(m(&["C", "POSIX", ""]), None);
         assert_eq!(m(&["fr"]), None);
         assert_eq!(best_match(&["fr_FR".to_owned()]), "fr");
-        assert_eq!(best_match(&["eo".to_owned(), "zh_TW.UTF-8".to_owned()]), "zh-Hant");
-        assert_eq!(best_match(&["eo_XX".to_owned()]), "en");
+        assert_eq!(best_match(&["xx".to_owned(), "zh_TW.UTF-8".to_owned()]), "zh-Hant");
+        assert_eq!(best_match(&["xx_XX".to_owned()]), "en");
         assert_eq!(best_match(&[]), "en");
         // D110's languages: by region, script or old name
-        let d110 = ["en", "es", "es-419", "sr", "sr-Latn", "nb", "nn", "fil", "pa"];
+        let d110 = [
+            "en", "es", "es-419", "sr", "sr-Latn", "nb", "nn", "fil", "pa", "ckb", "qu", "mn", "ug", "tg",
+            "tk", "tt",
+        ];
         let m2 = |names: &[&str]| {
             let names: Vec<String> = names.iter().map(|s| s.to_string()).collect();
             best_match_in(&names, &d110)
@@ -1199,6 +1240,14 @@ mod tests {
         assert_eq!(m2(&["pa-IN"]), Some("pa"));
         assert_eq!(m2(&["pa-Arab-PK", "en"]), Some("en"));
         assert_eq!(m2(&["pa_PK"]), None);
+        assert_eq!(m2(&["ckb_IQ.UTF-8"]), Some("ckb"));
+        assert_eq!(m2(&["ku-Arab-IQ"]), Some("ckb"));
+        assert_eq!(m2(&["ku-Latn-TR"]), None);
+        assert_eq!(m2(&["quz-PE"]), Some("qu"));
+        assert_eq!(m2(&["quz-BO"]), None);
+        assert_eq!(m2(&["mn-MN"]), Some("mn"));
+        assert_eq!(m2(&["mn-Mong-CN", "ug-Arab"]), Some("ug"));
+        assert_eq!(m2(&["mn_CN", "ug-Latn", "tg-Arab", "tk-Cyrl", "tt-Latn"]), None);
     }
 
     /// Windows always names at least one user-interface language.
@@ -1256,6 +1305,16 @@ mod tests {
         assert_eq!(c[1], ("en".to_owned(), "English".to_owned()));
         assert!(c.contains(&("de".to_owned(), "Deutsch".to_owned())));
         assert_eq!(c.len(), LANGUAGES.len() + 1);
+        for language in LANGUAGES {
+            let (value, label) = c.iter().find(|(code, _)| code == language.code).unwrap();
+            assert_eq!(best_match_any(&[language.code.to_owned()]), language.code);
+            assert!(label.contains(language.name), "{value}: {label}");
+            assert_eq!(label == language.name, language.available(), "{value}");
+        }
+        let native_names = c[2..]
+            .iter()
+            .map(|(code, _)| LANGUAGES.iter().find(|l| l.code == code).unwrap().name.to_lowercase());
+        assert!(native_names.is_sorted());
         // no table for the system's language: English
         assert_eq!(choices("", &["xx-YY".to_owned()])[0].1, "System default (English)");
         assert_eq!(resolve("", &["xx".to_owned()]), "en");
@@ -1318,6 +1377,15 @@ mod tests {
             assert!(problems.is_empty(), "{}: {problems:?}", l.code);
             assert_eq!(shipped.code(), l.code);
             assert!(S::ALL.iter().all(|&s| shipped.get(s) == t.get(s)), "{}: shipped texts differ", l.code);
+            // Custom files and older caches can fall back to English. A release must
+            // supply every help line, including in the compressed offline tables.
+            assert_eq!(t.help_translated(), H::ALL.len(), "{}.lng: missing help", l.code);
+            assert_eq!(shipped.help_translated(), H::ALL.len(), "{}: missing packed help", l.code);
+            for &h in H::ALL {
+                let help = shipped.get_help(h);
+                assert_eq!(help, t.get_help(h), "{}: help.{}", l.code, h.key());
+                assert!(!help.trim().is_empty() && !help.contains('&'), "{}: help.{}", l.code, h.key());
+            }
             let missing: Vec<&str> =
                 S::ALL.iter().filter(|&&s| t.texts[s as usize].is_none()).map(|s| s.key()).collect();
             assert!(missing.is_empty(), "{}.lng lacks {missing:?}", l.code);
@@ -1342,7 +1410,7 @@ mod tests {
                     assert!(tr.ends_with("...") || tr.ends_with('\u{2026}'), "{}: {key}: {tr:?}", l.code);
                 }
             }
-            assert_eq!(l.rtl, matches!(l.code, "ar" | "fa" | "he" | "ur"), "{}", l.code);
+            assert_eq!(l.rtl, matches!(l.code, "ar" | "ug" | "ckb" | "fa" | "he" | "ur"), "{}", l.code);
             assert!(!l.name.is_empty() && l.name != "English");
             total += l.deflated_len();
         }
@@ -1407,19 +1475,6 @@ mod tests {
         assert!(Table::pseudo().get_help(H::PrefDht).starts_with('['));
     }
 
-    /// Help texts are optional in a translation (D55: English compiled in, translations with
-    /// the wiki): the shipped tables carry none yet, and every one still inflates and falls back.
-    #[test]
-    fn translations_need_no_help_texts() {
-        for l in &LANGUAGES[1..] {
-            let (t, _) = l.table().unwrap().unwrap();
-            assert!(H::ALL.iter().all(|&h| !t.get_help(h).is_empty()), "{}", l.code);
-            if t.help_translated() == 0 {
-                assert_eq!(t.get_help(H::PrefDht), H::PrefDht.english());
-            }
-        }
-    }
-
     /// D112 uses one template for every count. Exercise the same substitution
     /// used by the desktop and Web UI, including repeated placeholders.
     #[test]
@@ -1461,6 +1516,23 @@ mod tests {
             }
         }
         None
+    }
+
+    /// Default is a profile name and Unlimited is a rate. Like other values in
+    /// these generated lists, neither is a command with its own Alt key.
+    #[test]
+    fn menu_commands_have_access_keys() {
+        for &s in S::ALL {
+            if s.key().starts_with("Menu") {
+                assert_eq!(
+                    mnemonic(s.english()).is_some(),
+                    !matches!(s, S::MenuProfileDefault | S::MenuUnlimited),
+                    "{}",
+                    s.key()
+                );
+            }
+        }
+        // every_table_is_shipped_and_complete checks that all languages match.
     }
 
     /// A group contains the commands or dialog controls visible at the same time.

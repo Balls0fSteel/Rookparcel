@@ -17,8 +17,8 @@ name: Release
 #   (musl and OpenSSL 3 linked in, built in Alpine; packaging/nox-static), for any Linux of
 #   the architecture, started in other distributions' containers before it is released.
 # - Linux x86_64 and aarch64 AppImages: Rookparcel (the GTK GUI with GTK 4 and its libraries)
-#   and rookparcel-nox (with OpenSSL), made by linuxdeploy; they need glibc 2.39 (Ubuntu 24.04)
-#   or newer.
+#   and rookparcel-nox (with OpenSSL), made by linuxdeploy; they need glibc 2.35 for the GUI
+#   and 2.34 for nox (Ubuntu 22.04 or newer).
 # - Linux x86_64 and aarch64 Flatpaks: a single-file bundle of the GTK GUI on the GNOME
 #   runtime, built by flatpak-builder from packaging/flatpak (the manifest Flathub would build)
 #   natively on each runner; installing it needs Flathub for the runtime.

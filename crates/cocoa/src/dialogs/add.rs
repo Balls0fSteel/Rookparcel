@@ -529,7 +529,7 @@ fn files_outline(
     }));
     let widths: Vec<f64> = [&name, &size, &priority].iter().map(|c| c.width).collect();
     let (scroll, outline, source) =
-        table::outline(TableKind("add-files"), vec![name, size, priority], hooks, false, mtm);
+        table::outline(TableKind("add-files", tr!(TabFiles)), vec![name, size, priority], hooks, false, mtm);
     // the outline sized its last column to its first (empty) frame: the widths again, and
     // from now on only Name follows the outline's width
     for (c, w) in outline.tableColumns().iter().zip(widths) {

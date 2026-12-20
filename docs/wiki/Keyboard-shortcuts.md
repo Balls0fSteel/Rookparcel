@@ -181,7 +181,7 @@ Elsewhere in the Web UI:
 | <kbd>Ctrl</kbd>+<kbd>P</kbd> | Opens **Preferences** (not while the Add or Properties window is open) |
 | <kbd>Escape</kbd> in the filter box | Empties it and moves to the list |
 | <kbd>Enter</kbd> in the filter box | In the Add window: moves to the list |
-| <kbd>F1</kbd> in Preferences | Shows the focused setting's help |
+| <kbd>F1</kbd> in Preferences | Moves focus to the setting’s help so you can scroll. Press F1 again to return to the setting |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> in Preferences | **OK** |
 | <kbd>Enter</kbd> in the Advanced page's value field | Sets the value |
 | <kbd>Escape</kbd> in Preferences | Closes it like **Cancel** |

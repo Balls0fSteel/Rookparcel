@@ -241,7 +241,8 @@ fn build(mtm: MainThreadMarker) -> Rc<Results> {
     let status = ui::wrapping_label("", mtm);
     status.setSelectable(true);
     status.setHidden(true);
-    let (scroll, table, rows) = table::table(TableKind("search results"), specs(), hooks(), None, mtm);
+    let (scroll, table, rows) =
+        table::table(TableKind("search results", tr!(SearchTitle)), specs(), hooks(), None, mtm);
     layout::min_width(&scroll, 560.0);
     layout::activate(&[scroll.heightAnchor().constraintGreaterThanOrEqualToConstant(200.0)]);
     scroll.setContentHuggingPriority_forOrientation(1.0, NSLayoutConstraintOrientation::Vertical);

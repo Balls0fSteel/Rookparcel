@@ -183,7 +183,7 @@ An anderen Stellen der Weboberfläche:
 | <kbd>Ctrl</kbd>+<kbd>P</kbd> | Öffnet die **Einstellungen** (nicht, solange das Fenster „Hinzufügen“ oder „Eigenschaften“ offen ist) |
 | <kbd>Escape</kbd> im Filterfeld | Leert es und wechselt zur Liste |
 | <kbd>Enter</kbd> im Filterfeld | Im Fenster „Hinzufügen“: wechselt zur Liste |
-| <kbd>F1</kbd> in den Einstellungen | Zeigt die Hilfe zur Einstellung mit dem Fokus |
+| <kbd>F1</kbd> in den Einstellungen | Setzt den Fokus in die Hilfe zur Einstellung, damit Sie scrollen können. Mit F1 kehren Sie zur Einstellung zurück |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> in den Einstellungen | **OK** |
 | <kbd>Enter</kbd> im Wertfeld der Seite „Erweitert“ | Setzt den Wert |
 | <kbd>Escape</kbd> in den Einstellungen | Schließt sie wie **Abbrechen** |

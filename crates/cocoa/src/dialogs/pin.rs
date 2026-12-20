@@ -141,7 +141,14 @@ fn ask(form: Form, message: &str, mtm: MainThreadMarker) -> Option<[String; 3]> 
     if form.asks_new() {
         labels.extend([tr!(PinNew), tr!(PinRepeat)]);
     }
-    let boxes: Vec<Retained<NSSecureTextField>> = labels.iter().map(|_| pin_box(id, mtm)).collect();
+    let boxes: Vec<Retained<NSSecureTextField>> = labels
+        .iter()
+        .map(|label| {
+            let field = pin_box(id, mtm);
+            ui::accessible_name(&field, label);
+            field
+        })
+        .collect();
     let label_views: Vec<_> = labels.iter().map(|l| ui::label(&ui::text(l), mtm)).collect();
     let mut views: Vec<&NSView> = Vec::new();
     for (l, b) in label_views.iter().zip(&boxes) {

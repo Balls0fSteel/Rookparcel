@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-20_170924_1797782964
+Updated: 2026-12-20_205158_1797796318
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -17,7 +17,7 @@ A lean recreation of µTorrent 2.2.1: native look, small single-file binaries, a
 
 Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), [WEBUI.md](docs/WEBUI.md), [INTEGRATIONS.md](docs/INTEGRATIONS.md). Release procedure: [RELEASING.md](docs/RELEASING.md).
 
-## Current status
+## Now
 
 - **Privacy.** Coordinate publication of the rewritten history before fetching old branches or tags. Existing clones and release downloads may retain older files.
 - **[1.3.39 published](docs/releases/1.3.39.md) (1.3.27–1.3.39, 2026-12-14).** #30 seeding at the limit and UPnP renewals, [Selected Size](docs/work/done/selected-size.md) (protocol 29), [Peer dl.](docs/work/done/peer-rate.md), [donations](docs/work/done/donation-links.md), peer ID `-RP1017-`. Answer #30, #32 and #33. Snaps: [GTK upload](docs/work/snap.md) needs CLI login.
@@ -32,7 +32,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - **Native macOS GUI (D52, D61, [MACOS_GUI.md](docs/MACOS_GUI.md)):** since 1.2.19; arm64 and Retina by hand are open (BACKLOG "macOS").
 - **Renamed PaTorrent to Rookparcel** (D59, 1.2.5). Open: upgrading a real PaTorrent 1.2 install on each platform.
 - **Artwork:** the app icon is the Postal Rook (D60; [small marks](docs/art/postal-rook-small-2026-11-05/README.md), the stamp from 48 px in `assets/rookparcel-icons`); toolbar candidate C since 1.2.99 (D90, [candidates](docs/art/toolbar-candidates-2026-12-02/README.md)).
-- **Releases.** [Notes](docs/releases/) through 1.3.39 and 1.2.153 (macOS 11–15). Open: RELEASING.md step 5 by hand for 1.2.63-1.2.69; BACKLOG "Security review 1.2.63", "Files tab sort and the unfocused selection", "Trackers and Peers tab sort", a macOS swarm-test flake.
+- **Releases.** [Notes](docs/releases/) through 1.3.60 and 1.2.153 (macOS 11–15). Open: RELEASING.md step 5 by hand for 1.2.63-1.2.69; BACKLOG "Security review 1.2.63", "Files tab sort and the unfocused selection", "Trackers and Peers tab sort", a macOS swarm-test flake.
 - **Version texts.** README, the GitHub wiki and site news are at 1.3.51. Each release, check `git grep -l '1\.3\.51' -- docs/wiki` for the home, installation and update pages in all five languages. Skip BRIEF.md when copying to the wiki.
 - **UI lock (D69, released in 1.2.54; D71's off switch in 1.2.63):** a 4-6 digit PIN hides all three GUIs' windows in the tray; Ctrl or Option at start, or `--reset-lock`, removes a forgotten one; wiki page `Locking-Rookparcel`. Open: BACKLOG "UI lock".
 - **Benchmarks:** [BENCHMARKS.md](docs/BENCHMARKS.md) (on the website; 10,000 torrents in 67.5 MB, qBittorrent 612 MB). BACKLOG "Disk and storage": the SHA-1 suspect without SHA-NI, an unreproduced 10,000-listing delay.
@@ -41,10 +41,10 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 ## Next steps
 
 - **[Languages, accessibility and menu icons](docs/work/menus-a11y-languages.md)** (D110–D114).
-  1.3.57 stays untagged. Complete the three tracks, then release the final patch after green CI.
-  1.3.59 includes count-neutral text, keyboard navigation, menu icons, accessibility and
-  Web UI language switching. Finish help, review 28 candidates and check rendering and
-  desktop downloads. Verify the draft's real download. Only publication promotes Docker latest.
+  **[1.3.60](docs/releases/1.3.60.md)** is the release candidate after 1.3.51.
+  Leave 1.3.57 untagged. Require green CI, FreeBSD and Fuzz on the exact main commit,
+  then check libtorrent, tag and test the draft, including a real language download.
+  Leave publication to the owner. Only publication promotes Docker latest.
 - **[File > Export/Import (D109)](docs/work/backup.md).** Built and driven in every window
   (1.3.52-1.3.55): tests pass on all three systems, the GUI drivers in `tools/gui-drive/` pass
   every check, the Store cases and all cross-system imports. Left: BACKLOG "Backups".
@@ -101,7 +101,7 @@ Released in 1.1.0 (D35: the name search, and importers from qBittorrent / µTorr
 
 Owner priorities recorded 2026-10-21 and reaffirmed 2026-10-23. Goals 1-3 are done: profiles and portable mode on every platform (D42, [PROFILES.md](docs/PROFILES.md), shipped in 1.2.0) and binaries on GitHub Releases.
 
-4. A multilingual wiki/user guide in the D24 languages. The English guide is done (2026-11-04_211029_1793823029): 28 pages on the [GitHub wiki](https://github.com/Balls0fSteel/Rookparcel/wiki), source in `docs/wiki` (copy it to `Rookparcel.wiki.git` after edits; `docs/wiki/BRIEF.md` has the conventions). French, Spanish, German and Hungarian translations (`docs/wiki/<code>/`, names in BRIEF.md) are done (2026-11-22); when an English page changes, change its four copies too. Open: the other D24 languages; F1 could open the wiki (`help::WIKI_URL` is `None`); keep pages current as features change.
+4. Keep the [GitHub wiki](https://github.com/Balls0fSteel/Rookparcel/wiki) and website in English, German, Spanish, French and Hungarian (D112). Update all five together. Copy `docs/wiki` to `Rookparcel.wiki.git` after publication, following `docs/wiki/BRIEF.md`. F1 could open the wiki (`help::WIKI_URL` is `None`).
 5. Compiled-in Rust plugin hooks (moved from V1.1, D35), once a completion action, search source or custom column needs one.
 
 ## Future improvements

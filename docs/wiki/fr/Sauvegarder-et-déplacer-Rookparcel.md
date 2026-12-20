@@ -92,7 +92,7 @@ Pour une copie qui ne change jamais de système, copier tout le dossier des rég
 
 ## La version du Microsoft Store
 
-La version du Microsoft Store garde ses réglages et sa liste de torrents à part de ceux de la version Windows ordinaire. Elles ne les partagent pas. Ses fichiers sont dans le dossier propre du paquet, `%LOCALAPPDATA%\Packages\...\LocalCache\Roaming\Rookparcel`, que Windows supprime quand vous désinstallez la version du Store. **Exportez une sauvegarde avant de la désinstaller**, sinon les réglages et la liste des torrents sont perdus. Vos fichiers téléchargés restent où ils sont.
+Si la version du Microsoft Store crée le profil en premier, elle conserve ses propres réglages et sa propre liste de torrents. Si vous avez d’abord lancé la version installée avec le programme d’installation, la version du Store peut aussi voir les fichiers existants. À la désinstallation, Windows supprime le dossier privé du Store situé dans `%LOCALAPPDATA%\Packages\...\LocalCache\Roaming\Rookparcel`. **Exportez une sauvegarde avant de la désinstaller**, sinon les réglages et la liste des torrents sont perdus. Vos fichiers téléchargés restent où ils sont.
 
 Pour passer de l'une à l'autre :
 

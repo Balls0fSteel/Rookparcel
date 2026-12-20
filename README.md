@@ -82,9 +82,9 @@ Every GUI can also drive a `rookparcel-nox` on another machine (File > Connect t
 - **Safety:** all transfers are held if a proxy or network binding would be lost. A PIN lock hides the windows in the tray, and the Web UI can use HTTPS.
 - **Extras:** a transfer cap that stops at a monthly or rolling data allowance (from 1.3.47), Help > Statistics with all-time totals, Run Program on torrent events, the scheduler, Auto Shutdown, and trackers added to new downloads.
 
-### Coming in the next release
+### Coming in 1.3.60
 
-- **Languages.** English and 34 other languages work offline. Another 33 bring the total to 68, with more under evaluation. Under **Preferences > General > User interface**, a language marked **(download)** comes from the project’s GitHub repository when selected or when it matches the system language. Rookparcel saves the file with your settings. Restart the desktop app to use it. The Web UI served by `rookparcel-nox` switches automatically.
+- **Languages.** English and 34 other languages work offline. Another 58 bring the total to 93. Under **Preferences > General > User interface**, a language marked **(download)** comes from the project’s GitHub repository when selected or when it matches the system language. Rookparcel saves the file with your settings. Restart the desktop app to use it. The Web UI served by `rookparcel-nox` switches automatically.
 - **[Backups](docs/wiki/Backing-up-and-moving-Rookparcel.md).** Use **File > Export/Import** to move a desktop profile’s settings and torrent list between computers, operating systems or Windows editions. Copy the downloaded files separately. Passwords and keys are excluded by default. If you include them, anyone who has the ZIP file can read them.
 - **[Keyboard and screen reader access](docs/wiki/Keyboard-shortcuts.md).** The desktop apps and Web UI expose the scheduler’s day, hour and mode to screen readers. Use the arrow keys to move and Space to change the mode. Desktop charts have text summaries. Windows and macOS also gain more menu icons.
 
@@ -151,7 +151,7 @@ On Windows, scripts in the repository root do the same with a double-click. From
 | Program | Settings and torrents |
 |---|---|
 | Windows installer or ZIP | `%APPDATA%\Rookparcel`; an empty `rookparcel.ini` beside the exe keeps them in that folder instead (portable mode) |
-| Microsoft Store | Separate profile under `%LOCALAPPDATA%\Packages\…\LocalCache\Roaming\Rookparcel`. Back it up before uninstalling the Store edition, which removes this folder. |
+| Microsoft Store | If the Store edition created the profile first, its private files are under `%LOCALAPPDATA%\Packages\…\LocalCache\Roaming\Rookparcel`. If the installer ran first, both editions may see existing files. Back up before switching editions or uninstalling the Store app, which removes its private folder. |
 | GTK GUI | settings in `~/.config/rookparcel/gtk`, torrents in `~/.local/share/rookparcel/gtk` |
 | Mac app | `~/Library/Application Support/Rookparcel/mac` (the first start takes over the earlier GTK bundle's `gtk` folder) |
 

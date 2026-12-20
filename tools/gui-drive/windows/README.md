@@ -127,7 +127,9 @@ In an isolated Windows desktop session, from the repository root, run
 
 This starts a private portable demo, walks the detail tabs, Preferences and major
 dialogs, and reports empty names. It checks selection changes, General field
-navigation, chart values and scheduler edits. It sends keys to the demo and
+navigation, chart values, status text, scheduler edits, the Add Torrent filter
+and Create progress names. Start with an unlocked test desktop. If another
+process keeps focus, the driver stops before sending any more keys. It sends keys to the demo and
 removes its temporary copy on exit. The count includes blank list cells. The
 summary omits their IDs to keep the controls easy to find.
 

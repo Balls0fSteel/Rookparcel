@@ -115,7 +115,8 @@ pub fn build(
         Some(menu::build("", &menu::torrent(&crate::app::labels(), &crate::app::tags(), false, why), mtm))
     }));
     let sort = sort.and_then(|(col, desc)| cols.iter().position(|&c| c == col).map(|i| (i, !desc)));
-    let (scroll, view, source) = table::table(TableKind("torrents"), specs, hooks, sort, mtm);
+    let (scroll, view, source) =
+        table::table(TableKind("torrents", rookparcel_frontend::tr!(CatTorrents)), specs, hooks, sort, mtm);
     view.setUsesAlternatingRowBackgroundColors(alternate_rows);
     // the headers say what a click and a right-click on them do (hidden columns too: they keep
     // their tooltip for when they show)

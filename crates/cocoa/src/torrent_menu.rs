@@ -177,6 +177,7 @@ fn files_box(r: &rookparcel_frontend::fake_hold::Review, mtm: MainThreadMarker) 
     mui::auto(&scroll);
     scroll.setHasHorizontalScroller(false);
     if let Some(view) = scroll.documentView().and_then(|v| v.downcast::<NSTextView>().ok()) {
+        mui::accessible_name(&view, &r.files_label());
         view.setEditable(false);
         view.setString(&NSString::from_str(&r.files_text()));
         view.setFont(Some(&NSFont::systemFontOfSize(NSFont::smallSystemFontSize())));

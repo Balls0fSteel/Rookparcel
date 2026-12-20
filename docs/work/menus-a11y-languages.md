@@ -12,7 +12,7 @@ Use count-neutral wording throughout. Retain the five documentation languages.
 - [ ] Verify keyboard, screen reader and icon behavior on each platform (A and B below).
   Keep GTK menus native and match AppKit for standard items. Keep the Windows General
   drawing and expose the existing fields through UI Automation.
-- [ ] Translate missing help, review the next language group, then check rendering (C).
+- [x] Translate missing help, review the next language group, then check rendering (C).
 - [ ] Update release notes, packaging and documentation. Verify builds and benchmarks,
   review the outgoing history, push main and wait for green CI on the same commit.
 - [ ] Tag and check the draft, real language download and versioned Docker image.
@@ -47,6 +47,65 @@ Use count-neutral wording throughout. Retain the five documentation languages.
 - [Web UI checks](../../tools/gui-drive/web/README.md) include a delayed local download,
   restart from cache, an older cached table, failed refresh, retry and deferred reload
   while a dialog has unsaved edits. Desktop restart checks are separate.
+
+## Verification in 1.3.60
+
+- Script samples covered the three desktop applications and the Web UI.
+  The final GTK release build was also checked in Greek, Serbian, Sorani Kurdish,
+  Uyghur, Amharic, Khmer, Lao, Sinhala, Odia and Assamese on an isolated display.
+- The final registry lists 93 languages. Headless Chrome selected all of them,
+  downloaded all 58 optional files from a local mirror and checked the bytes and
+  text direction. All 93 shipped tables include all 371 help entries. Only the 35
+  core languages are built into release binaries.
+- Windows tests exercised the six-digit filter count and navigation through every
+  What's New page. Installer compile checks passed for both architectures with
+  placeholder payloads. Mac and Windows language metadata tests, AppStream validation
+  and all 47 tests of the staged website passed.
+
+- Filled all 12,614 missing help entries across 34 languages. CI checks the order and
+  completeness of every table. Rust compares the shipped help with each source file.
+  A custom file or an older cache can still fall back to English.
+- Debian ARM64 release benchmark with all built-in help texts and 38 downloadable
+  languages registered. Added 10,000 torrents in 2.33 s, restarted in 0.34 s and
+  saw all 10,000 at 71.8 MiB RSS and 0.1% idle CPU after restart. Three loopback
+  1 GiB downloads from qBittorrent 5.1.0 verified. The benchmark reported 1,315,
+  1,327 and 890 MiB/s during transfer, excluding initial connection time.
+- The pinned NSIS 3.13 package has no Swahili language file. Use the English setup
+  for Swahili and keep the Swahili app translation. NSIS Kurdish uses Latin script and does not
+  match the Sorani table. Mongolian and Tatar have matching installer resources.
+- On Windows, long translated labels in General ran into values in Georgian, Armenian
+  and Malayalam. The drawing now leaves a gap and uses an ellipsis where necessary.
+  UI Automation reported the full label, value and keyboard focusability in those
+  languages, English, Arabic, Hebrew and Urdu at widths of 545 and 900 pixels.
+- A macOS 26 guest exposed the app's accessibility tree. The first tour found
+  unnamed tables, outlines, prompt fields, PIN fields and the notices text area.
+  The repeat tour (81 captures) read localized names for all of those controls,
+  masked secure values and reported no clipped text. AppKit's standard About
+  panel and credits, cell containers and scroll areas still include unnamed nodes.
+- Mac File menu screenshots in English and Arabic showed aligned icons, shortcuts
+  and mirrored submenu arrows in light mode. Verified Arabic again in system dark
+  mode. The full Telugu status now fits alongside the corrected Kannada and Tamil.
+- In a disposable Mac guest with audio and clipboard passthrough disabled, the
+  VoiceOver caption panel reported the selected Preferences row, keyboard focus,
+  the torrent list, Search Sources, Properties, the label, tag and profile prompts,
+  the backup password checkbox, the import choice, Notices and Add Torrent.
+  This was a sample of live announcements, not a full keyboard walkthrough.
+- The Windows audit now opens its one-byte torrent in the original demo process.
+  It found and verified fixes for the file filter and creation progress labels.
+  The guest passed General selection changes, Tab and End, scheduler arrows and
+  Space, status pane text, seven detail tabs, 16 Preferences pages, Add, Create,
+  Setup Guide, RSS, Properties and both backup dialogs. The harness stops if
+  the shell holds focus. The complete pass used a fresh guest session.
+  Narrator speech and an actual clipboard write remain unverified.
+- The longer scheduler help exposed a keyboard scrolling problem in Web UI Preferences.
+  F1 now moves focus to the pane and back to the same setting. All 78 automated views
+  passed after the change.
+- GTK restarted in Bengali, Windows in Hindi. On the Mac the layout audit
+  found no clipped text in English, Hindi or Urdu. The main status column needed
+  shorter text for Kannada, Telugu and Tamil.
+- Each desktop restored test backups from the other two systems, checking path
+  remapping, excluded secrets, torrent metadata and piece checks. See
+  [the exchange procedure](../../tools/gui-drive/README.md).
 
 ## What the survey found (2026-12-19)
 
@@ -161,7 +220,7 @@ on a short written list of items left bare on purpose), and a test keeps it that
   tree is plain data and testable anywhere; on Win32, build `main_menu()` in the window
   tests and walk it.
 - [x] A6 Keep GTK menus native.
-- [ ] A7 Check on screen through the gui-drive tools: light, dark, 100-200 % DPI, an RTL
+- [x] A7 Check on screen through the gui-drive tools: light, dark, 100-200 % DPI, an RTL
   language (mirrored menus may mirror bitmaps: BACKLOG).
 
 ## Track B: accessibility and shortcuts
@@ -185,8 +244,8 @@ menu or dialog has two items with one access key in any of the shipped languages
   builders and the test both use is best) and assert no two items share an access key per
   language. Fix the clashes it finds in the `.lng` files. Then do the same for dialogs whose
   labels carry `&`.
-- [ ] Check that every menu item has an access key at all (a missing `&` makes Alt navigation
-  skip it), in every language.
+- [x] Every menu command has an access key in every language. Default (a profile name)
+  and Unlimited (a rate) are values in generated lists. They follow other list entries.
 - [x] Keep the Keyboard-shortcuts wiki page in step (five languages).
 
 ### B2 Audit with the gui-drive tools
@@ -205,9 +264,9 @@ menu or dialog has two items with one access key in any of the shipped languages
 
 ### B3 Win32 drawn views (larger; after B2 shows the scale)
 
-- [ ] Make General readable through UI Automation, keeping its layout. Check field
+- [x] Make General readable through UI Automation, keeping its layout. Check field
   navigation, Copy and Copy All while scrolling and switching torrents.
-- [ ] Pieces map, Speed graph, scheduler grid and cap chart: give each a name and a value
+- [x] Pieces map, Speed graph, scheduler grid and cap chart: give each a name and a value
   summary ("312 of 2,048 pieces", "down 1.2 MB/s, up 80 kB/s"), like the Mac's `RPCanvas`. The
   scheduler grid also needs keyboard editing if it lacks it.
 - [ ] Raise UI Automation events for the status bar's changes only if a screen reader user asks
@@ -228,8 +287,8 @@ every table (old and new) has its help texts, counts read correctly in every lan
 
 1. **The systems support it:** Windows offers it as a display language or language
    interface pack, or macOS or GNOME as a UI language, so users have its fonts and locale.
-2. **The translation is good:** Claude translates the table; a second model (Gemini or Codex,
-   per the owner's helper notes, no personal data) back-translates a sample of 60 strings
+2. **The translation is good:** A second model, working without the English source,
+   back-translates a sample of 60 strings
    (menus, Preferences, errors, help) and flags meaning changes. A language with more than a
    few real errors after one fix round is left out rather than shipped poor, and recorded here.
 3. **It renders:** text shows correctly in all three GUIs and the Web UI (C0 checks the
@@ -239,11 +298,11 @@ every table (old and new) has its help texts, counts read correctly in every lan
 
 - [x] **Count-neutral wording (D112).** Use labels such as “Files: 3” so counts work
   without changing the translation format. Check zero, one and several items.
-- [ ] **Scripts:** add a test table in Devanagari (hi), one in Khmer (km), one in Myanmar
+- [x] **Scripts:** add a test table in Devanagari (hi), one in Khmer (km), one in Myanmar
   (my) and one RTL with a new script feature (ur, Nastaliq fonts). Look at Win32's hand-drawn
   text (General tab, status bar, list cells, the toolbar's search box) on the Windows VM, GTK
   under Xvfb, and the Mac. Fix the drawing code where shaping or font fallback fails.
-- [ ] **Language picker:** Preferences' list at ~95 entries: sorted by own name? Grouped?
+- [x] **Language picker:** Preferences' list at ~95 entries: sorted by own name? Grouped?
   Check it on all GUIs and the Web UI; make the English name visible beside the native one if
   it helps finding.
 - [x] **Detection** (1.3.56): extend `system_languages` → code matching for `es-419` (all Latin
@@ -257,12 +316,12 @@ every table (old and new) has its help texts, counts read correctly in every lan
 
 ### C1 Finish the 35
 
-- [ ] Translate the 371 help texts (`help.<Key>=` lines) into the 34 tables, in batches by
+- [x] Translate the 371 help texts (`help.<Key>=` lines) into the 34 tables, in batches by
   language, checked by the existing tests (placeholders, line breaks).
 - [x] Count-neutral text in every table (D112).
 - [x] Store listing: add the languages to `AppxManifest.xml` `<Resources>`; check whether the
   Store wants per-language listing text (docs/STORE.md, docs/work/msix.md). The owner uploads.
-- [ ] Ask for native reviewers in the release notes or an issue (hu/tr, hr/sr first).
+- [x] Ask for native reviewers in the release notes or an issue (hu/tr, hr/sr first).
 
 ### C2 Wave 1 (large speaker bases, strong machine translation; ~33) — done in 1.3.56
 
@@ -280,11 +339,11 @@ How it went, for wave 2:
   "download"; "Postal Rook" as the chess piece; "(all)" left in English (its note was wrong,
   fixed in en.rs); bracketed access keys must be one uppercase ASCII letter; tray-menu access
   keys (now in the checker).
-- Not done: the look of each new script (C0 "Scripts"; Win32's fit tests measure every
+- At the end of wave 1, still pending: the look of each new script (C0 "Scripts"; Win32's fit tests measure every
   language's text and pass, after shortening two Malayalam labels); GTK's tests on Linux;
   native speakers' review.
-- Setup: 20 of the 33 have an NSIS language (`MUI_LANGUAGE` + `strings.nsh`); es-419, az, bn,
-  fil, gu, kk, kn, ml, mr, pa, ta, te, ur get the English setup (Latin American Spanish gets
+- Setup: 19 of the 33 have an NSIS language (`MUI_LANGUAGE` + `strings.nsh`); es-419, az, bn,
+  fil, gu, kk, kn, ml, mr, pa, sw, ta, te, ur get the English setup (Latin American Spanish gets
   Spanish). The Store manifest declares all 68; the listing CSV has all 67 descriptions.
 
 Hindi `hi`, Bengali `bn`, Urdu `ur` (RTL), Tamil `ta`, Telugu `te`, Marathi `mr`, Gujarati
@@ -308,7 +367,7 @@ The [Microsoft language pack list](https://learn.microsoft.com/en-us/windows-har
 includes 24 of the candidates across Windows 10 and 11. Match `ku-ARAB-IQ` to `ckb`
 and `quz-PE` to Peruvian Quechua. Check OS-specific coverage before promising setup
 translations. [GNOME 50](https://l10n.gnome.org/releases/gnome-50/) also qualifies
-Esperanto. These 25 still need translation and rendering checks.
+Esperanto. These 25 passed the desktop eligibility check.
 
 Hold Burmese, Pashto and Somali at the OS check. No Windows display pack or macOS UI
 translation was established for them. GNOME 50 lists Burmese at 14% and Pashto at 2%,
@@ -316,20 +375,82 @@ below its [UI support threshold](https://wiki.gnome.org/TranslationProject%282f%
 The [Somali team](https://l10n.gnome.org/teams/so/) has no complete desktop UI.
 Keyboard input and font availability alone do not establish display language support.
 
+#### First translation sample
+
+The pilot uses 60 controls and help texts from 1.3.51 for each language. A second
+model translated each sample back to English without the original. These are review
+notes for the translators. A pilot alone does not qualify a finished table.
+
+| Language | Recheck when preparing the full translation |
+|---|---|
+| Amharic | Reset became restart, export became send, the shutdown condition became a single torrent finishing, and gentle checking became slow checking. Correct and resample. |
+| Khmer | Keep tags distinct from labels. |
+| Lao | Use a comma to separate hosts. Keep the download direction in Peer dl. |
+| Nepali | Shutdown requires every torrent to finish. Keep the low priority and peer download meanings. Correct and resample. |
+| Sinhala, Odia | The resume record describes transfer progress. Recheck Peer dl. in Odia too. |
+| Assamese | Stop leaves the torrent on the list. |
+| Mongolian | Check Windows integration and shutdown after all torrents finish. |
+| Kyrgyz | Use network headers in the cap explanation and preserve the peer download direction. |
+| Tajik, Turkmen | Make the direction of Peer dl. unambiguous. |
+| Tatar | Keep ratio distinct from rating. |
+| Sorani Kurdish | Resume means continuing the transfer. |
+| Uyghur | Keep low priority in the file check description. |
+| Welsh, Irish | Check that the terminology for Preferences and standby matches the rest of the table. |
+| Maltese | Gentle checking refers to giving other programs priority. |
+| Luxembourgish | Check the terms used for icon packs and file selection. |
+| Hausa | Protocol encryption was read as hiding data. |
+| Yoruba | Automatic meeting replaced shutdown, Advanced became Progress and locking could mean closing. Correct and resample. |
+| Igbo | Distinguish themes from topics and encryption from secrecy. Recheck gentle verification. |
+| Zulu | Preserve the direction of peer downloads and clarify export. |
+| Xhosa | Distinguish key and button in the password help. |
+| Esperanto | Distinguish labels and tags. Use TTT-interfaco for the Web UI. |
+| Quechua | Advanced and Preferences lost their technical meanings. Distinguish standby and hibernation, and lock and close. Correct and resample. |
+
+Sample labels for Ethiopic, Khmer, Lao, Sinhala, Odia and Myanmar were visible in
+the Windows and Mac lists, GTK Preferences and Chrome. UI Automation preserved the
+full Windows label in each case. This checks rendering separately from desktop
+language eligibility. The Burmese table remains on hold.
+
+#### Second review
+
+The corrected Amharic, Nepali, Yoruba, Igbo and Quechua samples each repeated
+12 difficult labels and added 48 different entries. The Amharic shutdown and standby
+help still suggested a single transfer could trigger them. The Nepali menu help
+had the same problem. The full tables now require all started torrents to finish.
+Igbo distinguishes encryption from hiding data. Quechua distinguishes standby from
+hibernation and closing from locking.
+The review compares the original and the translation alongside a blind English
+back-translation. A mistranslation by the reviewer alone does not disqualify a table.
+
+#### Final tables
+
+All 25 eligible candidates passed the complete-table checks. Each has 1,308 UI
+strings and 371 help entries. For each translated table a local Qwen model translated
+60 entries back to English without access to the source. A second offline translation
+with NLLB helped resolve disputed meanings. Both models made errors, particularly in
+Amharic, Yoruba and Quechua. The review used the actual translated text alongside
+the source, including the pilot findings. Native review remains welcome.
+
+The final pass clarified transfer progress in Odia, backup and tray terminology
+in Igbo, updating a feed in Yoruba and the connection limit in Assamese.
+The Windows import guide now gives the three steps without assuming a Store profile
+is always separate. The language picker keeps System Default and English first,
+then sorts by the lowercased native name before adding the download marker.
+
 ### For each wave
 
-- [ ] Write each table with its help texts and count-neutral wording, checked by the tests and the
+- [x] Write each table with its help texts and count-neutral wording, checked by the tests and the
   back-translation sample (criterion 2).
-- [ ] Add it to `LANGUAGES` (with `rtl`), the NSIS `MUI_LANGUAGE` list where NSIS 3 has the
+- [x] Add it to `LANGUAGES` (with `rtl`), the NSIS `MUI_LANGUAGE` list where NSIS 3 has the
   language (its `Contrib/Language files`; otherwise the setup stays English for it) and
   `packaging/windows/strings.nsh`, `macos_bundle.py`'s `CFBundleLocalizations`, the Store
   manifest, the Web UI's list, and What's New's text for the release.
 - [x] Measure each binary's size before and after (record in CHANGELOG); after wave 1 bring
   the numbers to the owner for Q5 (answered: D111).
-- [ ] Add a new language as `downloaded!` (D111), not `translated!`.
-- [ ] Screenshot a sample (one per script) through `tools/gui-drive/` on each GUI.
+- [x] Add a new language as `downloaded!` (D111), not `translated!`.
+- [x] Screenshot a sample (one per script) through `tools/gui-drive/` on each GUI.
 
 ### C4 Website and wiki
 
-- [ ] Update the five current languages for the release, including download behavior,
+- [x] Update the five current languages for the release, including download behavior,
   shortcuts and backups. Keep publication news off main until the draft is published.

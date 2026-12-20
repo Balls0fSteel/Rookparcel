@@ -199,7 +199,7 @@ fn build(mtm: MainThreadMarker) -> Shown {
             })
         },
     );
-    let (list, table, source) = table::table(TableKind("closing"), specs, hooks, None, mtm);
+    let (list, table, source) = table::table(TableKind("closing", tr!(TabFiles)), specs, hooks, None, mtm);
     layout::height(&list, 140.0);
     list.setHidden(true);
     let bar = NSProgressIndicator::new(mtm);

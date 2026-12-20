@@ -942,22 +942,21 @@ mod tests {
                 "files.add_collapsed"
             ]
         );
-        // the first page (the new languages) shows the language choice only; the second
-        // (backups) no setting; the third (the transfer cap) its check box only; the fourth
-        // (Selected Size) none
-        assert!(f.st.ctls.iter().all(|c| shown(&f, c.id) == (c.key == "ui.language")));
-        f.click(ID_NEXT);
-        assert!(f.st.ctls.iter().all(|c| !shown(&f, c.id)));
-        f.click(ID_NEXT);
-        assert!(f.st.ctls.iter().all(|c| shown(&f, c.id) == (c.key == "transfer_cap_enabled")));
-        f.click(ID_NEXT);
-        assert!(f.st.ctls.iter().all(|c| !shown(&f, c.id)));
-        f.click(ID_NEXT);
-        for c in &f.st.ctls {
-            assert!(c.help.is_some(), "{} has no help", c.key);
-            assert!(shown(&f, c.id) == (c.key == "disk_in_order"), "{}", c.key);
+        // A feature without settings (including the scheduler keys) must not
+        // inherit any controls from the previous page.
+        for (page, entry) in all.iter().enumerate() {
+            if page != 0 {
+                f.click(ID_NEXT);
+            }
+            assert_eq!(f.st.page, page);
+            for c in &f.st.ctls {
+                assert!(c.help.is_some(), "{} has no help", c.key);
+                assert_eq!(shown(&f, c.id), entry.fields.contains(&c.key), "{}: {}", entry.since, c.key);
+            }
+            if entry.fields.contains(&"disk_in_order") {
+                f.check("disk_in_order", true);
+            }
         }
-        f.check("disk_in_order", true);
         f.click(ID_FINISH);
         let o = f.st.result.clone().expect("Finish gives the options");
         let mut want = defaults();

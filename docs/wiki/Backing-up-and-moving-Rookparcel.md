@@ -90,7 +90,7 @@ For a copy that never changes system, copying the whole settings folder also wor
 
 ## The Microsoft Store version
 
-The Microsoft Store version keeps its settings and torrent list apart from the regular Windows version's. They do not share them. Its files are in the package's own folder, `%LOCALAPPDATA%\Packages\...\LocalCache\Roaming\Rookparcel`, which Windows removes when you uninstall the Store version. **Export a backup before you uninstall it**, or the settings and the torrent list are gone. Your downloaded files stay where they are.
+If the Microsoft Store edition creates your profile first, it keeps its own settings and torrent list. If the installer edition ran first, the Store app can also see existing files. Windows removes the Store’s private folder when you uninstall the app. Its location is `%LOCALAPPDATA%\Packages\...\LocalCache\Roaming\Rookparcel`. **Export a backup before you uninstall it**, or the settings and the torrent list are gone. Your downloaded files stay where they are.
 
 To move between the two versions:
 

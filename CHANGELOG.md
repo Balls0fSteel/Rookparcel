@@ -4,6 +4,30 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-20_205158_1797796318 — Release candidate 1.3.60 (since 1.3.51)
+
+- Desktop backups move settings and torrents across systems. All six cross-system
+  exchanges passed. Clarified when Windows editions can share existing files.
+- 93 languages, 35 built in and 58 downloaded. Added 25 after the second review,
+  filled 12,614 missing help entries and checked all 371 per table. System default
+  and English come first, then native names. Headless Chrome selected every language
+  and verified the downloaded files and text direction against a local mirror.
+- Count-neutral text, keyboard scheduling, menu icons and screen reader access.
+  Fixed translated Windows General labels obscuring values, unnamed Mac and Windows
+  controls and keyboard access to Web UI help. VoiceOver and Orca were sampled.
+  Windows UI Automation passed. Live Narrator and clipboard writes were unverified.
+- Passed 2,289 workspace tests and three doctests, 248 Windows and 49 GTK tests,
+  formatting, Clippy, settings fixtures, 78 Web UI scans, metadata checks, test
+  installers and the staged site's strict build and 47 tests.
+- Debian ARM64 verified three 1 GiB transfers. All 10,000 torrents returned after
+  restart on both runs. With a concurrent build, adding took 8.62 s and restart 0.42 s.
+  Without it, adding took 2.55 s and restart 0.33 s at 75.9 MiB RSS and 0.067% idle CPU.
+- Local ARM64 release sizes in bytes, 1.3.59 → 1.3.60 (GUI, nox). Windows
+  8,284,672 → 9,030,144 and 6,297,600 → 7,044,096. macOS 6,935,312 → 7,695,008
+  and 5,971,184 → 6,714,352. Linux 6,955,064 → 7,741,496 and 6,430,960 → 7,217,392.
+- Docker latest waits for publication. Website news and the stable-version links
+  stay separate until the owner publishes. [Release notes](docs/releases/1.3.60.md).
+
 ## 2026-12-20_170924_1797782964 — Count-neutral messages and Web UI language switching (1.3.59)
 
 - All 68 languages now use one wording per count. Tests exercise 0, 1, 2 and 100000,

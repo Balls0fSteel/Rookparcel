@@ -92,7 +92,7 @@ Für eine Kopie, die das System nie wechselt, funktioniert auch das Kopieren des
 
 ## Die Microsoft-Store-Version
 
-Die Microsoft-Store-Version legt ihre Einstellungen und ihre Torrent-Liste getrennt von der normalen Windows-Version ab. Beide teilen sie nicht. Ihre Dateien liegen im eigenen Ordner des Pakets, `%LOCALAPPDATA%\Packages\...\LocalCache\Roaming\Rookparcel`, den Windows beim Deinstallieren der Store-Version entfernt. **Exportieren Sie eine Sicherung, bevor Sie sie deinstallieren**, sonst sind die Einstellungen und die Torrent-Liste weg. Ihre heruntergeladenen Dateien bleiben, wo sie sind.
+Erstellt die Microsoft-Store-Version das Profil zuerst, hat sie eigene Einstellungen und eine eigene Torrent-Liste. Lief zuerst die normale Windows-Version, kann die Store-App auch vorhandene Dateien sehen. Windows löscht bei der Deinstallation den privaten Ordner der Store-App unter `%LOCALAPPDATA%\Packages\...\LocalCache\Roaming\Rookparcel`. **Exportieren Sie eine Sicherung, bevor Sie sie deinstallieren**, sonst sind die Einstellungen und die Torrent-Liste weg. Ihre heruntergeladenen Dateien bleiben, wo sie sind.
 
 Um zwischen den beiden Versionen zu wechseln:
 

@@ -1779,7 +1779,7 @@ ImportSourceRegular=The &regular Windows version (installed with setup, or from 
 ImportSourceElsewhere=&Another computer or system
 
 # The page after "The regular Windows version" (Store version).
-ImportGuideRegular=The Microsoft Store version keeps its files apart from the regular version's, so the two do not share settings. To bring the regular version's over:\n\n1. Start the regular Rookparcel.\n2. Choose File > Export/Import > Export Backup... and save the zip file.\n3. Close it, come back here and choose Choose the Backup.
+ImportGuideRegular=1. Start the regular Rookparcel.\n2. Choose File > Export/Import > Export Backup... and save the zip file.\n3. Close it, return here and click Choose the Backup.
 
 # The page after "Another computer or system".
 ImportGuideElsewhere=On the other computer, choose File > Export/Import > Export Backup... in Rookparcel and save the zip file. Bring it here (a USB stick, a shared folder, an email), then choose Choose the Backup. Backups from Windows, Linux and macOS all work: the next steps move their folders to this computer's.
@@ -1864,10 +1864,13 @@ LogImportSkippedBackup=Not imported from the backup: {name}: already in the list
 NewBackupTitle=Backups
 NewBackupText=File > Export/Import saves this profile's settings and torrent list in a zip file and brings them back: on another computer, on Windows, Linux or macOS, or between the Microsoft Store version and the regular one. The import checks every file first and changes nothing if one is wrong.
 
-# Help > What's New's page for the 33 new languages (D110): its title and text. Under it is
+# Help > What's New's page for the 58 new languages (D110): its title and text. Under it is
 # the Language choice; its first entry follows the system's language.
 NewLanguagesTitle=More languages
-NewLanguagesText=Rookparcel now speaks 68 languages, 33 of them new: from Hindi, Bengali and Urdu to Swahili, Icelandic and Georgian. Choose yours below. The first choice follows the system's language.
+NewLanguagesText=Rookparcel now speaks 93 languages, 58 of them new: from Hindi, Bengali and Urdu to Swahili, Icelandic and Georgian. Choose yours below. The first choice follows the system's language.
+
+# What’s New and scheduler help. Space is the key on the keyboard.
+NewSchedulerKeys=In the scheduler table, use the arrow keys to select an hour and Space to change its mode.
 
 # At the start after Replace this profile; {folder} is where the replaced files went.
 RestoreDone=The backup was restored. The settings and torrent list from before are in {folder}.
@@ -2567,8 +2570,8 @@ SpeedGraphHistory=Transfer History
 # What's New (D105): the transfer cap's page, under PageTransferCap as its title.
 NewTransferCapText=As in µTorrent 2.2.1, Rookparcel can stop every transfer when your data allowance is used up. Set an amount for the last days or for each month in Options > Preferences > Transfer Cap. It warns you at 90 %, can count only while the connection is metered, and the Speed tab shows each day's traffic.
 
-# ---- Help texts (D55): tooltips, the Preferences description pane and F1, one to three
-# sentences each. Optional in a translation: a missing one shows in English.
+# ---- Help texts (D55): tooltips, the Preferences description pane and F1. Required in
+# shipped tables. A missing line in a custom or older table shows in English.
 help.PrefUiLanguage=The language of menus, dialogs and the Web UI. The first choice follows the system's language. The desktop windows switch at their next start. A language marked (download) is fetched from Rookparcel's GitHub repository when it is chosen, and kept with the settings.
 help.PrefAssocTorrent=Makes this copy of Rookparcel the program that opens .torrent files, for your user account only. A program chosen in the system's own default apps settings wins over this, and only you can change that there.
 help.PrefAssocMagnet=Makes this copy of Rookparcel the program that opens magnet: links clicked in a browser, for your user account only. With profiles, only one profile can hold them.
@@ -2653,7 +2656,7 @@ help.PrefSeedTime=The default goal of queued torrents: seed for this many minute
 help.PrefGoalLimit=Puts the seeding goal above in force. Ticked, a torrent that reached the goal is stopped when this number is 0, or keeps seeding with its upload rate capped at this number. Off, as it is at first, torrents seed on past the goal. A torrent you start again after its goal seeds on.
 help.PrefGoalAct=Puts the seeding goal above in force: a torrent that reached it is stopped when the rate below is 0, or keeps seeding at that upload rate. Off, as it is at first, torrents seed on past the goal. A torrent you start again after its goal seeds on.
 help.PrefScheduler=Follows the weekly table below hour by hour, in local time. Off, Rookparcel always runs at full speed with the normal settings.
-help.PrefSchedTable=One cell per hour of the week; a click moves a cell on to the next of Full speed, Limited, Turn off and Seeding only, and dragging paints that mode over the cells passed. Limited uses the rates below, Turn off pauses every torrent, Seeding only uploads but downloads nothing.
+help.PrefSchedTable=One cell per hour of the week; a click moves a cell on to the next of Full speed, Limited, Turn off and Seeding only, and dragging paints that mode over the cells passed. Limited uses the rates below, Turn off pauses every torrent, Seeding only uploads but downloads nothing. In the scheduler table, use the arrow keys to select an hour and Space to change its mode.
 help.PrefSchedUp=The global upload limit during the table's Limited hours, in place of the normal one. 0 means unlimited.
 help.PrefSchedDown=The global download limit during the table's Limited hours, in place of the normal one. 0 means unlimited.
 help.PrefSchedDht=Also switches the DHT off during the table's Turn off hours, so Rookparcel stays quiet on the network. On by default.

@@ -1569,7 +1569,7 @@ strings! {
     ImportSourceRegular = "The &regular Windows version (installed with setup, or from the zip)";
     ImportSourceElsewhere = "&Another computer or system";
     /// The page after "The regular Windows version" (Store version).
-    ImportGuideRegular = "The Microsoft Store version keeps its files apart from the regular version's, so the two do not share settings. To bring the regular version's over:\n\n1. Start the regular Rookparcel.\n2. Choose File > Export/Import > Export Backup... and save the zip file.\n3. Close it, come back here and choose Choose the Backup.";
+    ImportGuideRegular = "1. Start the regular Rookparcel.\n2. Choose File > Export/Import > Export Backup... and save the zip file.\n3. Close it, return here and click Choose the Backup.";
     /// The page after "Another computer or system".
     ImportGuideElsewhere = "On the other computer, choose File > Export/Import > Export Backup... in Rookparcel and save the zip file. Bring it here (a USB stick, a shared folder, an email), then choose Choose the Backup. Backups from Windows, Linux and macOS all work: the next steps move their folders to this computer's.";
     /// A button opening the guide on the wiki, in the user's language when it has one.
@@ -1632,10 +1632,12 @@ strings! {
     /// Help > What's New's page for backups: its title and text.
     NewBackupTitle = "Backups";
     NewBackupText = "File > Export/Import saves this profile's settings and torrent list in a zip file and brings them back: on another computer, on Windows, Linux or macOS, or between the Microsoft Store version and the regular one. The import checks every file first and changes nothing if one is wrong.";
-    /// Help > What's New's page for the 33 new languages (D110): its title and text. Under it is
+    /// Help > What's New's page for the 58 new languages (D110): its title and text. Under it is
     /// the Language choice; its first entry follows the system's language.
     NewLanguagesTitle = "More languages";
-    NewLanguagesText = "Rookparcel now speaks 68 languages, 33 of them new: from Hindi, Bengali and Urdu to Swahili, Icelandic and Georgian. Choose yours below. The first choice follows the system's language.";
+    NewLanguagesText = "Rookparcel now speaks 93 languages, 58 of them new: from Hindi, Bengali and Urdu to Swahili, Icelandic and Georgian. Choose yours below. The first choice follows the system's language.";
+    /// What’s New and scheduler help. Space is the key on the keyboard.
+    NewSchedulerKeys = "In the scheduler table, use the arrow keys to select an hour and Space to change its mode.";
     /// At the start after Replace this profile; {folder} is where the replaced files went.
     RestoreDone = "The backup was restored. The settings and torrent list from before are in {folder}.";
     /// At the start after Replace this profile, when moving the files did not finish.

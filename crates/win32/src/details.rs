@@ -397,12 +397,17 @@ unsafe fn section(c: &PaintCtx<'_>, title: &str, y: i32) -> i32 {
     let right = c.rc.right - c.s(8);
     unsafe {
         let old = SelectObject(c.hdc, c.bold);
-        text(c.hdc, title, &RECT { left, top: y, right, bottom: y + line }, DT_LEFT);
+        text(c.hdc, title, &RECT { left, top: y, right, bottom: y + line }, DT_LEFT | DT_END_ELLIPSIS);
         SelectObject(c.hdc, old);
+        // Keep the original rule for short titles. A long translation can use the whole row.
+        let start = left + c.s(70).max(bold_w(c, title) + c.s(8));
+        if start >= right {
+            return y + line;
+        }
         let pen = CreatePen(PS_SOLID, 1, theme::sys().shadow);
         let old = SelectObject(c.hdc, pen);
         let mid = y + line / 2;
-        MoveToEx(c.hdc, left + c.s(70), mid, std::ptr::null_mut());
+        MoveToEx(c.hdc, start, mid, std::ptr::null_mut());
         LineTo(c.hdc, right, mid);
         SelectObject(c.hdc, old);
         DeleteObject(pen);
@@ -429,7 +434,7 @@ unsafe fn labels_w<'s>(c: &PaintCtx<'_>, min: i32, labels: impl Iterator<Item = 
 
 /// A label and value on a row of their own, the value lined up with the column above
 /// (`label_w`) unless the label is longer ("Your address as trackers see it:", a long
-/// translation): then it gets the room it needs, up to half the row.
+/// translation): then it gets the room it needs, subject to the same limit as the other rows.
 unsafe fn wide_pair(
     c: &PaintCtx<'_>,
     x: i32,
@@ -445,10 +450,15 @@ unsafe fn wide_pair(
 /// Returns the rectangle the value is painted in.
 unsafe fn pair_at(c: &PaintCtx<'_>, x: i32, y: i32, w: i32, label_w: i32, label: &str, value: &str) -> RECT {
     let line = c.s(18);
-    let label_w = label_w.min(w / 2);
+    // Let long labels use more than half a column while keeping room for a rate and
+    // its units. On narrow panels split the space evenly. The gap belongs outside
+    // the text rectangle so even a truncated label stays apart from its value.
+    let label_w = label_w.min((w - c.s(105)).max(w / 2));
+    let label_end = x + (label_w - c.s(6)).max(0);
     unsafe {
         let old = SelectObject(c.hdc, c.bold);
-        text(c.hdc, label, &RECT { left: x, top: y, right: x + label_w, bottom: y + line }, DT_LEFT);
+        let caption = RECT { left: x, top: y, right: label_end, bottom: y + line };
+        text(c.hdc, label, &caption, DT_LEFT | DT_END_ELLIPSIS);
         SelectObject(c.hdc, old);
         let r = RECT { left: x + label_w, top: y, right: x + w - c.s(6), bottom: y + line };
         text(c.hdc, value, &r, DT_LEFT | DT_END_ELLIPSIS);
@@ -725,6 +735,67 @@ mod tests {
         d.have = Some(Bitfield::new(10, false));
         assert_eq!(piece_map_height(&d, 1000, 600, 192), 80);
     }
+
+    /// Long headings used to be struck through by the rule, and a label wider than
+    /// half a column ran into its value. Check the actual pixels on a memory DC.
+    #[test]
+    fn general_keeps_a_gap_after_long_headings_and_labels() {
+        use windows_sys::Win32::Graphics::Gdi::{
+            CreateCompatibleBitmap, CreateCompatibleDC, DEFAULT_GUI_FONT, DeleteDC, GetDC, GetPixel,
+            GetStockObject, PatBlt, ReleaseDC, WHITENESS,
+        };
+        unsafe {
+            let screen = GetDC(std::ptr::null_mut());
+            let dc = CreateCompatibleDC(screen);
+            let bmp = CreateCompatibleBitmap(screen, 800, 200);
+            ReleaseDC(std::ptr::null_mut(), screen);
+            let old = SelectObject(dc, bmp);
+            let font = GetStockObject(DEFAULT_GUI_FONT);
+            let detail = Detail::default();
+            for dpi in [96, 120, 144, 192] {
+                let c = PaintCtx {
+                    hdc: dc,
+                    rc: RECT { left: 0, top: 0, right: 800, bottom: 200 },
+                    dpi,
+                    font,
+                    bold: font,
+                    status: None,
+                    detail: &detail,
+                    suspicious: None,
+                    comment: None,
+                    scroll: 0,
+                    comment_cut: Default::default(),
+                    fields: Default::default(),
+                    speed: Default::default(),
+                };
+                PatBlt(dc, 0, 0, 800, 200, WHITENESS);
+                let title = "A general heading long enough to cross the old rule";
+                let y = section(&c, title, 0);
+                let end = c.s(8) + bold_w(&c, title);
+                assert!(end > c.s(78));
+                assert_eq!(GetPixel(dc, end + c.s(4), y / 2), 0xffffff);
+                assert_eq!(GetPixel(dc, end + c.s(10), y / 2), theme::sys().shadow);
+
+                let long = "W".repeat(100);
+                let want = bold_w(&c, &long) + c.s(8);
+                for (i, width) in [160, 280].into_iter().enumerate() {
+                    let r = pair_at(&c, 0, y * (i as i32 + 1), c.s(width), want, &long, "10.0 kB/s");
+                    assert_eq!(r.left, if width == 160 { c.s(160) / 2 } else { c.s(280) - c.s(105) });
+                    for x in r.left - c.s(6)..r.left {
+                        assert!((r.top..r.bottom).all(|row| GetPixel(dc, x, row) == 0xffffff));
+                    }
+                    // Copy and UI Automation get the original label even when GDI adds "...".
+                    assert_eq!(c.fields.borrow()[i].label, long);
+                }
+                let short = pair_at(&c, 0, 3 * y, c.s(280), c.s(105), "Time:", "0s");
+                assert_eq!(short.left, c.s(105));
+            }
+            SelectObject(dc, old);
+            DeleteObject(bmp);
+            DeleteDC(dc);
+        }
+    }
+
     /// The General tab scrolls by [`general_height`]: it is what [`general`] paints, with and
     /// without the optional lines, at 100 % and 200 %, scrolled or not.
     #[test]

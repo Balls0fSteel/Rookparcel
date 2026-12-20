@@ -85,7 +85,8 @@ pub fn hooks(tab: Tab) -> Hooks {
 impl Table {
     pub fn new(tab: Tab, mut specs: Vec<ColumnSpec>, mut hooks: Hooks, mtm: MainThreadMarker) -> Table {
         let ready = configurable(tab).then(|| prepare(tab, &mut specs, &mut hooks));
-        let (scroll, view, source) = table::table(TableKind(tab.key()), specs, hooks, None, mtm);
+        let (scroll, view, source) =
+            table::table(TableKind(tab.key(), lang::text(tab.title())), specs, hooks, None, mtm);
         if let Some(ready) = ready {
             ready.finish(&source);
         }

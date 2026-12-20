@@ -140,7 +140,8 @@ fn build(mtm: MainThreadMarker) -> Rc<Manager> {
         ColumnSpec { hideable: false, ..ColumnSpec::text("name", &ui::text(tr!(ColName)), 180.0) },
         ColumnSpec::text("url", &ui::text(tr!(ColUrl)), 340.0),
     ];
-    let (scroll, table, rows) = table::table(TableKind("search sources"), specs, hooks(), None, mtm);
+    let (scroll, table, rows) =
+        table::table(TableKind("search sources", tr!(SearchSourcesTitle)), specs, hooks(), None, mtm);
     table.setAllowsMultipleSelection(false);
     layout::min_width(&scroll, 520.0);
     layout::activate(&[scroll.heightAnchor().constraintGreaterThanOrEqualToConstant(160.0)]);

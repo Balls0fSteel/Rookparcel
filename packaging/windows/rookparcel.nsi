@@ -131,7 +131,7 @@ Page custom UsersPage UsersPageLeave
 
 ;--------------------------------
 ; Languages: English first (the fallback), then the app's others (crates/frontend/lang) that
-; NSIS has (D110: es-419, az, bn, fil, gu, kk, kn, ml, mr, pa, ta, te and ur have no NSIS language
+; NSIS has (D110: es-419, az, bn, fil, gu, kk, kn, ml, mr, pa, sw, ta, te and ur have no NSIS language
 ; and get English; Latin American Spanish gets Spanish)
 
 !insertmacro MUI_LANGUAGE "English"
@@ -187,8 +187,13 @@ Page custom UsersPage UsersPageLeave
 !insertmacro MUI_LANGUAGE "NorwegianNynorsk"
 !insertmacro MUI_LANGUAGE "SerbianLatin"
 !insertmacro MUI_LANGUAGE "Slovenian"
-!insertmacro MUI_LANGUAGE "Swahili"
 !insertmacro MUI_LANGUAGE "Uzbek"
+!insertmacro MUI_LANGUAGE "Tatar"
+!insertmacro MUI_LANGUAGE "Mongolian"
+!insertmacro MUI_LANGUAGE "Luxembourgish"
+!insertmacro MUI_LANGUAGE "Irish"
+!insertmacro MUI_LANGUAGE "Esperanto"
+!insertmacro MUI_LANGUAGE "Welsh"
 !insertmacro MUI_RESERVEFILE_LANGDLL
 
 !include /CHARSET=UTF8 "${__FILEDIR__}\strings.nsh"

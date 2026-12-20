@@ -36,6 +36,7 @@ pub(super) fn line(
     );
     // an alert's accessory view is laid out by its frame
     let field = NSTextField::textFieldWithString(&ns(initial), mtm);
+    ui::accessible_name(&field, if prompt.is_empty() { title } else { prompt });
     field.setFrame(NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(340.0, 24.0)));
     if !placeholder.is_empty() {
         field.setPlaceholderString(Some(&ns(placeholder)));

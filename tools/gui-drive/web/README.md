@@ -28,7 +28,8 @@ It exercises the login, torrent list and context menu, Properties, all detail
 tabs, a synthetic Add dialog, Preferences, RSS, Search, Statistics, What's New
 and phone layouts. Keyboard checks include opening Properties, returning focus,
 switching tabs, selecting an advanced setting and changing a scheduler cell
-before cancelling. These checks cover rendered sample states. Actual screen
+before cancelling. F1 moves focus to the help pane for keyboard scrolling and back
+to the same scheduler cell. These checks cover rendered sample states. Actual screen
 reader announcements, custom themes and live feeds still need separate checks.
 
 ## Downloaded languages
@@ -48,3 +49,9 @@ Preferences closes and checks that the page switches automatically. It then
 restarts offline with the cached table, simulates a failed refresh of stale
 data and retries from Preferences. An open dialog with unsaved edits must
 survive the successful refresh until the user dismisses it.
+
+Add `--all-languages` to repeat the test with a fresh profile and a local
+copy of every downloadable table. The driver switches to every language
+in Preferences, checks the selection and text direction after each reload,
+and compares the cached files with the sources. Each downloadable table
+must be requested exactly once.

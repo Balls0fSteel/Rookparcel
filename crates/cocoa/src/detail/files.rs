@@ -366,7 +366,8 @@ impl Tree {
         }));
         let mut specs = specs();
         let ready = tables::prepare(Tab::Files, &mut specs, &mut hooks);
-        let (scroll, outline, source) = table::tree_table(TableKind("files-tree"), specs, hooks, mtm);
+        let (scroll, outline, source) =
+            table::tree_table(TableKind("files-tree", tr!(TabFiles)), specs, hooks, mtm);
         ready.finish(&source);
         // the outline has no menu hook: its menu is set once (it acts on the clicked or the
         // selected rows, `Tree::targets`)

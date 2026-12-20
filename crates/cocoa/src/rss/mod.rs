@@ -139,7 +139,8 @@ fn items() -> Option<Rc<Items>> {
         ];
         Some(menu::build("", &items, mtm))
     }));
-    let (scroll, view, source) = table::table(TableKind("feed items"), specs, hooks, None, mtm);
+    let (scroll, view, source) =
+        table::table(TableKind("feed items", tr!(WebRssItems)), specs, hooks, None, mtm);
     let alternate = peek(|c| c.gui_options().alternate_rows).unwrap_or(true);
     view.setUsesAlternatingRowBackgroundColors(alternate);
     scroll.setHidden(true);

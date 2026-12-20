@@ -298,14 +298,11 @@ mod tests {
     /// repository, taken the way a download is checked, whatever its line endings.
     #[test]
     fn the_built_hashes_are_the_files() {
-        let mut n = 0;
         for l in LANGUAGES.iter().filter(|l| l.is_download()) {
             let text = file(l.code);
             assert_eq!(l.sha256(), Some(&sha256_of_table(&text)), "{}", l.code);
             assert_eq!(l.sha256(), Some(&sha256_of_table(&text.replace('\n', "\r\n"))), "{}", l.code);
-            n += 1;
         }
-        assert_eq!(n, 33, "wave 1 (D110)");
         // the core set: English and the 34 from before D110
         assert_eq!(LANGUAGES.iter().filter(|l| !l.is_download()).count(), 35);
         assert!(!lang("de").is_download() && lang("hi").is_download());

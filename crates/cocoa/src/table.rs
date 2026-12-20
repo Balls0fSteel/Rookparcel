@@ -44,9 +44,9 @@ use objc2_foundation::{
 use crate::canvas::{self, RPCanvas};
 use crate::ui::controls::auto;
 
-/// Which list a source serves (logs, snapshots); any name.
+/// A stable identifier for logs and snapshots, and the localized name for VoiceOver.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct TableKind(pub &'static str);
+pub struct TableKind(pub &'static str, pub &'static str);
 
 /// How a column's cells look.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1233,6 +1233,7 @@ fn build(
     hooks: Hooks,
     mtm: MainThreadMarker,
 ) -> Retained<RPTableSource> {
+    crate::ui::accessible_name(tv, kind.1);
     let is_tree = hooks.children.is_some();
     let source = RPTableSource::new(kind, specs, hooks, mtm);
     *source.ivars().view.borrow_mut() = Weak::from(tv);

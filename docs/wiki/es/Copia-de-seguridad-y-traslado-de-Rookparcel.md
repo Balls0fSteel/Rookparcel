@@ -92,7 +92,7 @@ Para una copia que nunca cambia de sistema, también sirve copiar toda la carpet
 
 ## La versión de Microsoft Store
 
-La versión de la Microsoft Store guarda sus ajustes y su lista de torrents aparte de los de la versión normal de Windows. No los comparten. Sus archivos están en la carpeta propia del paquete, `%LOCALAPPDATA%\Packages\...\LocalCache\Roaming\Rookparcel`, que Windows elimina al desinstalar la versión de la Store. **Exporte una copia antes de desinstalarla**, o los ajustes y la lista de torrents se pierden. Sus archivos descargados siguen donde están.
+Si la edición de Microsoft Store crea primero el perfil, guarda sus propios ajustes y lista de torrents. Si se ejecutó primero la versión del instalador, la aplicación de la Store también puede ver los archivos existentes. Al desinstalar la aplicación, Windows elimina la carpeta privada de la Store situada en `%LOCALAPPDATA%\Packages\...\LocalCache\Roaming\Rookparcel`. **Exporte una copia antes de desinstalarla**, o los ajustes y la lista de torrents se pierden. Sus archivos descargados siguen donde están.
 
 Para pasar de una versión a otra:
 

@@ -505,6 +505,7 @@ unsafe fn init(dlg: HWND, st: &mut State) {
     unsafe {
         set_text(dlg, tr!(AddTitle));
         crate::uia::label(item(dlg, ID_FILES), tr!(TabFiles));
+        crate::uia::label(item(dlg, ID_FILTER), tr!(FilesFilterCue));
         let save = item(dlg, ID_SAVE);
         for d in &st.setup.save_dirs {
             let w = wide(d);

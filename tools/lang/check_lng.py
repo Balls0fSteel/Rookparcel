@@ -17,7 +17,6 @@ import argparse
 import os
 import re
 import sys
-import unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LANG_DIR = os.path.join(HERE, '..', '..', 'crates', 'frontend', 'lang')
@@ -72,10 +71,6 @@ def mnemonic(text):
     return None
 
 
-def is_alnum(c):
-    return bool(c) and (c.isalnum() or unicodedata.category(c) in ('Mn', 'Mc'))
-
-
 def family(key):
     """The Preferences page of a `Pref<Page>...` key (as `a_pages_access_keys_differ`)."""
     if not key.startswith('Pref'):
@@ -124,12 +119,12 @@ def check(path, help_required=False, strict_order=False):
         if (me is None) != (mt is None):
             problems.append('{}: mnemonic "&" {} (English {})'.format(
                 k, 'missing' if mt is None else 'added', e))
-        elif mt is not None and not is_alnum(mt):
+        elif mt is not None and not mt.isalnum():
             problems.append('{}: "&" must mark a letter or digit: {!r}'.format(k, t))
         if re.search(r'(:|\uff1a|\.\.\.|\u2026)\s*\(&', t):
             problems.append('{}: the bracketed access key goes before the ":" or "...": {!r}'.format(k, t))
-        if re.search(r'\(&(?![A-Za-z0-9]\))[^&]', t):
-            problems.append('{}: a bracketed access key is one ASCII letter or digit, "(&F)": {!r}'.format(k, t))
+        if re.search(r'\(&(?![A-Z0-9]\))[^&]', t):
+            problems.append('{}: a bracketed access key is one uppercase ASCII letter or digit, "(&F)": {!r}'.format(k, t))
         if e.endswith(':') and not (t.endswith(':') or t.endswith('\uff1a')):
             problems.append('{}: must end with ":" like the English'.format(k))
         if e.endswith('...') and not (t.endswith('...') or t.endswith('\u2026')):

@@ -183,7 +183,7 @@ En otras partes de la interfaz web:
 | <kbd>Ctrl</kbd>+<kbd>P</kbd> | Abre **Preferencias** (no mientras la ventana Añadir o Propiedades está abierta) |
 | <kbd>Escape</kbd> en el cuadro de filtro | Lo vacía y pasa a la lista |
 | <kbd>Enter</kbd> en el cuadro de filtro | En la ventana Añadir: pasa a la lista |
-| <kbd>F1</kbd> en Preferencias | Muestra la ayuda del ajuste enfocado |
+| <kbd>F1</kbd> en Preferencias | Lleva el foco a la ayuda para poder desplazarse por el texto. Vuelva a pulsar F1 para regresar al ajuste |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> en Preferencias | **Aceptar** |
 | <kbd>Enter</kbd> en el campo de valor de la página Avanzado | Establece el valor |
 | <kbd>Escape</kbd> en Preferencias | La cierra como **Cancelar** |

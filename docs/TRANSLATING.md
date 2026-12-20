@@ -82,8 +82,12 @@ rookparcel-frontend lang::`) check every shipped table, once the language is in 
 3. The Windows setup: `packaging/windows/rookparcel.nsi` (`MUI_LANGUAGE`, where NSIS has the
    language) and `packaging/windows/strings.nsh`.
 4. The Mac bundle lists `lang/*.lng` by itself (`.github/scripts/macos_bundle.py`); the Store
-   manifest (`packaging/msix/AppxManifest.xml`) needs the language added.
-5. Check the language in each GUI once for its script (shaping, fonts, right to left).
+   manifest (`packaging/msix/AppxManifest.xml`) and Store listing
+   (`packaging/msix/listing/descriptions.csv`) need matching language tags. Run
+   `.github/scripts/test_windows_languages.py` and `.github/scripts/test_macos_bundle.py`.
+5. Update the list and counts in What's New, the README and the five wiki FAQs.
+6. Check each script in every GUI for shaping, fonts and text direction. Exercise the
+   [Web UI picker](../tools/gui-drive/web/README.md#downloaded-languages) with `--all-languages`.
 
 ## Machine translation (D20, D110)
 

@@ -489,7 +489,7 @@ fn page_list(
             show_page(&st, id as usize - 1);
         }
     }));
-    table::outline(TableKind("preferences"), vec![spec], hooks, true, mtm)
+    table::outline(TableKind("preferences", tr!(PrefTitle)), vec![spec], hooks, true, mtm)
 }
 
 /// Selects page `i` in the sidebar (which shows it).

@@ -92,7 +92,7 @@ Az olyan példánynál, amely sosem vált rendszert, az egész beállítási map
 
 ## A Microsoft Store-os verzió
 
-A Microsoft Store-os verzió a beállításait és a torrentlistáját a rendes Windows-verzióétól elkülönítve tárolja. Nem osztoznak rajtuk. A fájljai a csomag saját mappájában vannak, `%LOCALAPPDATA%\Packages\...\LocalCache\Roaming\Rookparcel`, amelyet a Windows töröl, amikor eltávolítja a Store-os verziót. **Exportáljon mentést, mielőtt eltávolítja**, különben a beállítások és a torrentlista elvesznek. A letöltött fájlok ott maradnak, ahol vannak.
+Ha a Microsoft Store-verzió hozza létre először a profilt, akkor saját beállításokat és torrentlistát tárol. Ha a telepítővel felrakott verzió futott először, a Store-verzió a már meglévő fájlokat is láthatja. Eltávolításkor a Windows törli a Store-verzió saját mappáját. Ennek helye `%LOCALAPPDATA%\Packages\...\LocalCache\Roaming\Rookparcel`. **Exportáljon mentést, mielőtt eltávolítja**, különben a beállítások és a torrentlista elvesznek. A letöltött fájlok ott maradnak, ahol vannak.
 
 A két verzió közti átálláshoz:
 

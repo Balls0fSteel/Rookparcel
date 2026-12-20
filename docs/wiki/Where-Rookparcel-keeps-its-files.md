@@ -10,7 +10,7 @@ This page says where Rookparcel keeps its settings and torrent list on each plat
 
 The Windows window keeps everything in one folder: `%APPDATA%\Rookparcel`, which is usually `C:\Users\<you>\AppData\Roaming\Rookparcel`. Installed and zip copies use the same folder, unless the zip copy is portable.
 
-The Microsoft Store version does not share it. It keeps its own copy of these files in the package's folder, `%LOCALAPPDATA%\Packages\...\LocalCache\Roaming\Rookparcel`, laid out the same way. Uninstalling the Store version deletes that folder, so export a backup first. To move settings between the two versions, see [Backing up and moving Rookparcel](Backing-up-and-moving-Rookparcel#the-microsoft-store-version).
+If the Microsoft Store edition creates your profile first, it keeps its own settings and torrent list. If the installer edition ran first, the Store app can also see existing files. Back up before switching editions. Windows removes the Store’s private folder when you uninstall the app. Its location is `%LOCALAPPDATA%\Packages\...\LocalCache\Roaming\Rookparcel`. To move settings between the two versions, see [Backing up and moving Rookparcel](Backing-up-and-moving-Rookparcel#the-microsoft-store-version).
 
 | File or folder | What it holds |
 |---|---|

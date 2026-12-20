@@ -44,6 +44,8 @@ jobs:
         with:
           components: rustfmt
       - run: python3 -I .github/scripts/test_promote_docker.py
+      - run: python3 -I .github/scripts/test_windows_languages.py
+      - run: python3 -I tools/lang/check_lng.py --strict-order --help-required crates/frontend/lang/*.lng
       - run: cargo fmt --all --check
       - run: cargo fmt --manifest-path fuzz/Cargo.toml --check
 

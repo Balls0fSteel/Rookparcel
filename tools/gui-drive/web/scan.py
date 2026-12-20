@@ -133,6 +133,16 @@ def exercise(page, url, password, axe, arabic):
             page.keyboard.press('ArrowRight' if arabic else 'ArrowLeft')
             page.wait_for_selector('.sched-c[data-i="24"]:focus')
             scan('Scheduler enabled')
+            page.keyboard.press('F1')
+            help_pane = page.locator('#prefs-help:focus')
+            assert help_pane.inner_text(timeout=3000).strip()
+            page.keyboard.press('End')
+            page.wait_for_function("""() => {
+                const pane = document.querySelector('#prefs-help');
+                return pane.scrollHeight <= pane.clientHeight || pane.scrollTop > 0;
+            }""", timeout=3000)
+            page.keyboard.press('F1')
+            page.wait_for_selector('.sched-c[data-i="24"]:focus', timeout=3000)
         if page.locator('.adv-list').count():
             page.focus('.adv-list tr[tabindex="0"]')
             page.keyboard.press('ArrowDown')

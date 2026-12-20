@@ -12,7 +12,7 @@ Esta página indica dónde guarda Rookparcel sus ajustes y su lista de torrents 
 
 La ventana de Windows guarda todo en una carpeta: `%APPDATA%\Rookparcel`, que normalmente es `C:\Users\<usted>\AppData\Roaming\Rookparcel`. Las copias instaladas y las del zip usan la misma carpeta, salvo que la copia del zip sea portátil.
 
-La versión de la Microsoft Store no la comparte. Guarda su propia copia de estos archivos en la carpeta de su paquete, `%LOCALAPPDATA%\Packages\...\LocalCache\Roaming\Rookparcel`, con la misma estructura. Desinstalar la versión de la Store borra esa carpeta, así que exporte antes una copia de seguridad. Para pasar los ajustes entre las dos versiones, vea [Copia de seguridad y traslado de Rookparcel](Copia-de-seguridad-y-traslado-de-Rookparcel#la-versión-de-microsoft-store).
+Si la edición de Microsoft Store crea primero el perfil, guarda sus propios ajustes y lista de torrents. Si se ejecutó primero la versión del instalador, la aplicación de la Store también puede ver los archivos existentes. Haga una copia de seguridad antes de cambiar de edición. Al desinstalar la aplicación, Windows elimina la carpeta privada de la Store situada en `%LOCALAPPDATA%\Packages\...\LocalCache\Roaming\Rookparcel`. Para pasar los ajustes entre las dos versiones, vea [Copia de seguridad y traslado de Rookparcel](Copia-de-seguridad-y-traslado-de-Rookparcel#la-versión-de-microsoft-store).
 
 | Archivo o carpeta | Qué contiene |
 |---|---|
