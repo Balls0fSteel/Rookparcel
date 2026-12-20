@@ -2297,7 +2297,7 @@ mod tests {
         d.set_files(files.clone());
         assert_eq!((d.rows(Tab::Files), d.file_index(0)), (1, Some(2)));
         assert_eq!(d.cell(Tab::Files, 0, 0), "b/two.mkv");
-        assert_eq!(d.file_filter_count(), "1 of 2 files");
+        assert_eq!(d.file_filter_count(), "Files: 1 of 2");
         assert_eq!(d.all_files(), [0, 2], "Prioritize by File Order takes them all");
         // the text stays with another torrent and applies to its files
         d.select(Some(TorrentId::from_raw(7)));
@@ -2572,7 +2572,7 @@ mod tests {
         d.set_file_folder_expanded(3, Some(false));
         assert!(d.set_file_filter("e01"));
         assert_eq!(names(&d), ["Season 1", "e01.mkv", "Subs", "e01.srt"], "folders open while filtering");
-        assert_eq!(d.file_filter_count(), "2 of 4 files");
+        assert_eq!(d.file_filter_count(), "Files: 2 of 4");
         assert_eq!(d.file_indexes(&[0]), [0], "a folder stands for its shown files");
         // the torrent's folder is part of every path, as in the plain list
         d.set_file_filter("show nfo");

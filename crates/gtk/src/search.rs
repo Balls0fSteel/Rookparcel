@@ -1242,7 +1242,7 @@ mod tests {
         let s = src("idx", "http://h/1/api", true);
         let line = |status| status_line(&SearchSource { source: s.clone(), status });
         assert_eq!(line(SourceStatus::Searching), "idx: searching...");
-        assert_eq!(line(SourceStatus::Done(3)), "idx: 3 results");
+        assert_eq!(line(SourceStatus::Done(3)), "idx — results: 3");
         assert_eq!(line(SourceStatus::Stopped), "idx: stopped");
         assert_eq!(
             line(SourceStatus::Failed(

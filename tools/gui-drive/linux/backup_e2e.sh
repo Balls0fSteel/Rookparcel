@@ -143,12 +143,12 @@ done
 # ---- 4. Add its torrents --------------------------------------------------------------------
 remove_row xos-folder
 open_import "$OUT/plain.zip"; how "Add its torrents to this list"
-D click "button:Import"; D wait "label:~Add 1 torrent"; D click "button:OK"
+D click "button:Import"; D wait "label:~Add from backup"; D click "button:OK"
 summary=$(D text "label:~from the backup.")
 D click "button:Close"
 wait_rows 3
 log=$(logger)
-if echo "$summary" | grep -q "2 were left out" && row_of xos-folder | grep -q "100.0 %" \
+if echo "$summary" | grep -q "Skipped: 2." && row_of xos-folder | grep -q "100.0 %" \
    && [ "$(echo "$log" | grep -c 'Not imported from the backup: .*already in the list')" = 2 ]; then
   pass "4 add"
 else fail "4 add: $summary / $(row_of xos-folder) / $(echo "$log" | grep -c 'Not imported')"; fi

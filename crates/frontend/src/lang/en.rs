@@ -395,9 +395,9 @@ strings! {
     PiecesWaiting = "Waiting for piece information...";
     PiecesSelectTorrent = "Select a torrent.";
     /// The Pieces tab's summary: {count} pieces, {done} downloaded.
-    PiecesSummary = "{count} pieces, {done} done. Darker squares are pieces more peers have.";
+    PiecesSummary = "Pieces: {count}. Complete: {done}. Darker squares are pieces more peers have.";
     /// The same with {downloading} pieces being downloaded, drawn orange.
-    PiecesSummaryDownloading = "{count} pieces, {done} done, {downloading} downloading (orange). Darker squares are pieces more peers have.";
+    PiecesSummaryDownloading = "Pieces: {count}. Complete: {done}. Downloading (orange): {downloading}. Darker squares are pieces more peers have.";
     /// Below the piece map when it does not fit: {count} pieces not drawn.
     PiecesMore = "... {count} more";
     /// Speed tab legend; {rate} is like "12.0 kB/s".
@@ -414,7 +414,7 @@ strings! {
     /// The listen port is held by another program (often another Rookparcel profile); a click
     /// opens Preferences > Connection.
     NetPortInUse = "Port {port} in use";
-    BarDht = "DHT: {count} nodes";
+    BarDht = "DHT nodes: {count}";
     /// D = download, T = total.
     BarDown = "D: {rate} T: {total}";
     /// U = upload, T = total.
@@ -501,7 +501,7 @@ strings! {
     /// {line} is a .torrent folder Logger line.
     LogAlreadyInList = "{line} (already in the list)";
     LogIpFilterOff = "IP filter off";
-    LogIpFilterRules = "IP filter: {count} rules from {path}";
+    LogIpFilterRules = "IP filter: {path} (rules loaded: {count})";
     LogIpFilterError = "IP filter: {path}: {error}";
     /// The same, when the rules loaded before stay in force.
     LogIpFilterKept = "IP filter: {path}: {error} (the old rules stay)";
@@ -528,7 +528,7 @@ strings! {
     ExportNoMetadata = "its metadata has not been downloaded yet";
     /// Web UI, Export .torrent with too many torrents selected: only the first {count} (by
     /// name) were saved; {total} is the number selected.
-    ExportTooMany = "Only the first {count} of the {total} selected torrents were exported. Select the others and export them again.";
+    ExportTooMany = "Selected torrents: {total}. Exported from the start of the list: {count}. Select the rest and export them again.";
 
     // ---- Message boxes and errors
 
@@ -719,7 +719,7 @@ strings! {
 
     /// {name} is a torrent's name.
     PropsTitle = "Properties - {name}";
-    PropsTitleMany = "Properties - {count} torrents";
+    PropsTitleMany = "Properties - Torrents: {count}";
     PropsTrackers = "Trackers (a blank line between tiers)";
     PropsBandwidth = "Bandwidth Settings";
     PropsUpRate = "Maximum upload rate (kB/s): [0: unlimited]";
@@ -807,7 +807,7 @@ strings! {
     /// "Set Download Location" is the menu item MenuSetLocation.
     ExitAbortMove = "• \"{name}\" stops moving. Its files stay in {folder}; what was already copied to {dest} is deleted. Move it again later with Set Download Location.";
     /// After two ExitAbortMove lines when more torrents are moving; {count} is 2 or more.
-    ExitAbortMoreMoves = "• {count} more torrents stop moving in the same way.";
+    ExitAbortMoreMoves = "• Additional torrents whose moves will also stop: {count}.";
     ExitAbortTrackers = "• The trackers are not told that Rookparcel stopped; they forget it by themselves after a while.";
     /// {size} is like 3.2 MB.
     ExitAbortWrites = "• {size} that was downloaded but not yet written is downloaded again next time. Nothing already on disk is affected.";
@@ -941,7 +941,7 @@ strings! {
     PrefIpFilter = "IP Filter";
     PrefIpFilterEnable = "Enable IP filter";
     PrefReload = "Reload";
-    PrefIpFilterLoaded = "{count} rules loaded.";
+    PrefIpFilterLoaded = "Rules loaded: {count}.";
     /// The path field is empty: {path} is the file used instead.
     PrefIpFilterDefault = "Empty: {path}";
     PrefIpFilterOff = "The IP filter is off.";
@@ -1070,7 +1070,7 @@ strings! {
     /// The list's status line: nothing fetched yet.
     TrackersStatusNone = "The list has not been downloaded yet.";
     /// The list's status line. {count} is a number, {time} a date and time.
-    TrackersStatusOk = "{count} trackers, downloaded {time}.";
+    TrackersStatusOk = "Trackers: {count}. Downloaded {time}.";
     /// The list's status line; {error} says why. Shown before TrackersStatusOk's text when an
     /// older list is still in use.
     TrackersStatusFailed = "The last download failed: {error}.";
@@ -1085,7 +1085,7 @@ strings! {
     /// Error in the typed list: it names more trackers than are kept. {max} is a number (200).
     TrackersErrTooMany = "The tracker list can hold at most {max} trackers.";
     /// Logger line. {count} and {old} are numbers of trackers.
-    TrackersLogChanged = "The tracker list from the web changed: {count} trackers (before: {old}).";
+    TrackersLogChanged = "The tracker list from the web changed. Trackers: {count} (previously {old}).";
     /// Preferences > Advanced > Run Program (µTorrent 2.2.1 has this page): programs started
     /// when a torrent is added or finishes. Also the group's title on the page.
     PageRunProgram = "Run Program";
@@ -1164,7 +1164,7 @@ strings! {
     PrefIpFilterFromUrl = "Get the block list from this address (https):";
     /// The IP filter's status line for the list from the web. {count} is a number of rules (blocked
     /// address ranges), {time} a date and time.
-    IpFilterStatusOk = "{count} rules, downloaded {time}.";
+    IpFilterStatusOk = "Rules: {count}. Downloaded {time}.";
     /// The IP filter's status line while "Get the block list from this address" is ticked and
     /// the address is empty.
     IpFilterStatusNoUrl = "Enter the address of the block list to download.";
@@ -1267,10 +1267,10 @@ strings! {
     /// Why a menu item is grey.
     WebNotFromBrowser = "not from a browser";
     WebSetLocation = "Set Download Location\n\nMove the selected torrents' files to this folder on the server:";
-    WebPiecesSummary = "{count} pieces, {done} done.";
-    WebPiecesSummaryDownloading = "{count} pieces, {done} done, {downloading} downloading.";
+    WebPiecesSummary = "Pieces: {count}. Complete: {done}.";
+    WebPiecesSummaryDownloading = "Pieces: {count}. Complete: {done}. Downloading: {downloading}.";
     /// A piece's tooltip.
-    WebBlocksDone = "{done} of {count} blocks done";
+    WebBlocksDone = "Blocks complete: {done} of {count}";
     WebRssItems = "Items";
     /// A feed that is switched off.
     WebFeedDisabled = "{name} (disabled)";
@@ -1305,11 +1305,11 @@ strings! {
     WebApiKey = "API key (at least 16 characters):";
     WebAuthSubnets = "Bypass authentication for clients in these subnets (such as 192.168.1.0/24; separate multiple entries with a semicolon):";
     /// {count} is the shortest length taken.
-    PrefApiKeyShort = "The API key must be at least {count} characters long.";
+    PrefApiKeyShort = "API key too short. Minimum length in characters: {count}.";
     /// {entry} is the entry of the subnet list that does not parse.
     PrefBadSubnet = "\"{entry}\" is not an IP address or a subnet (such as 192.168.1.0/24).";
     /// {count} is the number of hours in a week.
-    SettingBadSchedule = "expected {count} hours, each 0 (full speed), 1 (turn off), 2 (limited) or 3 (seeding only)";
+    SettingBadSchedule = "expected hours: {count}, each 0 (full speed), 1 (turn off), 2 (limited) or 3 (seeding only)";
     /// Preferences > UI Settings > Display Options in the Web UI (D63): the page's colours.
     PrefTheme = "Theme:";
     /// The same list, chosen for one browser only.
@@ -1483,7 +1483,7 @@ strings! {
     /// The empty filter box's grey hint, at the Files tab's top right.
     FilesFilterCue = "Filter files";
     /// Beside the filter box while it filters: {shown} files listed of the torrent's {total}.
-    FilesFilterCount = "{shown} of {total} files";
+    FilesFilterCount = "Files: {shown} of {total}";
     /// The tooltip of the × that empties the filter box (Win32; GTK's search entry has its own).
     FilesFilterClear = "Clear the filter (Esc)";
 
@@ -1524,11 +1524,11 @@ strings! {
     ImportRunning = "{client} is running. Close it, then import again: it rewrites its files when it exits.";
     ImportNoneFound = "No {client} torrents were found in {dir}.";
     /// The question before importing; {count} is a number.
-    ImportConfirm = "Import {count} torrents from {client}?\n\nTheir data stays where it is and {client}'s files are not changed. Torrents already in the list are left out.";
+    ImportConfirm = "Import from {client}? (Torrents: {count})\n\nThe data stays where it is and {client}'s files are not changed. Torrents already in the list are left out.";
     /// The answer after importing; {added} is a number.
-    ImportDone = "Added {added} torrents from {client}.";
+    ImportDone = "Torrents added from {client}: {added}.";
     /// Follows ImportDone when some were not imported; {skipped} is a number.
-    ImportLeftOut = "{skipped} were left out; the Logger tab lists why.";
+    ImportLeftOut = "Skipped: {skipped}. See the Logger tab for details.";
     /// Logger lines; {name} is a torrent's name.
     LogImported = "Imported from {client}: {name}";
     LogImportSkipped = "Not imported from {client}: {name}: {reason}";
@@ -1555,7 +1555,7 @@ strings! {
     /// While the engine writes every torrent's state before it is read.
     BackupExportWorking = "Saving the torrents' state...";
     /// {count} is a number, {path} the zip file.
-    BackupExportDone = "Saved the settings and {count} torrents to {path}.";
+    BackupExportDone = "Saved the settings and torrent list to {path}. Torrents: {count}.";
     BackupExportFailed = "The backup could not be saved: {error}";
     /// The import wizard's title and its first page.
     ImportBackupTitle = "Import Backup";
@@ -1587,7 +1587,7 @@ strings! {
     ImportCopyReport = "&Copy Report";
     /// What the backup is; {version} is Rookparcel's version, {os} Windows, Linux or macOS,
     /// {date} the date it was made, {count} a number.
-    ImportAbout = "Made by Rookparcel {version} on {os}, {date}: the settings and {count} torrents.";
+    ImportAbout = "Made by Rookparcel {version} on {os}, {date}. Includes settings. Torrents: {count}.";
     /// Follows ImportAbout for a backup of the Store version.
     ImportAboutStore = "From the Microsoft Store version.";
     /// Follows ImportAbout for a backup of a named profile; {name} is its name.
@@ -1617,13 +1617,13 @@ strings! {
     /// The last page's button that imports.
     ImportGo = "&Import";
     /// The questions before the import; {count} is a number, {name} a profile's name.
-    ImportConfirmAdd = "Add {count} torrents from the backup?";
+    ImportConfirmAdd = "Add from backup? (Torrents: {count})";
     ImportConfirmNew = "Make the profile {name} from the backup and start it?";
     ImportConfirmReplace = "Replace this profile with the backup? Rookparcel restarts to do it.";
     /// Follows each question.
     ImportChecked = "Rookparcel checks the torrents' files before they resume, as after any import. Their files are expected in:";
     /// The answers after the import; {added} and {count} are numbers, {name} a profile's name.
-    ImportBackupDone = "Added {added} torrents from the backup.";
+    ImportBackupDone = "Torrents added from the backup: {added}.";
     ImportNewDone = "The profile {name} was made from the backup.";
     ImportBackupFailed = "The backup could not be imported: {error}";
     /// Logger lines; {name} is a torrent's name.
@@ -1669,7 +1669,7 @@ strings! {
     /// A source's status line; {source} is its name.
     SearchSearching = "{source}: searching...";
     /// {count} is a number.
-    SearchFound = "{source}: {count} results";
+    SearchFound = "{source} — results: {count}";
     /// {error} is the reason, often in English.
     SearchFailed = "{source}: {error}";
     SearchStopped = "{source}: stopped";
@@ -1688,7 +1688,7 @@ strings! {
     SearchTest = "Test";
     SearchTesting = "{source}: testing...";
     /// {count} is a number.
-    SearchTestOk = "{source}: OK, {count} categories";
+    SearchTestOk = "{source}: OK. Categories: {count}";
     SearchAddSource = "Add Search Source";
     SearchEditSource = "Edit Search Source";
     SearchSourceName = "Name:";
@@ -1753,7 +1753,7 @@ strings! {
     /// {errors} lists the sites and their errors, one per line.
     SearchHelperSitesFailed = "Some sites could not be set up:\n{errors}";
     /// {count} is a number.
-    SearchHelperSitesDone = "Search helper: {count} sites ticked.";
+    SearchHelperSitesDone = "Search helper: sites selected: {count}.";
     SearchHelperOpenPage = "Open the Helper's Page";
     /// {password} is the generated password, shown so it can be typed on the page.
     SearchHelperPagePassword = "The helper's page opens in your browser. It asks for this password (copied to the clipboard):\n\n{password}";
@@ -1904,7 +1904,7 @@ strings! {
     /// Under the PIN box after a wrong PIN.
     LockWrong = "Wrong PIN.";
     /// Under the PIN box after five wrong PINs; {secs} is a number.
-    LockWait = "Too many wrong PINs. Try again in {secs} seconds.";
+    LockWait = "Too many wrong PINs. Try again in {secs} s.";
     /// The same in its last second.
     LockWaitOne = "Too many wrong PINs. Try again in 1 second.";
     /// Window titles; without the & they are the Lock PIN submenu's items.
@@ -1959,13 +1959,13 @@ strings! {
     /// The attribution the database's licence asks for, shown as a link. Keep DB-IP.
     GeoipAttribution = "IP Geolocation by DB-IP";
     /// Logger: the database was downloaded and read. {count} is a number of address ranges.
-    LogGeoipLoaded = "Peer countries: {count} address ranges from DB-IP ({month})";
+    LogGeoipLoaded = "Peer countries: DB-IP ({month}). Address ranges: {count}";
     /// Logger: the database downloaded before was read from this computer (at start, or when
     /// peer countries are turned on). {count} is a number of address ranges, {month} like 2026-11.
-    LogGeoipKept = "Peer countries: {count} address ranges ({month}) loaded from the copy kept on this computer";
+    LogGeoipKept = "Peer countries: loaded the local copy ({month}). Address ranges: {count}";
     /// The status line under "Show peer countries": the database in use. {count} is a number of
     /// address ranges, {month} the database's month like 2026-11.
-    GeoipStatusOk = "{count} address ranges, DB-IP list of {month}.";
+    GeoipStatusOk = "DB-IP list ({month}). Address ranges: {count}.";
     /// Logger: the download failed or was not such a database; {error} says why. The copy
     /// downloaded before (if any) stays in use.
     LogGeoipError = "Peer countries: the database could not be downloaded: {error}";

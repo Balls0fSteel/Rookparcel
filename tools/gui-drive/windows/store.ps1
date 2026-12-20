@@ -199,7 +199,7 @@ function Test-RpCheck8d {
         $label = ($rows | Where-Object Name -eq 'xos-folder').Label
         $small = ($rows | Where-Object Name -eq 'xos-small.txt').Status
         $running = @($rows | Where-Object { $_.Name -ne 'xos-small.txt' -and $_.Status -ne 'Seeding' })
-        Write-RpResult '8d store build: Add brings the regular copy''s torrents in' ($said -like 'Added 3 torrents*' -and $label -eq 'xos-label' -and $small -eq 'Finished' -and -not $running) ((($rows | ForEach-Object { "$($_.Name)=$($_.Status)/$($_.Label)" }) -join ', ') + "; $($said -replace "`r?`n", ' / ')")
+        Write-RpResult '8d store build: Add brings the regular copy''s torrents in' ($said -like 'Torrents added from the backup: 3.*' -and $label -eq 'xos-label' -and $small -eq 'Finished' -and -not $running) ((($rows | ForEach-Object { "$($_.Name)=$($_.Status)/$($_.Label)" }) -join ', ') + "; $($said -replace "`r?`n", ' / ')")
         Stop-Rp $store
         Uninstall-RpStore
     }

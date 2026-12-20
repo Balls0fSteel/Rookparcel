@@ -77,10 +77,16 @@ Every GUI can also drive a `rookparcel-nox` on another machine (File > Connect t
 - **Torrents and files:** the Files tab as a folder tree with piece bars, a file filter when adding, download order for previewing a video, `.!ut` names for unfinished files, files left out by name, labels and tags, sortable lists and tabs, and columns you can drag into your own order in the torrent list and the Files tab.
 - **Peers:** each peer's country as a flag.
 - **Finding torrents:** a search box for the torrent list, RSS with a downloader, and torrent search through your own Prowlarr or Jackett (Torznab). There are no search plugins or scrapers of our own, and on Windows the search helper downloads Jackett for you ([guide](docs/SEARCH_ON_WINDOWS.md)).
-- **Your setup:** profiles (`--profile work`, File > Profiles) for several independent copies side by side, and portable mode on every platform. Also 68 languages, a dark mode, nine Web UI themes plus your own CSS, and importers for µTorrent and qBittorrent torrents.
+- **Your setup:** profiles (`--profile work`, File > Profiles) for several independent copies side by side, and portable mode on every platform. Also 35 built-in languages, a dark mode, nine Web UI themes plus your own CSS, and importers for µTorrent and qBittorrent torrents.
 - **Staying out of the way:** a mode that keeps your ping low while downloading, and smart disk I/O, both on the Gaming page. Checks continue where they stopped, and a torrent whose drive is gone keeps its pieces and starts again when the drive is back.
 - **Safety:** all transfers are held if a proxy or network binding would be lost. A PIN lock hides the windows in the tray, and the Web UI can use HTTPS.
 - **Extras:** a transfer cap that stops at a monthly or rolling data allowance (from 1.3.47), Help > Statistics with all-time totals, Run Program on torrent events, the scheduler, Auto Shutdown, and trackers added to new downloads.
+
+### Coming in the next release
+
+- **Languages.** English and 34 other languages work offline. Another 33 bring the total to 68, with more under evaluation. Under **Preferences > General > User interface**, a language marked **(download)** comes from the project’s GitHub repository when selected or when it matches the system language. Rookparcel saves the file with your settings. Restart the desktop app to use it. The Web UI served by `rookparcel-nox` switches automatically.
+- **[Backups](docs/wiki/Backing-up-and-moving-Rookparcel.md).** Use **File > Export/Import** to move a desktop profile’s settings and torrent list between computers, operating systems or Windows editions. Copy the downloaded files separately. Passwords and keys are excluded by default. If you include them, anyone who has the ZIP file can read them.
+- **[Keyboard and screen reader access](docs/wiki/Keyboard-shortcuts.md).** The desktop apps and Web UI expose the scheduler’s day, hour and mode to screen readers. Use the arrow keys to move and Space to change the mode. Desktop charts have text summaries. Windows and macOS also gain more menu icons.
 
 For what changed release by release, see the [News](https://balls0fsteel.github.io/Rookparcel/news.html) page.
 
@@ -107,7 +113,7 @@ The release files are not code-signed, so Windows SmartScreen and macOS Gatekeep
 
 ### Updates
 
-The GUIs check the website's list of releases 10 seconds after they start and every 12 hours, and ask once when a newer version is out. A Rookparcel installed by the Windows setup can download the new setup (checked against `SHA256SUMS`), install over itself and start again. A portable copy, the GTK GUI and the Mac app open the release page instead. Nothing is downloaded without your yes. `rookparcel-nox` prints a line and shows a link in its Web UI.
+The desktop apps outside the Microsoft Store check the website's list of releases 10 seconds after they start and every 12 hours, and ask once when a newer version is out. A Rookparcel installed by the Windows setup can download the new setup (checked against `SHA256SUMS`), install over itself and start again. A portable copy, the GTK GUI and the Mac app open the release page instead. The installer downloads only after you agree. `rookparcel-nox` prints a line and shows a link in its Web UI.
 
 To turn the check off, use Preferences > General > Privacy, or `--no-update-check` for `rookparcel-nox`. The Flatpak leaves updating to Flathub.
 
@@ -144,7 +150,8 @@ On Windows, scripts in the repository root do the same with a double-click. From
 
 | Program | Settings and torrents |
 |---|---|
-| Windows GUI | `%APPDATA%\Rookparcel`; an empty `rookparcel.ini` beside the exe keeps them in that folder instead (portable mode) |
+| Windows installer or ZIP | `%APPDATA%\Rookparcel`; an empty `rookparcel.ini` beside the exe keeps them in that folder instead (portable mode) |
+| Microsoft Store | Separate profile under `%LOCALAPPDATA%\Packages\…\LocalCache\Roaming\Rookparcel`. Back it up before uninstalling the Store edition, which removes this folder. |
 | GTK GUI | settings in `~/.config/rookparcel/gtk`, torrents in `~/.local/share/rookparcel/gtk` |
 | Mac app | `~/Library/Application Support/Rookparcel/mac` (the first start takes over the earlier GTK bundle's `gtk` folder) |
 

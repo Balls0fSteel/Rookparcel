@@ -8,7 +8,7 @@ Use count-neutral wording throughout. Retain the five documentation languages.
 
 - [x] Check Mac localizations against the language registry, include the two new CI targets
   and move Docker latest promotion to publication. Offline checks passed.
-- [ ] Fix counts and access keys and cover menus and dialogs in tests.
+- [x] Fix counts and access keys and cover menus and dialogs in tests.
 - [ ] Verify keyboard, screen reader and icon behavior on each platform (A and B below).
   Keep GTK menus native and match AppKit for standard items. Keep the Windows General
   drawing and expose the existing fields through UI Automation.
@@ -34,8 +34,19 @@ Use count-neutral wording throughout. Retain the five documentation languages.
   accessibility driver lacked permission for a live run.
 - Headless Chrome passed 39 views in light English and 39 in dark Arabic. The checks include
   the mobile drawer, menu focus and scheduler edits at day boundaries.
-- Still unverified are live Narrator, Orca and VoiceOver, visual menu appearance and clipping,
+- Still unverified are live Narrator and VoiceOver, visual menu appearance and clipping,
   actual clipboard writes, and script rendering. Keep these separate from automated tests.
+
+## Verification in 1.3.59
+
+- A silent Orca session with the Braille monitor read Setup Guide, Preferences, Create,
+  the scheduler checkbox and grid, and the change to Tuesday 01:00 Limited after pressing
+  Right, Down and Space. Other dialog coverage used AT-SPI. The full reader pass remains open.
+- Windows measured the Add dialog's filter count in every language. Belarusian, Bengali,
+  Bosnian and Malayalam clipped at 100,000 of 100,000. All fit the wider field.
+- [Web UI checks](../../tools/gui-drive/web/README.md) include a delayed local download,
+  restart from cache, an older cached table, failed refresh, retry and deferred reload
+  while a dialog has unsaved edits. Desktop restart checks are separate.
 
 ## What the survey found (2026-12-19)
 
@@ -176,7 +187,7 @@ menu or dialog has two items with one access key in any of the shipped languages
   labels carry `&`.
 - [ ] Check that every menu item has an access key at all (a missing `&` makes Alt navigation
   skip it), in every language.
-- [ ] Keep the Keyboard-shortcuts wiki page in step (five languages).
+- [x] Keep the Keyboard-shortcuts wiki page in step (five languages).
 
 ### B2 Audit with the gui-drive tools
 
@@ -226,7 +237,7 @@ every table (old and new) has its help texts, counts read correctly in every lan
 
 ### C0 Before adding languages (prerequisites)
 
-- [ ] **Count-neutral wording (D112).** Use labels such as “Files: 3” so counts work
+- [x] **Count-neutral wording (D112).** Use labels such as “Files: 3” so counts work
   without changing the translation format. Check zero, one and several items.
 - [ ] **Scripts:** add a test table in Devanagari (hi), one in Khmer (km), one in Myanmar
   (my) and one RTL with a new script feature (ur, Nastaliq fonts). Look at Win32's hand-drawn
@@ -248,8 +259,8 @@ every table (old and new) has its help texts, counts read correctly in every lan
 
 - [ ] Translate the 371 help texts (`help.<Key>=` lines) into the 34 tables, in batches by
   language, checked by the existing tests (placeholders, line breaks).
-- [ ] Count-neutral text in every table (D112).
-- [ ] Store listing: add the languages to `AppxManifest.xml` `<Resources>`; check whether the
+- [x] Count-neutral text in every table (D112).
+- [x] Store listing: add the languages to `AppxManifest.xml` `<Resources>`; check whether the
   Store wants per-language listing text (docs/STORE.md, docs/work/msix.md). The owner uploads.
 - [ ] Ask for native reviewers in the release notes or an issue (hu/tr, hr/sr first).
 
@@ -290,6 +301,20 @@ Assamese `as`, Mongolian `mn` (Cyrillic), Kyrgyz `ky`, Tajik `tg`, Turkmen `tk`,
 Sorani Kurdish `ckb` (RTL), Pashto `ps` (RTL), Uyghur `ug` (RTL), Welsh `cy`, Irish `ga`,
 Maltese `mt`, Luxembourgish `lb`, Hausa `ha`, Yoruba `yo`, Igbo `ig`, Zulu `zu`, Xhosa `xh`,
 Somali `so`, Esperanto `eo` ([GNOME supports it](https://l10n.gnome.org/teams/eo/)), Quechua `qu`. Expect several to fail criterion 2; that is fine.
+
+#### Desktop support check
+
+The [Microsoft language pack list](https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/available-language-packs-for-windows?view=windows-11)
+includes 24 of the candidates across Windows 10 and 11. Match `ku-ARAB-IQ` to `ckb`
+and `quz-PE` to Peruvian Quechua. Check OS-specific coverage before promising setup
+translations. [GNOME 50](https://l10n.gnome.org/releases/gnome-50/) also qualifies
+Esperanto. These 25 still need translation and rendering checks.
+
+Hold Burmese, Pashto and Somali at the OS check. No Windows display pack or macOS UI
+translation was established for them. GNOME 50 lists Burmese at 14% and Pashto at 2%,
+below its [UI support threshold](https://wiki.gnome.org/TranslationProject%282f%29LanguageCompletionStatus.html).
+The [Somali team](https://l10n.gnome.org/teams/so/) has no complete desktop UI.
+Keyboard input and font availability alone do not establish display language support.
 
 ### For each wave
 

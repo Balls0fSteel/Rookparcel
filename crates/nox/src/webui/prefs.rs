@@ -1623,6 +1623,12 @@ pub(crate) fn model(shared: &Shared, st: &State, run: RunGate) -> Json {
                 j.set("options", Json::Arr(options));
             }
             Kind::Language => {
+                // OK on an unchanged choice retries a failed download (D111).
+                if let Some(d) = &shared.languages {
+                    if d.lock().unwrap_or_else(|e| e.into_inner()).error().is_some() {
+                        j.set("retry", true);
+                    }
+                }
                 let current = w.prefs.language.as_str();
                 let choices = lang::choices(current, &lang::system_languages());
                 let options = choices.into_iter().map(|(v, t)| Json::Arr(vec![v.into(), t.into()])).collect();
@@ -3831,7 +3837,7 @@ mod tests {
 
         let bad = |body: &str| edited(&st, body).err().unwrap();
         assert_eq!(bad(r#"{"sched.table":"0123"}"#).0, "sched.table");
-        assert!(bad(&format!(r#"{{"sched.table":"{}9"}}"#, "0".repeat(CELLS - 1))).1.contains("168 hours"));
+        assert!(bad(&format!(r#"{{"sched.table":"{}9"}}"#, "0".repeat(CELLS - 1))).1.contains("hours: 168"));
         assert!(bad(r#"{"sched.ul_rate":-1}"#).1.contains("outside"));
 
         // stored as the frontend's keys, as the Win32 client stores them

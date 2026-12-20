@@ -86,6 +86,8 @@ The scheduler follows a weekly table, hour by hour, and switches Rookparcel betw
 4. Under **Scheduler Settings**, set the rates for the **Limited** hours.
 5. Click **OK** or **Apply**.
 
+In the upcoming desktop apps and Web UI, enable the scheduler under **Preferences > Scheduler**. Press <kbd>Tab</kbd> to reach the table. Use the arrow keys to select an hour, <kbd>Home</kbd> or <kbd>End</kbd> to reach the first or last hour of that day, and <kbd>Space</kbd> to cycle through modes. Screen readers can read the day, time and mode. [Keyboard controls for the scheduler](Keyboard-shortcuts).
+
 ![Preferences, Scheduler page](images/prefs-scheduler.png)
 
 The table has one row per day, Monday first, and one column per hour, in your computer's local time. A click cycles **Full speed**, **Limited**, **Turn off** and **Seeding only**. The line under the table names the hour under the pointer and its mode, such as "Mon 09:00 - 10:00: Full speed".

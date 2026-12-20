@@ -4991,7 +4991,7 @@ mod tests {
         let f = Fixture::new(o);
         f.click(ID_IPF_RELOAD);
         assert_eq!(f.reloads.borrow().last().unwrap(), &Path::new(r"C:\settings").join("ipfilter.dat"));
-        assert_eq!(f.text(ID_IPF_STATUS), "42 rules loaded.");
+        assert_eq!(f.text(ID_IPF_STATUS), "Rules loaded: 42.");
         f.set(ID_IPF_PATH, r"C:\x\missing.dat");
         f.click(ID_IPF_RELOAD);
         assert_eq!(f.reloads.borrow().last().unwrap(), Path::new(r"C:\x\missing.dat"));
@@ -5721,7 +5721,7 @@ mod tests {
 
         // the fetch ends while the page is open: the timer shows it, on this page only
         let done = "The last download failed: the file is not a list of tracker addresses. \
-                    12 trackers, downloaded 2026-11-10 09:00:00.";
+                    Trackers: 12. Downloaded 2026-11-10 09:00:00.";
         *f.tracker_status.borrow_mut() = done.into();
         unsafe { SendMessageW(f.dlg, WM_TIMER, TRACKERS_TIMER, 0) };
         assert_eq!(f.text(ID_TRK_STATUS), done);

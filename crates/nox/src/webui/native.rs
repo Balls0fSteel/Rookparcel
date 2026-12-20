@@ -177,6 +177,8 @@ pub struct Client {
     search_sent: u64,
     /// `State::adds_version` as last sent (`adds` in a tick).
     adds_sent: u64,
+    /// First tick and after each switch, tell the page which language table is ready.
+    lang_sent: Option<usize>,
 }
 
 impl Default for Client {
@@ -205,6 +207,7 @@ impl Client {
             rss_sent: 0,
             search_sent: 0,
             adds_sent: 0,
+            lang_sent: None,
         }
     }
 
@@ -614,6 +617,11 @@ impl Client {
     fn tick_message(&mut self, st: &State) -> Json {
         let ids = self.window();
         let mut out = Json::obj().with("t", "tick").with("total", self.rows.len());
+        let generation = lang::generation();
+        if self.lang_sent != Some(generation) {
+            out.set("lang_revision", super::api::lang_revision());
+            self.lang_sent = Some(generation);
+        }
         if ids != self.last_ids {
             let first = self.view.as_ref().map_or(0, |v| v.first.min(self.rows.len()));
             let hashes: Vec<Json> = ids.iter().map(|id| Json::Str(st.torrents[id].hash.clone())).collect();
@@ -1355,6 +1363,8 @@ mod tests {
         // nothing changed: a tick without ids or cells
         let t = c.on_tick(&mut st).remove(0);
         assert_eq!(t.get("t"), Some(&Json::from("tick")));
+        assert_eq!(t.get("lang_revision").and_then(Json::as_str), Some(crate::webui::api::lang_revision()));
+        assert!(c.tick_message(&st).get("lang_revision").is_none());
         assert!(t.get("ids").is_none() && t.get("cells").is_none(), "{}", t.to_json());
         let counts = t.get("counts").unwrap();
         assert_eq!(counts.get("all"), Some(&Json::from(3i64)));

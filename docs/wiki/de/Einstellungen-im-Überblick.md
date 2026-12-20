@@ -23,7 +23,7 @@ Die Texte unten sind Kurzfassungen dieser eingebauten Hilfe. Raten auf den Seite
 
 | Einstellung | Was sie bewirkt |
 |---|---|
-| **Oberfläche:** (Sprache) | Die Sprache der Menüs, Dialoge und der Weboberfläche. Die erste Wahl folgt der Sprache des Systems. Die Desktop-Fenster wechseln beim nächsten Start. |
+| **Oberfläche:** (Sprache) | Die Sprache der Menüs, Dialoge und der Weboberfläche. Die erste Wahl folgt der Sprache des Systems. Die Desktop-Fenster wechseln beim nächsten Start. *Kommende Version.* Ist die Systemsprache oder die gewählte Sprache mit **(herunterladen)** gekennzeichnet, lädt Rookparcel die Sprachdatei von GitHub herunter und speichert sie bei den Einstellungen. Starten Sie danach die Desktop-App neu. Die Weboberfläche von rookparcel-nox wechselt automatisch. |
 | **Mit .torrent-Dateien verknüpfen** | Macht diese Kopie von Rookparcel für Ihr Benutzerkonto zum Programm, das `.torrent`-Dateien öffnet. Ein Programm, das in den eigenen Standard-App-Einstellungen des Systems gewählt wurde, hat Vorrang. |
 | **Mit magnet:-Links verknüpfen** | Macht diese Kopie von Rookparcel für Ihr Benutzerkonto zum Programm, das `magnet:`-Links öffnet, auf die in einem Browser geklickt wird. Mit Profilen kann nur ein Profil sie halten. |
 | **Verknüpfung beim Start prüfen** | Fragt beim Start, ob `.torrent`-Dateien und `magnet:`-Links übernommen werden sollen, wenn Rookparcel nicht das Programm ist, das sie öffnet. Standardmäßig aus. |

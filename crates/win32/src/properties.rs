@@ -654,6 +654,6 @@ mod tests {
     #[test]
     fn titles() {
         assert_eq!(title(&["Debian".into()]), "Properties - Debian");
-        assert_eq!(title(&["a".into(), "b".into()]), "Properties - 2 torrents");
+        assert_eq!(title(&["a".into(), "b".into()]), "Properties - Torrents: 2");
     }
 }

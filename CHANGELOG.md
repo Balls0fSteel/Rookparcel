@@ -4,6 +4,18 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-20_170924_1797782964 — Count-neutral messages and Web UI language switching (1.3.59)
+
+- All 68 languages now use one wording per count. Tests exercise 0, 1, 2 and 100000,
+  including backup confirmations and chart summaries. The Windows Add dialog gives
+  the file count more space after four languages clipped at six digits.
+- The Web UI follows the actual downloaded table, including an updated copy in the same
+  language. It defers reload while edits are open. Headless checks passed a delayed
+  download, offline restart, stale cache, failed refresh and explicit retry.
+- Mac, frontend and daemon tests passed (952), as did GTK (49) and Windows (247).
+  Orca's Braille monitor reported changes of day, hour and mode in GTK's scheduler.
+  Updated the README and five wiki languages. Site publication remains separate.
+
 ## 2026-12-20_170129_1797782489 — Keyboard navigation, menu icons and accessibility (1.3.58)
 
 - Windows exposes General's drawn fields through UI Automation. Tab enters the panel,

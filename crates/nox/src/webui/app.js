@@ -260,7 +260,18 @@
   // ---- the native commands (docs/WEBUI.md "Commands") --------------------------------------
   // A JSON POST with the CSRF header; 204 on success, else {"error"} shown in the status bar.
   // `body` may be a FormData (the uploads) instead of an object.
+  let pendingWrites = 0;
   async function pa(path, body) {
+    // A language update must not interrupt a submitted edit or a file upload.
+    if (body === undefined) return request(path, body);
+    pendingWrites++;
+    try {
+      return await request(path, body);
+    } finally {
+      pendingWrites--;
+    }
+  }
+  async function request(path, body) {
     const opts = { method: body === undefined ? "GET" : "POST", credentials: "same-origin", headers: { "X-Requested-With": "Rookparcel" } };
     if (body instanceof FormData) opts.body = body;
     else if (body !== undefined) {
@@ -632,9 +643,26 @@
     }
     afterRows();
   }
+  // D111: a preference can be saved before its table arrives. The first tick
+  // (also on reconnect) and subsequent language switches identify the served
+  // table, even when a stale local copy is replaced under the same code.
+  let pendingLanguage = null;
+  function followLanguage(revision) {
+    if (revision) pendingLanguage = revision === window.PA_LANG?.revision ? null : revision;
+    if (!pendingLanguage || pendingWrites || addQueue.length || document.querySelector("dialog[open]")) return;
+    if (document.activeElement === $("search") || $("app").hidden) return;
+    // One navigation per revision, even if an intermediary serves stale lang.js.
+    if (history.state?.paLanguage !== pendingLanguage) {
+      history.replaceState({ ...history.state, paLanguage: pendingLanguage }, "");
+      location.reload();
+    }
+    pendingLanguage = null;
+  }
+
   /// A tick with nothing in the window changed costs a JSON parse and a few string compares;
   /// the rows are touched only when the order or a cell moved.
   function onTick(m) {
+    followLanguage(m.lang_revision);
     const grew = m.total !== total;
     total = m.total;
     if (m.ids) {
@@ -6346,9 +6374,13 @@
       showPrefError(bad[0], bad[1]);
       return false;
     }
-    if (prefsEdits.size) {
+    // After a failure, an explicit OK also retries the saved choice. An empty
+    // patch lets the server use its current choice if another client changed it.
+    if (prefsEdits.size || (close && prefField("ui.language")?.retry)) {
+      const edits = new Map(prefsEdits);
+      const model = prefsModel;
       try {
-        await pa("prefs", Object.fromEntries(prefsEdits));
+        await pa("prefs", Object.fromEntries(edits));
       } catch (e) {
         // {"error": "<field>: <why>"} names the first bad field
         const m = /^([^\s:]+): ([\s\S]*)$/.exec(e.msg || "");
@@ -6356,13 +6388,13 @@
         else setPrefsMsg(e.msg || T("WebPrefsNotApplied"), true);
         return false;
       }
+      // Don't close or redraw over edits made while the save was in flight.
+      if (!prefsDlg.open || prefsModel !== model || prefsEdits.size !== edits.size ||
+          [...edits].some(([key, value]) => prefsEdits.get(key) !== value)) return false;
       if (prefsEdits.has("ui.confirm_delete")) confirmDelete = !!prefsEdits.get("ui.confirm_delete");
       if (prefsEdits.has("webui.theme")) setServerTheme(prefsEdits.get("webui.theme"));
-      // a new language: the server's texts follow at once, the page's with a reload (lang.js)
-      if (prefsEdits.has("ui.language")) {
-        location.reload();
-        return false;
-      }
+      // Leave the page usable while the server downloads the table.
+      if (prefsEdits.has("ui.language")) close = true;
       prefsEdits = new Map();
       if (close) {
         closePrefs();

@@ -165,7 +165,13 @@ Lassen Sie Passwörter, API-Schlüssel und alles andere Private weg; der Issue-T
 
 **Hat es mit µTorrent oder qBittorrent zu tun?** Nein. Rookparcel bildet das Aussehen und Verhalten von µTorrent 2.2.1 nach, verwendet aber nichts von dessen Code. Seine Engine ist eine unabhängige Rust-Portierung von libtorrent-rasterbar 2.0.11. Seine Web-API folgt der veröffentlichten Dokumentation von qBittorrent, damit Werkzeuge wie Sonarr mit ihm sprechen können.
 
-**Welche Sprachen spricht es?** Englisch und 34 weitere, alle eingebaut. Es folgt der Sprache Ihres Systems; eine andere wählen Sie in **Einstellungen > Allgemein**. Die Übersetzungen sind maschinell erstellt; Korrekturen sind als Issues willkommen.
+**Welche Sprachen spricht es?** Englisch und 34 weitere Sprachen sind eingebaut. In der kommenden Version stehen 33 weitere zum Herunterladen bereit, insgesamt also 68. Weitere Sprachen werden geprüft. Rookparcel übernimmt standardmäßig die Systemsprache. Unter **Einstellungen > Allgemein > Oberfläche** wählen Sie eine andere.
+
+Ist die Systemsprache oder die gewählte Sprache mit **(herunterladen)** gekennzeichnet, lädt Rookparcel die Sprachdatei von GitHub herunter und speichert sie bei den Einstellungen. Starten Sie danach die Desktop-App neu. Die Weboberfläche von rookparcel-nox wechselt automatisch. Die Übersetzungen sind maschinell erstellt. Bitte [melden Sie Korrekturen](https://github.com/Balls0fSteel/Rookparcel/issues).
+
+**Sicherung und Wechsel zwischen den Ausgaben**
+
+Die Microsoft-Store-Version hat eigene Einstellungen und eine eigene Torrent-Liste. Windows löscht dieses Profil beim Deinstallieren der Store-Version. Sichern Sie es vorher. In der kommenden Desktop-Version können Sie unter **Datei > Export/Import** ein Profil als ZIP-Datei sichern und auf einem anderen Computer oder in einer anderen Ausgabe wiederherstellen. Kopieren Sie die heruntergeladenen Dateien separat. Wenn Sie Passwörter und Schlüssel einschließen, stehen sie im Klartext in der ZIP-Datei. [Sicherung und Wechsel zwischen den Ausgaben](Rookparcel-sichern-und-umziehen).
 
 **Was sendet Rookparcel, und an wen?** Die Update-Prüfung lädt eine kleine Datei von der Website des Projekts herunter, ohne etwas über Sie oder Ihre Torrents; schalten Sie sie unter **Einstellungen > Allgemein > Privatsphäre** aus. Suchanfragen gehen nur an die Suchquellen, die Sie hinzugefügt haben. Wie jeder BitTorrent-Client zeigt Rookparcel den Trackern, dem DHT und den Peers Ihrer Torrents Ihre IP-Adresse. Siehe [Rookparcel aktualisieren](Rookparcel-aktualisieren).
 

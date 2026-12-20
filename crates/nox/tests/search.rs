@@ -283,7 +283,7 @@ fn sources_search_and_add() {
     assert_eq!(st, 200, "{body}");
     let r = json::parse(&body).unwrap();
     assert_eq!((r.get("ok"), int(r.get("categories"))), (Some(&Json::Bool(true)), 8), "{body}");
-    assert_eq!(s(r.get("text")), "Prowlarr: OK, 8 categories");
+    assert_eq!(s(r.get("text")), "Prowlarr: OK. Categories: 8");
     let (_, body) = t.pa(&sid, "/pa/search/source-test", r#"{"index":1}"#);
     let r = json::parse(&body).unwrap();
     assert_eq!(r.get("ok"), Some(&Json::Bool(false)));
@@ -296,7 +296,7 @@ fn sources_search_and_add() {
     let statuses = arr(m.get("statuses"));
     assert_eq!(statuses.len(), 2, "the disabled source is left out: {}", m.to_json());
     assert_eq!((s(statuses[0].get("status")), int(statuses[0].get("count"))), ("done", 3));
-    assert_eq!(s(statuses[0].get("text")), "Prowlarr: 3 results");
+    assert_eq!(s(statuses[0].get("text")), "Prowlarr — results: 3");
     assert_eq!(s(statuses[1].get("status")), "failed");
     assert_eq!(s(statuses[1].get("text")), "Jackett-like: 100: Invalid API Key");
     assert_eq!(s(m.get("query").and_then(|q| q.get("q"))), "fawlty towers");

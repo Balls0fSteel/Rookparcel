@@ -6212,13 +6212,15 @@ fn the_kept_block_list_is_in_force_at_start() {
     let t = Harness::start_in(dir, Some(PASS));
     let sid = t.login();
     let status = s(t.get(&sid, "/pa/prefs/ipfilter").json().get("status")).to_owned();
-    assert!(status.starts_with("2 rules, downloaded "), "{status}");
+    assert!(status.starts_with("Rules: 2. Downloaded "), "{status}");
     let (bytes, hash) = torrent_named("ipfilter-kept", None);
     assert_eq!(t.pa_upload(&sid, "/pa/add", r#"{"start":false}"#, &bytes).status, 204);
     t.wait_for(&sid, &hash, "the added torrent", |_| true);
     let lines = logger_lines(&t, &sid, &hash);
     assert!(
-        lines.iter().any(|l| l.starts_with("IP filter: 2 rules from ") && l.contains("ipfilter-url.dat")),
+        lines
+            .iter()
+            .any(|l| l.starts_with("IP filter: ") && l.ends_with("ipfilter-url.dat (rules loaded: 2)")),
         "{lines:?}"
     );
     // the block list's port and a path, not a listen port that starts with 9 (127.0.0.1:9862)
@@ -6240,7 +6242,7 @@ fn the_kept_block_list_is_in_force_at_start() {
     let body = format!(r#"{{"ipfilter.url":"{BLOCK_LIST_URL}","webui.current_password":"{PASS}"}}"#);
     assert_eq!(t.pa(&sid, "/pa/prefs", &body).status, 204);
     let status = s(t.get(&sid, "/pa/prefs/ipfilter").json().get("status")).to_owned();
-    assert!(status.starts_with("2 rules, downloaded "), "{status}");
+    assert!(status.starts_with("Rules: 2. Downloaded "), "{status}");
 }
 
 /// N2: the block list's address may carry a subscription's credentials, so the page gets it

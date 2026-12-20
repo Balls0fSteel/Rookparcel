@@ -88,6 +88,8 @@ Az ütemező egy heti táblázatot követ, óráról órára, és négy mód kö
 4. Az **Ütemező beállításai** alatt adja meg a **Korlátozva** órák sebességét.
 5. Kattintson az **OK** vagy az **Alkalmaz** gombra.
 
+A következő asztali verzióban és a webes felületen kapcsolja be az ütemezőt a **Tulajdonságok > Ütemező** oldalon. A <kbd>Tab</kbd> billentyűvel lépjen a táblázatba. A nyílbillentyűkkel válasszon órát. A <kbd>Home</kbd> a nap első, az <kbd>End</kbd> az utolsó órájára ugrik. A <kbd>Szóköz</kbd> vált az üzemmódok között. A képernyőolvasó fel tudja olvasni a napot, az időpontot és az üzemmódot. [Az ütemező használata billentyűzettel](Billentyűparancsok).
+
 ![A Tulajdonságok Ütemező oldala](images/prefs-scheduler.png)
 
 A táblázatban naponta egy sor van, hétfővel kezdve, és óránként egy oszlop, a számítógép helyi idejében. A kattintás a **Teljes sebesség**, **Korlátozva**, **Kikapcsolva** és **Csak megosztás** között lépked. A táblázat alatti sor megnevezi a mutató alatti órát és a módját, például „H 09:00 - 10:00: Teljes sebesség”.

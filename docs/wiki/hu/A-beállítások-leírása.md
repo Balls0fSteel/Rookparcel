@@ -23,7 +23,7 @@ Az alábbi szövegek a beépített súgó rövid változatai. Az oldalakon a seb
 
 | Beállítás | Mit csinál |
 |---|---|
-| **Felület:** (nyelv) | A menük, a párbeszédablakok és a webes felület nyelve. Az első lehetőség a rendszer nyelvét követi. Az asztali ablakok a következő indításkor váltanak. |
+| **Felület:** (nyelv) | A menük, a párbeszédablakok és a webes felület nyelve. Az első lehetőség a rendszer nyelvét követi. Az asztali ablakok a következő indításkor váltanak. *Következő verzió.* Ha a rendszer nyelve vagy a kiválasztott nyelv mellett a **(letöltés)** jelölés látható, a Rookparcel letölti a nyelvi fájlt a GitHubról, és a beállítások mellett tárolja. A letöltés után indítsa újra az asztali alkalmazást. A rookparcel-nox webes felülete automatikusan nyelvet vált. |
 | **Társítás a .torrent fájlokkal** | Ezt a Rookparcel-példányt teszi azzá a programmá, amely a `.torrent` fájlokat megnyitja, csak a felhasználói fiókjára vonatkozóan. A rendszer saját alapértelmezett alkalmazások beállításában választott program erősebb ennél. |
 | **Társítás a magnet: hivatkozásokkal** | Ezt a Rookparcel-példányt teszi azzá a programmá, amely a böngészőben kattintott `magnet:` hivatkozásokat megnyitja, csak a felhasználói fiókjára vonatkozóan. Profilok esetén csak egy profil birtokolhatja őket. |
 | **Társítás ellenőrzése indításkor** | Indításkor megkérdezi, átvegye-e a `.torrent` fájlokat és a `magnet:` hivatkozásokat, ha nem a Rookparcel nyitja meg őket. Alapból ki van kapcsolva. |

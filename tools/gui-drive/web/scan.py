@@ -17,36 +17,36 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 @contextmanager
-def mock_server(binary, arabic):
-    with tempfile.TemporaryDirectory() as work:
-        with socket.socket() as sock:
-            sock.bind(('127.0.0.1', 0))
-            port = sock.getsockname()[1]
-        password = secrets.token_hex(16)
-        Path(work, 'pass').touch(mode=0o600)
-        Path(work, 'pass').write_text(password, encoding='ascii')
-        cmd = [binary.resolve(), 'run', '--state-dir', work, '--config-dir', work,
-               '--mock-library', '120', '--no-update-check', '--webui', f'127.0.0.1:{port}',
-               '--webui-user', 'tester', '--webui-pass-file', 'pass']
-        env = dict(os.environ, ROOKPARCEL_LANG='ar' if arabic else 'en')
-        with subprocess.Popen(cmd, cwd=work, env=env, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL) as proc:
-            try:
-                for _ in range(100):
-                    if proc.poll() is not None:
-                        raise RuntimeError('nox exited during startup')
-                    with socket.socket() as sock:
-                        if not sock.connect_ex(('127.0.0.1', port)):
-                            break
-                    time.sleep(.1)
-                else:
-                    raise RuntimeError('nox startup timed out')
-                yield f'http://127.0.0.1:{port}', password
-            finally:
-                if proc.poll() is None:
-                    try:
-                        proc.communicate(b'q\n', timeout=10)
-                    except subprocess.TimeoutExpired:
-                        proc.kill()
+def server(binary, work, extra, env):
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1', 0))
+        port = sock.getsockname()[1]
+    password = secrets.token_hex(16)
+    Path(work, 'pass').touch(mode=0o600)
+    Path(work, 'pass').write_text(password, encoding='ascii')
+    cmd = [binary.resolve(), 'run', '--state-dir', work, '--config-dir', work,
+           *extra, '--no-update-check', '--webui', f'127.0.0.1:{port}',
+           '--webui-user', 'tester', '--webui-pass-file', 'pass']
+    env.update(HOME=str(work), XDG_CONFIG_HOME=str(work), XDG_DATA_HOME=str(work))
+    with subprocess.Popen(cmd, cwd=work, env=env, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL) as proc:
+        try:
+            for _ in range(100):
+                if proc.poll() is not None:
+                    raise RuntimeError('nox exited during startup')
+                with socket.socket() as sock:
+                    if not sock.connect_ex(('127.0.0.1', port)):
+                        break
+                time.sleep(.1)
+            else:
+                raise RuntimeError('nox startup timed out')
+            yield f'http://127.0.0.1:{port}', password
+        finally:
+            if proc.poll() is None:
+                try:
+                    proc.terminate()
+                    proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
 
 
 def exercise(page, url, password, axe, arabic):
@@ -188,7 +188,10 @@ def main():
     parser.add_argument('--arabic', action='store_true')
     parser.add_argument('--dark', action='store_true')
     args = parser.parse_args()
-    with mock_server(args.binary, args.arabic) as (url, password), sync_playwright() as pw:
+    env = dict(os.environ, ROOKPARCEL_LANG='ar' if args.arabic else 'en')
+    with (tempfile.TemporaryDirectory() as work,
+          server(args.binary, work, ['--mock-library', '120'], env) as (url, password),
+          sync_playwright() as pw):
         browser = pw.chromium.launch(channel='chrome' if args.chrome else None, args=['--mute-audio'])
         page = browser.new_page(viewport=dict(width=1500, height=900),
                                 color_scheme='dark' if args.dark else 'light')

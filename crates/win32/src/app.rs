@@ -549,7 +549,7 @@ struct App {
     /// ([`Detail::shown_columns`] at the last [`rebuild_detail_columns`]): a list's column `i`
     /// shows model column `detail_cols[page][i]` (issue #24).
     detail_cols: [Vec<usize>; 7],
-    /// The Files tab's filter box at its top right, the "12 of 3,400 files" beside it and
+    /// The Files tab's filter box at its top right, the "Files: 12 of 3,400" beside it and
     /// the count's text (D50).
     files_filter: HWND,
     files_clear: HWND,
@@ -8557,7 +8557,7 @@ mod search_tests {
             SetWindowTextW(filter, w!("e01 SUBS"));
             assert_eq!(send(lv, LVM_GETITEMCOUNT, 0, 0), 1);
             assert_eq!(with_app(|a| a.detail.file_index(0)), Some(Some(2)));
-            assert_eq!(crate::util::window_text(count), "1 of 3 files");
+            assert_eq!(crate::util::window_text(count), "Files: 1 of 3");
             SetWindowTextW(filter, w!("mkv"));
             assert_eq!(
                 with_app(|a| (a.detail.file_index(0), a.detail.file_index(1))),
@@ -9667,7 +9667,7 @@ unsafe fn over_update_notice(child: HWND) -> bool {
 }
 
 /// How wide `text` is in `hwnd`'s font.
-unsafe fn text_width(hwnd: HWND, text: &str) -> i32 {
+pub(crate) unsafe fn text_width(hwnd: HWND, text: &str) -> i32 {
     unsafe {
         let dc = GetDC(hwnd);
         let old = SelectObject(dc, send(hwnd, WM_GETFONT, 0, 0) as HGDIOBJ);

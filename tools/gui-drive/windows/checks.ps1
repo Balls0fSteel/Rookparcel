@@ -70,7 +70,7 @@ function Test-RpCheck2 {
         $app = Start-Rp
         $plain = "$XosOut\plain.zip"; $secret = "$XosOut\secrets.zip"
         $msg = Export-RpBackup -App $app -Path $plain -Shot "$XosOut\export-dialog.png"
-        Write-RpResult '2 export: without passwords, the zip is written' ((Test-Path $plain) -and $msg -like 'Saved the settings and 3 torrents*') $msg
+        Write-RpResult '2 export: without passwords, the zip is written' ((Test-Path $plain) -and $msg -like 'Saved the settings and torrent list to *Torrents: 3.*') $msg
         $z = Read-RpZip $plain
         Test-RpZipLayout '2 export: zip layout (no secrets)' $z '0' | Out-Null
         $hash = Get-RpIniValue (Get-Content -Raw "$AppData\rookparcel.ini") 'webui.password'
@@ -149,11 +149,11 @@ function Test-RpCheck4 {
         $r = Open-RpImportZip -App $app -Wizard $wiz -Zip "$XosOut\plain.zip"
         if ($r -ne 'opened') { throw "the backup did not open: $r" }
         $log = Complete-RpImport -App $app -Wizard $wiz -How Add
-        Write-RpResult '4 add: the question' ($log.Question -like 'Add 1 torrents*') ($log.Question -replace "`r?`n", ' / ')
+        Write-RpResult '4 add: the question' ($log.Question -like 'Add from backup* (Torrents: 1)*') ($log.Question -replace "`r?`n", ' / ')
         $done = Wait-RpMessageBox -ProcessId $app.Process.Id -TimeoutSec 30
         $text = $done.Text
         Close-RpMessageBox $done 'OK'
-        Write-RpResult '4 add: the summary says one added, two left out' ($text -like '*Added 1 torrents*' -and $text -like '*2*left out*') ($text -replace "`r?`n", ' / ')
+        Write-RpResult '4 add: the summary says one added, two left out' ($text -like '*Torrents added from the backup: 1.*' -and $text -like '*Skipped: 2.*') ($text -replace "`r?`n", ' / ')
         $rows = Wait-RpSettled $web $Hashes.Values 120
         $bad = Test-RpTestState $rows
         Write-RpResult '4 add: all three in the list at 100 % (label and stop kept)' (-not $bad) $(if ($bad) { $bad } else { 'single back, rechecked to 100 %' })

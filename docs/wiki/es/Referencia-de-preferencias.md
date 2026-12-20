@@ -23,7 +23,7 @@ Los textos de abajo son versiones breves de esa ayuda integrada. Las velocidades
 
 | Ajuste | Qué hace |
 |---|---|
-| **Interfaz:** (idioma) | El idioma de los menús, los diálogos y la interfaz web. La primera opción sigue el idioma del sistema. Las ventanas de escritorio cambian en el siguiente inicio. |
+| **Interfaz:** (idioma) | El idioma de los menús, los diálogos y la interfaz web. La primera opción sigue el idioma del sistema. Las ventanas de escritorio cambian en el siguiente inicio. *Próxima versión.* Si el idioma del sistema o el que elija lleva la indicación **(descargar)**, Rookparcel descarga el archivo de idioma de GitHub y lo guarda junto con los ajustes. Reinicie la aplicación de escritorio después de la descarga. La interfaz web de rookparcel-nox cambia automáticamente. |
 | **Asociar con archivos .torrent** | Hace que esta copia de Rookparcel sea el programa que abre los archivos `.torrent`, solo para su cuenta de usuario. Un programa elegido en los ajustes de aplicaciones predeterminadas del propio sistema tiene prioridad sobre esto. |
 | **Asociar con enlaces magnet:** | Hace que esta copia de Rookparcel sea el programa que abre los enlaces `magnet:` en los que se hace clic en un navegador, solo para su cuenta de usuario. Con perfiles, solo un perfil puede tenerlos. |
 | **Comprobar asociación al iniciar** | Al iniciar, pregunta si debe asumir los archivos `.torrent` y los enlaces `magnet:` cuando Rookparcel no es el programa que los abre. Desactivado de forma predeterminada. |

@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-20_170129_1797782489
+Updated: 2026-12-20_170924_1797782964
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -42,10 +42,9 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 - **[Languages, accessibility and menu icons](docs/work/menus-a11y-languages.md)** (D110–D114).
   1.3.57 stays untagged. Complete the three tracks, then release the final patch after green CI.
-  1.3.58 adds menu icons, keyboard navigation and accessibility. 35 built-in languages,
-  33 downloads so far. Finish help, count-neutral wording and live checks. Review 28 candidates. Preserve the Windows General tab layout, native GTK menus and
-  AppKit conventions. Update the existing five website and wiki languages. Check a language
-  download from the actual tag. Only publication promotes Docker latest.
+  1.3.59 includes count-neutral text, keyboard navigation, menu icons, accessibility and
+  Web UI language switching. Finish help, review 28 candidates and check rendering and
+  desktop downloads. Verify the draft's real download. Only publication promotes Docker latest.
 - **[File > Export/Import (D109)](docs/work/backup.md).** Built and driven in every window
   (1.3.52-1.3.55): tests pass on all three systems, the GUI drivers in `tools/gui-drive/` pass
   every check, the Store cases and all cross-system imports. Left: BACKLOG "Backups".

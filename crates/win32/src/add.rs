@@ -98,7 +98,7 @@ const ID_NONE: u16 = 113;
 const ID_AGAIN: u16 = 114;
 const ID_BOX_SAVE: u16 = 115;
 const ID_BOX_CONTENTS: u16 = 116;
-/// The file filter over the list (D50's rule), its × and its "12 of 3,400 files".
+/// The file filter over the list (D50's rule), its × and its "Files: 12 of 3,400".
 const ID_FILTER: u16 = 117;
 const ID_FILTER_CLEAR: u16 = 118;
 const ID_FILTER_COUNT: u16 = 119;
@@ -323,13 +323,14 @@ fn template(points: Option<u16>, warning: bool) -> Vec<u16> {
     t.item(BUTTON, ID_COLLAPSE, PUSH, [82, 162 + dy, 64, 14], tr!(AddCollapseAll));
     // the file filter over the list (its hint set by `init`); the × and the count show while
     // it filters (`filter_changed`)
-    t.item(EDIT, ID_FILTER, LINE, [14, 179 + dy, 274, 13], "");
-    t.item(BUTTON, ID_FILTER_CLEAR, WS_CHILD | BS_PUSHBUTTON as u32, [290, 179 + dy, 14, 13], "\u{00d7}");
+    // Reserve room for the translated count with six-digit totals (D112).
+    t.item(EDIT, ID_FILTER, LINE, [14, 179 + dy, 244, 13], "");
+    t.item(BUTTON, ID_FILTER_CLEAR, WS_CHILD | BS_PUSHBUTTON as u32, [260, 179 + dy, 14, 13], "\u{00d7}");
     t.item(
         STATIC,
         ID_FILTER_COUNT,
         WS_CHILD | SS_RIGHT | SS_CENTERIMAGE | SS_NOPREFIX,
-        [308, 179 + dy, 98, 13],
+        [278, 179 + dy, 128, 13],
         "",
     );
     t.item(Class::Name("SysListView32"), ID_FILES, list, [14, 196 + dy, 392, 119], "");
@@ -1862,6 +1863,26 @@ mod tests {
         assert_eq!(g.rows(), open);
     }
 
+    #[test]
+    fn filter_count_fits_in_every_language() {
+        let mut clipped = Vec::new();
+        for l in rookparcel_frontend::lang::LANGUAGES {
+            rookparcel_frontend::lang::for_this_thread(l.code);
+            let f = Fixture::new(&FILES, setup());
+            unsafe {
+                let h = item(f.dlg, ID_FILTER_COUNT);
+                let r = rect_in(f.dlg, h);
+                let sample = tr!(FilesFilterCount, shown = "100,000", total = "100,000");
+                let need = crate::app::text_width(h, &sample);
+                if need > r.right - r.left {
+                    clipped.push((l.code, need, r.right - r.left));
+                }
+            }
+        }
+        rookparcel_frontend::lang::for_this_thread("en");
+        assert!(clipped.is_empty(), "FilesFilterCount (needed, available): {clipped:?}");
+    }
+
     /// Issue #22: in every language Expand All and Collapse All keep to the contents box, side by
     /// side without touching, and each is as wide as its text needs (`fit_texts` widens them).
     #[test]
@@ -2058,7 +2079,7 @@ mod tests {
             (0..f.rows()).map(|r| f.cell(r, 0)).collect::<Vec<_>>(),
             ["cd1", "a.bin", "b.bin", "cd2", "c.bin"]
         );
-        assert_eq!(f.text(ID_FILTER_COUNT), "3 of 4 files");
+        assert_eq!(f.text(ID_FILTER_COUNT), "Files: 3 of 4");
         assert!(shown(ID_FILTER_CLEAR) && shown(ID_FILTER_COUNT));
         assert_eq!(f.focus(), Some(0), "the focus starts again at the top");
         // type-ahead over the rows shown
@@ -2068,7 +2089,7 @@ mod tests {
         // Select None and a folder's check box act on the shown files only
         f.filter("cd1 a");
         assert_eq!(f.rows(), 2);
-        assert_eq!(f.text(ID_FILTER_COUNT), "1 of 4 files");
+        assert_eq!(f.text(ID_FILTER_COUNT), "Files: 1 of 4");
         f.click(ID_NONE);
         assert_eq!(f.prios(), [4, 0, 4, 4]);
         assert!(f.text(ID_T_SIZE).starts_with("68.5 kB of 88.0 kB selected"), "{}", f.text(ID_T_SIZE));
@@ -2085,10 +2106,10 @@ mod tests {
         assert_eq!(f.prios(), [4, 0, 4, 4]);
         assert!(!shown(ID_FILTER_CLEAR) && !shown(ID_FILTER_COUNT));
         assert_eq!(f.text(ID_FILTER_COUNT), "");
-        // nothing matches: no rows, "0 of 4 files"
+        // nothing matches: no rows, "Files: 0 of 4"
         f.filter("zzz");
         assert_eq!(f.rows(), 0);
-        assert_eq!(f.text(ID_FILTER_COUNT), "0 of 4 files");
+        assert_eq!(f.text(ID_FILTER_COUNT), "Files: 0 of 4");
     }
 
     #[test]

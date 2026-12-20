@@ -1420,6 +1420,35 @@ mod tests {
         }
     }
 
+    /// D112 uses one template for every count. Exercise the same substitution
+    /// used by the desktop and Web UI, including repeated placeholders.
+    #[test]
+    fn count_messages_keep_the_number_for_zero_one_and_many() {
+        let names = ["count", "added", "skipped", "shown", "secs"];
+        for language in LANGUAGES {
+            let table = language.table().unwrap().map(|(t, _)| t);
+            for &key in S::ALL {
+                let slots = placeholders(key.english());
+                if !slots.iter().any(|name| names.contains(name)) {
+                    continue;
+                }
+                let template = table.as_ref().map_or(key.english(), |t| t.get(key));
+                for n in [0, 1, 2, 100_000] {
+                    let args: Vec<_> = slots.iter().map(|&name| (name, &n as &dyn Display)).collect();
+                    let result = fill(template, &args);
+                    assert!(
+                        result.contains(&n.to_string()) && placeholders(&result).is_empty(),
+                        "{} {key:?}: {result}",
+                        language.code
+                    );
+                    if language.code == "en" && key == S::ImportConfirmAdd {
+                        assert_eq!(result, format!("Add from backup? (Torrents: {n})"));
+                    }
+                }
+            }
+        }
+    }
+
     /// The letter after a single `&`.
     fn mnemonic(text: &str) -> Option<char> {
         let mut chars = text.chars();

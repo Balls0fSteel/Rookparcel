@@ -165,7 +165,13 @@ N'ouvrez pas de ticket public. Utilisez le signalement privé de vulnérabilité
 
 **Est-il lié à µTorrent ou à qBittorrent ?** Non. Rookparcel recrée l'apparence et le comportement de µTorrent 2.2.1 mais n'utilise aucun de son code. Son moteur est un portage indépendant en Rust de libtorrent-rasterbar 2.0.11. Son API web suit la documentation publiée de qBittorrent pour que des outils tels que Sonarr puissent dialoguer avec lui.
 
-**Quelles langues parle-t-il ?** L'anglais et 34 autres, toutes intégrées. Il suit la langue de votre système ; choisissez-en une autre dans **Préférences > Général**. Les traductions sont automatiques ; les corrections sont bienvenues sous forme de tickets.
+**Quelles langues parle-t-il ?** L’anglais et 34 autres langues sont intégrés. La prochaine version proposera 33 langues supplémentaires à télécharger, soit 68 en tout. D’autres langues sont à l’étude. Rookparcel reprend par défaut la langue du système. Pour en choisir une autre, ouvrez **Préférences > Général > Interface**.
+
+Si la langue du système ou celle que vous choisissez porte la mention **(télécharger)**, Rookparcel télécharge le fichier de langue depuis GitHub et le conserve avec les réglages. Redémarrez ensuite l’application de bureau. L’interface web de rookparcel-nox change de langue automatiquement. Les traductions sont automatiques. Vous pouvez [proposer des corrections](https://github.com/Balls0fSteel/Rookparcel/issues).
+
+**Sauvegarde et changement d’édition**
+
+La version du Microsoft Store conserve ses propres réglages et sa propre liste de torrents. Windows supprime ce profil lorsque vous désinstallez cette version. Sauvegardez-le au préalable. Dans la prochaine version de bureau, **Fichier > Exporter/Importer** permettra de sauvegarder un profil dans un fichier ZIP et de le restaurer sur un autre ordinateur ou dans une autre édition. Copiez séparément les fichiers téléchargés. Si vous incluez les mots de passe et les clés, ils seront lisibles en clair dans le ZIP. [Sauvegarde et changement d’édition](Sauvegarder-et-déplacer-Rookparcel).
 
 **Qu'envoie Rookparcel, et à qui ?** La recherche de mises à jour télécharge un petit fichier depuis le site web du projet, sans rien sur vous ni sur vos torrents ; désactivez-la dans **Préférences > Général > Confidentialité**. Les recherches ne vont qu'aux sources de recherche que vous avez ajoutées. Comme tout client BitTorrent, Rookparcel montre votre adresse IP aux trackers, au DHT et aux pairs de vos torrents. Voir [Mettre à jour Rookparcel](Mettre-à-jour-Rookparcel).
 

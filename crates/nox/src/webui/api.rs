@@ -74,33 +74,51 @@ static STATIC_FILES: LazyLock<[StaticFile; 7]> = LazyLock::new(|| {
 
 /// `lang.js` for the current language: made at the first request and again after a switch
 /// (`lang::generation`); each one is leaked, as language switches are rare.
-static LANG_FILE: Mutex<Option<(usize, &'static StaticFile)>> = Mutex::new(None);
+static LANG_FILE: Mutex<Option<&'static LanguageFile>> = Mutex::new(None);
 
-fn lang_file() -> &'static StaticFile {
+struct LanguageFile {
+    generation: usize,
+    revision: String,
+    file: StaticFile,
+}
+
+fn lang_file() -> &'static LanguageFile {
     let mut cached = LANG_FILE.lock().unwrap_or_else(PoisonError::into_inner);
     let generation = lang::generation();
-    match *cached {
-        Some((g, f)) if g == generation => f,
-        _ => {
-            let body: &'static [u8] = Box::leak(lang_js().into_boxed_str()).as_bytes();
-            let f: &'static StaticFile =
-                Box::leak(Box::new(StaticFile::new("/lang.js", "text/javascript; charset=UTF-8", body)));
-            *cached = Some((generation, f));
-            f
+    if let Some(f) = *cached {
+        if f.generation == generation {
+            return f;
         }
     }
+    let (body, revision) = lang_js();
+    let file = StaticFile::new(
+        "/lang.js",
+        "text/javascript; charset=UTF-8",
+        Box::leak(body.into_boxed_str()).as_bytes(),
+    );
+    let f = Box::leak(Box::new(LanguageFile { generation, revision, file }));
+    *cached = Some(f);
+    f
+}
+
+/// A refreshed table can have the same code. Conversely, picking an unavailable
+/// language can reselect the same English fallback. Compare the actual page texts.
+pub(super) fn lang_revision() -> &'static str {
+    &lang_file().revision
 }
 
 /// `window.PA_LANG` for the page (`lang.js`, loaded before `app.js`): the language's code and
 /// every text of the string table by key, without the `&` mnemonics (D20, `frontend::lang`).
-pub fn lang_js() -> String {
+fn lang_js() -> (String, String) {
     let mut texts = Json::obj();
     for (key, text) in lang::entries() {
         texts.set(key, lang::plain(text));
     }
     let dir = if lang::right_to_left() { "rtl" } else { "ltr" };
-    let table = Json::obj().with("code", lang::current()).with("dir", dir).with("t", texts);
-    format!("window.PA_LANG = {};\n", table.to_json())
+    let mut table = Json::obj().with("code", lang::current()).with("dir", dir).with("t", texts);
+    let revision = Sha1::digest(table.to_json().as_bytes()).to_hex();
+    table.set("revision", revision.as_str());
+    (format!("window.PA_LANG = {};\n", table.to_json()), revision)
 }
 
 /// The page sets `default-src 'self'`: no inline script or style, nothing from elsewhere.
@@ -109,7 +127,7 @@ const PAGE_CSP: &str = "default-src 'self'; frame-ancestors 'self'; form-action 
 pub fn static_file(path: &str) -> Option<&'static StaticFile> {
     let path = if path == "/index.html" { "/" } else { path };
     if path == "/lang.js" {
-        return Some(lang_file());
+        return Some(&lang_file().file);
     }
     STATIC_FILES.iter().find(|f| f.path == path)
 }
@@ -2252,9 +2270,11 @@ mod tests {
 
     #[test]
     fn lang_js_carries_the_table_without_mnemonics() {
-        let js = lang_js();
+        let (js, revision) = lang_js();
+        assert_eq!(revision, lang_revision());
         let body = js.strip_prefix("window.PA_LANG = ").and_then(|b| b.strip_suffix(";\n")).unwrap();
         let table = json::parse(body).unwrap();
+        assert_eq!(table.get("revision").and_then(Json::as_str), Some(lang_revision()));
         assert_eq!(table.get("code").and_then(Json::as_str), Some("en"));
         assert_eq!(table.get("dir").and_then(Json::as_str), Some("ltr"));
         let texts = table.get("t").unwrap();

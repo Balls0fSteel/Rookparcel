@@ -2093,7 +2093,7 @@ mod tests {
         let window = TestWindow(dlg);
         let lv = unsafe { item(dlg, ID_LIST) };
         assert!(
-            pump_until(|| text(dlg, ID_STATUS).contains("Prowlarr: 3 results")),
+            pump_until(|| text(dlg, ID_STATUS).contains("Prowlarr — results: 3")),
             "{}",
             text(dlg, ID_STATUS)
         );
@@ -2120,8 +2120,8 @@ mod tests {
         // three enabled sources answer (the broken one with an error), the same three torrents
         assert!(pump_until(|| !text(dlg, ID_STATUS).contains("searching")), "{}", text(dlg, ID_STATUS));
         let status = text(dlg, ID_STATUS);
-        assert!(status.contains("Prowlarr: 3 results"), "{status}");
-        assert!(status.contains("jackett.lan: 3 results"), "{status}");
+        assert!(status.contains("Prowlarr — results: 3"), "{status}");
+        assert!(status.contains("jackett.lan — results: 3"), "{status}");
         assert!(status.starts_with("Prowlarr") && status.contains("\r\nBroken: refused"), "{status}");
         assert!(!status.contains(KEY), "the key is masked: {status}");
         assert!(!status.contains("Off"), "a switched-off source is not searched");
@@ -2174,7 +2174,11 @@ mod tests {
         start_in(dlg, "debian", Pick::Source(source_id(&sources()[1])));
         assert_eq!(text(dlg, ID_QUERY), "debian");
         assert_eq!(unsafe { send(item(dlg, ID_SOURCE), CB_GETCURSEL, 0, 0) }, 2);
-        assert!(pump_until(|| text(dlg, ID_STATUS) == "jackett.lan: 3 results"), "{}", text(dlg, ID_STATUS));
+        assert!(
+            pump_until(|| text(dlg, ID_STATUS) == "jackett.lan — results: 3"),
+            "{}",
+            text(dlg, ID_STATUS)
+        );
         assert_eq!(rows(lv)[0][0], "debian Bravo", "the Seeds sort stays");
         drop(window);
         assert_eq!(shared.borrow().results_window, None);
@@ -2344,7 +2348,7 @@ mod tests {
         click(f.dlg, ID_SRC_TEST);
         assert_eq!(text(f.dlg, ID_SRC_STATUS), "Prowlarr: testing...");
         assert!(
-            pump_until(|| text(f.dlg, ID_SRC_STATUS) == "Prowlarr: OK, 3 categories"),
+            pump_until(|| text(f.dlg, ID_SRC_STATUS) == "Prowlarr: OK. Categories: 3"),
             "{}",
             text(f.dlg, ID_SRC_STATUS)
         );

@@ -39,8 +39,9 @@ help.PrefUiLanguage=...
     upper case (`(&M)` for µTorrent): the Web UI removes `(&F)` only in that form.
   - Within one menu, and within one Preferences page (keys `Pref<Page>...`), no two texts may
     share an access key. The tray menu reuses File's items with Show or Hide, Start All, Stop
-    All and the two limits, so those must differ from each other too (the checker lists every
-    menu it compares).
+    All and the two limits, so those must differ from each other too. The checker and Rust
+    tests share the [menu and dialog groups](../crates/frontend/src/lang/access_keys.txt).
+    Keep the groups in sync when changing a menu or dialog.
 - A text that ends in `:` or `...` in English ends the same way (`：` and `…` also pass).
 - **Help texts** (`help.` lines) have no `&` and no placeholders. Where they name a control or
   menu item, use that item's text from this same file (without its `&`).
@@ -54,9 +55,10 @@ And by judgement:
   keep the English word, keep it.
 - **Tone:** short, neutral, the way the operating system's own menus and buttons in that
   language say it ("Settings", "Cancel", "Open").
-- **Counts:** there are no plural forms yet. A text with `{count}` must read acceptably for 1
-  and for many; when the language's grammar makes that hard, prefer a form such as
-  "Files: {count}".
+- **Counts (D112).** Write a single translation that works with 0, 1, 2 and 100000.
+  Use labels such as "Files: {count}" or "Add from backup? (Torrents: {count})"
+  where a sentence would need different plural forms. Check `{added}`, `{skipped}`,
+  `{shown}` and `{secs}` as well. This applies to screen reader summaries too.
 - **Width:** the Windows dialogs have fixed layouts; stay close to the English length where the
   language allows.
 
