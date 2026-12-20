@@ -299,9 +299,11 @@ mod tests {
     #[test]
     fn the_built_hashes_are_the_files() {
         for l in LANGUAGES.iter().filter(|l| l.is_download()) {
-            let text = file(l.code);
-            assert_eq!(l.sha256(), Some(&sha256_of_table(&text)), "{}", l.code);
-            assert_eq!(l.sha256(), Some(&sha256_of_table(&text.replace('\n', "\r\n"))), "{}", l.code);
+            // A Windows checkout may already have CRLF. Expanding it again creates CRCRLF.
+            let lf = file(l.code).replace("\r\n", "\n");
+            let crlf = lf.replace('\n', "\r\n");
+            assert_eq!(l.sha256(), Some(&sha256_of_table(&lf)), "{} LF", l.code);
+            assert_eq!(l.sha256(), Some(&sha256_of_table(&crlf)), "{} CRLF", l.code);
         }
         // the core set: English and the 34 from before D110
         assert_eq!(LANGUAGES.iter().filter(|l| !l.is_download()).count(), 35);

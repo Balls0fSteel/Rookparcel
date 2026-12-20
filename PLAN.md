@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-20_205158_1797796318
+Updated: 2026-12-20_210755_1797797275
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 

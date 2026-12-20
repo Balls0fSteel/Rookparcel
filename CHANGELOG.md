@@ -4,6 +4,13 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-20_210755_1797797275 — Windows line endings in the language test
+
+- The Windows CI checkouts already used CRLF. Expanding every LF again introduced
+  a second carriage return in the test. Construct both inputs from LF and check each
+  against the built table. All 633 enabled frontend tests passed on Windows with
+  all 93 tables in CRLF. No change to the programs or language files.
+
 ## 2026-12-20_205158_1797796318 — Release candidate 1.3.60 (since 1.3.51)
 
 - Desktop backups move settings and torrents across systems. All six cross-system
