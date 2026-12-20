@@ -4,6 +4,15 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-21_000035_1797807635 — Website navigation and button contrast
+
+- Fixed cream text on white buttons in the home page's light theme. The header now uses
+  the full Postal Rook stamp at both pixel densities, a clearer FAQ symbol and a book for
+  Guide. Compact language links and larger system buttons fit phone screens.
+- The strict offline build and 48 site tests passed. Checked all 34 pages in headless Chrome
+  at seven widths in both themes. The two guide buttons measured at least 8:1 contrast
+  across the sampled default, hover and keyboard focus states.
+
 ## 2026-12-20_232112_1797805272 — Rookparcel 1.3.60 published
 
 - [GitHub](https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.60) marked 1.3.60 stable at 22:18 UTC on 2026-12-20. Verified all 20 download links in each of the five website languages, the news feed and `update.txt`. Macs below macOS 26 stay on 1.2.153.

@@ -555,6 +555,17 @@ class Languages(unittest.TestCase):
 
 
 class WholeBuild(unittest.TestCase):
+    def test_toolbar_icons_in_every_language(self):
+        sprite = ET.parse(HERE / "img" / "icons.svg")
+        symbols = {element.get("id") for element in sprite.findall("{*}symbol")}
+        for page in HERE.rglob("*.html"):
+            text = page.read_text(encoding="utf-8")
+            toolbar = text.split('<ul class="toolbar">')[1].split("</ul>")[0]
+            self.assertIn('icons.svg#i-help"', toolbar, page)
+            self.assertIn('icons.svg#i-guide"', toolbar, page)
+            for icon in re.findall(r'icons\.svg#([^"]+)', text):
+                self.assertIn(icon, symbols, page)
+
     def test_home_and_donate_offer_both_providers_in_all_languages(self):
         links = ["https://www.paypal.com/ncp/payment/2UDQNM8TGRUA4",
                  "https://github.com/sponsors/Balls0fSteel"]
@@ -562,7 +573,7 @@ class WholeBuild(unittest.TestCase):
             folder = HERE if code == "en" else HERE / code
             home = (folder / "index.html").read_text(encoding="utf-8")
             donate = (folder / "donate.html").read_text(encoding="utf-8")
-            self.assertIn('href="donate.html"', home.split("</nav>")[0], code)
+            self.assertIn('href="donate.html"', home.split("</header>")[0], code)
             for page, group in [(home, "hero-support"), (donate, "cta-buttons")]:
                 row = page.split(f'<p class="{group}">', 1)[1].split("</p>", 1)[0]
                 self.assertCountEqual(re.findall(r'href="([^"]+)"', row), links, code)
@@ -578,7 +589,7 @@ class WholeBuild(unittest.TestCase):
                          "news.html", "benchmarks.html", "donate.html", "install.html"):
                 text = (out / page).read_text(encoding="utf-8")
                 self.assertNotIn("<!-- build:", text, page)
-                nav = text.split("</nav>")[0]
+                nav = text.split('<ul class="toolbar">')[1].split("</ul>")[0]
                 self.assertIn(f'href="https://github.com/{REPO}/discussions">Forum</a>', nav, page)
                 self.assertIn('href="news.html"', nav, page)  # every page links the news
 

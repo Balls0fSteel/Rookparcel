@@ -140,7 +140,9 @@ def lang_menu(rel: Path, out: Path) -> str:
         target = name if (folder / name).is_file() else "index.html"
         href = up + ("" if c == "en" else c + "/") + target
         cur = ' aria-current="true"' if c == code else ""
-        items.append(f'<li><a href="{esc(href)}" hreflang="{c}" lang="{c}"{cur}>{esc(label)}</a></li>')
+        items.append(f'<li><a href="{esc(href)}" hreflang="{c}" lang="{c}"{cur} '
+                     f'aria-label="{esc(label)}" title="{esc(label)}">'
+                     f'<span>{esc(label)}</span><span class="lang-short" aria-hidden="true">{c.upper()}</span></a></li>')
     return ('<nav class="langs" aria-label="Language / Langue / Idioma / Sprache / Nyelv">'
             '<ul>' + "".join(items) + "</ul></nav>")
 

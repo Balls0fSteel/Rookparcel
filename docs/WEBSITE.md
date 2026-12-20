@@ -27,7 +27,7 @@ only) copies them to `_site/` and fills in the newest release from the GitHub re
 | `site/404.html` | Served by Pages for any missing path; its `<base>` makes its links start at the site's root |
 | `site/css/style.css` | All styles: colour tokens for light and dark (`prefers-color-scheme`), layout down to 360 px |
 | `site/js/site.js` | The script of the home and Download pages (about 20 lines): shows the visitor's own system's download line and marks its section; the pages work without it |
-| `site/img/icons.svg` | A sprite of 15 of the app's own UI symbols, and `i-heart`, drawn for the Donate link (the bold family, `assets/ui-icon-explorations/svg-size/bold/24`); the page sets their colour. News uses `i-rss` |
+| `site/img/icons.svg` | The toolbar symbols are drawn for 18–20 px. FAQ uses `i-help` and Guide uses `i-guide` (an open book). The other symbols come from the app's bold family. CSS sets their colour. |
 | `site/img/add-new-torrent.png` | A copy of `docs/screenshots/add-new-torrent.png` |
 | `site/img/screenshot-windows.png` | The main window on Windows, shown on the home page (added separately; the build warns while it is missing) |
 | `site/build.py` | The build (below) |
@@ -35,7 +35,8 @@ only) copies them to `_site/` and fills in the newest release from the GitHub re
 
 The app icon is not copied into `site/`: the build takes 16, 32, 64, 128 and 256 px from
 `assets/patina-icons/exports/app/<family>/`, the family `assets/patina-icons/app-icon.txt`
-names, so the site follows the app when the brand changes. The build adds `?v=<hash of the
+names, so the site follows the app when the brand changes. The header uses the 64 and 128 px
+stamps so the same bird appears at both pixel densities. The build adds `?v=<hash of the
 icon PNGs>` to every page's favicon and `apple-touch-icon` links: browsers keep a favicon per
 page and ignore a changed file at the same URL, so only a new URL makes them show a new icon. Screenshots should stay small (a PNG
 of the window at 100 % scaling, run through an optimiser); the build gives every local PNG
