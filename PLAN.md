@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-20_213825_1797799105
+Updated: 2026-12-20_232112_1797805272
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -19,6 +19,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Now
 
+- **[1.3.60 published](docs/releases/1.3.60.md) (1.3.52–1.3.60, 2026-12-20).** Desktop backups, 93 languages, keyboard controls, menu icons and accessibility (D109–D114). [Release checks](docs/work/done/menus-a11y-languages.md#release-verification). Docker `latest` matches the versioned image. Protocol 30 and peer ID `-RP1017-` are unchanged.
 - **Privacy.** Coordinate publication of the rewritten history before fetching old branches or tags. Existing clones and release downloads may retain older files.
 - **[1.3.39 published](docs/releases/1.3.39.md) (1.3.27–1.3.39, 2026-12-14).** #30 seeding at the limit and UPnP renewals, [Selected Size](docs/work/done/selected-size.md) (protocol 29), [Peer dl.](docs/work/done/peer-rate.md), [donations](docs/work/done/donation-links.md), peer ID `-RP1017-`. Answer #30, #32 and #33. Snaps: [GTK upload](docs/work/snap.md) needs CLI login.
 - **[Mac signing and Homebrew](docs/work/macos-homebrew.md)** stopped at the owner's request after Apple returned code 7000 twice. Developer ID signing passed locally. The team lacks notarization access. No further retries planned.
@@ -33,16 +34,13 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - **Renamed PaTorrent to Rookparcel** (D59, 1.2.5). Open: upgrading a real PaTorrent 1.2 install on each platform.
 - **Artwork:** the app icon is the Postal Rook (D60; [small marks](docs/art/postal-rook-small-2026-11-05/README.md), the stamp from 48 px in `assets/rookparcel-icons`); toolbar candidate C since 1.2.99 (D90, [candidates](docs/art/toolbar-candidates-2026-12-02/README.md)).
 - **Releases.** [Notes](docs/releases/) through 1.3.60 and 1.2.153 (macOS 11–15). Open: RELEASING.md step 5 by hand for 1.2.63-1.2.69; BACKLOG "Security review 1.2.63", "Files tab sort and the unfocused selection", "Trackers and Peers tab sort", a macOS swarm-test flake.
-- **Version texts.** README, the five wiki editions and site news are prepared for 1.3.60. Skip BRIEF.md when copying to the wiki.
+- **Version texts.** README, the five wiki editions and site news are at 1.3.60. Skip BRIEF.md when copying to the wiki.
 - **UI lock (D69, released in 1.2.54; D71's off switch in 1.2.63):** a 4-6 digit PIN hides all three GUIs' windows in the tray; Ctrl or Option at start, or `--reset-lock`, removes a forgotten one; wiki page `Locking-Rookparcel`. Open: BACKLOG "UI lock".
 - **Benchmarks:** [BENCHMARKS.md](docs/BENCHMARKS.md) (on the website; 10,000 torrents in 67.5 MB, qBittorrent 612 MB). BACKLOG "Disk and storage": the SHA-1 suspect without SHA-NI, an unreproduced 10,000-listing delay.
 - Scale baselines: [plan snapshot](docs/archive/PLAN-2026-11-13.md); the low-end gate (item 5) is open.
 
 ## Next steps
 
-- **[1.3.60](docs/releases/1.3.60.md)** (D110–D114). [Draft checks](docs/work/done/menus-a11y-languages.md#release-verification)
-  passed on `19cee277`. Publication is the owner's step. Afterward verify Docker
-  latest against the release digest, stable links and update.txt, and sync the wiki.
 - **[File > Export/Import (D109)](docs/work/backup.md).** Built and driven in every window
   (1.3.52-1.3.55): tests pass on all three systems, the GUI drivers in `tools/gui-drive/` pass
   every check, the Store cases and all cross-system imports. Left: BACKLOG "Backups".

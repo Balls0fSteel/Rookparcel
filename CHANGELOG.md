@@ -4,6 +4,13 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-20_232112_1797805272 — Rookparcel 1.3.60 published
+
+- [GitHub](https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.60) marked 1.3.60 stable at 22:18 UTC on 2026-12-20. Verified all 20 download links in each of the five website languages, the news feed and `update.txt`. Macs below macOS 26 stay on 1.2.153.
+- Published 55 wiki pages including the five backup guides. All 208 source files matched the wiki. Docker `latest` and `1.3.60` share the release digest for Linux amd64 and arm64.
+- An Apple silicon upgrade from 1.3.51 preserved all 10,000 test torrent IDs through two starts. Both daemons restarted in a median 0.356 s. All 14 local 1 GiB transfers verified.
+- Store and Snap submissions remain separate. Automatic winget submission was disabled. Scoop still listed 1.3.51 at publication.
+
 ## 2026-12-20_213825_1797799105 — Rookparcel 1.3.60 draft verified
 
 - Tagged `19cee277` after 43 green jobs. All 18 release jobs passed. Checked every
