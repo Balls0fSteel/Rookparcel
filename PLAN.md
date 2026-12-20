@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-20_012440_1797726280
+Updated: 2026-12-20_164601_1797781561
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -40,16 +40,12 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Next steps
 
-- **[Menu icons, accessibility, more languages](docs/work/menus-a11y-languages.md)** (planned
-  2026-12-19). **Wave 1 of D110 (1.3.56): 33 new languages, 68 in all**, machine-translated
-  and model-reviewed, not yet by native speakers. **D111 (1.3.57):** they are downloaded when
-  chosen (the core 35 stay compiled in), saving 1.32 MB per binary; a real download from the
-  release tag is first possible once 1.3.57 is tagged. Next: plural forms (C0) for all 67
-  tables, help texts for the 34 older ones, the per-script look (C0), wave 2 (~28, as
-  downloads). Not started: menu icons (Mac none, Win32 a dozen short), Win32's drawn views for
-  screen readers, Options-menu access-key clashes in 24 old tables (B1). Open: GTK menu icons,
-  Mac standard items, website/wiki languages. Next release: the site's and wiki FAQ's "34 more
-  languages" become 67 (33 of them downloaded).
+- **[Languages, accessibility and menu icons](docs/work/menus-a11y-languages.md)** (D110–D114).
+  1.3.57 stays untagged. Complete the three tracks, then release the final patch after green CI.
+  35 built-in languages, 33 downloads so far. Finish help, count-neutral wording and access
+  keys. Review 28 candidates. Preserve the Windows General tab layout, native GTK menus and
+  AppKit conventions. Update the existing five website and wiki languages. Check a language
+  download from the actual tag. Only publication promotes Docker latest.
 - **[File > Export/Import (D109)](docs/work/backup.md).** Built and driven in every window
   (1.3.52-1.3.55): tests pass on all three systems, the GUI drivers in `tools/gui-drive/` pass
   every check, the Store cases and all cross-system imports. Left: BACKLOG "Backups".

@@ -11,6 +11,7 @@ import io
 import json
 import os
 import plistlib
+import re
 import shutil
 import sys
 import tempfile
@@ -91,10 +92,14 @@ class Native(unittest.TestCase):
         self.assertEqual(p['LSMinimumSystemVersion'], '26.0')  # D95's floor over the binaries' 11.0
         self.assertEqual(p['CFBundleShortVersionString'], '1.2.6')
         self.assertEqual(p['RookparcelVersion'], '1.2.6-dev.abc1234')
-        self.assertEqual(len(p['CFBundleLocalizations']), 35)
-        self.assertEqual(p['CFBundleLocalizations'][0], 'en')
-        for code in ('de', 'he', 'pt-BR', 'zh-Hans', 'zh-Hant'):
-            self.assertIn(code, p['CFBundleLocalizations'])
+        # Check the app's registry independently of the bundler's directory scan.
+        with open(os.path.join(ROOT, 'crates', 'frontend', 'src', 'lang', 'mod.rs'), encoding='utf-8') as f:
+            registry = f.read().split('pub const LANGUAGES:', 1)[1].split('];', 1)[0]
+        supported = re.findall(r'(?:code:|(?:translated|downloaded)!\()\s*"([^"]+)"', registry)
+        codes = p['CFBundleLocalizations']
+        self.assertEqual(codes[0], 'en')
+        self.assertEqual(len(codes), len(set(codes)))
+        self.assertCountEqual(codes, supported)
         self.assertEqual(p['CFBundleURLTypes'][0]['CFBundleURLSchemes'], ['magnet'])
         self.assertEqual(p['CFBundleDocumentTypes'][0]['CFBundleTypeExtensions'], ['torrent'])
         self.assertEqual(p['UTImportedTypeDeclarations'][0]['UTTypeIdentifier'], 'org.bittorrent.torrent')

@@ -122,7 +122,8 @@ fn build_version() -> (String, String) {
     // it, else HEAD's commit (a test build, `ROOKPARCEL_BUILD=-dev.<commit>` included); the tag
     // without git (a packager's tarball of the release)
     let commit = git(&["rev-parse", "HEAD"]);
-    let tagged = commit.is_some() && git(&["tag", "--points-at", "HEAD"]).unwrap_or_default().lines().any(|t| t == tag);
+    let tagged = commit.is_some()
+        && git(&["tag", "--points-at", "HEAD"]).unwrap_or_default().lines().any(|t| t == tag);
     let reference = match &commit {
         Some(c) if !tagged => c.clone(),
         _ => tag,

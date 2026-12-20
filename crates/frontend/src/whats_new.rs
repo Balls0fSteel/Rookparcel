@@ -49,9 +49,9 @@ fn always(_: &Options) -> bool {
 
 /// The languages D110's first wave added in 1.3.56.
 const WAVE_1: &[&str] = &[
-    "af", "az", "be", "bn", "bs", "es-419", "et", "eu", "fil", "gl", "gu", "hi", "hy", "is", "ka",
-    "kk", "kn", "lt", "lv", "mk", "ml", "mr", "ms", "nn", "pa", "sl", "sq", "sr-Latn", "sw", "ta",
-    "te", "ur", "uz",
+    "af", "az", "be", "bn", "bs", "es-419", "et", "eu", "fil", "gl", "gu", "hi", "hy", "is", "ka", "kk",
+    "kn", "lt", "lv", "mk", "ml", "mr", "ms", "nn", "pa", "sl", "sq", "sr-Latn", "sw", "ta", "te", "ur",
+    "uz",
 ];
 
 /// Whether the system's language (`system`, best first) is one of the new ones and not the one

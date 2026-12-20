@@ -34,7 +34,7 @@ clicked: step 7 of [Steps](#steps).
 | `rookparcel-nox-<version>-macos-arm64.tar.gz`, `-macos-x86_64.tar.gz` | `rookparcel-nox` (system libraries only: TLS is Secure Transport, D9), the two texts | `macos-26` (x86_64 cross-built) |
 | `rookparcel-icons-<version>.zip`, `rookparcel-icon-pack-bold-<version>.zip` | icon packs (D91, [ICON-PACKS.md](ICON-PACKS.md)): every built-in icon in the pack layout to start a pack from, and "Bold 1.2" (the toolbar before 1.2.99); [`tools/icon-packs/make_packs.py`](../tools/icon-packs/make_packs.py), standard library only | `ubuntu-24.04`, in the release job |
 | `SHA256SUMS` | the files' SHA-256 | |
-| `ghcr.io/balls0fsteel/rookparcel-nox:<version>`, `:latest` | not a release file: the container image of `rookparcel-nox` ([`Dockerfile`](../Dockerfile), Debian bookworm-slim with OpenSSL 3) for `linux/amd64` and `linux/arm64`, pushed to GitHub's registry; `:latest` only for a version without a suffix (see [Container image](#container-image)) | `ubuntu-24.04`, `ubuntu-24.04-arm` |
+| `ghcr.io/balls0fsteel/rookparcel-nox:<version>`, `:latest` | not a release file: the container image of `rookparcel-nox` ([`Dockerfile`](../Dockerfile), Debian bookworm-slim with OpenSSL 3) for `linux/amd64` and `linux/arm64`, pushed to GitHub's registry; `:latest` only after publication as the latest stable main release (see [Container image](#container-image)) | `ubuntu-24.04`, `ubuntu-24.04-arm` |
 
 The tarballs' binaries use the system's glibc, OpenSSL 3 and GTK 4 (4.12 or later), as Ubuntu
 24.04 has them, so they run on distributions about that age or newer. The AppImages carry their
@@ -265,14 +265,22 @@ artifact per platform, named `<version>-dev.<commit>`, and makes no release.
 
 ### Container image
 
-On a tag the `docker` jobs build the image natively on each architecture's runner, start it
-(`--version`) and push it by digest; once the draft release is made, `docker-manifest` joins
-the two under `ghcr.io/balls0fsteel/rookparcel-nox:<version>` (and `:latest` without a
-suffix). The tags exist before the draft is published, so a dropped draft also needs its image
-version deleted (the package's **Package settings** on GitHub) and `:latest` pointed back with
-`docker buildx imagetools create -t ghcr.io/balls0fsteel/rookparcel-nox:latest
-ghcr.io/balls0fsteel/rookparcel-nox:<previous version>`. A dry run builds both images and
-pushes nothing. CI builds and starts the amd64 image when a change touches the `Dockerfile`,
+On a tag the `docker` jobs build the image natively on each runner, push it by digest and
+start that digest with `--version`. After both pass, `docker-manifest` joins the two under
+`ghcr.io/balls0fsteel/rookparcel-nox:<version>`. The draft release records the index digest
+in a hidden `<!-- rookparcel-nox sha256:… -->` comment. Preserve that comment when editing
+the notes. If you drop a draft, remove its versioned image in **Package settings** on
+GitHub. The draft leaves `:latest` alone.
+
+After publishing, check [Promote Docker latest](../.github/workflows/docker-latest.yml).
+It accepts only a stable `vX.Y.Z` release on main that GitHub marks latest. It checks the
+versioned image against the recorded digest, verifies Linux amd64 and arm64, checks GitHub
+latest again and copies the index by digest to `:latest` without rebuilding. Compare the
+two tags with `docker buildx imagetools inspect`. For a registry or API outage, rerun
+the publication workflow once service returns. If the digest or a platform is missing,
+check the original Release run and the versioned image before retrying.
+
+A dry run builds both images and pushes nothing. CI builds and starts the amd64 image when a change touches the `Dockerfile`,
 `.dockerignore` or `contrib/docker`.
 
 - **The first push only:** a new GHCR package is private. On GitHub, open the profile's

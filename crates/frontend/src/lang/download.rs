@@ -94,8 +94,13 @@ impl Reject {
 type Fetcher = fn(&str, Option<FetchProxy>) -> Result<Vec<u8>, String>;
 
 fn fetch(url: &str, proxy: Option<FetchProxy>) -> Result<Vec<u8>, String> {
-    let opts =
-        FetchOptions { proxy, max_size: MAX_TABLE, timeout: TIMEOUT, no_downgrade: true, ..FetchOptions::default() };
+    let opts = FetchOptions {
+        proxy,
+        max_size: MAX_TABLE,
+        timeout: TIMEOUT,
+        no_downgrade: true,
+        ..FetchOptions::default()
+    };
     let resp = http_get(url, &opts).map_err(|e| e.to_string())?;
     if let Some(to) = resp.redirect() {
         return Err(format!("HTTP {} -> {to}", resp.status));
@@ -104,7 +109,12 @@ fn fetch(url: &str, proxy: Option<FetchProxy>) -> Result<Vec<u8>, String> {
 }
 
 /// The worker's part: fetches `lang`'s table, checks it and writes it to `path`.
-fn get(lang: &'static Language, path: PathBuf, fetcher: Fetcher, proxy: Option<FetchProxy>) -> Result<usize, Reject> {
+fn get(
+    lang: &'static Language,
+    path: PathBuf,
+    fetcher: Fetcher,
+    proxy: Option<FetchProxy>,
+) -> Result<usize, Reject> {
     let body = fetcher(&url(lang.code), proxy).map_err(Reject::Fetch)?;
     let text = String::from_utf8(body).map_err(|_| Reject::Mismatch)?;
     if lang.sha256() != Some(&sha256_of_table(&text)) {
@@ -176,7 +186,9 @@ impl Downloads {
             .find(|l| l.code.eq_ignore_ascii_case(code))
             .filter(|l| l.is_download() && l.kept_path().is_some() && !l.current_here());
         // a new language, or the same one after a failure (OK in Preferences tries again)
-        if want.map(|l| l.code) != self.want.map(|l| l.code) || (self.error.is_some() && self.running.is_none()) {
+        if want.map(|l| l.code) != self.want.map(|l| l.code)
+            || (self.error.is_some() && self.running.is_none())
+        {
             self.want = want;
             self.error = None;
             self.next = want.map(|_| Instant::now());
@@ -239,7 +251,13 @@ impl Downloads {
         log
     }
 
-    fn done(&mut self, lang: &'static Language, result: Result<usize, Reject>, held: bool, log: &mut Vec<String>) {
+    fn done(
+        &mut self,
+        lang: &'static Language,
+        result: Result<usize, Reject>,
+        held: bool,
+        log: &mut Vec<String>,
+    ) {
         let wanted = self.want.is_some_and(|w| w.code == lang.code);
         match result {
             Ok(bytes) => {
@@ -348,7 +366,10 @@ mod tests {
         assert_eq!(d.error(), Some(&Reject::Mismatch));
         assert_eq!(log.len(), 1, "{log:?}");
         assert!(kept().is_none() && !dir.join("lang/hi.lng.part").exists());
-        assert!(d.next.is_some_and(|t| t > Instant::now() + RETRY - Duration::from_secs(60)), "an hour later");
+        assert!(
+            d.next.is_some_and(|t| t > Instant::now() + RETRY - Duration::from_secs(60)),
+            "an hour later"
+        );
         // OK in Preferences tries again at once
         d.configure("hi", &[]);
         assert!(d.error().is_none() && d.next.is_some_and(|t| t <= Instant::now()));
@@ -398,7 +419,8 @@ mod tests {
         assert_eq!(wanted(&d), None);
         assert_eq!(crate::lang::best_match(&sys("es-MX")), "es-419");
         // an older version's table is used, and the new one fetched
-        std::fs::write(dir.join("lang/es-419.lng"), file("es-419").replacen("MenuFile=", "MenuFile=x", 1)).unwrap();
+        std::fs::write(dir.join("lang/es-419.lng"), file("es-419").replacen("MenuFile=", "MenuFile=x", 1))
+            .unwrap();
         assert!(lang("es-419").available() && !lang("es-419").current_here());
         d.configure("hi", &[]);
         d.configure("", &sys("es-MX"));

@@ -5575,7 +5575,8 @@ fn geoip_timer(a: &mut App) {
 
 /// Once a second: a downloaded language that is due (D111), through the feeds' proxy.
 fn languages_timer(a: &mut App) {
-    let lines = a.languages.tick(|| FetchProxy::from_settings(&Options::load(&a.prefs, &a.save_path).settings));
+    let lines =
+        a.languages.tick(|| FetchProxy::from_settings(&Options::load(&a.prefs, &a.save_path).settings));
     for line in lines {
         a.detail.push_log(format!("{} {line}", now_hms()));
     }

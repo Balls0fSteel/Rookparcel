@@ -934,7 +934,13 @@ mod tests {
         let keys: Vec<&str> = f.st.ctls.iter().map(|c| c.key).collect();
         assert_eq!(
             keys,
-            ["ui.language", "transfer_cap_enabled", "disk_in_order", "disk_slow_downloads", "files.add_collapsed"]
+            [
+                "ui.language",
+                "transfer_cap_enabled",
+                "disk_in_order",
+                "disk_slow_downloads",
+                "files.add_collapsed"
+            ]
         );
         // the first page (the new languages) shows the language choice only; the second
         // (backups) no setting; the third (the transfer cap) its check box only; the fourth

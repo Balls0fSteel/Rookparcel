@@ -699,12 +699,12 @@ jobs:
           path: digests/*
           retention-days: 1
 
-  # The image's tags, once every release file has built: ghcr.io/balls0fsteel/rookparcel-nox:
-  # <version>, and :latest for a version without a suffix. The package is private until the
-  # owner makes it public once (docs/RELEASING.md).
+  # Only the versioned image exists while the owner checks the draft.
   docker-manifest:
     if: github.ref_type == 'tag'
-    needs: [version, docker, release]
+    needs: [version, docker, windows, linux, nox-static, appimage, appimage-start, flatpak, macos]
+    outputs:
+      digest: ${{ steps.manifest.outputs.digest }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -722,20 +722,28 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Tag the image
+        id: manifest
         working-directory: digests
         env:
           IMAGE: ghcr.io/balls0fsteel/rookparcel-nox
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          tags=(-t "$IMAGE:$VERSION")
-          case "$VERSION" in *-*) ;; *) tags+=(-t "$IMAGE:latest") ;; esac
-          docker buildx imagetools create "${tags[@]}" $(printf "$IMAGE@sha256:%s " *)
+          sources=()
+          for digest in *; do
+            [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || exit 1
+            sources+=("$IMAGE@sha256:$digest")
+          done
+          test "${#sources[@]}" = 2
+          docker buildx imagetools create --metadata-file ../metadata.json -t "$IMAGE:$VERSION" "${sources[@]}"
+          digest=$(jq -er '.["containerimage.descriptor"].digest' ../metadata.json)
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
           docker buildx imagetools inspect "$IMAGE:$VERSION"
           echo "Image: \`$IMAGE:$VERSION\` (linux/amd64, linux/arm64)" >> "$GITHUB_STEP_SUMMARY"
 
   release:
     if: github.ref_type == 'tag'
-    needs: [version, windows, linux, nox-static, appimage, appimage-start, flatpak, macos]
+    needs: [version, docker-manifest]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -755,14 +763,16 @@ jobs:
       - name: Draft release
         env:
           GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ needs.docker-manifest.outputs.digest }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           args=(--draft --title "Rookparcel $VERSION")
           case "$VERSION" in *-*) args+=(--prerelease) ;; esac
           if [ -f "docs/releases/$VERSION.md" ]; then
-            args+=(--notes-file "docs/releases/$VERSION.md")
+            cp "docs/releases/$VERSION.md" notes.md
           else
-            args+=(--notes "Release notes: see CHANGELOG.md. Checksums: SHA256SUMS.")
+            echo "Release notes: see CHANGELOG.md. Checksums: SHA256SUMS." > notes.md
           fi
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" "${args[@]}" \
+          printf '\n\n<!-- rookparcel-nox %s -->\n' "$DIGEST" >> notes.md
+          gh release create --notes-file notes.md "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" "${args[@]}" \
             files/rookparcel-* files/Rookparcel-* files/SHA256SUMS

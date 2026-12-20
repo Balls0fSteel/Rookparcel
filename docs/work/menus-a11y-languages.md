@@ -1,15 +1,22 @@
 # Menu icons, accessibility and shortcuts, more languages
 
-Planned 2026-12-19_205355_1797710035 from the owner's three wishes. C2 (wave 1, 33 languages)
-was built 2026-12-20 in 1.3.56; the rest is not started. Each
-track stands on its own: take one, mark its checklist, and leave the others alone. Read the
-"Questions for the owner" first: B3 waits on a spike and the owner's choice; C has its
-direction (D110) but Q5 (binary size) is decided after wave 1.
+## Release checklist
 
-Rules that apply to every track: the patch-version bump (AGENTS.md, D37) with each program
-change; new strings go into every shipped table (`crates/frontend/lang/*.lng`, 68 today) in the same change, as
-D109 did; run builds and tests with `nice -n 19`; GUI checks through `tools/gui-drive/` rather
-than by taking the owner's screen.
+D112–D114 replace the open choices in the original survey. Use one release after 1.3.57.
+Bump the patch per program change. Keep the 35 core languages and download the rest.
+Use count-neutral wording throughout. Retain the five documentation languages.
+
+- [x] Check Mac localizations against the language registry, include the two new CI targets
+  and move Docker latest promotion to publication. Offline checks passed.
+- [ ] Fix counts and access keys and cover menus and dialogs in tests.
+- [ ] Verify keyboard, screen reader and icon behavior on each platform (A and B below).
+  Keep GTK menus native and match AppKit for standard items. Keep the Windows General
+  drawing and expose the existing fields through UI Automation.
+- [ ] Translate missing help, review the next language group, then check rendering (C).
+- [ ] Update release notes, packaging and documentation. Verify builds and benchmarks,
+  review the outgoing history, push main and wait for green CI on the same commit.
+- [ ] Tag and check the draft, real language download and versioned Docker image.
+  Keep latest unchanged until publication.
 
 ## What the survey found (2026-12-19)
 
@@ -37,8 +44,7 @@ Icons come from `rookparcel_frontend::icons::UiIcon` (Win32, GTK) and SF Symbols
   Shutdown's choices, the profile list) stay icon-less on purpose: the mark takes that place.
   The torrent context menu, the tray menu, the Files/RSS/Add menus were not listed item by item.
 - **GTK:** menus are text only, on purpose: GTK 4 popover menus hide an item's icon when it has
-  a label (`GtkModelButton` shows it only in "iconic" button rows). GNOME's guidelines also
-  say not to put icons in menus. So GTK needs an owner decision, not code (Q1).
+  a label (`GtkModelButton` shows it only in "iconic" button rows). Keep the native menus (D113).
 - **Web UI:** not audited.
 
 ### Accessibility (screen readers)
@@ -81,7 +87,7 @@ Icons come from `rookparcel_frontend::icons::UiIcon` (Win32, GTK) and SF Symbols
   `CFBundleLocalizations`), the Web UI and nox; the Windows setup has all 35 too.
 - **Gaps inside those 35:**
   - The 371 **help texts** (D55, the description pane and F1) are English in every language.
-  - **Plurals:** the tables have no plural forms; 69 strings take `{n}`/`{count}`. Russian,
+  - **Plurals:** the tables have no plural forms; 39 non-comment strings take `{n}`/`{count}`. Russian,
     Polish, Czech, Arabic and others need several forms.
   - Native review is still open for hu/tr and hr/sr (PLAN).
   - The **Store listing** declares only `en-US` (`packaging/msix/AppxManifest.xml`
@@ -99,30 +105,6 @@ Icons come from `rookparcel_frontend::icons::UiIcon` (Win32, GTK) and SF Symbols
   Uyghur) use the existing `rtl` flag. Some locale names map badly to our codes, for example
   Latin American Spanish (`es-419`) and Serbian in Latin script (`sr-Latn`). Today `sr` is
   Cyrillic.
-
-## Questions for the owner
-
-1. **GTK menu icons:** leave GTK menus text only, as GTK 4 and GNOME intend (recommended), or
-   build custom menu rows to show icons anyway?
-2. **Mac standard items:** give our own items symbols that match AppKit's (recommended), and
-   also give symbols to items AppKit leaves bare, such as Quit and the Torrent menu's toggles?
-3. ~~How many languages~~ **Answered 2026-12-19 (D110):** "it's okay if we support most
-   languages that we can". Track C below turns that into criteria and two waves.
-4. **Website and wiki:** keep 5, or bring them up to the app's languages? Each extra language
-   there means 28 wiki pages and the site's strings, kept current on every change.
-   Recommended: keep 5 for now; revisit after wave 1.
-5. **Binary size (new, from D110):** the tables are compiled into every binary (D26). A full
-   table with its help texts is about 50 KB deflated (strings ~25 KB, help ~22 KB), so ~95
-   languages add about 4.5 MB to each binary (`rookparcel-nox` is 5.9 MB today). Keep them all
-   compiled in (recommended: one file stays one file, and it is still far below other clients),
-   or compile in a core set and offer the rest as `.lng` downloads? **Measured after wave 1
-   (2026-12-20):** the 33 new tables deflate to 1.30 MB in all (40 KB each; Indic scripts take
-   three bytes a letter); the 34 older ones, still without help texts, are 0.62 MB. So wave 1
-   adds 1.3 MB to every binary; their help texts would add ~0.7 MB more, wave 2 ~1.1 MB.
-   **Answered 2026-12-20 ("Core set plus downloads"): D111**, built in 1.3.57. The core (English
-   and the 34 older languages) stays compiled in; wave 1 and later are fetched from the
-   release tag when chosen and checked against a SHA-256 in the binary (`lang/download.rs`).
-   `rookparcel-nox` went from 7.28 MB to 5.95 MB.
 
 ## Track A: menu icons
 
@@ -148,7 +130,7 @@ on a short written list of items left bare on purpose), and a test keeps it that
 - [ ] A5 A test per GUI: every command in a menu has an icon or is on the allow-list. Mac's
   tree is plain data and testable anywhere; on Win32, build `main_menu()` in the window
   tests and walk it.
-- [ ] A6 GTK only if Q1 says so.
+- [ ] A6 Keep GTK menus native.
 - [ ] A7 Check on screen through the gui-drive tools: light, dark, 100-200 % DPI, an RTL
   language (mirrored menus may mirror bitmaps: BACKLOG).
 
@@ -156,7 +138,7 @@ on a short written list of items left bare on purpose), and a test keeps it that
 
 Done when Narrator (Windows), Orca (GTK) and VoiceOver (Mac) can reach and read every control
 of the main window and the main dialogs; no window has two accelerators on one key; and no
-menu or dialog has two items with one access key in any of the 35 languages, all backed by tests.
+menu or dialog has two items with one access key in any of the shipped languages, all backed by tests.
 
 ### B1 Shortcut and access-key tests (start here: cheap, no decisions)
 
@@ -193,11 +175,8 @@ menu or dialog has two items with one access key in any of the 35 languages, all
 
 ### B3 Win32 drawn views (larger; after B2 shows the scale)
 
-- [ ] Make the General tab readable. Options: (a) answer `WM_GETOBJECT` with a UI Automation
-  provider (`IRawElementProviderSimple` and fragments) that exposes each field as a text
-  element; (b) rebuild the General tab from read-only Static/Edit controls. (b) is simpler and
-  gives selection and copy for free, but costs paint speed and the 2.2.1 look. Choose with the
-  owner after a spike.
+- [ ] Make General readable through UI Automation, keeping its layout. Check field
+  navigation, Copy and Copy All while scrolling and switching torrents.
 - [ ] Pieces map, Speed graph, scheduler grid and cap chart: give each a name and a value
   summary ("312 of 2,048 pieces", "down 1.2 MB/s, up 80 kB/s"), like the Mac's `RPCanvas`. The
   scheduler grid also needs keyboard editing if it lacks it.
@@ -213,7 +192,7 @@ menu or dialog has two items with one access key in any of the 35 languages, all
 
 The owner's direction: as many languages as we can do well. Done when waves 1 and 2 ship,
 every table (old and new) has its help texts, counts read correctly in every language, and the
-binary-size question (Q5) is settled.
+35 core languages remain available offline (D111).
 
 **A language goes in when all three hold:**
 
@@ -228,11 +207,8 @@ binary-size question (Q5) is settled.
 
 ### C0 Before adding languages (prerequisites)
 
-- [ ] **Plural forms first:** otherwise every new table would be redone. Design it as a new
-  decision: CLDR plural categories with `Key[one]=`/`Key[few]=`/`Key[many]=`/`Key[other]=` lines
-  and a small built-in rule table per language (CLDR's rules are short; no new dependency),
-  or reword the 69 counted strings so no noun follows a number ("Files: 3"). Keep the `.lng`
-  format readable for translators and the table tests strict (placeholders per form).
+- [ ] **Count-neutral wording (D112).** Use labels such as “Files: 3” so counts work
+  without changing the translation format. Check zero, one and several items.
 - [ ] **Scripts:** add a test table in Devanagari (hi), one in Khmer (km), one in Myanmar
   (my) and one RTL with a new script feature (ur, Nastaliq fonts). Look at Win32's hand-drawn
   text (General tab, status bar, list cells, the toolbar's search box) on the Windows VM, GTK
@@ -253,7 +229,7 @@ binary-size question (Q5) is settled.
 
 - [ ] Translate the 371 help texts (`help.<Key>=` lines) into the 34 tables, in batches by
   language, checked by the existing tests (placeholders, line breaks).
-- [ ] Plural forms in the 34 tables (after C0).
+- [ ] Count-neutral text in every table (D112).
 - [ ] Store listing: add the languages to `AppxManifest.xml` `<Resources>`; check whether the
   Store wants per-language listing text (docs/STORE.md, docs/work/msix.md). The owner uploads.
 - [ ] Ask for native reviewers in the release notes or an issue (hu/tr, hr/sr first).
@@ -294,12 +270,11 @@ Amharic `am`, Khmer `km`, Lao `lo`, Burmese `my`, Nepali `ne`, Sinhala `si`, Odi
 Assamese `as`, Mongolian `mn` (Cyrillic), Kyrgyz `ky`, Tajik `tg`, Turkmen `tk`, Tatar `tt`,
 Sorani Kurdish `ckb` (RTL), Pashto `ps` (RTL), Uyghur `ug` (RTL), Welsh `cy`, Irish `ga`,
 Maltese `mt`, Luxembourgish `lb`, Hausa `ha`, Yoruba `yo`, Igbo `ig`, Zulu `zu`, Xhosa `xh`,
-Somali `so`, Esperanto `eo` (no OS support, but a long FOSS tradition: criterion 1 waived
-if the owner wants it), Quechua `qu`. Expect several to fail criterion 2; that is fine.
+Somali `so`, Esperanto `eo` ([GNOME supports it](https://l10n.gnome.org/teams/eo/)), Quechua `qu`. Expect several to fail criterion 2; that is fine.
 
 ### For each wave
 
-- [ ] Write each table with its help texts and plural forms, checked by the tests and the
+- [ ] Write each table with its help texts and count-neutral wording, checked by the tests and the
   back-translation sample (criterion 2).
 - [ ] Add it to `LANGUAGES` (with `rtl`), the NSIS `MUI_LANGUAGE` list where NSIS 3 has the
   language (its `Contrib/Language files`; otherwise the setup stays English for it) and
@@ -310,8 +285,7 @@ if the owner wants it), Quechua `qu`. Expect several to fail criterion 2; that i
 - [ ] Add a new language as `downloaded!` (D111), not `translated!`.
 - [ ] Screenshot a sample (one per script) through `tools/gui-drive/` on each GUI.
 
-### C4 Website and wiki (only if Q4 says so)
+### C4 Website and wiki
 
-- [ ] `site/i18n/<code>.json` and `site/build.py` for each new site language;
-  `docs/wiki/<code>/` per BRIEF.md. Five languages today; each new one is 28 pages to keep
-  current with every change.
+- [ ] Update the five current languages for the release, including download behavior,
+  shortcuts and backups. Keep publication news off main until the draft is published.

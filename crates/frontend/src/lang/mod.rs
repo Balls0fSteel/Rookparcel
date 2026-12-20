@@ -488,8 +488,8 @@ fn canonical(name: &str) -> Option<String> {
 /// The regions whose Spanish is `es-419`'s: Latin America (`419`), the Caribbean and the United
 /// States, as lower-case subtags.
 const AMERICAS: &[&str] = &[
-    "419", "ar", "bo", "cl", "co", "cr", "cu", "do", "ec", "gt", "hn", "mx", "ni", "pa", "pe", "pr",
-    "py", "sv", "us", "uy", "ve",
+    "419", "ar", "bo", "cl", "co", "cr", "cu", "do", "ec", "gt", "hn", "mx", "ni", "pa", "pe", "pr", "py",
+    "sv", "us", "uy", "ve",
 ];
 
 /// What `ui.language` names: its code, or for an empty choice the system's language.
