@@ -729,9 +729,10 @@ def store_line() -> str:
     """The Microsoft Store beside the Windows download: a button and what it means."""
     return ('<p class="dl-store"><a class="btn btn-ghost btn-small" href="' + STORE_URL + '">'
             + t("Get it from the Microsoft Store") + "</a> "
-            + t("Free; Windows installs and updates it, with no SmartScreen warning. "
-                "A new version reaches the Store after Microsoft's review. {link}More{end}.",
-                link='<a href="#store">', end="</a>") + "</p>")
+            + t("Free, with automatic updates from Microsoft.") + "</p>"
+            + "<p><strong>" + t("Uninstalling the Store app deletes its private profile.")
+            + '</strong> <a href="#store">' + t("How to keep your settings and torrent list")
+            + "</a>.</p>")
 
 
 def pick_block(release: Optional[Release], releases_url: str, held: list = ()) -> str:

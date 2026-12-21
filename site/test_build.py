@@ -578,6 +578,21 @@ class WholeBuild(unittest.TestCase):
                 row = page.split(f'<p class="{group}">', 1)[1].split("</p>", 1)[0]
                 self.assertCountEqual(re.findall(r'href="([^"]+)"', row), links, code)
 
+    def test_store_profile_warning_in_every_language(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "_site"
+            b.build(out, SAMPLE, REPO, "/Rookparcel/")
+            for code in b.LANGS:
+                folder = out if code == "en" else out / code
+                page = (folder / "download.html").read_text(encoding="utf-8")
+                card = page.split('data-for="windows" hidden>')[1].split("</div>")[0]
+                warning = "Uninstalling the Store app deletes its private profile."
+                self.assertIn(f'<strong>{b.load_strings(code).get(warning, warning)}</strong>', card, code)
+                self.assertIn('href="#store"', card, code)
+                details = page.split('id="store">')[1].split('class="cta-buttons"')[0]
+                self.assertIn('class="note store-profile"', details, code)
+                self.assertIn('href="faq.html#settings"', details, code)
+
     def test_build_from_sample(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "_site"

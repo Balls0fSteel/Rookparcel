@@ -4,6 +4,13 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-21_171313_1797869593 — Microsoft Store profile warning on Download
+
+- The Windows chooser now warns that uninstalling removes the Store app’s private profile.
+  All five editions explain how to import it before switching and which downloads stay on disk.
+- Passed 49 site tests, a strict build with published release data and 40 headless browser
+  checks of the download pages and backup links with and without JavaScript.
+
 ## 2026-12-21_000035_1797807635 — Website navigation and button contrast
 
 - Fixed cream text on white buttons in the home page's light theme. The header now uses

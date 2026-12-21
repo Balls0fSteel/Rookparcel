@@ -581,7 +581,9 @@ main { display: block; padding-bottom: 3rem; }
 .dl-card .alt { color: var(--muted); font-size: .92rem; overflow-wrap: anywhere; }
 .dl-btn { font-size: 1.15rem; }
 .dl-card .dl-store { margin-top: .7rem; padding-top: .7rem; border-top: 1px solid var(--border); }
-.dl-store .btn { margin-right: .4rem; }
+.dl-store .btn { margin: 0 .4rem .3rem 0; }
+.store-profile { background: var(--warn-bg); border-color: var(--warn-line); margin-bottom: 1rem; }
+.store-profile p:last-child { margin-bottom: 0; }
 .dl-file {
   display: block;
   font-family: var(--mono);
