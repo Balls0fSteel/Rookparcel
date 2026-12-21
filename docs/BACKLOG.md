@@ -435,6 +435,12 @@ globe and pylon, dedicated 48/64 px drawings, a Web UI globe matching the networ
   magnet and a `.torrent`, a result already in the list); the drop-down's
   look beside the box under other themes; Alt+Down and Escape in the box; RTL.
   As in GTK, no source can drop its stored key: remove and add it again.
+- UI Automation (2026-12-21, 1.3.61 on the Windows ARM64 VM): selecting the Logger tab and
+  expanding the Options menu bar item often return `UIA_E_ELEMENTNOTAVAILABLE` (0x80040200),
+  though the tab does switch (the issue #42 check retried, and posted Ctrl+P's command for
+  Preferences). `tools/gui-drive/windows` does neither yet. Find out whether the main
+  window's tab strip and menu bar recreate their providers on the action (a screen reader
+  would see the same).
 
 ## GTK desktop checks and limitations
 
@@ -522,6 +528,13 @@ That broad check does not establish that every detailed case below was tried.
   hosts, list/Trackers textures, About and DPIs beyond 100%. The chosen family is
   provisionally Verdigris via `app-icon.txt`; non-MSVC Windows builds retain a
   generic icon and Explorer may cache an old icon after a swap.
+- amd64 under `qemu-user` on the Debian VM (2026-12-21): three tests fail there and pass
+  natively, also on 1.3.60 (`081df894`): `webui::tests::a_cancelled_magnet_removed_in_the_same_batch_runs_no_added_program`,
+  `unix::signals_stop_cleanly_and_notify_systemd` (nox daemon test) and
+  `app::tests::the_added_program_runs_for_a_magnet_after_its_dialogs_ok_only`. All start
+  programs or send signals, which qemu-user handles its own way; native amd64 CI is the
+  reference. Copying the tree from the Mac with `tar` stores accented file names
+  decomposed: normalise them to NFC on Linux, or `backup::guide::tests::the_pages_are_written` fails.
 
 ## Themes (researched 2026-11-02_110639_1793613999; theme pass 2026-11-09_152030_1794234030)
 
@@ -1080,6 +1093,9 @@ is never the password (and the start says so), and `--webui-pass-file` / Docker'
 - Web seeds: check displayed URLs/client names in a running GUI. Partial-file availability/per-file
   redirects can leave an unaligned boundary piece without a usable seed, as in
   libtorrent.
+- `dht::routing_table::tests::routing_table_v4` failed once on the Windows ARM64 VM
+  (2026-12-21) at `table.size().0 >= bucket_size * 10`, the assertion libtorrent's own test
+  makes, then passed 30 runs in a row. Random ids; widen it only if it recurs.
 
 ### libtorrent 2.0.16 and 2.1.3 follow-ups (triaged 2026-12-04_184719_1796406439)
 

@@ -4,6 +4,22 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-21_180246_1797872566 — IP filter Logger lines tested on every platform (issue #42, 1.3.61)
+
+- Real loopback runs blocked a seeder with an `ipfilter.dat` holding a non-rule line, with the
+  period at 1 minute. Every run showed: the unused list at start, the rule count and skipped
+  line, one blocked line for repeated connects, and the summary a minute later.
+- nox Web UI (`tools/nox-e2e/ipfilter_log.py`, `.ps1`): all 93 tables passed on the Mac, on
+  Debian arm64 and on Windows ARM64. 12 languages passed on amd64 under qemu.
+- GUIs: the Mac app in Hungarian; GTK in en, hu, ar and ja (20 checks); Win32 in en, hu, ar
+  and ko (24 checks). GTK and Win32 showed `ip_filter_log_minutes` at 1 on Advanced. Arabic
+  displays right to left on screen.
+- Suites: 45 Mac app tests passed. On Debian arm64, 2,303 tests passed (core, frontend, nox,
+  GTK). On Windows, 2,529 of 2,530 passed; one DHT flake passed 30 reruns. Three qemu-only
+  amd64 failures also occur on 1.3.60; all are in `docs/BACKLOG.md`.
+- Parallel Web UI logins from one address can trip the 5-failure ban, since each counts as
+  failed until its hash check ends (SEC-03). The PowerShell check logs in once.
+
 ## 2026-12-21_171313_1797869593 — Microsoft Store profile warning on Download
 
 - The Windows chooser now warns that uninstalling removes the Store app’s private profile.
