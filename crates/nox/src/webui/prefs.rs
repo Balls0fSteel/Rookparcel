@@ -31,7 +31,7 @@ use std::path::{Path, PathBuf};
 use rookparcel_core::{IpFilter, IpFilterLoad, ProxyType, Settings, TorrentFlags};
 use rookparcel_frontend::exclude;
 use rookparcel_frontend::help;
-use rookparcel_frontend::ip_filter_list;
+use rookparcel_frontend::{ip_filter_list, ip_filter_log};
 use rookparcel_frontend::lang::{self, H, S};
 use rookparcel_frontend::network;
 use rookparcel_frontend::options::{self, GuiOptions};
@@ -2387,8 +2387,11 @@ fn commit_read(
         let now = unix_now();
         match list {
             Some((file, Ok(l))) => {
+                let counts = l.counts();
                 shared.handle.set_ip_filter(l.filter);
-                st.push_log(None, tr!(LogIpFilterRules, count = l.rules, path = file.display()), now)
+                for line in ip_filter_log::load_lines(file.display(), &Ok(counts)) {
+                    st.push_log(None, line, now);
+                }
             }
             // a kept copy that no longer loads: the rules in force stay until the next fetch
             Some((file, Err(e))) => {
@@ -2706,17 +2709,16 @@ pub(crate) fn restore(shared: &Shared, st: &mut State, loaded_ip_filter: Option<
             return;
         };
         if loaded_ip_filter != Some(file.as_path()) {
-            match shared.handle.load_ip_filter(&file) {
-                Ok(n) => {
-                    st.push_log(None, tr!(LogIpFilterRules, count = n, path = file.display()), unix_now())
-                }
-                Err(e) => {
-                    st.push_log(None, tr!(LogIpFilterError, path = file.display(), error = e), unix_now())
-                }
+            let r = shared.handle.load_ip_filter(&file).map_err(|e| e.to_string());
+            for line in ip_filter_log::load_lines(file.display(), &r) {
+                st.push_log(None, line, unix_now());
             }
         }
     } else if loaded_ip_filter.is_some() {
         shared.handle.set_ip_filter(IpFilter::new());
+    } else if let Some(line) = ip_filter_log::unused_line(&st.prefs.gui(), &shared.settings_dir) {
+        // issue #42: an unused list is not taken for one in force
+        st.push_log(None, line, unix_now());
     }
 }
 
@@ -3912,6 +3914,60 @@ mod tests {
         assert_eq!(refused.0, "ipfilter.path");
         assert_eq!(reads.get(), 2);
         assert_eq!(shared.lock().prefs.ip_filter_path, list.to_string_lossy());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Issue #42: at start a list left unused by a filter that is off is said; a list's lines
+    /// that are not rules are counted; a blocked address is logged once per period and summed
+    /// up at its end, in a period from the Advanced setting.
+    #[test]
+    fn the_logger_says_whether_the_ip_filter_is_used_and_whom_it_blocked() {
+        use rookparcel_core::{Alert, BlockReason};
+        use std::time::{Duration, Instant};
+        let dir = std::env::temp_dir().join(format!("nox-prefs-ipf-log-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let session = rookparcel_core::Session::start_mock(Settings::default(), Default::default());
+        let shared = State::shared_for_tests(session.handle(), dir.clone());
+        let logged = |shared: &Shared, text: &str| shared.lock().log.iter().any(|l| l.text.contains(text));
+        let file = dir.join("ipfilter.dat");
+        let unused = tr!(LogIpFilterUnused, path = file.display());
+        // off, no list: nothing; off with a list: said
+        *shared.lock() = state();
+        restore(&shared, &mut shared.lock(), None);
+        assert!(!logged(&shared, &unused));
+        std::fs::write(&file, "9.9.9.9\nnot a rule\n").unwrap();
+        restore(&shared, &mut shared.lock(), None);
+        assert!(logged(&shared, &unused));
+        // on: the rules, then the line skipped
+        shared.lock().prefs.ip_filter = true;
+        restore(&shared, &mut shared.lock(), None);
+        assert!(logged(&shared, &tr!(LogIpFilterRules, count = 1, path = file.display())));
+        assert!(logged(&shared, &tr!(LogIpFilterSkipped, path = file.display(), count = 1)));
+        // the blocks: one line for the address on two ports; the port filter keeps its line
+        let blocked = |addr: &str, reason| Alert::PeerBlocked { id: None, addr: addr.parse().unwrap(), reason };
+        let port = blocked("8.8.8.8:1", BlockReason::PortFilter);
+        let first = tr!(LogIpFilterBlocked, addr = "9.9.9.9");
+        {
+            let mut st = shared.lock();
+            st.log_line(&blocked("9.9.9.9:6881", BlockReason::IpFilter), 0);
+            st.log_line(&blocked("9.9.9.9:51413", BlockReason::IpFilter), 0);
+            st.log_line(&port, 0);
+            assert_eq!(st.log.iter().filter(|l| l.text == first).count(), 1);
+            assert!(st.log.iter().any(|l| l.text == port.message()));
+            let t = Instant::now();
+            let summary = tr!(LogIpFilterBlockedSummary, minutes = 60, count = 1);
+            st.block_log_tick(0, t);
+            assert!(!st.log.iter().any(|l| l.text == summary), "the period is not over");
+            st.block_log_tick(0, t + Duration::from_secs(61 * 60));
+            assert!(st.log.iter().any(|l| l.text == summary));
+            // Advanced at 0: no more lines for blocked peers
+            st.settings.ip_filter_log_minutes = 0;
+            let before = st.log.len();
+            st.log_line(&blocked("9.9.9.7:1", BlockReason::IpFilter), 0);
+            st.block_log_tick(0, t + Duration::from_secs(200 * 60));
+            assert_eq!(st.log.len(), before);
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -361,6 +361,7 @@ fn commands_round_trip() {
         transfer_cap_enabled: true,
         transfer_cap_mib: 7,
         transfer_cap_adapter: "name:wwan0".into(),
+        ip_filter_log_minutes: 5,
         ..Default::default()
     };
     let commands = vec![

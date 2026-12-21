@@ -40,6 +40,7 @@ use rookparcel_frontend::icons::{Icon, network_icon};
 use rookparcel_frontend::import::{self, Begin, Client};
 use rookparcel_frontend::integration::{Integration, MINIMIZED};
 use rookparcel_frontend::ip_filter_list::{self, IpFilterList};
+use rookparcel_frontend::ip_filter_log;
 use rookparcel_frontend::lang::{self, gtk_mnemonic};
 use rookparcel_frontend::limits;
 use rookparcel_frontend::model::TorrentList;
@@ -141,6 +142,8 @@ struct App {
     /// The IP filter's list from the web (D75, Preferences > BitTorrent); `None` in a remote
     /// window, whose server keeps its own filter.
     ip_list: Option<IpFilterList>,
+    /// The IP filter's blocked peers in the Logger (issue #42).
+    block_log: ip_filter_log::BlockLog,
     /// The peers' countries (D82, `peers.resolve_country`): DB-IP's database, downloaded while
     /// the option is on. A remote window has one too: the lookups are made here, in a cache of
     /// its own server's settings folder.
@@ -2223,6 +2226,7 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
             ip_list: remote.is_none().then(|| {
                 IpFilterList::new(Some(paths::settings_dir()), ip_filter_list::Config::of(&opts.gui))
             }),
+            block_log: ip_filter_log::BlockLog::new(opts.settings.ip_filter_log_minutes),
             geoip: GeoIp::of(Some(paths::settings_dir()), &opts.gui),
             languages: {
                 let mut d = lang::download::Downloads::new();
@@ -2243,6 +2247,11 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
         // it, and nothing until the first fetch brings one
         if opts.gui.ip_filter && remote.is_none() {
             load_ip_filter(a, &opts.gui);
+        } else if remote.is_none() {
+            // issue #42: an unused list is not taken for one in force
+            if let Some(line) = ip_filter_log::unused_line(&opts.gui, &paths::settings_dir()) {
+                a.detail.push_log(format!("{} {line}", now_hms()));
+            }
         }
     });
     // the Files tab's view as last left (D62): the rows and the menus' check mark
@@ -2310,8 +2319,12 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
             ip_list_timer(a);
             geoip_timer(a);
             languages_timer(a);
-            let list = &a.list;
             let now = std::time::Instant::now();
+            // issue #42: the blocked peers' summary when the period is over
+            if let Some(line) = a.block_log.tick(now) {
+                a.detail.push_log(format!("{} {line}", now_hms()));
+            }
+            let list = &a.list;
             let step = a.auto_shutdown.check(list.ids().filter_map(|id| list.get(id)), now);
             (step, a.updates.due(now))
         });
@@ -3340,6 +3353,13 @@ fn on_alerts() {
                 Alert::TrackerError { .. } | Alert::ScrapeFailed { .. } => {}
                 // "received N peers" after every announce: the Trackers tab has the numbers
                 Alert::TrackerReply { .. } | Alert::DhtReply { .. } => {}
+                // issue #42: the IP filter's blocks, once per address per period
+                other if ip_filter_log::blocked_ip(&other).is_some() => {
+                    let ip = ip_filter_log::blocked_ip(&other).unwrap();
+                    for line in a.block_log.on_blocked(ip, std::time::Instant::now()) {
+                        a.detail.push_log(format!("{} {line}", now_hms()));
+                    }
+                }
                 other => {
                     let name = other.torrent().and_then(|id| a.list.get(id)).map(|st| st.name.clone());
                     a.detail.push_log(match name {
@@ -5364,7 +5384,7 @@ fn preferences_at(page: Option<&str>) {
             with_app(|a| {
                 let r = a.handle.load_ip_filter(path).map_err(|e| e.to_string());
                 log_ip_filter(a, path, &r);
-                r
+                r.map(|c| c.rules)
             })
             .unwrap_or_else(|| Err(tr!(ErrNotRunning).to_owned()))
         }),
@@ -5435,6 +5455,10 @@ fn preferences_at(page: Option<&str>) {
 /// Stores `o` and hands it to the engine and the window.
 fn apply_options(a: &mut App, o: &Options) {
     let old = Options::load(&a.prefs, &a.save_path);
+    // issue #42: a new period length ends the one under way
+    if let Some(line) = a.block_log.set_minutes(o.settings.ip_filter_log_minutes, std::time::Instant::now()) {
+        a.detail.push_log(format!("{} {line}", now_hms()));
+    }
     a.listen.set_configured(settings::listen_port(&o.settings));
     o.store(&mut a.prefs);
     save_prefs(a);
@@ -5609,12 +5633,10 @@ fn show_resolve_countries(on: bool) {
     }
 }
 
-fn log_ip_filter(a: &mut App, path: &std::path::Path, r: &Result<usize, String>) {
-    let line = match r {
-        Ok(n) => format!("{} {}", now_hms(), tr!(LogIpFilterRules, count = n, path = path.display())),
-        Err(e) => format!("{} {}", now_hms(), tr!(LogIpFilterError, path = path.display(), error = e)),
-    };
-    a.detail.push_log(line);
+fn log_ip_filter(a: &mut App, path: &std::path::Path, r: &Result<rookparcel_core::IpFilterCounts, String>) {
+    for line in ip_filter_log::load_lines(path.display(), r) {
+        a.detail.push_log(format!("{} {line}", now_hms()));
+    }
 }
 
 // ---- trackers added to new downloads (D66) ----------------------------------------------------

@@ -168,7 +168,13 @@ Each line of a list is one rule:
 2. Choose the block list file in the box below. Left empty, Rookparcel uses `ipfilter.dat` in its settings folder.
 3. Click **Reload** to load it now and see how many rules it holds ("N rules loaded."), or click **OK** to load it with the other settings.
 
-The list is loaded at start and on Apply. The Logger writes "IP filter: N rules from ..." or the error. If a new list cannot be read, the rules loaded before stay in force.
+The list is loaded at start and on Apply. The Logger writes "IP filter: ... (rules loaded: N)" or the error. If a new list cannot be read, the rules loaded before stay in force.
+
+*New in 1.3.61.* More IP filter lines in the Logger:
+
+- **Lines that are not rules.** After the rule count, "IP filter: ...: lines skipped (not a rule): N" when part of the list is in another format. A list that loads 0 rules is usually not a block list at all.
+- **A list that is not used.** While the filter is off, the Logger says at start that a list in place is not used: "IP filter off: ... is not used".
+- **Blocked peers.** The first time the filter blocks an address, the Logger names it ("IP filter: blocked 203.0.113.7"), at most 20 addresses in a period. Repeats are not logged again. When the period ends, one line counts the addresses blocked in it: "IP filter: peers blocked (last 60 min): N". No line appears while nothing is blocked. The period is the Advanced setting `ip_filter_log_minutes`, 1 to 60 minutes (60 by default); 0 logs no blocked peers.
 
 In the Web UI there is no Reload button: the list loads when you apply.
 

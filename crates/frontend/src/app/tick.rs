@@ -28,6 +28,10 @@ impl Core {
         self.rss_timer();
         self.tracker_list_timer();
         self.ip_list_timer();
+        // issue #42: the blocked peers' summary when the period is over
+        if let Some(line) = self.block_log.tick(now) {
+            self.log(line);
+        }
         self.geoip_timer();
         self.languages_timer();
         let list = &self.list;

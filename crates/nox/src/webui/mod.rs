@@ -59,6 +59,7 @@ use rookparcel_core::{
 use rookparcel_frontend::exclude::Pending;
 use rookparcel_frontend::geoip::GeoIp;
 use rookparcel_frontend::ip_filter_list::{self, IpFilterList};
+use rookparcel_frontend::ip_filter_log::{self, BlockLog};
 use rookparcel_frontend::options::GuiOptions;
 use rookparcel_frontend::scheduler::{Mode, Schedule, Scheduler};
 use rookparcel_frontend::scrape::Scrapes;
@@ -711,6 +712,9 @@ pub(crate) struct State {
     /// The last [`LOG_LINES`] alert lines, oldest first.
     pub log: VecDeque<LogLine>,
     log_seq: u64,
+    /// The IP filter's blocked peers in the Logger (issue #42), its period from
+    /// `settings.ip_filter_log_minutes`.
+    block_log: BlockLog,
     /// Speed history per torrent some client is (or was lately) looking at.
     pub speed: HashMap<TorrentId, SpeedRing>,
     /// Torrents (by hash) the user paused rather than stopped, so the cells say "Paused"
@@ -1521,6 +1525,7 @@ impl WebUi {
                 removals: 0,
                 log: VecDeque::new(),
                 log_seq: 0,
+                block_log: BlockLog::default(),
                 speed: HashMap::new(),
                 user_paused,
                 pending_top: HashSet::new(),
@@ -1736,12 +1741,15 @@ impl WebUi {
             ip_filter_list::list_file(&st.prefs.gui(), &self.shared.settings_dir)?
         };
         // read without the State lock (SEC-05)
-        let line = match self.shared.handle.load_ip_filter(&file) {
-            Ok(n) => tr!(LogIpFilterRules, count = n, path = file.display()),
-            Err(e) => tr!(LogIpFilterKept, path = file.display(), error = e),
+        let lines = match self.shared.handle.load_ip_filter(&file) {
+            Ok(c) => ip_filter_log::load_lines(file.display(), &Ok(c)),
+            Err(e) => vec![tr!(LogIpFilterKept, path = file.display(), error = e)],
         };
-        self.shared.lock().push_log(None, line.clone(), unix_now());
-        Some(line)
+        let mut st = self.shared.lock();
+        for line in &lines {
+            st.push_log(None, line.clone(), unix_now());
+        }
+        Some(lines.join("\n* "))
     }
 
     /// Points the owner's "Move completed downloads" helper at the Directories preferences
@@ -2030,6 +2038,8 @@ impl WebUi {
         if ticked {
             st.tick += 1;
             st.sample_speeds();
+            // issue #42: the blocked peers' summary when the period is over
+            st.block_log_tick(unix_now(), Instant::now());
         }
         if ticked && !hosted {
             self.shared.run_scheduler(&mut st, false);
@@ -2293,9 +2303,18 @@ impl State {
         };
     }
 
-    /// Appends an alert's line to the Logger ring: `name: message` for a torrent's alert.
+    /// Appends an alert's line to the Logger ring: `name: message` for a torrent's alert; the IP
+    /// filter's blocks once per address per period (issue #42).
     fn log_line(&mut self, a: &Alert, now: i64) {
         let torrent = a.torrent();
+        if let Some(ip) = ip_filter_log::blocked_ip(a) {
+            let at = Instant::now();
+            self.sync_block_log(now, at);
+            for line in self.block_log.on_blocked(ip, at) {
+                self.push_log(torrent, line, now);
+            }
+            return;
+        }
         let message = match a {
             // the GUIs' translated line (`frontend::app::alerts`)
             Alert::TransferCap { event, used, limit } => {
@@ -2311,6 +2330,22 @@ impl State {
             _ => message,
         };
         self.push_log(torrent, text, now);
+    }
+
+    /// The blocked peers' period follows the Advanced setting; a new length ends the period
+    /// under way, with its summary.
+    fn sync_block_log(&mut self, now: i64, at: Instant) {
+        if let Some(line) = self.block_log.set_minutes(self.settings.ip_filter_log_minutes, at) {
+            self.push_log(None, line, now);
+        }
+    }
+
+    /// Once a second: the blocked peers' summary when the period is over.
+    fn block_log_tick(&mut self, now: i64, at: Instant) {
+        self.sync_block_log(now, at);
+        if let Some(line) = self.block_log.tick(at) {
+            self.push_log(None, line, now);
+        }
     }
 
     pub(crate) fn push_log(&mut self, torrent: Option<TorrentId>, text: String, time: i64) {
@@ -2944,6 +2979,7 @@ impl State {
             removals: 0,
             log: VecDeque::new(),
             log_seq: 0,
+            block_log: BlockLog::default(),
             speed: HashMap::new(),
             user_paused: HashSet::new(),
             pending_top: HashSet::new(),

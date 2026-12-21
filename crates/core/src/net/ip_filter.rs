@@ -241,6 +241,21 @@ pub struct IpFilterLoad {
     pub invalid: usize,
 }
 
+impl IpFilterLoad {
+    /// What the list held, without the filter (for the Logger: issue #42).
+    pub fn counts(&self) -> IpFilterCounts {
+        IpFilterCounts { rules: self.rules, invalid: self.invalid }
+    }
+}
+
+/// [`IpFilterLoad`]'s counts: the blocking rules added and the lines skipped.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct IpFilterCounts {
+    pub rules: usize,
+    /// Lines that were neither a rule, a comment nor blank.
+    pub invalid: usize,
+}
+
 enum Rule {
     Block(IpAddr, IpAddr),
     /// An `ipfilter.dat` line with a level above 127.

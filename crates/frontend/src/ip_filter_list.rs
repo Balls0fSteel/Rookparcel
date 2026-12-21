@@ -588,7 +588,8 @@ impl IpFilterList {
         let shown = redact(&url);
         match result {
             Ok(Some((l, validators))) => {
-                log.push(tr!(LogIpFilterRules, count = l.rules, path = shown));
+                log.push(tr!(LogIpFilterRules, count = l.rules, path = &shown));
+                log.extend(crate::ip_filter_log::skipped_line(&shown, l.invalid));
                 self.ready = Some(l.filter);
                 self.fetched_url = url;
                 self.fetched_at = rookparcel_core::util::time::unix_now();

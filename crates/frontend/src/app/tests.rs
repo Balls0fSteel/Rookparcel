@@ -1320,3 +1320,49 @@ fn whats_new_is_held_for_the_window() {
     core.whats_new_seen();
     assert_eq!(core.prefs().get(crate::whats_new::SEEN_KEY), None);
 }
+
+/// Issue #42: a list left unused by a filter that is off is said at start, a list's lines that
+/// are not rules are counted, and a blocked address is logged once per period, then summed up.
+#[test]
+fn the_logger_says_whether_the_ip_filter_is_used_and_whom_it_blocked() {
+    use rookparcel_core::BlockReason;
+    // off and no list: nothing to say
+    let core = Setup::new().start("ipf-none");
+    let none = tr!(LogIpFilterUnused, path = core.dirs().settings.join("ipfilter.dat").display());
+    assert!(!logged(&core, &none));
+    drop(core);
+    // off with a list
+    let mut s = Setup::new();
+    s.files = vec![("ipfilter.dat", b"9.9.9.9\nnot a rule\n<html>\n".to_vec())];
+    let mut core = s.start("ipf-unused");
+    let file = core.dirs().settings.join("ipfilter.dat");
+    assert!(logged(&core, &tr!(LogIpFilterUnused, path = file.display())));
+    // on: the rules, then the lines skipped
+    let mut o = core.options();
+    o.gui.ip_filter = true;
+    core.apply_options(&o);
+    assert!(logged(&core, &tr!(LogIpFilterRules, count = 1, path = file.display())));
+    assert!(logged(&core, &tr!(LogIpFilterSkipped, path = file.display(), count = 2)));
+    // the same address on two ports is one line; the port filter keeps its own line
+    let blocked = |addr: &str, reason| Alert::PeerBlocked { id: None, addr: addr.parse().unwrap(), reason };
+    let port = blocked("8.8.8.8:1", BlockReason::PortFilter);
+    let port_line = port.message();
+    core.handle_alerts(vec![
+        blocked("9.9.9.9:6881", BlockReason::IpFilter),
+        blocked("9.9.9.9:51413", BlockReason::IpFilter),
+        port,
+    ]);
+    let first = tr!(LogIpFilterBlocked, addr = "9.9.9.9");
+    assert_eq!(core.detail().log.iter().filter(|l| l.ends_with(&first)).count(), 1);
+    assert!(logged(&core, &port_line));
+    let summary = tr!(LogIpFilterBlockedSummary, minutes = 60, count = 1);
+    core.tick(Instant::now());
+    assert!(!logged(&core, &summary), "the period is not over");
+    core.tick(Instant::now() + Duration::from_secs(61 * 60));
+    assert!(logged(&core, &summary));
+    // a shorter period from Advanced ends the one under way
+    core.handle_alerts(vec![blocked("9.9.9.8:1", BlockReason::IpFilter)]);
+    o.settings.ip_filter_log_minutes = 5;
+    core.apply_options(&o);
+    assert!(logged(&core, &tr!(LogIpFilterBlockedSummary, minutes = 1, count = 1)));
+}

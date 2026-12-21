@@ -23,6 +23,7 @@
 //! * [`backup`]: File > Export/Import: a profile as an editable zip, checked on the way back (D109).
 //! * [`exclude`]: files left unchecked when a torrent is added (D74), by [`patterns`].
 //! * [`ip_filter_list`]: the IP filter's block list fetched from a web address (D75).
+//! * [`ip_filter_log`]: the IP filter's Logger lines: loads, an unused list, blocked peers (#42).
 //! * [`rss`]: RSS / Atom feeds and the RSS Downloader (filters, episodes, history, `rss.dat`).
 //! * [`properties`]: the Torrent Properties dialog (trackers, limits, seeding goal, switches).
 //! * [`remote`]: remote mode's Connect to Remote step (the form, certificates, failure texts).
@@ -70,6 +71,7 @@ pub mod icons;
 pub mod import;
 pub mod integration;
 pub mod ip_filter_list;
+pub mod ip_filter_log;
 pub mod lang;
 pub mod legacy;
 pub mod limits;

@@ -1060,7 +1060,9 @@ is never the password (and the start says so), and `--webui-pass-file` / Docker'
   `strict_super_seeding` is unported. qBittorrent transport/super-seed checks pass;
   Transmission/Deluge remain. Check HAVE_NONE-to-HAVE_ALL acceptance when turning
   super-seeding off.
-- IP filters: `PeerBlocked` Logger display is open; nox takes filters per run.
+- IP filters: the IP filter's `PeerBlocked` lines are summed up per period (D115, issue #42); the
+  port filter's and switched-off transports' blocks still log a line each, untranslated. nox
+  takes filters per run.
   Add session export/get APIs only if a UI needs them. Privileged-port and invalid
   outgoing-interface block reasons need their unported settings. Gzip lists are
   supported, zip lists are not. Router external-IP votes use the unspecified

@@ -325,6 +325,8 @@ pub struct Core {
     /// The IP filter's list from the web (D75); `None` in a remote window, whose server keeps
     /// its own filter.
     ip_list: Option<IpFilterList>,
+    /// The IP filter's blocked peers in the Logger (issue #42).
+    block_log: crate::ip_filter_log::BlockLog,
     /// Peer countries (D82): DB-IP's list and its download while `peers.resolve_country` is
     /// on. A remote window has one too: its peers are looked up here, with this Mac's copy of
     /// the list. A demo's is the built-in table, never downloaded.
@@ -521,6 +523,7 @@ impl Core {
             trackers,
             extra_trackers: Vec::new(),
             ip_list,
+            block_log: crate::ip_filter_log::BlockLog::new(opts.settings.ip_filter_log_minutes),
             geoip,
             languages,
             run,
@@ -540,6 +543,11 @@ impl Core {
         // a server applies its own block list
         if opts.gui.ip_filter && core.remote.is_none() {
             core.load_ip_filter(&opts.gui);
+        } else if core.remote.is_none() {
+            // issue #42: an unused list is not taken for one in force
+            if let Some(line) = crate::ip_filter_log::unused_line(&opts.gui, &core.dirs.settings) {
+                core.log(line);
+            }
         }
         // the engine host's network adapters, for Preferences > Connection (D54)
         handle.post_network_adapters();

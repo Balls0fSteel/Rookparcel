@@ -4,6 +4,19 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-21_161832_1797866312 — IP filter status in the Logger (issue #42, 1.3.61)
+
+- The filter is off by default, and then nothing was logged even with an `ipfilter.dat` in
+  place, which made a working filter and an unused list look alike. At start a filter that is
+  off now says when a list is there unused, and every load counts the lines that were not rules.
+- Blocked peers no longer log a line per block (D115): an address is logged the first time it is
+  blocked in a period (at most 20 a period), and one line counts the addresses at the period's
+  end. The period is the new Advanced row `ip_filter_log_minutes` (default 60, at most 60, 0 for
+  none) in all four frontends, so the remote protocol is 31. Four strings and one help text are
+  in all 92 tables, and the five wiki editions describe the lines.
+- 2,253 tests passed for core, frontend (all tables) and nox on the Mac. The Win32 crate checks
+  for `x86_64-pc-windows-msvc`. GTK was built and tested on the Debian VM.
+
 ## 2026-12-21_000035_1797807635 — Website navigation and button contrast
 
 - Fixed cream text on white buttons in the home page's light theme. The header now uses

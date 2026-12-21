@@ -398,6 +398,13 @@ pub static TABLE: &[Entry] = &[
     entry!(announce_to_all_tiers: bool),
     entry!(announce_to_all_trackers: bool),
     entry!(apply_ip_filter_to_trackers: bool),
+    // the Loggers' blocked-peer period (issue #42, `crate::ip_filter_log`): at most an hour
+    Entry {
+        name: "ip_filter_log_minutes",
+        kind: Kind::Int { min: 0, max: crate::ip_filter_log::MAX_MINUTES as i64 },
+        get: |s| Value::Int(s.ip_filter_log_minutes as i64),
+        set: |s, v| s.ip_filter_log_minutes = int(v) as u32,
+    },
     entry!(request_timeout: u32),
     entry!(use_parole_mode: bool),
     entry!(peer_timeout: u32),

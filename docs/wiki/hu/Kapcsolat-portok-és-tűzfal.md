@@ -170,7 +170,13 @@ A lista minden sora egy szabály:
 2. Válassza ki a tiltólista fájlját az alatta lévő mezőben. Üresen hagyva a Rookparcel a beállításmappájában lévő `ipfilter.dat` fájlt használja.
 3. Kattintson az **Újratöltés** gombra, hogy most betöltse, és lássa, hány szabályt tartalmaz („N szabály betöltve.”), vagy kattintson az **OK** gombra, hogy a többi beállítással együtt töltse be.
 
-A listát indításkor és az Alkalmazáskor tölti be. A Napló ezt írja: „IP filter: N rules from ...” vagy a hibát. Ha az új lista nem olvasható, a korábban betöltött szabályok érvényben maradnak.
+A listát indításkor és az Alkalmazáskor tölti be. A Napló ezt írja: „IP-szűrő: N szabály innen: ...” vagy a hibát. Ha az új lista nem olvasható, a korábban betöltött szabályok érvényben maradnak.
+
+*Újdonság az 1.3.61-ben.* További IP-szűrő-sorok a Naplóban:
+
+- **Sorok, amelyek nem szabályok.** A szabályok száma után „IP-szűrő: ...: kihagyott sorok (nem szabály): N”, ha a lista egy része más formátumú. A 0 szabályt betöltő lista általában nem is tiltólista.
+- **Nem használt lista.** Kikapcsolt szűrőnél a Napló indításkor jelzi, hogy egy meglévő listát nem használ: „IP-szűrő kikapcsolva: a(z) ... nincs használatban”.
+- **Letiltott peerek.** Amikor a szűrő először tilt le egy címet, a Napló megnevezi („IP-szűrő: 203.0.113.7 letiltva”), időszakonként legfeljebb 20 címet. Az ismétlődéseket nem naplózza újra. Az időszak végén egy sor megszámolja az abban letiltott címeket: „IP-szűrő: letiltott peerek (az utolsó 60 percben): N”. Amíg semmi sincs letiltva, nem jelenik meg sor. Az időszak az `ip_filter_log_minutes` speciális beállítás, 1–60 perc (alapértelmezés 60); a 0 nem naplózza a letiltott peereket.
 
 A webes felületen nincs Újratöltés gomb: a lista az alkalmazáskor töltődik be.
 

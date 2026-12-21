@@ -104,6 +104,13 @@ impl Core {
             self.ev.magnet_ready = true;
         }
         self.ev.status |= self.listen.on_alert(&alert);
+        // issue #42: the IP filter's blocks, once per address per period
+        if let Some(ip) = crate::ip_filter_log::blocked_ip(&alert) {
+            for line in self.block_log.on_blocked(ip, std::time::Instant::now()) {
+                self.log(line);
+            }
+            return;
+        }
         let shown_id = self.detail.id;
         let shown = |id| shown_id == Some(id);
         match alert {

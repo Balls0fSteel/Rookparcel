@@ -581,6 +581,22 @@ ExportNoMetadata=its metadata has not been downloaded yet
 # Web UI, Export .torrent with too many torrents selected: only the first {count} (by
 # name) were saved; {total} is the number selected.
 ExportTooMany=Selected torrents: {total}. Exported from the start of the list: {count}. Select the rest and export them again.
+
+# Issue #42, at start while the IP filter is off: {path} is the block list (a file, or the
+# web address the list comes from) that would be loaded if it were on.
+LogIpFilterUnused=IP filter off: {path} is not used
+
+# After LogIpFilterRules: {count} lines of the list were neither a rule, a comment nor
+# blank (the list is partly or wholly in another format).
+LogIpFilterSkipped=IP filter: {path}: lines skipped (not a rule): {count}
+
+# A peer the IP filter blocked, logged the first time its address is blocked in each
+# period; {addr} is an IP address.
+LogIpFilterBlocked=IP filter: blocked {addr}
+
+# The period's summary: {count} different addresses were blocked in the last {minutes}
+# minutes.
+LogIpFilterBlockedSummary=IP filter: peers blocked (last {minutes} min): {count}
 ErrEngineStart=Cannot start the BitTorrent engine:\n{error}
 AskAssociate=Rookparcel is not the program that opens .torrent files and magnet: links.\n\nAssociate them with Rookparcel?\n\n(Preferences > General > "Check association on startup" turns this question off.)
 
@@ -2826,6 +2842,7 @@ help.AdvProxyType=The proxy server type. 0 none, the default. 1 SOCKS4. 2 SOCKS5
 help.AdvProxySendHostInConnect=With an HTTP proxy and proxy host name resolving on, CONNECT requests name the host so the proxy looks it up itself, keeping names off your local DNS. Plain http:// requests always carry the name. On by default; turn it off if the proxy cannot resolve names.
 help.AdvSocks5UdpSendLocalEp=Tells a SOCKS5 proxy your UDP address and port when setting up UDP, so it can send to you first. Off by default; turn it on only if the proxy needs it and no router translates addresses in between.
 help.AdvBtTranspDisposition=Allowed peer connection types as bits added together: 1 outgoing TCP, 2 outgoing uTP, 4 incoming TCP, 8 incoming uTP. Default 15 allows all. Clear a bit to stop that kind, for example 5 for TCP only.
+help.AdvIpFilterLogMinutes=How often, in minutes, the Logger sums up the peers the IP filter blocked. In each period an address is logged once, the first time it is blocked, and a summary follows if any were. Default 60, the most; 0 logs no blocked peers.
 help.MenuFile=Adds and creates torrents, imports them from other clients, switches profiles, connects to a remote server and quits Rookparcel.
 help.MenuOptions=Opens Preferences, the Setup Guide and the RSS Downloader, shows or hides parts of the window, and sets Auto Shutdown and the tray behaviour.
 help.MenuHelp=Opens the Rookparcel website, checks for updates, and shows the version and the third-party licence texts.

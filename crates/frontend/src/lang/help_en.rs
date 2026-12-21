@@ -580,6 +580,8 @@ helps! {
     AdvSocks5UdpSendLocalEp = "Tells a SOCKS5 proxy your UDP address and port when setting up UDP, so it can send to you first. Off by default; turn it on only if the proxy needs it and no router translates addresses in between.";
     /// engine: crates/frontend/src/settings.rs (transp_disposition), engine enable_incoming/outgoing_tcp/utp, default 15
     AdvBtTranspDisposition = "Allowed peer connection types as bits added together: 1 outgoing TCP, 2 outgoing uTP, 4 incoming TCP, 8 incoming uTP. Default 15 allows all. Clear a bit to stop that kind, for example 5 for TCP only.";
+    /// frontend: crates/frontend/src/ip_filter_log.rs (BlockLog), default 60, range 0-60
+    AdvIpFilterLogMinutes = "How often, in minutes, the Logger sums up the peers the IP filter blocked. In each period an address is logged once, the first time it is blocked, and a summary follows if any were. Default 60, the most; 0 logs no blocked peers.";
 
     // ======== Menus and toolbar
 

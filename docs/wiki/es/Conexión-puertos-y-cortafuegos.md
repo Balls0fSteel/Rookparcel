@@ -170,7 +170,13 @@ Cada línea de una lista es una regla:
 2. Elija el archivo de la lista de bloqueo en el cuadro de debajo. Si se deja vacío, Rookparcel usa `ipfilter.dat` en su carpeta de ajustes.
 3. Haga clic en **Recargar** para cargarlo ahora y ver cuántas reglas contiene («N reglas cargadas.»), o haga clic en **Aceptar** para cargarlo con los demás ajustes.
 
-La lista se carga al iniciar y al aplicar. El Registro escribe «Filtro IP: N reglas de ...» o el error. Si no se puede leer una lista nueva, las reglas cargadas antes siguen en vigor.
+La lista se carga al iniciar y al aplicar. El Registro escribe «Filtro IP: ... (Reglas cargadas: N)» o el error. Si no se puede leer una lista nueva, las reglas cargadas antes siguen en vigor.
+
+*Novedad en 1.3.61.* Más líneas del filtro IP en el Registro:
+
+- **Líneas que no son reglas.** Tras el número de reglas, «Filtro IP: ...: líneas omitidas (no son una regla): N» cuando parte de la lista tiene otro formato. Una lista que carga 0 reglas no suele ser una lista de bloqueo.
+- **Una lista que no se usa.** Con el filtro desactivado, el Registro dice al iniciar que una lista presente no se usa: «Filtro IP desactivado: no se usa ...».
+- **Pares bloqueados.** La primera vez que el filtro bloquea una dirección, el Registro la nombra («Filtro IP: 203.0.113.7 bloqueada»), como mucho 20 direcciones por periodo. Las repeticiones no se vuelven a registrar. Al acabar el periodo, una línea cuenta las direcciones bloqueadas en él: «Filtro IP: pares bloqueados (últimos 60 min): N». Mientras no se bloquea nada, no aparece ninguna línea. El periodo es el ajuste avanzado `ip_filter_log_minutes`, de 1 a 60 minutos (60 por defecto); 0 no registra pares bloqueados.
 
 En la interfaz web no hay botón Recargar: la lista se carga al aplicar.
 

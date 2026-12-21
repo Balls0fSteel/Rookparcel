@@ -529,6 +529,18 @@ strings! {
     /// Web UI, Export .torrent with too many torrents selected: only the first {count} (by
     /// name) were saved; {total} is the number selected.
     ExportTooMany = "Selected torrents: {total}. Exported from the start of the list: {count}. Select the rest and export them again.";
+    /// Issue #42, at start while the IP filter is off: {path} is the block list (a file, or the
+    /// web address the list comes from) that would be loaded if it were on.
+    LogIpFilterUnused = "IP filter off: {path} is not used";
+    /// After LogIpFilterRules: {count} lines of the list were neither a rule, a comment nor
+    /// blank (the list is partly or wholly in another format).
+    LogIpFilterSkipped = "IP filter: {path}: lines skipped (not a rule): {count}";
+    /// A peer the IP filter blocked, logged the first time its address is blocked in each
+    /// period; {addr} is an IP address.
+    LogIpFilterBlocked = "IP filter: blocked {addr}";
+    /// The period's summary: {count} different addresses were blocked in the last {minutes}
+    /// minutes.
+    LogIpFilterBlockedSummary = "IP filter: peers blocked (last {minutes} min): {count}";
 
     // ---- Message boxes and errors
 

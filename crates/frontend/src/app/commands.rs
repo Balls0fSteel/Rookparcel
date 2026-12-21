@@ -802,6 +802,10 @@ impl Core {
         }
         // before the filter is loaded (D75; a copy kept of another address stays, unused)
         self.configure_ip_list(&o.gui);
+        // issue #42: a new period length ends the one under way
+        if let Some(line) = self.block_log.set_minutes(o.settings.ip_filter_log_minutes, std::time::Instant::now()) {
+            self.log(line);
+        }
         // D82: the Peers tab's flags (also its menu's Resolve Countries)
         self.configure_geoip(o.gui.resolve_country);
         // D111: a downloaded language is fetched now, for the next start
@@ -828,7 +832,7 @@ impl Core {
     pub fn reload_ip_filter(&mut self, path: &Path) -> Result<usize, String> {
         let r = self.handle.load_ip_filter(path).map_err(|e| e.to_string());
         self.log_ip_filter(path, &r);
-        r
+        r.map(|c| c.rules)
     }
 
     /// Loads the configured block list (`ipfilter.dat` in the settings folder by default), or
@@ -846,11 +850,9 @@ impl Core {
         self.log_ip_filter(&path, &r);
     }
 
-    fn log_ip_filter(&mut self, path: &Path, r: &Result<usize, String>) {
-        let line = match r {
-            Ok(n) => tr!(LogIpFilterRules, count = n, path = path.display()),
-            Err(e) => tr!(LogIpFilterError, path = path.display(), error = e),
-        };
-        self.log(line);
+    fn log_ip_filter(&mut self, path: &Path, r: &Result<rookparcel_core::IpFilterCounts, String>) {
+        for line in crate::ip_filter_log::load_lines(path.display(), r) {
+            self.log(line);
+        }
     }
 }

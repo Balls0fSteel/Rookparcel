@@ -170,7 +170,13 @@ Chaque ligne d'une liste est une règle :
 2. Choisissez le fichier de la liste de blocage dans la zone en dessous. Laissée vide, Rookparcel utilise `ipfilter.dat` dans son dossier de paramètres.
 3. Cliquez sur **Recharger** pour le charger maintenant et voir combien de règles il contient (« N règles chargées. »), ou cliquez sur **OK** pour le charger avec les autres paramètres.
 
-La liste est chargée au démarrage et à l'application. Le Journal écrit « Filtre IP : N règles depuis ... » ou l'erreur. Si une nouvelle liste ne peut pas être lue, les règles chargées auparavant restent en vigueur.
+La liste est chargée au démarrage et à l'application. Le Journal écrit « Filtre IP : ... (Règles chargées : N) » ou l'erreur. Si une nouvelle liste ne peut pas être lue, les règles chargées auparavant restent en vigueur.
+
+*Nouveau dans la 1.3.61.* D'autres lignes du filtre IP dans le Journal :
+
+- **Des lignes qui ne sont pas des règles.** Après le nombre de règles, « Filtre IP : ... : lignes ignorées (pas une règle) : N » quand une partie de la liste est dans un autre format. Une liste qui charge 0 règle n'est en général pas une liste de blocage.
+- **Une liste inutilisée.** Quand le filtre est désactivé, le Journal indique au démarrage qu'une liste présente n'est pas utilisée : « Filtre IP désactivé : ... n'est pas utilisé ».
+- **Pairs bloqués.** La première fois que le filtre bloque une adresse, le Journal la nomme (« Filtre IP : 203.0.113.7 bloquée »), au plus 20 adresses par période. Les répétitions ne sont pas consignées de nouveau. À la fin de la période, une ligne compte les adresses bloquées pendant celle-ci : « Filtre IP : pairs bloqués (dernières 60 min) : N ». Tant que rien n'est bloqué, aucune ligne n'apparaît. La période est le paramètre avancé `ip_filter_log_minutes`, de 1 à 60 minutes (60 par défaut) ; 0 ne consigne aucun pair bloqué.
 
 Dans l'interface web, il n'y a pas de bouton Recharger : la liste est chargée quand vous appliquez.
 

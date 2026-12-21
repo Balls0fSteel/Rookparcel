@@ -332,6 +332,11 @@ pub struct Settings {
     /// The IP filter also keeps us from contacting trackers at blocked addresses (for
     /// torrents it applies to).
     pub apply_ip_filter_to_trackers: bool,
+    /// How often, in minutes (at most 60), the frontends' Loggers sum up the peers the IP filter
+    /// blocked (issue #42; Rookparcel's own setting, read by the frontends, not the engine).
+    /// Within each period an address is logged once, the first time it is blocked; 0 logs no
+    /// blocked peers at all.
+    pub ip_filter_log_minutes: u32,
     pub request_timeout: u32,
     /// A peer that sent part of a piece that failed its hash check may only download whole
     /// pieces by itself until one of them passes, so the next failure is clearly its own
@@ -594,6 +599,7 @@ impl Default for Settings {
             announce_to_all_tiers: true,
             announce_to_all_trackers: false,
             apply_ip_filter_to_trackers: true,
+            ip_filter_log_minutes: 60,
             request_timeout: 60,
             use_parole_mode: true,
             peer_timeout: 120,

@@ -10,7 +10,7 @@ use std::thread::JoinHandle;
 use crate::alert::{Alert, AlertQueue};
 use crate::engine::peer_class::{PeerClassId, PeerClassInfo, PeerClassTypeFilter};
 use crate::exit::{Exit, ExitState};
-use crate::net::ip_filter::{IpFilter, PortFilter};
+use crate::net::ip_filter::{IpFilter, IpFilterCounts, PortFilter};
 use crate::params::{AddTorrentParams, DownloadPriority, MoveFlags, QueueMove, RemoveFlags, TorrentFlags};
 use crate::settings::Settings;
 use crate::types::TorrentId;
@@ -295,11 +295,13 @@ impl SessionHandle {
     }
 
     /// Reads a block list (`ipfilter.dat` or P2P format, see [`IpFilter::parse`]) on the
-    /// calling thread and makes it the session's IP filter. Returns the number of blocking rules.
-    pub fn load_ip_filter(&self, path: impl AsRef<std::path::Path>) -> std::io::Result<usize> {
+    /// calling thread and makes it the session's IP filter. Returns the number of blocking rules
+    /// and of the lines skipped.
+    pub fn load_ip_filter(&self, path: impl AsRef<std::path::Path>) -> std::io::Result<IpFilterCounts> {
         let l = IpFilter::load(path)?;
+        let counts = l.counts();
         self.set_ip_filter(l.filter);
-        Ok(l.rules)
+        Ok(counts)
     }
 
     /// Replaces the session's port filter (libtorrent `set_port_filter`): peers listening on a

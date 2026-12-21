@@ -631,6 +631,7 @@ wire_struct!(Settings {
     announce_to_all_tiers,
     announce_to_all_trackers,
     apply_ip_filter_to_trackers,
+    ip_filter_log_minutes,
     request_timeout,
     use_parole_mode,
     peer_timeout,
