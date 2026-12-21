@@ -74,13 +74,17 @@
 
     <section class="platform" id="windows" aria-labelledby="windows-h">
       <h2 id="windows-h">Windows <span class="yours" data-os="windows" hidden>Su sistema</span></h2>
-      <p class="req">Windows 10 u 11, de 64 bits (x64).</p>
+      <p class="req">Windows 10 u 11, de 64 bits (x64 o Arm64).</p>
       <!-- build:files-windows -->
       <p class="note">La lista de archivos se completa al construir el sitio. Todos los archivos están en la <a href="https://github.com/Balls0fSteel/Rookparcel/releases">página de versiones de GitHub</a>.</p>
       <!-- /build:files-windows -->
       <h3 id="store">Microsoft Store</h3>
       <p>Rookparcel también está en la <a href="https://apps.microsoft.com/detail/9P2XGGT0T8D3">Microsoft Store</a>, gratis. Windows lo instala y lo mantiene al día, y SmartScreen no lo detiene, porque la Store lo firma. Es el programa de Windows para PC x64 (Windows en Arm también lo ejecuta); <code>rookparcel-nox</code>, el servicio de Windows y el modo portátil vienen con el instalador y el zip. Una versión nueva llega a la Store después de que Microsoft la revise, así que la Store puede ir una versión por detrás de esta página.</p>
-      <p>Si la edición de Microsoft Store crea primero el perfil, guarda sus propios ajustes y lista de torrents. Si se ejecutó primero la versión del instalador, la aplicación de la Store también puede ver los archivos existentes. Al desinstalar la edición de la Store, Windows elimina sus archivos privados. Haga una copia de seguridad antes de cambiar de edición o desinstalarla. <a href="faq.html#settings">Copias de seguridad y cambio de edición</a>.</p>
+      <p>Si la aplicación de la Store crea el perfil primero, guarda los ajustes, la lista de torrents y el progreso en una carpeta privada. Las versiones del instalador y del archivo ZIP no cargan ese perfil automáticamente. Si ejecutó primero la versión del instalador, la aplicación de la Store puede usar los archivos de perfil existentes.</p>
+      <div class="note store-profile">
+        <p><strong>Haga una copia de seguridad antes de cambiar de edición o desinstalar la aplicación.</strong> Windows elimina el perfil privado al desinstalar la aplicación de la Store. Los archivos descargados fuera de esa carpeta permanecen en el disco.</p>
+        <p>Para cambiar de edición en este equipo, cierre por completo la aplicación de la Store. En la versión normal de Windows (1.3.60 o posterior), elija <strong>Archivo &gt; Exportar/Importar &gt; Importar copia de seguridad...</strong> y seleccione la edición de Microsoft Store como origen. Compruebe la lista de torrents antes de desinstalar la aplicación de la Store. <a href="faq.html#settings">Copias de seguridad y cambio de edición</a>.</p>
+      </div>
       <p class="cta-buttons"><a class="btn btn-ghost btn-small" href="https://apps.microsoft.com/detail/9P2XGGT0T8D3">Obtener en la Microsoft Store</a></p>
       <h3 id="scoop">Scoop</h3>
       <p>Con <a href="https://scoop.sh/">Scoop</a>, desde el bucket propio de Rookparcel:</p>
@@ -89,7 +93,7 @@ scoop install rookparcel/rookparcel</code></pre>
       <p>Es el zip portátil, con <code>rookparcel-nox</code> en su <code>PATH</code> y una entrada en el menú Inicio. Los ajustes se quedan en <code>%APPDATA%\Rookparcel</code>; <code>scoop update rookparcel</code> lo actualiza.</p>
       <h3 id="smartscreen">SmartScreen</h3>
       <p>Las descargas de esta página no están firmadas digitalmente, así que la primera vez Windows SmartScreen muestra «Windows protegió su PC». Elija <strong>Más información</strong> y después <strong>Ejecutar de todas formas</strong>. La <a href="install.html#windows">guía de instalación</a> muestra cada paso.</p>
-      <p>Los ajustes y los torrents se guardan en <code>%APPDATA%\Rookparcel</code>. Un archivo <code>rookparcel.ini</code> vacío junto a <code>rookparcel.exe</code> los guarda en esa carpeta, con las descargas en su carpeta <code>Downloads</code> (modo portátil, <a href="faq.html#settings">más información</a>). <code>--profile work</code> o Archivo &gt; Perfiles ejecuta un Rookparcel aparte junto al habitual.</p>
+      <p>Las versiones del instalador y del archivo ZIP guardan por defecto los ajustes y la lista de torrents en <code>%APPDATA%\Rookparcel</code>. Un archivo <code>rookparcel.ini</code> vacío junto a <code>rookparcel.exe</code> los guarda en esa carpeta, con las descargas en su carpeta <code>Downloads</code> (modo portátil, <a href="faq.html#settings">más información</a>). <code>--profile work</code> o Archivo &gt; Perfiles ejecuta un Rookparcel aparte junto al habitual.</p>
     </section>
 
     <section class="platform" id="linux" aria-labelledby="linux-h">

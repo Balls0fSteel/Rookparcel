@@ -108,7 +108,9 @@
  "Flatpak, plain binaries and the server daemon: {link}all Linux files{end}.": "Flatpak, egyszerű binárisok és a szerverdémon: {link}az összes Linux-fájl{end}.",
  "Or get it from the {link}Microsoft Store{end}.": "Vagy töltse le a {link}Microsoft Store{end}-ból.",
  "Get it from the Microsoft Store": "Letöltés a Microsoft Store-ból",
- "Free; Windows installs and updates it, with no SmartScreen warning. A new version reaches the Store after Microsoft's review. {link}More{end}.": "Ingyenes; a Windows telepíti és frissíti, SmartScreen-figyelmeztetés nélkül. Az új verzió a Microsoft ellenőrzése után kerül a Store-ba. {link}Bővebben{end}.",
+ "Free, with automatic updates from Microsoft.": "Ingyenes, a Microsoft automatikusan frissíti.",
+ "Uninstalling the Store app deletes its private profile.": "A Store-verzió eltávolításakor a Windows törli a hozzá tartozó külön profilt.",
+ "How to keep your settings and torrent list": "Így őrizheti meg a beállításait és a torrentlistáját",
  "Headless, static": "Felület nélküli, statikus",
  "<code>rookparcel-nox</code> as one static executable, with the C library and OpenSSL inside: it needs nothing from the system and runs on any Linux of its architecture, old or new, and in an empty container.": "A <code>rookparcel-nox</code> egyetlen statikus futtatható fájlként, benne a C-könyvtárral és az OpenSSL-lel: semmit sem igényel a rendszertől, és bármely, az architektúrájának megfelelő Linuxon fut, régin és újon, akár üres konténerben is.",
  "{nox} is the whole program: copy it anywhere, such as {dir}.": "A {nox} maga az egész program: másolja bárhová, például a {dir} mappába."

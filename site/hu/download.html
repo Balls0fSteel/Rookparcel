@@ -74,13 +74,17 @@
 
     <section class="platform" id="windows" aria-labelledby="windows-h">
       <h2 id="windows-h">Windows <span class="yours" data-os="windows" hidden>Az Ön rendszere</span></h2>
-      <p class="req">Windows 10 vagy 11, 64 bites (x64).</p>
+      <p class="req">Windows 10 vagy 11, 64 bites (x64 vagy Arm64).</p>
       <!-- build:files-windows -->
       <p class="note">A fájllista az oldal elkészítésekor töltődik ki. Minden fájl megtalálható a <a href="https://github.com/Balls0fSteel/Rookparcel/releases">GitHub kiadási oldalán</a>.</p>
       <!-- /build:files-windows -->
       <h3 id="store">Microsoft Store</h3>
       <p>A Rookparcel ingyen a <a href="https://apps.microsoft.com/detail/9P2XGGT0T8D3">Microsoft Store</a>-ban is megvan. A Windows telepíti és naprakészen tartja, a SmartScreen pedig nem állítja meg, mert a Store aláírja. Ez a Windows-program x64-es gépekre (a Windows on Arm is futtatja); a <code>rookparcel-nox</code>, a Windows-szolgáltatás és a hordozható mód a telepítővel és a zippel jár. Az új verzió a Microsoft ellenőrzése után kerül a Store-ba, ezért a Store egy verzióval le lehet maradva ettől az oldaltól.</p>
-      <p>Ha a Microsoft Store-verzió hozza létre először a profilt, akkor saját beállításokat és torrentlistát tárol. Ha a telepítővel felrakott verzió futott először, a Store-verzió a már meglévő fájlokat is láthatja. A Windows a Store-verzió eltávolításakor törli annak saját fájljait. Váltás vagy eltávolítás előtt készítsen biztonsági mentést. <a href="faq.html#settings">Biztonsági mentés és váltás a kiadások között</a>.</p>
+      <p>Ha a Store-verzió hozza létre először a profilt, a beállításokat, a torrentlistát és a letöltések állapotát saját mappában tárolja. A telepítővel vagy ZIP-fájlból telepített verzió nem tölti be automatikusan ezt a profilt. Ha először a telepítővel felrakott verziót indította el, a Store-verzió a meglévő profilfájlokat is használhatja.</p>
+      <div class="note store-profile">
+        <p><strong>Váltás vagy eltávolítás előtt készítsen biztonsági mentést.</strong> A Store-verzió eltávolításakor a Windows törli a külön tárolt profilt. A mappán kívülre letöltött fájlok megmaradnak a lemezen.</p>
+        <p>Ha ezen a gépen vált kiadást, lépjen ki teljesen a Store-verzióból. A normál Windows-verzióban (az 1.3.60-as verziótól) válassza a <strong>Fájl &gt; Exportálás/importálás &gt; Biztonsági mentés importálása...</strong> menüpontot, majd forrásként a Microsoft Store-verziót. A Store-verzió eltávolítása előtt ellenőrizze a torrentlistát. <a href="faq.html#settings">Biztonsági mentés és váltás a kiadások között</a>.</p>
+      </div>
       <p class="cta-buttons"><a class="btn btn-ghost btn-small" href="https://apps.microsoft.com/detail/9P2XGGT0T8D3">Letöltés a Microsoft Store-ból</a></p>
       <h3 id="scoop">Scoop</h3>
       <p><a href="https://scoop.sh/">Scooppal</a>, a Rookparcel saját bucketjéből:</p>
@@ -89,7 +93,7 @@ scoop install rookparcel/rookparcel</code></pre>
       <p>Ez a hordozható zip, a <code>rookparcel-nox</code> a <code>PATH</code>-on, és egy bejegyzés a Start menüben. A beállítások a <code>%APPDATA%\Rookparcel</code> mappában maradnak; a <code>scoop update rookparcel</code> frissíti.</p>
       <h3 id="smartscreen">SmartScreen</h3>
       <p>Az itteni letöltések nincsenek kódaláírással ellátva, ezért a Windows SmartScreen első alkalommal ezt az üzenetet jeleníti meg: „A Windows védte a számítógépét”. Kattintson a <strong>További információ</strong>, majd a <strong>Futtatás mindenképp</strong> gombra. A <a href="install.html#windows">telepítési útmutató</a> minden lépést megmutat.</p>
-      <p>A beállítások és a torrentek a <code>%APPDATA%\Rookparcel</code> mappába kerülnek. A <code>rookparcel.exe</code> mellé tett üres <code>rookparcel.ini</code> ehelyett abban a mappában tartja őket, a letöltésekkel együtt a mappa <code>Downloads</code> almappájában (hordozható mód, <a href="faq.html#settings">bővebben</a>). A <code>--profile work</code> vagy a Fájl &gt; Profilok külön Rookparcelt futtat a megszokott mellett.</p>
+      <p>A telepítővel vagy ZIP-fájlból telepített verzióban a beállítások és a torrentlista alapértelmezés szerint a <code>%APPDATA%\Rookparcel</code> mappába kerül. A <code>rookparcel.exe</code> mellé tett üres <code>rookparcel.ini</code> ehelyett abban a mappában tartja őket, a letöltésekkel együtt a mappa <code>Downloads</code> almappájában (hordozható mód, <a href="faq.html#settings">bővebben</a>). A <code>--profile work</code> vagy a Fájl &gt; Profilok külön Rookparcelt futtat a megszokott mellett.</p>
     </section>
 
     <section class="platform" id="linux" aria-labelledby="linux-h">

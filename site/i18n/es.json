@@ -108,7 +108,9 @@
  "Flatpak, plain binaries and the server daemon: {link}all Linux files{end}.": "Flatpak, binarios simples y el demonio para servidores: {link}todos los archivos de Linux{end}.",
  "Or get it from the {link}Microsoft Store{end}.": "O consígalo en la {link}Microsoft Store{end}.",
  "Get it from the Microsoft Store": "Obtener en la Microsoft Store",
- "Free; Windows installs and updates it, with no SmartScreen warning. A new version reaches the Store after Microsoft's review. {link}More{end}.": "Gratis; Windows lo instala y lo actualiza, sin aviso de SmartScreen. Una versión nueva llega a la Store tras la revisión de Microsoft. {link}Más{end}.",
+ "Free, with automatic updates from Microsoft.": "Gratis, con actualizaciones automáticas de Microsoft.",
+ "Uninstalling the Store app deletes its private profile.": "Al desinstalar la aplicación de la Store se elimina su perfil privado.",
+ "How to keep your settings and torrent list": "Cómo conservar los ajustes y la lista de torrents",
  "Headless, static": "Sin interfaz, estático",
  "<code>rookparcel-nox</code> as one static executable, with the C library and OpenSSL inside: it needs nothing from the system and runs on any Linux of its architecture, old or new, and in an empty container.": "<code>rookparcel-nox</code> como un único ejecutable estático, con la biblioteca C y OpenSSL dentro: no necesita nada del sistema y funciona en cualquier Linux de su arquitectura, antiguo o nuevo, y en un contenedor vacío.",
  "{nox} is the whole program: copy it anywhere, such as {dir}.": "{nox} es todo el programa: cópielo donde quiera, por ejemplo en {dir}."
