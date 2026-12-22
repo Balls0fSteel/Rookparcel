@@ -25,7 +25,7 @@ async function sheet(items,name,title){
 async function main(){
  fs.mkdirSync(path.join(root,'qa/revision3'),{recursive:true});
  for(let start=0;start<m.icons.length;start+=24)await sheet(m.icons.slice(start,start+24),`qa/revision3/all-${String(start/24+1).padStart(2,'0')}.png`,`Bold revision 3 · ${start+1}–${Math.min(start+24,m.icons.length)} of ${m.icons.length} · native 16/24 + 3× nearest zoom`);
- await sheet(m.runtime.map(id=>m.icons.find(i=>i.id===id)),'qa/revision3/runtime.png','The 24 shared runtime state / tracker / network symbols');
+ await sheet(m.runtime.map(id=>m.icons.find(i=>i.id===id)),'qa/revision3/runtime.png','The 25 shared runtime state / tracker / network symbols');
  await sheet(m.toolbar.map(id=>m.icons.find(i=>i.id===id)),'preview.png','PaTorrent · bold revision 3 · toolbar artwork');
  // Compact contact sheet, all native 16 px with light/dark/monochrome counterparts.
  const row=29,width=1000,height=70+Math.ceil(m.icons.length/2)*row,overlays=[];

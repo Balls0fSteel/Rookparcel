@@ -16,6 +16,7 @@ use std::collections::{HashMap, HashSet};
 
 use rookparcel_core::{InfoHashes, TorrentId, TorrentStatus};
 
+use crate::auto_shutdown::Mark;
 use crate::columns::{Column, RowExtra, natural_cmp, natural_key_into};
 use crate::fake_check::Level;
 use crate::status::{Category, row_status_text};
@@ -46,6 +47,8 @@ pub struct TorrentList {
     labels: HashMap<TorrentId, String>,
     /// The fake download check's marks (D93).
     fake: HashMap<TorrentId, Level>,
+    /// The torrent Auto Shutdown waits for, and what its row shows (D118).
+    shutdown: Option<(TorrentId, Mark)>,
     /// Each tagged torrent's tags (D76), in [`crate::tags::cmp`] order, never empty.
     tags: HashMap<TorrentId, Vec<String>>,
     /// Every known tag, in [`crate::tags::cmp`] order (at most [`crate::tags::MAX_TAGS`]).
@@ -266,6 +269,19 @@ impl TorrentList {
         self.generation += 1;
     }
 
+    /// Sets or clears the mark of the torrent Auto Shutdown waits for (D118,
+    /// [`AutoShutdown::mark`](crate::auto_shutdown::AutoShutdown::mark)). Returns whether a row
+    /// is to be drawn again; it never moves one.
+    pub fn set_shutdown_mark(&mut self, mark: Option<(TorrentId, Mark)>) -> bool {
+        if self.shutdown == mark {
+            return false;
+        }
+        self.shutdown = mark;
+        self.dirty = true;
+        self.generation += 1;
+        true
+    }
+
     /// How many torrents the fake download check held or marked: the Suspicious category is
     /// shown while there are any.
     pub fn suspicious(&self) -> usize {
@@ -451,6 +467,7 @@ impl TorrentList {
             fake: self.fake.get(&id).copied(),
             label: self.labels.get(&id).map_or("", String::as_str),
             tags: self.tags_of(id),
+            shutdown: self.shutdown.as_ref().filter(|(t, _)| *t == id).map(|(_, m)| m),
         }
     }
 
@@ -773,6 +790,39 @@ mod tests {
         l.refresh();
         assert!(l.view().is_empty());
         assert_eq!(l.suspicious(), 0);
+    }
+
+    #[test]
+    fn the_row_auto_shutdown_waits_for_is_marked_in_its_place() {
+        use crate::auto_shutdown::{Face, Mark};
+        use crate::icons::StateIcon;
+        use crate::status::{row_icon, status_icon};
+        let mut l = TorrentList::new();
+        l.update([st(1, "a", 0, false), st(2, "b", 0, false), st(3, "c", 0, false)]);
+        l.set_sort(Some((Column::Status, false)));
+        l.refresh();
+        let (b, c) = (TorrentId::from_raw(2), TorrentId::from_raw(3));
+        let view = l.view().to_vec();
+        let shown = |l: &TorrentList, id| {
+            let (st, x) = (l.get(id).unwrap(), l.extra(id));
+            (Column::Status.text(st, x), row_icon(st, x))
+        };
+        let plain = shown(&l, b);
+        assert_eq!(plain.1, status_icon(l.get(b).unwrap(), false));
+        let mark = |face| Some((b, Mark { text: "Shut Down when done".into(), face }));
+        for (face, text, icon) in [
+            (Face::Choice, "Shut Down when done".to_owned(), StateIcon::AutoShutdown),
+            (Face::State, plain.0.clone(), plain.1),
+            (Face::Both, format!("{} · Shut Down when done", plain.0), StateIcon::AutoShutdown),
+        ] {
+            assert!(l.set_shutdown_mark(mark(face)) && !l.set_shutdown_mark(mark(face)));
+            assert!(l.refresh(), "the row is drawn again");
+            assert_eq!(shown(&l, b), (text, icon));
+            assert_eq!(shown(&l, c), plain, "no other row");
+            assert_eq!((l.view(), rebuilt(&l)), (&view[..], view.clone()), "nothing moves");
+        }
+        assert!(l.set_shutdown_mark(None));
+        assert_eq!(shown(&l, b), plain);
     }
 
     /// The view as it was built before it was kept incrementally: every row filtered, then

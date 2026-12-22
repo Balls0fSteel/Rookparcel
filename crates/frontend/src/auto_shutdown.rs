@@ -142,6 +142,36 @@ impl Mode {
     }
 }
 
+/// How long a row shows its state, then the choice, in turn (D118). A little under two of the
+/// frontends' one-second ticks, so that a late tick does not make it three.
+const FACE_TIME: Duration = Duration::from_millis(1900);
+
+/// What the chosen torrent's row shows now, in its state icon and its Status column.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Face {
+    /// Its state, as any other row.
+    State,
+    /// The power icon and "Shut Down when done".
+    Choice,
+    /// Both at once, for a system with animations turned off: nothing takes turns.
+    Both,
+}
+
+/// The mark on the chosen torrent's row (D118).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Mark {
+    /// "Shut Down when done".
+    pub text: String,
+    pub face: Face,
+}
+
+/// "Shut Down when done": [`ShutdownWhenDone`](crate::lang::en) without its torrent.
+pub fn when_done(action: Action) -> String {
+    let text = tr!(ShutdownWhenDone, action = lang::plain(action.label()), name = "");
+    // what is left of the name: a colon (Latin, full-width, Ethiopic, Khmer, Armenian)
+    text.trim_matches(|c: char| c.is_whitespace() || ":：፦៖՝".contains(c)).to_owned()
+}
+
 /// The longest torrent name shown in a menu, the status bar or the countdown, in characters.
 const MAX_NAME: usize = 50;
 
@@ -240,6 +270,10 @@ pub struct AutoShutdown {
     acted: Option<String>,
     /// The chosen torrent's name; it stays after the mode has gone, for the last texts.
     name: String,
+    /// Whether its row shows the choice now rather than its state, and since when (`None`: not
+    /// shown yet).
+    choice_shown: bool,
+    shown_since: Option<Instant>,
 }
 
 impl Default for AutoShutdown {
@@ -251,7 +285,16 @@ impl Default for AutoShutdown {
 impl AutoShutdown {
     /// Disabled, with a countdown of this length (zero acts as soon as the work is done).
     pub fn new(countdown: Duration) -> AutoShutdown {
-        AutoShutdown { mode: None, armed: false, deadline: None, countdown, acted: None, name: String::new() }
+        AutoShutdown {
+            mode: None,
+            armed: false,
+            deadline: None,
+            countdown,
+            acted: None,
+            name: String::new(),
+            choice_shown: true,
+            shown_since: None,
+        }
     }
 
     pub fn mode(&self) -> Option<Mode> {
@@ -264,6 +307,9 @@ impl AutoShutdown {
         self.mode = mode;
         self.armed = false;
         self.deadline = None;
+        // the row shows a new choice first
+        self.choice_shown = true;
+        self.shown_since = None;
     }
 
     /// A choice in the torrent menu's When This Download Completes for `st`. `None` (Disabled)
@@ -292,6 +338,23 @@ impl AutoShutdown {
             Mode { action, when: When::Torrent(id) } => Some((id, action)),
             _ => None,
         }
+    }
+
+    /// The mark for the chosen torrent's row now (D118): asked once a second, it takes turns
+    /// between the choice and the state. `still`: the system has animations turned off.
+    pub fn mark(&mut self, now: Instant, still: bool) -> Option<(TorrentId, Mark)> {
+        let (id, action) = self.torrent()?;
+        let since = *self.shown_since.get_or_insert(now);
+        if now.saturating_duration_since(since) >= FACE_TIME {
+            self.choice_shown = !self.choice_shown;
+            self.shown_since = Some(now);
+        }
+        let face = match (still, self.choice_shown) {
+            (true, _) => Face::Both,
+            (false, true) => Face::Choice,
+            (false, false) => Face::State,
+        };
+        Some((id, Mark { text: when_done(action), face }))
     }
 
     /// The seconds the countdown shows now, while there is one.
@@ -442,6 +505,27 @@ mod tests {
 
     const AM: TorrentFlags = TorrentFlags::AUTO_MANAGED;
     const P: TorrentFlags = TorrentFlags::PAUSED;
+
+    #[test]
+    fn the_chosen_row_takes_turns() {
+        let s = TorrentStatus { id: TorrentId::from_raw(7), ..st(AM, TorrentState::Downloading, false) };
+        let mut a = AutoShutdown::default();
+        let t = Instant::now();
+        let at = |ms| t + Duration::from_millis(ms);
+        assert_eq!(a.mark(t, false), None);
+        a.set_for_torrent(&s, Some(Action::ShutDown));
+        let mut face =
+            |ms, still| a.mark(at(ms), still).map(|(id, m)| (id.to_raw(), m.face, m.text)).unwrap();
+        let text = "Shut Down when done".to_owned();
+        assert_eq!(face(0, false), (7, Face::Choice, text.clone()), "the choice first");
+        assert_eq!(face(1000, false).1, Face::Choice);
+        assert_eq!(face(1990, false).1, Face::State);
+        assert_eq!(face(3000, false).1, Face::State);
+        assert_eq!(face(4010, false).1, Face::Choice);
+        assert_eq!(face(4020, true), (7, Face::Both, text), "animations off");
+        a.set_mode(Some(Mode::new(Action::Quit, When::Downloads)));
+        assert_eq!(a.mark(at(5000), false), None, "the Options menu's choice is no torrent's");
+    }
 
     #[test]
     fn what_counts_as_work() {

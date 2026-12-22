@@ -4,6 +4,18 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-22_234020_1797979220 — The torrent Auto Shutdown waits for stands out in the list (issue #44, 1.3.64)
+
+- Its state icon and Status text take turns with a red power icon and "Shut Down when done",
+  two seconds each (D118), on Windows, GTK and the Mac; the Web UI keeps the icon and swaps the
+  text. With animations turned off nothing swaps and both are shown. The row keeps its place.
+- The Status column starts at 160 pixels instead of 110, for new profiles only: saved widths stay.
+- Icon packs can replace the new `states/power`. No new texts: the one in the status bar is
+  used without the torrent's name, checked in all 93 languages.
+- Tests: 975 on the Mac, 977 on Debian arm64, 538 of 539 on Windows ARM64 (the one that cannot
+  pass on a hidden desktop, as in 1.3.63). Seen on screen on Windows, Debian, the Mac and in a
+  browser (desktop and phone size). The animations-off view was seen on Debian only.
+
 ## 2026-12-22_232302_1797978182 — Auto Shutdown in the Web UI, and only what the system allows (issue #44, 1.3.63)
 
 - The Web UI has Advanced > When This Download Completes, the choice in the status bar and the

@@ -140,6 +140,8 @@ small_icons! {
     NetworkOk => "network-ok",
     /// None seen yet (not proof that the port is closed).
     NetworkNoIncoming => "network-no-incoming",
+    /// The torrent Auto Shutdown waits for (D118), taking turns with its state's icon.
+    AutoShutdown => "power",
     }
 }
 

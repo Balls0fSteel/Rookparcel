@@ -805,7 +805,7 @@ mod tests {
             GetStockObject, ReleaseDC,
         };
         let st = rookparcel_core::TorrentStatus::default();
-        let extra = RowExtra { user_paused: false, label: "", tags: &[], fake: None };
+        let extra = RowExtra { user_paused: false, label: "", tags: &[], fake: None, shutdown: None };
         let detail = Detail::default();
         unsafe {
             let screen = GetDC(std::ptr::null_mut());

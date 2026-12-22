@@ -30,6 +30,7 @@ To wait for a single torrent instead, right-click it while it is unfinished and 
 
 - There is one choice at a time: picking a torrent replaces the item chosen in **Options > Auto Shutdown** and any torrent picked before, and the reverse.
 - While a torrent is chosen, **Options > Auto Shutdown** shows it as an extra marked line, such as "Shut Down when done: ubuntu.iso". Choose **Disabled** there or in the torrent's own submenu to call it off.
+- The torrent stands out in the list: every two seconds its icon changes to a red power icon and its **Status** to "Shut Down when done", then both change back. If animations are turned off in your system, the power icon stays and **Status** shows both texts. In the Web UI the power icon always stays. *New in 1.3.64.*
 - If the torrent is stopped, has an error, or is being checked or moved, nothing happens: Auto Shutdown keeps waiting until the download is complete.
 - Removing the torrent sets Auto Shutdown to **Disabled**.
 

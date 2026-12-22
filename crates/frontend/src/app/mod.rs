@@ -302,6 +302,8 @@ pub struct Core {
     schedule: Schedule,
     scheduler: Scheduler,
     auto_shutdown: AutoShutdown,
+    /// The system has animations turned off ([`Core::set_still`]).
+    still: bool,
     /// The standby or hibernation waiting for the resume data.
     suspend_pending: Option<Power>,
     rss: RssDownloader,
@@ -510,6 +512,7 @@ impl Core {
             schedule: opts.gui.schedule.clone(),
             scheduler: Scheduler::new(),
             auto_shutdown: AutoShutdown::default(),
+            still: false,
             suspend_pending: None,
             rss,
             rss_worker: Worker::new(move || w(Wakeup::Rss)),
@@ -565,6 +568,12 @@ impl Core {
         core.ev.status = true;
         core.ev.title = true;
         core
+    }
+
+    /// Whether the system has animations turned off: the row Auto Shutdown waits for then shows
+    /// its state and the choice together rather than in turn (D118).
+    pub fn set_still(&mut self, still: bool) {
+        self.still = still;
     }
 
     /// Ends the window's session (GTK `shutdown`'s model part): the preferences (with the

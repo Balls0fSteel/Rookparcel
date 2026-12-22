@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-22_232302_1797978182
+Updated: 2026-12-22_234020_1797979220
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -19,7 +19,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Now
 
-- **1.3.63 (unreleased): [#44](https://github.com/Balls0fSteel/Rookparcel/issues/44) Auto Shutdown for one torrent (D116), Web UI too (D117).** By hand: the macOS permission question; a real shutdown on Windows and macOS. Answer #44 once released.
+- **1.3.64 (unreleased): [#44](https://github.com/Balls0fSteel/Rookparcel/issues/44) Auto Shutdown for one torrent (D116), Web UI too (D117), marked in the list (D118).** By hand: the macOS permission question; a real shutdown on Windows and macOS. Answer #44 once released.
 - **1.3.61 (unreleased): [#42](https://github.com/Balls0fSteel/Rookparcel/issues/42) IP filter status in the Logger (D115).** Advanced `ip_filter_log_minutes`. Remote protocol 31. Tested on all four frontends, 93 languages end to end. Answer #42 once released.
 - **[1.3.60 published](docs/releases/1.3.60.md) (1.3.52–1.3.60, 2026-12-20).** Desktop backups, 93 languages, keyboard controls, menu icons and accessibility (D109–D114). [Release checks](docs/work/done/menus-a11y-languages.md#release-verification). Docker `latest` matches the versioned image. Protocol 30 and peer ID `-RP1017-` are unchanged.
 - **Privacy.** Coordinate publication of the rewritten history before fetching old branches or tags. Existing clones and release downloads may retain older files.

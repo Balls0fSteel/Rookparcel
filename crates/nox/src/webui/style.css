@@ -286,6 +286,20 @@ body.drag-size { cursor: col-resize; user-select: none; }
 .body:focus .row.sel.st-paused, .body:focus .row.sel.st-stopped, .body:focus .row.sel.st-finished, .body:focus .row.sel.st-queued { color: var(--sel-fg); }
 .row.st-error { color: var(--err); }
 .body .row.sel { color: var(--fg); }
+/* Auto Shutdown waits for this torrent (D118): a power icon, a ring open at the top and a bar */
+.row.waiting .nm::before, .row.waiting .pn::before {
+  content: "";
+  display: inline-block;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  margin-inline-end: 5px;
+  vertical-align: -1px;
+  border: 2px solid var(--err);
+  border-top-color: transparent;
+  border-radius: 50%;
+  background: linear-gradient(var(--err), var(--err)) border-box center top / 2px 6px no-repeat;
+}
 .row .cell.done { position: relative; padding: 0 6px; }
 .row .bar {
   position: absolute;

@@ -12,7 +12,7 @@ use objc2::rc::Retained;
 use objc2_app_kit::NSScrollView;
 use rookparcel_core::TorrentId;
 use rookparcel_frontend::columns::{Align as ColAlign, Column, RowExtra};
-use rookparcel_frontend::status::{done_bar, status_icon};
+use rookparcel_frontend::status::{done_bar, row_icon};
 
 use crate::app::{apply, log_line, peek, with_core};
 use crate::commands::Command;
@@ -41,10 +41,9 @@ pub fn build(
                 let Some(st) = c.list().get(id) else { return CellValue::Empty };
                 let x: RowExtra<'_> = c.list().extra(id);
                 match col {
-                    Column::Name => CellValue::IconText(
-                        Some(images::state(status_icon(st, x.user_paused), dark)),
-                        st.name.clone(),
-                    ),
+                    Column::Name => {
+                        CellValue::IconText(Some(images::state(row_icon(st, x), dark)), st.name.clone())
+                    }
                     Column::Done => CellValue::Bar(canvas::Bar {
                         fraction: f64::from(st.progress_ppm) / 1e6,
                         state: done_bar(st, x.user_paused),

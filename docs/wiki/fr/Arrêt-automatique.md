@@ -32,6 +32,7 @@ Pour attendre un seul torrent, faites un clic droit dessus tant qu'il n'est pas 
 
 - Il n'y a qu'un choix à la fois : choisir un torrent remplace l'élément choisi dans **Options > Arrêt automatique** et tout torrent choisi auparavant, et inversement.
 - Tant qu'un torrent est choisi, **Options > Arrêt automatique** l'affiche sur une ligne cochée supplémentaire, par exemple « Éteindre à la fin : ubuntu.iso ». Choisissez **Désactivé** à cet endroit ou dans le sous-menu du torrent pour l'annuler.
+- Le torrent se distingue dans la liste : toutes les deux secondes, son icône devient une icône d'arrêt rouge et son **État** devient « Éteindre à la fin », puis tout revient à la normale. Si les animations sont désactivées dans le système, l'icône d'arrêt reste affichée et **État** montre les deux textes. Dans l'interface web, l'icône d'arrêt reste toujours affichée. *Nouveau dans la version 1.3.64.*
 - Si le torrent est arrêté, en erreur, en vérification ou en cours de déplacement, rien ne se passe : l'arrêt automatique continue d'attendre la fin du téléchargement.
 - Supprimer le torrent remet l'arrêt automatique à **Désactivé**.
 

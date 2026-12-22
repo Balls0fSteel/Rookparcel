@@ -6,6 +6,7 @@
 
 use rookparcel_core::{Alert, Protocol, SessionStats, TorrentFlags, TorrentState, TorrentStatus};
 
+use crate::auto_shutdown::Face;
 use crate::icons::StateIcon;
 use crate::{fmt, tr};
 
@@ -141,7 +142,27 @@ pub fn row_status_text(st: &TorrentStatus, x: crate::columns::RowExtra<'_>) -> S
     }
 }
 
-/// The text shown in the Status column.
+/// What the Status column shows: [`row_status_text`], or in turn with it what Auto Shutdown does
+/// after this torrent (D118). Sorting goes by [`row_status_text`], so the row stays in its place.
+pub fn shown_status_text(st: &TorrentStatus, x: crate::columns::RowExtra<'_>) -> String {
+    match x.shutdown {
+        Some(m) if m.face == Face::Choice => m.text.clone(),
+        Some(m) if m.face == Face::Both => format!("{} · {}", row_status_text(st, x), m.text),
+        _ => row_status_text(st, x),
+    }
+}
+
+/// The icon before the row's name: [`status_icon`], or in turn with it the power icon of the
+/// torrent Auto Shutdown waits for (D118). An error's icon is never replaced for good.
+pub fn row_icon(st: &TorrentStatus, x: crate::columns::RowExtra<'_>) -> StateIcon {
+    match x.shutdown.map(|m| m.face) {
+        Some(Face::Choice) => StateIcon::AutoShutdown,
+        Some(Face::Both) if st.error.is_empty() => StateIcon::AutoShutdown,
+        _ => status_icon(st, x.user_paused),
+    }
+}
+
+/// The state's text, for the Status column.
 pub fn status_text(st: &TorrentStatus, user_paused: bool) -> String {
     if !st.error.is_empty() {
         return tr!(StatusError, error = st.error);

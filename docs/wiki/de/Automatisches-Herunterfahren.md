@@ -32,6 +32,7 @@ Um stattdessen auf einen einzelnen Torrent zu warten, klicken Sie ihn mit der re
 
 - Es gibt immer nur eine Wahl: Ein gewählter Torrent ersetzt den Eintrag unter **Optionen > Automatisch herunterfahren** und jeden zuvor gewählten Torrent, und umgekehrt.
 - Solange ein Torrent gewählt ist, zeigt **Optionen > Automatisch herunterfahren** ihn als zusätzliche markierte Zeile, etwa „Herunterfahren nach Abschluss: ubuntu.iso“. Mit **Deaktiviert** dort oder im Untermenü des Torrents sagen Sie es ab.
+- Der Torrent fällt in der Liste auf: Alle zwei Sekunden wird sein Symbol zu einem roten Ein/Aus-Symbol und sein **Status** zu „Herunterfahren nach Abschluss“, dann wechselt beides zurück. Sind Animationen im System ausgeschaltet, bleibt das Ein/Aus-Symbol stehen und **Status** zeigt beide Texte. In der Web-Oberfläche bleibt das Ein/Aus-Symbol immer stehen. *Neu in 1.3.64.*
 - Ist der Torrent gestoppt oder fehlerhaft oder wird er geprüft oder verschoben, geschieht nichts: „Automatisch herunterfahren“ wartet weiter, bis der Download abgeschlossen ist.
 - Wird der Torrent entfernt, steht „Automatisch herunterfahren“ auf **Deaktiviert**.
 

@@ -942,7 +942,7 @@ held: queue them) and `shutdown()`.
 - **Auto Shutdown** (D117) is the window's own. Its timer takes what browsers asked
   (`WebUi::take_auto_shutdown`) and tells the pages how it stands (`WebUi::set_auto_shutdown`);
   under nox, nox's main loop does both. `status.shutdown` carries `can` (the actions the
-  computer allows) and, while something is chosen, `text`, `id` / `action` and `countdown`.
+  computer allows) and, while something is chosen, `text`, `id` / `action` / `row` (its Status text, D118) and `countdown`.
 
 ## Budgets (gates, like the desktop's)
 

@@ -5,7 +5,7 @@ use std::cmp::Ordering;
 
 use rookparcel_core::TorrentStatus;
 
-use crate::status::row_status_text;
+use crate::status::{row_status_text, shown_status_text};
 use crate::{fmt, tr};
 
 /// Per-row data the engine does not know about.
@@ -18,6 +18,8 @@ pub struct RowExtra<'a> {
     pub tags: &'a [String],
     /// The fake download check's mark (D93).
     pub fake: Option<crate::fake_check::Level>,
+    /// Auto Shutdown waits for this torrent (D118).
+    pub shutdown: Option<&'a crate::auto_shutdown::Mark>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -169,7 +171,8 @@ impl Column {
             Column::Name => 220,
             Column::QueuePosition => 28,
             Column::Done => 90,
-            Column::Status => 110,
+            // "Shut Down when done" fits (D118)
+            Column::Status => 160,
             Column::AddedOn | Column::CompletedOn => 125,
             Column::Tracker | Column::SaveAs => 180,
             Column::Tags | Column::SeedingTime => 120,
@@ -240,7 +243,7 @@ impl Column {
             Column::Size => st.file_sizes.map(|s| fmt::size(s.total)).unwrap_or_default(),
             Column::SelectedSize => st.file_sizes.map(|s| fmt::size(s.selected)).unwrap_or_default(),
             Column::Done => fmt::percent(st.progress_ppm),
-            Column::Status => row_status_text(st, x),
+            Column::Status => shown_status_text(st, x),
             Column::Seeds => swarm(st.num_seeds, st.num_complete),
             Column::Peers => swarm(st.num_peers.saturating_sub(st.num_seeds), st.num_incomplete),
             // a stopped or queued torrent transfers nothing: no stale rate from before it

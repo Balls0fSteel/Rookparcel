@@ -474,7 +474,12 @@ fn open(mtm: MainThreadMarker, args: Args, remote: Option<crate::remote::Connect
 /// The 1 s timer (`Core::tick`: status requests, scheduler, auto-load, RSS, the tracker list,
 /// Auto Shutdown, the update check).
 pub fn tick() {
-    apply(with_core(|c| c.tick(Instant::now())));
+    // System Settings > Accessibility > Motion > Reduce motion
+    let still = objc2_app_kit::NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion();
+    apply(with_core(|c| {
+        c.set_still(still);
+        c.tick(Instant::now())
+    }));
     crate::prefs::tick();
     crate::mac::statistics::refresh();
     log_icon_pack_notices();

@@ -32,6 +32,7 @@ Ha csak egyetlen torrentre szeretne várni, kattintson rá jobb gombbal, amíg m
 
 - Egyszerre csak egy választás él: egy torrent kiválasztása felváltja a **Beállítások > Automatikus leállítás** menüben választott tételt és a korábban választott torrentet, és fordítva.
 - Amíg egy torrent van kiválasztva, a **Beállítások > Automatikus leállítás** menü külön megjelölt sorban mutatja, például „Leállítás, ha kész: ubuntu.iso”. A lemondáshoz válassza ott vagy a torrent almenüjében a **Kikapcsolva** tételt.
+- A torrent kitűnik a listában: két másodpercenként az ikonja piros kikapcsolás ikonra, az **Állapot** oszlop szövege pedig „Leállítás, ha kész” szövegre vált, majd mindkettő visszaáll. Ha a rendszerben ki vannak kapcsolva az animációk, a kikapcsolás ikon végig látszik, és az **Állapot** mindkét szöveget mutatja. A webes felületen a kikapcsolás ikon mindig látszik. *Új az 1.3.64-es verzióban.*
 - Ha a torrent leállt, hibás, vagy éppen ellenőrzik vagy áthelyezik, nem történik semmi: az automatikus leállítás tovább vár, amíg a letöltés be nem fejeződik.
 - A torrent eltávolításakor az automatikus leállítás **Kikapcsolva** lesz.
 

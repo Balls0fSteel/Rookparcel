@@ -64,10 +64,10 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     EnumChildWindows, EnumThreadWindows, GWL_STYLE, GetClassNameW, GetClientRect, GetMenuBarInfo,
     GetMenuItemInfoW, GetParent, GetWindowLongW, GetWindowRect, GetWindowTextLengthW, GetWindowTextW, HICON,
     HMENU, IsWindowVisible, MENUBARINFO, MENUITEMINFOW, MIIM_STRING, NONCLIENTMETRICSW, OBJID_MENU,
-    PostMessageW, SM_CXSMICON, SPI_GETHIGHCONTRAST, SPI_GETNONCLIENTMETRICS, SendMessageW,
-    SystemParametersInfoW, UISF_HIDEACCEL, UISF_HIDEFOCUS, WM_APP, WM_CTLCOLORBTN, WM_CTLCOLORDLG,
-    WM_CTLCOLOREDIT, WM_CTLCOLORLISTBOX, WM_CTLCOLORSTATIC, WM_ERASEBKGND, WM_GETFONT, WM_INITDIALOG,
-    WM_NCDESTROY, WM_NOTIFY, WM_PAINT, WM_QUERYUISTATE, WM_THEMECHANGED,
+    PostMessageW, SM_CXSMICON, SPI_GETCLIENTAREAANIMATION, SPI_GETHIGHCONTRAST, SPI_GETNONCLIENTMETRICS,
+    SendMessageW, SystemParametersInfoW, UISF_HIDEACCEL, UISF_HIDEFOCUS, WM_APP, WM_CTLCOLORBTN,
+    WM_CTLCOLORDLG, WM_CTLCOLOREDIT, WM_CTLCOLORLISTBOX, WM_CTLCOLORSTATIC, WM_ERASEBKGND, WM_GETFONT,
+    WM_INITDIALOG, WM_NCDESTROY, WM_NOTIFY, WM_PAINT, WM_QUERYUISTATE, WM_THEMECHANGED,
 };
 use windows_sys::core::w;
 
@@ -271,6 +271,14 @@ fn high_contrast() -> bool {
         let ok = SystemParametersInfoW(SPI_GETHIGHCONTRAST, hc.cbSize, &mut hc as *mut _ as *mut c_void, 0);
         ok != 0 && hc.dwFlags & HCF_HIGHCONTRASTON != 0
     }
+}
+
+/// Whether Windows shows animations (Settings > Accessibility > Visual effects).
+pub fn animations() -> bool {
+    let mut on: i32 = 1;
+    // SAFETY: SPI_GETCLIENTAREAANIMATION writes one BOOL.
+    let ok = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&raw mut on).cast(), 0) };
+    ok == 0 || on != 0
 }
 
 /// The Windows build number (the manifest declares Windows 10, so it is the real one).

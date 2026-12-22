@@ -457,7 +457,7 @@
       const c = colById.get(id);
       const cell = document.createElement("div");
       cell.setAttribute("role", "gridcell");
-      cell.className = "cell" + (c.align === "right" ? " r" : "");
+      cell.className = "cell" + (c.align === "right" ? " r" : "") + (id === "name" ? " nm" : "");
       if (id === "done") {
         cell.classList.add("done");
         const bar = document.createElement("div");
@@ -785,7 +785,37 @@
     }
     markCursor();
   }
+  // The torrent Auto Shutdown waits for (D118): a power icon before its name, and its Status
+  // cell takes turns between the state and what is chosen, or shows both with reduced motion.
+  const STILL = matchMedia("(prefers-reduced-motion: reduce)");
+  const waiting = { id: null, text: "", shown: true, timer: 0 };
+  function setWaiting(id, text) {
+    if (waiting.id === id && waiting.text === text) return;
+    const old = waiting.id;
+    clearInterval(waiting.timer);
+    Object.assign(waiting, { id, text, shown: true });
+    if (id) {
+      waiting.timer = setInterval(() => {
+        waiting.shown = !waiting.shown;
+        if (!STILL.matches) redrawRow(waiting.id);
+      }, 2000);
+    }
+    redrawRow(old);
+    redrawRow(id);
+  }
+  function redrawRow(id) {
+    const el = id && pool.find((r) => !r.hidden && r._id === id);
+    const c = el && cells.get(id);
+    if (c && el._gen === colsGen) fillRow(el, id, c, viewColumns());
+  }
+  function statusOf(id, state) {
+    if (waiting.id !== id) return state;
+    if (STILL.matches) return state + " · " + waiting.text;
+    return waiting.shown ? waiting.text : state;
+  }
+  STILL.addEventListener("change", () => redrawRow(waiting.id));
   function fillRow(el, id, c, cols) {
+    el.classList.toggle("waiting", waiting.id === id);
     el._id = id;
     el._v = c.v;
     el.dataset.id = id;
@@ -813,7 +843,7 @@
       const down = at("down_speed");
       const up = at("up_speed");
       const eta = at("eta");
-      const parts = [at("status")];
+      const parts = [statusOf(id, at("status"))];
       const size = phoneSize();
       if (size && at(size)) parts.push(colById.get(size).title + " " + at(size));
       // speeds are empty at zero, like the desktop columns
@@ -825,7 +855,7 @@
     }
     for (let j = 0; j < cols.length; j++) {
       const cell = el.children[j];
-      const text = c.c[j] || "";
+      const text = cols[j] === "status" ? statusOf(id, c.c[j] || "") : c.c[j] || "";
       if (cols[j] === "done") {
         cell.firstChild.firstChild.style.width = c.done / 10 + "%";
         const span = cell.lastChild;
@@ -1627,6 +1657,7 @@
     const sd = s.shutdown || {};
     setText("st-shutdown", sd.text || "");
     $("st-shutdown").title = sd.text || "";
+    setWaiting(sd.id || null, sd.row || "");
     if (sd.countdown) setText("shutdown-banner-text", sd.countdown);
     $("shutdown-banner").hidden = !sd.countdown;
     for (const id of ["st-net", "st-dht"]) {

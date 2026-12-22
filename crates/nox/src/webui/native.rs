@@ -14,6 +14,7 @@ use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use rookparcel_core::{DownloadPriority, PeerFlags, TorrentId};
+use rookparcel_frontend::auto_shutdown::when_done;
 use rookparcel_frontend::columns::{Align, Column, RowExtra};
 use rookparcel_frontend::detail::{self, ColumnDef};
 use rookparcel_frontend::fake_check::Level;
@@ -1098,6 +1099,8 @@ fn shutdown_json(st: &State) -> Json {
     if let Some((e, action)) = a.torrent.and_then(|(id, action)| Some((st.torrents.get(&id)?, action))) {
         out.set("id", e.hash.as_str());
         out.set("action", action.id());
+        // for its row in the list (D118)
+        out.set("row", when_done(action));
     }
     if let Some(text) = &a.countdown {
         out.set("countdown", text.as_str());
@@ -1254,7 +1257,7 @@ mod tests {
         assert_eq!(
             of(&st),
             format!(
-                r#"{{"can":["quit","shutdown"],"text":"Quit when done","id":"{}","action":"quit","countdown":"0:30"}}"#,
+                r#"{{"can":["quit","shutdown"],"text":"Quit when done","id":"{}","action":"quit","row":"Quit Rookparcel when done","countdown":"0:30"}}"#,
                 hash.to_hex()
             )
         );

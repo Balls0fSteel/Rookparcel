@@ -32,6 +32,7 @@ Para esperar a un solo torrent, haga clic derecho en él mientras no esté termi
 
 - Solo hay una elección a la vez: elegir un torrent sustituye el elemento elegido en **Opciones > Apagado automático** y cualquier torrent elegido antes, y viceversa.
 - Mientras hay un torrent elegido, **Opciones > Apagado automático** lo muestra en una línea marcada adicional, como «Apagar al terminar: ubuntu.iso». Elija **Desactivado** allí o en el submenú del torrent para anularlo.
+- El torrent destaca en la lista: cada dos segundos su icono pasa a ser un icono de apagado rojo y su **Estado** pasa a «Apagar al terminar», y luego ambos vuelven a lo normal. Si las animaciones están desactivadas en el sistema, el icono de apagado se queda fijo y **Estado** muestra ambos textos. En la interfaz web el icono de apagado siempre está fijo. *Nuevo en 1.3.64.*
 - Si el torrent está detenido, tiene un error o se está comprobando o moviendo, no ocurre nada: el Apagado automático sigue esperando a que la descarga termine.
 - Si se quita el torrent, el Apagado automático queda **Desactivado**.
 

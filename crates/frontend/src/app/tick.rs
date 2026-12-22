@@ -40,6 +40,7 @@ impl Core {
             self.start_update_check();
         }
         self.auto_shutdown_step(step);
+        self.list.set_shutdown_mark(self.auto_shutdown.mark(now, self.still));
         self.take_events()
     }
 

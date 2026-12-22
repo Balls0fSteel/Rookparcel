@@ -53,7 +53,7 @@ use rookparcel_frontend::scrape::Scrapes;
 use rookparcel_frontend::search::{Source as SearchSource, load_sources, store_sources};
 use rookparcel_frontend::seeding::{SeedGoal, SeedingGoal};
 use rookparcel_frontend::setup_guide;
-use rookparcel_frontend::status::{self, Category, status_icon};
+use rookparcel_frontend::status::{self, Category, row_icon};
 use rookparcel_frontend::tags::{self, TagState};
 use rookparcel_frontend::torrent_folders::{self, TorrentFiles, TorrentFolders, Watcher};
 use rookparcel_frontend::tracker_list::{self, TrackerList};
@@ -3348,8 +3348,11 @@ fn on_timer() {
                     .map(|s| a.auto_shutdown.countdown_text(s, false)),
             });
         }
+        // the row Auto Shutdown waits for (D118): refresh_list below draws it
+        a.list.set_shutdown_mark(a.auto_shutdown.mark(now, !crate::theme::animations()));
         (a.hwnd, step, a.updates.due(now), web_chose)
     });
+    unsafe { refresh_list() };
     // Transfer Cap's "On metered connections" (D108); a remote window's server decides itself.
     // Asked outside the app's borrow, in case COM handles window messages meanwhile.
     if !crate::remote_ui::is_remote()
@@ -10651,7 +10654,7 @@ unsafe fn on_notify(hwnd: HWND, nm: *const NMHDR) -> LRESULT {
                         }
                         let tid = *a.list.view().get(di.item.iItem as usize)?;
                         let st = a.list.get(tid)?;
-                        Some(status_icon(st, a.list.extra(tid).user_paused) as i32)
+                        Some(row_icon(st, a.list.extra(tid)) as i32)
                     })
                     .flatten()
                     .unwrap_or(I_IMAGENONE);

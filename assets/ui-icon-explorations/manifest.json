@@ -1208,7 +1208,8 @@
     "tracker-updating",
     "tracker-error",
     "network-ok",
-    "network-no-incoming"
+    "network-no-incoming",
+    "power"
   ],
   "toolbar": [
     "add-torrent",

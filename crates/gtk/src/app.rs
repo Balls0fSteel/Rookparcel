@@ -52,7 +52,7 @@ use rookparcel_frontend::rss::{AddRequest, Download, FeedId, RssDownloader, Work
 use rookparcel_frontend::scheduler::{Mode, Schedule, Scheduler};
 use rookparcel_frontend::search::{Source as SearchSource, load_sources, store_sources};
 use rookparcel_frontend::seeding::{SeedGoal, SeedingGoal};
-use rookparcel_frontend::status::{self, done_bar, status_icon};
+use rookparcel_frontend::status::{self, done_bar, row_icon};
 use rookparcel_frontend::tags::{self, TagState};
 use rookparcel_frontend::torrent_folders::{self, TorrentFiles, TorrentFolders, Watcher};
 use rookparcel_frontend::tracker_list::{self, TrackerList};
@@ -1852,7 +1852,7 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
                     done_bar(st, a.list.extra(id).user_paused),
                     text,
                 ),
-                Column::Name => Content::Named(status_icon(st, a.list.extra(id).user_paused), text),
+                Column::Name => Content::Named(row_icon(st, a.list.extra(id)), text),
                 _ => Content::Text(text),
             })
         })
@@ -2401,9 +2401,15 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
             }
             let list = &a.list;
             let step = a.auto_shutdown.check(list.ids().filter_map(|id| list.get(id)), now);
-            (step, a.updates.due(now))
+            // GNOME's Reduce Animation (and other desktops' like it)
+            let still = gtk::Settings::default().is_some_and(|s| !s.is_gtk_enable_animations());
+            let marked = a.list.set_shutdown_mark(a.auto_shutdown.mark(now, still));
+            (step, a.updates.due(now), marked)
         });
-        if let Some((step, check)) = step {
+        if let Some((step, check, marked)) = step {
+            if marked {
+                refresh();
+            }
             if check {
                 start_update_check();
             }
