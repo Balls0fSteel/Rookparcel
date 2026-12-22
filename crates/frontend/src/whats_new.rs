@@ -71,8 +71,7 @@ pub const ENTRIES: &[Entry] = &[
         text: S::NewWhenDoneText,
         fields: &[],
         offer: always,
-        // the Web UI has no Auto Shutdown
-        web: false,
+        web: true,
     },
     Entry {
         since: "1.3.60",

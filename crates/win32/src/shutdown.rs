@@ -53,16 +53,17 @@ impl Power {
     }
 }
 
-/// Whether the computer can do this (Standby and Hibernate can be switched off or missing);
-/// the menu greys the items it cannot.
+/// Whether the computer can do this (Standby and Hibernate can be switched off or missing) and
+/// this Windows account may: all three need the shutdown privilege, which a policy can take
+/// away. The menus grey the items it cannot.
 pub fn available(action: Action) -> bool {
-    unsafe {
-        match action {
-            Action::Standby => IsPwrSuspendAllowed(),
-            Action::Hibernate => IsPwrHibernateAllowed(),
-            Action::Quit | Action::ShutDown => true,
-        }
-    }
+    let able = match action {
+        Action::Quit => return true,
+        Action::ShutDown => true,
+        Action::Standby => unsafe { IsPwrSuspendAllowed() },
+        Action::Hibernate => unsafe { IsPwrHibernateAllowed() },
+    };
+    able && rookparcel_nox::power::shutdown_privilege().is_ok()
 }
 
 const DRY_RUN: &str = "ROOKPARCEL_POWER_DRY_RUN";
@@ -82,26 +83,17 @@ pub fn perform(p: Power) -> Result<(), String> {
 
 #[cfg(not(test))]
 mod os {
-    use std::mem::zeroed;
-    use std::ptr::{null, null_mut};
-
-    use windows_sys::Win32::Foundation::{CloseHandle, ERROR_NOT_ALL_ASSIGNED, GetLastError};
-    use windows_sys::Win32::Security::{
-        AdjustTokenPrivileges, LookupPrivilegeValueW, SE_PRIVILEGE_ENABLED, SE_SHUTDOWN_NAME,
-        TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES, TOKEN_QUERY,
-    };
     use windows_sys::Win32::System::Power::SetSuspendState;
     use windows_sys::Win32::System::Shutdown::{
         EWX_POWEROFF, EWX_SHUTDOWN, ExitWindowsEx, SHTDN_REASON_FLAG_PLANNED, SHTDN_REASON_MAJOR_APPLICATION,
         SHTDN_REASON_MINOR_OTHER,
     };
-    use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 
     use super::Power;
 
     pub fn perform(p: Power) -> Result<(), std::io::Error> {
         // both SetSuspendState and ExitWindowsEx need the shutdown privilege enabled
-        enable_shutdown_privilege()?;
+        rookparcel_nox::power::shutdown_privilege()?;
         let ok = unsafe {
             match p {
                 Power::Standby => SetSuspendState(false, false, false),
@@ -117,28 +109,6 @@ mod os {
             }
         };
         if ok { Ok(()) } else { Err(std::io::Error::last_os_error()) }
-    }
-
-    fn enable_shutdown_privilege() -> Result<(), std::io::Error> {
-        unsafe {
-            let mut token = null_mut();
-            if OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &mut token) == 0 {
-                return Err(std::io::Error::last_os_error());
-            }
-            let mut tp: TOKEN_PRIVILEGES = zeroed();
-            tp.PrivilegeCount = 1;
-            tp.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
-            let mut ok = LookupPrivilegeValueW(null(), SE_SHUTDOWN_NAME, &mut tp.Privileges[0].Luid) != 0;
-            ok = ok && AdjustTokenPrivileges(token, 0, &tp, 0, null_mut(), null_mut()) != 0;
-            // it succeeds without enabling anything when the account does not hold the privilege
-            let e = GetLastError();
-            CloseHandle(token);
-            match (ok, e) {
-                (true, ERROR_NOT_ALL_ASSIGNED) => Err(std::io::Error::from_raw_os_error(e as i32)),
-                (true, _) => Ok(()),
-                (false, _) => Err(std::io::Error::from_raw_os_error(e as i32)),
-            }
-        }
     }
 }
 

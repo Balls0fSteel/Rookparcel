@@ -613,6 +613,11 @@ div.pg { border: 0; padding: 0 8px; }
 #st-net.link { cursor: pointer; text-decoration: underline; }
 #cap-banner { display: flex; align-items: center; gap: 8px; padding: 4px 8px; background: var(--sel); color: var(--sel-fg); border-top: 1px solid var(--line); }
 #cap-banner[hidden] { display: none; }
+#shutdown-banner { display: flex; align-items: center; gap: 12px; padding: 8px; background: var(--sel); color: var(--sel-fg); border-top: 1px solid var(--line); }
+#shutdown-banner[hidden] { display: none; }
+#shutdown-banner-text { flex: 1; white-space: pre-line; overflow-wrap: anywhere; }
+#st-shutdown { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#st-shutdown:empty { display: none; }
 #cap-banner-text { flex: 1; border: 0; background: none; color: inherit; text-align: start; }
 #cap-banner-close { border: 0; background: none; color: inherit; cursor: pointer; }
 .sched { display: flex; flex-direction: column; gap: 6px; }

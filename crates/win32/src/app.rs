@@ -62,7 +62,7 @@ use rookparcel_frontend::ui_lock::{self, Form};
 use rookparcel_frontend::update::{self, Checker, Kind, Manifest, Version};
 use rookparcel_frontend::whats_new;
 use rookparcel_frontend::{actions, add, create, exclude, export, fmt, profile, settings, tr};
-use rookparcel_nox::webui::{Rss, WebUi};
+use rookparcel_nox::webui::{AutoShutdownRequest, AutoShutdownState, Rss, WebUi};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::System::DataExchange::COPYDATASTRUCT;
@@ -3333,9 +3333,22 @@ fn on_timer() {
         if let Some(line) = a.block_log.tick(now) {
             a.detail.push_log(format!("{} {line}", now_hms()));
         }
+        let web_chose = take_web_shutdown(a);
         let list = &a.list;
         let step = a.auto_shutdown.check(list.ids().filter_map(|id| list.get(id)), now);
-        (a.hwnd, step, a.updates.due(now))
+        if let Some(w) = &a.web {
+            w.set_auto_shutdown(AutoShutdownState {
+                can: AutoAction::ALL.into_iter().filter(|&x| shutdown::available(x)).collect(),
+                text: a.auto_shutdown.text(),
+                torrent: a.auto_shutdown.torrent(),
+                // the Web UI has its own login: the windows' lock (D69) hides nothing there
+                countdown: a
+                    .auto_shutdown
+                    .seconds_left(now)
+                    .map(|s| a.auto_shutdown.countdown_text(s, false)),
+            });
+        }
+        (a.hwnd, step, a.updates.due(now), web_chose)
     });
     // Transfer Cap's "On metered connections" (D108); a remote window's server decides itself.
     // Asked outside the app's borrow, in case COM handles window messages meanwhile.
@@ -3349,12 +3362,47 @@ fn on_timer() {
     request_detail();
     // a pack file read since (a menu opened, a tracker's state first shown) says its problem
     log_icon_notices();
-    if let Some((hwnd, step, check)) = step {
+    if let Some((hwnd, step, check, web_chose)) = step {
+        if web_chose {
+            // a countdown for what was chosen before is over
+            shutdown::close(Outcome::Aborted);
+            unsafe {
+                update_menu(hwnd);
+                update_status_bar();
+            }
+        }
         if check {
             start_update_check(hwnd);
         }
         unsafe { auto_shutdown_step(hwnd, step) };
     }
+}
+
+/// What browsers asked of Auto Shutdown (D117): the window's own choice changes. True when it
+/// did, so an open countdown has to close.
+fn take_web_shutdown(a: &mut App) -> bool {
+    let Some(asked) = a.web.as_ref().map(|w| w.take_auto_shutdown()) else { return false };
+    let mut changed = false;
+    for asked in asked {
+        let line = match asked {
+            AutoShutdownRequest::Choose(id, action) => {
+                let Some(st) = a.list.get(id) else { continue };
+                if !a.auto_shutdown.set_for_torrent(st, action) {
+                    continue;
+                }
+                let what = a.auto_shutdown.text().unwrap_or_else(|| lang::plain(AutoMode::label(None)));
+                tr!(LogShutdown, what)
+            }
+            AutoShutdownRequest::Cancel if a.auto_shutdown.counting_down() => {
+                a.auto_shutdown.set_mode(None);
+                tr!(LogShutdownCancelled).to_owned()
+            }
+            AutoShutdownRequest::Cancel => continue,
+        };
+        a.detail.push_log(format!("{} {line}", now_hms()));
+        changed = true;
+    }
+    changed
 }
 
 /// Options > Auto Shutdown: the timer's step. The countdown opens from its own message, not

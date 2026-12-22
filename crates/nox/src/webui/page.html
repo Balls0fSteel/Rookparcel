@@ -85,9 +85,15 @@
     <button type="button" id="cap-banner-text"></button>
     <button type="button" id="cap-banner-close" title="Close" aria-label="Close" data-t-title="BtnClose" data-t-aria="BtnClose">&#10005;</button>
   </div>
+  <!-- Auto Shutdown's countdown (D117), on every open page -->
+  <div id="shutdown-banner" role="alertdialog" aria-labelledby="shutdown-banner-text" hidden>
+    <span id="shutdown-banner-text"></span>
+    <button type="button" id="shutdown-banner-cancel" data-t="BtnCancel">Cancel</button>
+  </div>
   <div id="statusbar">
     <span id="st-conn"></span>
     <button type="button" id="st-net" disabled></button>
+    <span id="st-shutdown"></span>
     <span id="st-dht"></span>
     <button type="button" id="st-down" aria-haspopup="menu"></button>
     <button type="button" id="st-up" aria-haspopup="menu"></button>

@@ -1087,6 +1087,24 @@ fn limit_text(bytes: u32) -> String {
     if bytes == 0 { String::new() } else { fmt::limit(bytes) }
 }
 
+/// Auto Shutdown (D117): what the computer allows, and while something is chosen its text, the
+/// torrent with its action, and the countdown.
+fn shutdown_json(st: &State) -> Json {
+    let a = &st.auto_shutdown;
+    let mut out = Json::obj().with("can", Json::Arr(a.can.iter().map(|a| a.id().into()).collect()));
+    if let Some(text) = &a.text {
+        out.set("text", text.as_str());
+    }
+    if let Some((e, action)) = a.torrent.and_then(|(id, action)| Some((st.torrents.get(&id)?, action))) {
+        out.set("id", e.hash.as_str());
+        out.set("action", action.id());
+    }
+    if let Some(text) = &a.countdown {
+        out.set("countdown", text.as_str());
+    }
+    out
+}
+
 fn status_bar(st: &State) -> Json {
     let s = &st.stats;
     let down_limit = limit_in_force(st, true);
@@ -1099,6 +1117,7 @@ fn status_bar(st: &State) -> Json {
         // its last Warning or Reached (`State::cap_notice`), for the page's banner
         .with("cap_notice", st.cap_notice.as_ref().map_or(String::new(), |n| n.1.clone()))
         .with("cap_seq", st.cap_notice.as_ref().map_or(0, |n| n.0))
+        .with("shutdown", shutdown_json(st))
         .with("dht", s.dht_nodes)
         .with("down", fmt::speed_always(s.download_rate))
         .with("up", fmt::speed_always(s.upload_rate))
@@ -1216,6 +1235,32 @@ mod tests {
         assert_eq!(bar.get("net").and_then(Json::as_str), Some("Stopped by transfer cap"));
         st.on_transfer_cap(CapEvent::Cleared, 0, 1000 << 20);
         assert_eq!(status_bar(&st).get("cap_notice"), Some(&Json::from("")));
+    }
+
+    #[test]
+    fn the_status_bar_carries_auto_shutdown() {
+        use rookparcel_core::{InfoHashes, Sha1Hash, TorrentId, TorrentStatus};
+        use rookparcel_frontend::auto_shutdown::Action;
+        let mut st = State::for_tests();
+        let of = |st: &State| status_bar(st).get("shutdown").unwrap().to_json();
+        assert_eq!(of(&st), r#"{"can":[]}"#);
+        let id = TorrentId::from_raw(1);
+        let hash = Sha1Hash([7; 20]);
+        st.update(TorrentStatus { id, info_hashes: InfoHashes::v1(hash), ..TorrentStatus::default() }, 1);
+        st.auto_shutdown.can = vec![Action::Quit, Action::ShutDown];
+        st.auto_shutdown.text = Some("Quit when done".into());
+        st.auto_shutdown.torrent = Some((id, Action::Quit));
+        st.auto_shutdown.countdown = Some("0:30".into());
+        assert_eq!(
+            of(&st),
+            format!(
+                r#"{{"can":["quit","shutdown"],"text":"Quit when done","id":"{}","action":"quit","countdown":"0:30"}}"#,
+                hash.to_hex()
+            )
+        );
+        // a torrent that is gone is not named
+        st.auto_shutdown.torrent = Some((TorrentId::from_raw(2), Action::Quit));
+        assert!(!of(&st).contains("action"));
     }
 
     #[test]

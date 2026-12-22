@@ -941,6 +941,20 @@ ShutdownTitle=Auto Shutdown
 ShutdownDownloadsDone=All downloads have completed.
 ShutdownEverythingDone=All torrents have completed.
 
+# Shown once Standby, Hibernate or Shut Down is chosen on a system that will ask for a
+# password (Linux); "it" is the computer.
+ShutdownNeedsPassword=This computer asks for a password before it does this. If nobody is there to enter it, it stays on.
+
+# The {error} of ShutdownErrStandby, ShutdownErrHibernate and ShutdownErrShutDown.
+ShutdownNotAllowed=This account is not allowed to do this.
+
+# macOS, the {error} of ShutdownErrStandby and ShutdownErrShutDown: the names of System
+# Settings' panes as macOS shows them in the language ("&&" is a plain &).
+ShutdownAutomationDenied=macOS does not let Rookparcel do this. Allow it in System Settings > Privacy && Security > Automation.
+
+# The Web UI, before Standby, Hibernate or Shut Down is chosen: a question with OK and Cancel.
+WebWhenDoneConfirm=This acts on the computer Rookparcel runs on, which may not be the one in front of you. Continue?
+
 # Shown while the window is locked, so it does not name the torrent.
 ShutdownTorrentDone=The chosen download has completed.
 

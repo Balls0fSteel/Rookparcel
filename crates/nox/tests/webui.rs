@@ -964,13 +964,14 @@ fn whats_new_after_an_update() {
         assert_eq!(entries(&all).len(), whats_new::ENTRIES.iter().filter(|e| e.web).count());
         assert_eq!(s(all.get("title")), "What's New");
         let Some(Json::Arr(list)) = all.get("entries") else { panic!() };
-        assert_eq!(s(list[0].get("title")), "Scheduler");
-        assert_eq!(list[0].get("fields"), Some(&Json::Arr(vec![])));
-        assert_eq!(s(list[1].get("title")), "Transfer Cap");
-        assert_eq!(list[1].get("fields"), Some(&Json::Arr(vec![Json::Str("transfer_cap_enabled".into())])));
-        assert_eq!(s(list[2].get("title")), "Selected Size");
-        assert_eq!(list[2].get("fields"), Some(&Json::Arr(vec![])));
-        assert_eq!(list[3].get("fields"), Some(&Json::Arr(vec![Json::Str("disk_in_order".into())])));
+        assert_eq!(s(list[0].get("title")), "Auto Shutdown");
+        assert_eq!(s(list[1].get("title")), "Scheduler");
+        assert_eq!(list[1].get("fields"), Some(&Json::Arr(vec![])));
+        assert_eq!(s(list[2].get("title")), "Transfer Cap");
+        assert_eq!(list[2].get("fields"), Some(&Json::Arr(vec![Json::Str("transfer_cap_enabled".into())])));
+        assert_eq!(s(list[3].get("title")), "Selected Size");
+        assert_eq!(list[3].get("fields"), Some(&Json::Arr(vec![])));
+        assert_eq!(list[4].get("fields"), Some(&Json::Arr(vec![Json::Str("disk_in_order".into())])));
         assert!(!s(list[0].get("title")).is_empty() && !s(list[0].get("text")).is_empty());
         // every field is one the Preferences model has
         let prefs = t.get(&sid, "/pa/prefs").json();
@@ -1009,11 +1010,14 @@ fn whats_new_after_an_update() {
     assert_eq!(hello.get("whats_new"), Some(&Json::Bool(true)));
     assert_eq!(
         entries(&t.get(&sid, "/pa/whats-new").json()),
-        ["1.3.60", "1.3.47", "1.3.28", "1.3.16", "1.3.15"]
+        ["1.3.62", "1.3.60", "1.3.47", "1.3.28", "1.3.16", "1.3.15"]
     );
     // a box already ticked is not asked about
     assert_eq!(t.pa(&sid, "/pa/prefs", r#"{"disk_in_order":true}"#).status, 204);
-    assert_eq!(entries(&t.get(&sid, "/pa/whats-new").json()), ["1.3.60", "1.3.47", "1.3.28", "1.3.15"]);
+    assert_eq!(
+        entries(&t.get(&sid, "/pa/whats-new").json()),
+        ["1.3.62", "1.3.60", "1.3.47", "1.3.28", "1.3.15"]
+    );
     // answered: seen, stored, asked no more
     assert_eq!(t.req("GET", "/pa/whats-new", &[], Body::None).status, 403);
     assert_eq!(t.pa(&sid, "/pa/whats-new", "{}").status, 204);

@@ -29,11 +29,12 @@ use rookparcel_core::util::lockfile;
 use rookparcel_core::util::time::{local_utc_offset, unix_now};
 use rookparcel_core::{
     AddTorrentParams, Alert, IpFilter, MockConfig, MoveCompleted, PeerFlags, PeerInfo, PeerSource, ProxyType,
-    Session, SessionParams, SessionStats, Settings, TorrentFlags, TorrentId, TorrentSource, TorrentStatus,
+    Session, SessionHandle, SessionParams, SessionStats, Settings, TorrentFlags, TorrentId, TorrentSource,
+    TorrentStatus,
 };
-use rookparcel_frontend::auto_shutdown::{self, AutoShutdown, Step, When};
-use rookparcel_frontend::{fmt, import, status};
-use rookparcel_nox::webui;
+use rookparcel_frontend::auto_shutdown::{self, Action, AutoShutdown, Step, When};
+use rookparcel_frontend::{fmt, import, lang, status, tr};
+use rookparcel_nox::{power, webui};
 
 /// Rookparcel's own license and the third-party license texts, built into the binary so a
 /// copied-out executable still carries them (PolyForm "Notices", BSD-3-Clause clause 2).
@@ -382,6 +383,99 @@ fn parse(args: &[String]) -> Result<Opts, String> {
         return Err("--webui-key needs --webui-cert".into());
     }
     Ok(o)
+}
+
+/// Auto Shutdown for one torrent as the Web UI chooses it (D117), beside `--exit-when-done`.
+#[derive(Default)]
+struct WebShutdown {
+    auto: AutoShutdown,
+    /// What this computer allows: asked at the start, every [`POWER_CHECK_INTERVAL`] and
+    /// before a countdown acts.
+    can: Vec<Action>,
+    next_check: Option<Instant>,
+    /// Standby or Hibernate, once the resume data is written.
+    suspend: Option<Action>,
+    /// Shut Down, once the session has stopped.
+    after_exit: Option<Action>,
+}
+
+const POWER_CHECK_INTERVAL: Duration = Duration::from_secs(300);
+
+impl WebShutdown {
+    /// One look: what browsers asked, then the chosen torrent. `saved`: the resume data was
+    /// just written. True when nox has to exit.
+    fn step(
+        &mut self,
+        web: &webui::WebUi,
+        h: &SessionHandle,
+        rows: &HashMap<TorrentId, TorrentStatus>,
+        saved: bool,
+        now: Instant,
+    ) -> bool {
+        let say = |line: &str| {
+            println!("* {line}");
+            web.log_line(line.to_owned());
+        };
+        if self.next_check.is_none_or(|t| now >= t) {
+            self.can = power::offered();
+            self.next_check = Some(now + POWER_CHECK_INTERVAL);
+        }
+        for asked in web.take_auto_shutdown() {
+            match asked {
+                webui::AutoShutdownRequest::Choose(id, action) => {
+                    if rows.get(&id).is_some_and(|st| self.auto.set_for_torrent(st, action)) {
+                        let off = || lang::plain(auto_shutdown::Mode::label(None));
+                        say(&tr!(LogShutdown, what = self.auto.text().unwrap_or_else(off)));
+                    }
+                }
+                webui::AutoShutdownRequest::Cancel => {
+                    if self.auto.counting_down() {
+                        self.auto.set_mode(None);
+                        say(tr!(LogShutdownCancelled));
+                    }
+                }
+            }
+        }
+        if saved && let Some(Err(e)) = self.suspend.take().map(power::perform) {
+            say(&tr!(LogShutdown, what = e.replace('\n', " ")));
+        }
+        let doing = self.auto.mode().map(|m| m.action.doing());
+        let mut exit = false;
+        match self.auto.check(rows.values(), now) {
+            Step::Wait | Step::Tick(_) => {}
+            Step::Start(secs) => say(&tr!(LogShutdownDone, what = doing.unwrap_or_default(), secs)),
+            Step::Abort => say(tr!(LogShutdownNewWork)),
+            Step::Gone => say(&self.auto.gone_text()),
+            Step::Act(action) => {
+                // allowed when it was chosen, but is it now? If not, nox goes on running
+                self.can = power::offered();
+                if self.can.contains(&action) {
+                    say(&tr!(LogShutdown, what = action.doing()));
+                    match action {
+                        Action::Quit => exit = true,
+                        Action::ShutDown => {
+                            self.after_exit = Some(action);
+                            exit = true;
+                        }
+                        Action::Standby | Action::Hibernate => {
+                            self.suspend = Some(action);
+                            h.save_resume_data();
+                        }
+                    }
+                } else {
+                    let e = power::failed(action, tr!(ShutdownNotAllowed));
+                    say(&tr!(LogShutdown, what = e.replace('\n', " ")));
+                }
+            }
+        }
+        web.set_auto_shutdown(webui::AutoShutdownState {
+            can: self.can.clone(),
+            text: self.auto.text(),
+            torrent: self.auto.torrent(),
+            countdown: self.auto.seconds_left(now).map(|s| self.auto.countdown_text(s, false)),
+        });
+        exit
+    }
 }
 
 /// The password in `--webui-pass-file`'s `path` (D101): the file's one line, without a final
@@ -1020,6 +1114,7 @@ fn run(mut o: Opts, mode: Mode) -> ExitCode {
     let mut exit_when_done = AutoShutdown::new(Duration::from_secs(5));
     exit_when_done
         .set_mode(o.exit_when_done.map(|w| auto_shutdown::Mode::new(auto_shutdown::Action::Quit, w)));
+    let mut web_shutdown = WebShutdown::default();
     let mut next_report = Instant::now();
     let mut reported = false;
     let mut next_peer_report = Instant::now() + PEER_REPORT_INTERVAL;
@@ -1199,7 +1294,16 @@ fn run(mut o: Opts, mode: Mode) -> ExitCode {
             // Gone: only for a chosen torrent, which nox has no way to choose
             Step::Wait | Step::Tick(_) | Step::Gone => false,
         };
-        if quit || all_done || (mine_done && !o.seed) || deadline.is_some_and(|d| Instant::now() >= d) {
+        let web_done = web.as_ref().is_some_and(|w| {
+            let saved = alerts.iter().any(|a| matches!(a, Alert::ResumeDataSaved));
+            web_shutdown.step(w, &h, &rows, saved, Instant::now())
+        });
+        if quit
+            || all_done
+            || web_done
+            || (mine_done && !o.seed)
+            || deadline.is_some_and(|d| Instant::now() >= d)
+        {
             break;
         }
     }
@@ -1211,6 +1315,9 @@ fn run(mut o: Opts, mode: Mode) -> ExitCode {
     h.clear_alert_notify();
     session.shutdown();
     println!("* stopped");
+    if let Some(Err(e)) = web_shutdown.after_exit.map(power::perform) {
+        eprintln!("! {e}");
+    }
     // the pid file goes before a Windows close / shutdown handler lets the process end
     drop(service);
     signals::finished();

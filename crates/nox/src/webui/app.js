@@ -1624,6 +1624,11 @@
     $("st-net").classList.toggle("link", !!s.cap_stopped);
     $("st-net").disabled = !s.cap_stopped;
     capNotice(s.cap_notice, s.cap_seq);
+    const sd = s.shutdown || {};
+    setText("st-shutdown", sd.text || "");
+    $("st-shutdown").title = sd.text || "";
+    if (sd.countdown) setText("shutdown-banner-text", sd.countdown);
+    $("shutdown-banner").hidden = !sd.countdown;
     for (const id of ["st-net", "st-dht"]) {
       const el = $(id);
       if (s.net_tip !== undefined && el.title !== s.net_tip) el.title = s.net_tip;
@@ -1645,6 +1650,7 @@
     prefsPageId = "transfer_cap";
     openPrefs();
   });
+  $("shutdown-banner-cancel").addEventListener("click", () => pa("session/auto-shutdown/cancel", {}).catch(() => {}));
   // The transfer cap's Warning or Reached (D108), as the GUIs' notification: a banner until it
   // is closed or the cap lets go; each notice once (its number is kept for this browser).
   function capNotice(text, seq) {
@@ -1830,6 +1836,12 @@
         path = "torrents/" + name.replace("_", "-");
         body.on = !!arg;
         break;
+      case "when_done":
+        // the server's computer, not this browser's
+        if (arg && arg !== "quit" && !confirm(T("WebWhenDoneConfirm"))) return;
+        path = "torrents/when-done";
+        body.action = arg;
+        break;
       case "dl_limit":
         path = "torrents/limits";
         body.down = arg * 1024;
@@ -1892,6 +1904,28 @@
     b.addEventListener("click", () => command(b.dataset.cmd));
   });
 
+  /// When This Download Completes (D117): Disabled, then what the server's computer allows; the
+  /// chosen torrent's action checked.
+  function whenDoneItems() {
+    const sd = (lastStatus && lastStatus.shutdown) || {};
+    const chosen = sel.size === 1 && sel.has(sd.id) ? sd.action : "";
+    const can = sd.can || [];
+    const item = (key, action) => ({
+      label: T(key),
+      chk: chosen === action,
+      ...(action && !can.includes(action) ? { dis: true } : {}),
+      run: () => command("when_done", action),
+    });
+    return [
+      item("ShutdownDisabled", ""),
+      "-",
+      item("ShutdownQuit", "quit"),
+      item("ShutdownStandby", "standby"),
+      item("ShutdownHibernate", "hibernate"),
+      item("ShutdownShutDown", "shutdown"),
+    ];
+  }
+
   // ---- the torrent context menu, in the Win32 window's order ----------------------------
   function openTorrentMenu(x, y) {
     const n = selectedCount();
@@ -1925,6 +1959,8 @@
           { label: T("MenuInitialSeeding"), key: "superseed", run: (it) => command("superseed", !it.chk) },
           { label: T("MenuSequential"), key: "sequential", run: (it) => command("sequential", !it.chk) },
           { label: T("MenuFirstLast"), key: "first_last", run: (it) => command("first_last", !it.chk) },
+          "-",
+          { label: T("MenuWhenDone"), key: "when_done", ...(n === 1 && !selAll ? {} : { dis: true }), sub: whenDoneItems() },
         ],
       },
       {
@@ -2013,6 +2049,9 @@
     const finished = info.every((t) => /UP$/.test(t.state || "") || t.state === "uploading");
     grey.set("sequential", finished);
     grey.set("first_last", finished);
+    // for one unfinished torrent, or the chosen one (to turn it off)
+    const sd = (lastStatus && lastStatus.shutdown) || {};
+    grey.set("when_done", sel.size !== 1 || (finished && !sel.has(sd.id)));
     grey.set("export", info.every((t) => !t.total_size));
     const walk = (list) => {
       for (const it of list) {

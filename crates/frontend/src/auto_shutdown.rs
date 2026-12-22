@@ -50,6 +50,20 @@ impl Action {
     /// The items of When This Download Completes, after Disabled.
     pub const ALL: [Action; 4] = [Action::Quit, Action::Standby, Action::Hibernate, Action::ShutDown];
 
+    /// Its name in the Web UI's messages.
+    pub fn id(self) -> &'static str {
+        match self {
+            Action::Quit => "quit",
+            Action::Standby => "standby",
+            Action::Hibernate => "hibernate",
+            Action::ShutDown => "shutdown",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Action> {
+        Action::ALL.into_iter().find(|a| a.id() == id)
+    }
+
     /// Its text there, with its access key.
     pub fn label(self) -> &'static str {
         match self {
@@ -270,6 +284,19 @@ impl AutoShutdown {
             }
             None => false,
         }
+    }
+
+    /// The chosen torrent and what is done after it.
+    pub fn torrent(&self) -> Option<(TorrentId, Action)> {
+        match self.mode? {
+            Mode { action, when: When::Torrent(id) } => Some((id, action)),
+            _ => None,
+        }
+    }
+
+    /// The seconds the countdown shows now, while there is one.
+    pub fn seconds_left(&self, now: Instant) -> Option<u32> {
+        self.deadline.map(|d| secs_left(d, now))
     }
 
     /// What is chosen for this torrent, for the menu's mark.

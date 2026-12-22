@@ -1542,6 +1542,15 @@ fn set_when_done(action: Option<Action>) {
         log_line(&tr!(LogShutdown, what));
         update_auto_shutdown_menu();
         update_status();
+        warn_of_password(action);
+    }
+}
+
+/// Says so when the chosen action would stop at a password prompt (D117).
+fn warn_of_password(action: Option<Action>) {
+    if action.is_some_and(shutdown::needs_password) {
+        log_line(&tr!(LogShutdown, what = tr!(ShutdownNeedsPassword)));
+        error(tr!(ShutdownNeedsPassword), "");
     }
 }
 
@@ -3947,6 +3956,7 @@ fn add_actions(window: &gtk::ApplicationWindow, list: &List) {
             with_app(|a| a.auto_shutdown.set_mode(mode));
             update_auto_shutdown_menu();
             update_status();
+            warn_of_password(mode.map(|m| m.action));
         });
         window.add_action(&a);
     }

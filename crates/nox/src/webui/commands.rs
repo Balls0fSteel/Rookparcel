@@ -20,6 +20,7 @@ use rookparcel_core::{
     TorrentId, TorrentSource,
 };
 use rookparcel_frontend::add::{self, AddChoice, AwaitingMetadata};
+use rookparcel_frontend::auto_shutdown::Action;
 use rookparcel_frontend::exclude;
 use rookparcel_frontend::fake_hold;
 use rookparcel_frontend::options::GuiOptions;
@@ -38,7 +39,7 @@ use super::http::{
 use super::json::{self, Json};
 use super::native::category_from_id;
 use super::torrent::hash_of;
-use super::{Entry, Meta, Reply, ReplyKind, Shared, State, fetch, prefs};
+use super::{AutoShutdownRequest, Entry, Meta, Reply, ReplyKind, Shared, State, fetch, prefs};
 
 /// The header every native command must carry (a browser cannot send a custom header
 /// cross-site without a CORS preflight, which the server never grants): `X-Requested-With:
@@ -2134,6 +2135,11 @@ fn serve_inner(shared: &Shared, endpoint: &str, req: &Request, key: &str) -> Res
             shared.handle.ignore_transfer_cap();
             Ok(no_content())
         }
+        // the Auto Shutdown countdown's Cancel (D117)
+        "session/auto-shutdown/cancel" => {
+            shared.lock().auto_shutdown_asked.push(AutoShutdownRequest::Cancel);
+            Ok(no_content())
+        }
         "session/shutdown" => {
             shared.lock().shutdown = true;
             // hosted: the host exits (told without the lock)
@@ -2293,9 +2299,31 @@ fn torrent_command(shared: &Shared, cmd: &str, body: &Json) -> Result<(), CmdErr
             };
             set_flag(shared, &ids, flag, body.get("on").and_then(Json::as_bool).unwrap_or(true));
         }
+        "when-done" => when_done(shared, &ids, body.get("action").and_then(Json::as_str).unwrap_or(""))?,
         "properties" => set_properties(shared, &ids, body.get("fields").unwrap_or(&Json::obj()))?,
         _ => return Err(err(404, "no such command")),
     }
+    Ok(())
+}
+
+/// When This Download Completes (D117) for one torrent: `action` an [`Action::id`] that this
+/// computer allows, empty for Disabled. Whoever runs Auto Shutdown takes it at its next look.
+fn when_done(shared: &Shared, ids: &[TorrentId], action: &str) -> Result<(), CmdError> {
+    let &[id] = ids else { return Err(err(400, "one torrent only")) };
+    let mut st = shared.lock();
+    let action = match action {
+        "" => None,
+        a => Some(Action::from_id(a).ok_or_else(|| err(400, "no such action"))?),
+    };
+    if let Some(a) = action {
+        if !st.auto_shutdown.can.contains(&a) {
+            return Err(err(409, "not available: this computer or this account does not allow it"));
+        }
+        if st.torrents.get(&id).is_none_or(|e| e.status.is_finished) {
+            return Err(err(409, "this download has completed"));
+        }
+    }
+    st.auto_shutdown_asked.push(AutoShutdownRequest::Choose(id, action));
     Ok(())
 }
 

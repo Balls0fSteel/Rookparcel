@@ -69,14 +69,22 @@ fn login1(method: &str, args: Option<&glib::Variant>) -> Result<glib::Variant, g
     )
 }
 
+/// logind's answer to whether this may be done now: "yes", "challenge", "no" or "na".
+fn answer(p: Power) -> Option<String> {
+    login1(p.methods().1, None).ok()?.get::<(String,)>().map(|(answer,)| answer)
+}
+
 /// Whether the computer can do this; the menu greys what it cannot. "challenge" counts: polkit
-/// asks for a password then.
+/// asks for a password then ([`needs_password`]).
 pub fn available(action: Action) -> bool {
     let Some(p) = Power::of(action) else { return true };
-    login1(p.methods().1, None)
-        .ok()
-        .and_then(|v| v.get::<(String,)>())
-        .is_some_and(|(answer,)| answer == "yes" || answer == "challenge")
+    answer(p).is_some_and(|a| a == "yes" || a == "challenge")
+}
+
+/// Whether polkit would ask for a password now: said when the action is chosen (D117), as
+/// nobody may be there when it is time.
+pub fn needs_password(action: Action) -> bool {
+    Power::of(action).and_then(answer).is_some_and(|a| a == "challenge")
 }
 
 const DRY_RUN: &str = "ROOKPARCEL_POWER_DRY_RUN";

@@ -72,6 +72,7 @@ pub fn run(cmd: Command) {
                 c.set_torrent_shutdown(id, when_done(i));
                 c.events()
             }));
+            crate::mac::power::ask_permission(when_done(i));
         }
         CopyMagnet => copy_magnets(&ids),
         ExportTorrent => export(ids),

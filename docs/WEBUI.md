@@ -297,6 +297,8 @@ nothing is 404. The shim's `torrents/*` handlers call the same functions.
 | `/pa/session/usage` (`GET`) | | the transfer cap (D108): `enabled`, `stopped`, `overridden`, `lines` (`frontend::transfer_cap::usage_lines`, the server's language) and `chart` (`transfer_cap::chart` over the last 31 days: `days` of `date`, `up`, `down`, `in` (in the cap's period), `run` (the period's running total), `tip`; `limit` (0 when off), `limit_text`, `top`). Each read also asks the engine for its history again; the answer is what it last sent, so the page polls (every 3 s while Preferences > Transfer Cap is shown). With `?graph=cap` or `?graph=history` it answers the Speed tab's graph instead: `{"chart": …, "text": …}`, `chart` as above (Cap: the cap's period so far, 7–62 days; History: every byte of the last 60 days, `limit` 0) or `null` with `text` (`CapOff`) when the cap is off; another `graph` value is 400 |
 | `/pa/session/usage/reset` | nothing is read from the body | Reset History: the engine forgets every day counted (the page asks `CapResetConfirm` first) |
 | `/pa/session/cap/resume` | nothing is read from the body | Resume Anyway: 409 unless the cap has stopped the transfers (an early override would let the next stop pass) |
+| `/pa/torrents/when-done` | `{"ids":["<hash>"],"action":"shutdown"}` | When This Download Completes (D117), one torrent: `quit`, `standby`, `hibernate`, `shutdown`, or `""` for Disabled. 409 for an action not in `status.shutdown.can` or a finished torrent. Taken by whoever runs Auto Shutdown within a second |
+| `/pa/session/auto-shutdown/cancel` | nothing is read from the body | the countdown's Cancel |
 | `/pa/session/shutdown` | | |
 
 The compat shim's `torrents/*` handlers call the same internal functions, so one implementation
@@ -937,6 +939,10 @@ held: queue them) and `shutdown()`.
   `lt.download_rate_limit` / `lt.upload_rate_limit`.
 - **Shutdown.** `app/shutdown` and `session/shutdown` call `Host::shutdown` (without the lock)
   besides marking the Web UI shut down.
+- **Auto Shutdown** (D117) is the window's own. Its timer takes what browsers asked
+  (`WebUi::take_auto_shutdown`) and tells the pages how it stands (`WebUi::set_auto_shutdown`);
+  under nox, nox's main loop does both. `status.shutdown` carries `can` (the actions the
+  computer allows) and, while something is chosen, `text`, `id` / `action` and `countdown`.
 
 ## Budgets (gates, like the desktop's)
 

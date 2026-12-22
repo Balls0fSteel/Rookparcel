@@ -39,6 +39,45 @@ thread_local! {
 pub fn auto_shutdown(index: usize) {
     let Some(&mode) = Mode::MENU.get(index) else { return };
     crate::app::with_core(|c| c.set_auto_shutdown(mode));
+    ask_permission(mode.map(|m| m.action));
+}
+
+/// macOS asks once whether Rookparcel may control loginwindow. It asks when the action is
+/// chosen (D117), not when it is time and nobody may be there; refused, then or earlier, a
+/// message says where to allow it. The question blocks, so it has its own thread.
+pub fn ask_permission(action: Option<auto_shutdown::Action>) {
+    let Some(p) = action.and_then(Power::of) else { return };
+    let Some(id) = event(p).filter(|_| std::env::var_os(DRY_RUN).is_none()) else { return };
+    std::thread::spawn(move || {
+        if ae::permission(id, true) == ae::NOT_PERMITTED {
+            crate::mainq::on_main(move || {
+                let e = failed(p, ae::NOT_PERMITTED);
+                crate::app::apply(crate::app::with_core(|c| c.power_failed(&e)));
+            });
+        }
+    });
+}
+
+/// loginwindow's event for it; macOS has none for Hibernate.
+fn event(p: Power) -> Option<u32> {
+    match p {
+        Power::Standby => Some(ae::SLEEP),
+        Power::ShutDown => Some(ae::SHUT_DOWN),
+        Power::Hibernate => None,
+    }
+}
+
+/// The message for an Apple event error.
+fn failed(p: Power, code: i32) -> String {
+    let error = if code == ae::NOT_PERMITTED {
+        rookparcel_frontend::lang::plain(tr!(ShutdownAutomationDenied))
+    } else {
+        format!("Apple event error {code}")
+    };
+    match p {
+        Power::Standby => tr!(ShutdownErrStandby, error),
+        _ => tr!(ShutdownErrShutDown, error),
+    }
 }
 
 /// The menu item's state (`app::state`): Hibernate greyed, the current mode checked.
@@ -144,20 +183,12 @@ fn what(p: Power) -> &'static str {
 
 /// Puts the Mac to sleep or shuts it down (the caller saved everything first).
 pub fn perform(p: Power) -> Result<(), String> {
-    let id = match p {
-        Power::Standby => ae::SLEEP,
-        Power::ShutDown => ae::SHUT_DOWN,
-        // greyed in the menu; Core never asks for it here
-        Power::Hibernate => return Err(tr!(ShutdownErrHibernate, error = "macOS")),
-    };
+    // Hibernate is greyed in the menu; Core never asks for it here
+    let Some(id) = event(p) else { return Err(tr!(ShutdownErrHibernate, error = "macOS")) };
     let dry = std::env::var_os(DRY_RUN).is_some();
     let sent = ae::send_to_loginwindow(id, !dry);
-    let fail = |code: i16| match p {
-        Power::Standby => tr!(ShutdownErrStandby, error = format!("Apple event error {code}")),
-        _ => tr!(ShutdownErrShutDown, error = format!("Apple event error {code}")),
-    };
     match sent {
-        Err(code) => Err(fail(code)),
+        Err(code) => Err(failed(p, code.into())),
         Ok(()) if dry => Err(tr!(ShutdownDryRun, name = DRY_RUN, what = what(p))),
         Ok(()) => Ok(()),
     }
@@ -198,6 +229,12 @@ mod ae {
         /// (AEMach.h: in CoreServices, unlike `AESend`, which is in ApplicationServices.)
         fn AESendMessage(event: *const AEDesc, reply: *mut AEDesc, mode: i32, timeout_ticks: isize) -> i32;
         fn AEDisposeDesc(desc: *mut AEDesc) -> OSErr;
+        fn AEDeterminePermissionToAutomateTarget(
+            target: *const AEDesc,
+            class: FourCc,
+            id: FourCc,
+            ask: u8,
+        ) -> i32;
     }
 
     const fn fourcc(code: &[u8; 4]) -> FourCc {
@@ -209,6 +246,10 @@ mod ae {
     pub const SLEEP: FourCc = fourcc(b"slep");
     /// `kAEShutDown`.
     pub const SHUT_DOWN: FourCc = fourcc(b"shut");
+    /// `errAEEventNotPermitted`: the user (or a profile) said no.
+    pub const NOT_PERMITTED: i32 = -1743;
+    /// `typeApplicationBundleID`.
+    const BUNDLE_ID: FourCc = fourcc(b"bund");
     /// `typeProcessSerialNumber`.
     const PSN: FourCc = fourcc(b"psn ");
     /// `kSystemProcess`: loginwindow.
@@ -222,6 +263,24 @@ mod ae {
 
     fn empty() -> AEDesc {
         AEDesc { descriptor_type: fourcc(b"null"), data_handle: std::ptr::null_mut() }
+    }
+
+    /// Whether this process may send the event `id` to loginwindow: 0 yes, [`NOT_PERMITTED`] no,
+    /// `errAEEventWouldRequireUserConsent` (-1744) not decided yet; with `ask`, macOS asks the
+    /// user then, and this waits for the answer (never on the main thread).
+    pub fn permission(id: FourCc, ask: bool) -> i32 {
+        let name = b"com.apple.loginwindow";
+        let mut target = empty();
+        // SAFETY: the descriptor is ours, made and disposed here; the name is copied in.
+        unsafe {
+            let err = AECreateDesc(BUNDLE_ID, name.as_ptr().cast(), name.len() as isize, &mut target);
+            if err != 0 {
+                return err.into();
+            }
+            let status = AEDeterminePermissionToAutomateTarget(&target, CORE, id, ask.into());
+            AEDisposeDesc(&mut target);
+            status
+        }
     }
 
     /// Builds the event `id` for loginwindow and sends it when `send` (QA1134).
@@ -250,5 +309,25 @@ mod ae {
             }
             if err == 0 { Ok(()) } else { Err(err) }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Only looks, never asks: a yes, a no, not decided yet, or no loginwindow (a build server).
+    #[test]
+    fn the_permission_question_has_a_known_answer() {
+        for id in [ae::SLEEP, ae::SHUT_DOWN] {
+            let code = ae::permission(id, false);
+            assert!([0, ae::NOT_PERMITTED, -1744, -600].contains(&code), "{code}");
+        }
+    }
+
+    #[test]
+    fn a_refusal_says_where_to_allow_it() {
+        assert!(failed(Power::ShutDown, ae::NOT_PERMITTED).contains("Privacy & Security > Automation"));
+        assert!(failed(Power::Standby, -600).contains("-600"));
     }
 }

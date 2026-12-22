@@ -1548,3 +1548,35 @@ fn the_hosts_tracker_list_is_read_by_no_session() {
     ]);
     check("after the host's change");
 }
+
+/// When This Download Completes (D117): the page's choice and the countdown's Cancel wait for
+/// the window, which is told nothing it does not allow, and its answer reaches the page.
+#[test]
+fn auto_shutdown_is_the_windows_own() {
+    use rookparcel_frontend::auto_shutdown::Action;
+    use rookparcel_nox::webui::{AutoShutdownRequest, AutoShutdownState};
+    let t = Harness::start("when-done", Prefs::default(), Some(PASS));
+    let sid = t.login();
+    let hashes = t.hashes(&sid);
+    let choose = |ids: &str, action: &str| {
+        t.pa(&sid, "/pa/torrents/when-done", &format!(r#"{{"ids":[{ids}],"action":"{action}"}}"#)).status
+    };
+    let one = format!("\"{}\"", hashes[0]);
+    // nothing is allowed until the window says so
+    assert_eq!(choose(&one, "quit"), 409);
+    t.web.set_auto_shutdown(AutoShutdownState { can: vec![Action::Quit], ..Default::default() });
+    assert_eq!(choose(&one, "shutdown"), 409);
+    assert_eq!(choose(&one, "explode"), 400);
+    assert_eq!(choose(&format!("{one},\"{}\"", hashes[1]), "quit"), 400);
+    assert_eq!(t.web.take_auto_shutdown(), []);
+    assert_eq!(choose(&one, "quit"), 204);
+    let asked = t.web.take_auto_shutdown();
+    let [AutoShutdownRequest::Choose(id, Some(Action::Quit))] = asked[..] else { panic!("{asked:?}") };
+    assert_eq!(choose(&one, ""), 204);
+    assert_eq!(t.pa(&sid, "/pa/session/auto-shutdown/cancel", "{}").status, 204);
+    assert_eq!(
+        t.web.take_auto_shutdown(),
+        [AutoShutdownRequest::Choose(id, None), AutoShutdownRequest::Cancel]
+    );
+    assert!(!t.host.shutdown.load(Ordering::SeqCst));
+}

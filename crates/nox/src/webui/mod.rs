@@ -56,6 +56,7 @@ use rookparcel_core::{
     Alert, AnnounceEntry, Bitfield, CapEvent, FileEntry, MoveCompleted, PartialPiece, PeerInfo,
     PeerSourceEntry, SessionHandle, SessionStats, Settings, TorrentFlags, TorrentId, TorrentStatus,
 };
+use rookparcel_frontend::auto_shutdown::Action;
 use rookparcel_frontend::exclude::Pending;
 use rookparcel_frontend::geoip::GeoIp;
 use rookparcel_frontend::ip_filter_list::{self, IpFilterList};
@@ -183,6 +184,29 @@ pub trait Host: Send + Sync {
     /// marked them added and put them in the History already. Called on a request thread
     /// without either lock.
     fn rss_download(&self, reqs: Vec<rookparcel_frontend::rss::AddRequest>);
+}
+
+/// Auto Shutdown (D116, D117) as the pages show it. One owner runs it: nox's loop, or the
+/// window that hosts the Web UI, whose own choice this is then.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct AutoShutdownState {
+    /// What this computer lets the owner do.
+    pub can: Vec<Action>,
+    /// The choice in words ([`AutoShutdown::text`](rookparcel_frontend::auto_shutdown::AutoShutdown::text)).
+    pub text: Option<String>,
+    /// The chosen torrent, when one is.
+    pub torrent: Option<(TorrentId, Action)>,
+    /// The countdown's text while it runs.
+    pub countdown: Option<String>,
+}
+
+/// What a browser asked of Auto Shutdown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AutoShutdownRequest {
+    /// When This Download Completes; `None` for Disabled.
+    Choose(TorrentId, Option<Action>),
+    /// The countdown's Cancel.
+    Cancel,
 }
 
 /// How a desktop client hosts the Web UI ([`Config::hosted`]).
@@ -638,6 +662,10 @@ pub(crate) struct State {
     /// Notices given since start: the next one's number, kept past a Cleared so a notice the
     /// page closed is not taken for a new one with the same text.
     pub cap_notices: u64,
+    /// Auto Shutdown as its owner last told it ([`WebUi::set_auto_shutdown`]), and what
+    /// browsers asked of it since ([`WebUi::take_auto_shutdown`]).
+    pub auto_shutdown: AutoShutdownState,
+    pub auto_shutdown_asked: Vec<AutoShutdownRequest>,
     /// The engine's daily usage as it last sent it (D108), for the Transfer Cap page and the
     /// Speed tab: this server's own, as `stats.transfer_cap` is.
     pub usage_history: Vec<rookparcel_core::DayUsage>,
@@ -1492,6 +1520,8 @@ impl WebUi {
                 stats: SessionStats::default(),
                 cap_notice: None,
                 cap_notices: 0,
+                auto_shutdown: AutoShutdownState::default(),
+                auto_shutdown_asked: Vec::new(),
                 usage_history: Vec::new(),
                 settings,
                 prefs,
@@ -1720,6 +1750,17 @@ impl WebUi {
             st.push_log(None, line.clone(), now);
         }
         self.shared.save(&mut st);
+    }
+
+    /// Auto Shutdown as it stands (D117), for the pages: told by whoever runs it, nox's loop or
+    /// the hosting window, whenever it looks.
+    pub fn set_auto_shutdown(&self, state: AutoShutdownState) {
+        self.shared.lock().auto_shutdown = state;
+    }
+
+    /// What browsers asked of Auto Shutdown since the last call, oldest first.
+    pub fn take_auto_shutdown(&self) -> Vec<AutoShutdownRequest> {
+        std::mem::take(&mut self.shared.lock().auto_shutdown_asked)
     }
 
     /// True once a client called `app/shutdown`.
@@ -2946,6 +2987,8 @@ impl State {
             stats: SessionStats::default(),
             cap_notice: None,
             cap_notices: 0,
+            auto_shutdown: AutoShutdownState::default(),
+            auto_shutdown_asked: Vec::new(),
             usage_history: Vec::new(),
             settings: Settings::default(),
             prefs: Prefs { alt_dl_limit: 0, alt_up_limit: 0, ..Prefs::defaults("", &Settings::default()) },

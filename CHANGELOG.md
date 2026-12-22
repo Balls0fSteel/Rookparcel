@@ -4,6 +4,24 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-22_232302_1797978182 — Auto Shutdown in the Web UI, and only what the system allows (issue #44, 1.3.63)
+
+- The Web UI has Advanced > When This Download Completes, the choice in the status bar and the
+  countdown with Cancel on every open page (D117). Hosted by the Windows app it is the window's
+  own choice; under nox, nox runs it.
+- The system is asked before, not at the end. Windows greys Shut Down, Standby and Hibernate for
+  an account without the shutdown right. The GTK window says when Linux will ask for a password.
+  macOS asks for its Automation permission when the action is chosen. nox offers only what works
+  without a password, and checks again before it acts.
+- Tests: 973 on the Mac, 975 on Debian arm64 (two timing tests failed under load and passed
+  alone), nox's 288 and the Windows app's 251 on Windows ARM64. One Windows app test
+  (`lower_integrity_processes_cannot_forward`) cannot pass on the hidden desktop used this time.
+- Driven: the Web UI in a browser and over HTTP (nox as user and as root, and the Windows app),
+  the GTK and Mac windows, all with dry-run power actions. One real shutdown: nox as root powered
+  off the Debian VM. Not tried: a real shutdown on Windows or macOS, and the macOS permission
+  question itself (macOS reports that consent is required).
+- Four new texts in 92 languages, by agents, no native review.
+
 ## 2026-12-22_215922_1797973162 — Auto Shutdown for one torrent (issue #44, 1.3.62)
 
 - Advanced > When This Download Completes on one unfinished torrent: Quit, Standby, Hibernate or
