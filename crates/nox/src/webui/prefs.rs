@@ -31,7 +31,6 @@ use std::path::{Path, PathBuf};
 use rookparcel_core::{IpFilter, IpFilterLoad, ProxyType, Settings, TorrentFlags};
 use rookparcel_frontend::exclude;
 use rookparcel_frontend::help;
-use rookparcel_frontend::{ip_filter_list, ip_filter_log};
 use rookparcel_frontend::lang::{self, H, S};
 use rookparcel_frontend::network;
 use rookparcel_frontend::options::{self, GuiOptions};
@@ -41,6 +40,7 @@ use rookparcel_frontend::settings::{self, Entry, Kind as SettingKind, TABLE, Val
 use rookparcel_frontend::tr;
 use rookparcel_frontend::tracker_list;
 use rookparcel_frontend::transfer_cap;
+use rookparcel_frontend::{ip_filter_list, ip_filter_log};
 
 use super::auth::{self, PasswordHash};
 use super::json::Json;
@@ -3945,7 +3945,8 @@ mod tests {
         assert!(logged(&shared, &tr!(LogIpFilterRules, count = 1, path = file.display())));
         assert!(logged(&shared, &tr!(LogIpFilterSkipped, path = file.display(), count = 1)));
         // the blocks: one line for the address on two ports; the port filter keeps its line
-        let blocked = |addr: &str, reason| Alert::PeerBlocked { id: None, addr: addr.parse().unwrap(), reason };
+        let blocked =
+            |addr: &str, reason| Alert::PeerBlocked { id: None, addr: addr.parse().unwrap(), reason };
         let port = blocked("8.8.8.8:1", BlockReason::PortFilter);
         let first = tr!(LogIpFilterBlocked, addr = "9.9.9.9");
         {

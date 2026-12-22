@@ -120,7 +120,8 @@ impl BlockLog {
             return out;
         }
         self.start.get_or_insert(now);
-        let new = if self.seen.len() < MAX_ADDRESSES { self.seen.insert(ip) } else { !self.seen.contains(&ip) };
+        let new =
+            if self.seen.len() < MAX_ADDRESSES { self.seen.insert(ip) } else { !self.seen.contains(&ip) };
         if new {
             self.count += 1;
             if self.lines < FIRST_LINES {
@@ -246,7 +247,10 @@ mod tests {
         assert_eq!(line, Some(tr!(LogIpFilterBlockedSummary, minutes = 5, count = 2)));
         assert_eq!(b.minutes(), 5);
         assert_eq!(b.on_blocked(ip(1), t + 5 * MIN).len(), 1, "a new period");
-        assert_eq!(b.set_minutes(0, t + 5 * MIN), Some(tr!(LogIpFilterBlockedSummary, minutes = 1, count = 1)));
+        assert_eq!(
+            b.set_minutes(0, t + 5 * MIN),
+            Some(tr!(LogIpFilterBlockedSummary, minutes = 1, count = 1))
+        );
         assert_eq!(b.set_minutes(1000, t).as_deref(), None);
         assert_eq!(b.minutes(), MAX_MINUTES);
     }
@@ -273,7 +277,10 @@ mod tests {
         let skipped = load_lines("f.dat", &Ok(IpFilterCounts { rules: 0, invalid: 7 }));
         assert_eq!(
             skipped,
-            [tr!(LogIpFilterRules, count = 0, path = "f.dat"), tr!(LogIpFilterSkipped, path = "f.dat", count = 7)]
+            [
+                tr!(LogIpFilterRules, count = 0, path = "f.dat"),
+                tr!(LogIpFilterSkipped, path = "f.dat", count = 7)
+            ]
         );
         let err = load_lines("f.dat", &Err("gone".into()));
         assert_eq!(err, [tr!(LogIpFilterError, path = "f.dat", error = "gone")]);

@@ -436,8 +436,10 @@ impl WebShutdown {
                 }
             }
         }
-        if saved && let Some(Err(e)) = self.suspend.take().map(power::perform) {
-            say(&tr!(LogShutdown, what = e.replace('\n', " ")));
+        if saved {
+            if let Some(Err(e)) = self.suspend.take().map(power::perform) {
+                say(&tr!(LogShutdown, what = e.replace('\n', " ")));
+            }
         }
         let doing = self.auto.mode().map(|m| m.action.doing());
         let mut exit = false;
