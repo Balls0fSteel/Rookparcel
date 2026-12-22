@@ -14,7 +14,7 @@ use std::cell::{Cell, RefCell};
 
 use gtk::prelude::*;
 use gtk::{gio, glib};
-use rookparcel_frontend::auto_shutdown::{self, Action, Mode};
+use rookparcel_frontend::auto_shutdown::Action;
 use rookparcel_frontend::lang::gtk_mnemonic;
 use rookparcel_frontend::tr;
 
@@ -97,7 +97,6 @@ pub fn perform(p: Power) -> Result<(), String> {
 struct Open {
     window: gtk::Window,
     label: gtk::Label,
-    mode: Mode,
 }
 
 thread_local! {
@@ -128,7 +127,7 @@ pub fn window() -> Option<gtk::Window> {
 /// Shows the countdown, over `parent` (`None`: standing alone, while the windows are locked);
 /// `cancelled` runs on the user's Cancel (or Escape, or the title bar's close), not when
 /// [`close`] ends it.
-pub fn open(parent: Option<&gtk::ApplicationWindow>, mode: Mode, secs: u32, cancelled: impl Fn() + 'static) {
+pub fn open(parent: Option<&gtk::ApplicationWindow>, text: &str, cancelled: impl Fn() + 'static) {
     if is_open() {
         return;
     }
@@ -140,7 +139,7 @@ pub fn open(parent: Option<&gtk::ApplicationWindow>, mode: Mode, secs: u32, canc
         .build();
     crate::app::lock_key(&window);
     window.set_transient_for(parent);
-    let label = gtk::Label::new(Some(&auto_shutdown::countdown_text(mode, secs)));
+    let label = gtk::Label::new(Some(text));
     label.set_xalign(0.0);
     label.set_wrap(true);
     let cancel = gtk::Button::with_mnemonic(&gtk_mnemonic(tr!(BtnCancel)));
@@ -173,16 +172,16 @@ pub fn open(parent: Option<&gtk::ApplicationWindow>, mode: Mode, secs: u32, canc
         }
         glib::Propagation::Proceed
     });
-    OPEN.with(|o| *o.borrow_mut() = Some(Open { window: window.clone(), label, mode }));
+    OPEN.with(|o| *o.borrow_mut() = Some(Open { window: window.clone(), label }));
     // over the other windows, even with the main one minimized
     window.present();
 }
 
-/// The seconds left, if the countdown is showing.
-pub fn tick(secs: u32) {
+/// The text with the seconds left now, if the countdown is showing.
+pub fn tick(text: &str) {
     OPEN.with(|o| {
         if let Some(o) = &*o.borrow() {
-            o.label.set_text(&auto_shutdown::countdown_text(o.mode, secs));
+            o.label.set_text(text);
         }
     });
 }

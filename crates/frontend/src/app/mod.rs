@@ -538,6 +538,11 @@ impl Core {
         };
         let sort = core.prefs.sort();
         core.list.set_sort(sort);
+        if let Some(line) = crate::auto_shutdown::last_run_line(&mut core.prefs) {
+            core.log(line);
+            // told once, also if this run ends badly
+            core.save_prefs();
+        }
         // before anything is added: the first download gets the list too
         core.send_extra_trackers();
         // a server applies its own block list

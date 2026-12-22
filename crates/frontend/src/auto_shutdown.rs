@@ -16,6 +16,12 @@
 //!   (Preferences > Queueing). A seed with no goal, or force-started, seeds on and holds the
 //!   shutdown back, as in µTorrent.
 //! * In both: a torrent whose files are being moved.
+//! * One torrent ([`When::Torrent`], the torrent menu's Advanced > When This Download Completes,
+//!   D116): until its wanted files are all there, checked and moved. The other torrents do not
+//!   count, and neither a stop nor an error counts as done: it waits, still chosen, until the
+//!   torrent goes on and completes. Removing the torrent turns Auto Shutdown off.
+//!
+//! There is one choice: a torrent's replaces the Options menu's, and the other way round.
 //!
 //! [`AutoShutdown`] only acts after it has seen work while the mode was set, so choosing it with
 //! nothing left to do waits for the next download rather than shutting down at once. When the
@@ -24,9 +30,10 @@
 
 use std::time::{Duration, Instant};
 
-use rookparcel_core::{TorrentFlags, TorrentState, TorrentStatus};
+use rookparcel_core::{TorrentFlags, TorrentId, TorrentState, TorrentStatus};
 
-use crate::tr;
+use crate::prefs::Prefs;
+use crate::{fmt, lang, tr};
 
 /// What to do once the work is done.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -40,6 +47,19 @@ pub enum Action {
 }
 
 impl Action {
+    /// The items of When This Download Completes, after Disabled.
+    pub const ALL: [Action; 4] = [Action::Quit, Action::Standby, Action::Hibernate, Action::ShutDown];
+
+    /// Its text there, with its access key.
+    pub fn label(self) -> &'static str {
+        match self {
+            Action::Quit => tr!(ShutdownQuit),
+            Action::Standby => tr!(ShutdownStandby),
+            Action::Hibernate => tr!(ShutdownHibernate),
+            Action::ShutDown => tr!(ShutdownShutDown),
+        }
+    }
+
     /// The power actions need the OS; nox only quits.
     pub fn is_power(self) -> bool {
         self != Action::Quit
@@ -63,6 +83,8 @@ pub enum When {
     Downloads,
     /// No torrent is downloading or seeding any more.
     Everything,
+    /// This torrent has completed, whatever the others do.
+    Torrent(TorrentId),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -89,7 +111,7 @@ impl Mode {
         Some(Mode::new(Action::ShutDown, When::Everything)),
     ];
 
-    /// The menu text (with its access key) of a [`Mode::MENU`] item.
+    /// The menu text (with its access key) of a [`Mode::MENU`] item; a torrent's action.
     pub fn label(mode: Option<Mode>) -> &'static str {
         let Some(m) = mode else { return tr!(ShutdownDisabled) };
         match (m.action, m.when) {
@@ -101,31 +123,48 @@ impl Mode {
             (Action::Hibernate, When::Everything) => tr!(ShutdownHibernateEverything),
             (Action::ShutDown, When::Downloads) => tr!(ShutdownShutDownDownloads),
             (Action::ShutDown, When::Everything) => tr!(ShutdownShutDownEverything),
+            (action, When::Torrent(_)) => action.label(),
         }
     }
 }
 
-/// The countdown's text: what completed, then what happens in how long (`0:30`).
-pub fn countdown_text(mode: Mode, secs: u32) -> String {
-    let done = match mode.when {
-        When::Downloads => tr!(ShutdownDownloadsDone),
-        When::Everything => tr!(ShutdownEverythingDone),
-    };
-    let time = format!("{}:{:02}", secs / 60, secs % 60);
-    let what = match mode.action {
-        Action::Quit => tr!(ShutdownWillQuit, time),
-        Action::Standby => tr!(ShutdownWillStandby, time),
-        Action::Hibernate => tr!(ShutdownWillHibernate, time),
-        Action::ShutDown => tr!(ShutdownWillShutDown, time),
-    };
-    format!("{done}\n{what}")
+/// The longest torrent name shown in a menu, the status bar or the countdown, in characters.
+const MAX_NAME: usize = 50;
+
+/// `name` on one line, its middle left out when it is long (its end often tells two apart).
+fn short_name(name: &str) -> String {
+    let chars: Vec<char> = name.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    if chars.len() <= MAX_NAME {
+        return chars.into_iter().collect();
+    }
+    let tail = MAX_NAME / 3;
+    let head = MAX_NAME - 1 - tail;
+    chars[..head].iter().chain(&['…']).chain(&chars[chars.len() - tail..]).collect()
 }
 
 /// How long the countdown before the action runs.
 pub const COUNTDOWN: Duration = Duration::from_secs(30);
 
+/// Whether a torrent's download has completed: every wanted file there, checked and in its
+/// place. Nothing wanted (every file deselected) is no completed download.
+fn has_completed(st: &TorrentStatus) -> bool {
+    st.is_finished
+        && st.total_wanted > 0
+        && st.error.is_empty()
+        && !st.moving_storage
+        && !matches!(
+            st.state,
+            TorrentState::CheckingFiles
+                | TorrentState::CheckingResumeData
+                | TorrentState::DownloadingMetadata
+        )
+}
+
 /// Whether this torrent still has work that `when` waits for (see the module notes).
 pub fn is_busy(st: &TorrentStatus, when: When) -> bool {
+    if let When::Torrent(id) = when {
+        return st.id == id && !has_completed(st);
+    }
     if st.moving_storage {
         return true;
     }
@@ -139,7 +178,7 @@ pub fn is_busy(st: &TorrentStatus, when: When) -> bool {
         return false;
     }
     match when {
-        When::Everything => true,
+        When::Everything | When::Torrent(_) => true,
         When::Downloads => {
             !st.is_finished
                 || matches!(
@@ -170,6 +209,9 @@ pub enum Step {
     Abort,
     /// The countdown has run out: do it. The mode is Disabled again.
     Act(Action),
+    /// The chosen torrent was removed: the mode is Disabled ([`AutoShutdown::gone_text`] for the
+    /// Logger), and a countdown closes.
+    Gone,
 }
 
 /// The chosen mode and where it stands.
@@ -180,6 +222,10 @@ pub struct AutoShutdown {
     armed: bool,
     deadline: Option<Instant>,
     countdown: Duration,
+    /// What the last [`Step::Act`] acted on, in words ([`AutoShutdown::remember`]).
+    acted: Option<String>,
+    /// The chosen torrent's name; it stays after the mode has gone, for the last texts.
+    name: String,
 }
 
 impl Default for AutoShutdown {
@@ -191,7 +237,7 @@ impl Default for AutoShutdown {
 impl AutoShutdown {
     /// Disabled, with a countdown of this length (zero acts as soon as the work is done).
     pub fn new(countdown: Duration) -> AutoShutdown {
-        AutoShutdown { mode: None, armed: false, deadline: None, countdown }
+        AutoShutdown { mode: None, armed: false, deadline: None, countdown, acted: None, name: String::new() }
     }
 
     pub fn mode(&self) -> Option<Mode> {
@@ -206,6 +252,81 @@ impl AutoShutdown {
         self.deadline = None;
     }
 
+    /// A choice in the torrent menu's When This Download Completes for `st`. `None` (Disabled)
+    /// leaves a choice made elsewhere alone. Returns whether anything changed.
+    pub fn set_for_torrent(&mut self, st: &TorrentStatus, action: Option<Action>) -> bool {
+        match action {
+            Some(action) => {
+                self.set_mode(Some(Mode::new(action, When::Torrent(st.id))));
+                // the menu offers it for an unfinished download only: one that completes before
+                // the next look still counts
+                self.armed = true;
+                self.name = st.name.clone();
+                true
+            }
+            None if self.action_for(st.id).is_some() => {
+                self.set_mode(None);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// What is chosen for this torrent, for the menu's mark.
+    pub fn action_for(&self, id: TorrentId) -> Option<Action> {
+        self.mode.filter(|m| m.when == When::Torrent(id)).map(|m| m.action)
+    }
+
+    /// Whether the menu offers the choice for these selected torrents: a single one whose
+    /// download has not completed, or that has the choice (to turn it off).
+    pub fn offered(&self, selected: &[&TorrentStatus]) -> bool {
+        matches!(selected, [st] if !st.is_finished || self.action_for(st.id).is_some())
+    }
+
+    /// The choice in words, for the status bar and the Logger: the Options menu's text, or
+    /// "Shut Down when done: ubuntu.iso".
+    pub fn text(&self) -> Option<String> {
+        self.mode.map(|m| self.describe(m))
+    }
+
+    /// The Options menu's extra item while a torrent is chosen, as [`AutoShutdown::text`].
+    pub fn torrent_text(&self) -> Option<String> {
+        self.mode.filter(|m| matches!(m.when, When::Torrent(_))).map(|m| self.describe(m))
+    }
+
+    fn describe(&self, m: Mode) -> String {
+        let label = lang::plain(Mode::label(Some(m)));
+        match m.when {
+            When::Torrent(_) => tr!(ShutdownWhenDone, action = label, name = short_name(&self.name)),
+            _ => label,
+        }
+    }
+
+    /// The Logger's line for [`Step::Gone`].
+    pub fn gone_text(&self) -> String {
+        tr!(LogShutdownGone, name = self.name)
+    }
+
+    /// The countdown's text: what completed, then what happens in how long (`0:30`).
+    /// `locked`: the windows are locked (D69), so it does not name the torrent.
+    pub fn countdown_text(&self, secs: u32, locked: bool) -> String {
+        let Some(mode) = self.mode else { return String::new() };
+        let done = match mode.when {
+            When::Downloads => tr!(ShutdownDownloadsDone).to_owned(),
+            When::Everything => tr!(ShutdownEverythingDone).to_owned(),
+            When::Torrent(_) if locked => tr!(ShutdownTorrentDone).to_owned(),
+            When::Torrent(_) => tr!(LogFinished, name = short_name(&self.name)),
+        };
+        let time = format!("{}:{:02}", secs / 60, secs % 60);
+        let what = match mode.action {
+            Action::Quit => tr!(ShutdownWillQuit, time),
+            Action::Standby => tr!(ShutdownWillStandby, time),
+            Action::Hibernate => tr!(ShutdownWillHibernate, time),
+            Action::ShutDown => tr!(ShutdownWillShutDown, time),
+        };
+        format!("{done}\n{what}")
+    }
+
     pub fn counting_down(&self) -> bool {
         self.deadline.is_some()
     }
@@ -213,7 +334,16 @@ impl AutoShutdown {
     /// Looks at every torrent (the whole list, not just the ones in the last status update).
     pub fn check<'a>(&mut self, list: impl IntoIterator<Item = &'a TorrentStatus>, now: Instant) -> Step {
         let Some(m) = self.mode else { return Step::Wait };
-        self.update(any_busy(m.when, list), now)
+        let When::Torrent(id) = m.when else { return self.update(any_busy(m.when, list), now) };
+        let Some(st) = list.into_iter().find(|st| st.id == id) else {
+            self.set_mode(None);
+            return Step::Gone;
+        };
+        // a magnet's name comes with its metadata
+        if self.name != st.name && !st.name.is_empty() {
+            self.name.clone_from(&st.name);
+        }
+        self.update(is_busy(st, m.when), now)
     }
 
     /// One step, with `busy` already worked out (for frontends that know of more work, such
@@ -239,11 +369,34 @@ impl AutoShutdown {
             }
         };
         if now >= deadline {
+            self.acted = Some(self.describe(m));
             self.set_mode(None);
             return Step::Act(m.action);
         }
         Step::Tick(secs_left(deadline, now))
     }
+}
+
+/// The preferences key of what ended the last run: `<unix time> <what, in words>`.
+pub const LAST_KEY: &str = "ui.auto_shutdown_last";
+
+impl AutoShutdown {
+    /// Notes in `prefs` that Auto Shutdown ends this run (`unix`: now), for the next start's
+    /// Logger: this run's goes with it. The exit saves the preferences.
+    pub fn remember(&mut self, prefs: &mut Prefs, unix: i64) {
+        if let Some(what) = self.acted.take() {
+            prefs.set(LAST_KEY, format!("{unix} {what}"));
+        }
+    }
+}
+
+/// The Logger's line at start when Auto Shutdown ended the last run, once: it is taken out of
+/// `prefs`.
+pub fn last_run_line(prefs: &mut Prefs) -> Option<String> {
+    let last = prefs.get(LAST_KEY)?.to_owned();
+    prefs.remove(LAST_KEY);
+    let (unix, what) = last.split_once(' ')?;
+    Some(tr!(LogShutdownLast, time = fmt::date_time(unix.parse().ok()?), what))
 }
 
 /// Whole seconds left, rounded up (a countdown shows 30 first and 1 last).
@@ -384,5 +537,116 @@ mod tests {
         assert_eq!(a.check(&downloading, t0), Step::Wait);
         assert_eq!(a.check(&seeding, t0), Step::Wait, "still seeding");
         assert_eq!(a.check(&[], t0), Step::Act(Action::Quit));
+    }
+
+    fn one(id: u64, done: bool) -> TorrentStatus {
+        TorrentStatus {
+            id: TorrentId::from_raw(id),
+            name: format!("t{id}"),
+            total_wanted: 10,
+            ..st(AM, if done { TorrentState::Seeding } else { TorrentState::Downloading }, done)
+        }
+    }
+
+    /// D116: only the chosen torrent counts, and only its completion.
+    #[test]
+    fn one_torrent_is_waited_for_alone() {
+        let t0 = Instant::now();
+        let s = |secs: u64| t0 + Duration::from_secs(secs);
+        let mut a = AutoShutdown::default();
+        assert!(a.set_for_torrent(&one(1, false), Some(Action::ShutDown)));
+        assert_eq!(a.action_for(TorrentId::from_raw(1)), Some(Action::ShutDown));
+        assert_eq!(a.action_for(TorrentId::from_raw(2)), None);
+        assert_eq!(a.text().as_deref(), Some("Shut Down when done: t1"));
+        assert_eq!(a.check(&[one(1, false), one(2, true)], s(1)), Step::Wait);
+        // none of these is a completed download
+        let not_done = [
+            TorrentStatus { flags: P, ..one(1, false) },
+            TorrentStatus { error: "disk full".into(), ..one(1, false) },
+            TorrentStatus { error: "disk full".into(), ..one(1, true) },
+            TorrentStatus { state: TorrentState::CheckingFiles, ..one(1, true) },
+            TorrentStatus { moving_storage: true, ..one(1, true) },
+            TorrentStatus { total_wanted: 0, ..one(1, true) },
+        ];
+        for st in not_done {
+            assert_eq!(a.check(&[st.clone(), one(2, false)], s(2)), Step::Wait, "{st:?}");
+        }
+        // done, with another still downloading; seeding on or stopped by its goal
+        assert_eq!(a.check(&[one(1, true), one(2, false)], s(3)), Step::Start(30));
+        assert_eq!(
+            a.countdown_text(30, false),
+            "t1: finished downloading\nThe computer will shut down in 0:30."
+        );
+        assert!(!a.countdown_text(30, true).contains("t1"), "locked: no name");
+        let stopped = TorrentStatus { flags: P, ..one(1, true) };
+        assert_eq!(a.check(std::slice::from_ref(&stopped), s(4)), Step::Tick(29));
+        let moving = TorrentStatus { moving_storage: true, ..one(1, true) };
+        assert_eq!(a.check(&[moving], s(5)), Step::Abort, "moved after it finished");
+        assert_eq!(a.check(std::slice::from_ref(&stopped), s(6)), Step::Start(30));
+        assert_eq!(a.check(&[stopped], s(36)), Step::Act(Action::ShutDown));
+        assert_eq!(a.mode(), None);
+    }
+
+    #[test]
+    fn a_removed_torrent_never_shuts_down() {
+        let t0 = Instant::now();
+        let mut a = AutoShutdown::default();
+        a.set_for_torrent(&one(1, false), Some(Action::ShutDown));
+        assert_eq!(a.check(&[one(2, true)], t0), Step::Gone);
+        assert_eq!(a.mode(), None);
+        assert!(a.gone_text().contains("t1"));
+        assert_eq!(a.check(&[], t0 + Duration::from_secs(60)), Step::Wait);
+        // removed during the countdown too
+        a.set_for_torrent(&one(1, false), Some(Action::Quit));
+        assert_eq!(a.check(&[one(1, true)], t0), Step::Start(30));
+        assert_eq!(a.check(&[], t0 + Duration::from_secs(31)), Step::Gone);
+        assert!(!a.counting_down());
+    }
+
+    #[test]
+    fn there_is_one_choice() {
+        let mut a = AutoShutdown::default();
+        let (t1, t2) = (one(1, false), one(2, false));
+        a.set_mode(Some(Mode::new(Action::Quit, When::Downloads)));
+        assert_eq!(a.torrent_text(), None);
+        assert!(!a.set_for_torrent(&t1, None), "a torrent's Disabled leaves the Options menu's choice");
+        assert!(a.mode().is_some());
+        a.set_for_torrent(&t1, Some(Action::Quit));
+        assert!(!Mode::MENU.contains(&a.mode()), "no Options item is the chosen one");
+        assert!(a.torrent_text().is_some());
+        a.set_for_torrent(&t2, Some(Action::Standby));
+        assert_eq!(a.action_for(t1.id), None, "one torrent at a time");
+        assert!(a.set_for_torrent(&t2, None));
+        assert_eq!(a.mode(), None);
+        // offered for one unfinished torrent, or the chosen one
+        assert!(a.offered(&[&t1]) && !a.offered(&[&t1, &t2]) && !a.offered(&[]));
+        assert!(!a.offered(&[&one(1, true)]));
+        a.set_for_torrent(&t1, Some(Action::Quit));
+        assert!(a.offered(&[&one(1, true)]));
+    }
+
+    #[test]
+    fn the_next_start_says_what_ended_the_last_run_once() {
+        let t0 = Instant::now();
+        let mut prefs = Prefs::default();
+        let mut a = AutoShutdown::new(Duration::ZERO);
+        a.set_for_torrent(&one(1, false), Some(Action::ShutDown));
+        a.remember(&mut prefs, 0);
+        assert!(prefs.get(LAST_KEY).is_none(), "it has not acted");
+        assert_eq!(a.check(&[one(1, true)], t0), Step::Act(Action::ShutDown));
+        a.remember(&mut prefs, 1_700_000_000);
+        let mut again = Prefs::from_text(&prefs.to_text());
+        let line = last_run_line(&mut again).unwrap();
+        assert!(line.contains("Shut Down when done: t1"), "{line}");
+        assert_eq!(last_run_line(&mut again), None);
+    }
+
+    #[test]
+    fn long_names_are_shortened() {
+        let long = format!("{}\n{}", "a".repeat(80), "é".repeat(80));
+        let s = short_name(&long);
+        assert_eq!(s.chars().count(), MAX_NAME);
+        assert!(s.starts_with("aaa") && s.contains('…') && s.ends_with('é'));
+        assert_eq!(short_name("a\nb"), "a b");
     }
 }

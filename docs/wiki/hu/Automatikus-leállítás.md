@@ -26,6 +26,19 @@ A kiválasztott tétel mellett jelölés látható. A Készenlét és a Hiberná
 
 A választás csak erre a futásra érvényes: a Rookparcel minden indításkor a **Kikapcsolva** állapotból indul, és miután végrehajtotta a műveletet, ismét **Kikapcsolva** lesz.
 
+## Ha egy adott letöltés befejeződött
+
+Ha csak egyetlen torrentre szeretne várni, kattintson rá jobb gombbal, amíg még nincs kész, és válassza a **Haladó > Amikor ez a letöltés befejeződött** almenüt, majd a **Kilépés a Rookparcelből**, **Készenlét**, **Hibernálás** vagy **Leállítás** tételt. Nem számít, mit csinál a többi torrent. Ehhez pontosan egy torrentnek kell kijelölve lennie; több torrentnél vagy kész torrentnél a tételek szürkék (a GTK-ablakban az almenü hiányzik).
+
+- Egyszerre csak egy választás él: egy torrent kiválasztása felváltja a **Beállítások > Automatikus leállítás** menüben választott tételt és a korábban választott torrentet, és fordítva.
+- Amíg egy torrent van kiválasztva, a **Beállítások > Automatikus leállítás** menü külön megjelölt sorban mutatja, például „Leállítás, ha kész: ubuntu.iso”. A lemondáshoz válassza ott vagy a torrent almenüjében a **Kikapcsolva** tételt.
+- Ha a torrent leállt, hibás, vagy éppen ellenőrzik vagy áthelyezik, nem történik semmi: az automatikus leállítás tovább vár, amíg a letöltés be nem fejeződik.
+- A torrent eltávolításakor az automatikus leállítás **Kikapcsolva** lesz.
+
+Az állapotsor az aktuális választást mutatja, bármelyik menüben történt is.
+
+*Újdonság az 1.3.62-es verzióban.*
+
 ## Mi számít késznek
 
 A **letöltések befejeződése** minden olyan elindított torrentre vár, amely még nem fejezte be a letöltést: futó, kényszerített vagy sorban álló torrentre, beleértve azt is, amelyik éppen ellenőrzés alatt áll, a magnet-hivatkozás fájllistáját kéri le, vagy amelyet az ütemező visszatart. Az a torrent, amelynek minden kért fájlja kész, késznek számít, még ha kihagyott fájlok maradtak is.
@@ -51,6 +64,8 @@ Amikor a munka kész, egy kis **Automatikus leállítás** ablak jelenik meg min
 - Ha az idő lejár, végrehajtja a műveletet.
 
 A **Napló** lap minden lépést rögzít: „Automatikus leállítás: kész, ... 30 mp múlva”, „Automatikus leállítás: megszakítva, most kikapcsolva”, „Automatikus leállítás: új feladat, a visszaszámlálás megvárja a végét”.
+
+Ha az automatikus leállítás kiléptette a Rookparcelt vagy leállította a számítógépet, a Napló a következő indításkor egyszer jelzi ezt, az időponttal és a kiváltó választással együtt.
 
 ## Az egyes műveletek végrehajtása
 

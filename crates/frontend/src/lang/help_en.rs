@@ -715,11 +715,21 @@ helps! {
     /// win32 app.rs cmd::REANNOUNCE -> torrent_action -> force_reannounce
     MenuUpdateTracker = "Contacts the selected torrents' trackers now, without waiting for the next announce, to report progress and get more peers.";
     /// win32 app.rs torrent menu -> submenu_icon(menu, adv, MenuAdvanced)
-    MenuAdvanced = "Moves the selected torrents' files to another folder, turns Initial Seeding on or off, or changes the order their pieces download in.";
+    MenuAdvanced = "Moves the selected torrents' files to another folder, turns Initial Seeding on or off, changes the order their pieces download in, or chooses what happens when a torrent is done.";
     /// win32 app.rs cmd::SET_LOCATION -> set_download_location -> move_storage(AlwaysReplaceFiles)
     MenuSetLocation = "Picks a folder and moves the selected torrents' files there. Files of the same name already there are replaced.";
     /// win32 app.rs cmd::SUPER_SEED -> toggles TorrentFlags::SUPER_SEEDING (only when every selected torrent seeds)
     MenuInitialSeeding = "Turns initial seeding on or off for the selected seeds: each peer gets pieces no one else has yet, to spread a new torrent faster.";
+    /// win32 app.rs torrent menu -> submenu_icon(adv, done, MenuWhenDone); frontend auto_shutdown::When::Torrent (D116)
+    MenuWhenDone = "Quits Rookparcel or puts the computer on standby, hibernates or shuts it down when this torrent finishes downloading, whatever the other torrents do. Replaces the choice in Options, Auto Shutdown. Lasts for this run only.";
+    /// win32 app.rs cmd::WHEN_DONE_BASE -> auto_shutdown.set_for_torrent(Quit)
+    ShutdownQuit = "Quits Rookparcel after a 30 second countdown once this torrent has finished downloading.";
+    /// win32 app.rs cmd::WHEN_DONE_BASE -> auto_shutdown.set_for_torrent(Standby)
+    ShutdownStandby = "Puts the computer on standby after a 30 second countdown once this torrent has finished downloading.";
+    /// win32 app.rs cmd::WHEN_DONE_BASE -> auto_shutdown.set_for_torrent(Hibernate)
+    ShutdownHibernate = "Hibernates the computer after a 30 second countdown once this torrent has finished downloading.";
+    /// win32 app.rs cmd::WHEN_DONE_BASE -> auto_shutdown.set_for_torrent(ShutDown)
+    ShutdownShutDown = "Shuts down the computer after a 30 second countdown once this torrent has finished downloading.";
     /// win32 app.rs torrent menu -> submenu_icon(menu, bw, MenuBandwidth)
     MenuBandwidth = "Sets a download or upload rate limit of its own for the selected torrents.";
     /// win32 app.rs cmd::DL_LIMIT_BASE -> set_download_limit (actions::LIMITS)

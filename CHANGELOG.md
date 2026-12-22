@@ -4,6 +4,25 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-22_215922_1797973162 — Auto Shutdown for one torrent (issue #44, 1.3.62)
+
+- Advanced > When This Download Completes on one unfinished torrent: Quit, Standby, Hibernate or
+  Shut Down when that download is done (D116). It shares the one Auto Shutdown setting: Options >
+  Auto Shutdown shows it as an extra marked line, the status bar shows any choice, and the
+  countdown names the torrent. A stop, error, check or move never sets it off.
+- After Auto Shutdown quits or shuts down, global modes included, the next start's Logger says so
+  once, with the time and the choice.
+- Fixed on Windows: in time zones west of UTC every date and time shown was one minute ahead (the
+  offset was rounded towards zero).
+- What's New entry, help texts and 92 translations (by agents, no native review; least sure: qu,
+  yo, ig, ug, tt). The wiki page in five languages.
+- Driven end to end in the real GTK, Win32 and Mac windows with dry-run power actions: choose,
+  countdown, cancel, quit and the next start. GTK and Win32 also read the Logger line; GTK also
+  checked that a stop does not fire.
+- Suites: 968 tests on the Mac (frontend, nox, Mac app), 971 on Debian arm64 (frontend, nox,
+  GTK), 906 on Windows ARM64 (frontend, Win32). Cleaned 30 GB of old debug builds off the
+  Windows VM.
+
 ## 2026-12-21_180246_1797872566 — IP filter Logger lines tested on every platform (issue #42, 1.3.61)
 
 - Real loopback runs blocked a seeder with an `ipfilter.dat` holding a non-rule line, with the

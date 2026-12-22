@@ -11,9 +11,9 @@ use crate::{fmt, lang, profile, tr};
 #[derive(Clone, Debug, PartialEq)]
 pub struct StatusBar {
     /// "Network OK", "No incoming connections", "Port N in use"; the scheduler's note after a
-    /// `|` while it holds the session back.
+    /// `|` while it holds the session back, and Auto Shutdown's choice after another (D116).
     pub net: String,
-    /// The network part's tooltip (the external address, D54).
+    /// The network part's tooltip (the external address, D54; Auto Shutdown's choice).
     pub net_tip: String,
     /// The network indicator before it.
     pub net_icon: StateIcon,
@@ -68,12 +68,10 @@ impl Core {
         };
         let net = crate::network::with_status(s, net);
         let [down, up] = crate::status::bar_rates(s, [self.limit_in_force(true), self.limit_in_force(false)]);
+        let shutdown = self.auto_shutdown.text();
         StatusBar {
-            net: match self.scheduler.status_text() {
-                Some(sched) => format!("{net} | {sched}"),
-                None => net,
-            },
-            net_tip: crate::network::tooltip(s),
+            net: crate::status::net_part(net, [self.scheduler.status_text(), shutdown.as_deref()]),
+            net_tip: crate::status::net_tip(crate::network::tooltip(s), shutdown.as_deref()),
             net_icon: network_icon(s.has_incoming_connections),
             port_taken: self.listen.port().is_some(),
             dht: tr!(BarDht, count = s.dht_nodes),

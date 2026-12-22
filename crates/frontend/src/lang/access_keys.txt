@@ -10,7 +10,8 @@ Profiles: MenuProfileNew MenuProfileShortcut MenuProfileFolder
 Auto Shutdown: ShutdownDisabled ShutdownQuitDownloads ShutdownQuitEverything ShutdownStandbyDownloads ShutdownStandbyEverything ShutdownHibernateDownloads ShutdownHibernateEverything ShutdownShutDownDownloads ShutdownShutDownEverything
 General: GenCopy GenCopyAll
 Files: MenuOpenFile MenuOpenFolder MenuPrioritizeByOrder MenuRelocate MenuFilesTree MenuFilesPieceBars
-Advanced: MenuSetLocation MenuInitialSeeding MenuSequential MenuFirstLast
+Advanced: MenuSetLocation MenuInitialSeeding MenuSequential MenuFirstLast MenuWhenDone
+When This Download Completes: ShutdownDisabled ShutdownQuit ShutdownStandby ShutdownHibernate ShutdownShutDown
 Label: MenuNewLabel MenuRemoveLabel
 Tags: MenuNewTag MenuRemoveAllTags
 Tag list: MenuNewTag MenuDeleteTag

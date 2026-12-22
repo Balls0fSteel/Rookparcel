@@ -76,10 +76,10 @@ pub fn command(cmd: Command) -> Option<&'static str> {
         BarUpLimit => "arrow.up",
         GeoipLink => "globe",
         // AppKit's bare Quit, a disabled explanatory row, and choices with check marks.
-        Quit | LimitNote | Profile(_) | Label(_) | Tag(_) | AutoShutdown(_) | InitialSeeding | Sequential
-        | FirstLast | DownLimit(_) | UpLimit(_) | GlobalDownLimit(_) | GlobalUpLimit(_) | SearchNames
-        | SearchSource(_) | SearchAllSources | FilesTree | FilesPieceBars | ResolveCountries
-        | PeersPortColumn | PeersDlColumn => return None,
+        Quit | LimitNote | Profile(_) | Label(_) | Tag(_) | AutoShutdown(_) | WhenDone(_)
+        | InitialSeeding | Sequential | FirstLast | DownLimit(_) | UpLimit(_) | GlobalDownLimit(_)
+        | GlobalUpLimit(_) | SearchNames | SearchSource(_) | SearchAllSources | FilesTree
+        | FilesPieceBars | ResolveCountries | PeersPortColumn | PeersDlColumn => return None,
         // Non-menu controls. The Add dialog supplies its own symbols for local actions.
         Dialog(_) | Pref(_) | Search | FileFilter | SpeedGraph | StatusItem | QuitNow | CancelShutdown => {
             return None;

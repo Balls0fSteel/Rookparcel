@@ -24,6 +24,19 @@ The chosen item has a mark beside it. Standby or Hibernate are grey when Windows
 
 The choice lasts for this run only: every start of Rookparcel begins at **Disabled**, and after it has acted it is **Disabled** again.
 
+## When one download completes
+
+To wait for a single torrent instead, right-click it while it is unfinished and choose **Advanced > When This Download Completes**, then **Quit Rookparcel**, **Standby**, **Hibernate** or **Shut Down**. What the other torrents do makes no difference. It can be used while exactly one torrent is selected; its items are grey (in the GTK window, the submenu is missing) for several torrents or a finished one.
+
+- There is one choice at a time: picking a torrent replaces the item chosen in **Options > Auto Shutdown** and any torrent picked before, and the reverse.
+- While a torrent is chosen, **Options > Auto Shutdown** shows it as an extra marked line, such as "Shut Down when done: ubuntu.iso". Choose **Disabled** there or in the torrent's own submenu to call it off.
+- If the torrent is stopped, has an error, or is being checked or moved, nothing happens: Auto Shutdown keeps waiting until the download is complete.
+- Removing the torrent sets Auto Shutdown to **Disabled**.
+
+The status bar shows the current choice, whichever menu it was made in.
+
+*New in 1.3.62.*
+
 ## What counts as done
 
 **Downloads complete** waits for every started torrent that has not finished downloading: running, forced or queued ones, including one that is checking, fetching a magnet link's file list, or held back by the scheduler. A torrent whose wanted files are all done counts as finished, even with skipped files left.
@@ -49,6 +62,8 @@ When the work is done, a small **Auto Shutdown** window appears on top of all wi
 - When the time is up, it acts.
 
 The **Logger** tab records each step: "Auto Shutdown: done, ... in 30 s", "Auto Shutdown: cancelled, now Disabled", "Auto Shutdown: new work, the countdown is off until it is done".
+
+After Auto Shutdown has quit Rookparcel or shut the computer down, the Logger says so once at the next start, with the time and the choice that did it.
 
 ## How each action is carried out
 

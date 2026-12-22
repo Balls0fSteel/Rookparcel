@@ -26,6 +26,19 @@ El elemento elegido tiene una marca al lado. Suspender o Hibernar aparecen en gr
 
 La elección dura solo esta ejecución: cada inicio de Rookparcel empieza en **Desactivado**, y después de actuar vuelve a estar en **Desactivado**.
 
+## Cuando termina una descarga concreta
+
+Para esperar a un solo torrent, haga clic derecho en él mientras no esté terminado y elija **Avanzado > Al completar esta descarga** y después **Salir de Rookparcel**, **Suspender**, **Hibernar** o **Apagar**. Lo que hagan los demás torrents no importa. Debe haber exactamente un torrent seleccionado; con varios, o con uno terminado, los elementos aparecen en gris (en la ventana GTK, el submenú no aparece).
+
+- Solo hay una elección a la vez: elegir un torrent sustituye el elemento elegido en **Opciones > Apagado automático** y cualquier torrent elegido antes, y viceversa.
+- Mientras hay un torrent elegido, **Opciones > Apagado automático** lo muestra en una línea marcada adicional, como «Apagar al terminar: ubuntu.iso». Elija **Desactivado** allí o en el submenú del torrent para anularlo.
+- Si el torrent está detenido, tiene un error o se está comprobando o moviendo, no ocurre nada: el Apagado automático sigue esperando a que la descarga termine.
+- Si se quita el torrent, el Apagado automático queda **Desactivado**.
+
+La barra de estado muestra la elección actual, sea cual sea el menú en que se hizo.
+
+*Nuevo en 1.3.62.*
+
 ## Qué cuenta como terminado
 
 **Al terminar las descargas** espera a cada torrent iniciado que no haya terminado de descargarse: los que están en ejecución, forzados o en cola, incluido uno que se está comprobando, que está obteniendo la lista de archivos de un enlace magnet o que el programador retiene. Un torrent cuyos archivos deseados están todos hechos cuenta como terminado, aunque queden archivos omitidos.
@@ -51,6 +64,8 @@ Cuando el trabajo ha terminado, aparece una pequeña ventana **Apagado automáti
 - Cuando se acaba el tiempo, actúa.
 
 La pestaña **Registro** anota cada paso: «Apagado automático: hecho, ... en 30 s», «Apagado automático: cancelado, ahora desactivado», «Apagado automático: nuevas tareas, la cuenta atrás espera a que terminen».
+
+Cuando el Apagado automático ha cerrado Rookparcel o apagado el equipo, el Registro lo indica una vez en el siguiente inicio, con la hora y la elección que lo causó.
 
 ## Cómo se lleva a cabo cada acción
 

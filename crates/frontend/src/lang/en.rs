@@ -270,6 +270,9 @@ strings! {
     MenuAdvanced = "Ad&vanced";
     MenuSetLocation = "Set &Download Location...";
     MenuInitialSeeding = "&Initial Seeding";
+    /// A submenu for one torrent, with the five texts below: Disabled (ShutdownDisabled), Quit,
+    /// Standby, Hibernate, Shut Down.
+    MenuWhenDone = "&When This Download Completes";
     MenuBandwidth = "&Bandwidth Allocation";
     MenuSetDownLimit = "Set &Download Limit";
     MenuSetUpLimit = "Set U&pload Limit";
@@ -474,6 +477,11 @@ strings! {
     ShutdownWhatStandby = "standby";
     ShutdownWhatHibernate = "hibernating";
     ShutdownWhatShutDown = "shutting down";
+    /// {name} is a torrent.
+    LogShutdownGone = "Auto Shutdown: {name} was removed, now Disabled";
+    /// At the next start. {time} is a date and time, {what} the Auto Shutdown item that was
+    /// chosen (ShutdownWhenDone or an item like "Quit When Downloads Complete").
+    LogShutdownLast = "Auto Shutdown ended the last run on {time}: {what}";
     LogPrefsNotSaved = "could not save the preferences: {error}";
     /// D70, at start: {file} is the settings file's path, {error} why it could not be read.
     LogSettingsUnreadable = "cannot read the preferences file {file}: {error}. Nothing is saved over it in this run.";
@@ -829,6 +837,8 @@ strings! {
     ShutdownTitle = "Auto Shutdown";
     ShutdownDownloadsDone = "All downloads have completed.";
     ShutdownEverythingDone = "All torrents have completed.";
+    /// Shown while the window is locked, so it does not name the torrent.
+    ShutdownTorrentDone = "The chosen download has completed.";
     /// {time} is minutes:seconds, like 0:30.
     ShutdownWillQuit = "Rookparcel will quit in {time}.";
     ShutdownWillStandby = "The computer will go on standby in {time}.";
@@ -1395,6 +1405,14 @@ strings! {
     ShutdownHibernateEverything = "Hibernate When E&verything Completes";
     ShutdownShutDownDownloads = "Shut Down When D&ownloads Complete";
     ShutdownShutDownEverything = "Shut Down When Everything &Completes";
+    /// The four texts below: what to do when one torrent completes (MenuWhenDone).
+    ShutdownQuit = "&Quit Rookparcel";
+    ShutdownStandby = "&Standby";
+    ShutdownHibernate = "&Hibernate";
+    ShutdownShutDown = "Shut Do&wn";
+    /// In the status bar and Options > Auto Shutdown: {action} is one of the four above, {name}
+    /// a torrent.
+    ShutdownWhenDone = "{action} when done: {name}";
 
     // ---- The scheduler
 
@@ -1650,6 +1668,8 @@ strings! {
     NewLanguagesText = "Rookparcel now speaks 93 languages, 58 of them new: from Hindi, Bengali and Urdu to Swahili, Icelandic and Georgian. Choose yours below. The first choice follows the system's language.";
     /// What’s New and scheduler help. Space is the key on the keyboard.
     NewSchedulerKeys = "In the scheduler table, use the arrow keys to select an hour and Space to change its mode.";
+    /// What's New's page under the title ShutdownTitle; it names MenuAdvanced and MenuWhenDone.
+    NewWhenDoneText = "Right-click a torrent and choose Advanced, When This Download Completes to quit Rookparcel or to put the computer on standby, hibernate it or shut it down when that one download is done, whatever the others do.";
     /// At the start after Replace this profile; {folder} is where the replaced files went.
     RestoreDone = "The backup was restored. The settings and torrent list from before are in {folder}.";
     /// At the start after Replace this profile, when moving the files did not finish.

@@ -11,7 +11,7 @@
 use std::cell::{Cell, RefCell};
 use std::ptr::{null, null_mut};
 
-use rookparcel_frontend::auto_shutdown::{self, Action, Mode};
+use rookparcel_frontend::auto_shutdown::Action;
 use rookparcel_frontend::tr;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -187,22 +187,22 @@ pub enum Outcome {
     Aborted,
 }
 
-/// `wParam`: the seconds left.
+/// `lParam`: the text with the seconds left now, a `*const Vec<u16>` (sent, never posted).
 const WM_COUNTDOWN: u32 = WM_APP + 60;
 /// `wParam`: 1 time up, 2 aborted.
 const WM_COUNTDOWN_END: u32 = WM_APP + 61;
 const ID_TEXT: u16 = 100;
+const SS_NOPREFIX: u32 = 0x80;
 
 struct State {
-    mode: Mode,
-    secs: u32,
+    text: Vec<u16>,
     outcome: Outcome,
 }
 
 /// Shows the countdown (modal, on top of every window, the owner possibly hidden in the tray)
 /// until Cancel, [`close`] or the window's end.
-pub fn countdown(owner: HWND, mode: Mode, secs: u32) -> Outcome {
-    let mut st = State { mode, secs, outcome: Outcome::Cancelled };
+pub fn countdown(owner: HWND, text: &str) -> Outcome {
+    let mut st = State { text: wide(text), outcome: Outcome::Cancelled };
     let t = template();
     unsafe {
         DialogBoxIndirectParamW(
@@ -225,11 +225,12 @@ pub fn window() -> HWND {
     OPEN.with(Cell::get)
 }
 
-/// The seconds left, if the countdown is showing.
-pub fn tick(secs: u32) {
+/// The text with the seconds left now, if the countdown is showing.
+pub fn tick(text: &str) {
     let dlg = OPEN.with(Cell::get);
     if !dlg.is_null() {
-        unsafe { SendMessageW(dlg, WM_COUNTDOWN, secs as usize, 0) };
+        let text = wide(text);
+        unsafe { SendMessageW(dlg, WM_COUNTDOWN, 0, &text as *const Vec<u16> as LPARAM) };
     }
 }
 
@@ -247,21 +248,21 @@ pub fn close(outcome: Outcome) {
 }
 
 fn template() -> Vec<u16> {
-    let mut t = Template::new(220, 58);
-    t.item(STATIC, ID_TEXT, WS_CHILD | WS_VISIBLE, [10, 8, 200, 20], "");
+    // room for a torrent's name on two lines (D116); an & in it is shown as it is
+    let mut t = Template::new(220, 68);
+    t.item(STATIC, ID_TEXT, WS_CHILD | WS_VISIBLE | SS_NOPREFIX, [10, 8, 200, 30], "");
     t.item(
         BUTTON,
         IDCANCEL as u16,
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON as u32,
-        [85, 36, 50, 14],
+        [85, 46, 50, 14],
         tr!(BtnCancel),
     );
     t.finish()
 }
 
 unsafe fn show(dlg: HWND, st: &State) {
-    let text = wide(&auto_shutdown::countdown_text(st.mode, st.secs));
-    unsafe { SetWindowTextW(GetDlgItem(dlg, ID_TEXT as i32), text.as_ptr()) };
+    unsafe { SetWindowTextW(GetDlgItem(dlg, ID_TEXT as i32), st.text.as_ptr()) };
 }
 
 unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> isize {
@@ -283,7 +284,7 @@ unsafe extern "system" fn proc_(dlg: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 1
             }
             WM_COUNTDOWN if !st.is_null() => {
-                (*st).secs = wp as u32;
+                (*st).text.clone_from(&*(lp as *const Vec<u16>));
                 show(dlg, &*st);
                 1
             }
@@ -316,8 +317,6 @@ mod tests {
 
     use windows_sys::Win32::UI::WindowsAndMessaging::{CreateDialogIndirectParamW, DestroyWindow};
 
-    use rookparcel_frontend::auto_shutdown::When;
-
     use super::*;
     use crate::util::window_text;
 
@@ -327,8 +326,8 @@ mod tests {
     }
 
     impl Fixture {
-        fn new(mode: Mode, secs: u32) -> Fixture {
-            let mut st = Box::new(State { mode, secs, outcome: Outcome::Cancelled });
+        fn new(text: &str) -> Fixture {
+            let mut st = Box::new(State { text: wide(text), outcome: Outcome::Cancelled });
             let t = template();
             let dlg = unsafe {
                 CreateDialogIndirectParamW(
@@ -354,35 +353,28 @@ mod tests {
         }
     }
 
-    const SHUT_DOWN: Mode = Mode::new(Action::ShutDown, When::Downloads);
-
     #[test]
     fn the_countdown_shows_the_seconds_and_cancel_ends_it() {
-        let f = Fixture::new(SHUT_DOWN, 30);
+        let f = Fixture::new("R&B: finished downloading\nin 0:30.");
         assert!(is_open());
         assert_eq!(unsafe { window_text(f.dlg) }, "Auto Shutdown");
-        assert_eq!(f.text(), "All downloads have completed.\nThe computer will shut down in 0:30.");
-        tick(1);
-        assert_eq!(f.text(), "All downloads have completed.\nThe computer will shut down in 0:01.");
+        assert_eq!(f.text(), "R&B: finished downloading\nin 0:30.");
+        tick("in 0:01.");
+        assert_eq!(f.text(), "in 0:01.");
         unsafe { SendMessageW(f.dlg, WM_COMMAND, IDCANCEL as usize, 0) };
         assert_eq!(f.st.outcome, Outcome::Cancelled);
         drop(f);
         assert!(!is_open(), "closed with its window");
-        tick(5); // nothing open: no effect
+        tick("in 0:05."); // nothing open: no effect
     }
 
     #[test]
     fn the_timer_ends_the_countdown_when_time_is_up_or_new_work_comes() {
-        let f = Fixture::new(Mode::new(Action::Quit, When::Everything), 30);
-        assert_eq!(f.text(), "All torrents have completed.\nRookparcel will quit in 0:30.");
-        close(Outcome::TimeUp);
-        assert_eq!(f.st.outcome, Outcome::TimeUp);
-        drop(f);
-
-        let f = Fixture::new(Mode::new(Action::Hibernate, When::Downloads), 12);
-        assert!(f.text().ends_with("The computer will hibernate in 0:12."));
-        close(Outcome::Aborted);
-        assert_eq!(f.st.outcome, Outcome::Aborted);
+        for outcome in [Outcome::TimeUp, Outcome::Aborted] {
+            let f = Fixture::new("in 0:30.");
+            close(outcome);
+            assert_eq!(f.st.outcome, outcome);
+        }
     }
 
     #[test]

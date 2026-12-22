@@ -21,7 +21,7 @@ use rookparcel_core::{
     AddTorrentParams, Alert, CapEvent, IpFilter, MoveCompleted, MoveFlags, QueueMove, RemoveFlags, Session,
     SessionHandle, SessionParams, SessionStats, TorrentFlags, TorrentId, TorrentSource, same_dir,
 };
-use rookparcel_frontend::auto_shutdown::{self, AutoShutdown, Mode as AutoMode, Step};
+use rookparcel_frontend::auto_shutdown::{self, Action, AutoShutdown, Mode as AutoMode, Step, When};
 use rookparcel_frontend::backup::restore::AFTER_RESTORE;
 use rookparcel_frontend::columns::Column;
 use rookparcel_frontend::detail::{
@@ -772,6 +772,14 @@ fn backup_menu() -> gio::Menu {
     menu
 }
 
+thread_local! {
+    /// Options > Auto Shutdown's last section: empty, or the torrent chosen in When This
+    /// Download Completes.
+    static TORRENT_SHUTDOWN: gio::Menu = gio::Menu::new();
+    /// The text it shows.
+    static TORRENT_SHUTDOWN_TEXT: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
 /// The menu bar's Options: Preferences, Setup Guide and RSS, then Columns (`columns`, the list
 /// header's menu), then Auto Shutdown.
 fn options_menu(columns: &gio::Menu) -> gio::Menu {
@@ -793,6 +801,8 @@ fn options_menu(columns: &gio::Menu) -> gio::Menu {
         }
     }
     let auto_section = gio::Menu::new();
+    // the torrent chosen in the torrent menu (D116), filled by `update_auto_shutdown_menu`
+    TORRENT_SHUTDOWN.with(|m| auto.append_section(None, m));
     auto_section.append_submenu(Some(&gtk_mnemonic(tr!(MenuAutoShutdown))), &auto);
     options.append_section(None, &auto_section);
     options
@@ -1325,6 +1335,8 @@ struct MenuState {
     single_done: bool,
     /// One torrent, held or marked by the fake download check: Why Suspicious? (D93).
     suspicious: bool,
+    /// One unfinished torrent, or the one chosen: When This Download Completes ▸ (D116).
+    when_done: bool,
 }
 
 /// The torrent context menu (right click on the list), as the Win32 client's.
@@ -1370,6 +1382,19 @@ fn torrent_menu(m: &MenuState) -> gio::Menu {
     item(&advanced, tr!(MenuInitialSeeding), "win.super-seed");
     item(&advanced, tr!(MenuSequential), "win.sequential");
     item(&advanced, tr!(MenuFirstLast), "win.first-last");
+    if m.when_done {
+        // D116: Disabled | the actions
+        let done = gio::Menu::new();
+        let off = gio::Menu::new();
+        item(&off, tr!(ShutdownDisabled), "win.when-done-0");
+        done.append_section(None, &off);
+        let on = gio::Menu::new();
+        for (i, action) in Action::ALL.iter().enumerate() {
+            item(&on, action.label(), &format!("win.when-done-{}", i + 1));
+        }
+        done.append_section(None, &on);
+        advanced.append_submenu(Some(&gtk_mnemonic(tr!(MenuWhenDone))), &done);
+    }
     more.append_submenu(Some(&gtk_mnemonic(tr!(MenuAdvanced))), &advanced);
     let bandwidth = gio::Menu::new();
     for (title, action) in [(tr!(MenuSetDownLimit), "win.dl-limit"), (tr!(MenuSetUpLimit), "win.ul-limit")] {
@@ -1453,6 +1478,20 @@ fn menu_state() -> Option<MenuState> {
         for (name, flag) in FLAG_ITEMS {
             set(name, Some(actions::all_flagged(&a.list, &ids, flag).to_variant()), unfinished);
         }
+        // When This Download Completes ▸ (D116): for one unfinished torrent, or the chosen one
+        let sts: Vec<_> = ids.iter().filter_map(|&id| a.list.get(id)).collect();
+        let offered = sts.len() == ids.len() && a.auto_shutdown.offered(&sts);
+        let chosen = a.auto_shutdown.action_for(first);
+        for (i, action) in when_done_items().enumerate() {
+            // what the computer can do, as Options > Auto Shutdown found out
+            let mode = action.map(|x| AutoMode::new(x, When::Downloads));
+            let can = AutoMode::MENU
+                .iter()
+                .position(|&m| m == mode)
+                .and_then(|i| a.window.lookup_action(&format!("auto-shutdown-{i}")))
+                .is_some_and(|x| x.is_enabled());
+            set(&format!("when-done-{i}"), Some((chosen == action).to_variant()), offered && can);
+        }
         // a magnet without its metadata has no .torrent yet
         set("export-torrent", None, actions::any_has_metadata(&a.list, &ids));
         // the server's folders are not on this computer
@@ -1476,6 +1515,7 @@ fn menu_state() -> Option<MenuState> {
             tags: a.menu_tags.clone(),
             single_done: ids.len() == 1 && st.is_some_and(|s| s.is_finished),
             suspicious: matches!(ids[..], [id] if a.checks.level(id).is_some()),
+            when_done: offered,
         }
     })
 }
@@ -1483,6 +1523,27 @@ fn menu_state() -> Option<MenuState> {
 /// The Advanced submenu's flag check items besides Initial Seeding: (action, flag) (D73).
 const FLAG_ITEMS: [(&str, TorrentFlags); 2] =
     [("sequential", TorrentFlags::SEQUENTIAL_DOWNLOAD), ("first-last", TorrentFlags::FIRST_LAST_PIECES)];
+
+/// When This Download Completes' items (`win.when-done-<i>`): Disabled, then the actions.
+fn when_done_items() -> impl Iterator<Item = Option<Action>> {
+    std::iter::once(None).chain(Action::ALL.map(Some))
+}
+
+/// Advanced > When This Download Completes for the one selected torrent (D116).
+fn set_when_done(action: Option<Action>) {
+    let [id] = selected()[..] else { return };
+    let chosen = with_app(|a| {
+        let st = a.list.get(id)?;
+        a.auto_shutdown.set_for_torrent(st, action).then(|| {
+            a.auto_shutdown.text().unwrap_or_else(|| rookparcel_frontend::lang::plain(AutoMode::label(None)))
+        })
+    });
+    if let Some(Some(what)) = chosen {
+        log_line(&tr!(LogShutdown, what));
+        update_auto_shutdown_menu();
+        update_status();
+    }
+}
 
 /// (every torrent is a seed, every torrent is super seeding), for "Initial Seeding".
 fn super_seed_state(a: &App, ids: &[TorrentId]) -> (bool, bool) {
@@ -2241,6 +2302,11 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
     with_app(|a| {
         let sort = a.prefs.sort();
         a.list.set_sort(sort);
+        if let Some(line) = auto_shutdown::last_run_line(&mut a.prefs) {
+            a.detail.push_log(format!("{} {line}", now_hms()));
+            // told once, also if this run ends badly
+            save_prefs(a);
+        }
         // before anything is added: the first download gets the list too
         send_extra_trackers(a);
         // a server applies its own block list; the list from the web (D75) is the copy kept of
@@ -3560,17 +3626,16 @@ fn update_status() {
         let caps = [true, false]
             .map(|download| limits::in_force(&a.prefs, &a.schedule, a.scheduler.mode(), download));
         let [down, up] = status::bar_rates(s, caps);
+        let shutdown = a.auto_shutdown.text();
         let texts = [
-            match a.scheduler.status_text() {
-                Some(sched) => format!("{net} | {sched}"),
-                None => net,
-            },
+            status::net_part(net, [a.scheduler.status_text(), shutdown.as_deref()]),
             tr!(BarDht, count = s.dht_nodes),
             down,
             up,
         ];
         sync_title(a);
-        (texts, s.has_incoming_connections, rookparcel_frontend::network::tooltip(s))
+        let tip = status::net_tip(rookparcel_frontend::network::tooltip(s), shutdown.as_deref());
+        (texts, s.has_incoming_connections, tip)
     }) else {
         return;
     };
@@ -3881,7 +3946,15 @@ fn add_actions(window: &gtk::ApplicationWindow, list: &List) {
         a.connect_activate(move |_, _| {
             with_app(|a| a.auto_shutdown.set_mode(mode));
             update_auto_shutdown_menu();
+            update_status();
         });
+        window.add_action(&a);
+    }
+    // the torrent chosen in the torrent menu: shown checked, it does nothing (D116)
+    window.add_action(&stateful_action("auto-shutdown-torrent", None, &true.to_variant()));
+    for (i, choice) in when_done_items().enumerate() {
+        let a = stateful_action(&format!("when-done-{i}"), None, &false.to_variant());
+        a.connect_activate(move |_, _| set_when_done(choice));
         window.add_action(&a);
     }
     // Standby, Hibernate and Shut Down need logind; asked once the window is up
@@ -5062,7 +5135,19 @@ fn autoload(a: &mut App) {
 
 /// The Auto Shutdown items' check marks: the mode in force.
 fn update_auto_shutdown_menu() {
-    let Some((window, mode)) = with_app(|a| (a.window.clone(), a.auto_shutdown.mode())) else { return };
+    let Some((window, mode, torrent)) =
+        with_app(|a| (a.window.clone(), a.auto_shutdown.mode(), a.auto_shutdown.torrent_text()))
+    else {
+        return;
+    };
+    TORRENT_SHUTDOWN.with(|m| {
+        m.remove_all();
+        TORRENT_SHUTDOWN_TEXT.with(|t| t.borrow_mut().clone_from(&torrent));
+        if let Some(text) = torrent {
+            // a torrent's name: its underscores are no mnemonic
+            m.append(Some(&text.replace('_', "__")), Some("win.auto-shutdown-torrent"));
+        }
+    });
     for (i, &m) in AutoMode::MENU.iter().enumerate() {
         if let Some(a) =
             window.lookup_action(&format!("auto-shutdown-{i}")).and_downcast::<gio::SimpleAction>()
@@ -5076,23 +5161,44 @@ fn update_auto_shutdown_menu() {
 /// closes when time is up (then it acts) or new work comes.
 fn auto_shutdown_step(step: Step) {
     match step {
-        Step::Wait => {}
+        Step::Wait => {
+            // a chosen magnet has its name now
+            let text = with_app(|a| a.auto_shutdown.torrent_text()).flatten();
+            if text != TORRENT_SHUTDOWN_TEXT.with(|t| t.borrow().clone()) {
+                update_auto_shutdown_menu();
+            }
+        }
         Step::Start(secs) => {
-            let Some(Some((window, mode))) =
-                with_app(|a| a.auto_shutdown.mode().map(|m| (a.window.clone(), m)))
-            else {
+            let locked = locked();
+            let Some(Some((window, mode, text))) = with_app(|a| {
+                let text = a.auto_shutdown.countdown_text(secs, locked);
+                a.auto_shutdown.mode().map(|m| (a.window.clone(), m, text))
+            }) else {
                 return;
             };
             log_line(&tr!(LogShutdownDone, what = mode.action.doing(), secs));
-            // it names no torrent: it shows while locked too, standing alone then (D69)
-            let parent = (!locked()).then_some(&window);
-            shutdown::open(parent, mode, secs, || {
+            // it shows while locked too, standing alone and naming no torrent then (D69)
+            let parent = (!locked).then_some(&window);
+            shutdown::open(parent, &text, || {
                 with_app(|a| a.auto_shutdown.set_mode(None));
                 log_line(tr!(LogShutdownCancelled));
                 update_auto_shutdown_menu();
+                update_status();
             });
         }
-        Step::Tick(secs) => shutdown::tick(secs),
+        Step::Tick(secs) => {
+            let locked = locked();
+            if let Some(text) = with_app(|a| a.auto_shutdown.countdown_text(secs, locked)) {
+                shutdown::tick(&text);
+            }
+        }
+        Step::Gone => {
+            shutdown::close();
+            if let Some(text) = with_app(|a| a.auto_shutdown.gone_text()) {
+                log_line(&text);
+            }
+            update_auto_shutdown_menu();
+        }
         Step::Abort => {
             shutdown::close();
             log_line(tr!(LogShutdownNewWork));
@@ -5118,6 +5224,12 @@ fn auto_shutdown_act(action: auto_shutdown::Action) {
             });
         }
         p => {
+            // this run's Logger goes with it: the next start's says why it ended
+            with_app(|a| {
+                let now = clock().map_or(0, |(t, _)| t);
+                a.auto_shutdown.remember(&mut a.prefs, now);
+                save_prefs(a);
+            });
             if let Some(p) = p {
                 shutdown::after_exit(p);
             }
@@ -6351,12 +6463,22 @@ mod tests {
     /// and Export .torrent sit in the top level, in their own section, before Advanced.
     #[test]
     fn the_torrent_menu_has_the_d73_items() {
-        let state = MenuState { labels: Vec::new(), tags: Vec::new(), single_done: false, suspicious: false };
+        let state = MenuState {
+            labels: Vec::new(),
+            tags: Vec::new(),
+            single_done: false,
+            suspicious: false,
+            when_done: true,
+        };
         let menu = torrent_menu(&state);
         let mut items = Vec::new();
         menu_actions(menu.upcast_ref(), "", &mut items);
         let at = |action: &str| items.iter().position(|(_, a)| a == action).unwrap();
         let advanced = gtk_mnemonic(tr!(MenuAdvanced));
+        // When This Download Completes ▸ (D116)
+        for (i, _) in when_done_items().enumerate() {
+            assert_eq!(items[at(&format!("win.when-done-{i}"))].0, gtk_mnemonic(tr!(MenuWhenDone)));
+        }
         for action in ["win.super-seed", "win.sequential", "win.first-last"] {
             assert_eq!(items[at(action)].0, advanced, "{action}");
         }
@@ -6381,9 +6503,11 @@ mod tests {
         assert_eq!(FLAG_ITEMS.map(|(n, _)| format!("win.{n}")), ["win.sequential", "win.first-last"]);
         // D93: Why Suspicious? only for one torrent the fake download check held or marked, first
         assert!(!items.iter().any(|(_, a)| a == "win.why-suspicious"));
-        let menu = torrent_menu(&MenuState { suspicious: true, ..state });
+        // no such submenu where the choice is not offered
+        let menu = torrent_menu(&MenuState { suspicious: true, when_done: false, ..state });
         let mut items = Vec::new();
         menu_actions(menu.upcast_ref(), "", &mut items);
+        assert!(!items.iter().any(|(_, a)| a.starts_with("win.when-done")));
         assert_eq!(items[0], (String::new(), "win.why-suspicious".to_owned()));
     }
 
@@ -6397,6 +6521,7 @@ mod tests {
             tags,
             single_done: false,
             suspicious: false,
+            when_done: false,
         });
         let mut items = Vec::new();
         menu_actions(menu.upcast_ref(), "", &mut items);

@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 use std::time::Instant;
 
-use rookparcel_core::{AddTorrentParams, TorrentFlags, TorrentSource, TorrentStatus};
+use rookparcel_core::{AddTorrentParams, TorrentFlags, TorrentId, TorrentSource, TorrentStatus};
 
 use super::{Core, Events, Power, UpdateOffer, Wakeup};
 use crate::auto_shutdown::{Action, Mode as AutoMode, Step};
@@ -185,6 +185,28 @@ impl Core {
     /// Picks an Auto Shutdown mode from the menu.
     pub fn set_auto_shutdown(&mut self, mode: Option<AutoMode>) {
         self.auto_shutdown.set_mode(mode);
+        self.ev.status = true;
+    }
+
+    /// The torrent menu's Advanced > When This Download Completes for `id` (D116); `None` is its
+    /// Disabled.
+    pub fn set_torrent_shutdown(&mut self, id: TorrentId, action: Option<Action>) {
+        let Some(st) = self.list.get(id) else { return };
+        if self.auto_shutdown.set_for_torrent(st, action) {
+            let what = self.auto_shutdown.text().unwrap_or_else(|| crate::lang::plain(AutoMode::label(None)));
+            self.log(tr!(LogShutdown, what));
+            self.ev.status = true;
+        }
+    }
+
+    /// Options > Auto Shutdown's extra item: the torrent chosen in the torrent menu.
+    pub fn torrent_shutdown_text(&self) -> Option<String> {
+        self.auto_shutdown.torrent_text()
+    }
+
+    /// The countdown's text with `secs` left; `locked`: without the torrent's name (D69).
+    pub fn countdown_text(&self, secs: u32, locked: bool) -> String {
+        self.auto_shutdown.countdown_text(secs, locked)
     }
 
     /// The countdown's Cancel: Auto Shutdown is Disabled again.
@@ -213,6 +235,7 @@ impl Core {
             Step::Tick(_) => {}
             Step::Abort => self.log(tr!(LogShutdownNewWork)),
             Step::Act(action) => self.auto_shutdown_act(action),
+            Step::Gone => self.log(self.auto_shutdown.gone_text()),
         }
         self.ev.auto_shutdown = Some(step);
     }
@@ -228,6 +251,10 @@ impl Core {
                 self.handle.save_resume_data();
             }
             p => {
+                // this run's Logger goes with it: the next start's says why it ended
+                let now = self.unix_now();
+                self.auto_shutdown.remember(&mut self.prefs, now);
+                self.save_prefs();
                 self.ev.power_after_exit = p;
                 self.ev.quit = true;
             }

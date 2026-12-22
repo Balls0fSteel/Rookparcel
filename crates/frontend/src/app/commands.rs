@@ -13,6 +13,7 @@ use rookparcel_core::{
 
 use super::{Core, Events};
 use crate::actions;
+use crate::auto_shutdown::Action;
 use crate::detail::Tab;
 use crate::export::ExportTarget;
 use crate::model::Filter;
@@ -70,6 +71,10 @@ pub struct MenuState {
     pub first_last: bool,
     /// Export .torrent is enabled (some torrent has its metadata).
     pub can_export: bool,
+    /// Advanced > When This Download Completes is enabled (one torrent, unfinished or chosen
+    /// there), and what is chosen for it (`None`: Disabled) (D116).
+    pub can_shutdown: bool,
+    pub shutdown: Option<Action>,
 }
 
 impl Core {
@@ -431,6 +436,11 @@ impl Core {
             sequential: actions::all_flagged(&self.list, ids, TorrentFlags::SEQUENTIAL_DOWNLOAD),
             first_last: actions::all_flagged(&self.list, ids, TorrentFlags::FIRST_LAST_PIECES),
             can_export: actions::any_has_metadata(&self.list, ids),
+            can_shutdown: {
+                let selected: Vec<_> = ids.iter().filter_map(|&id| self.list.get(id)).collect();
+                selected.len() == ids.len() && self.auto_shutdown.offered(&selected)
+            },
+            shutdown: self.auto_shutdown.action_for(first),
         })
     }
 
@@ -803,7 +813,9 @@ impl Core {
         // before the filter is loaded (D75; a copy kept of another address stays, unused)
         self.configure_ip_list(&o.gui);
         // issue #42: a new period length ends the one under way
-        if let Some(line) = self.block_log.set_minutes(o.settings.ip_filter_log_minutes, std::time::Instant::now()) {
+        if let Some(line) =
+            self.block_log.set_minutes(o.settings.ip_filter_log_minutes, std::time::Instant::now())
+        {
             self.log(line);
         }
         // D82: the Peers tab's flags (also its menu's Resolve Countries)

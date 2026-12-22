@@ -13,7 +13,7 @@
 use std::ffi::CStr;
 
 use rookparcel_frontend::actions::{LIMITS, limit_text};
-use rookparcel_frontend::auto_shutdown::Mode;
+use rookparcel_frontend::auto_shutdown::{Action, Mode};
 use rookparcel_frontend::tr;
 
 use crate::commands::{CURRENT_LIMIT, Command};
@@ -299,6 +299,7 @@ pub fn torrent(labels: &[String], tags: &[String], shortcuts: bool, why: bool) -
                 c(InitialSeeding, tr!(MenuInitialSeeding), None),
                 c(Sequential, tr!(MenuSequential), None),
                 c(FirstLast, tr!(MenuFirstLast), None),
+                sub(tr!(MenuWhenDone), when_done(), Role::AutoShutdown),
             ],
             Role::Advanced,
         ),
@@ -419,7 +420,19 @@ pub fn profiles(names: &[Option<String>]) -> Vec<Item> {
     items
 }
 
-/// Options > Auto Shutdown's items, in `Mode::MENU` order.
+/// Options > Auto Shutdown's last item: the torrent chosen in [`when_done`], hidden without one.
+pub const TORRENT_SHUTDOWN: u16 = Mode::MENU.len() as u16;
+
+/// Advanced > When This Download Completes (D116): Disabled, then the actions.
+fn when_done() -> Vec<Item> {
+    let mut items = vec![c(Command::WhenDone(0), tr!(ShutdownDisabled), None), Item::Sep];
+    items.extend(
+        Action::ALL.iter().enumerate().map(|(i, a)| c(Command::WhenDone(i as u16 + 1), a.label(), None)),
+    );
+    items
+}
+
+/// Options > Auto Shutdown's items, in `Mode::MENU` order, then the torrent's.
 fn auto_shutdown() -> Vec<Item> {
     let mut items = Vec::new();
     for (i, m) in Mode::MENU.iter().enumerate() {
@@ -429,6 +442,8 @@ fn auto_shutdown() -> Vec<Item> {
             items.push(Item::Sep);
         }
     }
+    // its title and whether it shows follow the choice (`app::title`, `app::hidden`)
+    items.push(c(Command::AutoShutdown(TORRENT_SHUTDOWN), "", None));
     items
 }
 
@@ -727,6 +742,7 @@ mod tests {
                     | Label(_)
                     | Tag(_)
                     | AutoShutdown(_)
+                    | WhenDone(_)
                     | InitialSeeding
                     | Sequential
                     | FirstLast
@@ -1085,10 +1101,11 @@ mod tests {
             let Item::Sub { title, items, .. } = &t[at + 3] else { panic!("Advanced follows") };
             assert_eq!(title, &text(tr!(MenuAdvanced)));
             // the two toggles after Initial Seeding
-            assert_eq!(
-                cmds(items),
-                [Command::SetLocation, Command::InitialSeeding, Command::Sequential, Command::FirstLast]
-            );
+            let mut expected =
+                vec![Command::SetLocation, Command::InitialSeeding, Command::Sequential, Command::FirstLast];
+            // then When This Download Completes ▸ (D116)
+            expected.extend((0..=4).map(Command::WhenDone));
+            assert_eq!(cmds(items), expected);
             assert!(cmds(&t).iter().all(|c| c.needs_selection()), "the menu acts on the selection");
         }
         // in the menu bar's Torrent menu, once each

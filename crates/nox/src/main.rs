@@ -1196,7 +1196,8 @@ fn run(mut o: Opts, mode: Mode) -> ExitCode {
                 false
             }
             Step::Act(_) => true,
-            Step::Wait | Step::Tick(_) => false,
+            // Gone: only for a chosen torrent, which nox has no way to choose
+            Step::Wait | Step::Tick(_) | Step::Gone => false,
         };
         if quit || all_done || (mine_done && !o.seed) || deadline.is_some_and(|d| Instant::now() >= d) {
             break;

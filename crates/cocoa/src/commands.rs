@@ -85,8 +85,12 @@ pub enum Command {
     Properties,
     // ---- Options
     Rss,
-    /// An index into `auto_shutdown::Mode::MENU`.
+    /// An index into `auto_shutdown::Mode::MENU`, or its length for the torrent chosen in
+    /// [`Command::WhenDone`] (shown checked while there is one, does nothing).
     AutoShutdown(u16),
+    /// Advanced > When This Download Completes (D116): 0 for Disabled, then an index into
+    /// `auto_shutdown::Action::ALL` plus one.
+    WhenDone(u16),
     // ---- Help
     Website,
     Notices,
@@ -215,7 +219,7 @@ pub const FILES: [Command; 8] = [
 ];
 
 /// Every command: those without a value, then those with one (at index 0).
-pub const ALL: [Command; 91] = [
+pub const ALL: [Command; 92] = [
     Command::About,
     Command::CheckUpdates,
     Command::Preferences,
@@ -304,6 +308,7 @@ pub const ALL: [Command; 91] = [
     Command::Label(0),
     Command::Tag(0),
     Command::AutoShutdown(0),
+    Command::WhenDone(0),
     Command::SearchSource(0),
     Command::Dialog(0),
     Command::Pref(0),
@@ -444,6 +449,8 @@ impl Command {
             // backups (D109: kinds 111-112, after the Speed tab's graph)
             ExportBackup => (111, 0),
             ImportBackup => (112, 0),
+            // one torrent's Auto Shutdown (D116: kind 113, after the backups')
+            WhenDone(i) => (113, i),
         }
     }
 
@@ -566,6 +573,8 @@ impl Command {
             // backups
             111 => plain(ExportBackup),
             112 => plain(ImportBackup),
+            // one torrent's Auto Shutdown
+            113 => Some(WhenDone(v)),
             _ => None,
         }
     }
@@ -604,6 +613,7 @@ impl Command {
                 | InitialSeeding
                 | Sequential
                 | FirstLast
+                | WhenDone(_)
                 | CopyMagnet
                 | ExportTorrent
                 | DownLimit(_)

@@ -25,8 +25,8 @@ use crate::ui::{self, layout};
 
 const DRY_RUN: &str = "ROOKPARCEL_POWER_DRY_RUN";
 
-/// The countdown window, its text and the mode it counts down to.
-type Countdown = (Retained<NSWindow>, Retained<NSTextField>, Mode);
+/// The countdown window and its text.
+type Countdown = (Retained<NSWindow>, Retained<NSTextField>);
 
 thread_local! {
     /// The countdown while it is open.
@@ -43,6 +43,10 @@ pub fn auto_shutdown(index: usize) {
 
 /// The menu item's state (`app::state`): Hibernate greyed, the current mode checked.
 pub fn state(index: u16) -> (bool, Option<bool>) {
+    // the torrent chosen in When This Download Completes (hidden without one)
+    if index == crate::menu::TORRENT_SHUTDOWN {
+        return (true, Some(true));
+    }
     let mode = Mode::MENU.get(usize::from(index)).copied().flatten();
     let current = crate::app::peek(|c| c.auto_shutdown_mode()).flatten();
     let enabled = mode.is_none_or(|m| m.action != auto_shutdown::Action::Hibernate);
@@ -53,13 +57,9 @@ pub fn state(index: u16) -> (bool, Option<bool>) {
 /// shutdown after the exit (`power_after_exit`), from `app::apply`.
 pub fn on_events(auto_shutdown: Option<Step>, power: Option<Power>, power_after_exit: Option<Power>) {
     match auto_shutdown {
-        Some(Step::Start(secs)) => {
-            if let Some(mode) = crate::app::peek(|c| c.auto_shutdown_mode()).flatten() {
-                open(mode, secs);
-            }
-        }
+        Some(Step::Start(secs)) => open(&countdown_text(secs)),
         Some(Step::Tick(secs)) => tick(secs),
-        Some(Step::Abort | Step::Act(_)) => close_countdown(),
+        Some(Step::Abort | Step::Act(_) | Step::Gone) => close_countdown(),
         Some(Step::Wait) | None => {}
     }
     if let Some(p) = power_after_exit {
@@ -84,12 +84,18 @@ pub fn cancel() {
     }));
 }
 
-fn open(mode: Mode, secs: u32) {
+/// The countdown's text now; it names no torrent while the windows are locked (D69).
+fn countdown_text(secs: u32) -> String {
+    let locked = crate::lock::is_locked();
+    crate::app::peek(|c| c.countdown_text(secs, locked)).unwrap_or_default()
+}
+
+fn open(text: &str) {
     let Some(mtm) = MainThreadMarker::new() else { return };
     if OPEN.with(|o| o.borrow().is_some()) {
         return;
     }
-    let label = ui::wrapping_label(&auto_shutdown::countdown_text(mode, secs), mtm);
+    let label = ui::wrapping_label(text, mtm);
     layout::min_width(&label, 300.0);
     let cancel = ui::button_tr(tr!(BtnCancel), Command::CancelShutdown, mtm);
     // Escape cancels, as in the other GUIs' countdown
@@ -104,19 +110,17 @@ fn open(mode: Mode, secs: u32) {
     // over the other windows, even with the main one hidden
     window.makeKeyAndOrderFront(None);
     window.orderFrontRegardless();
-    OPEN.with(|o| *o.borrow_mut() = Some((window, label, mode)));
+    OPEN.with(|o| *o.borrow_mut() = Some((window, label)));
 }
 
 fn tick(secs: u32) {
-    let Some((label, mode)) = OPEN.with(|o| o.borrow().as_ref().map(|(_, l, m)| (l.clone(), *m))) else {
-        return;
-    };
-    label.setStringValue(&ui::ns(&auto_shutdown::countdown_text(mode, secs)));
+    let Some(label) = OPEN.with(|o| o.borrow().as_ref().map(|(_, l)| l.clone())) else { return };
+    label.setStringValue(&ui::ns(&countdown_text(secs)));
 }
 
 /// Ends the countdown from outside (time up, called off by new work, the application quits).
 pub fn close_countdown() {
-    if let Some((window, _, _)) = OPEN.with(|o| o.borrow_mut().take()) {
+    if let Some((window, _)) = OPEN.with(|o| o.borrow_mut().take()) {
         window.orderOut(None);
     }
 }

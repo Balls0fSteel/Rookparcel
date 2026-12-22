@@ -682,10 +682,9 @@ pub fn run(cmd: Command) {
         Properties => crate::dialogs::properties::open(&ui().map(|u| u.list.selected()).unwrap_or_default()),
         StartAll | StopAll | OpenFolder | ForceStart | Start | Pause | Stop | QueueUp | QueueDown
         | QueueTop | QueueBottom | Remove | RemoveAndDelete | Recheck | UpdateTracker | SetLocation
-        | InitialSeeding | Sequential | FirstLast | CopyMagnet | ExportTorrent | DownLimit(_)
-        | UpLimit(_) | NewLabel | RemoveLabel | Label(_) | Tag(_) | NewTag | ClearTags | WhySuspicious => {
-            crate::torrent_menu::run(cmd)
-        }
+        | InitialSeeding | Sequential | FirstLast | WhenDone(_) | CopyMagnet | ExportTorrent
+        | DownLimit(_) | UpLimit(_) | NewLabel | RemoveLabel | Label(_) | Tag(_) | NewTag | ClearTags
+        | WhySuspicious => crate::torrent_menu::run(cmd),
         // D76: the sidebar's Tags rows' context menu
         SidebarNewTag | DeleteTag => crate::sidebar::run(cmd),
         // D82: the Peers tab's menu and attribution link
@@ -778,6 +777,10 @@ pub fn state(cmd: Command) -> (bool, Option<bool>) {
 pub fn hidden(cmd: Command) -> Option<bool> {
     match cmd {
         Command::Lock => crate::lock::enabled().map(|on| !on),
+        // D116: there while a torrent is chosen
+        Command::AutoShutdown(crate::menu::TORRENT_SHUTDOWN) => {
+            Some(peek(|c| c.torrent_shutdown_text()).flatten().is_none())
+        }
         _ => crate::statusbar::hidden(cmd),
     }
 }
@@ -786,6 +789,9 @@ pub fn hidden(cmd: Command) -> Option<bool> {
 pub fn title(cmd: Command) -> Option<String> {
     if let Some(t) = crate::statusbar::title(cmd) {
         return Some(t);
+    }
+    if cmd == Command::AutoShutdown(crate::menu::TORRENT_SHUTDOWN) {
+        return peek(|c| c.torrent_shutdown_text()).flatten();
     }
     let u = ui()?;
     let t = match cmd {

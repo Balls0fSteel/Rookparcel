@@ -276,6 +276,10 @@ MenuUpdateTracker=Update Track&er
 MenuAdvanced=Ad&vanced
 MenuSetLocation=Set &Download Location...
 MenuInitialSeeding=&Initial Seeding
+
+# A submenu for one torrent, with the five texts below: Disabled (ShutdownDisabled), Quit,
+# Standby, Hibernate, Shut Down.
+MenuWhenDone=&When This Download Completes
 MenuBandwidth=&Bandwidth Allocation
 MenuSetDownLimit=Set &Download Limit
 MenuSetUpLimit=Set U&pload Limit
@@ -506,6 +510,13 @@ ShutdownWhatQuit=quitting
 ShutdownWhatStandby=standby
 ShutdownWhatHibernate=hibernating
 ShutdownWhatShutDown=shutting down
+
+# {name} is a torrent.
+LogShutdownGone=Auto Shutdown: {name} was removed, now Disabled
+
+# At the next start. {time} is a date and time, {what} the Auto Shutdown item that was
+# chosen (ShutdownWhenDone or an item like "Quit When Downloads Complete").
+LogShutdownLast=Auto Shutdown ended the last run on {time}: {what}
 LogPrefsNotSaved=could not save the preferences: {error}
 
 # D70, at start: {file} is the settings file's path, {error} why it could not be read.
@@ -929,6 +940,9 @@ ExitAbortWrites=• {size} that was downloaded but not yet written is downloaded
 ShutdownTitle=Auto Shutdown
 ShutdownDownloadsDone=All downloads have completed.
 ShutdownEverythingDone=All torrents have completed.
+
+# Shown while the window is locked, so it does not name the torrent.
+ShutdownTorrentDone=The chosen download has completed.
 
 # {time} is minutes:seconds, like 0:30.
 ShutdownWillQuit=Rookparcel will quit in {time}.
@@ -1603,6 +1617,16 @@ ShutdownHibernateEverything=Hibernate When E&verything Completes
 ShutdownShutDownDownloads=Shut Down When D&ownloads Complete
 ShutdownShutDownEverything=Shut Down When Everything &Completes
 
+# The four texts below: what to do when one torrent completes (MenuWhenDone).
+ShutdownQuit=&Quit Rookparcel
+ShutdownStandby=&Standby
+ShutdownHibernate=&Hibernate
+ShutdownShutDown=Shut Do&wn
+
+# In the status bar and Options > Auto Shutdown: {action} is one of the four above, {name}
+# a torrent.
+ShutdownWhenDone={action} when done: {name}
+
 # Days of the week, short, Monday first.
 DayMon=Mon
 DayTue=Tue
@@ -1887,6 +1911,9 @@ NewLanguagesText=Rookparcel now speaks 93 languages, 58 of them new: from Hindi,
 
 # What’s New and scheduler help. Space is the key on the keyboard.
 NewSchedulerKeys=In the scheduler table, use the arrow keys to select an hour and Space to change its mode.
+
+# What's New's page under the title ShutdownTitle; it names MenuAdvanced and MenuWhenDone.
+NewWhenDoneText=Right-click a torrent and choose Advanced, When This Download Completes to quit Rookparcel or to put the computer on standby, hibernate it or shut it down when that one download is done, whatever the others do.
 
 # At the start after Replace this profile; {folder} is where the replaced files went.
 RestoreDone=The backup was restored. The settings and torrent list from before are in {folder}.
@@ -2903,9 +2930,14 @@ help.MenuRemoveAnd=Removes the selected torrents from the list and also deletes 
 help.MenuDeleteData=Removes the selected torrents and deletes their downloaded files. The files are deleted for good, not moved to the Recycle Bin or the trash.
 help.MenuRecheck=Checks the selected torrents' files on disk piece by piece, from the first piece, and counts only the pieces that are complete and correct. A stopped torrent is started for the check. A check that was stopped before it finished starts over.
 help.MenuUpdateTracker=Contacts the selected torrents' trackers now, without waiting for the next announce, to report progress and get more peers.
-help.MenuAdvanced=Moves the selected torrents' files to another folder, turns Initial Seeding on or off, or changes the order their pieces download in.
+help.MenuAdvanced=Moves the selected torrents' files to another folder, turns Initial Seeding on or off, changes the order their pieces download in, or chooses what happens when a torrent is done.
 help.MenuSetLocation=Picks a folder and moves the selected torrents' files there. Files of the same name already there are replaced.
 help.MenuInitialSeeding=Turns initial seeding on or off for the selected seeds: each peer gets pieces no one else has yet, to spread a new torrent faster.
+help.MenuWhenDone=Quits Rookparcel or puts the computer on standby, hibernates or shuts it down when this torrent finishes downloading, whatever the other torrents do. Replaces the choice in Options, Auto Shutdown. Lasts for this run only.
+help.ShutdownQuit=Quits Rookparcel after a 30 second countdown once this torrent has finished downloading.
+help.ShutdownStandby=Puts the computer on standby after a 30 second countdown once this torrent has finished downloading.
+help.ShutdownHibernate=Hibernates the computer after a 30 second countdown once this torrent has finished downloading.
+help.ShutdownShutDown=Shuts down the computer after a 30 second countdown once this torrent has finished downloading.
 help.MenuBandwidth=Sets a download or upload rate limit of its own for the selected torrents.
 help.MenuSetDownLimit=Limits how fast each selected torrent downloads, or lifts its own limit. The global limits in Preferences still apply.
 help.MenuSetUpLimit=Limits how fast each selected torrent uploads, or lifts its own limit. The global limits in Preferences still apply.

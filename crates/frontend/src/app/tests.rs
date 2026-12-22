@@ -1296,7 +1296,7 @@ fn whats_new_is_held_for_the_window() {
     let news = core.take_whats_new().expect("held");
     assert_eq!(
         news.iter().map(|e| e.since).collect::<Vec<_>>(),
-        ["1.3.60", "1.3.54", "1.3.47", "1.3.28", "1.3.16", "1.3.15"]
+        ["1.3.62", "1.3.60", "1.3.54", "1.3.47", "1.3.28", "1.3.16", "1.3.15"]
     );
     assert!(core.take_whats_new().is_none(), "taken once");
     core.whats_new_seen();
@@ -1314,7 +1314,7 @@ fn whats_new_is_held_for_the_window() {
     let news = core.take_whats_new().expect("held");
     assert_eq!(
         news.iter().map(|e| e.since).collect::<Vec<_>>(),
-        ["1.3.60", "1.3.54", "1.3.47", "1.3.28", "1.3.16"]
+        ["1.3.62", "1.3.60", "1.3.54", "1.3.47", "1.3.28", "1.3.16"]
     );
     // the server keeps it, not this window's settings
     core.whats_new_seen();
@@ -1365,4 +1365,37 @@ fn the_logger_says_whether_the_ip_filter_is_used_and_whom_it_blocked() {
     o.settings.ip_filter_log_minutes = 5;
     core.apply_options(&o);
     assert!(logged(&core, &tr!(LogIpFilterBlockedSummary, minutes = 1, count = 1)));
+}
+
+/// D116: the torrent menu's When This Download Completes through `Core`: the menu's state, the
+/// status bar, the countdown with other torrents still downloading, and the next start's line.
+#[test]
+fn one_torrents_auto_shutdown_acts_and_is_told_at_the_next_start() {
+    use crate::auto_shutdown::{Action, Step};
+    let mut core = Setup::new().start("when-done");
+    let st = |id: u64, name: &str, done: bool| TorrentStatus {
+        total_wanted: 10,
+        ..status(id, id as u8, name, done)
+    };
+    core.handle_alerts(vec![Alert::StateUpdate(vec![st(1, "a", false), st(2, "b", false)])]);
+    let (a, b) = (TorrentId::from_raw(1), TorrentId::from_raw(2));
+    assert!(core.menu_state(&[a]).unwrap().can_shutdown && !core.menu_state(&[a, b]).unwrap().can_shutdown);
+    core.set_torrent_shutdown(a, Some(Action::ShutDown));
+    assert_eq!(core.menu_state(&[a]).unwrap().shutdown, Some(Action::ShutDown));
+    assert_eq!(core.menu_state(&[b]).unwrap().shutdown, None);
+    let text = core.torrent_shutdown_text().unwrap();
+    assert!(core.status_bar().net.ends_with(&format!(" | {text}")));
+    assert!(logged(&core, &text));
+    let t0 = Instant::now();
+    assert_eq!(core.tick(t0).auto_shutdown, None);
+    core.handle_alerts(vec![Alert::StateUpdate(vec![st(1, "a", true)])]);
+    assert_eq!(core.tick(t0).auto_shutdown, Some(Step::Start(30)));
+    let ev = core.tick(t0 + Duration::from_secs(30));
+    assert!(ev.quit && ev.power_after_exit == Some(Power::ShutDown));
+    assert_eq!(core.status_bar().net, tr!(NetNoIncoming), "Disabled again");
+    let mut s = Setup::new();
+    s.prefs = core.prefs().clone();
+    let core = s.start("when-done-next");
+    assert!(logged(&core, &tr!(LogShutdownLast, time = fmt::date_time(NOON), what = text)));
+    assert!(core.prefs().get(crate::auto_shutdown::LAST_KEY).is_none(), "said once");
 }

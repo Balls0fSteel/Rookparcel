@@ -26,6 +26,19 @@ Der gewählte Eintrag hat ein Häkchen daneben. Standby oder Ruhezustand sind gr
 
 Die Wahl gilt nur für diesen Lauf: Jeder Start von Rookparcel beginnt bei **Deaktiviert**, und nachdem es gehandelt hat, steht es wieder auf **Deaktiviert**.
 
+## Wenn ein bestimmter Download abgeschlossen ist
+
+Um stattdessen auf einen einzelnen Torrent zu warten, klicken Sie ihn mit der rechten Maustaste an, solange er noch nicht fertig ist, und wählen Sie **Erweitert > Wenn dieser Download abgeschlossen ist** und dann **Rookparcel beenden**, **Standby**, **Ruhezustand** oder **Herunterfahren**. Was die anderen Torrents tun, spielt keine Rolle. Dazu muss genau ein Torrent ausgewählt sein; bei mehreren oder einem fertigen Torrent sind die Einträge grau (im GTK-Fenster fehlt das Untermenü).
+
+- Es gibt immer nur eine Wahl: Ein gewählter Torrent ersetzt den Eintrag unter **Optionen > Automatisch herunterfahren** und jeden zuvor gewählten Torrent, und umgekehrt.
+- Solange ein Torrent gewählt ist, zeigt **Optionen > Automatisch herunterfahren** ihn als zusätzliche markierte Zeile, etwa „Herunterfahren nach Abschluss: ubuntu.iso“. Mit **Deaktiviert** dort oder im Untermenü des Torrents sagen Sie es ab.
+- Ist der Torrent gestoppt oder fehlerhaft oder wird er geprüft oder verschoben, geschieht nichts: „Automatisch herunterfahren“ wartet weiter, bis der Download abgeschlossen ist.
+- Wird der Torrent entfernt, steht „Automatisch herunterfahren“ auf **Deaktiviert**.
+
+Die Statusleiste zeigt die aktuelle Wahl, egal in welchem Menü sie getroffen wurde.
+
+*Neu in 1.3.62.*
+
 ## Was als fertig zählt
 
 **Downloads abgeschlossen** wartet auf jeden gestarteten Torrent, der noch nicht fertig heruntergeladen ist: laufende, erzwungene oder eingereihte, auch einen, der gerade geprüft wird, die Dateiliste eines Magnet-Links holt oder vom Zeitplaner zurückgehalten wird. Ein Torrent, dessen gewünschte Dateien alle fertig sind, zählt als fertig, auch wenn übersprungene Dateien übrig sind.
@@ -51,6 +64,8 @@ Ist die Arbeit erledigt, erscheint über allen Fenstern ein kleines Fenster **Au
 - Ist die Zeit abgelaufen, handelt es.
 
 Der Reiter **Protokoll** hält jeden Schritt fest: „Automatisch herunterfahren: erledigt, ... in 30 s“, „Automatisch herunterfahren: abgebrochen, jetzt deaktiviert“, „Automatisch herunterfahren: neue Aufgaben, der Countdown wartet, bis sie erledigt sind“.
+
+Hat „Automatisch herunterfahren“ Rookparcel beendet oder den Computer heruntergefahren, meldet das Protokoll dies einmal beim nächsten Start, mit der Uhrzeit und der Wahl, die dazu führte.
 
 ## Wie jede Aktion ausgeführt wird
 

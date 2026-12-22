@@ -24,7 +24,7 @@ use rookparcel_core::{
     RemoveFlags, Session, SessionHandle, SessionParams, SessionStats, Settings, TorrentFlags, TorrentId,
     TorrentSource, same_dir,
 };
-use rookparcel_frontend::auto_shutdown::{self, AutoShutdown, Mode as AutoMode, Step};
+use rookparcel_frontend::auto_shutdown::{self, Action as AutoAction, AutoShutdown, Mode as AutoMode, Step};
 use rookparcel_frontend::backup::wizard::{self, Target};
 use rookparcel_frontend::backup::{Layout, restore};
 use rookparcel_frontend::columns::Column;
@@ -462,6 +462,12 @@ mod cmd {
     pub const FILE_PRIO_BASE: u16 = 3100;
     /// Options > Auto Shutdown, by `auto_shutdown::AutoMode::MENU` index.
     pub const AUTO_SHUTDOWN_BASE: u16 = 3200;
+    /// Its last item, there while a torrent is chosen in the torrent menu: checked, does nothing.
+    pub const AUTO_SHUTDOWN_TORRENT: u16 = AUTO_SHUTDOWN_BASE + super::AutoMode::MENU.len() as u16;
+    /// The torrent menu's Advanced > When This Download Completes (D116): Disabled, then by
+    /// `auto_shutdown::Action::ALL` index.
+    pub const WHEN_DONE_BASE: u16 = 3250;
+    pub const WHEN_DONE_COUNT: u16 = 1 + super::AutoAction::ALL.len() as u16;
     /// File > Import, by `import::Client::ALL` index.
     pub const IMPORT_BASE: u16 = 3300;
     /// The search box's drop-down, by `search::mode_menu` index (at most 2 + 256 entries).
@@ -821,9 +827,13 @@ fn utc_offset() -> i32 {
         let t = |f: windows_sys::Win32::Foundation::FILETIME| {
             ((f.dwHighDateTime as i64) << 32) | f.dwLowDateTime as i64
         };
-        // 100 ns units; round to whole minutes.
-        (((t(fl) - t(fu)) / 10_000_000 + 30) / 60 * 60) as i32
+        whole_minutes(t(fl) - t(fu))
     }
+}
+
+/// 100 ns units to seconds, rounded to whole minutes, west of UTC (negative) too.
+fn whole_minutes(diff: i64) -> i32 {
+    ((diff.div_euclid(10_000_000) + 30).div_euclid(60) * 60) as i32
 }
 
 fn now_hms() -> String {
@@ -1222,11 +1232,14 @@ pub fn run(args: Args) -> i32 {
         with_app(|a| {
             // issue #42: the blocked peers' period, and an unused list not taken for one in force
             a.block_log.set_minutes(opts.settings.ip_filter_log_minutes, std::time::Instant::now());
+            if let Some(line) = auto_shutdown::last_run_line(&mut a.prefs) {
+                a.detail.push_log(format!("{} {line}", now_hms()));
+                // told once, also if this run ends badly
+                save_prefs_now(a);
+            }
             if opts.gui.ip_filter && local {
                 load_ip_filter(a, &opts.gui);
-            } else if local
-                && let Some(line) = ip_filter_log::unused_line(&opts.gui, &data_dir())
-            {
+            } else if local && let Some(line) = ip_filter_log::unused_line(&opts.gui, &data_dir()) {
                 a.detail.push_log(format!("{} {line}", now_hms()));
             }
         });
@@ -1407,6 +1420,7 @@ unsafe fn main_menu() -> HMENU {
                 separator(auto);
             }
         }
+        AUTO_MENU.with(|m| m.set(auto));
         submenu_icon(options, auto, tr!(MenuAutoShutdown), UiIcon::Power);
         separator(options);
         append(options, cmd::CLOSE_TO_TRAY, tr!(MenuCloseToTray));
@@ -1434,6 +1448,8 @@ unsafe fn main_menu() -> HMENU {
 thread_local! {
     /// Options > Columns' submenu, filled by [`fill_column_menu`] each time it opens.
     static COLUMNS_MENU: std::cell::Cell<HMENU> = const { std::cell::Cell::new(null_mut()) };
+    /// Options > Auto Shutdown, whose torrent item (D116) follows the choice as it opens.
+    static AUTO_MENU: std::cell::Cell<HMENU> = const { std::cell::Cell::new(null_mut()) };
     /// File > Profiles' submenu and the profiles it lists, by [`cmd::PROFILE_BASE`] offset.
     static PROFILES: RefCell<(HMENU, Vec<Option<String>>)> = const { RefCell::new((null_mut(), Vec::new())) };
     /// The category list's row buttons' tooltip, and the button it is on now, moved by
@@ -2601,11 +2617,27 @@ unsafe fn show_lock_item(menu: HMENU, on: bool, dpi: u32) {
     }
 }
 
-/// The radio mark on the Auto Shutdown item of `mode`.
+/// Options > Auto Shutdown's last item, after a separator: the torrent chosen in When This
+/// Download Completes (D116), or neither.
+unsafe fn show_torrent_shutdown(menu: HMENU, text: Option<&str>) {
+    unsafe {
+        if GetMenuState(menu, cmd::AUTO_SHUTDOWN_TORRENT as u32, MF_BYCOMMAND) != u32::MAX {
+            let last = GetMenuItemCount(menu) as u32 - 1;
+            DeleteMenu(menu, last, MF_BYPOSITION);
+            DeleteMenu(menu, last - 1, MF_BYPOSITION);
+        }
+        if let Some(text) = text {
+            separator(menu);
+            append(menu, cmd::AUTO_SHUTDOWN_TORRENT, &tags::menu_text(text));
+        }
+    }
+}
+
+/// The radio mark on the Auto Shutdown item of `mode`; a torrent's has the last item.
 unsafe fn check_auto_shutdown(menu: HMENU, mode: Option<AutoMode>) {
-    let i = AutoMode::MENU.iter().position(|&m| m == mode).unwrap_or(0) as u32;
+    let i = AutoMode::MENU.iter().position(|&m| m == mode).unwrap_or(AutoMode::MENU.len()) as u32;
     let first = cmd::AUTO_SHUTDOWN_BASE as u32;
-    let last = first + AutoMode::MENU.len() as u32 - 1;
+    let last = cmd::AUTO_SHUTDOWN_TORRENT as u32;
     unsafe { CheckMenuRadioItem(menu, first, last, first + i, MF_BYCOMMAND) };
 }
 
@@ -3333,7 +3365,19 @@ unsafe fn auto_shutdown_step(hwnd: HWND, step: Step) {
         Step::Start(secs) => unsafe {
             PostMessageW(hwnd, WM_APP_COUNTDOWN, secs as usize, 0);
         },
-        Step::Tick(secs) => shutdown::tick(secs),
+        Step::Tick(secs) => {
+            let locked = is_locked();
+            if let Some(text) = with_app(|a| a.auto_shutdown.countdown_text(secs, locked)) {
+                shutdown::tick(&text);
+            }
+        }
+        Step::Gone => {
+            shutdown::close(Outcome::Aborted);
+            if let Some(text) = with_app(|a| a.auto_shutdown.gone_text()) {
+                log_line(&text);
+            }
+            unsafe { update_menu(hwnd) };
+        }
         Step::Abort => {
             shutdown::close(Outcome::Aborted);
             log_line(tr!(LogShutdownNewWork));
@@ -3353,7 +3397,9 @@ unsafe fn auto_shutdown_countdown(hwnd: HWND, secs: u32) {
         return;
     }
     log_line(&tr!(LogShutdownDone, what = mode.action.doing(), secs));
-    match shutdown::countdown(hwnd, mode, secs) {
+    let locked = is_locked();
+    let text = with_app(|a| a.auto_shutdown.countdown_text(secs, locked)).unwrap_or_default();
+    match shutdown::countdown(hwnd, &text) {
         Outcome::Cancelled => {
             with_app(|a| a.auto_shutdown.set_mode(None));
             log_line(tr!(LogShutdownCancelled));
@@ -3383,7 +3429,15 @@ unsafe fn auto_shutdown_act(hwnd: HWND, action: auto_shutdown::Action) {
             if let Some(p) = p {
                 shutdown::after_exit(p);
             }
-            with_app(|a| a.quitting = true);
+            with_app(|a| {
+                a.quitting = true;
+                // this run's Logger goes with it: the next start's says why it ended
+                let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+                a.auto_shutdown.remember(&mut a.prefs, now.map_or(0, |d| d.as_secs() as i64));
+                if let Err(e) = a.prefs.save() {
+                    a.detail.push_log(format!("{} {}", now_hms(), tr!(LogPrefsNotSaved, error = e)));
+                }
+            });
             unsafe { DestroyWindow(hwnd) };
         }
     }
@@ -4612,14 +4666,12 @@ unsafe fn update_status_bar() {
             None if s.has_incoming_connections => tr!(NetOk).to_owned(),
             None => tr!(NetNoIncoming).to_owned(),
         };
-        let net = match a.scheduler.status_text() {
-            Some(sched) => format!("{net} | {sched}"),
-            None => net,
-        };
+        let shutdown = a.auto_shutdown.text();
+        let net = status::net_part(net, [a.scheduler.status_text(), shutdown.as_deref()]);
         // "Waiting for the network" while "Use only this network" finds none (D54)
         let net = rookparcel_frontend::network::with_status(s, net);
         let net = if a.restoring_torrents { format!("{} | {net}", tr!(BarRestoring)) } else { net };
-        let net_tip = rookparcel_frontend::network::tooltip(s);
+        let net_tip = status::net_tip(rookparcel_frontend::network::tooltip(s), shutdown.as_deref());
         // the General tab's last line shows the same address (D54): repaint it when it moves
         let general_stale = net_tip != a.net_tip && a.show_details && a.page == Page::General;
         a.net_tip = net_tip;
@@ -4738,6 +4790,15 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                 0
             }
             // Options > Columns opening: the columns as they are now
+            WM_INITMENUPOPUP if AUTO_MENU.with(|m| m.get()) == wparam as HMENU => {
+                if let Some((mode, text)) =
+                    with_app(|a| (a.auto_shutdown.mode(), a.auto_shutdown.torrent_text()))
+                {
+                    show_torrent_shutdown(wparam as HMENU, text.as_deref());
+                    check_auto_shutdown(wparam as HMENU, mode);
+                }
+                0
+            }
             WM_INITMENUPOPUP if COLUMNS_MENU.with(|m| m.get()) == wparam as HMENU => {
                 if let Some(cols) = with_app(|a| {
                     sync_columns(a);
@@ -5923,6 +5984,10 @@ struct TorrentMenu {
     can_clear_tags: bool,
     /// One torrent, held or marked by the fake download check: Why Suspicious? (D93).
     suspicious: bool,
+    /// When This Download Completes is offered (one torrent, unfinished or chosen there), and
+    /// what is chosen for it (D116).
+    can_shutdown: bool,
+    shutdown: Option<AutoAction>,
 }
 
 impl TorrentMenu {
@@ -5939,7 +6004,10 @@ impl TorrentMenu {
         });
         a.menu_labels = labels.clone();
         let (seeds, super_seeding) = super_seed_state(a, ids);
+        let selected: Vec<_> = ids.iter().filter_map(|&id| a.list.get(id)).collect();
         TorrentMenu {
+            can_shutdown: selected.len() == ids.len() && a.auto_shutdown.offered(&selected),
+            shutdown: ids.first().and_then(|&id| a.auto_shutdown.action_for(id)),
             labels,
             current_label,
             dl: first.map_or(0, |s| s.download_limit),
@@ -6031,6 +6099,20 @@ unsafe fn build_torrent_menu(m: &TorrentMenu) -> HMENU {
         let order = grayed(!m.unfinished);
         append_flags(adv, checked(m.sequential) | order, cmd::SEQUENTIAL, tr!(MenuSequential));
         append_flags(adv, checked(m.first_last) | order, cmd::FIRST_LAST, tr!(MenuFirstLast));
+        separator(adv);
+        let done = CreatePopupMenu();
+        let off = grayed(!m.can_shutdown);
+        append_flags(done, off, cmd::WHEN_DONE_BASE, tr!(ShutdownDisabled));
+        separator(done);
+        for (i, &action) in AutoAction::ALL.iter().enumerate() {
+            let off = off | grayed(!shutdown::available(action));
+            append_flags(done, off, cmd::WHEN_DONE_BASE + 1 + i as u16, action.label());
+        }
+        let chosen = AutoAction::ALL.iter().position(|&a| m.shutdown == Some(a)).map_or(0, |i| i + 1);
+        let first = cmd::WHEN_DONE_BASE as u32;
+        let last = first + cmd::WHEN_DONE_COUNT as u32 - 1;
+        CheckMenuRadioItem(done, first, last, first + chosen as u32, MF_BYCOMMAND);
+        submenu_icon(adv, done, tr!(MenuWhenDone), UiIcon::Power);
         submenu_icon(menu, adv, tr!(MenuAdvanced), UiIcon::Advanced);
         let bw = CreatePopupMenu();
         let dl_menu = CreatePopupMenu();
@@ -6286,6 +6368,24 @@ unsafe fn on_command(hwnd: HWND, id: u16) {
                 with_app(|a| a.auto_shutdown.set_mode(mode));
                 log_line(&tr!(LogShutdown, what = lang::plain(AutoMode::label(mode))));
                 update_menu(hwnd);
+            }
+            // the torrent chosen in the torrent menu: it only shows the choice
+            cmd::AUTO_SHUTDOWN_TORRENT => {}
+            id if (cmd::WHEN_DONE_BASE..cmd::WHEN_DONE_BASE + cmd::WHEN_DONE_COUNT).contains(&id) => {
+                let action =
+                    (id - cmd::WHEN_DONE_BASE).checked_sub(1).map(|i| AutoAction::ALL[usize::from(i)]);
+                let [torrent] = selected_ids()[..] else { return };
+                let chosen = with_app(|a| {
+                    let st = a.list.get(torrent)?;
+                    a.auto_shutdown
+                        .set_for_torrent(st, action)
+                        .then(|| a.auto_shutdown.text().unwrap_or_else(|| lang::plain(AutoMode::label(None))))
+                });
+                if let Some(Some(what)) = chosen {
+                    log_line(&tr!(LogShutdown, what));
+                    update_menu(hwnd);
+                    update_status_bar();
+                }
             }
             cmd::PREFS => show_preferences(hwnd),
             cmd::SETUP_GUIDE => show_setup_guide(hwnd),
@@ -11650,6 +11750,18 @@ mod tests {
         (r.left, r.top, r.right, r.bottom)
     }
 
+    /// The two clocks are read one after the other, so the difference is a little off.
+    #[test]
+    fn the_utc_offset_is_whole_minutes_on_both_sides_of_utc() {
+        const S: i64 = 10_000_000;
+        for hours in [-8, -3, 0, 1, 13] {
+            for off in [-S, -1, 0, 1, S] {
+                assert_eq!(i64::from(whole_minutes(hours * 3600 * S + off)), hours * 3600, "{hours} h {off}");
+            }
+        }
+        assert_eq!(whole_minutes(-(3 * 3600 + 1800) * S), -12_600);
+    }
+
     /// D108: the Speed tab asks for the daily history while it shows a chart, at once and then
     /// every 30 s; never for the rates, nor while another tab is shown.
     #[test]
@@ -11849,6 +11961,7 @@ mod tests {
                     ) || (cmd::PROFILE_BASE..cmd::PROFILE_BASE + 256).contains(&id)
                         || (cmd::AUTO_SHUTDOWN_BASE..cmd::AUTO_SHUTDOWN_BASE + AutoMode::MENU.len() as u16)
                             .contains(&id)
+                        || (cmd::WHEN_DONE_BASE..cmd::WHEN_DONE_BASE + cmd::WHEN_DONE_COUNT).contains(&id)
                         || [cmd::DL_LIMIT_BASE, cmd::UL_LIMIT_BASE]
                             .iter()
                             .any(|&b| (b..b + LIMITS.len() as u16).contains(&id));
@@ -12409,10 +12522,10 @@ mod tests {
                 .find(|&s| !s.is_null() && GetMenuItemID(s, 0) == cmd::SET_LOCATION as u32)
                 .expect("the Advanced submenu");
             let adv_ids: Vec<u32> = (0..GetMenuItemCount(adv)).map(|i| GetMenuItemID(adv, i)).collect();
-            assert_eq!(adv_ids.len(), 5);
+            assert_eq!(adv_ids.len(), 7, "then a separator and When This Download Completes");
             assert_eq!(adv_ids[..2], [cmd::SET_LOCATION as u32, cmd::SUPER_SEED as u32]);
             assert_ne!(GetMenuState(adv, 2, MF_BYPOSITION) & MF_SEPARATOR, 0);
-            assert_eq!(adv_ids[3..], [cmd::SEQUENTIAL as u32, cmd::FIRST_LAST as u32]);
+            assert_eq!(adv_ids[3..5], [cmd::SEQUENTIAL as u32, cmd::FIRST_LAST as u32]);
             assert_eq!(state(menu, cmd::SEQUENTIAL), MF_CHECKED);
             assert_eq!(state(menu, cmd::FIRST_LAST), 0);
             assert_eq!((state(menu, cmd::COPY_MAGNET), state(menu, cmd::EXPORT_TORRENT)), (0, 0));
@@ -12661,7 +12774,8 @@ mod tests {
             (cmd::GLOBAL_UL_BASE, cmd::GLOBAL_LIMIT_COUNT),
             (cmd::COLUMN_BASE, Column::ALL.len() as u16),
             (cmd::FILE_PRIO_BASE, PRIORITIES.len() as u16),
-            (cmd::AUTO_SHUTDOWN_BASE, AutoMode::MENU.len() as u16),
+            (cmd::AUTO_SHUTDOWN_BASE, AutoMode::MENU.len() as u16 + 1),
+            (cmd::WHEN_DONE_BASE, cmd::WHEN_DONE_COUNT),
             (cmd::IMPORT_BASE, import::Client::ALL.len() as u16),
             (cmd::SEARCH_MODE_BASE, 2 + search_ui::MAX_SOURCES as u16),
             (cmd::PROFILE_BASE, 256),
@@ -13315,6 +13429,55 @@ mod tests {
         assert_eq!(l.extra(id(3)).label, "films");
         assert!(l.extra(id(3)).user_paused);
         apply_web_change(&mut l, &keys, "ui.something", Some("x"));
+    }
+
+    /// D116: When This Download Completes in Advanced, marked and greyed as the selection says.
+    #[test]
+    fn the_torrent_menu_when_done_submenu() {
+        unsafe {
+            let state = |menu: HMENU, i: u16| {
+                GetMenuState(menu, (cmd::WHEN_DONE_BASE + i) as u32, MF_BYCOMMAND) & (MF_CHECKED | MF_GRAYED)
+            };
+            let marks = |menu: HMENU| -> Vec<u16> {
+                (0..cmd::WHEN_DONE_COUNT).filter(|&i| state(menu, i) & MF_CHECKED != 0).collect()
+            };
+            let m = TorrentMenu { can_shutdown: true, ..TorrentMenu::default() };
+            let menu = build_torrent_menu(&m);
+            assert_eq!(marks(menu), [0], "Disabled");
+            assert_eq!((state(menu, 0), state(menu, 1), state(menu, 4)), (MF_CHECKED, 0, 0));
+            DestroyMenu(menu);
+            let m = TorrentMenu { shutdown: Some(AutoAction::ShutDown), ..m };
+            let menu = build_torrent_menu(&m);
+            assert_eq!(marks(menu), [4]);
+            DestroyMenu(menu);
+            let menu = build_torrent_menu(&TorrentMenu::default());
+            assert!((0..cmd::WHEN_DONE_COUNT).all(|i| state(menu, i) & MF_GRAYED != 0));
+            DestroyMenu(menu);
+        }
+    }
+
+    /// D116: the chosen torrent's item joins Options > Auto Shutdown with the radio mark, once,
+    /// and goes with its separator.
+    #[test]
+    fn the_auto_shutdown_submenu_shows_the_chosen_torrent() {
+        unsafe {
+            let bar = main_menu();
+            let auto = AUTO_MENU.with(|m| m.get());
+            let before = GetMenuItemCount(auto);
+            let there = || GetMenuState(auto, cmd::AUTO_SHUTDOWN_TORRENT as u32, MF_BYCOMMAND);
+            let mode = AutoMode::new(AutoAction::Quit, auto_shutdown::When::Torrent(TorrentId::from_raw(1)));
+            for _ in 0..2 {
+                show_torrent_shutdown(auto, Some("Quit when done: R&B"));
+                check_auto_shutdown(auto, Some(mode));
+                assert_eq!(GetMenuItemCount(auto), before + 2);
+                assert_ne!(there() & MF_CHECKED, 0);
+                let disabled = GetMenuState(auto, cmd::AUTO_SHUTDOWN_BASE as u32, MF_BYCOMMAND);
+                assert_eq!(disabled & MF_CHECKED, 0);
+            }
+            show_torrent_shutdown(auto, None);
+            assert_eq!((GetMenuItemCount(auto), there()), (before, u32::MAX));
+            DestroyMenu(bar);
+        }
     }
 
     #[test]

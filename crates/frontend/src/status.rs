@@ -29,6 +29,22 @@ pub fn visible_download_cap(s: &SessionStats, limit: u32) -> u32 {
     }
 }
 
+/// The status bar's network part: `net`, then each note there is after a `|` (the scheduler's,
+/// Auto Shutdown's choice).
+pub fn net_part<'a>(net: String, notes: impl IntoIterator<Item = Option<&'a str>>) -> String {
+    notes.into_iter().flatten().fold(net, |s, note| format!("{s} | {note}"))
+}
+
+/// The network part's tooltip: `tip` (the external address), and Auto Shutdown's choice, which a
+/// narrow window cuts off in the part itself.
+pub fn net_tip(tip: String, shutdown: Option<&str>) -> String {
+    match shutdown {
+        Some(s) if tip.is_empty() => s.to_owned(),
+        Some(s) => format!("{tip}\n{s}"),
+        None => tip,
+    }
+}
+
 /// The status bar's download and upload parts, with the automatic cap while it limits a
 /// direction (D49), else the global limit in force (`caps`, bytes per second, 0 for none:
 /// [`crate::limits::in_force`]).

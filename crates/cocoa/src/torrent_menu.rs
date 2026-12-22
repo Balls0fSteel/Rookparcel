@@ -14,6 +14,7 @@ use objc2_foundation::{NSArray, NSPoint, NSRect, NSSize, NSString, NSURL};
 use rookparcel_core::TorrentId;
 use rookparcel_frontend::actions::LIMITS;
 use rookparcel_frontend::app::TorrentAction;
+use rookparcel_frontend::auto_shutdown::Action;
 use rookparcel_frontend::export::{ExportTarget, export_file_name};
 use rookparcel_frontend::tags::TagState;
 use rookparcel_frontend::tr;
@@ -65,6 +66,13 @@ pub fn run(cmd: Command) {
             c.toggle_first_last(&ids);
             c.events()
         })),
+        WhenDone(i) => {
+            let &[id] = &ids[..] else { return };
+            apply(with_core(|c| {
+                c.set_torrent_shutdown(id, when_done(i));
+                c.events()
+            }));
+        }
         CopyMagnet => copy_magnets(&ids),
         ExportTorrent => export(ids),
         DownLimit(i) | UpLimit(i) => {
@@ -115,6 +123,11 @@ pub fn run(cmd: Command) {
         }
         _ => {}
     }
+}
+
+/// The action of When This Download Completes' item `i` (D116); `None` for Disabled.
+fn when_done(i: u16) -> Option<Action> {
+    Action::ALL.get(usize::from(i).checked_sub(1)?).copied()
 }
 
 /// The one torrent of `ids` when the fake download check held or marked it: Why Suspicious?
@@ -253,6 +266,11 @@ pub fn state(cmd: Command) -> (bool, Option<bool>) {
         InitialSeeding => (m.can_super_seed, Some(m.super_seeding)),
         Sequential => (m.can_sequential, Some(m.sequential)),
         FirstLast => (m.can_sequential, Some(m.first_last)),
+        // Hibernate greyed as in Options > Auto Shutdown
+        WhenDone(i) => {
+            let action = when_done(i);
+            (m.can_shutdown && action != Some(Action::Hibernate), Some(m.shutdown == action))
+        }
         CopyMagnet => (true, None),
         ExportTorrent => (m.can_export, None),
         DownLimit(i) => (true, limit(i, m.download_kib)),

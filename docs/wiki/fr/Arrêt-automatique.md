@@ -26,6 +26,19 @@ L'élément choisi est marqué d'une coche à côté de lui. Veille et Veille pr
 
 Le choix ne dure que pour cette exécution : chaque démarrage de Rookparcel commence à **Désactivé**, et après avoir agi, il repasse à **Désactivé**.
 
+## Quand un téléchargement précis est terminé
+
+Pour attendre un seul torrent, faites un clic droit dessus tant qu'il n'est pas terminé et choisissez **Avancé > Quand ce téléchargement est terminé**, puis **Quitter Rookparcel**, **Veille**, **Veille prolongée** ou **Éteindre**. Ce que font les autres torrents n'a pas d'importance. Il faut qu'un seul torrent soit sélectionné ; pour plusieurs torrents ou un torrent terminé, les éléments sont grisés (dans la fenêtre GTK, le sous-menu est absent).
+
+- Il n'y a qu'un choix à la fois : choisir un torrent remplace l'élément choisi dans **Options > Arrêt automatique** et tout torrent choisi auparavant, et inversement.
+- Tant qu'un torrent est choisi, **Options > Arrêt automatique** l'affiche sur une ligne cochée supplémentaire, par exemple « Éteindre à la fin : ubuntu.iso ». Choisissez **Désactivé** à cet endroit ou dans le sous-menu du torrent pour l'annuler.
+- Si le torrent est arrêté, en erreur, en vérification ou en cours de déplacement, rien ne se passe : l'arrêt automatique continue d'attendre la fin du téléchargement.
+- Supprimer le torrent remet l'arrêt automatique à **Désactivé**.
+
+La barre d'état affiche le choix en cours, quel que soit le menu où il a été fait.
+
+*Nouveau dans la version 1.3.62.*
+
 ## Ce qui compte comme terminé
 
 **Fin des téléchargements** attend chaque torrent démarré qui n'a pas fini de télécharger : en cours, forcés ou en file d'attente, y compris un torrent en vérification, en train de récupérer la liste de fichiers d'un lien magnet, ou retenu par le planificateur. Un torrent dont tous les fichiers voulus sont terminés compte comme terminé, même s'il reste des fichiers ignorés.
@@ -51,6 +64,8 @@ Quand le travail est terminé, une petite fenêtre **Arrêt automatique** appara
 - Quand le temps est écoulé, il agit.
 
 L'onglet **Journal** enregistre chaque étape : « Arrêt automatique : terminé, ... dans 30 s », « Arrêt automatique : annulé, maintenant désactivé », « Arrêt automatique : nouvelles tâches, le compte à rebours attend qu'elles soient terminées ».
+
+Quand l'arrêt automatique a fermé Rookparcel ou éteint l'ordinateur, le Journal l'indique une fois au démarrage suivant, avec l'heure et le choix en cause.
 
 ## Comment chaque action est exécutée
 
