@@ -4,6 +4,12 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-23_014113_1797986473 — The GTK text audit runs in the Debian VM
+
+- `tools/gui-audit/gtk.sh` uses the VM `debian` through `vm.sh` (`VM_SH`), or any SSH target in
+  `LINUX_HOST`; `UBUNTU_IP` and `UTM_VM_SH` are gone with the old Ubuntu VM. A missing VM now
+  stops it with a message. Checked with a full German run: the tour finished, no cut-off text.
+
 ## 2026-12-22_234020_1797979220 — The torrent Auto Shutdown waits for stands out in the list (issue #44, 1.3.64)
 
 - Its state icon and Status text take turns with a red power icon and "Shut Down when done",

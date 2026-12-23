@@ -26,11 +26,12 @@ every detail tab. At the end it writes `audit-done`.
 
 ## Running it
 
-For GTK, start the Ubuntu VM and set `UBUNTU_IP` to a working SSH target, for example
-`export UBUNTU_IP=ubuntu-test`. Keep the address, user, key and known hosts in your
-local SSH configuration. With no target, the script runs `utm_vm.sh ubuntu ip`
-(override the helper path with `UTM_VM_SH`). It copies tracked files with tar over SSH
-to `~/rp/rp-src` and reuses the VM's build cache.
+For GTK, start the Debian VM and put your wrapper `vm.sh` on PATH or set `VM_SH` to its
+path. It must support `debian ssh COMMAND`. For another Linux machine, set `LINUX_HOST` to a
+working SSH target instead, and keep its address, user, key and known hosts in your local SSH
+configuration. The machine needs Rust, the GTK 4 and OpenSSL headers, Xvfb, D-Bus and Python 3.
+The script copies tracked files with tar over SSH to `~/rp/rp-src` and reuses the machine's
+build cache.
 
 ```sh
 tools/gui-audit/gtk.sh OUT [LANG...]      # build in the VM, one run per language, OUT/<lang>/
