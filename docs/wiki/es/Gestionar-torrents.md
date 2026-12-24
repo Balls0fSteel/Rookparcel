@@ -31,6 +31,7 @@ Haga clic con el botón derecho en un torrent (o pulse <kbd>Shift</kbd>+<kbd>F10
 | **Avanzado > Siembra inicial** | activa o desactiva la siembra inicial | |
 | **Avanzado > Descargar en orden secuencial** | descarga las piezas en orden, del principio al final | |
 | **Avanzado > Descargar primero las piezas primera y última** | descarga primero los dos extremos de cada archivo deseado | |
+| **Avanzado > Al completar esta descarga** | sale de Rookparcel, o suspende, hiberna o apaga el equipo, cuando termina esta descarga ([Apagado automático](Apagado-automático); *nuevo en 1.3.62*) | |
 | **Asignación de ancho de banda > Establecer límite de bajada / Establecer límite de subida** | sus propios límites de velocidad | |
 | **Etiqueta** | le asigna una etiqueta, una nueva o ninguna | |
 | **Marcas** | le asigna marcas o se las quita | |

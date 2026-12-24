@@ -56,7 +56,7 @@ use rookparcel_core::{
     Alert, AnnounceEntry, Bitfield, CapEvent, FileEntry, MoveCompleted, PartialPiece, PeerInfo,
     PeerSourceEntry, SessionHandle, SessionStats, Settings, TorrentFlags, TorrentId, TorrentStatus,
 };
-use rookparcel_frontend::auto_shutdown::Action;
+use rookparcel_frontend::auto_shutdown::{Action, AutoShutdown, last_run_line};
 use rookparcel_frontend::exclude::Pending;
 use rookparcel_frontend::geoip::GeoIp;
 use rookparcel_frontend::ip_filter_list::{self, IpFilterList};
@@ -1761,6 +1761,21 @@ impl WebUi {
     /// What browsers asked of Auto Shutdown since the last call, oldest first.
     pub fn take_auto_shutdown(&self) -> Vec<AutoShutdownRequest> {
         std::mem::take(&mut self.shared.lock().auto_shutdown_asked)
+    }
+
+    /// Auto Shutdown ends this run: keeps why for the next start's Logger (D116).
+    pub fn remember_auto_shutdown(&self, auto: &mut AutoShutdown) {
+        let mut st = self.shared.lock();
+        auto.remember(&mut st.options, unix_now());
+        self.shared.save(&mut st);
+    }
+
+    /// At the start, once: why Auto Shutdown ended the last run.
+    pub fn last_auto_shutdown(&self) -> Option<String> {
+        let mut st = self.shared.lock();
+        let line = last_run_line(&mut st.options)?;
+        self.shared.save(&mut st);
+        Some(line)
     }
 
     /// True once a client called `app/shutdown`.

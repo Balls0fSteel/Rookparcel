@@ -29,6 +29,7 @@ Right-click a torrent (or press <kbd>Shift</kbd>+<kbd>F10</kbd>) for this menu:
 | **Advanced > Initial Seeding** | turns initial seeding on or off | |
 | **Advanced > Download in Sequential Order** | downloads the pieces in order, from start to end | |
 | **Advanced > Download First and Last Pieces First** | downloads both ends of each wanted file first | |
+| **Advanced > When This Download Completes** | quits Rookparcel, or puts the computer on standby, hibernates it or shuts it down, once this download is done ([Auto Shutdown](Auto-shutdown); *new in 1.3.62*) | |
 | **Bandwidth Allocation > Set Download Limit / Set Upload Limit** | its own speed limits | |
 | **Label** | gives it a label, a new one, or none | |
 | **Tags** | gives it tags or takes them off | |

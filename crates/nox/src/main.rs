@@ -453,6 +453,10 @@ impl WebShutdown {
                 self.can = power::offered();
                 if self.can.contains(&action) {
                     say(&tr!(LogShutdown, what = action.doing()));
+                    if matches!(action, Action::Quit | Action::ShutDown) {
+                        // this run's Logger goes with it: the next start's says why it ended
+                        web.remember_auto_shutdown(&mut self.auto);
+                    }
                     match action {
                         Action::Quit => exit = true,
                         Action::ShutDown => {
@@ -1117,6 +1121,10 @@ fn run(mut o: Opts, mode: Mode) -> ExitCode {
     exit_when_done
         .set_mode(o.exit_when_done.map(|w| auto_shutdown::Mode::new(auto_shutdown::Action::Quit, w)));
     let mut web_shutdown = WebShutdown::default();
+    if let Some((w, line)) = web.as_ref().and_then(|w| Some((w, w.last_auto_shutdown()?))) {
+        println!("* {line}");
+        w.log_line(line);
+    }
     let mut next_report = Instant::now();
     let mut reported = false;
     let mut next_peer_report = Instant::now() + PEER_REPORT_INTERVAL;
@@ -1165,12 +1173,14 @@ fn run(mut o: Opts, mode: Mode) -> ExitCode {
         }
         let mut changed: Vec<TorrentId> = Vec::new();
         let mut updated = false;
+        let mut resume_saved = false;
         for a in alerts.drain(..) {
             let label_of = |id| web.as_ref().and_then(|w| w.label_of(id));
             if let Some((id, _)) = move_completed.as_mut().and_then(|m| m.on_alert(&a, &h, label_of)) {
                 moving.insert(id);
             }
             match a {
+                Alert::ResumeDataSaved => resume_saved = true,
                 Alert::StorageMoved { id, .. } => {
                     moving.remove(&id);
                     println!("* {}", a.message());
@@ -1296,10 +1306,8 @@ fn run(mut o: Opts, mode: Mode) -> ExitCode {
             // Gone: only for a chosen torrent, which nox has no way to choose
             Step::Wait | Step::Tick(_) | Step::Gone => false,
         };
-        let web_done = web.as_ref().is_some_and(|w| {
-            let saved = alerts.iter().any(|a| matches!(a, Alert::ResumeDataSaved));
-            web_shutdown.step(w, &h, &rows, saved, Instant::now())
-        });
+        let web_done =
+            web.as_ref().is_some_and(|w| web_shutdown.step(w, &h, &rows, resume_saved, Instant::now()));
         if quit
             || all_done
             || web_done

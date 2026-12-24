@@ -19,7 +19,8 @@
 //! * One torrent ([`When::Torrent`], the torrent menu's Advanced > When This Download Completes,
 //!   D116): until its wanted files are all there, checked and moved. The other torrents do not
 //!   count, and neither a stop nor an error counts as done: it waits, still chosen, until the
-//!   torrent goes on and completes. Removing the torrent turns Auto Shutdown off.
+//!   torrent goes on and completes. Chosen during a check that finds the torrent complete, it
+//!   does nothing: nothing was downloaded. Removing the torrent turns Auto Shutdown off.
 //!
 //! There is one choice: a torrent's replaces the Options menu's, and the other way round.
 //!
@@ -204,6 +205,12 @@ fn has_completed(st: &TorrentStatus) -> bool {
         )
 }
 
+/// Whether nobody knows yet if its download has completed: its files are being checked, or it
+/// has never started (the engine leaves such a torrent in `CheckingResumeData`).
+fn is_checking(st: &TorrentStatus) -> bool {
+    matches!(st.state, TorrentState::CheckingFiles | TorrentState::CheckingResumeData)
+}
+
 /// Whether this torrent still has work that `when` waits for (see the module notes).
 pub fn is_busy(st: &TorrentStatus, when: When) -> bool {
     if let When::Torrent(id) = when {
@@ -317,10 +324,12 @@ impl AutoShutdown {
     pub fn set_for_torrent(&mut self, st: &TorrentStatus, action: Option<Action>) -> bool {
         match action {
             Some(action) => {
+                let seen = self.armed && self.action_for(st.id).is_some();
                 self.set_mode(Some(Mode::new(action, When::Torrent(st.id))));
                 // the menu offers it for an unfinished download only: one that completes before
-                // the next look still counts
-                self.armed = true;
+                // the next look still counts. A complete one being checked looks unfinished too:
+                // `check` waits until it is seen downloading
+                self.armed = seen || !is_checking(st);
                 self.name = st.name.clone();
                 true
             }
@@ -432,6 +441,9 @@ impl AutoShutdown {
         // a magnet's name comes with its metadata
         if self.name != st.name && !st.name.is_empty() {
             self.name.clone_from(&st.name);
+        }
+        if !self.armed && is_checking(st) {
+            return Step::Wait;
         }
         self.update(is_busy(st, m.when), now)
     }
@@ -648,6 +660,35 @@ mod tests {
         assert_eq!(a.check(&downloading, t0), Step::Wait);
         assert_eq!(a.check(&seeding, t0), Step::Wait, "still seeding");
         assert_eq!(a.check(&[], t0), Step::Act(Action::Quit));
+    }
+
+    /// A seed being checked looks unfinished, and so does a torrent that has never started.
+    #[test]
+    fn a_check_alone_is_no_download() {
+        let t0 = Instant::now();
+        for state in [TorrentState::CheckingFiles, TorrentState::CheckingResumeData] {
+            let checking = [TorrentStatus { state, ..one(1, false) }];
+            let choose = |a: &mut AutoShutdown, st| a.set_for_torrent(st, Some(Action::ShutDown));
+            // the check finds everything: nothing was downloaded
+            let mut a = AutoShutdown::new(Duration::ZERO);
+            assert!(a.offered(&[&checking[0]]) && choose(&mut a, &checking[0]));
+            assert_eq!(a.check(&checking, t0), Step::Wait);
+            assert_eq!(a.check(&[one(1, true)], t0), Step::Wait);
+
+            // it finds pieces missing: the download counts
+            let mut a = AutoShutdown::new(Duration::ZERO);
+            choose(&mut a, &checking[0]);
+            assert_eq!(a.check(&checking, t0), Step::Wait);
+            assert_eq!(a.check(&[one(1, false)], t0), Step::Wait);
+            assert_eq!(a.check(&[one(1, true)], t0), Step::Act(Action::ShutDown));
+
+            // another action during a later check: the download seen before still counts
+            let mut a = AutoShutdown::new(Duration::ZERO);
+            choose(&mut a, &one(1, false));
+            assert!(a.set_for_torrent(&checking[0], Some(Action::Quit)));
+            assert_eq!(a.check(&checking, t0), Step::Wait);
+            assert_eq!(a.check(&[one(1, true)], t0), Step::Act(Action::Quit));
+        }
     }
 
     fn one(id: u64, done: bool) -> TorrentStatus {

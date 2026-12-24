@@ -5151,6 +5151,10 @@ fn autoload(a: &mut App) {
 
 /// The Auto Shutdown items' check marks: the mode in force.
 fn update_auto_shutdown_menu() {
+    // a countdown opened while locked is not modal: a new choice ends it, and its window goes
+    if with_app(|a| a.auto_shutdown.counting_down()) == Some(false) {
+        shutdown::close();
+    }
     let Some((window, mode, torrent)) =
         with_app(|a| (a.window.clone(), a.auto_shutdown.mode(), a.auto_shutdown.torrent_text()))
     else {

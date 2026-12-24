@@ -31,6 +31,7 @@ Kattintson a jobb gombbal egy torrentre (vagy nyomja meg a <kbd>Shift</kbd>+<kbd
 | **Haladó > Kezdeti megosztás** | be- vagy kikapcsolja a kezdeti megosztást | |
 | **Haladó > Letöltés sorrendben** | a részeket sorrendben tölti le, az elejétől a végéig | |
 | **Haladó > Első és utolsó részek letöltése előbb** | előbb tölti le minden kért fájl mindkét végét | |
+| **Haladó > Amikor ez a letöltés befejeződött** | kilép a Rookparcelből, vagy készenlétbe helyezi, hibernálja vagy leállítja a számítógépet, amint ez a letöltés kész ([Automatikus leállítás](Automatikus-leállítás); *új az 1.3.62-ben*) | |
 | **Sávszélesség > Letöltési korlát / Feltöltési korlát** | saját sebességkorlátok | |
 | **Címke** | címkét ad neki, újat, vagy egyet sem | |
 | **Jelölők** | jelölőket ad neki, vagy elvesz tőle | |

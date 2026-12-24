@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-22_234020_1797979220
+Updated: 2026-12-24_013231_1798072351
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -19,8 +19,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Now
 
-- **1.3.64 (unreleased): [#44](https://github.com/Balls0fSteel/Rookparcel/issues/44) Auto Shutdown for one torrent (D116), Web UI too (D117), marked in the list (D118).** By hand: the macOS permission question; a real shutdown on Windows and macOS. Answer #44 once released.
-- **1.3.61 (unreleased): [#42](https://github.com/Balls0fSteel/Rookparcel/issues/42) IP filter status in the Logger (D115).** Advanced `ip_filter_log_minutes`. Remote protocol 31. Tested on all four frontends, 93 languages end to end. Answer #42 once released.
+- **1.3.65 (1.3.61–1.3.65), [notes](docs/releases/1.3.65.md) ready, not tagged.** [#44](https://github.com/Balls0fSteel/Rookparcel/issues/44) Auto Shutdown for one torrent (D116–D118), [#42](https://github.com/Balls0fSteel/Rookparcel/issues/42) IP filter status in the Logger (D115), remote protocol 31. Next: push, all CI jobs green (macOS never ran for 1.3.64), tag; then the news entry, wiki and answers to #42 and #44. By hand: the macOS permission question; a real shutdown on Windows and macOS.
 - **[1.3.60 published](docs/releases/1.3.60.md) (1.3.52–1.3.60, 2026-12-20).** Desktop backups, 93 languages, keyboard controls, menu icons and accessibility (D109–D114). [Release checks](docs/work/done/menus-a11y-languages.md#release-verification). Docker `latest` matches the versioned image. Protocol 30 and peer ID `-RP1017-` are unchanged.
 - **Privacy.** Coordinate publication of the rewritten history before fetching old branches or tags. Existing clones and release downloads may retain older files.
 - **[1.3.39 published](docs/releases/1.3.39.md) (1.3.27–1.3.39, 2026-12-14).** #30 seeding at the limit and UPnP renewals, [Selected Size](docs/work/done/selected-size.md) (protocol 29), [Peer dl.](docs/work/done/peer-rate.md), [donations](docs/work/done/donation-links.md), peer ID `-RP1017-`. Answer #30, #32 and #33. Snaps: [GTK upload](docs/work/snap.md) needs CLI login.

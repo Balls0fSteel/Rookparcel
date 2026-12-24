@@ -2280,7 +2280,7 @@
         step(-1);
         break;
       case "ArrowRight":
-        if (at >= 0 && items[at]._item.sub) {
+        if (at >= 0 && items[at]._item.sub && !items[at]._item.dis) {
           openSub(menu, items[at], items[at]._item.sub);
           const sub = menus[menus.length - 1];
           const first = sub.querySelector(".mi:not(.dis)");

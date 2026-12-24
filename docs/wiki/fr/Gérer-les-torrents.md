@@ -31,6 +31,7 @@ Faites un clic droit sur un torrent (ou appuyez sur <kbd>Shift</kbd>+<kbd>F10</k
 | **Avancé > Partage initial** | active ou désactive le partage initial | |
 | **Avancé > Téléchargement séquentiel** | télécharge les pièces dans l'ordre, du début à la fin | |
 | **Avancé > Télécharger d'abord les premières et dernières pièces** | télécharge d'abord les deux extrémités de chaque fichier voulu | |
+| **Avancé > Quand ce téléchargement est terminé** | quitte Rookparcel, ou met l'ordinateur en veille ou en veille prolongée, ou l'éteint, une fois ce téléchargement terminé ([Arrêt automatique](Arrêt-automatique) ; *nouveau dans la version 1.3.62*) | |
 | **Allocation de bande passante > Définir la limite de réception / Définir la limite d'envoi** | ses propres limites de vitesse | |
 | **Étiquette** | lui donne une étiquette, une nouvelle, ou aucune | |
 | **Tags** | lui donne des tags ou les retire | |

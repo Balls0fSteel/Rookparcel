@@ -183,6 +183,11 @@ impl Core {
         self.auto_shutdown.mode()
     }
 
+    /// Whether the countdown runs: a new choice ends it without an event.
+    pub fn shutdown_counting_down(&self) -> bool {
+        self.auto_shutdown.counting_down()
+    }
+
     /// Picks an Auto Shutdown mode from the menu.
     pub fn set_auto_shutdown(&mut self, mode: Option<AutoMode>) {
         self.auto_shutdown.set_mode(mode);

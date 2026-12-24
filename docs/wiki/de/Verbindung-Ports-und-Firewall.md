@@ -176,7 +176,7 @@ Die Liste wird beim Start und bei „Übernehmen“ geladen. Das Protokoll schre
 
 - **Zeilen, die keine Regeln sind.** Nach der Zahl der Regeln „IP-Filter: ...: übersprungene Zeilen (keine Regel): N“, wenn ein Teil der Liste ein anderes Format hat. Eine Liste mit 0 Regeln ist meist gar keine Sperrliste.
 - **Eine Liste, die nicht verwendet wird.** Ist der Filter aus, sagt das Protokoll beim Start, dass eine vorhandene Liste nicht verwendet wird: „IP-Filter aus: ... wird nicht verwendet“.
-- **Blockierte Peers.** Blockiert der Filter eine Adresse zum ersten Mal, nennt das Protokoll sie („IP-Filter: 203.0.113.7 blockiert“), höchstens 20 Adressen je Zeitraum. Wiederholungen werden nicht erneut protokolliert. Am Ende des Zeitraums zählt eine Zeile die darin blockierten Adressen: „IP-Filter: blockierte Peers (letzte 60 Min.): N“. Solange nichts blockiert wird, erscheint keine Zeile. Der Zeitraum ist die Advanced-Einstellung `ip_filter_log_minutes`, 1 bis 60 Minuten (Standard 60); 0 protokolliert keine blockierten Peers.
+- **Blockierte Peers.** Blockiert der Filter eine Adresse zum ersten Mal, nennt das Protokoll sie („IP-Filter: 203.0.113.7 blockiert“), höchstens 20 Adressen je Zeitraum. Wiederholungen werden nicht erneut protokolliert. Am Ende des Zeitraums zählt eine Zeile die darin blockierten Adressen: „IP-Filter: blockierte Peers (letzte 60 Min.): N“. Solange nichts blockiert wird, erscheint keine Zeile. Der Zeitraum ist die Einstellung `ip_filter_log_minutes` unter **Erweitert**, 1 bis 60 Minuten (Standard 60); 0 protokolliert keine blockierten Peers.
 
 In der Web-UI gibt es keine Schaltfläche „Neu laden“: Die Liste wird beim Übernehmen geladen.
 

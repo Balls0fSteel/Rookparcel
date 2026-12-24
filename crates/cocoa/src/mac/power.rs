@@ -39,7 +39,16 @@ thread_local! {
 pub fn auto_shutdown(index: usize) {
     let Some(&mode) = Mode::MENU.get(index) else { return };
     crate::app::with_core(|c| c.set_auto_shutdown(mode));
+    choice_changed();
     ask_permission(mode.map(|m| m.action));
+}
+
+/// After a choice in either menu: the countdown window is not modal, so a choice made while it is
+/// open ends the countdown, and the window goes with it.
+pub fn choice_changed() {
+    if crate::app::peek(|c| c.shutdown_counting_down()) == Some(false) {
+        close_countdown();
+    }
 }
 
 /// macOS asks once whether Rookparcel may control loginwindow. It asks when the action is

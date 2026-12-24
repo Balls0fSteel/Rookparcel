@@ -31,6 +31,7 @@ Klicken Sie mit der rechten Maustaste auf einen Torrent (oder drücken Sie <kbd>
 | **Erweitert > Initial-Seeding** | schaltet das Initial-Seeding ein oder aus | |
 | **Erweitert > Sequenziell herunterladen** | lädt die Teile der Reihe nach herunter, vom Anfang bis zum Ende | |
 | **Erweitert > Erste und letzte Teile zuerst herunterladen** | lädt beide Enden jeder gewünschten Datei zuerst herunter | |
+| **Erweitert > Wenn dieser Download abgeschlossen ist** | beendet Rookparcel, versetzt den Computer in den Standby oder Ruhezustand oder fährt ihn herunter, sobald dieser Download fertig ist ([Automatisch herunterfahren](Automatisches-Herunterfahren); *neu in 1.3.62*) | |
 | **Bandbreite > Download-Limit festlegen / Upload-Limit festlegen** | eigene Geschwindigkeitsbegrenzungen | |
 | **Label** | gibt ihm ein Label, ein neues oder keines | |
 | **Tags** | gibt ihm Tags oder nimmt sie weg | |

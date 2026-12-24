@@ -163,6 +163,8 @@ const WM_COUNTDOWN: u32 = WM_APP + 60;
 const WM_COUNTDOWN_END: u32 = WM_APP + 61;
 const ID_TEXT: u16 = 100;
 const SS_NOPREFIX: u32 = 0x80;
+/// Breaks a word wider than the control too: torrent names often have no spaces.
+const SS_EDITCONTROL: u32 = 0x2000;
 
 struct State {
     text: Vec<u16>,
@@ -218,14 +220,16 @@ pub fn close(outcome: Outcome) {
 }
 
 fn template() -> Vec<u16> {
-    // room for a torrent's name on two lines (D116); an & in it is shown as it is
-    let mut t = Template::new(220, 68);
-    t.item(STATIC, ID_TEXT, WS_CHILD | WS_VISIBLE | SS_NOPREFIX, [10, 8, 200, 30], "");
+    // room for a torrent's name on three lines (50 wide characters, D116) and the action on two;
+    // an & in it is shown as it is
+    let mut t = Template::new(220, 82);
+    let style = WS_CHILD | WS_VISIBLE | SS_NOPREFIX | SS_EDITCONTROL;
+    t.item(STATIC, ID_TEXT, style, [10, 8, 200, 44], "");
     t.item(
         BUTTON,
         IDCANCEL as u16,
         WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON as u32,
-        [85, 46, 50, 14],
+        [85, 60, 50, 14],
         tr!(BtnCancel),
     );
     t.finish()

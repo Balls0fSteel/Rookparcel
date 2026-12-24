@@ -9709,6 +9709,9 @@ unsafe fn place_net_tip(status: HWND, first: usize) {
             return;
         };
         let part = (!text.is_empty()).then_some((r, text.as_str()));
+        // without a width the tooltip shows its lines as one
+        let width = scale(360, GetDpiForWindow(status).max(96));
+        SendMessageW(tip, TTM_SETMAXTIPWIDTH, 0, width as LPARAM);
         crate::help::place_part_tip(tip, status, part);
     }
 }
