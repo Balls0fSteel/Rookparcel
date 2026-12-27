@@ -172,7 +172,7 @@ A lista minden sora egy szabály:
 
 A listát indításkor és az Alkalmazáskor tölti be. A Napló ezt írja: „IP-szűrő: N szabály innen: ...” vagy a hibát. Ha az új lista nem olvasható, a korábban betöltött szabályok érvényben maradnak.
 
-*Újdonság az 1.3.61-ben.* További IP-szűrő-sorok a Naplóban:
+*Újdonság az 1.3.65-ben.* További IP-szűrő-sorok a Naplóban:
 
 - **Sorok, amelyek nem szabályok.** A szabályok száma után „IP-szűrő: ...: kihagyott sorok (nem szabály): N”, ha a lista egy része más formátumú. A 0 szabályt betöltő lista általában nem is tiltólista.
 - **Nem használt lista.** Kikapcsolt szűrőnél a Napló indításkor jelzi, hogy egy meglévő listát nem használ: „IP-szűrő kikapcsolva: a(z) ... nincs használatban”.

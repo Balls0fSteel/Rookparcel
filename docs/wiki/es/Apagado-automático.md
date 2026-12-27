@@ -32,13 +32,13 @@ Para esperar a un solo torrent, haga clic derecho en él mientras no esté termi
 
 - Solo hay una elección a la vez: elegir un torrent sustituye el elemento elegido en **Opciones > Apagado automático** y cualquier torrent elegido antes, y viceversa.
 - Mientras hay un torrent elegido, **Opciones > Apagado automático** lo muestra en una línea marcada adicional, como «Apagar al terminar: ubuntu.iso». Elija **Desactivado** allí o en el submenú del torrent para anularlo.
-- El torrent destaca en la lista: cada dos segundos su icono pasa a ser un icono de apagado rojo y su **Estado** pasa a «Apagar al terminar», y luego ambos vuelven a lo normal. Si las animaciones están desactivadas en el sistema, el icono de apagado se queda fijo y **Estado** muestra ambos textos. En la interfaz web el icono de apagado siempre está fijo. *Nuevo en 1.3.64.*
+- El torrent destaca en la lista: cada dos segundos su icono pasa a ser un icono de apagado rojo y su **Estado** pasa a «Apagar al terminar», y luego ambos vuelven a lo normal. Si las animaciones están desactivadas en el sistema, el icono de apagado se queda fijo y **Estado** muestra ambos textos. En la interfaz web el icono de apagado siempre está fijo. *Nuevo en 1.3.65.*
 - Si el torrent está detenido, tiene un error o se está comprobando o moviendo, no ocurre nada: el Apagado automático sigue esperando a que la descarga termine.
 - Si se quita el torrent, el Apagado automático queda **Desactivado**.
 
 La barra de estado muestra la elección actual, sea cual sea el menú en que se hizo.
 
-*Nuevo en 1.3.62.*
+*Nuevo en 1.3.65.*
 
 ## Qué cuenta como terminado
 
@@ -80,7 +80,7 @@ Si Windows se niega, un mensaje lo dice, como «No se pudo apagar el equipo:» s
 
 - **Ventana GTK** (Linux, BSD): el mismo menú **Opciones > Apagado automático** y la misma cuenta atrás. Suspender, Hibernar y Apagar pasan por el gestor de inicio de sesión del sistema (systemd-logind), que puede pedirle su contraseña. Rookparcel lo avisa entonces al elegir la acción: si no hay nadie para introducir la contraseña, el equipo sigue encendido. Donde falta (los BSD, un sistema sin systemd) o no permite una acción, esos elementos están en gris y solo quedan los elementos Salir.
 - **macOS**: el mismo menú **Opciones > Apagado automático** y la misma cuenta atrás. Suspender y Apagar piden a macOS que suspenda o apague, como hace el menú Apple, con eventos de Apple dirigidos al «loginwindow» del sistema. La primera vez que elija una de ellas, macOS puede preguntar si Rookparcel puede controlar «loginwindow»; haga clic en **OK**. Si lo rechazó, permítalo en **Ajustes del Sistema > Privacidad y seguridad > Automatización**. Los elementos Hibernar están en gris: macOS no tiene una hibernación propia que pedir. *La aplicación nativa de macOS es nueva en 1.2.19.*
-- **Interfaz web**: haga clic derecho en un torrent y elija **Avanzado > Al completar esta descarga**. La barra de estado muestra la elección, y todas las páginas abiertas muestran la cuenta atrás con **Cancelar**. La acción se realiza en el equipo donde se ejecuta Rookparcel, no en el del navegador. En la interfaz web del programa de Windows es la misma elección que en la ventana. En la de rookparcel-nox, una acción solo se ofrece si el sistema la permite sin contraseña: Suspender, Hibernar y Apagar necesitan systemd en Linux, o una cuenta de Windows que pueda apagar el equipo; en los demás casos, también en Docker, solo se ofrece Salir. *Nuevo en 1.3.63.*
+- **Interfaz web**: haga clic derecho en un torrent y elija **Avanzado > Al completar esta descarga**. La barra de estado muestra la elección, y todas las páginas abiertas muestran la cuenta atrás con **Cancelar**. La acción se realiza en el equipo donde se ejecuta Rookparcel, no en el del navegador. En la interfaz web del programa de Windows es la misma elección que en la ventana. En la de rookparcel-nox, una acción solo se ofrece si el sistema la permite sin contraseña: Suspender, Hibernar y Apagar necesitan systemd en Linux, o una cuenta de Windows que pueda apagar el equipo; en los demás casos, también en Docker, solo se ofrece Salir. *Nuevo en 1.3.65.*
 - **rookparcel-nox**: inícielo con `--exit-when-done downloads` o `--exit-when-done all` para que se cierre, con su estado guardado, cuando no se esté descargando nada, o no se esté descargando ni sembrando nada. Espera hasta que algo se haya ejecutado primero, como hace el menú, y se cierra unos segundos después de terminar el trabajo. Esta opción nunca suspende ni apaga el equipo. Vea [Ejecutar rookparcel-nox](Ejecutar-rookparcel-nox).
 
 ## Páginas relacionadas

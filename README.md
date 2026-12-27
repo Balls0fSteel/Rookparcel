@@ -41,7 +41,7 @@ Please donate - if you can. Your support means the world to us, but only give if
 [Donate with PayPal](https://www.paypal.com/ncp/payment/2UDQNM8TGRUA4) or [sponsor on GitHub](https://github.com/sponsors/Balls0fSteel). You can also find both options on the [donation page](https://balls0fsteel.github.io/Rookparcel/donate.html), available from **Help > Donate** or **Donate** in the Web UI.
 
 > [!NOTE]
-> **Rookparcel 1.3.60 is the latest stable release.** It has been used mostly by its author so far, and nothing is code-signed. Do not use it on private trackers yet: its client ID is not whitelisted anywhere.
+> **Rookparcel 1.3.65 is the latest stable release.** It has been used mostly by its author so far, and nothing is code-signed. Do not use it on private trackers yet: its client ID is not whitelisted anywhere.
 >
 > Feedback and [bug reports](https://github.com/Balls0fSteel/Rookparcel/issues) are welcome.
 
@@ -82,17 +82,17 @@ Every GUI can also drive a `rookparcel-nox` on another machine (File > Connect t
 - **Safety:** all transfers are held if a proxy or network binding would be lost. A PIN lock hides the windows in the tray, and the Web UI can use HTTPS.
 - **Extras:** a transfer cap that stops at a monthly or rolling data allowance (from 1.3.47), Help > Statistics with all-time totals, Run Program on torrent events, the scheduler, Auto Shutdown, and trackers added to new downloads.
 
-### New in 1.3.60
+### New in 1.3.65
 
-- **Languages.** English and 34 other languages work offline. Another 58 bring the total to 93. Under **Preferences > General > User interface**, a language marked **(download)** comes from the project’s GitHub repository when selected or when it matches the system language. Rookparcel saves the file with your settings. Restart the desktop app to use it. The Web UI served by `rookparcel-nox` switches automatically.
-- **[Backups](docs/wiki/Backing-up-and-moving-Rookparcel.md).** Use **File > Export/Import** to move a desktop profile’s settings and torrent list between computers, operating systems or Windows editions. Copy the downloaded files separately. Passwords and keys are excluded by default. If you include them, anyone who has the ZIP file can read them.
-- **[Keyboard and screen reader access](docs/wiki/Keyboard-shortcuts.md).** The desktop apps and Web UI expose the scheduler’s day, hour and mode to screen readers. Use the arrow keys to move and Space to change the mode. Desktop charts have text summaries. Windows and macOS also gain more menu icons.
+- **[Auto Shutdown for one download](docs/wiki/Auto-shutdown.md).** Right-click an unfinished torrent and choose **Advanced > When This Download Completes**. You can quit Rookparcel, put the computer to sleep, hibernate or shut down. A red power icon marks the torrent. You can cancel during the 30-second countdown on the desktop or in the Web UI.
+- **[IP filter logging](docs/wiki/Connection-ports-and-firewall.md).** The Logger reports unused lists, rules loaded, lines skipped and blocked peers. Set the reporting interval with `ip_filter_log_minutes` in **Preferences > Advanced**.
+- **Remote control.** Update the desktop app and `rookparcel-nox` together. Both now use protocol 31.
 
 For what changed release by release, see the [News](https://balls0fsteel.github.io/Rookparcel/news.html) page.
 
 ## Download
 
-Release builds are on the [Releases page](https://github.com/Balls0fSteel/Rookparcel/releases); the newest is [1.3.60](https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.60). The archives need no installation: unpack and run. Windows also has an installer. Each release has `SHA256SUMS` and notes with the first-run steps for each platform.
+Release builds are on the [Releases page](https://github.com/Balls0fSteel/Rookparcel/releases); the newest is [1.3.65](https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.65). The archives need no installation: unpack and run. Windows also has an installer. Each release has `SHA256SUMS` and notes with the first-run steps for each platform.
 
 | Platform | File | What is inside |
 |---|---|---|

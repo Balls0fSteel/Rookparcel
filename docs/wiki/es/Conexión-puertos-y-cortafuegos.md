@@ -172,7 +172,7 @@ Cada línea de una lista es una regla:
 
 La lista se carga al iniciar y al aplicar. El Registro escribe «Filtro IP: ... (Reglas cargadas: N)» o el error. Si no se puede leer una lista nueva, las reglas cargadas antes siguen en vigor.
 
-*Novedad en 1.3.61.* Más líneas del filtro IP en el Registro:
+*Novedad en 1.3.65.* Más líneas del filtro IP en el Registro:
 
 - **Líneas que no son reglas.** Tras el número de reglas, «Filtro IP: ...: líneas omitidas (no son una regla): N» cuando parte de la lista tiene otro formato. Una lista que carga 0 reglas no suele ser una lista de bloqueo.
 - **Una lista que no se usa.** Con el filtro desactivado, el Registro dice al iniciar que una lista presente no se usa: «Filtro IP desactivado: no se usa ...».

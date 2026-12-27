@@ -170,7 +170,7 @@ Each line of a list is one rule:
 
 The list is loaded at start and on Apply. The Logger writes "IP filter: ... (rules loaded: N)" or the error. If a new list cannot be read, the rules loaded before stay in force.
 
-*New in 1.3.61.* More IP filter lines in the Logger:
+*New in 1.3.65.* More IP filter lines in the Logger:
 
 - **Lines that are not rules.** After the rule count, "IP filter: ...: lines skipped (not a rule): N" when part of the list is in another format. A list that loads 0 rules is usually not a block list at all.
 - **A list that is not used.** While the filter is off, the Logger says at start that a list in place is not used: "IP filter off: ... is not used".

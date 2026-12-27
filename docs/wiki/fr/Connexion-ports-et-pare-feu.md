@@ -172,7 +172,7 @@ Chaque ligne d'une liste est une règle :
 
 La liste est chargée au démarrage et à l'application. Le Journal écrit « Filtre IP : ... (Règles chargées : N) » ou l'erreur. Si une nouvelle liste ne peut pas être lue, les règles chargées auparavant restent en vigueur.
 
-*Nouveau dans la 1.3.61.* D'autres lignes du filtre IP dans le Journal :
+*Nouveau dans la 1.3.65.* D'autres lignes du filtre IP dans le Journal :
 
 - **Des lignes qui ne sont pas des règles.** Après le nombre de règles, « Filtre IP : ... : lignes ignorées (pas une règle) : N » quand une partie de la liste est dans un autre format. Une liste qui charge 0 règle n'est en général pas une liste de blocage.
 - **Une liste inutilisée.** Quand le filtre est désactivé, le Journal indique au démarrage qu'une liste présente n'est pas utilisée : « Filtre IP désactivé : ... n'est pas utilisé ».

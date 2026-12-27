@@ -172,7 +172,7 @@ Jede Zeile einer Liste ist eine Regel:
 
 Die Liste wird beim Start und bei „Übernehmen“ geladen. Das Protokoll schreibt „IP-Filter: ... (Geladene Regeln: N)“ oder den Fehler. Lässt sich eine neue Liste nicht lesen, bleiben die zuvor geladenen Regeln in Kraft.
 
-*Neu in 1.3.61.* Weitere Zeilen des IP-Filters im Protokoll:
+*Neu in 1.3.65.* Weitere Zeilen des IP-Filters im Protokoll:
 
 - **Zeilen, die keine Regeln sind.** Nach der Zahl der Regeln „IP-Filter: ...: übersprungene Zeilen (keine Regel): N“, wenn ein Teil der Liste ein anderes Format hat. Eine Liste mit 0 Regeln ist meist gar keine Sperrliste.
 - **Eine Liste, die nicht verwendet wird.** Ist der Filter aus, sagt das Protokoll beim Start, dass eine vorhandene Liste nicht verwendet wird: „IP-Filter aus: ... wird nicht verwendet“.

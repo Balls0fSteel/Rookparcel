@@ -32,13 +32,13 @@ Um stattdessen auf einen einzelnen Torrent zu warten, klicken Sie ihn mit der re
 
 - Es gibt immer nur eine Wahl: Ein gewählter Torrent ersetzt den Eintrag unter **Optionen > Automatisch herunterfahren** und jeden zuvor gewählten Torrent, und umgekehrt.
 - Solange ein Torrent gewählt ist, zeigt **Optionen > Automatisch herunterfahren** ihn als zusätzliche markierte Zeile, etwa „Herunterfahren nach Abschluss: ubuntu.iso“. Mit **Deaktiviert** dort oder im Untermenü des Torrents sagen Sie es ab.
-- Der Torrent fällt in der Liste auf: Alle zwei Sekunden wird sein Symbol zu einem roten Ein/Aus-Symbol und sein **Status** zu „Herunterfahren nach Abschluss“, dann wechselt beides zurück. Sind Animationen im System ausgeschaltet, bleibt das Ein/Aus-Symbol stehen und **Status** zeigt beide Texte. In der Web-Oberfläche bleibt das Ein/Aus-Symbol immer stehen. *Neu in 1.3.64.*
+- Der Torrent fällt in der Liste auf: Alle zwei Sekunden wird sein Symbol zu einem roten Ein/Aus-Symbol und sein **Status** zu „Herunterfahren nach Abschluss“, dann wechselt beides zurück. Sind Animationen im System ausgeschaltet, bleibt das Ein/Aus-Symbol stehen und **Status** zeigt beide Texte. In der Web-Oberfläche bleibt das Ein/Aus-Symbol immer stehen. *Neu in 1.3.65.*
 - Ist der Torrent gestoppt oder fehlerhaft oder wird er geprüft oder verschoben, geschieht nichts: „Automatisch herunterfahren“ wartet weiter, bis der Download abgeschlossen ist.
 - Wird der Torrent entfernt, steht „Automatisch herunterfahren“ auf **Deaktiviert**.
 
 Die Statusleiste zeigt die aktuelle Wahl, egal in welchem Menü sie getroffen wurde.
 
-*Neu in 1.3.62.*
+*Neu in 1.3.65.*
 
 ## Was als fertig zählt
 
@@ -80,7 +80,7 @@ Lehnt Windows ab, sagt eine Meldung das, etwa „Der Computer konnte nicht herun
 
 - **GTK-Fenster** (Linux, BSD): dasselbe Menü **Optionen > Automatisch herunterfahren** und derselbe Countdown. Standby, Ruhezustand und Herunterfahren laufen über den Login-Manager des Systems (systemd-logind), der nach Ihrem Passwort fragen kann. Rookparcel sagt das dann schon bei der Auswahl: Ist niemand da, um das Passwort einzugeben, bleibt der Computer eingeschaltet. Wo er fehlt (die BSDs, ein System ohne systemd) oder eine Aktion nicht erlaubt, sind diese Einträge grau, und nur die Einträge zum Beenden bleiben übrig.
 - **macOS**: dasselbe Menü **Optionen > Automatisch herunterfahren** und derselbe Countdown. Standby und Herunterfahren bitten macOS um den Ruhezustand oder das Herunterfahren wie das Apple-Menü, mit Apple Events an das „loginwindow“ des Systems. Wenn Sie eine der Aktionen zum ersten Mal auswählen, fragt macOS möglicherweise, ob Rookparcel „loginwindow“ steuern darf; klicken Sie auf **OK**. Haben Sie abgelehnt, erlauben Sie es unter **Systemeinstellungen > Datenschutz & Sicherheit > Automation**. Die Einträge für den Ruhezustand sind grau: macOS hat keinen eigenen Ruhezustand, um ihn anzufordern. *Die native macOS-App ist neu in 1.2.19.*
-- **Web-UI**: Klicken Sie einen Torrent mit der rechten Maustaste an und wählen Sie **Erweitert > Wenn dieser Download abgeschlossen ist**. Die Statusleiste zeigt die Auswahl, und jede geöffnete Seite zeigt den Countdown mit **Abbrechen**. Die Aktion betrifft den Computer, auf dem Rookparcel läuft, nicht den mit dem Browser. In der Web-UI des Windows-Programms ist es dieselbe Auswahl wie im Fenster. In der Web-UI von rookparcel-nox wird eine Aktion nur angeboten, wenn das System sie ohne Passwort erlaubt: Standby, Ruhezustand und Herunterfahren brauchen systemd unter Linux oder ein Windows-Konto, das den Computer herunterfahren darf; sonst, auch in Docker, wird nur das Beenden angeboten. *Neu in 1.3.63.*
+- **Web-UI**: Klicken Sie einen Torrent mit der rechten Maustaste an und wählen Sie **Erweitert > Wenn dieser Download abgeschlossen ist**. Die Statusleiste zeigt die Auswahl, und jede geöffnete Seite zeigt den Countdown mit **Abbrechen**. Die Aktion betrifft den Computer, auf dem Rookparcel läuft, nicht den mit dem Browser. In der Web-UI des Windows-Programms ist es dieselbe Auswahl wie im Fenster. In der Web-UI von rookparcel-nox wird eine Aktion nur angeboten, wenn das System sie ohne Passwort erlaubt: Standby, Ruhezustand und Herunterfahren brauchen systemd unter Linux oder ein Windows-Konto, das den Computer herunterfahren darf; sonst, auch in Docker, wird nur das Beenden angeboten. *Neu in 1.3.65.*
 - **rookparcel-nox**: Starten Sie es mit `--exit-when-done downloads` oder `--exit-when-done all`, um sich, mit gespeichertem Zustand, zu beenden, sobald nichts mehr herunterlädt, oder sobald nichts mehr herunterlädt oder seedet. Es wartet, bis zuvor etwas gelaufen ist, wie das Menü, und beendet sich einige Sekunden nach Abschluss der Arbeit. Diese Option versetzt den Computer nie in den Schlaf und fährt ihn nie herunter. Siehe [rookparcel-nox betreiben](rookparcel-nox-betreiben).
 
 ## Verwandte Seiten
