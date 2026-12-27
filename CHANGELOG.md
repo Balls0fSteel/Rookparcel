@@ -4,6 +4,14 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-27_234244_1798411364 — Rookparcel 1.3.65 published
+
+- [GitHub](https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.65) marked 1.3.65 stable on 2026-12-27 at 22:39 UTC. Per-torrent Auto Shutdown (#44), IP filter logging (#42) and remote protocol 31. Update the desktop and nox together.
+- The release job stopped at the 25th state icon. CI now builds both packs and checks declarations without a fixed count. Published the CI packs with the original tagged binaries. All 20 digests and 19 checksums matched.
+- Verified the updater, all five download pages and wiki editions, news feed and Docker latest for amd64 and arm64. [Package checks and limitations](docs/work/done/release-1.3.65.md).
+- Store and Snap submissions remain separate. The winget workflow skipped submission and the 1.3.39 PR was still open. Scoop listed 1.3.60.
+- Post-tag CI on main flagged an existing Clippy warning in the closing window. The tagged commit passed all 43 pre-release jobs.
+
 ## 2026-12-24_013231_1798072351 — Release review of 1.3.61–1.3.64, fixes and release notes (1.3.65)
 
 - Five reviewers read everything since 1.3.60. libtorrent has nothing newer than 2.0.16 and 2.1.3.
