@@ -42,13 +42,23 @@ def ids():
 
     def block(start):
         i = src.index(start)
-        j = src.index("\n}\n", i)
-        return re.findall(r'^\s*\w+ => "([a-z0-9-]+)",', src[i:j], re.M)
+        j = src.index("}", i)
+        entries = []
+        for line in src[i + len(start):j].splitlines():
+            line = line.partition("//")[0].strip()
+            if not line:
+                continue
+            match = re.fullmatch(r'\w+\s*=>\s*"([a-z0-9-]+)",?', line)
+            if not match or match[1] in entries:
+                raise ValueError(f"Unexpected or duplicate icon in {start}: {line}")
+            entries.append(match[1])
+        if not entries:
+            raise ValueError(f"No icons found in {start}")
+        return entries
 
     toolbar = block("toolbar_icons! {")
     states = block("    StateIcon {")
     ui = block("    UiIcon {")
-    assert len(toolbar) == 11 and len(states) == 24 and len(ui) > 60, (len(toolbar), len(states), len(ui))
     return toolbar, states, ui
 
 
