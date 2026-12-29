@@ -4383,10 +4383,19 @@ fn incomplete_files_get_the_ut_suffix_until_complete() {
         assert!(Instant::now() < deadline, "no a.bin.!ut in {}", folder.display());
         std::thread::sleep(Duration::from_millis(20));
     }
-    // (b, pieces 2 and 3, may be complete already: piece 2 also starts a's file; it is never
-    // under both names)
     assert!(!folder.join("a.bin").exists());
-    assert!(!(folder.join("b.bin").exists() && folder.join("b.bin.!ut").exists()));
+    // Piece 2 can start a and finish b. Unix rename_no_replace links the new name
+    // before unlinking the old one. Both may be visible, but only for the same file.
+    // The completion check below still requires the old name to disappear.
+    let plain = folder.join("b.bin");
+    let partial = folder.join("b.bin.!ut");
+    #[cfg(unix)]
+    if let (Ok(b), Ok(ut)) = (plain.symlink_metadata(), partial.symlink_metadata()) {
+        use std::os::unix::fs::MetadataExt;
+        assert_eq!((b.dev(), b.ino()), (ut.dev(), ut.ino()), "two distinct files for b.bin");
+    }
+    #[cfg(not(unix))]
+    assert!(!(plain.exists() && partial.exists()));
     let x = t.wait_for(&sid, &hash, "the content path", |_| true);
     let content = PathBuf::from(s(x.get("content_path")));
     assert_eq!(content, folder, "the folder, never a suffixed name");

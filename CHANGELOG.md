@@ -4,6 +4,14 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-29_224733_1798580853 — Check file identity during a Unix rename
+
+- Ubuntu CI caught the instant between linking the completed file and removing its
+  `.!ut` name. The transfer test now checks that both names refer to one file and
+  still requires the old name to disappear and the final bytes to match.
+- Confirmed with hard links and separate copies on Debian and macOS. All 82 Web UI
+  integration tests passed on both. Only the test changed.
+
 ## 2026-12-29_221842_1798579122 — Check the Flatpak crate list offline (1.3.67)
 
 - The 1.3.66 tag passed all 43 checks. Its release stopped before the draft when the
