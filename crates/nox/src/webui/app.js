@@ -2859,7 +2859,7 @@
           node.expanded = !filesCollapsed.paths.has(node.key);
           node.rk = "d:" + node.key;
           const known = node.done !== null;
-          const rank = node.wanted === 0 ? 0 : node.mixed || node.wanted < node.files ? 4 : prioLevel(node.prio);
+          const rank = nodePrioRank(node);
           node.c = [node.name, fmtSize(node.size), known ? fmtSize(node.done) : "", known ? percentText(node.done, node.size) : "", "", "", nodePrioText(node)];
           node.k = [null, node.size, known ? node.done : null, known ? (node.size > 0 ? Math.floor((node.done * 1e6) / node.size) : 1e6) : null, null, null, rank];
         } else {
@@ -2871,15 +2871,7 @@
         t.byKey.set(node.rk, n);
       });
       const [si, desc] = tabSort[tab];
-      const cmp = (a, b) => {
-        const x = t.nodes[a];
-        const y = t.nodes[b];
-        if (x.dir !== y.dir) return x.dir ? -1 : 1;
-        const r = cmpCells(x, y, si);
-        return desc ? -r : r;
-      };
-      t.roots.sort(cmp);
-      for (const node of t.nodes) if (node.dir) node.children.sort(cmp);
+      sortTree(t, (x, y) => cmpCells(x, y, si), desc);
       return t;
     };
     /// The file indexes of the selected rows, once each: a folder stands for its shown files.
@@ -3729,7 +3721,7 @@
   // hash=); OK sends the choices with its hash, Cancel removes it. Other URLs add directly.
   const addDlg = $("add");
   const addQueue = []; // files, and {hash} of waiting magnets, waiting for their turn
-  let addState = null; // {file, info, tree, sel, anchor, done}; file is {hash} for a magnet
+  let addState = null; // {file, info, tree, sort, sel, anchor, done}; file is {hash} for a magnet
   const shownAdds = new Set(); // waiting magnets queued or shown here
   let addsVersion = 0;
 
@@ -3952,6 +3944,23 @@
   function prioLevel(p) {
     return p === 0 ? 0 : p <= 3 ? 1 : p === 4 ? 2 : 3;
   }
+  function nodePrioRank(node) {
+    if (!node.wanted) return 0;
+    return node.dir && (node.mixed || node.wanted < node.files) ? 4 : prioLevel(node.prio);
+  }
+  // Node IDs follow torrent order. Only reorder sibling lists, including collapsed folders.
+  function sortTree(tree, compare, desc) {
+    const cmp = (a, b) => {
+      if (!compare) return a - b;
+      const x = tree.nodes[a];
+      const y = tree.nodes[b];
+      if (x.dir !== y.dir) return x.dir ? -1 : 1;
+      const r = compare(x, y);
+      return (desc ? -r : r) || a - b;
+    };
+    tree.roots.sort(cmp);
+    for (const node of tree.nodes) if (node.dir) node.children.sort(cmp);
+  }
   /// Folder summaries: files, wanted, size, done (null while any file's is unknown), the one
   /// priority of the wanted files (or null); levels that read alike are not mixed.
   function summarize(tree) {
@@ -4039,7 +4048,7 @@
     // Preferences' "Show the folders collapsed in the Add New Torrent window" (issue #22)
     if (info.collapsed) for (const node of tree.nodes) if (node.dir) node.expanded = false;
     // cur: the keyboard's row; typed: the type-ahead's letters
-    addState = { file, info, tree, sel: new Set(), anchor: -1, filter: null, cur: -1, typed: "", typedAt: 0 };
+    addState = { file, info, tree, sort: null, sel: new Set(), anchor: -1, filter: null, cur: -1, typed: "", typedAt: 0 };
     $("add-filter").value = "";
     const dirs = $("add-dirs");
     dirs.textContent = "";
@@ -4095,6 +4104,27 @@
     $("add-files").style.removeProperty("--add-files-min");
     nextAdd();
   }
+  function sortAddPriority(st) {
+    if (st.sort && st.sort[0] === "priority") {
+      sortTree(st.tree, (a, b) => nodePrioRank(a) - nodePrioRank(b), st.sort[1]);
+    }
+  }
+  function sortAddFiles(column) {
+    const st = addState;
+    const firstDesc = column === "priority";
+    if (st.sort && st.sort[0] === column) {
+      st.sort = st.sort[1] === firstDesc ? [column, !firstDesc] : null;
+    } else st.sort = [column, firstDesc];
+    if (!st.sort) sortTree(st.tree, null);
+    else if (column === "name") {
+      const names = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+      sortTree(st.tree, (a, b) => names.compare(a.name, b.name), st.sort[1]);
+    } else if (column === "size") sortTree(st.tree, (a, b) => a.size - b.size, st.sort[1]);
+    else sortAddPriority(st);
+    renderAddFiles();
+    $("add-files").querySelector('button[data-col="' + column + '"]').focus({ preventScroll: true });
+  }
+
   /// The rows: a check box, the name indented by depth with a toggle for folders, the size,
   /// the priority; folders show Mixed when their files differ. Rebuilt whole: the dialog is
   /// modal and the tree small compared with the list.
@@ -4123,16 +4153,27 @@
     table.className = "dt af";
     const thead = document.createElement("thead");
     const hr = document.createElement("tr");
-    for (const [title, cls] of [["", "c"], [T("ColName"), ""], [T("ColSize"), "r"], [T("ColPriority"), ""]]) {
+    for (const [column, title] of [["", ""], ["name", T("ColName")], ["size", T("ColSize")], ["priority", T("ColPriority")]]) {
       const th = document.createElement("th");
-      th.textContent = title;
-      if (!title) {
+      if (!column) {
+        th.className = "c";
         const label = document.createElement("span");
         label.className = "sr-only";
         label.textContent = T("MenuDownload");
         th.appendChild(label);
+      } else {
+        if (column === "size") th.className = "r";
+        if (st.sort && st.sort[0] === column) {
+          th.classList.add("sort", st.sort[1] ? "desc" : "asc");
+          th.setAttribute("aria-sort", st.sort[1] ? "descending" : "ascending");
+        }
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.col = column;
+        button.textContent = title;
+        button.addEventListener("click", () => sortAddFiles(column));
+        th.appendChild(button);
       }
-      if (cls) th.className = cls;
       hr.appendChild(th);
     }
     thead.appendChild(hr);
@@ -4255,8 +4296,7 @@
   function setChecks(nodesIdx, on) {
     const { tree, filter } = addState;
     for (const n of nodesIdx) for (const f of filesOf(tree, n, [], filter && filter.shown)) f.wanted = on;
-    summarize(tree);
-    renderAddFiles();
+    addPrioritiesChanged();
   }
   /// A row fully checked turns off, anything else on.
   function checkTurnsOn(n) {
@@ -4274,7 +4314,11 @@
         }
       }
     }
-    summarize(tree);
+    addPrioritiesChanged();
+  }
+  function addPrioritiesChanged() {
+    summarize(addState.tree);
+    sortAddPriority(addState);
     renderAddFiles();
   }
   $("add-files").addEventListener("click", (ev) => {
@@ -4314,7 +4358,7 @@
       $("add-filter").select();
       return;
     }
-    if (mod || ev.altKey) return;
+    if (mod || ev.altKey || ev.target.tagName === "BUTTON") return;
     const shown = st.filter && st.filter.shown;
     const rows = visibleRows(st.tree, shown);
     if (!rows.length) return;

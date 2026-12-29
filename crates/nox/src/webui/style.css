@@ -543,6 +543,13 @@ body.drag-size { cursor: col-resize; user-select: none; }
 .add-info span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #add-files { flex: 1 1 auto; min-height: max(160px, min(var(--add-files-min, 0px), 50vh)); max-height: 50vh; overflow: auto; border: 1px solid var(--line); background: var(--bg); user-select: none; }
 #add-files .af { width: 100%; }
+#add-files .af th { padding: 0; }
+#add-files .af th.sort::after { pointer-events: none; }
+#add-files .af th button {
+  display: block; width: 100%; height: var(--row-h); background: none; border: 0;
+  padding: 0; padding-inline: 6px 14px; text-align: inherit; overflow: hidden;
+  text-overflow: ellipsis; outline-offset: -2px;
+}
 #add-files .af th.c, #add-files .af td.c { width: 26px; text-align: center; padding: 0; }
 #add-files .af td.n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; }
 #add-files .af td.n .tg { display: inline-block; width: 14px; color: var(--muted); cursor: pointer; }

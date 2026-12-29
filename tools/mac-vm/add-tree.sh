@@ -17,19 +17,29 @@ trap cleanup EXIT
 cp "$exe" "$root/rookparcel-mac"
 cd "$root"
 
-# One folder, 5,000 one-byte files, one dummy piece and no tracker.
+# One folder, 5,000 files in swapped pairs (odd numbers are longer), one dummy piece and no tracker.
 awk 'BEGIN {
     printf "d4:infod5:filesl"
-    for (i = 0; i < 5000; i++) printf "d6:lengthi1e4:pathl6:folder6:%06dee", i
+    for (i = 0; i < 5000; i += 2) {
+        printf "d6:lengthi2e4:pathl6:folder6:%06dee", i + 1
+        printf "d6:lengthi1e4:pathl6:folder6:%06dee", i
+    }
     printf "e4:name4:test12:piece lengthi262144e6:pieces20:00000000000000000000ee"
 }' > sample.torrent
 cat > addscript <<'SCRIPT'
 add sample.torrent
 op rows > initial
-op filter:004999 > match
+op filter:004998 > match
 op filter: > restored
 op collapse > closed
+op sort:name > sorted_closed
 op expand > opened
+op sort:name > reversed
+op sort:name > original
+op sort:size > sizes
+op toggle:1
+op sort:priority > priorities
+op toggle > rechecked
 quit
 SCRIPT
 
@@ -43,8 +53,8 @@ for collapsed in false true; do
     cp sample.torrent addscript "$home/"
     HOME="$home" ROOKPARCEL_SNAPSHOTS="$home" nice -n 19 ./rookparcel-mac --demo 0 > "$home/log" 2>&1 &
     pid=$!
-    # The six-second startup delay and six three-second steps take at least 24 s.
-    for ((i = 0; i < 45; i++)); do
+    # Six-second startup delay, then three seconds per step.
+    for ((i = 0; i < 70; i++)); do
         if [ -f "$home/script-done" ]; then break; fi
         kill -0 "$pid" 2>/dev/null || break
         sleep 1
@@ -58,9 +68,22 @@ for collapsed in false true; do
     wait "$pid" 2>/dev/null || true
     pid=
     grep -Fq "$save" "$home/windows.txt"
-    printf '+ folder\n    004999\n' | cmp - "$home/match.txt"
+    printf '+ folder\n    004998\n' | cmp - "$home/match.txt"
     printf '%s\n' '- folder' | cmp - "$home/closed.txt"
-    test "$(wc -l < "$home/opened.txt")" -eq 5001
+    cmp "$home/closed.txt" "$home/sorted_closed.txt"
+    awk 'BEGIN { print "+ folder"; for (i=0; i<5000; i++) printf "    %06d\n", i }' | cmp - "$home/opened.txt"
+    awk 'BEGIN { print "+ folder"; for (i=4999; i>=0; i--) printf "    %06d\n", i }' | cmp - "$home/reversed.txt"
+    awk 'BEGIN {
+        print "+ folder"
+        for (start=0; start<=1; start++)
+            for (i=start; i<5000; i+=2) printf "    %06d\n", i
+    }' | cmp - "$home/sizes.txt"
+    # The unchecked 000000 goes last. Space on the same selection after it moves
+    # checks it again and restores torrent order (all priorities equal).
+    sed '3d' "$home/original.txt" > "$home/expected.txt"
+    printf '    000000\n' >> "$home/expected.txt"
+    cmp "$home/expected.txt" "$home/priorities.txt"
+    cmp "$home/original.txt" "$home/rechecked.txt"
     cmp "$home/initial.txt" "$home/restored.txt"
     if [ "$collapsed" = true ]; then
         cmp "$home/initial.txt" "$home/closed.txt"
@@ -69,7 +92,7 @@ for collapsed in false true; do
             exit 1
         fi
     else
-        cmp "$home/initial.txt" "$home/opened.txt"
+        cmp "$home/initial.txt" "$home/original.txt"
         grep -Fq '(disk space:' "$home/windows.txt"
     fi
     echo "Add tree passed (collapsed=$collapsed)"

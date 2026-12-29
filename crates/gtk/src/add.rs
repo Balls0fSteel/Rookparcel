@@ -29,7 +29,7 @@ use rookparcel_frontend::lang::{self, gtk_mnemonic};
 use rookparcel_frontend::typeahead::TypeAhead;
 use rookparcel_frontend::{fake_hold, fmt, tr};
 
-use crate::table::CountModel;
+use crate::table::{self, CountModel};
 
 /// Called once with the choice, or `None` for Cancel (and a closed window).
 type Done = Box<dyn FnOnce(Option<AddChoice>)>;
@@ -59,6 +59,8 @@ struct Bound {
 struct Dialog {
     tree: RefCell<FileTree>,
     model: CountModel,
+    view: glib::WeakRef<gtk::ColumnView>,
+    cols: Rc<Vec<gtk::ColumnViewColumn>>,
     selection: gtk::MultiSelection,
     bound: RefCell<Vec<Bound>>,
     /// Set while the cells are drawn, so setting a check box is not taken for a click.
@@ -196,6 +198,8 @@ pub fn show(
     let d = Rc::new(Dialog {
         tree: RefCell::new(tree),
         model,
+        view: view.downgrade(),
+        cols: file_columns(),
         selection,
         bound: RefCell::default(),
         drawing: Cell::new(false),
@@ -207,16 +211,7 @@ pub fn show(
         ok: ok.clone(),
         done: RefCell::new(Some(Box::new(done))),
     });
-    let menu = files_menu();
-    for (column, title, width) in [(0, tr!(ColName), 300), (1, tr!(ColSize), 90), (2, tr!(ColPriority), 100)]
-    {
-        let col = gtk::ColumnViewColumn::new(Some(title), Some(factory(&d, column, &view, &menu)));
-        col.set_resizable(true);
-        col.set_fixed_width(width);
-        col.set_expand(column == 0);
-        view.append_column(&col);
-    }
-    d.model.set_len(d.tree.borrow().len());
+    d.setup_files(&view);
     let files =
         gtk::ScrolledWindow::builder().child(&view).hexpand(true).vexpand(true).has_frame(true).build();
     let all = gtk::Button::with_mnemonic(&gtk_mnemonic(tr!(MenuSelectAll)));
@@ -535,7 +530,76 @@ pub fn show(
     ok.grab_focus();
 }
 
+fn file_columns() -> Rc<Vec<gtk::ColumnViewColumn>> {
+    let mut cols = Vec::new();
+    for (column, title, width) in [(0, tr!(ColName), 300), (1, tr!(ColSize), 90), (2, tr!(ColPriority), 100)]
+    {
+        let col = gtk::ColumnViewColumn::new(Some(title), None::<gtk::ListItemFactory>);
+        col.set_resizable(true);
+        col.set_fixed_width(width);
+        col.set_expand(column == 0);
+        cols.push(col);
+    }
+    Rc::new(cols)
+}
+
 impl Dialog {
+    fn setup_files(self: &Rc<Self>, view: &gtk::ColumnView) {
+        let menu = files_menu();
+        for (i, col) in self.cols.iter().enumerate() {
+            col.set_factory(Some(&factory(self, i, view, &menu)));
+            view.append_column(col);
+        }
+        let w = Rc::downgrade(self);
+        table::connect_sort(view, &self.cols, None, move |header| {
+            let Some(d) = w.upgrade() else { return };
+            let Some(view) = d.view.upgrade() else { return };
+            let Some((col, _)) = header else { return };
+            // Setting our own arrow also signals. Only a new header is a click.
+            if header == d.tree.borrow().add_sort() {
+                return;
+            }
+            d.reorder(|tree| {
+                tree.toggle_add_sort(col);
+                true
+            });
+            let sort = d.tree.borrow().add_sort();
+            table::show_sort(&view, &d.cols, sort);
+            d.redraw();
+        });
+        self.model.set_len(self.tree.borrow().len());
+    }
+
+    /// Keep selected rows and keyboard focus on the same nodes, even after an edit moves
+    /// a folder. A sort only changes positions, so no rows need to be spliced in or out.
+    fn reorder(&self, sort: impl FnOnce(&mut FileTree) -> bool) {
+        let Some(view) = self.view.upgrade() else { return };
+        let focused = view.root().and_then(|root| root.focus()).and_then(|focus| {
+            self.bound.borrow().iter().find_map(|b| {
+                let item = b.item.upgrade()?;
+                let child = item.child()?;
+                (child == focus || child.is_ancestor(&focus) || focus.is_ancestor(&child))
+                    .then_some(item.position() as usize)
+            })
+        });
+        let mut tree = self.tree.borrow_mut();
+        let mut nodes: Vec<_> = self.selected().into_iter().filter_map(|row| tree.row_node(row)).collect();
+        let focus = focused.and_then(|row| tree.row_node(row));
+        nodes.extend(focus);
+        if !sort(&mut tree) || nodes.is_empty() {
+            return;
+        }
+        let mut rows = tree.rows_of_nodes(&nodes);
+        drop(tree);
+        let show = if focus.is_some() { rows.pop() } else { rows.first().copied() };
+        table::select_rows(&self.selection, &rows);
+        if let Some(row) = show.filter(|_| view.is_mapped()) {
+            let flags =
+                if focus.is_some() { gtk::ListScrollFlags::FOCUS } else { gtk::ListScrollFlags::NONE };
+            view.scroll_to(row as u32, None, flags, None);
+        }
+    }
+
     /// The selected rows, ascending.
     fn selected(&self) -> Vec<usize> {
         let set = self.selection.selection();
@@ -544,6 +608,9 @@ impl Dialog {
 
     /// After check or priority changes: the cells and the size.
     fn changed(&self) {
+        if matches!(self.tree.borrow().add_sort(), Some((2, _))) {
+            self.reorder(FileTree::resort_add_priority);
+        }
         self.redraw();
         self.update_size();
     }
@@ -951,6 +1018,66 @@ fn missing_drive(root: &str, p: &Path, empty: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn headers_reorder_the_add_tree_and_keep_the_selected_file() {
+        // Run under Xvfb or a desktop. The headless CI builders have no display.
+        if std::env::var_os("DISPLAY").is_none() && std::env::var_os("WAYLAND_DISPLAY").is_none() {
+            return;
+        }
+        gtk::init().unwrap();
+        let tree = FileTree::new([
+            (vec!["part10".into()], 10, false),
+            (vec!["part1".into()], 30, false),
+            (vec!["part2".into()], 20, false),
+        ]);
+        let model = CountModel::default();
+        let selection = gtk::MultiSelection::new(Some(model.clone()));
+        let view = gtk::ColumnView::new(Some(selection.clone()));
+        let d = Rc::new(Dialog {
+            tree: RefCell::new(tree),
+            model,
+            view: view.downgrade(),
+            cols: file_columns(),
+            selection,
+            bound: RefCell::default(),
+            drawing: Cell::new(false),
+            save: gtk::Entry::new(),
+            size: gtk::Label::new(None),
+            count: gtk::Label::new(None),
+            typeahead: RefCell::default(),
+            warning: None,
+            ok: gtk::Button::new(),
+            done: RefCell::default(),
+        });
+        d.setup_files(&view);
+        d.selection.select_item(0, true);
+        let check = |order: [usize; 3], sort| {
+            let tree = d.tree.borrow();
+            assert_eq!(order.map(Some), [0, 1, 2].map(|i| tree.row(i).unwrap().file));
+            assert_eq!(d.selected(), [order.iter().position(|&i| i == 0).unwrap()]);
+            assert_eq!(tree.add_sort(), sort);
+            let arrow = view.sorter().and_downcast::<gtk::ColumnViewSorter>().unwrap();
+            assert_eq!(arrow.primary_sort_column(), sort.map(|(i, _)| d.cols[i].clone()));
+            if let Some((_, desc)) = sort {
+                assert_eq!(arrow.primary_sort_order() == gtk::SortType::Descending, desc);
+            }
+        };
+        use gtk::SortType::{Ascending, Descending};
+        view.sort_by_column(Some(&d.cols[0]), Ascending);
+        check([1, 2, 0], Some((0, false)));
+        view.sort_by_column(Some(&d.cols[0]), Descending);
+        check([0, 2, 1], Some((0, true)));
+        view.sort_by_column(Some(&d.cols[0]), Ascending);
+        check([0, 1, 2], None);
+        view.sort_by_column(Some(&d.cols[1]), Ascending);
+        check([0, 2, 1], Some((1, false)));
+        view.sort_by_column(Some(&d.cols[2]), Ascending);
+        check([0, 1, 2], Some((2, true)));
+        d.toggle(0);
+        check([1, 2, 0], Some((2, true)));
+        assert_eq!(d.tree.borrow().row(2).unwrap().check, Check::Off);
+    }
 
     #[test]
     fn plain_folders_under_mount_roots_keep_their_free_space() {

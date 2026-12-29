@@ -446,15 +446,7 @@ impl Table {
     /// Selects exactly `rows` (those there are), leaving the selection alone when it is that
     /// already.
     pub fn select_rows(&self, rows: &[usize]) {
-        let n = self.model.n_items();
-        let set = gtk::Bitset::new_empty();
-        for &r in rows.iter().filter(|&&r| r < n as usize) {
-            set.add(r as u32);
-        }
-        if set.equals(&self.selection.selection()) {
-            return;
-        }
-        self.selection.set_selection(&set, &gtk::Bitset::new_range(0, n));
+        select_rows(&self.selection, rows);
     }
 
     /// The row holding the keyboard focus, if the focus is in the table.
@@ -482,37 +474,15 @@ impl Table {
 
     /// Lets the headers sort: each column gets a sorter that only shows the arrow (the rows are
     /// the frontend's, which sorts them itself). `changed` gets the headers' sort
-    /// ([`Table::sort`]) whenever it changed: a click, or [`Table::show_sort`]. A drawn column
+    /// (column and descending flag) whenever it changed: a click, or [`Table::show_sort`]. A drawn column
     /// gets no sorter: it has no text to sort by.
     pub fn set_sortable(&self, changed: impl Fn(Option<(usize, bool)>) + 'static) {
-        for (i, col) in self.cols.iter().enumerate() {
-            if self.drawn != Some(i) {
-                col.set_sorter(Some(&gtk::CustomSorter::new(|_, _| gtk::Ordering::Equal)));
-            }
-        }
-        let Some(sorter) = self.view.sorter() else { return };
-        let (view, cols) = (self.view.downgrade(), Rc::downgrade(&self.cols));
-        sorter.connect_changed(move |_, _| {
-            if let (Some(view), Some(cols)) = (view.upgrade(), cols.upgrade()) {
-                changed(header_sort(&view, &cols));
-            }
-        });
-    }
-
-    /// The column whose header shows the sort arrow, and whether it points down.
-    pub fn sort(&self) -> Option<(usize, bool)> {
-        header_sort(&self.view, &self.cols)
+        connect_sort(&self.view, &self.cols, self.drawn, changed);
     }
 
     /// Shows `sort`'s arrow on its column's header, or none (`None`).
     pub fn show_sort(&self, sort: Option<(usize, bool)>) {
-        if self.sort() == sort {
-            return;
-        }
-        let col = sort.and_then(|(c, _)| self.cols.get(c).cloned());
-        let order =
-            if sort.is_some_and(|s| s.1) { gtk::SortType::Descending } else { gtk::SortType::Ascending };
-        self.view.sort_by_column(col.as_ref(), order);
+        show_sort(&self.view, &self.cols, sort);
     }
 
     /// Shows the last row.
@@ -522,6 +492,49 @@ impl Table {
             self.view.scroll_to(n - 1, None, gtk::ListScrollFlags::NONE, None);
         }
     }
+}
+
+/// The detail tables and Add share a count-only model. GTK holds the selection and shows
+/// the arrow, while the frontend puts the rows in order.
+pub fn select_rows(selection: &gtk::MultiSelection, rows: &[usize]) {
+    let n = selection.n_items();
+    let set = gtk::Bitset::new_empty();
+    for &r in rows.iter().filter(|&&r| r < n as usize) {
+        set.add(r as u32);
+    }
+    if set.equals(&selection.selection()) {
+        return;
+    }
+    selection.set_selection(&set, &gtk::Bitset::new_range(0, n));
+}
+
+pub fn connect_sort(
+    view: &gtk::ColumnView,
+    cols: &Rc<Vec<gtk::ColumnViewColumn>>,
+    drawn: Option<usize>,
+    changed: impl Fn(Option<(usize, bool)>) + 'static,
+) {
+    for (i, col) in cols.iter().enumerate() {
+        if drawn != Some(i) {
+            col.set_sorter(Some(&gtk::CustomSorter::new(|_, _| gtk::Ordering::Equal)));
+        }
+    }
+    let Some(sorter) = view.sorter() else { return };
+    let (view, cols) = (view.downgrade(), Rc::downgrade(cols));
+    sorter.connect_changed(move |_, _| {
+        if let (Some(view), Some(cols)) = (view.upgrade(), cols.upgrade()) {
+            changed(header_sort(&view, &cols));
+        }
+    });
+}
+
+pub fn show_sort(view: &gtk::ColumnView, cols: &[gtk::ColumnViewColumn], sort: Option<(usize, bool)>) {
+    if header_sort(view, cols) == sort {
+        return;
+    }
+    let col = sort.and_then(|(c, _)| cols.get(c));
+    let order = if sort.is_some_and(|s| s.1) { gtk::SortType::Descending } else { gtk::SortType::Ascending };
+    view.sort_by_column(col, order);
 }
 
 /// The column (its index in `cols`) whose header shows `view`'s sort, and whether it is

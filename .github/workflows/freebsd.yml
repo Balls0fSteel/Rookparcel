@@ -28,7 +28,12 @@ jobs:
       - uses: vmactions/freebsd-vm@v1
         with:
           usesh: true
-          prepare: pkg install -y rust gtk4 pkgconf
+          prepare: pkg install -y rust gtk4 pkgconf xorg-vfbserver
           run: |
             cargo --version
+            # Run the GTK header regression on a virtual display.
+            export DISPLAY=:99
+            Xvfb "$DISPLAY" -screen 0 1280x960x24 -nolisten tcp &
+            display_pid=$!
+            trap 'kill "$display_pid" 2>/dev/null || true' EXIT
             cargo test --workspace

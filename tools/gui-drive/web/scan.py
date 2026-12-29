@@ -49,6 +49,49 @@ def server(binary, work, extra, env):
                     proc.kill()
 
 
+def check_add_sort(page):
+    """The folder fixture starts with a.txt, followed by sub/{b.bin,c.bin}."""
+    table = page.locator('#add-files')
+
+    def names():
+        return table.locator('td.n').evaluate_all('cells => cells.map(c => c.title)')
+
+    original = names()
+    assert original == ['a.txt', 'sub', 'b.bin', 'c.bin'], original
+    table.locator('td[title="b.bin"]').click()
+    table.locator('button[data-col=name]').click()
+    assert names() == ['sub', 'b.bin', 'c.bin', 'a.txt']
+    page.keyboard.press('Space')
+    assert names() == ['sub', 'c.bin', 'b.bin', 'a.txt']
+    assert table.locator('tr.sel.cur td.n').get_attribute('title') == 'b.bin'
+    assert table.locator('tr.sel.cur input').is_checked()
+    assert table.locator('th[aria-sort=descending] button:focus').count() == 1
+    page.keyboard.press('Enter')
+    assert names() == original and not table.locator('th[aria-sort]').count()
+    page.click('#add-collapse')
+    table.locator('button[data-col=size]').click()
+    assert names() == ['sub', 'a.txt']
+    page.fill('#add-filter', '.bin')
+    assert names() == ['sub', 'c.bin', 'b.bin']
+    page.fill('#add-filter', '')
+    assert names() == ['sub', 'a.txt']
+    page.click('#add-expand')
+    table.locator('button[data-col=priority]').click()
+    assert names() == ['sub', 'b.bin', 'c.bin', 'a.txt']
+    table.locator('td[title="b.bin"]').click()
+    table.focus()
+    page.keyboard.press('Space')
+    assert names() == ['sub', 'c.bin', 'b.bin', 'a.txt']
+    assert table.locator('tr.sel.cur td.n').get_attribute('title') == 'b.bin'
+    assert not table.locator('tr.sel.cur input').is_checked()
+    table.locator('td[title="b.bin"]').click(button='right')
+    page.locator('#menu .mi').first.click()  # High
+    assert names() == ['sub', 'b.bin', 'c.bin', 'a.txt']
+    assert table.locator('tr.sel.cur input').is_checked()
+    table.locator('button[data-col=priority]').click()
+    assert names() == ['sub', 'c.bin', 'b.bin', 'a.txt']
+
+
 def exercise(page, url, password, axe, arabic):
     failures = set()
 
@@ -108,6 +151,7 @@ def exercise(page, url, password, axe, arabic):
                        check=True, stdout=subprocess.DEVNULL)
         page.set_input_files('#file', Path(work, 'torrents/folder.torrent'))
         page.wait_for_selector('#add[open]')
+        check_add_sort(page)
         scan('Add torrent')
         page.click('#add-cancel')
     page.click('#tb-prefs')

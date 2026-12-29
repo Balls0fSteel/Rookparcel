@@ -1,6 +1,6 @@
 # Planning and changelog history
 
-Last updated: 2026-12-20_213825_1797799105
+Last updated: 2026-12-29_215624_1798577784
 
 Start with [PLAN.md](../../PLAN.md) and [CHANGELOG.md](../../CHANGELOG.md). Active decision rationale is in [DECISIONS.md](../DECISIONS.md); detailed unfinished work is in [BACKLOG.md](../BACKLOG.md).
 
@@ -175,3 +175,4 @@ Keep archives as plain Markdown so Git diffs, repository browsing and targeted s
 | [Changelog, transfer cap and nox tests](CHANGELOG-2026-12-17-transfer-cap-2026-12-20_002857_1797722937.md) | `2026-12-17_101410_1797498850` through `2026-12-17_120527_1797505527` | 2 entries (the transfer cap 1.3.45-1.3.50, D108; more nox-static tests 1.3.44) moved verbatim on 2026-12-20_002857_1797722937. |
 | [Changelog, 1.3.51 release](CHANGELOG-2026-12-17-release-1.3.51-2026-12-20_164601_1797781561.md) | `2026-12-17_135040_1797511840` through `2026-12-17_150109_1797516069` | Transfer cap fixes, downgrade check and publication. |
 | [Changelog, backups and languages](CHANGELOG-2026-12-19-backups-languages-2026-12-20_213825_1797799105.md) | `2026-12-19_081319_1797664399` through `2026-12-20_170129_1797782489` | Store profiles, desktop backups, language downloads, release checks, keyboard and accessibility work through 1.3.58. |
+| [Changelog, 1.3.60 release](CHANGELOG-2026-12-20-release-1.3.60-2026-12-29_215624_1798577784.md) | `2026-12-20_170924_1797782964` through `2026-12-20_232112_1797805272` | Language switching, accessibility, Windows language tests and 1.3.60 publication. |

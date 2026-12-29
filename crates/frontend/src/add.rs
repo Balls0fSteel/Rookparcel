@@ -14,7 +14,7 @@ use rookparcel_core::{
     TorrentHandle, TorrentId,
 };
 
-use crate::detail::FileFilter;
+use crate::detail::{self, FileFilter, FileSort};
 use crate::options::GuiOptions;
 use crate::prefs::Prefs;
 
@@ -97,6 +97,8 @@ pub struct FileTree {
     priority: Vec<DownloadPriority>,
     /// Visible node indices, in display order.
     rows: Vec<u32>,
+    /// Local to the Add dialog. The Files tab keeps its own sort in `Detail`.
+    add_sort: Option<FileSort>,
     /// The file filter (D50's rule); see [`FileTree::set_filter`].
     filter: FileFilter,
     /// Per node, while the filter is on: a file that matches, or a folder holding one. Empty
@@ -148,6 +150,7 @@ impl FileTree {
             wanted: Vec::new(),
             priority: Vec::new(),
             rows: Vec::new(),
+            add_sort: None,
             filter: FileFilter::default(),
             shown: Vec::new(),
             shown_files: 0,
@@ -450,6 +453,38 @@ impl FileTree {
                 file: None,
             },
         }
+    }
+
+    /// Add dialog column (Name, Size or Priority) and descending flag, or torrent order.
+    pub fn add_sort(&self) -> Option<FileSort> {
+        self.add_sort
+    }
+
+    /// A header click in Add: ascending (highest first for Priority), reversed,
+    /// then torrent order. Each folder keeps its own children and expansion state.
+    pub fn toggle_add_sort(&mut self, col: usize) -> Option<FileSort> {
+        if col < 3 {
+            self.add_sort = detail::next_sort(self.add_sort, col, col == 2);
+            self.sort_add_files();
+        }
+        self.add_sort
+    }
+
+    fn sort_add_files(&mut self) {
+        // Priority follows Size here, but follows First Piece on the Files tab.
+        let sort = self.add_sort.map(|(col, desc)| ([0, 1, 6][col], desc));
+        detail::sort_file_tree(self, sort, &[]);
+    }
+
+    /// After editing checks or priorities, let the view save its selection before
+    /// moving rows. True when the order changed, including inside closed folders.
+    pub fn resort_add_priority(&mut self) -> bool {
+        if !matches!(self.add_sort, Some((2, _))) {
+            return false;
+        }
+        let before = self.node_order();
+        self.sort_add_files();
+        self.node_order() != before
     }
 
     /// Orders the entries of every folder (and the top ones): with `cmp`, folders before files,
@@ -1292,6 +1327,69 @@ mod tests {
         // the pad file is never downloaded
         assert_eq!(t.file_priorities()[3], DownloadPriority::DONT_DOWNLOAD);
         assert_eq!(t.file_priorities().iter().filter(|p| p.0 == 4).count(), 5);
+    }
+
+    #[test]
+    fn add_sort_is_per_folder_and_keeps_torrent_indices() {
+        let mut t = FileTree::new([
+            (p("part10"), 30, false),
+            (p("series2/ep10"), 40, false),
+            (p("series2/ep2"), 40, false),
+            (p(".pad/5"), 5, true),
+            (p("series1/ep1"), 90, false),
+            (p("Part2"), 20, false),
+        ]);
+        let original = names(&t);
+        let ids = t.nodes_of(&[0, 3, 4]);
+        t.set_checks(&[3], false);
+        t.set_priority(&[0], DownloadPriority::TOP);
+        let priorities = t.file_priorities();
+        assert_eq!(t.add_sort(), None);
+        assert_eq!(t.toggle_add_sort(0), Some((0, false)));
+        assert_eq!(names(&t), ["series1", "ep1", "series2", "ep2", "ep10", "Part2", "part10"]);
+        assert_eq!(t.rows_of_nodes(&ids), [6, 3, 0]);
+        assert_eq!(t.toggle_add_sort(0), Some((0, true)));
+        assert_eq!(names(&t), ["series2", "ep10", "ep2", "series1", "ep1", "part10", "Part2"]);
+        assert_eq!(t.toggle_add_sort(0), None);
+        assert_eq!(names(&t), original);
+
+        assert!(t.collapse_all());
+        assert_eq!(t.toggle_add_sort(1), Some((1, false)));
+        assert_eq!(names(&t), ["series2", "series1", "Part2", "part10"]);
+        assert!(t.set_filter("ep"));
+        assert_eq!(t.toggle_add_sort(1), Some((1, true)));
+        // Same-size episodes keep their original order even when descending.
+        assert_eq!(names(&t), ["series1", "ep1", "series2", "ep10", "ep2"]);
+        assert!(t.set_filter(""));
+        assert_eq!(names(&t), ["series1", "series2", "part10", "Part2"]);
+        assert_eq!(t.toggle_add_sort(1), None);
+        assert!(t.expand_all());
+        assert_eq!(names(&t), original);
+        assert_eq!(t.file_priorities(), priorities);
+        assert_eq!(t.sizes(), (180, 220));
+    }
+
+    #[test]
+    fn add_priority_sort_follows_edits_including_hidden_siblings() {
+        let mut t = sample();
+        t.set_priority(&[5], DownloadPriority::TOP);
+        t.set_priority(&[0], DownloadPriority::LOW);
+        assert!(!t.resort_add_priority());
+        assert_eq!(t.toggle_add_sort(2), Some((2, true)));
+        assert_eq!(names(&t), ["dir", "sub", "c.bin", "d.bin", "b.bin", "e.iso", "a.txt"]);
+        assert!(!t.resort_add_priority());
+        assert!(t.set_filter("d.bin"));
+        t.set_all(false);
+        assert!(t.resort_add_priority());
+        assert_eq!(names(&t), ["dir", "d.bin"]);
+        assert!(t.set_filter(""));
+        assert_eq!(names(&t), ["dir", "sub", "c.bin", "b.bin", "d.bin", "e.iso", "a.txt"]);
+        assert_eq!(t.row(0).unwrap().check, Check::Mixed);
+        assert_eq!(t.file_priorities()[4], DownloadPriority::DONT_DOWNLOAD);
+        assert_eq!(t.toggle_add_sort(2), Some((2, false)));
+        assert_eq!(names(&t), ["dir", "sub", "c.bin", "d.bin", "b.bin", "a.txt", "e.iso"]);
+        assert_eq!(t.toggle_add_sort(2), None);
+        assert_eq!(names(&t), names(&sample()));
     }
 
     #[test]

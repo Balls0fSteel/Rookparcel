@@ -86,7 +86,7 @@ pub fn rows(s: &ExitStatus) -> Vec<[String; 3]> {
 /// bar running back and forth then).
 pub fn fraction(s: &ExitStatus) -> Option<f64> {
     let (done, total) = s.moves.iter().fold((0u64, 0u64), |(d, t), m| (d + m.done, t + m.total));
-    (s.phase == ExitPhase::Moving && total > 0).then(|| done as f64 / total as f64)
+    if s.phase == ExitPhase::Moving && total > 0 { Some(done as f64 / total as f64) } else { None }
 }
 
 /// Whether Quit Now is offered: not while saving, which always finishes, nor once asked.

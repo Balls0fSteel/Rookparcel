@@ -75,9 +75,13 @@ jobs:
       # The engine links the system OpenSSL for HTTPS trackers (PLAN.md D9); rookparcel-gtk
       # builds against the system GTK 4 (4.12 or later).
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libssl-dev libgtk-4-dev
+        run: sudo apt-get update && sudo apt-get install -y libssl-dev libgtk-4-dev xvfb xauth
       - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
+      # Exercise the native GTK Add dialog's column headers on a virtual display.
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a cargo test --workspace
+      - if: runner.os == 'Windows'
+        run: cargo test --workspace
 
   # macOS (D52, D61): the whole workspace on Apple silicon, with Secure Transport for TLS and the
   # native AppKit GUI (crates/cocoa, docs/MACOS_GUI.md); nothing from Homebrew. rookparcel-gtk is

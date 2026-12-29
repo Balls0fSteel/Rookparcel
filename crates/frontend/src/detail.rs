@@ -214,7 +214,7 @@ fn list_sort_starts_descending(tab: Tab, col: usize) -> bool {
 
 /// The next sort of a header's three-click cycle: the column in its first direction, then
 /// reversed, then none (the rows' own order).
-fn next_sort(now: Option<FileSort>, col: usize, first_descending: bool) -> Option<FileSort> {
+pub(crate) fn next_sort(now: Option<FileSort>, col: usize, first_descending: bool) -> Option<FileSort> {
     match now {
         Some((c, desc)) if c == col && desc == first_descending => Some((col, !first_descending)),
         Some((c, _)) if c == col => None,
@@ -632,16 +632,7 @@ impl Detail {
         let files = self.files.clone();
         let files = files.as_deref().unwrap_or(&[]);
         if let Some(t) = &mut self.tree {
-            match sort {
-                None => t.sort_nodes(None),
-                Some((col, desc)) => {
-                    let cmp = |a: &Row<'_>, b: &Row<'_>| {
-                        let o = tree_row_cmp(col, files, a, b);
-                        if desc { o.reverse() } else { o }
-                    };
-                    t.sort_nodes(Some(&cmp));
-                }
-            }
+            sort_file_tree(t, sort, files);
             return;
         }
         match sort {
@@ -975,6 +966,18 @@ fn priority_rank(p: Option<DownloadPriority>) -> u8 {
         Some(4) => 2,
         Some(_) => 3,
         None => 4,
+    }
+}
+
+/// Both file trees use the Files tab's column numbers here. Only the piece columns
+/// need the session's file entries, so the Add dialog passes an empty slice.
+pub(crate) fn sort_file_tree(tree: &mut FileTree, sort: Option<FileSort>, files: &[FileEntry]) {
+    match sort {
+        None => tree.sort_nodes(None),
+        Some((col, desc)) => tree.sort_nodes(Some(&|a, b| {
+            let o = tree_row_cmp(col, files, a, b);
+            if desc { o.reverse() } else { o }
+        })),
     }
 }
 

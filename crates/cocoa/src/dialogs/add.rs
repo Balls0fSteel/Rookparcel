@@ -9,7 +9,8 @@
 //! click opens or closes a folder and checks or unchecks a file; the context menu sets the
 //! priority, checks or unchecks the selected rows (or the clicked one) or opens or closes every
 //! folder (Expand All / Collapse All, also buttons under the tree; Preferences can start the
-//! window with the folders closed, issue #22).
+//! window with the folders closed, issue #22). The headers sort within each folder. A second
+//! click reverses the order and a third restores the torrent's order.
 //!
 //! The filter field above the tree keeps the files whose paths match and their folders
 //! (expanded), with "12 of 3,400 files" beside it; Select All / None and the menu then act on
@@ -34,7 +35,7 @@ use objc2_app_kit::{
     NSLayoutAttribute, NSLayoutConstraintOrientation, NSOutlineView, NSSearchField, NSStackViewDistribution,
     NSTableCellView, NSTableHeaderView, NSTextField, NSView, NSWindow,
 };
-use objc2_foundation::{NSFileManager, NSFileSystemFreeSize, NSNumber, NSSize};
+use objc2_foundation::{NSArray, NSFileManager, NSFileSystemFreeSize, NSNumber, NSSize, NSSortDescriptor};
 use rookparcel_frontend::add::{self as fadd, AddChoice, Check, FileTree};
 use rookparcel_frontend::app::{AddRequest, AddStep};
 use rookparcel_frontend::detail::{PRIORITIES, priority_text};
@@ -61,8 +62,10 @@ const FILTER: u8 = 11;
 const EXPAND_ALL: u8 = 12;
 const COLLAPSE_ALL: u8 = 13;
 const TOGGLE: u8 = 14;
+/// `SORT + column`: Name, Size, Priority.
+const SORT: u8 = 15;
 /// `PRIORITY + i`: `PRIORITIES[i]`.
-const PRIORITY: u8 = 16;
+const PRIORITY: u8 = SORT + 3;
 
 /// The dialog's size when none is remembered.
 const SIZE: (f64, f64) = (840.0, 520.0);
@@ -162,14 +165,44 @@ pub fn find() -> bool {
 /// A test aid for `snapshots.rs`'s script (`addscript` in the snapshot folder): does `op` in the
 /// first open Add New Torrent dialog and returns what it saw. `collapse` / `expand` press Collapse
 /// All / Expand All, `filter:TEXT` types into the filter field, `open:NAME` and `close:NAME` open
-/// or close the folder of that name as a click on its triangle would, `rows` lists the outline's
-/// rows (two spaces a level, `+` an open folder, `-` a closed one).
+/// or close the folder of that name as a click on its triangle would, `sort:name` (or `size`,
+/// `priority`) changes the header sort, `toggle` presses Space on the selection (`toggle:ROW`
+/// selects a zero-based row first). `rows` lists the outline's rows (two spaces a level, `+` an
+/// open folder, `-` a closed one).
 pub fn script(op: &str) -> String {
     let open: Vec<Rc<Dialog>> = OPEN.with(|o| o.borrow().iter().filter_map(Weak::upgrade).collect());
     let Some(d) = open.first() else { return "no Add dialog".into() };
     match op.split_once(':').unwrap_or((op, "")) {
         ("collapse", _) => d.act(COLLAPSE_ALL),
         ("expand", _) => d.act(EXPAND_ALL),
+        ("sort", key) => {
+            // Use the header's prototype and AppKit's data source callback, as a click does.
+            let Some(mut descriptor) = d
+                .outline
+                .tableColumns()
+                .iter()
+                .filter_map(|c| c.sortDescriptorPrototype())
+                .find(|s| s.key().is_some_and(|k| k.to_string() == key))
+            else {
+                return "no sortable column".into();
+            };
+            if let Some(old) =
+                d.outline.sortDescriptors().firstObject().filter(|s| s.key() == descriptor.key())
+            {
+                descriptor =
+                    NSSortDescriptor::sortDescriptorWithKey_ascending(old.key().as_deref(), !old.ascending());
+            }
+            d.outline.setSortDescriptors(&NSArray::from_retained_slice(&[descriptor]));
+        }
+        ("toggle", "") => d.act(TOGGLE),
+        ("toggle", row) => {
+            let Ok(row) = row.parse::<usize>() else { return "invalid row".into() };
+            if row >= d.outline.numberOfRows() as usize {
+                return "missing row".into();
+            }
+            d.outline.selectRowIndexes_byExtendingSelection(&table::index_set(vec![row]), false);
+            d.act(TOGGLE);
+        }
         ("filter", text) => {
             d.filter.setStringValue(&ns(text));
             d.filter_changed();
@@ -485,7 +518,11 @@ fn files_outline(
     name.hideable = false;
     let mut size = ColumnSpec::text("size", &ui::text(tr!(ColSize)), 72.0);
     size.align = Align::Right;
-    let priority = ColumnSpec::text("priority", &ui::text(tr!(ColPriority)), 96.0);
+    let mut priority = ColumnSpec::text("priority", &ui::text(tr!(ColPriority)), 96.0);
+    priority.descending_first = true;
+    for column in [&mut name, &mut size, &mut priority] {
+        column.sortable = true;
+    }
 
     let t = tree.clone();
     let mut hooks = Hooks::flat(
@@ -502,6 +539,7 @@ fn files_outline(
             }
         },
     );
+    hooks.sort_click = Some(Box::new(move |col| super::act(id, SORT + col as u8)));
     let t = tree.clone();
     hooks.children = Some(Box::new(move |parent| {
         let Ok(tree) = t.try_borrow() else { return Vec::new() };
@@ -623,6 +661,11 @@ impl Dialog {
                 let nodes = self.targets();
                 self.tree.borrow_mut().set_node_checks(&nodes, act == CHECK);
                 self.changed();
+            }
+            SORT..PRIORITY => {
+                let sort = self.tree.borrow_mut().toggle_add_sort(usize::from(act - SORT));
+                self.files.set_sort(sort.map(|(col, desc)| (col, !desc)));
+                self.files.reload_keep_selection();
             }
             a if a >= PRIORITY => {
                 let Some(&(_, p)) = PRIORITIES.get(usize::from(a - PRIORITY)) else { return };
@@ -879,7 +922,11 @@ impl Dialog {
 
     /// After check or priority changes: the rows on screen and the size.
     fn changed(&self) {
-        self.files.reload_visible();
+        if self.tree.borrow_mut().resort_add_priority() {
+            self.files.reload_keep_selection();
+        } else {
+            self.files.reload_visible();
+        }
         self.update_size();
     }
 

@@ -37,13 +37,14 @@ use windows_sys::Win32::UI::Controls::{
     CloseThemeData, DrawThemeBackground, EM_SETCUEBANNER, EM_SETSEL, HIMAGELIST, ILC_COLOR24, ILC_MASK,
     ImageList_AddMasked, ImageList_Create, ImageList_Destroy, LVCF_FMT, LVCF_TEXT, LVCF_WIDTH, LVCFMT_LEFT,
     LVCFMT_RIGHT, LVCOLUMNW, LVHITTESTINFO, LVHT_ONITEMICON, LVHT_ONITEMSTATEICON, LVIF_IMAGE, LVIF_INDENT,
-    LVIF_STATE, LVIF_TEXT, LVIS_STATEIMAGEMASK, LVM_ENSUREVISIBLE, LVM_GETCOLUMNWIDTH, LVM_INSERTCOLUMNW,
-    LVM_SETCALLBACKMASK, LVM_SETCOLUMNWIDTH, LVM_SETEXTENDEDLISTVIEWSTYLE, LVM_SETIMAGELIST,
-    LVM_SUBITEMHITTEST, LVN_GETDISPINFOW, LVN_KEYDOWN, LVN_ODFINDITEMW, LVS_EX_DOUBLEBUFFER,
-    LVS_EX_FULLROWSELECT, LVS_EX_LABELTIP, LVS_OWNERDATA, LVS_REPORT, LVS_SHAREIMAGELISTS, LVS_SHOWSELALWAYS,
-    LVSIL_STATE, NM_CLICK, NM_CUSTOMDRAW, NM_DBLCLK, NM_RETURN, NMHDR, NMITEMACTIVATE, NMLVCUSTOMDRAW,
-    NMLVDISPINFOW, NMLVKEYDOWN, TOOLTIPS_CLASSW, TTF_IDISHWND, TTF_SUBCLASS, TTM_ADDTOOLW,
-    TTM_SETMAXTIPWIDTH, TTS_ALWAYSTIP, TTS_NOPREFIX, TTTOOLINFOW,
+    LVIF_STATE, LVIF_TEXT, LVIS_STATEIMAGEMASK, LVM_ENSUREVISIBLE, LVM_GETCOLUMNWIDTH, LVM_GETSELECTIONMARK,
+    LVM_INSERTCOLUMNW, LVM_SETCALLBACKMASK, LVM_SETCOLUMNWIDTH, LVM_SETEXTENDEDLISTVIEWSTYLE,
+    LVM_SETIMAGELIST, LVM_SETSELECTIONMARK, LVM_SUBITEMHITTEST, LVN_COLUMNCLICK, LVN_GETDISPINFOW,
+    LVN_KEYDOWN, LVN_ODFINDITEMW, LVS_EX_DOUBLEBUFFER, LVS_EX_FULLROWSELECT, LVS_EX_LABELTIP, LVS_OWNERDATA,
+    LVS_REPORT, LVS_SHAREIMAGELISTS, LVS_SHOWSELALWAYS, LVSIL_STATE, NM_CLICK, NM_CUSTOMDRAW, NM_DBLCLK,
+    NM_RETURN, NMHDR, NMITEMACTIVATE, NMLISTVIEW, NMLVCUSTOMDRAW, NMLVDISPINFOW, NMLVKEYDOWN,
+    TOOLTIPS_CLASSW, TTF_IDISHWND, TTF_SUBCLASS, TTM_ADDTOOLW, TTM_SETMAXTIPWIDTH, TTS_ALWAYSTIP,
+    TTS_NOPREFIX, TTTOOLINFOW,
 };
 use windows_sys::Win32::UI::HiDpi::{GetDpiForWindow, OpenThemeDataForDpi};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
@@ -1048,10 +1049,53 @@ fn free_space(dir: &str) -> Option<u64> {
     }
 }
 
-/// After check or priority changes: repaint the rows and the size.
-unsafe fn changed(dlg: HWND, st: &State) {
+/// A header click, or a priority edit while sorting by Priority. The virtual list
+/// remembers row numbers, so follow the selected nodes, focus and Shift anchor.
+unsafe fn reorder(lv: HWND, tree: &mut FileTree, column: Option<usize>) {
     unsafe {
-        InvalidateRect(item(dlg, ID_FILES), null(), 0);
+        let selected = controls::selected(lv);
+        let mut nodes: Vec<_> = selected.iter().filter_map(|&r| tree.row_node(r)).collect();
+        let focus = controls::focused(lv).and_then(|r| tree.row_node(r));
+        let mark = tree.row_node(send(lv, LVM_GETSELECTIONMARK, 0, 0) as usize);
+        nodes.extend(focus);
+        nodes.extend(mark);
+        if let Some(col) = column {
+            let sort = tree.toggle_add_sort(col);
+            controls::set_sort_arrow(lv, 3, sort.map(|s| s.0), sort.is_some_and(|s| s.1));
+        } else if !tree.resort_add_priority() {
+            return;
+        }
+        // Sorting never hides a node. Map all three sets of IDs in one pass.
+        if !nodes.is_empty() {
+            let mut rows = tree.rows_of_nodes(&nodes);
+            let anchor = mark.and_then(|_| rows.pop());
+            let focused = focus.and_then(|_| rows.pop());
+            rows.sort_unstable();
+            if rows != selected {
+                controls::set_state(lv, None, false, false);
+                for &row in &rows {
+                    controls::set_state(lv, Some(row), true, false);
+                }
+            }
+            if let Some(row) = focused {
+                controls::set_state(lv, Some(row), rows.binary_search(&row).is_ok(), true);
+                send(lv, LVM_ENSUREVISIBLE, row, 0);
+            }
+            if let Some(row) = anchor {
+                send(lv, LVM_SETSELECTIONMARK, 0, row as LPARAM);
+            }
+        }
+    }
+}
+
+/// After check or priority changes: repaint the rows and the size.
+unsafe fn changed(dlg: HWND, st: &mut State) {
+    unsafe {
+        let lv = item(dlg, ID_FILES);
+        if matches!(st.tree.add_sort(), Some((2, _))) {
+            reorder(lv, &mut st.tree, None);
+        }
+        InvalidateRect(lv, null(), 0);
         update_size(dlg, st);
     }
 }
@@ -1108,6 +1152,11 @@ unsafe fn notify(dlg: HWND, st: &mut State, nm: *mut NMHDR) {
         let lv = item(dlg, ID_FILES);
         let code = (*nm).code;
         match code {
+            LVN_COLUMNCLICK => {
+                let col = (*(nm as *const NMLISTVIEW)).iSubItem;
+                reorder(lv, &mut st.tree, Some(col as usize));
+                InvalidateRect(lv, null(), 0);
+            }
             LVN_GETDISPINFOW => {
                 let di = &mut *(nm as *mut NMLVDISPINFOW);
                 display(st, &mut di.item);
@@ -1333,6 +1382,15 @@ mod tests {
 
         fn lv(&self) -> HWND {
             unsafe { item(self.dlg, ID_FILES) }
+        }
+
+        fn header(&self, col: i32) {
+            unsafe {
+                let mut nm: NMLISTVIEW = zeroed();
+                nm.hdr = NMHDR { hwndFrom: self.lv(), idFrom: ID_FILES as usize, code: LVN_COLUMNCLICK };
+                nm.iSubItem = col;
+                send(self.dlg, WM_NOTIFY, ID_FILES as usize, &nm as *const _ as LPARAM);
+            }
         }
 
         fn click(&self, id: u16) {
@@ -1732,6 +1790,59 @@ mod tests {
         unsafe { set_check(f.dlg, ID_AGAIN, true) };
         f.click(IDOK as u16);
         assert!(f.st.choice.take().is_some() && f.st.again);
+    }
+
+    #[test]
+    fn add_headers_sort_without_retargeting_the_selection() {
+        use windows_sys::Win32::UI::Controls::{HDF_SORTDOWN, HDF_SORTUP, HDI_FORMAT, HDITEMW, HDM_GETITEMW};
+        let files = [("part10", 30), ("part2", 10), ("part3", 40), ("part1", 20)];
+        let f = Fixture::new(&files, setup());
+        let names = || (0..f.rows()).map(|r| f.cell(r, 0)).collect::<Vec<_>>();
+        let arrows = || unsafe {
+            let header = controls::header(f.lv());
+            [0, 1, 2].map(|i| {
+                let mut it: HDITEMW = zeroed();
+                it.mask = HDI_FORMAT;
+                send(header, HDM_GETITEMW, i, &mut it as *mut _ as LPARAM);
+                it.fmt & (HDF_SORTUP | HDF_SORTDOWN)
+            })
+        };
+        f.select(&[0, 3]);
+        unsafe { send(f.lv(), LVM_SETSELECTIONMARK, 0, 3) };
+        f.header(0);
+        assert_eq!(names(), ["part1", "part2", "part3", "part10"]);
+        assert_eq!(arrows(), [HDF_SORTUP, 0, 0]);
+        assert_eq!(f.focus(), Some(3));
+        assert_eq!(unsafe { send(f.lv(), LVM_GETSELECTIONMARK, 0, 0) }, 0);
+        f.header(0);
+        assert_eq!(names(), ["part10", "part3", "part2", "part1"]);
+        assert_eq!(arrows(), [HDF_SORTDOWN, 0, 0]);
+        f.header(0);
+        assert_eq!(names(), files.map(|(name, _)| name));
+        assert_eq!(arrows(), [0; 3]);
+        f.header(1);
+        assert_eq!(names(), ["part2", "part1", "part10", "part3"]);
+        assert_eq!(arrows(), [0, HDF_SORTUP, 0]);
+        assert_eq!(f.focus(), Some(2));
+        assert_eq!(unsafe { send(f.lv(), LVM_GETSELECTIONMARK, 0, 0) }, 1);
+        assert_eq!(unsafe { controls::selected(f.lv()) }, [1, 2]);
+        f.key(VK_SPACE);
+        assert_eq!(f.prios(), [0, 4, 4, 0]);
+        f.header(2);
+        assert_eq!(arrows(), [0, 0, HDF_SORTDOWN]);
+        assert_eq!(names(), ["part2", "part3", "part10", "part1"]);
+        f.key(VK_SPACE);
+        assert_eq!(f.prios(), [4; 4]);
+        assert_eq!(names(), files.map(|(name, _)| name));
+        assert_eq!(f.focus(), Some(0));
+        assert_eq!(unsafe { controls::selected(f.lv()) }, [0, 3]);
+        f.header(2);
+        f.select(&[2]);
+        f.key(VK_SPACE);
+        assert_eq!(f.cell(0, 0), "part3");
+        f.click(IDOK as u16);
+        let choice = f.st.choice.as_ref().unwrap();
+        assert_eq!(choice.file_priorities.iter().map(|p| p.0).collect::<Vec<_>>(), [4, 4, 0, 4]);
     }
 
     #[test]
