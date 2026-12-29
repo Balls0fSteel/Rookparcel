@@ -372,9 +372,6 @@ jobs:
       options: --privileged
     env:
       APP_ID: io.github.balls0fsteel.Rookparcel
-      # flatpak-builder-tools' cargo generator, pinned by commit and checksum
-      CARGO_GENERATOR: https://raw.githubusercontent.com/flatpak/flatpak-builder-tools/880230d0c74bf532f29dff76521a650c0444bb14/cargo/flatpak-cargo-generator.py
-      CARGO_GENERATOR_SHA256: 0a2db6be87d75910facef28ab46d4d6460802e8419ab850d0caa6a364d26b380
     steps:
       - uses: actions/checkout@v7
       # AppStream sorts 1.0.0-rc.1 after 1.0.0, so the metainfo writes a pre-release with a
@@ -400,35 +397,8 @@ jobs:
             echo "::error file=packaging/flatpak/$APP_ID.yml::ICON_DIR is '$have', but assets/patina-icons/app-icon.txt names $family: set ICON_DIR to $want"
             exit 1
           fi
-      - name: The crates, from Cargo.lock
-        # advisory: a generator that cannot run leaves the committed file in place
-        continue-on-error: true
-        run: |
-          # build with sources that match Cargo.lock even when the committed file is stale
-          # (Flathub builds the committed one, so a warning asks for it to be regenerated)
-          gen="$RUNNER_TEMP/cargo-generator"
-          mkdir -p "$gen"
-          curl -fsSL -o "$gen/flatpak-cargo-generator.py" "$CARGO_GENERATOR"
-          echo "$CARGO_GENERATOR_SHA256  $gen/flatpak-cargo-generator.py" | sha256sum -c -
-          # The image sets PYTHONPATH=/app/lib/python3.13/site-packages, which has aiohttp: a
-          # pip run with it set finds aiohttp "already satisfied" there and installs nothing
-          # into the venv, and the generator under -I (which ignores PYTHONPATH) then has no
-          # aiohttp (Release 39791608589). So pip runs under -I too: same sys.path as the
-          # generator, everything lands in the venv.
-          py="$gen/venv/bin/python"
-          if python3 -m venv "$gen/venv" \
-            && "$py" -I -m pip install -q --no-cache-dir "aiohttp>=3.9.5,<4" "PyYAML>=6.0.2,<7" "tomlkit>=0.13.3,<1" \
-            && "$py" -I "$gen/flatpak-cargo-generator.py" Cargo.lock -o "$gen/cargo-sources.json"; then
-            if cmp -s "$gen/cargo-sources.json" packaging/flatpak/cargo-sources.json; then
-              echo "packaging/flatpak/cargo-sources.json matches Cargo.lock"
-            else
-              echo "::warning file=packaging/flatpak/cargo-sources.json::stale against Cargo.lock; regenerate it (docs/RELEASING.md, Flatpak)"
-              diff -u packaging/flatpak/cargo-sources.json "$gen/cargo-sources.json" | head -40 || true
-              cp "$gen/cargo-sources.json" packaging/flatpak/cargo-sources.json
-            fi
-          else
-            echo "::warning::could not run the cargo generator; building with the committed cargo-sources.json"
-          fi
+      - name: Check the offline Flatpak sources against Cargo.lock
+        run: python3 -I packaging/flatpak/cargo_sources.py --check
       # advisory; the exceptions a Flathub submission asks for (docs/RELEASING.md) are skipped,
       # so what it prints is what Flathub would still refuse
       - name: Flathub's linter on the manifest (advisory)

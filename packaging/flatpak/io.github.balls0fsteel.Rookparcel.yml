@@ -4,10 +4,8 @@
 # below); docs/RELEASING.md has how to build it by hand, the sandbox permissions and why, and
 # what a Flathub submission changes (a `git` source with a tag and commit instead of `dir`).
 #
-# The crates come from cargo-sources.json, which flatpak-cargo-generator.py
-# (flatpak/flatpak-builder-tools) makes from Cargo.lock; the build is offline, as Flathub's are.
-# Regenerate it whenever Cargo.lock changes (docs/RELEASING.md, "Flatpak"); the release job
-# regenerates it before building and warns when the committed one is stale.
+# Run python3 packaging/flatpak/cargo_sources.py after a dependency change. Cargo
+# resolves the entire workspace offline, including crates for other platforms.
 
 id: io.github.balls0fsteel.Rookparcel
 runtime: org.gnome.Platform
@@ -49,7 +47,7 @@ modules:
     buildsystem: simple
     build-options:
       env:
-        # where cargo-sources.json puts the vendored crates and their `config`
+        # where cargo-sources.json puts the vendored crates and their `config.toml`
         CARGO_HOME: /run/build/rookparcel/cargo
         CARGO_NET_OFFLINE: 'true'
         # PROVISIONAL: the recommended candidate until the owner picks the icon (Road to 1.0

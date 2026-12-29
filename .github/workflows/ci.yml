@@ -45,6 +45,7 @@ jobs:
           components: rustfmt
       - run: python3 -I .github/scripts/test_promote_docker.py
       - run: python3 -I .github/scripts/test_windows_languages.py
+      - run: python3 -I packaging/flatpak/cargo_sources.py --check
       - name: Build both release icon packs from the frontend IDs
         run: python3 -I tools/icon-packs/make_packs.py --out icon-packs
       - uses: actions/upload-artifact@v7

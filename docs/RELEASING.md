@@ -389,21 +389,12 @@ three times in a row; a probe branch reproduced it and showed the copy fixes it)
   step 2 of [Steps](#steps). The job validates it with `appstreamcli validate`. A pre-release is
   written with a tilde (`1.0.0~rc.1` for `1.0.0-rc.1`): AppStream sorts `1.0.0-rc.1` after
   `1.0.0`, and the validator fails on releases out of order (as the first `v1.0.0` run did).
-- `cargo-sources.json`: every crate in `Cargo.lock` as a flatpak-builder source, so the build
-  needs no network. Regenerate it whenever `Cargo.lock` changes, with the generator from
-  [flatpak-builder-tools](https://github.com/flatpak/flatpak-builder-tools) (the job pins its
-  commit in `CARGO_GENERATOR`; it needs `aiohttp`, `PyYAML` and `tomlkit`):
-
-  ```bash
-  python3 flatpak-cargo-generator.py Cargo.lock -o packaging/flatpak/cargo-sources.json
-  ```
-
-  The job regenerates it before building and compares (byte for byte: the pinned generator
-  reproduces the committed file exactly), so a stale file only gives a warning there and the
-  build uses the regenerated one; Flathub builds the committed one. In Flathub's builder image
-  pip and the generator both run with `python -I`: the image sets `PYTHONPATH` to a
-  site-packages that has `aiohttp`, so a plain `pip install` in the venv found it "already
-  satisfied" and installed nothing, and the generator, isolated, then had no `aiohttp`.
+- `cargo-sources.json` lists the archives and checksums for every crates.io dependency
+  in `Cargo.lock`. Cargo resolves the whole workspace, including Mac dependencies, even
+  for a Linux-only build. Run `python3 packaging/flatpak/cargo_sources.py` with Python
+  3.11 or later after a dependency change. The script reads only the lockfile. CI and
+  both release builders run it with `--check` to catch a stale list before packaging.
+  A dependency outside crates.io needs explicit support in the generator.
 - `lint-exceptions.json`: the two linter errors a Flathub submission asks exceptions for (see
   [Flathub submission](#flathub-submission)), in the linter's local format, so the job's
   advisory `flatpak-builder-lint --exceptions --user-exceptions` run prints only what Flathub

@@ -15,7 +15,7 @@ The order belongs to the open dialog. No preference, protocol or peer ID change.
 ## Checks before publication
 
 - The Windows 1.3.65 dialog kept `part10` first on a Name click on both architectures.
-  The fixed ARM64 test also checks arrows, the Shift anchor, multi-selection, keyboard
+  The fixed test on both platforms also checks arrows, the Shift anchor, multi-selection, keyboard
   toggling after rows move, and the priorities returned by OK.
 - Debian ARM64 and macOS each passed three doctests in addition to the workspace suites.
   Xvfb exercised the native GTK column sorter on ARM64 and on x86_64 under QEMU.
@@ -25,3 +25,17 @@ The order belongs to the open dialog. No preference, protocol or peer ID change.
 - The upstream check found libtorrent 2.0.16 and 2.1.3, both already reviewed.
   The 1.2 line ships only the older Mac app. This display change introduces no parser,
   update or security fix for that line.
+
+## Flatpak recovery
+
+- [1.3.66 CI](https://github.com/Balls0fSteel/Rookparcel/actions/runs/52612299612),
+  FreeBSD and fuzz passed all 43 jobs. [Release](https://github.com/Balls0fSteel/Rookparcel/actions/runs/52615010437)
+  stopped before the draft. The ARM64 runner received HTTP 429 downloading the optional
+  generator. The checked-in list lacked nine crates used by the Mac workspace member.
+- Keep the 1.3.66 tag in place. Check and generate the list from Cargo.lock offline.
+  Release 1.3.67 with the same application code and the packaging fix.
+- Windows x64 passed 1,200 tests in the desktop session after a non-interactive run
+  could not create some dialogs. Windows ARM64 passed 2,584 tests. A known intermittent
+  DHT assertion passed 100 additional runs. Both platforms passed three doctests.
+- The previous Windows ARM64 portable release ignored clicks on the actual headers.
+  The Linux GTK app passed all nine sort states with real clicks on a virtual display.

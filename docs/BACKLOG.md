@@ -1095,7 +1095,8 @@ is never the password (and the start says so), and `--webui-pass-file` / Docker'
   libtorrent.
 - `dht::routing_table::tests::routing_table_v4` failed once on the Windows ARM64 VM
   (2026-12-21) at `table.size().0 >= bucket_size * 10`, the assertion libtorrent's own test
-  makes, then passed 30 runs in a row. Random ids; widen it only if it recurs.
+  makes, then passed 30 runs in a row. It recurred on 2026-12-29 and passed 100 repeats.
+  Investigate the random node distribution before changing the bound.
 
 ### libtorrent 2.0.16 and 2.1.3 follow-ups (triaged 2026-12-04_184719_1796406439)
 

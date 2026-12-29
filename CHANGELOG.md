@@ -4,6 +4,13 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-29_221842_1798579122 — Check the Flatpak crate list offline (1.3.67)
+
+- The 1.3.66 tag passed all 43 checks. Its release stopped before the draft when the
+  Flatpak source generator download hit a rate limit and the fallback lacked nine crates.
+- Generate the vendored sources directly from Cargo.lock. CI and the release builders
+  now reject stale lists without downloading a generator. No application code changed.
+
 ## 2026-12-29_215624_1798577784 — Sort files in Add New Torrent (#46, 1.3.66)
 
 - The Add window showed headers but ignored clicks. Name, Size and Priority now sort

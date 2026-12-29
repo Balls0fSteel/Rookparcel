@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-29_215624_1798577784
+Updated: 2026-12-29_221842_1798579122
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -19,7 +19,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Now
 
-- **[1.3.66](docs/releases/1.3.66.md).** [Add dialog sorting, #46](docs/work/add-sort.md). Check CI, tag, verify the draft and publish. The intermittent Windows DHT test failed again ([backlog](docs/BACKLOG.md)).
+- **[1.3.67](docs/releases/1.3.67.md).** [Add dialog sorting, #46](docs/work/add-sort.md). Check CI and publish. The 1.3.66 tag stopped before the draft on a stale Flatpak crate list.
 - **[1.3.65](docs/work/done/release-1.3.65.md).** Answer [#44](https://github.com/Balls0fSteel/Rookparcel/issues/44) on per-torrent Auto Shutdown and [#42](https://github.com/Balls0fSteel/Rookparcel/issues/42) on IP filter logging. Still to try by hand are macOS consent and real Windows and Mac shutdowns.
 - **[1.3.60 published](docs/releases/1.3.60.md) (1.3.52–1.3.60, 2026-12-20).** Desktop backups, 93 languages, keyboard controls, menu icons and accessibility (D109–D114). [Release checks](docs/work/done/menus-a11y-languages.md#release-verification). Docker `latest` matches the versioned image. Protocol 30 and peer ID `-RP1017-` are unchanged.
 - **Privacy.** Coordinate publication of the rewritten history before fetching old branches or tags. Existing clones and release downloads may retain older files.
