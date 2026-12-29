@@ -4,6 +4,13 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-29_235333_1798584813 — Rookparcel 1.3.67 published
+
+- [GitHub](https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.67) marked 1.3.67 stable on 2026-12-29 at 22:28 UTC. Closed [#46](https://github.com/Balls0fSteel/Rookparcel/issues/46). Name, Size and Priority sort the Add dialog on Windows, macOS, Linux, FreeBSD and the Web UI.
+- All 43 checks on the tagged commit and all 18 release jobs passed. Verified 20 public downloads, the updater, five site and wiki editions, news feed and Docker `latest` on both architectures. [Package checks and limitations](docs/work/done/add-sort.md).
+- At publication Scoop listed 1.3.65 on both architectures. The winget workflow skipped submission and the 1.3.39 PR was still open. The nox Snap listed 1.3.39. Microsoft Store and Snap uploads remain separate. No Flathub submission was found.
+- CI and FreeBSD passed on the website update after a Windows ARM64 rerun. Tracked an intermittent remote session timeout in [BACKLOG](docs/BACKLOG.md#validation-and-development-environment). The nox HTTPS and remote file-priority tests each passed 100 local repeats.
+
 ## 2026-12-29_224733_1798580853 — Check file identity during a Unix rename
 
 - Ubuntu CI caught the instant between linking the completed file and removing its
@@ -28,7 +35,7 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
   Passed 2,315 macOS tests, 2,355 Debian tests, 50 x86_64 GTK tests under emulation,
   78 browser accessibility checks and both 5,000-file Mac dialog runs.
 - Linux and FreeBSD CI start a virtual display for the GTK test. Fixed the Clippy
-  warning in the closing window's progress calculation. [Release checks](docs/work/add-sort.md).
+  warning in the closing window's progress calculation. [Release checks](docs/work/done/add-sort.md).
 
 ## 2026-12-27_234244_1798411364 — Rookparcel 1.3.65 published
 

@@ -444,6 +444,11 @@ globe and pylon, dedicated 48/64 px drawings, a Web UI globe matching the networ
 
 ## GTK desktop checks and limitations
 
+- The default 780-pixel Add window on Debian GTK 4.18 shows only part of Priority
+  and can hide its sort arrow. Widening the window to 1,000 pixels or scrolling
+  horizontally reveals the whole column. Revisit the initial column widths with
+  long translations and small displays.
+
 - 2026-11-21_114756_1795258076 (bug hunt 25-27 VM run, all passed): two small notes. Ctrl+L
   did nothing while Create New Torrent was open (fixed in 1.2.73: every dialog has it); and after the tray
   came back from a panel restart, a main window shown while the panel was gone sat at y=0
@@ -640,6 +645,10 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
   Russian/French/Greek texts even with fitting disabled; cause is unresolved.
 
 ## macOS and packaged Linux builds
+
+- Both 1.3.67 AppImage jobs passed with a GitHub warning that
+  `actions/cache/restore@v4` targets Node 20 and ran under Node 24.
+  Update the restore and save actions together and test a fresh build and a cache hit.
 
 - **rookparcel-nox-static (D107, 1.3.43, 2026-12-17).** Built and tested in the Debian VM
   (Podman): aarch64 natively, x86_64 under qemu; both static, `--version` in busybox, the HTTPS
@@ -1836,6 +1845,17 @@ Layer 1 (1.2.55): the loss paths closed and the engine hold. Layer 3: `crates/fr
 
 ## Validation and development environment
 
+- [Windows ARM64 CI](https://github.com/Balls0fSteel/Rookparcel/actions/runs/52627695937)
+  on the 1.3.67 website update timed out in `remote::tests::a_remote_session_over_tls`.
+  Local paired runs reproduced the timeout waiting for torrent status and later
+  for trackers. The test client saw an early disconnect. Plain sessions hit
+  [Winsock 997](https://learn.microsoft.com/en-us/windows/win32/winsock/windows-sockets-error-codes-2)
+  on both ends. In a temporary build, polling only the server still failed on
+  the client at round 192. Using `WSAPoll` before reads at both ends passed
+  500 pairs. Review the 20 ms [receive timeout](https://learn.microsoft.com/en-us/windows/win32/winsock/sol-socket-socket-options)
+  in both places. Account for buffered input and partial frames before changing
+  production reads. Report unexpected disconnects at the test call site.
+  The nox HTTPS and remote file-priority tests both passed 100 repeats.
 - The remaining 100k measurements are a low-end 2-core/4 GB/HDD machine on
   Windows/light Linux, GTK using the compact model, Web UI per-client models,
   idle CPU and responsiveness there, and deleting 1,000 torrents at once

@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-29_221842_1798579122
+Updated: 2026-12-29_235333_1798584813
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -19,7 +19,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Now
 
-- **[1.3.67](docs/releases/1.3.67.md).** [Add dialog sorting, #46](docs/work/add-sort.md). Check CI and publish. The 1.3.66 tag stopped before the draft on a stale Flatpak crate list.
+- **[1.3.67 published](docs/releases/1.3.67.md).** [Add dialog sorting, #46](docs/work/done/add-sort.md) shipped on all frontends. Protocol 31 and peer ID `-RP1017-` are unchanged.
 - **[1.3.65](docs/work/done/release-1.3.65.md).** Answer [#44](https://github.com/Balls0fSteel/Rookparcel/issues/44) on per-torrent Auto Shutdown and [#42](https://github.com/Balls0fSteel/Rookparcel/issues/42) on IP filter logging. Still to try by hand are macOS consent and real Windows and Mac shutdowns.
 - **[1.3.60 published](docs/releases/1.3.60.md) (1.3.52–1.3.60, 2026-12-20).** Desktop backups, 93 languages, keyboard controls, menu icons and accessibility (D109–D114). [Release checks](docs/work/done/menus-a11y-languages.md#release-verification). Docker `latest` matches the versioned image. Protocol 30 and peer ID `-RP1017-` are unchanged.
 - **Privacy.** Coordinate publication of the rewritten history before fetching old branches or tags. Existing clones and release downloads may retain older files.
@@ -35,8 +35,8 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - **Native macOS GUI (D52, D61, [MACOS_GUI.md](docs/MACOS_GUI.md)):** since 1.2.19; arm64 and Retina by hand are open (BACKLOG "macOS").
 - **Renamed PaTorrent to Rookparcel** (D59, 1.2.5). Open: upgrading a real PaTorrent 1.2 install on each platform.
 - **Artwork:** the app icon is the Postal Rook (D60; [small marks](docs/art/postal-rook-small-2026-11-05/README.md), the stamp from 48 px in `assets/rookparcel-icons`); toolbar candidate C since 1.2.99 (D90, [candidates](docs/art/toolbar-candidates-2026-12-02/README.md)).
-- **Releases.** [Notes](docs/releases/) through 1.3.65 and 1.2.153 (macOS 11–15). Open: RELEASING.md step 5 by hand for 1.2.63-1.2.69; BACKLOG "Security review 1.2.63", "Files tab sort and the unfocused selection", "Trackers and Peers tab sort", a macOS swarm-test flake.
-- **Version texts.** README, the five wiki editions and site news are at 1.3.65. Skip BRIEF.md when copying to the wiki.
+- **Releases.** [Notes](docs/releases/) through 1.3.67 and 1.2.153 (macOS 11–15). Open: RELEASING.md step 5 by hand for 1.2.63-1.2.69; BACKLOG "Security review 1.2.63", "Files tab sort and the unfocused selection", "Trackers and Peers tab sort", a macOS swarm-test flake.
+- **Version texts.** README, the five wiki editions and site news are at 1.3.67. Skip BRIEF.md when copying to the wiki.
 - **UI lock (D69, released in 1.2.54; D71's off switch in 1.2.63):** a 4-6 digit PIN hides all three GUIs' windows in the tray; Ctrl or Option at start, or `--reset-lock`, removes a forgotten one; wiki page `Locking-Rookparcel`. Open: BACKLOG "UI lock".
 - **Benchmarks:** [BENCHMARKS.md](docs/BENCHMARKS.md) (on the website; 10,000 torrents in 67.5 MB, qBittorrent 612 MB). BACKLOG "Disk and storage": the SHA-1 suspect without SHA-NI, an unreproduced 10,000-listing delay.
 - Scale baselines: [plan snapshot](docs/archive/PLAN-2026-11-13.md); the low-end gate (item 5) is open.
@@ -46,7 +46,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - **[File > Export/Import (D109)](docs/work/backup.md).** Built and driven in every window
   (1.3.52-1.3.55): tests pass on all three systems, the GUI drivers in `tools/gui-drive/` pass
   every check, the Store cases and all cross-system imports. Left: BACKLOG "Backups".
-- **[1.3.51 published](docs/releases/1.3.51.md) (1.3.40–1.3.51, 2026-12-17).** [Transfer cap](docs/work/done/transfer-cap.md) (D108; open checks: BACKLOG "[Transfer cap](docs/BACKLOG.md#transfer-cap-d108-built-2026-12-17-1345-1350)"), Windows Arm64 (D106; untested: the Arm64 setup's refusal on an x64 PC), `rookparcel-nox-static` (D107; open: a NAS or Pi, BACKLOG), nox's second SIGTERM, Copy on the General tab. Protocol 30, peer ID `-RP1017-`. **Open after the release:** answer [#34](https://github.com/Balls0fSteel/Rookparcel/issues/34); the Store submission with x64 and arm64 MSIX together ([msix](docs/work/msix.md), owner uploads); winget by hand until `WINGET_SUBMIT` is set (the 1.3.39 PR still waits); check Scoop's Excavator took 1.3.65 for both architectures; snaps by hand.
+- **[1.3.51 published](docs/releases/1.3.51.md) (1.3.40–1.3.51, 2026-12-17).** [Transfer cap](docs/work/done/transfer-cap.md) (D108, [checks](docs/BACKLOG.md#transfer-cap-d108-built-2026-12-17-1345-1350)), Windows Arm64 (D106, setup refused an x64 VM in 1.3.67), `rookparcel-nox-static` (D107, try on NAS or Pi), nox's second SIGTERM, Copy on the General tab. Protocol 30, peer ID `-RP1017-`. Answer [#34](https://github.com/Balls0fSteel/Rookparcel/issues/34). The owner uploads [MSIX for both architectures](docs/work/msix.md). Submit winget by hand until `WINGET_SUBMIT` is set (1.3.39 still pending). Check Scoop picks up 1.3.67 on both architectures. Snaps are manual.
 - **[Seeding stops after hours (#30)](docs/work/seeding-stall.md).** 1.3.38 admits incoming peers at the connection limit by replacing idle peers; 1.3.39 limits each remote host to one replacement and shortens the trial handshake. Check peer interest, connection count and router mappings during a real stall. Review Windows runs after Dec 15 13:17 UTC (UPnP off) and Dec 16 11:23 UTC (UPnP on).
 - **1.3.26.** Answer [#28](https://github.com/Balls0fSteel/Rookparcel/issues/28) and [#29](https://github.com/Balls0fSteel/Rookparcel/issues/29) about the Windows fixes.
 - **Windows validation.** When the local test VM answers SSH again, run `tools/windows-clean` on the 1.3.39 zip and setup and the upgrade from 1.3.26; check the GTK AppImage and Flatpak on a Linux desktop. Hosted installer checks passed.
@@ -111,6 +111,7 @@ Owner priorities recorded 2026-10-21 and reaffirmed 2026-10-23. Goals 1-3 are do
 
 ## Known TODOs
 
+- [Release follow-ups](docs/BACKLOG.md) include intermittent Windows ARM64 DHT and remote session tests, the GTK Priority column width and an AppImage cache action warning.
 - On macOS, Cargo warns about unused dependencies in the Win32 and GTK stubs (`rookparcel-nox` and `rookparcel-frontend` respectively).
 
 Use the topic headings in [BACKLOG.md](docs/BACKLOG.md) for unresolved implementation gaps, behavioral differences and specific unverified checks. Update the relevant topic when work lands; summarize its outcome in the changelog. Historical completed milestones belong in the [archive](docs/archive/README.md), not in this plan.
