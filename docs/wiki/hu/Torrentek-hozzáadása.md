@@ -75,6 +75,8 @@ A felső sorok a torrent **Név:**, **Megjegyzés:**, **Méret:** és **Dátum:*
 
 A fájllista a torrent mappáit és fájljait fában mutatja, mindegyiket jelölőnégyzettel, mérettel és prioritással.
 
+*Új az 1.3.67-es verzióban.* A **Név**, **Méret** vagy **Prioritás** oszlop fejlécére kattintva mappánként rendezheti a fájlokat. A második kattintás ugyanarra a fejlécre megfordítja a sorrendet, a harmadik visszaállítja a torrent eredeti sorrendjét. A jelölések és a letöltési prioritások nem változnak. A GTK-s változatban a **Prioritás** oszlop teljes szélességében látható, ha szélesebbre húzza az ablakot vagy vízszintesen görgeti a listát.
+
 - Egy fájl kihagyásához vegye ki a jelölést. Az a mappa, amelynek fájljai részben vannak bejelölve, „Vegyes” feliratot mutat.
 - Az **Összes kijelölése** és a **Kijelölés megszüntetése** mindent bejelöl vagy kivesz.
 - Egy mappa ikonjára kattintva, vagy rajta duplán kattintva kinyithatja vagy bezárhatja. A <kbd>Right</kbd> és a <kbd>Left</kbd> (vagy a <kbd>+</kbd> és a <kbd>-</kbd> a számbillentyűzeten) ugyanezt teszi; a <kbd>Space</kbd> a kijelölt sorokat bejelöli vagy a jelölést kiveszi.

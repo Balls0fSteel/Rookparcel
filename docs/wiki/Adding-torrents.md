@@ -73,6 +73,8 @@ The top lines show the torrent's **Name:**, **Comment:**, **Size:** and **Date:*
 
 The file list shows the torrent's folders and files as a tree, each with a check box, its size and its priority.
 
+*New in 1.3.67.* Click **Name**, **Size** or **Priority** to sort the files in each folder. Click the same heading again to reverse the order. A third click restores the order in the torrent. Sorting leaves your check marks and download priorities unchanged. In GTK, widen the window or scroll the list horizontally to see the full **Priority** column.
+
 - Untick a file to skip it. A folder whose files are partly ticked shows "Mixed".
 - **Select All** and **Select None** tick or untick everything.
 - Click a folder's icon, or double-click it, to open or close it. <kbd>Right</kbd> and <kbd>Left</kbd> (or <kbd>+</kbd> and <kbd>-</kbd> on the number pad) do the same; <kbd>Space</kbd> ticks or unticks the selected rows.

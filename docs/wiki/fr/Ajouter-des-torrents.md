@@ -75,6 +75,8 @@ Les premières lignes montrent le **Nom :**, le **Commentaire :**, la **Taille
 
 La liste des fichiers montre les dossiers et les fichiers du torrent sous forme d'arbre, chacun avec une case à cocher, sa taille et sa priorité.
 
+*Nouveau dans la version 1.3.67.* Cliquez sur **Nom**, **Taille** ou **Priorité** pour trier les fichiers de chaque dossier. Un deuxième clic sur le même en-tête inverse l’ordre. Un troisième clic rétablit l’ordre du torrent. Les cases cochées et les priorités de téléchargement restent inchangées. Sous GTK, élargissez la fenêtre ou faites défiler la liste horizontalement pour voir toute la colonne **Priorité**.
+
 - Décochez un fichier pour l'ignorer. Un dossier dont les fichiers sont cochés en partie affiche « Mixte ».
 - **Tout sélectionner** et **Ne rien sélectionner** cochent ou décochent tout.
 - Cliquez sur l'icône d'un dossier, ou double-cliquez dessus, pour l'ouvrir ou le fermer. <kbd>Right</kbd> et <kbd>Left</kbd> (ou <kbd>+</kbd> et <kbd>-</kbd> du pavé numérique) font de même ; <kbd>Space</kbd> coche ou décoche les lignes sélectionnées.

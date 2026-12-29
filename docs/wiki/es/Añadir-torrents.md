@@ -75,6 +75,8 @@ Las líneas de arriba muestran el **Nombre:**, el **Comentario:**, el **Tamaño:
 
 La lista de archivos muestra las carpetas y los archivos del torrent como un árbol, cada uno con una casilla, su tamaño y su prioridad.
 
+*Nuevo en la 1.3.67.* Haga clic en **Nombre**, **Tamaño** o **Prioridad** para ordenar los archivos de cada carpeta. Un segundo clic en el mismo encabezado invierte el orden. Un tercer clic recupera el orden del torrent. Las casillas marcadas y las prioridades de descarga se mantienen. En GTK, ensanche la ventana o desplace la lista horizontalmente para ver toda la columna **Prioridad**.
+
 - Desmarque un archivo para omitirlo. Una carpeta cuyos archivos están marcados solo en parte muestra «Mixta».
 - **Seleccionar todo** y **Seleccionar nada** marcan o desmarcan todo.
 - Haga clic en el icono de una carpeta, o haga doble clic en ella, para abrirla o cerrarla. <kbd>Right</kbd> y <kbd>Left</kbd> (o <kbd>+</kbd> y <kbd>-</kbd> en el teclado numérico) hacen lo mismo; <kbd>Space</kbd> marca o desmarca las filas seleccionadas.

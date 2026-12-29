@@ -75,6 +75,8 @@ Die obersten Zeilen zeigen **Name:**, **Kommentar:**, **Größe:** und **Datum:*
 
 Die Dateiliste zeigt die Ordner und Dateien des Torrents als Baum, jeweils mit einem Kästchen, ihrer Größe und ihrer Priorität.
 
+*Neu in 1.3.67.* Klicken Sie auf **Name**, **Größe** oder **Priorität**, um die Dateien in jedem Ordner zu sortieren. Ein zweiter Klick auf dieselbe Überschrift kehrt die Reihenfolge um. Ein dritter stellt die Reihenfolge im Torrent wieder her. Häkchen und Download-Prioritäten bleiben erhalten. Verbreitern Sie unter GTK das Fenster oder scrollen Sie in der Liste horizontal, um die ganze Spalte **Priorität** zu sehen.
+
 - Nehmen Sie bei einer Datei den Haken heraus, um sie zu überspringen. Ein Ordner, dessen Dateien teilweise angehakt sind, zeigt „Gemischt“.
 - **Alle auswählen** und **Keine auswählen** haken alles an oder nehmen alle Haken heraus.
 - Klicken Sie auf das Symbol eines Ordners oder doppelklicken Sie ihn, um ihn zu öffnen oder zu schließen. <kbd>Right</kbd> und <kbd>Left</kbd> (oder <kbd>+</kbd> und <kbd>-</kbd> auf dem Ziffernblock) tun dasselbe; <kbd>Space</kbd> hakt die ausgewählten Zeilen an oder nimmt den Haken heraus.
