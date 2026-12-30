@@ -4,6 +4,11 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2026-12-30_090120_1798617680 — Scoop updated to 1.3.67
+
+- [Excavator updated the bucket](https://github.com/Balls0fSteel/scoop-rookparcel/commit/68ecb3643ce4066334344f56bcddd2383955701b) on 2026-12-30 at 06:51 UTC. Both Windows ZIP URLs and SHA-256 digests matched the verified x64 and ARM64 downloads.
+- At 08:00 UTC the [Microsoft Store catalogue](https://displaycatalog.mp.microsoft.com/v7.0/products/9P2XGGT0T8D3?market=US&languages=en-US) still offered 1.3.35.0 for x64 only. The 1.3.67 release workflow excludes Store submissions.
+
 ## 2026-12-29_235333_1798584813 — Rookparcel 1.3.67 published
 
 - [GitHub](https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.67) marked 1.3.67 stable on 2026-12-29 at 22:28 UTC. Closed [#46](https://github.com/Balls0fSteel/Rookparcel/issues/46). Name, Size and Priority sort the Add dialog on Windows, macOS, Linux, FreeBSD and the Web UI.
