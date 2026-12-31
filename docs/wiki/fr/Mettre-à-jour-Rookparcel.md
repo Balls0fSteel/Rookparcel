@@ -37,6 +37,13 @@ Pour une installation pour tous (dans `C:\Program Files`), Windows demande les d
 
 Téléchargez le nouveau `rookparcel-<version>-windows-x64-setup.exe` et lancez-le. Il trouve le Rookparcel installé et s'installe par-dessus, en gardant le dossier, le mode (pour vous ou pour tous), les réglages et les torrents. Quittez d'abord Rookparcel, sinon l'installeur vous le demande. Voir [Installer Rookparcel](Installer-Rookparcel#installer-par-dessus-une-ancienne-version).
 
+### WinGet / Scoop
+
+Quittez Rookparcel avant la mise à jour.
+
+- **WinGet** — `winget upgrade --id DukeCorp1996.Rookparcel -e --source winget`
+- **Scoop** — `scoop update rookparcel`
+
 ### Zip Windows
 
 Une copie du zip ne se met pas à jour toute seule. Sa question propose d'ouvrir la page de téléchargement.

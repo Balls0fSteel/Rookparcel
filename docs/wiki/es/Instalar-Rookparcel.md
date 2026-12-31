@@ -34,6 +34,23 @@ La ventana en Linux y los BSD es la versión GTK; en macOS es una aplicación na
 
 Ambos son los mismos programas. Rookparcel necesita Windows 10 de 64 bits o posterior. Windows 11 en Arm ejecuta la compilación x64.
 
+### WinGet
+
+WinGet ejecuta el instalador de Windows. SmartScreen puede pedirle confirmación. Las versiones nuevas pueden aparecer en WinGet más tarde que en GitHub.
+
+```powershell
+winget install --id DukeCorp1996.Rookparcel -e --source winget
+```
+
+### Scoop
+
+Scoop instala la versión portátil del archivo zip.
+
+```powershell
+scoop bucket add rookparcel https://github.com/Balls0fSteel/scoop-rookparcel
+scoop install rookparcel/rookparcel
+```
+
 ### Ejecutar el instalador
 
 1. Ejecute `rookparcel-<version>-windows-x64-setup.exe`.

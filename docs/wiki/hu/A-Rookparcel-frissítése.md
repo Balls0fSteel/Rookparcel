@@ -37,6 +37,13 @@ Egy mindenkinek szóló telepítésnél (a `C:\Program Files` mappában) a Windo
 
 Töltse le az új `rookparcel-<version>-windows-x64-setup.exe` fájlt, és futtassa. Megtalálja a telepített Rookparcelt, és a régi fölé telepít, megtartva a mappát, a módot (saját részre vagy mindenkinek), a beállításokat és a torrenteket. Előbb lépjen ki a Rookparcelből, különben a telepítő kéri. Lásd: [A Rookparcel telepítése](A-Rookparcel-telepítése#telepítés-régebbi-verzió-fölé).
 
+### WinGet / Scoop
+
+Frissítés előtt lépjen ki a Rookparcelből.
+
+- **WinGet** — `winget upgrade --id DukeCorp1996.Rookparcel -e --source winget`
+- **Scoop** — `scoop update rookparcel`
+
 ### Windows zip
 
 A zipből futó példány nem frissíti magát. A kérdése a letöltési oldal megnyitását ajánlja.

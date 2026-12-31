@@ -37,6 +37,13 @@ En una instalación para todos los usuarios (en `C:\Program Files`), Windows pid
 
 Descargue el nuevo `rookparcel-<version>-windows-x64-setup.exe` y ejecútelo. Encuentra el Rookparcel instalado e instala encima, conservando la carpeta, el modo (para usted o para todos), los ajustes y los torrents. Cierre Rookparcel antes, o el instalador se lo pedirá. Consulte [Instalar Rookparcel](Instalar-Rookparcel#instalar-sobre-una-versión-anterior).
 
+### WinGet / Scoop
+
+Cierre Rookparcel antes de actualizar.
+
+- **WinGet** — `winget upgrade --id DukeCorp1996.Rookparcel -e --source winget`
+- **Scoop** — `scoop update rookparcel`
+
 ### Zip de Windows
 
 Una copia del zip no se actualiza sola. Su pregunta ofrece abrir la página de descarga.

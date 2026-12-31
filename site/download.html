@@ -86,6 +86,9 @@
         <p>To switch on this PC, exit the Store app completely. In the regular Windows edition (1.3.60 or later), choose <strong>File &gt; Export/Import &gt; Import Backup...</strong> and select the Microsoft Store edition as the source. Check your torrents before uninstalling the Store app. <a href="faq.html#settings">Backups and moving between editions</a>.</p>
       </div>
       <p class="cta-buttons"><a class="btn btn-ghost btn-small" href="https://apps.microsoft.com/detail/9P2XGGT0T8D3">Get it from the Microsoft Store</a></p>
+      <h3 id="winget">WinGet</h3>
+      <pre class="cmd"><code>winget install --id DukeCorp1996.Rookparcel -e --source winget</code></pre>
+      <p>WinGet runs the Windows installer. SmartScreen may ask for confirmation. The WinGet catalog can lag behind GitHub releases.</p>
       <h3 id="scoop">Scoop</h3>
       <p>With <a href="https://scoop.sh/">Scoop</a>, from Rookparcel's own bucket:</p>
       <pre class="cmd"><code>scoop bucket add rookparcel https://github.com/Balls0fSteel/scoop-rookparcel
@@ -166,6 +169,7 @@ scoop install rookparcel/rookparcel</code></pre>
       <ul>
         <li><strong>Installer:</strong> run the new installer. It upgrades the installed copy in place.</li>
         <li><strong>Microsoft Store:</strong> Windows updates it; Help &gt; Check for Updates opens its Store page.</li>
+        <li><strong>WinGet</strong> — Quit Rookparcel before updating. <code>winget upgrade --id DukeCorp1996.Rookparcel -e --source winget</code></li>
         <li><strong>Scoop:</strong> <code>scoop update rookparcel</code>.</li>
         <li><strong>Portable zip:</strong> quit Rookparcel, then replace <code>rookparcel.exe</code> and <code>rookparcel-nox.exe</code> with the new ones by hand. Your settings stay where they are (in portable mode, leave the rest of that folder as it is).</li>
         <li><strong>AppImage:</strong> replace the old file with the new one.</li>

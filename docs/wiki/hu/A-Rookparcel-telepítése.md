@@ -34,6 +34,23 @@ Linuxon és a BSD-ken az ablak a GTK-s változat, macOS-en natív Mac-alkalmazá
 
 Mindkettő ugyanazokat a programokat tartalmazza. A Rookparcelhez 64 bites Windows 10 vagy újabb szükséges. Az Arm-alapú Windows 11 az x64-es változatot futtatja.
 
+### WinGet
+
+A WinGet a Windows-telepítőt futtatja. A SmartScreen megerősítést kérhet. Az új verziók később jelenhetnek meg a WinGetben, mint a GitHubon.
+
+```powershell
+winget install --id DukeCorp1996.Rookparcel -e --source winget
+```
+
+### Scoop
+
+A Scoop a hordozható változatot telepíti a zip fájlból.
+
+```powershell
+scoop bucket add rookparcel https://github.com/Balls0fSteel/scoop-rookparcel
+scoop install rookparcel/rookparcel
+```
+
 ### A telepítő futtatása
 
 1. Futtassa a `rookparcel-<version>-windows-x64-setup.exe` fájlt.

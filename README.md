@@ -105,7 +105,17 @@ Download [Rookparcel 1.3.67](https://github.com/Balls0fSteel/Rookparcel/releases
 | macOS, Apple silicon or Intel | `Rookparcel-<version>-macos.dmg` | `Rookparcel.app` (macOS 26 Tahoe or newer). It is ad-hoc signed, so macOS has to be told to open it the first time: `How to open Rookparcel.html` in the disk image has the steps |
 | macOS, headless | `rookparcel-nox-<version>-macos-<arch>.tar.gz` | `rookparcel-nox` for Apple silicon and Intel |
 
-On Windows, Rookparcel is also in the [Microsoft Store](https://apps.microsoft.com/detail/9P2XGGT0T8D3): the GUI for x64 PCs, signed by the Store and updated by Windows, a version behind at times while Microsoft reviews a new one. With Scoop: `scoop bucket add rookparcel https://github.com/Balls0fSteel/scoop-rookparcel`, then `scoop install rookparcel/rookparcel` (the zip; [packaging/scoop](packaging/scoop/README.md)).
+On Windows, Rookparcel is also in the [Microsoft Store](https://apps.microsoft.com/detail/9P2XGGT0T8D3): the GUI for x64 PCs, signed by the Store and updated by Windows, a version behind at times while Microsoft reviews a new one.
+
+**WinGet** runs the Windows installer. SmartScreen may ask for confirmation. New releases can take a few days to appear in the catalog.
+
+```powershell
+winget install --id DukeCorp1996.Rookparcel -e --source winget
+```
+
+To update, quit Rookparcel and run `winget upgrade --id DukeCorp1996.Rookparcel -e --source winget`.
+
+With Scoop: `scoop bucket add rookparcel https://github.com/Balls0fSteel/scoop-rookparcel`, then `scoop install rookparcel/rookparcel` (the zip; [packaging/scoop](packaging/scoop/README.md)).
 
 The release files are not code-signed, so Windows SmartScreen and macOS Gatekeeper warn the first time; the [install guide](https://balls0fsteel.github.io/Rookparcel/install.html) walks through each system. How the files are made: [docs/RELEASING.md](docs/RELEASING.md).
 

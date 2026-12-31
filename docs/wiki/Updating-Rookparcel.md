@@ -35,6 +35,13 @@ For an installation for everyone (in `C:\Program Files`), Windows asks for admin
 
 Download the new `rookparcel-<version>-windows-x64-setup.exe` and run it. It finds the installed Rookparcel and installs over it, keeping the folder, the mode (for you or for everyone), the settings and the torrents. Exit Rookparcel first, or the setup asks you to. See [Installing Rookparcel](Installing-Rookparcel#installing-over-an-older-version).
 
+### WinGet / Scoop
+
+Quit Rookparcel before updating.
+
+- **WinGet** — `winget upgrade --id DukeCorp1996.Rookparcel -e --source winget`
+- **Scoop** — `scoop update rookparcel`
+
 ### Windows zip
 
 A zip copy does not update itself. Its question offers to open the download page.
