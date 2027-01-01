@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2027-01-01_015804_1798765084
+Updated: 2027-01-01_020930_1798765770
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -19,7 +19,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Now
 
-- **[1.3.77 release checks](docs/work/release-1.3.77.md).** [Batch review](docs/work/done/batch-add.md) tested with 1,000 inputs on all four clients, including interrupted remote sessions. Remote protocol 32 requires upgrading both ends together. Peer ID unchanged.
+- **[1.3.78 release checks](docs/work/release-1.3.78.md).** [Batch review](docs/work/done/batch-add.md) tested with 1,000 inputs on all four clients, including interrupted remote sessions. Remote protocol 32 requires upgrading both ends together. Peer ID unchanged.
 - **1.3.71–1.3.73.** [Automatic .torrent moves](docs/work/done/torrent-copy-safety.md), [Move Storage](docs/work/done/move-storage-safety.md) and [Delete Data](docs/work/done/delete-data-review.md) check files before removal.
 - **[1.3.67 published](docs/releases/1.3.67.md).** [Add dialog sorting, #46](docs/work/done/add-sort.md) shipped on all frontends. Protocol 31 and peer ID `-RP1017-` are unchanged.
 - **[1.3.65](docs/work/done/release-1.3.65.md).** Answer [#44](https://github.com/Balls0fSteel/Rookparcel/issues/44) on per-torrent Auto Shutdown and [#42](https://github.com/Balls0fSteel/Rookparcel/issues/42) on IP filter logging. Still to try by hand are macOS consent and real Windows and Mac shutdowns.

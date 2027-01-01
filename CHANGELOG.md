@@ -4,9 +4,13 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2027-01-01_020930_1798765770 — FreeBSD folder checks and language order (1.3.78)
+
+FreeBSD returns EMLINK when a link blocks directory traversal. Delete Data now skips that path without a spurious error. Reordered 45 language tables without changing their text. The 1.3.77 candidate stopped before tagging. See [1.3.78](docs/releases/1.3.78.md).
+
 ## 2027-01-01_015804_1798765084 — Rookparcel 1.3.77 release candidate
 
-Since 1.3.67, all four clients support batch review, including remote sessions on protocol 32. Delete Data, Move Storage and automatic torrent moves protect changed files. See the [release notes](docs/releases/1.3.77.md).
+Since 1.3.67, all four clients support batch review, including remote sessions on protocol 32. Delete Data, Move Storage and automatic torrent moves protect changed files. See the [release notes](docs/releases/1.3.78.md).
 
 ## 2026-12-31_164109_1798731669 — Large batches and interrupted remote sessions (1.3.77)
 

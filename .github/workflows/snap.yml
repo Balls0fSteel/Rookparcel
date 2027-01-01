@@ -1,0 +1,61 @@
+name: Build and test Snaps
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Stable release tag (vX.Y.Z)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  snap:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      TAG: ${{ inputs.tag }}
+      CARGO_INCREMENTAL: 0
+    steps:
+      - name: Require a stable release tag
+        run: '[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - name: Prepare disposable core24 runner
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev libssl-dev desktop-file-utils snapd xvfb xauth dbus-user-session
+          sudo systemctl start snapd.socket
+          sudo snap wait system seed.loaded
+          sudo systemctl start "user@$(id -u).service"
+      - name: Build native packages and check embedded versions
+        id: packages
+        run: |
+          nice -n 19 packaging/snap/build.sh nox
+          nice -n 19 packaging/snap/build.sh gtk
+          for name in rookparcel-nox rookparcel; do
+            test -s "dist/${name}_${TAG#v}_$(dpkg --print-architecture).snap"
+          done
+          shasum -a 256 dist/*.snap
+      - uses: actions/upload-artifact@v7
+        with:
+          name: snaps-${{ inputs.tag }}-${{ matrix.runner }}
+          path: dist/*.snap
+          if-no-files-found: error
+      - name: Check confined service, transfer and recovery
+        run: |
+          sudo snap install --dangerous dist/rookparcel-nox_*.snap
+          nice -n 19 packaging/snap/nox/smoke.sh
+      - name: Check confined desktop, file handoff and restart
+        if: always() && !cancelled() && steps.packages.outcome == 'success'
+        run: |
+          sudo snap install --dangerous dist/rookparcel_*.snap
+          nice -n 19 packaging/snap/smoke.sh

@@ -181,7 +181,10 @@ mod os {
                 relative.push(name);
                 let name = CString::new(name.as_bytes())?;
                 dir = match open_at(&dir, &name, true) {
-                    Err(e) if matches!(e.raw_os_error(), Some(libc::ENOTDIR | libc::ELOOP)) => {
+                    // FreeBSD reports EMLINK for a symlink rejected by O_NOFOLLOW.
+                    Err(e)
+                        if matches!(e.raw_os_error(), Some(libc::ENOTDIR | libc::ELOOP | libc::EMLINK)) =>
+                    {
                         return Ok(None);
                     }
                     result => result?,

@@ -1,4 +1,4 @@
-# Release 1.3.77
+# Release 1.3.78
 
 Publish the batch review and storage fixes on every available channel.
 
