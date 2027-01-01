@@ -202,6 +202,11 @@ announces a release whose files are not there yet). Check it with
 
 ## Deploying
 
+The Pages build reads the optional GitHub Actions repository variable
+`GOOGLE_SITE_VERIFICATION`. Set it to the public content value from Search Console’s
+HTML tag for the project URL prefix. Only the root homepage receives the tag.
+Keep it in place across releases so Google can recheck ownership.
+
 `.github/workflows/pages.yml` builds and deploys on:
 
 - a push to `main` that changes `site/`, the workflow or `assets/patina-icons/app-icon.txt`;

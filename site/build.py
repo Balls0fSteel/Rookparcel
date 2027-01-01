@@ -1441,11 +1441,16 @@ def build(out: Path, releases: Optional[list], repo: str, base_path: str) -> lis
     html_files = sorted(page.relative_to(out) for page in out.rglob("*.html"))
     pages = {rel: page_url(base, rel) for rel in html_files if rel.name != "404.html"}
     write_sitemap(out, pages)
+    verification = os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip()
+    if verification and not re.fullmatch(r"[A-Za-z0-9_-]+", verification):
+        raise BuildError("GOOGLE_SITE_VERIFICATION must contain only the verification value")
     for rel in html_files:
         page = out / rel
         blocks = dict(by_lang[lang_of(rel)])
         blocks["langs"] = lang_menu(rel, out)
         blocks["alternates"] = search_links(rel, pages)
+        if verification and rel == Path("index.html"):
+            blocks["alternates"] += f'\n<meta name="google-site-verification" content="{verification}">'
         text = page.read_text(encoding="utf-8")
         text = fill(text, blocks, str(rel))
         text = add_image_sizes(text, page, out, warnings)

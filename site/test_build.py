@@ -13,6 +13,7 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 # loaded by path: "site" and "build" are also names of installed modules
@@ -583,6 +584,25 @@ class WholeBuild(unittest.TestCase):
             for page, group in [(home, "hero-support"), (donate, "cta-buttons")]:
                 row = page.split(f'<p class="{group}">', 1)[1].split("</p>", 1)[0]
                 self.assertCountEqual(re.findall(r'href="([^"]+)"', row), links, code)
+
+    def test_search_console_verification_only_on_root_homepage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "_site"
+            with patch.dict(b.os.environ, GOOGLE_SITE_VERIFICATION="test_example-123"):
+                b.build(out, SAMPLE, REPO, "/Rookparcel/")
+            tag = '<meta name="google-site-verification" content="test_example-123">'
+            for path in out.rglob("*.html"):
+                text = path.read_text(encoding="utf-8")
+                if path == out / "index.html":
+                    self.assertEqual(text.split("</head>")[0].count(tag), 1)
+                else:
+                    self.assertNotIn("google-site-verification", text, path)
+            with patch.dict(b.os.environ, GOOGLE_SITE_VERIFICATION=""):
+                b.build(out, SAMPLE, REPO, "/Rookparcel/")
+                self.assertNotIn("google-site-verification", (out / "index.html").read_text(encoding="utf-8"))
+            with patch.dict(b.os.environ, GOOGLE_SITE_VERIFICATION='<meta name="bad">'):
+                with self.assertRaises(b.BuildError):
+                    b.build(out, SAMPLE, REPO, "/Rookparcel/")
 
     def test_sitemap_and_translated_pages(self):
         with tempfile.TemporaryDirectory() as tmp:
