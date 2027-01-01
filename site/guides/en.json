@@ -3,7 +3,7 @@
   "related": "Related guides",
   "benchmarks": "See measurements and test conditions",
   "memory": "Memory after restart with 10,000 idle torrents",
-  "unit": "MB",
+  "unit": "MiB",
   "pages": {
     "utorrent-alternative": {
       "label": "Explore the classic interface",
@@ -24,20 +24,21 @@
         ]
       ],
       "note": "Rookparcel is an independent client with its own peer ID. Check that your private tracker allows it before switching.",
-      "reference": "Tour the main window"
+      "reference": "Tour the main window",
+      "summary": "Find the queue, file priorities and RSS feeds in the familiar Windows layout. See what changes with a new engine."
     },
     "rookparcel-vs-qbittorrent": {
       "label": "Compare with qBittorrent",
       "title": "Rookparcel vs qBittorrent",
-      "intro": "How much memory does a large queue need? We ran both clients without a desktop interface on the same Linux server in November 2026.",
+      "intro": "Which client fits a large queue? We tested Rookparcel 1.3.78 and qBittorrent 5.1.4 on the same Linux server on 1 January 2027.",
       "sections": [
         [
-          "After a restart",
-          "With 10,000 generated torrents, Rookparcel 1.2.76 used 67.5 MB of resident memory and qBittorrent 5.1.4 used 612 MB. The full list appeared in 0.22 seconds and 1.62 seconds respectively."
+          "Adding and restoring 10,000 torrents",
+          "Adding the library took 2.50 s in Rookparcel and 2.26 s in qBittorrent. After a restart, Rookparcel listed every torrent in 0.33 s and used 74.8 MiB of resident memory at idle. qBittorrent took 1.74 s and used 611.3 MiB."
         ],
         [
-          "Adding the same library",
-          "qBittorrent took 2.0 seconds to add the torrents. Rookparcel took 5.4 seconds. After a fix, a separate test on another server measured 1.59 seconds for Rookparcel 1.2.77 and 2.16 for qBittorrent."
+          "Downloading 2 GiB from one local peer",
+          "From the first byte to completion, Rookparcel took 2.60 s and qBittorrent took 2.56 s. Across five downloads, median CPU time per GiB for the whole job was 1.88 s and 2.66 s respectively. Internet speeds depend on your connection and peers."
         ],
         [
           "Before you switch",
@@ -45,7 +46,8 @@
         ]
       ],
       "note": "The memory figures are medians of three runs with no transfers. Desktop windows, active peers and disk caches change memory use.",
-      "reference": "Check supported API calls"
+      "reference": "Check supported API calls",
+      "summary": "Compare memory use, startup time and CPU cost on the same Linux server. Check whether your automation will work."
     },
     "migrate-from-qbittorrent": {
       "label": "Move from qBittorrent",
@@ -66,7 +68,8 @@
         ]
       ],
       "note": "Keep qBittorrent closed while Rookparcel uses the same files. Incomplete files with a .!qB suffix can be renamed when a torrent runs. Missing pieces still need to download.",
-      "reference": "Find the backup folder on your system"
+      "reference": "Find the backup folder on your system",
+      "summary": "Find BT_backup and see how categories, tags and seeding goals carry over."
     },
     "migrate-from-utorrent": {
       "label": "Move from µTorrent",
@@ -87,7 +90,8 @@
         ]
       ],
       "note": "Leave µTorrent closed while Rookparcel uses the data. Partial .!ut files may be renamed when transfers start. Only missing or damaged pieces need downloading.",
-      "reference": "Read the full import guide"
+      "reference": "Read the full import guide",
+      "summary": "Locate resume.dat, reconnect your drives and let Rookparcel verify the files you have."
     },
     "large-torrent-libraries": {
       "label": "Manage 10,000+ torrents",
@@ -96,7 +100,7 @@
       "sections": [
         [
           "What stays in memory",
-          "Our November 2026 Linux test measured 310 MB just after adding 10,000 generated torrents to rookparcel-nox 1.2.76. After a restart that fell to 67.5 MB. No peers were transferring data."
+          "In our January 2027 Linux test, rookparcel-nox 1.3.78 used 337.1 MiB of resident memory once the queue of 10,000 generated torrents settled. After restarting, it used 74.8 MiB. No peers were transferring data."
         ],
         [
           "Organize a batch",
@@ -108,7 +112,8 @@
         ]
       ],
       "note": "A queue of 10,000 entries is different from 10,000 simultaneous transfers. Test with your own mix of active torrents, files and drives.",
-      "reference": "Organize and filter your torrents"
+      "reference": "Organize and filter your torrents",
+      "summary": "Review batches, sort torrents with labels and tags, and keep the disk responsive during long checks."
     },
     "gaming-low-ping": {
       "label": "Keep ping low while gaming",
@@ -129,7 +134,8 @@
         ]
       ],
       "note": "In a controlled test with half a second of buffering, ping dropped from about 480 ms to 10 ms while retaining 80–92% of line speed. Results depend on the connection. The feature sends probes to a router or fallback hosts. BSD uses uTP feedback.",
-      "reference": "How the probes and limits work"
+      "reference": "How the probes and limits work",
+      "summary": "Compare ping with and without automatic speed limits on the same game server."
     },
     "raspberry-pi-nas": {
       "label": "Set up a Raspberry Pi or NAS",
@@ -150,7 +156,31 @@
         ]
       ],
       "note": "The published server benchmarks were run on an x86-64 cloud server. Actual Pi and NAS performance depends on the processor, storage and workload.",
-      "reference": "Docker commands, volumes and ports"
+      "reference": "Docker commands, volumes and ports",
+      "summary": "Run the daemon in Docker, keep the queue across restarts and connect to the Web UI."
+    },
+    "rookparcel-vs-transmission": {
+      "label": "Compare with Transmission",
+      "title": "Rookparcel vs Transmission",
+      "intro": "Choosing a torrent client for a home server? Compare memory use before and after a restart, then check how you’ll control the queue.",
+      "sections": [
+        [
+          "Start with an empty queue",
+          "In our November 2026 Linux test, Rookparcel 1.2.76 used 16.0 MiB of resident memory with no torrents. Transmission 4.1.1 used 21.8 MiB. On a small server, leave room for active downloads and the disk cache too."
+        ],
+        [
+          "What changes with 10,000 torrents?",
+          "After adding the same idle library, the two daemons used similar amounts of memory (310.0 and 329.3 MiB). After restarting, Rookparcel used 67.5 MiB and Transmission used 328.0 MiB. Both restored the entire list."
+        ],
+        [
+          "Check your remote controls",
+          "If your scripts rely on Transmission RPC, keep Transmission until you can adapt them. Rookparcel offers its own Web UI. For Sonarr or Radarr, select the qBittorrent client type and test one download before moving your queue."
+        ]
+      ],
+      "note": "These are medians of three runs on one x86-64 server. The test excluded desktop interfaces and active peers. Measure your own workload on a Raspberry Pi or NAS.",
+      "reference": "Check Sonarr and Radarr compatibility",
+      "summary": "See how the size of your queue affects memory use and which remote controls you can keep.",
+      "conditions": "Linux daemons · November 2026"
     }
   },
   "preview": "Enlarge the Windows screenshot",
@@ -161,6 +191,16 @@
     "gaming": "Keep-ping-low",
     "docker": "Docker"
   },
-  "conditions": "Linux daemons · November 2026",
-  "local": "This example keeps the Web UI on the server. Open http://127.0.0.1:8080 there, or forward port 8080 over SSH to your computer."
+  "conditions": "Linux daemons · January 2027",
+  "local": "This example keeps the Web UI on the server. Open http://127.0.0.1:8080 there, or forward port 8080 over SSH to your computer.",
+  "index": {
+    "name": "Rookparcel guides",
+    "title": "A lightweight alternative to µTorrent and qBittorrent",
+    "intro": "Compare Rookparcel with qBittorrent, see what carries over from µTorrent, and choose a setup for your desktop, Raspberry Pi or NAS.",
+    "compare": "Compare clients",
+    "switch": "Move your library",
+    "setup": "Get more from your setup",
+    "warning": "Before importing, close the old client and check your private tracker’s rules. Rookparcel uses its own client ID.",
+    "install": "Install guide"
+  }
 }

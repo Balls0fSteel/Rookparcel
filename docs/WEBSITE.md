@@ -14,7 +14,9 @@ latest release from the GitHub releases API. The Pages workflow deploys the outp
 | Path | What |
 |---|---|
 | `site/index.html` | Home page with downloads, a Windows preview, support links, guides, memory comparison and an expandable feature list. Keep the list complete when a feature ships. |
-| `site/guides/<code>.json` | Localized text and wiki destinations for seven guides per language. The build reuses each home page’s header and footer and copies the Gaming screenshot from the wiki. |
+| `site/guides/<code>.json` | Text for the guide index and eight topic pages in each language. The build reuses each home page’s header and footer and copies the Gaming screenshot from the wiki. |
+| `guides.html` (built) | Comparison, migration and setup guides. Linked from the home page, documentation and every topic page in the same language. |
+| `sitemap.xml` (built) | All public HTML pages in all five languages, excluding the noindex error page. |
 | `site/news.html` | News: a short entry per release, newest first (below) |
 | `news.atom` (built) | The Atom feed of the news entries, written by the build from `news.html`; linked from `news.html` and the home page |
 | `site/download.html` | Every file of the release on offer, how to start each, SmartScreen and Gatekeeper, the daemon, checksums, updating |
@@ -45,7 +47,7 @@ of the window at 100 % scaling, run through an optimiser); the build gives every
 ## Languages
 
 English pages are at the root of `site/`; `site/fr/`, `es/`, `de/` and `hu/` hold translated
-copies of `index`, `download`, `install`, `faq`, `docs` and `donate` (News, Benchmarks and the
+copies of `index`, `download`, `install`, `faq`, `docs` and `donate` (News, Benchmarks, Privacy and the
 404 page are English only, and the translated pages link them with `hreflang="en"`). A
 translated page is the English one with `lang="<code>"`, `../` in front of `css/`, `img/`, `js/`,
 `news.html`, `benchmarks.html` and `news.atom`, the toolbar's Guide pointing at that language's
@@ -54,7 +56,8 @@ page changes, change its four copies too.**
 
 - `<!-- build:langs -->` (in the top bar) becomes the language list: the same page in each
   language where it exists, else that language's home page. `<!-- build:alternates -->` (in
-  `<head>`) becomes `<link rel="alternate" hreflang>` for the languages that have the page.
+  `<head>`) becomes a self-referencing canonical URL and absolute, reciprocal `hreflang` links
+  for the languages that have the page. English is the fallback (`x-default`) for translated pages.
   `build.py`'s `LANGS` and `WIKI_HOME` list the languages.
 - The texts the build writes (download buttons, file tables, "Starting it", dates) go through
   `t()`; `site/i18n/<code>.json` maps each English text to its translation, keeping `{name}`
@@ -64,6 +67,20 @@ page changes, change its four copies too.**
 - `install.js` takes its button texts from `data-back`, `data-next`, `data-all`, `data-one`,
   `data-step` and `data-done` on `#guide` (English when absent).
 - UI names on the translated pages come from the app's `crates/frontend/lang/<code>.lng`.
+
+### Adding a guide
+
+Give each distinct question one stable slug in `GUIDES`, place it once in `GUIDE_GROUPS`,
+then add the topic, summary, title and description to each language file. Link it from the
+README. Keep versions and dates next to measurements. Use the same run for both clients
+in a comparison and link to that run’s section on the benchmarks page.
+
+The build lists pages after generating all translations. It uses directory URLs for home
+pages and keeps the project path in every [canonical URL](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls),
+[language link](https://developers.google.com/search/docs/specialty/international/localized-versions)
+and [sitemap entry](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap).
+The public sitemap is [sitemap.xml](https://balls0fsteel.github.io/Rookparcel/sitemap.xml).
+The user-facing language menu still works in offline previews.
 
 ## Previewing it
 
@@ -102,7 +119,7 @@ markers is what the raw file shows, and the build replaces it. An unknown name f
 | Block | Where | Becomes |
 |---|---|---|
 | `hero-download` | home | Download button, release badge, date, notes and system-specific links. Windows shows the Store and the available installer and ZIP architectures. |
-| `guide-links`, `memory-chart` | home | Links to all seven guides in this language and the Linux daemon comparison from November 2026 |
+| `guide-links`, `memory-chart` | home | Links to all eight guides in this language and the January 2027 comparison with qBittorrent |
 | `release` | download | the version on offer, its badge and links; a newer pre-release, if any |
 | `files-windows`, `files-linux`, `files-macos` | download | that platform's files (name, kind, architecture, size) and how to start each kind, with the real file names |
 | `files-other` | download | release files the build does not recognise, if any |

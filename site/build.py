@@ -148,17 +148,32 @@ def lang_menu(rel: Path, out: Path) -> str:
             '<ul>' + "".join(items) + "</ul></nav>")
 
 
-def alternate_links(rel: Path, out: Path) -> str:
-    """<link rel="alternate" hreflang> for the languages that have this page."""
-    code = lang_of(rel)
-    up = "../" if code != "en" else ""
-    links = []
-    for c in LANGS:
-        folder = out if c == "en" else out / c
-        if (folder / rel.name).is_file():
-            href = up + ("" if c == "en" else c + "/") + rel.name
-            links.append(f'<link rel="alternate" hreflang="{c}" href="{esc(href)}">')
-    return "".join(links)
+def page_url(base: str, rel: Path) -> str:
+    """Use one URL per page, including directory URLs for the homepages."""
+    path = rel.as_posix()
+    return base + (path.removesuffix("index.html") if rel.name == "index.html" else path)
+
+
+def search_links(rel: Path, pages: dict) -> str:
+    """Canonical and reciprocal language links for the public HTML pages."""
+    if rel not in pages:
+        return ""
+    links = [f'<link rel="canonical" href="{esc(pages[rel])}">']
+    for code in LANGS:
+        target = Path(rel.name) if code == "en" else Path(code, rel.name)
+        if target in pages:
+            links.append(f'<link rel="alternate" hreflang="{code}" href="{esc(pages[target])}">')
+    if len(links) > 2 and Path(rel.name) in pages:
+        links.append(f'<link rel="alternate" hreflang="x-default" href="{esc(pages[Path(rel.name)])}">')
+    return "\n".join(links)
+
+
+def write_sitemap(out: Path, pages: dict) -> None:
+    root = ET.Element("urlset", xmlns="http://www.sitemaps.org/schemas/sitemap/0.9")
+    for href in pages.values():
+        ET.SubElement(ET.SubElement(root, "url"), "loc").text = href
+    ET.indent(root)
+    ET.ElementTree(root).write(out / "sitemap.xml", encoding="utf-8", xml_declaration=True)
 
 
 class BuildError(Exception):
@@ -469,11 +484,17 @@ GUIDES = {
     # slug: (toolbar symbol, wiki topic)
     "utorrent-alternative": ("general", "window"),
     "rookparcel-vs-qbittorrent": ("speed", "api"),
+    "rookparcel-vs-transmission": ("web-ui", "transmission"),
     "migrate-from-qbittorrent": ("downloading", "import"),
     "migrate-from-utorrent": ("downloading", "import"),
     "large-torrent-libraries": ("all-torrents", "manage"),
     "gaming-low-ping": ("speed", "gaming"),
     "raspberry-pi-nas": ("web-ui", "docker"),
+}
+GUIDE_GROUPS = {
+    "compare": ("rookparcel-vs-qbittorrent", "utorrent-alternative", "rookparcel-vs-transmission"),
+    "switch": ("migrate-from-qbittorrent", "migrate-from-utorrent"),
+    "setup": ("large-torrent-libraries", "gaming-low-ping", "raspberry-pi-nas"),
 }
 
 
@@ -488,24 +509,37 @@ def guide_links(data: dict, up: str, current: str = "") -> str:
     return '<ul class="guide-links">' + "".join(links) + '</ul>'
 
 
-def memory_chart(data: dict, up: str) -> str:
-    # Same November 2026 run as benchmarks.html, with one decimal place here.
+def memory_chart(data: dict, up: str, transmission: bool = False) -> str:
+    if transmission:
+        version, memory = "1.2.76", 67.5
+        other, other_memory = "Transmission 4.1.1", 328.0
+        conditions = data["pages"]["rookparcel-vs-transmission"]["conditions"]
+        anchor = "many-h"
+    else:
+        version, memory = "1.3.78", 74.8
+        other, other_memory = "qBittorrent 5.1.4", 611.3
+        conditions = data["conditions"]
+        anchor = "current"
     unit = esc(data["unit"])
-    value = "67.5" if _lang["code"] == "en" else "67,5"
+
+    def amount(value: float) -> str:
+        number = f"{value:.1f}"
+        return number if _lang["code"] == "en" else number.replace(".", ",")
+
     return f"""<figure class="memory-chart">
       <figcaption>{esc(data["memory"])}</figcaption>
-      <p>{esc(data["conditions"])}</p>
-      <div>Rookparcel 1.2.76 <strong>{value} {unit}</strong></div>
-      <div class="meter"><span style="width:11.03%"></span></div>
-      <div>qBittorrent 5.1.4 <strong>612 {unit}</strong></div>
+      <p>{esc(conditions)}</p>
+      <div>Rookparcel {version} <strong>{amount(memory)} {unit}</strong></div>
+      <div class="meter"><span style="width:{100 * memory / other_memory:.2f}%"></span></div>
+      <div>{other} <strong>{amount(other_memory)} {unit}</strong></div>
       <div class="meter"><span style="width:100%"></span></div>
-      <a href="{up}benchmarks.html#many-h" hreflang="en">{esc(data["benchmarks"])}</a>
+      <a href="{up}benchmarks.html#{anchor}" hreflang="en">{esc(data["benchmarks"])}</a>
     </figure>"""
 
 
 def guide_visual(slug: str, topic: str, data: dict, up: str) -> str:
-    if topic in ("api", "manage"):
-        return memory_chart(data, up)
+    if topic in ("api", "manage", "transmission"):
+        return memory_chart(data, up, transmission=topic == "transmission")
     if topic == "docker":
         visual = r"""<pre><code>docker run -d --name rookparcel \
   --restart unless-stopped --stop-timeout 60 \
@@ -531,6 +565,52 @@ docker logs rookparcel</code></pre>"""
             f'<img src="{up}img/{image}" alt="{esc(alt)}"></a>')
 
 
+def guide_header(head: str, page: dict) -> str:
+    title = esc(page["title"])
+    if "Rookparcel" not in title:
+        title += " · Rookparcel"
+    head = re.sub(r"<title>.*?</title>", lambda m: f"<title>{title}</title>", head)
+    return re.sub(r'<meta name="description".*?>',
+                  lambda m: f'<meta name="description" content="{esc(page["intro"])}">', head)
+
+
+def guide_index(data: dict, up: str) -> str:
+    index = data["index"]
+    groups = []
+    for group, slugs in GUIDE_GROUPS.items():
+        items = []
+        for slug in slugs:
+            page = data["pages"][slug]
+            icon = GUIDES[slug][0]
+            items.append(f"""<li>
+        <h3><svg class="ico ico-teal" aria-hidden="true"><use href="{up}img/icons.svg#i-{icon}"/></svg>
+          <a href="{slug}.html">{esc(page["title"])}</a></h3>
+        <p>{esc(page["summary"])}</p>
+      </li>""")
+        warning = f'<p class="note">{esc(index["warning"])}</p>' if group == "switch" else ""
+        groups.append(f"""<section class="guide-group" aria-labelledby="{group}">
+      <h2 id="{group}">{esc(index[group])}</h2>
+      <ul>{"".join(items)}</ul>
+      {warning}
+    </section>""")
+    return f"""<main id="main">
+  <div class="page-head">
+    <div class="wrap guide-intro">
+      <div>
+        <h1>{esc(index["title"])}</h1>
+        <p>{esc(index["intro"])}</p>
+        <div class="cta-buttons">
+          <a class="btn btn-primary" href="download.html">{esc(data["download"])}</a>
+          <a href="install.html">{esc(index["install"])}</a>
+        </div>
+      </div>
+      <img src="{up}img/icon-256.png" alt="">
+    </div>
+  </div>
+  <div class="wrap">{"".join(groups)}</div>
+</main>"""
+
+
 def write_guides(out: Path, code: str) -> dict:
     folder = out if code == "en" else out / code
     up = "" if code == "en" else "../"
@@ -541,13 +621,13 @@ def write_guides(out: Path, code: str) -> dict:
     home = (folder / "index.html").read_text(encoding="utf-8")
     head, body = home.split('<main id="main">')
     footer = body.split('</main>')[1]
+    landing = guide_header(head, data["index"]) + guide_index(data, up) + footer
+    (folder / "guides.html").write_text(landing, encoding="utf-8", newline="\n")
     for slug, (_, topic) in GUIDES.items():
         page = data["pages"][slug]
         title, intro = esc(page["title"]), esc(page["intro"])
-        header = re.sub(r"<title>.*?</title>", lambda m: f"<title>{title} · Rookparcel</title>", head)
-        header = re.sub(r'<meta name="description".*?>',
-                        lambda m: f'<meta name="description" content="{intro}">', header)
-        if topic == "api":
+        header = guide_header(head, page)
+        if topic in ("api", "transmission"):
             ref = "https://github.com/Balls0fSteel/Rookparcel/blob/main/docs/INTEGRATIONS.md"
         else:
             ref = "https://github.com/Balls0fSteel/Rookparcel/wiki/" + urllib.parse.quote(data["wiki"][topic])
@@ -558,6 +638,7 @@ def write_guides(out: Path, code: str) -> dict:
         text = f"""{header}<main id="main">
   <article>
     <div class="page-head"><div class="wrap">
+      <a class="guide-back" href="guides.html"><span aria-hidden="true">←</span> {esc(data["index"]["name"])}</a>
       <h1>{title}</h1>
       <p>{intro}</p>
       <a class="btn btn-primary" href="{download}">{esc(data["download"])}</a>
@@ -1356,11 +1437,15 @@ def build(out: Path, releases: Optional[list], repo: str, base_path: str) -> lis
             warnings.extend(f"site/i18n/{code}.json: no translation for {s!r}"
                             for s in sorted(_lang["missing"]))
     set_lang("en")
-    for page in sorted(out.rglob("*.html")):
-        rel = page.relative_to(out)
+    base = site_url_for(repo)
+    html_files = sorted(page.relative_to(out) for page in out.rglob("*.html"))
+    pages = {rel: page_url(base, rel) for rel in html_files if rel.name != "404.html"}
+    write_sitemap(out, pages)
+    for rel in html_files:
+        page = out / rel
         blocks = dict(by_lang[lang_of(rel)])
         blocks["langs"] = lang_menu(rel, out)
-        blocks["alternates"] = alternate_links(rel, out)
+        blocks["alternates"] = search_links(rel, pages)
         text = page.read_text(encoding="utf-8")
         text = fill(text, blocks, str(rel))
         text = add_image_sizes(text, page, out, warnings)
@@ -1372,7 +1457,7 @@ def build(out: Path, releases: Optional[list], repo: str, base_path: str) -> lis
     with open(out / "update.txt", "w", encoding="utf-8", newline="\n") as f:
         f.write(update_manifest(stable, pre, repo, held_releases(parsed, stable)))
     with open(out / NEWS_FEED, "w", encoding="utf-8", newline="\n") as f:
-        f.write(atom_feed(news, site_url_for(repo)))
+        f.write(atom_feed(news, base))
     (out / ".nojekyll").write_bytes(b"")
 
     warnings.extend(check_links(out, base_path))

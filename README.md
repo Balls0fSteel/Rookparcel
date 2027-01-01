@@ -10,6 +10,7 @@
 
 ## What would you like to do?
 
+- **[Compare clients](https://balls0fsteel.github.io/Rookparcel/guides.html).** See how Rookparcel compares with [qBittorrent](https://balls0fsteel.github.io/Rookparcel/rookparcel-vs-qbittorrent.html) and [Transmission](https://balls0fsteel.github.io/Rookparcel/rookparcel-vs-transmission.html) on a Linux server, or [tour the classic Windows interface](https://balls0fsteel.github.io/Rookparcel/utorrent-alternative.html).
 - **Switch clients.** Import from [µTorrent](https://balls0fsteel.github.io/Rookparcel/migrate-from-utorrent.html) or [qBittorrent](https://balls0fsteel.github.io/Rookparcel/migrate-from-qbittorrent.html). Close the old client first. Rookparcel checks the files in place and keeps labels, priorities and statistics.
 - **Manage [10,000+ torrents](https://balls0fsteel.github.io/Rookparcel/large-torrent-libraries.html).** Review a batch before adding it, organize torrents with labels and tags, and limit disk use during rechecks.
 - **[Keep ping low while gaming](https://balls0fsteel.github.io/Rookparcel/gaming-low-ping.html).** Let Rookparcel slow transfers when your connection starts to queue packets and speed up again when it clears.
@@ -17,12 +18,12 @@
 
 ### How much memory does a large library use?
 
-| Linux daemon, 10,000 idle torrents | Memory after restart | Time to list all torrents |
-|---|---:|---:|
-| Rookparcel 1.2.76 | 67.5 MB | 0.22 s |
-| qBittorrent 5.1.4 | 612 MB | 1.62 s |
+| Linux daemon, 10,000 idle torrents | Add all | Restart and list all | Memory after restart |
+|---|---:|---:|---:|
+| Rookparcel 1.3.78 | 2.50 s | 0.33 s | 74.8 MiB |
+| qBittorrent 5.1.4 | 2.26 s | 1.74 s | 611.3 MiB |
 
-We ran both daemons on the same server in November 2026 with generated torrents and no transfers. Desktop and active download workloads differ. [Compare the two clients](https://balls0fsteel.github.io/Rookparcel/rookparcel-vs-qbittorrent.html) or [reproduce the benchmark](docs/BENCHMARKS.md).
+qBittorrent added the library faster. Rookparcel restored it faster and used less resident memory. These are medians of three runs on the same server on 1 January 2027 with generated torrents and no transfers. Desktop and active download workloads differ. [See the transfer tests](https://balls0fsteel.github.io/Rookparcel/benchmarks.html#current) or [reproduce the benchmark](docs/BENCHMARKS.md).
 
 > [!NOTE]
 > **Rookparcel 1.3.78 is the latest stable release.** Most testing so far has been by the author. The Windows downloads on GitHub are unsigned. The Mac app is ad-hoc signed and has no Apple notarization. [Check private tracker rules](#will-the-client-get-me-banned-on-a-private-tracker) before importing.

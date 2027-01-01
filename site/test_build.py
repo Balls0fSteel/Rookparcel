@@ -7,6 +7,7 @@ whole build from site/testdata/releases.json (a made-up releases answer).
 import importlib.util
 import json
 import re
+import statistics
 import sys
 import tempfile
 import unittest
@@ -583,15 +584,41 @@ class WholeBuild(unittest.TestCase):
                 row = page.split(f'<p class="{group}">', 1)[1].split("</p>", 1)[0]
                 self.assertCountEqual(re.findall(r'href="([^"]+)"', row), links, code)
 
+    def test_sitemap_and_translated_pages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "_site"
+            b.build(out, SAMPLE, "Example/Client", "/Client/")
+            base = "https://example.github.io/Client/"
+            public = {p.relative_to(out): base + p.relative_to(out).as_posix().removesuffix("index.html")
+                      for p in out.rglob("*.html") if p.name != "404.html"}
+            root = ET.parse(out / "sitemap.xml").getroot()
+            ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+            self.assertEqual(root.tag, "{" + ns["s"] + "}urlset")
+            locations = [node.text for node in root.findall("s:url/s:loc", ns)]
+            self.assertCountEqual(locations, public.values())
+            self.assertEqual(len(locations), len(set(locations)))
+            self.assertNotIn('rel="canonical"', (out / "404.html").read_text(encoding="utf-8"))
+            for path, url in public.items():
+                with self.subTest(page=path):
+                    head = (out / path).read_text(encoding="utf-8").split("</head>")[0]
+                    self.assertEqual(re.findall(r'<link rel="canonical" href="([^"]+)"', head), [url])
+                    links = re.findall(r'<link rel="alternate" hreflang="([^"]+)" href="([^"]+)"', head)
+                    expected = [(p.parent.name or "en", dest) for p, dest in public.items()
+                                if p.name == path.name]
+                    if len(expected) > 1:
+                        expected.append(("x-default", public[Path(path.name)]))
+                    self.assertCountEqual(links, expected)
+
     def test_guides_in_every_language(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "_site"
             self.assertEqual(b.build(out, SAMPLE, REPO, "/Rookparcel/"), [])
             self.assertFalse((out / "guides").exists())
             titles, descriptions = set(), set()
-            self.assertEqual(len(b.GUIDES), 7)
+            self.assertCountEqual([slug for group in b.GUIDE_GROUPS.values() for slug in group],
+                                  b.GUIDES.keys())
             readme = (b.ROOT / "README.md").read_text(encoding="utf-8")
-            for slug in b.GUIDES:
+            for slug in ["guides", *b.GUIDES]:
                 self.assertIn(f"https://balls0fsteel.github.io/Rookparcel/{slug}.html", readme)
             for code in b.LANGS:
                 sub = "" if code == "en" else code
@@ -601,10 +628,19 @@ class WholeBuild(unittest.TestCase):
                 for name in data["wiki"].values():
                     self.assertTrue((b.ROOT / "docs/wiki" / sub / f"{name}.md").is_file(), name)
                 home = (folder / "index.html").read_text(encoding="utf-8")
+                index = (folder / "guides.html").read_text(encoding="utf-8")
+                self.assertIn('href="guides.html"', home)
+                self.assertIn('href="guides.html"', (folder / "docs.html").read_text(encoding="utf-8"))
+                self.assertIn(f'<h1>{b.esc(data["index"]["title"])}</h1>', index)
+                titles.add(re.search(r"<title>(.*?)</title>", index).group(1))
+                descriptions.add(re.search(r'<meta name="description" content="([^"]+)"', index).group(1))
                 for slug in b.GUIDES:
                     with self.subTest(code=code, guide=slug):
                         self.assertIn(f'href="{slug}.html"', home)
+                        self.assertEqual(index.count(f'href="{slug}.html"'), 1)
+                        self.assertIn(b.esc(data["pages"][slug]["summary"]), index)
                         text = (folder / f"{slug}.html").read_text(encoding="utf-8")
+                        self.assertIn('href="guides.html"', text)
                         self.assertNotIn("<!-- build:", text)
                         self.assertIn(f'<html lang="{code}">', text)
                         self.assertEqual(text.count("<h1>"), 1)
@@ -613,12 +649,50 @@ class WholeBuild(unittest.TestCase):
                         self.assertIn(f'>{b.esc(data["download"])}</a>', text)
                         for lang in b.LANGS:
                             prefix = "" if lang == "en" else lang + "/"
-                            self.assertIn(f'hreflang="{lang}" href="{up}{prefix}{slug}.html"', text)
                             self.assertIn(f'href="{up}{prefix}{slug}.html" hreflang="{lang}"', text)
                         titles.add(re.search(r"<title>(.*?)</title>", text).group(1))
                         descriptions.add(re.search(r'<meta name="description" content="([^"]+)"', text).group(1))
-            self.assertEqual(len(titles), 35)
-            self.assertEqual(len(descriptions), 35)
+            self.assertEqual(len(titles), 45)
+            self.assertEqual(len(descriptions), 45)
+
+    def test_comparisons_match_verified_runs(self):
+        source = b.ROOT / "docs/benchmarks"
+        current = source / "2027-01-01-hetzner-ccx23-1.3.78.jsonl"
+        older = source / "2026-11-22-hetzner-ccx23-1.2.76-history.jsonl"
+        readme = (b.ROOT / "README.md").read_text(encoding="utf-8")
+        benchmark = (HERE / "benchmarks.html").read_text(encoding="utf-8").split('id="short-h"')[0]
+        self.assertIn(current.name, benchmark)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "_site"
+            b.build(out, SAMPLE, REPO, "/Rookparcel/")
+            for path, clients in [(current, ("rookparcel", "qbittorrent")),
+                                  (older, ("rookparcel", "transmission"))]:
+                rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+                for client in clients:
+                    many = [r for r in rows if r["client"] == client and r.get("count") == 10000]
+                    self.assertEqual(sorted(r["run"] for r in many), [1, 2, 3])
+                    self.assertTrue(all(r["count_seen"] == 10000 for r in many))
+                    rss = statistics.median(r["restarted_rss_mb"] for r in many)
+                    pages = [f"rookparcel-vs-{clients[1]}"]
+                    if path == current:
+                        pages.extend(["index", "large-torrent-libraries"])
+                        transfer = [r for r in rows if r["client"] == client and r.get("mib") == 2048]
+                        self.assertEqual(sorted(r["run"] for r in transfer), [1, 2, 3, 4, 5])
+                        self.assertTrue(all(r["verified"] for r in transfer))
+                        cpu = statistics.median(r["cpu_s_per_gib_total"] for r in transfer)
+                        duration = statistics.median(r["seconds"] - r["first_byte_s"] for r in transfer)
+                        self.assertIn(f"{rss:.1f} MiB", readme)
+                        for value in (f"{rss:.1f} MiB", f"{cpu:.2f} s", f"{duration:.2f} s"):
+                            self.assertIn(f"<td>{value}</td>", benchmark)
+                    for code in b.LANGS:
+                        folder = out if code == "en" else out / code
+                        number = f"{rss:.1f}" if code == "en" else f"{rss:.1f}".replace(".", ",")
+                        unit = "Mio" if code == "fr" else "MiB"
+                        for page in pages:
+                            text = (folder / f"{page}.html").read_text(encoding="utf-8")
+                            self.assertIn(f"<strong>{number} {unit}</strong>", text, (code, page))
+                            if page.startswith("rookparcel-vs-"):
+                                self.assertIn(f"{number} {unit}", text.split('<div class="guide-side">')[0])
 
     def test_store_profile_warning_in_every_language(self):
         with tempfile.TemporaryDirectory() as tmp:

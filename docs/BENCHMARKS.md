@@ -6,6 +6,48 @@ Deluge and rTorrent, on the same machine with the same torrents. The website sho
 The harness is `tools/bench/bench.py` (Python 3, standard library; Deluge's RPC needs
 `pip install deluge-client`) and `tools/bench/summarize.py` turns its JSON lines into tables.
 
+## Rookparcel vs qBittorrent, 2027-01-01
+
+One Hetzner CCX23 with four dedicated AMD EPYC Milan vCPUs, 16 GB RAM and Ubuntu 26.04.1
+x86-64. We checked the released Linux binary of `rookparcel-nox` 1.3.78 against its release’s
+`SHA256SUMS` and used Ubuntu’s `qbittorrent-nox` 5.1.4. We alternated which client ran first
+in each round. Compare these columns with each other. The November five-client test used
+an older Rookparcel release on a different server.
+
+[Raw measurements](benchmarks/2027-01-01-hetzner-ccx23-1.3.78.jsonl) · [Test harness](../tools/bench/bench.py)
+
+| Median (range) | Rookparcel 1.3.78 | qBittorrent 5.1.4 |
+|---|---:|---:|
+| Add 10,000 torrents (s) | 2.50 (2.31–3.00) | 2.26 (2.18–2.41) |
+| RSS after adding (MiB) | 337.1 (321.4–347.9) | 629.1 (627.3–630.5) |
+| Restart and list all (s) | 0.33 (0.33–0.33) | 1.74 (1.68–1.75) |
+| RSS after restart (MiB) | 74.8 (74.7–74.9) | 611.3 (611.2–611.3) |
+| Idle after restart (% of one core) | 0.033 (0.033–0.033) | 0.067 (0.050–0.067) |
+| Add to completion, 2 GiB (s) | 6.05 (6.04–7.02) | 7.04 (6.80–8.51) |
+| First byte to completion (s) | 2.60 (2.54–3.58) | 2.56 (2.36–4.03) |
+| CPU s per GiB, whole download | 1.88 (1.84–1.93) | 2.66 (2.62–2.85) |
+| Throughput, 10–80% (MiB/s) | 1358.5 (943.1–1378.3) | 1015.3 (914.8–1106.8) |
+| CPU s per GiB, 10–80% | 1.82 (1.76–1.91) | 2.52 (2.38–2.69) |
+
+All six library runs restored all 10,000 entries. Both RSS samples follow a 60 s settling
+period and a 60 s idle window. Fields ending in `_mb` are bytes divided by 1,048,576.
+qBittorrent added the library faster. Rookparcel restored it faster and used less memory.
+
+All ten downloaded files matched the original. We used one local qBittorrent seed, TCP
+loopback and tmpfs. For each run, subtract `first_byte_s` from `seconds` before taking the
+median. The observed gap is below the 250 ms completion polling interval. The middle of
+the transfer alone gives a different picture because it excludes the final pieces.
+Whole-download CPU time covers the downloading client from add to completion, excluding
+the seed and the harness’s independent file check. Internet or desktop results may differ.
+
+To reproduce, use the [Linux setup](#running-it-again), start with a fresh results file and
+set `ROOKPARCEL` to the verified release binary. Run the following in the repository root.
+
+```sh
+~/.venv-linux/bin/python tools/bench/bench.py transfer --mib 2048 --runs 5 --clients rookparcel,qbittorrent --rookparcel "$ROOKPARCEL" --timeout 150 --out results.jsonl
+~/.venv-linux/bin/python tools/bench/bench.py many --count 10000 --runs 3 --clients rookparcel,qbittorrent --rookparcel "$ROOKPARCEL" --timeout 180 --out results.jsonl
+```
+
 ## Engine, 2026-12-09 (1.2.151's peer-source rows against 1.2.149, on a Hetzner CCX23)
 
 Did the Trackers tab's DHT, LSD and PeX rows (D97) slow the engine? `lt-swarm` built from 1.2.149 (`8caa87ef`) and 1.2.151 (`70678f6b`) on a CCX23 (4 dedicated AMD EPYC Milan vCPUs, fsn1, Ubuntu 26.04, Rust 1.100.1), five rounds alternating which goes first, the 100,000-torrent load in the first three; about 40 minutes. Raw output: `docs/benchmarks/2026-12-09-hetzner-ccx23-1.2.151-peer-sources.txt`. Medians, range in brackets:

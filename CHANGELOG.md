@@ -4,6 +4,10 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2027-01-01_233907_1798843147 — Search pages and Linux benchmarks
+
+Added [guide indexes and a Transmission comparison](docs/work/done/search-pages.md) in five languages, canonical links and a 78-page sitemap. Updated the qBittorrent pages with [16 verified runs](docs/BENCHMARKS.md). All 52 site tests, the strict build and 224 browser checks passed. The update manifest is unchanged.
+
 ## 2027-01-01_225837_1798840717 — Homepage and switching guides
 
 Reworked the README and five homepages. Added [seven guides in five languages](docs/work/done/site-guides.md) covering migration, performance, gaming and home servers. Fixed Windows links that offered only Arm64 when GitHub listed it first. All 50 site tests, the strict build and 120 browser layout checks passed.

@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2027-01-01_113912_1798799952
+Updated: 2027-01-01_233907_1798843147
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -39,7 +39,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - **Releases.** [Notes](docs/releases/) through 1.3.78 and 1.2.153 (macOS 11–15). Open: RELEASING.md step 5 by hand for 1.2.63-1.2.69; BACKLOG "Security review 1.2.63", "Files tab sort and the unfocused selection", "Trackers and Peers tab sort", a macOS swarm-test flake.
 - **Version texts.** README, the five wiki editions and site news are at 1.3.78. Skip BRIEF.md when copying to the wiki.
 - **UI lock (D69, released in 1.2.54; D71's off switch in 1.2.63):** a 4-6 digit PIN hides all three GUIs' windows in the tray; Ctrl or Option at start, or `--reset-lock`, removes a forgotten one; wiki page `Locking-Rookparcel`. Open: BACKLOG "UI lock".
-- **Benchmarks:** [BENCHMARKS.md](docs/BENCHMARKS.md) (on the website; 10,000 torrents in 67.5 MB, qBittorrent 612 MB). BACKLOG "Disk and storage": the SHA-1 suspect without SHA-NI, an unreproduced 10,000-listing delay.
+- **Benchmarks:** [BENCHMARKS.md](docs/BENCHMARKS.md) (10,000 idle torrents after restart, Rookparcel 74.8 MiB, qBittorrent 611.3 MiB). BACKLOG "Disk and storage": the SHA-1 suspect without SHA-NI, an unreproduced 10,000-listing delay.
 - Scale baselines: [plan snapshot](docs/archive/PLAN-2026-11-13.md); the low-end gate (item 5) is open.
 
 ## Next steps

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rookparcel benchmarks</title>
-<meta name="description" content="Rookparcel's daemon measured beside qBittorrent, Transmission, Deluge and rTorrent on one Linux machine: memory and start time with 10,000 torrents, download speed and CPU time. The method, the harness and the raw numbers are public.">
+<title>Rookparcel benchmarks · Memory, startup time and downloads</title>
+<meta name="description" content="Compare Rookparcel and qBittorrent with 10,000 idle torrents and a 2 GiB local transfer. See the Linux setup, raw data and earlier five-client tests.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#14233d">
 <link rel="icon" type="image/png" sizes="32x32" href="img/icon-32.png">
@@ -39,13 +39,34 @@
   <div class="page-head">
     <div class="wrap narrow">
       <h1>Benchmarks</h1>
-      <p>Rookparcel's daemon beside qBittorrent, Transmission, Deluge and rTorrent: the same machine, the same torrents, every client at its own defaults. The harness, the method and the raw numbers are public, so you can run it yourself.</p>
+      <p><a href="#current">Rookparcel vs qBittorrent</a> on 1 January 2027 · <a href="#short-h">Five clients</a> in November 2026. Each test used one Linux server. Compare clients within the same test.</p>
     </div>
   </div>
 
   <div class="wrap narrow">
+    <section class="section" aria-labelledby="current">
+      <h2 id="current">Rookparcel vs qBittorrent · January 2027</h2>
+      <p>qBittorrent added the 10,000 torrents faster. Rookparcel restored the list faster and used less memory after a restart. Both clients restored every entry in all three rounds.</p>
+      <table class="listview comparison" aria-labelledby="current">
+        <thead><tr><th scope="col">Median</th><th scope="col">Rookparcel<br>1.3.78</th><th scope="col">qBittorrent<br>5.1.4</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Add 10,000 torrents</th><td>2.50 s</td><td>2.26 s</td></tr>
+          <tr><th scope="row">Memory after adding</th><td>337.1 MiB</td><td>629.1 MiB</td></tr>
+          <tr><th scope="row">Restart and list all</th><td>0.33 s</td><td>1.74 s</td></tr>
+          <tr><th scope="row">Memory after restart</th><td>74.8 MiB</td><td>611.3 MiB</td></tr>
+          <tr><th scope="row">2 GiB from first byte to completion</th><td>2.60 s</td><td>2.56 s</td></tr>
+          <tr><th scope="row">CPU per GiB, whole download</th><td>1.88 s</td><td>2.66 s</td></tr>
+        </tbody>
+      </table>
+      <p>Each daemon downloaded a 2 GiB file five times from one qBittorrent peer on the same server. All ten files matched the original. Rookparcel used less CPU time per GiB. The difference in median transfer times was smaller than the 0.25 s interval between completion checks.</p>
+      <p>Between 10% and 80% of the file, the median rates were 1358.5 MiB/s for Rookparcel and 1015.3 MiB/s for qBittorrent. This part excludes connection setup and the final pieces. Internet speeds depend on your network and the swarm.</p>
+      <p class="note">We alternated the order of the clients on one Hetzner CCX23 with four dedicated vCPUs and 16 GB of RAM. Both ran without a desktop interface on Ubuntu 26.04.1. Memory is resident memory (RSS) after 60 seconds to settle and 60 seconds idle with no transfers.</p>
+      <p><a href="https://github.com/Balls0fSteel/Rookparcel/blob/main/docs/BENCHMARKS.md">Method and ranges</a> · <a href="https://github.com/Balls0fSteel/Rookparcel/blob/main/docs/benchmarks/2027-01-01-hetzner-ccx23-1.3.78.jsonl">Raw data</a> · <a href="rookparcel-vs-qbittorrent.html">Check compatibility</a></p>
+    </section>
+
     <section class="section" aria-labelledby="short-h">
-      <h2 id="short-h">In short</h2>
+      <h2 id="short-h">Five clients · November 2026</h2>
+      <p>The remaining charts and tables are from the earlier tests with Rookparcel 1.2.76. They include qBittorrent, <a href="rookparcel-vs-transmission.html">Transmission</a>, Deluge and rTorrent. The historical tables label memory in MB, with 1 MB representing 1,048,576 bytes (1 MiB).</p>
       <ul class="findings">
         <li><strong>A big library stays small.</strong> With 10,000 torrents Rookparcel used 68 MB after a restart, a ninth of qBittorrent's 612 MB, and listed all of them 0.22 s after it started (qBittorrent 1.62 s). Right after adding them it used 310 MB, about as much as Transmission: Rookparcel keeps a torrent's metadata in memory only while the torrent is active, and the next start leaves out the rest.</li>
         <li><strong>Fast and frugal with one peer.</strong> Downloading 2 GiB from one peer on the same machine, Rookparcel reached a median 1,469 MiB/s, the fastest of the five, and used 1.80 seconds of CPU per GiB, the least: about three quarters of qBittorrent's 2.46 s and Deluge's 2.45 s. rTorrent (2.05 s) slowed down near the end of every download.</li>
