@@ -91,6 +91,11 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="1.3.77" date="2027-01-01" type="stable">
+      <description>
+        <p>Review multiple torrent files in one window. Set a shared folder and label, then edit individual torrents. Delete Data and Move Storage check files before cleanup. Upgrade remote clients and servers together for protocol 32.</p>
+      </description>
+    </release>
     <release version="1.3.67" date="2026-12-29" type="stable">
       <description>
         <p>Click Name, Size or Priority in Add New Torrent to sort files within each folder. Click again to reverse the order and a third time to restore the original order.</p>

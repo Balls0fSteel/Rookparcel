@@ -160,6 +160,8 @@ Rookparcel can watch a folder and add every new `.torrent` file put there:
 
 Rookparcel adds a new file a few seconds after it stops changing, without the Add New Torrent window. A loaded file is renamed to `.torrent.loaded`, or deleted when **Delete loaded .torrents** is on. Problems are written to the [Logger tab](Torrent-details-and-files#logger).
 
+*New in 1.3.73 (not in a published release yet).* If the file changes between loading and cleanup, Rookparcel leaves it in place. If the `.torrent.loaded` name is already taken, it skips the rename and keeps both files.
+
 The same page can keep a copy of every added `.torrent` file (**Store .torrents in:**). See [Disk and storage](Disk-and-storage) and the [Preferences reference](Preferences-reference).
 
 ## In the GTK version (Linux, BSD)

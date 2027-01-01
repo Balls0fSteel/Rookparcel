@@ -90,6 +90,29 @@ pub(crate) fn is_fat(path: &Path) -> bool {
     imp::is_fat(&abs)
 }
 
+/// The Mac's FAT and exFAT drivers offer neither exclusive rename nor hard
+/// links. Claim the final name with exclusive creation before copying to it.
+#[cfg(target_os = "macos")]
+pub(crate) fn needs_exclusive_copy(dir: &Path) -> bool {
+    matches!(dir.ancestors().find_map(imp::fs_type).as_deref(), Some("msdos" | "exfat"))
+}
+
+/// The Mac FAT and exFAT drivers can defer both inode allocation and
+/// modification time updates until close. Make them visible to the open
+/// handle that records our writes. Do not relax the subsequent checks.
+#[cfg(target_os = "macos")]
+pub(super) fn write_flags(path: &Path) -> i32 {
+    let dir = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    if needs_exclusive_copy(dir) { libc::O_DSYNC } else { 0 }
+}
+
+/// Only copy a Mac resource fork where it travels with the file itself.
+/// A separate AppleDouble file would need its own collision and rollback checks.
+#[cfg(target_os = "macos")]
+pub(crate) fn native_forks(dir: &Path) -> bool {
+    matches!(imp::fs_type(dir).as_deref(), Some("apfs" | "hfs"))
+}
+
 /// `drive_overrides` setting: comma-separated `path=type` pairs (`E:\=hdd, /mnt/nas=network`).
 /// The type of the longest override path that is a prefix of `path` (whole components; on
 /// Windows `/` and `\` both separate and case is ignored), else None. Malformed pairs are
@@ -964,10 +987,13 @@ mod imp {
         }
     }
 
+    pub(super) fn fs_type(dir: &Path) -> Option<String> {
+        statfs_raw(dir).map(|b| c_field(&b[FSTYPENAME..FSTYPENAME + 16]))
+    }
+
     /// `msdos` is FAT12, FAT16 and FAT32 (exFAT is `exfat`).
     pub(super) fn is_fat(abs: &Path) -> bool {
-        statfs_raw(&nearest_existing(abs))
-            .is_some_and(|b| c_field(&b[FSTYPENAME..FSTYPENAME + 16]) == "msdos")
+        fs_type(&nearest_existing(abs)).as_deref() == Some("msdos")
     }
 
     pub(super) fn detect(abs: &Path) -> DriveId {

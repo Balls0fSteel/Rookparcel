@@ -60,6 +60,16 @@ In the Add New Torrent window, **Add to top of queue** puts a new torrent first.
 - **Remove** (<kbd>Del</kbd>) takes the torrents out of the list. The downloaded data stays on disk.
 - **Remove And > Delete Data** (<kbd>Shift</kbd>+<kbd>Del</kbd>) takes them out and deletes their downloaded files. On Windows the files skip the Recycle Bin and cannot be recovered from it. A partial file ending in `.!ut` or `.!qB` that Rookparcel cannot show to hold this torrent's data is kept; see [Disk and storage](Disk-and-storage#incomplete-files-and-ut).
 
+When you delete data, Rookparcel works from the torrent’s file list. It removes empty torrent folders and keeps the save folder. In older versions, move any personal files that replaced listed files elsewhere before deleting data.
+
+*New in 1.3.70 (not in a published release yet).* Before deleting a listed file, Rookparcel compares its file ID, size and last modification time with its saved record. If anything differs or the record is missing, it keeps the file and logs why. This includes files from older versions until a successful check, such as **Force Re-Check**, records them.
+
+Deleting data does not recheck file contents. An edit made in place can go undetected if the size and modification time stay the same.
+
+*New in 1.3.68 and 1.3.69 (not in a published release yet).* On all platforms, Rookparcel also removes a torrent folder if all that remains is one or more of `.DS_Store`, `Thumbs.db` and `desktop.ini`. If another file, a link or even an empty subfolder remains, Rookparcel keeps the folder and its metadata. It never searches folders you added for files to delete.
+
+*New in 1.3.71 (not in a published release yet).* Rookparcel cleans up only folders it created or folders where it verified all the original data on the first check. It keeps folders that were already empty, replacements and folders it cannot identify. A later recheck can verify a file without making its folder eligible for removal. A new hard link to a downloaded file stays in place, even under a metadata or partial-download name. Empty files contain no pieces to verify, so Rookparcel keeps them unless it created them.
+
 With **Confirm when deleting torrents** on (Preferences > UI Settings, on by default), Rookparcel asks first and says whether the files are deleted too. Turned off, Remove acts at once.
 
 ## Force Re-Check
@@ -80,9 +90,11 @@ How gently checks use the disk is set in **Preferences > Gaming** (off at first)
 2. Choose **Advanced > Set Download Location...**.
 3. Pick the new folder.
 
-Rookparcel moves the files there and keeps seeding or downloading from the new place. The status shows **Moving** meanwhile, and the item is greyed out for a torrent that is already moving. Files of the same name already in the new folder are replaced.
+Rookparcel moves the files and resumes seeding or downloading from the new folder. The status shows **Moving** until it finishes. Choose a folder without files you want to keep under the same names. Rookparcel normally replaces those files.
 
-If you quit while files are moving, Rookparcel waits for the moves to finish and shows their progress. **Quit Now** stops a move: its files stay in the old folder, and what was already copied is deleted. Move it again later.
+*New in 1.3.72 (not in a published release yet).* Rookparcel checks the files and folders again before removing the originals. If it detects a change, it keeps the affected files. On macOS, moving to FAT or exFAT requires free space for a copy and a vacant destination name, even on the same drive. If a Mac file has extra data in a resource fork, Rookparcel only copies it to APFS or HFS+. Otherwise it leaves the original in place.
+
+If you quit during a move, Rookparcel waits and shows the progress. **Quit Now** asks Rookparcel to cancel and undo the move. If it can’t safely restore a file, check both folders and the log before trying again. A hidden file named `.rp-move-*.bak` holds the previous destination file.
 
 To move finished downloads automatically, see **Move completed downloads to:** on [Disk and storage](Disk-and-storage).
 

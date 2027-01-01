@@ -20,7 +20,10 @@
 //! `post_torrent_updates` and `post_session_stats` itself (each client has its own "changed
 //! since" state), and decides how to apply settings ([`Request`]).
 
+mod batch;
 mod wire;
+pub(crate) use batch::BatchCall;
+pub use batch::{BatchReply, BatchRequest, batch_reply_frame};
 
 #[cfg(test)]
 mod tests;
@@ -57,7 +60,8 @@ pub const VERSION_HEADER: &str = "X-Rookparcel-Remote";
 /// (D105); 29 with `TorrentStatus::file_sizes` (issue #33); 30 with the transfer cap (D108):
 /// `Settings::transfer_cap_*`, `SessionStats::transfer_cap` and its commands and alerts; 31 with
 /// `Settings::ip_filter_log_minutes` (issue #42).
-pub const PROTOCOL: u32 = 31;
+/// Protocol 32 adds per-file batch previews and conditional adds through the server.
+pub const PROTOCOL: u32 = 32;
 /// The largest frame either side accepts (a status update of 100,000 torrents is about
 /// 60 MB).
 pub const MAX_FRAME: usize = 256 << 20;
@@ -192,6 +196,8 @@ pub fn is_timeout(e: &io::Error) -> bool {
 /// What a client's command needs from the server beyond the engine.
 #[derive(Debug)]
 pub enum Request {
+    /// A preview or conditional add. Never forwarded to the engine directly.
+    Batch(u64, Box<BatchRequest>),
     /// Passed to the engine already; its alerts are the answer.
     Forwarded,
     /// Answer with a [`state_update_frame`] of what changed since this client's last one.
@@ -239,6 +245,9 @@ pub fn dispatch(
         kind: io::ErrorKind::PermissionDenied,
         message: why.to_owned(),
     };
+    if frame.starts_with(b"l5:batch") {
+        return batch::decode_request(frame);
+    }
     Some(match wire::decode_command(frame)? {
         Command::PostTorrentUpdates => Request::PostTorrentUpdates,
         Command::PostSessionStats => Request::PostSessionStats,
@@ -537,15 +546,25 @@ pub fn connect(target: &Target, timeout: Duration) -> Result<(Session, Hello), C
 
     conn.tcp().set_read_timeout(Some(PUMP_POLL))?;
     let settings = Settings { alert_queue_size: hello.settings.alert_queue_size, ..Settings::default() };
-    let session =
-        Session::spawn(settings, Box::new(|| {}), move |rx, shared, _| pump(rx, shared, conn, reader));
+    let (tx, calls) = mpsc::channel();
+    let mut session =
+        Session::spawn(settings, Box::new(|| {}), move |rx, shared, _| pump(rx, shared, conn, reader, calls));
+    session.handle.batch = Some(tx);
     Ok((session, hello))
 }
 
 /// The client's network thread: queued commands out, the server's alerts in.
-fn pump(rx: mpsc::Receiver<Command>, shared: Arc<Shared>, mut conn: Conn, mut reader: FrameReader) {
+fn pump(
+    rx: mpsc::Receiver<Command>,
+    shared: Arc<Shared>,
+    mut conn: Conn,
+    mut reader: FrameReader,
+    calls: mpsc::Receiver<BatchCall>,
+) {
+    let mut pending = batch::Pending::default();
     let lost = 'connected: loop {
         let mut out = Vec::new();
+        pending.send(&calls, &mut out);
         loop {
             match rx.try_recv() {
                 Ok(Command::Shutdown) | Err(mpsc::TryRecvError::Disconnected) => {
@@ -584,6 +603,7 @@ fn pump(rx: mpsc::Receiver<Command>, shared: Arc<Shared>, mut conn: Conn, mut re
         }
         loop {
             match reader.next_frame() {
+                Ok(Some(frame)) if pending.receive(&frame) => {}
                 Ok(Some(frame)) => match wire::decode_alert(&frame) {
                     Some(a) => {
                         shared.alerts.post(a);
@@ -601,6 +621,8 @@ fn pump(rx: mpsc::Receiver<Command>, shared: Arc<Shared>, mut conn: Conn, mut re
         }
     };
     let _ = conn.tcp().shutdown(std::net::Shutdown::Both);
+    drop(calls);
+    drop(pending);
     shared.alerts.post(Alert::RemoteDisconnected { message: lost });
     // commands go nowhere now; wait for the frontend to shut the session down
     while !matches!(rx.recv(), Ok(Command::Shutdown) | Err(_)) {}

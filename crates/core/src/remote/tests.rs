@@ -118,6 +118,7 @@ fn status() -> TorrentStatus {
         upload_limit: 30,
         connections_limit: Some(31),
         uploads_limit: None,
+        remote_held: true,
     }
 }
 
@@ -690,6 +691,7 @@ fn serve(
                     Request::ApplySettings(st) => engine.apply_settings(*st),
                     Request::HoldTransfers(held) => engine.hold_transfers(held),
                     Request::WhatsNewSeen(_) => {}
+                    Request::Batch(..) => panic!("unexpected batch request"),
                     Request::Refused(a) => panic!("refused with every path allowed: {a:?}"),
                 }
             }

@@ -1,22 +1,40 @@
 # Rookparcel for Homebrew and direct Mac downloads
 
-Updated: 2026-12-13_165852_1797177532
+Updated: 2026-12-30_120449_1798628689
 
-## Stopped after two Apple rejections
+## Blocked by Apple after three rejections
 
-The owner asked to stop if the retry returned code 7000. Both submissions
-did. Apple reported that the team is not yet configured for notarization.
-No Homebrew package was published. Do not retry unless the owner reopens this.
+The owner reopened this on 2026-12-30. All three submissions returned code 7000:
+the team is not yet configured for notarization. No Homebrew package was
+published. Rebuilding or re-signing cannot fix this. Retry only after
+Developer Programs Support says the team is enabled.
 
 | Submitted (UTC) | Result |
 |---|---|
+| 2026-12-30 11:04 | Rejected, 7000 (1.3.67) |
 | 2026-12-13 15:35 | Rejected, 7000 |
 | 2026-12-12 15:18 | Rejected, 7000 |
 
-Both logs listed zero artifact issues and matched the submitted SHA-256
+No log listed artifact issues. The December 12 and 13 logs matched the submitted SHA-256
 `8d9ec0044abb9179b9b80c30c4f27e155882fbae089d88b62890adba26e3f04a`.
 
-The test image at `target/sign-test/Rookparcel-1.3.21-test.dmg` contains
+### The 1.3.67 submission
+
+Built from tag `v1.3.67`, SHA-256
+`77ff880302e07f79c47ec15c837d22172b3a0b9db0bc3dfe9cd791ab7b6661b3`, kept as
+`target/sign-test/Rookparcel-1.3.67-signed-test.dmg`. `packaging/macos/notarize.sh`
+signs (`sign`), then submits, staples and checks (`submit`); its steps after
+acceptance have not run yet. Do not publish this image: a local build has the
+builder's home paths in the binary. Build a public one with `--remap-path-prefix`
+or sign the release workflow's app.
+
+The app now carries the `com.apple.security.automation.apple-events` entitlement.
+Without it the hardened runtime blocks the Apple events Auto Shutdown sends.
+Before a release, try a real sleep from the signed app.
+
+### The 1.3.21 submissions
+
+The test image at `target/sign-test/Rookparcel-1.3.21-test.dmg` (since removed) contained
 `1.3.21-dev.d8f6ad5`. Only documentation and site news changed between
 `v1.3.21` and this revision. After the build cleanup, the exact image was
 recovered from notarytool's temporary files. Its SHA-256, strict signature
@@ -46,7 +64,8 @@ Keep signing material outside the repository and confirm a secure backup before 
 
 ## Release checks only if the owner reopens this and Apple enables notarization
 
-- [ ] Automate the tested local signing steps for a reviewed release revision.
+- [ ] Automate the tested local signing steps for a reviewed release revision
+  (started: `packaging/macos/notarize.sh`).
   Keep credentials off GitHub runners and out of logs, process arguments,
   artifacts and Git. Preserve keychain settings on failure.
 - [ ] Once Apple reports Accepted, staple and validate the ticket.

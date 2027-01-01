@@ -165,6 +165,9 @@ impl TorrentList {
     pub fn update(&mut self, statuses: impl IntoIterator<Item = TorrentStatus>) {
         for st in statuses {
             let id = st.id;
+            if st.remote_held != self.rows.get(&id).is_some_and(|s| s.remote_held) {
+                self.set_fake_mark(id, st.remote_held.then_some(Level::Hold));
+            }
             match self.rows.get(&id) {
                 None => {
                     self.moved.insert(id);
@@ -761,6 +764,21 @@ mod tests {
         assert_eq!(Column::Status.text(l.get(id).unwrap(), l.extra(id)), "Stopped");
         l.set_user_paused(id, true);
         assert_eq!(Column::Status.text(l.get(id).unwrap(), l.extra(id)), "Paused");
+    }
+
+    #[test]
+    fn remote_hold_follows_the_server_even_when_the_flags_stay_the_same() {
+        let mut l = TorrentList::new();
+        let mut s = st(1, "x", 0, false);
+        let id = s.id;
+        s.flags = rookparcel_core::TorrentFlags::PAUSED | rookparcel_core::TorrentFlags::UPLOAD_MODE;
+        s.remote_held = true;
+        l.update([s.clone()]);
+        assert_eq!(Column::Status.text(&s, l.extra(id)), "Held: suspicious");
+        s.remote_held = false;
+        l.update([s.clone()]);
+        assert_eq!(Column::Status.text(&s, l.extra(id)), "Stopped");
+        assert_eq!(l.suspicious(), 0);
     }
 
     /// D93: the fake download check's marks in the Status column and the Suspicious filter.

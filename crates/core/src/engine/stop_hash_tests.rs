@@ -6,8 +6,8 @@
 //! so the completions come exactly where the race puts them.
 
 use super::*;
-use crate::disk::CheckResult;
 use crate::disk::tests::{make_torrent, temp_dir};
+use crate::disk::{CheckResult, Storage};
 use crate::session::Session;
 
 const PIECE: u32 = 32 * 1024;
@@ -23,9 +23,9 @@ fn check_ok(have: Bitfield) -> Result<CheckResult, (String, Error)> {
     })
 }
 
-fn hash_behind_the_stop(verdict: HashVerdict) {
+fn with_download(name: &str, body: impl FnOnce(&mut Engine, TorrentId, &std::path::Path) + Send + 'static) {
     let (torrent, _) = make_torrent(&[("a.bin", 3 * PIECE as usize)], PIECE);
-    let dir = temp_dir("stop-hash");
+    let dir = temp_dir(name);
     let settings = Settings {
         listen_interfaces: "127.0.0.1:0".into(),
         enable_dht: false,
@@ -36,6 +36,7 @@ fn hash_behind_the_stop(verdict: HashVerdict) {
     };
     let (done_tx, done_rx) = mpsc::channel();
     let save_path = dir.to_string_lossy().into_owned();
+    let path = dir.join("test/a.bin");
     let session = Session::spawn(settings, Box::new(|| {}), move |rx, shared, settings| {
         let poll = Poll::new().unwrap();
         let waker = Arc::new(Waker::new(poll.registry(), WAKER_TOKEN).unwrap());
@@ -54,9 +55,72 @@ fn hash_behind_the_stop(verdict: HashVerdict) {
                 _ => None,
             })
             .expect("added");
+        body(&mut e, id, &path);
+        done_tx.send(()).unwrap();
+    });
+    let finished = done_rx.recv_timeout(Duration::from_secs(30));
+    drop(session);
+    let _ = std::fs::remove_dir_all(dir);
+    finished.expect("the engine thread ran (a panic there is printed above)");
+}
+
+#[test]
+fn imported_resume_data_cannot_supply_a_local_file_record() {
+    with_download("delete-import", |e, id, _| {
+        let t = e.torrent(id).unwrap();
+        let mut r = t.resume_data();
+        r.info = Some(t.ti.as_ref().unwrap().info_section().to_vec());
+        r.file_marks = crate::disk::FileRecord::decode(&[1; 112]);
+        r.folder_marks = crate::disk::FolderMark::decode(&[1; 48]);
+        let bytes = r.encode();
+        let decoded = ResumeData::decode(&bytes).unwrap();
+        assert!(decoded.file_marks[1].is_some());
+        assert_eq!(decoded.folder_marks, r.folder_marks);
+        e.remove_torrent(id, RemoveFlags::empty());
+        let mut add = AddTorrentParams::new(TorrentSource::Resume(bytes), r.save_path);
+        add.flags = TorrentFlags::PAUSED;
+        e.add_torrent(add);
+        let ids = e.torrent_ids();
+        assert_eq!(ids.len(), 1);
+        let t = e.torrent(ids[0]).unwrap();
+        assert!(t.resume_data().file_marks.iter().all(Option::is_none));
+        assert!(t.resume_data().folder_marks.is_empty());
+    });
+}
+
+#[test]
+fn deleting_a_running_torrent_drops_held_blocks_without_writing_into_a_replacement() {
+    with_download("delete-held", |e, id, path| {
+        let next = |e: &Engine| e.disk_rx.recv_timeout(Duration::from_secs(10)).unwrap();
+        while e.torrent(id).unwrap().checking {
+            e.on_disk(next(e));
+        }
+        let storage = e.torrent(id).unwrap().storage.clone().unwrap();
+        e.disk.set_write_cache(true, 64);
+        e.disk.async_write(&storage, 0, 0, vec![7; BLOCK_SIZE as usize]);
+        while !matches!(next(e), Completion::Write { error: None, .. }) {}
+        assert!(!path.exists(), "the first block should still be buffered");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, b"my file").unwrap();
+        e.remove_torrent(id, RemoveFlags::DELETE_FILES);
+        loop {
+            if let Completion::Fenced { storage: s, action, error, log } = next(e) {
+                assert_eq!(s, storage.id);
+                assert_eq!(action, FenceAction::Delete);
+                assert!(error.is_none(), "{error:?}");
+                assert!(log.iter().any(|l| l.contains("kept")), "{log:?}");
+                break;
+            }
+        }
+        assert_eq!(std::fs::read(path).unwrap(), b"my file");
+    });
+}
+
+fn hash_behind_the_stop(verdict: HashVerdict) {
+    with_download("stop-hash", move |e, id, _| {
         let storage_of =
             |e: &mut Engine| e.torrent(id).and_then(|t| t.storage.as_ref()).map(|s| s.id).unwrap();
-        let old = storage_of(&mut e);
+        let old = storage_of(e);
         e.on_disk(Completion::Checked { storage: old, result: check_ok(Bitfield::new(3, false)) });
         assert!(e.torrent(id).unwrap().checked);
 
@@ -85,19 +149,14 @@ fn hash_behind_the_stop(verdict: HashVerdict) {
 
         // the restart's resume check finds what the stop left: the bytes done stay as they were
         e.start_torrent(id);
-        let new = storage_of(&mut e);
+        let new = storage_of(e);
         assert_ne!(new, old);
         let have = saved.pieces.clone().unwrap();
         e.on_disk(Completion::Checked { storage: new, result: check_ok(have) });
         let t = e.torrent(id).unwrap();
         assert!(t.checked);
         assert_eq!(t.total_done(), want, "after the check");
-        done_tx.send(()).unwrap();
     });
-    let finished = done_rx.recv_timeout(Duration::from_secs(30));
-    drop(session);
-    let _ = std::fs::remove_dir_all(dir);
-    finished.expect("the engine thread ran (a panic there is printed above)");
 }
 
 #[test]
@@ -198,10 +257,8 @@ fn a_failed_piece_with_restored_blocks_blames_no_peer() {
     assert_eq!(hashfails_after_a_failed_piece(false), 1);
 }
 
-/// D92, the 1.2.140 release review: the files a check or a priority change made are the
-/// torrent's (its record, `rp-allocated`) even when a stop overtook the job, or Delete Data
-/// keeps them after a restart; and a torrent in upload mode (a magnet waiting for its Add
-/// dialog) tells its storage to pre-allocate nothing.
+/// D92: the allocation list (`rp-allocated`) survives a stop that overtakes the
+/// check or priority change. Upload mode suppresses pre-allocation.
 #[test]
 fn preallocated_files_are_recorded_behind_a_stop_and_held_in_upload_mode() {
     let (torrent, _) = make_torrent(&[("a.bin", PIECE as usize), ("b.bin", PIECE as usize)], PIECE);

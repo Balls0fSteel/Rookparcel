@@ -153,9 +153,9 @@ pub enum Alert {
         old: String,
         new: String,
     },
-    /// `move_storage` failed; the save path is unchanged and moved files were moved back
-    /// (libtorrent `storage_moved_failed_alert`). `file` is the path the error is about, empty
-    /// if none.
+    /// `move_storage` failed (libtorrent `storage_moved_failed_alert`). The torrent keeps
+    /// its old save path. A conflict during rollback can leave data in either folder.
+    /// See [`Alert::Log`] for recovery paths. `file` names the failing path, if known.
     StorageMovedFailed {
         id: TorrentId,
         error: Error,

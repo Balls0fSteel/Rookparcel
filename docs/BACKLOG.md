@@ -1,6 +1,6 @@
 # Detailed backlog
 
-Last updated: 2026-12-14_001327_1797203607.
+Last updated: 2026-12-30_235218_1798671138.
 
 Start with [PLAN.md](../PLAN.md) for priorities and release gates. Load only the
 topic needed here. These are open checks, known limitations and conditional
@@ -443,11 +443,6 @@ globe and pylon, dedicated 48/64 px drawings, a Web UI globe matching the networ
   would see the same).
 
 ## GTK desktop checks and limitations
-
-- The default 780-pixel Add window on Debian GTK 4.18 shows only part of Priority
-  and can hide its sort arrow. Widening the window to 1,000 pixels or scrolling
-  horizontally reveals the whole column. Revisit the initial column widths with
-  long translations and small displays.
 
 - 2026-11-21_114756_1795258076 (bug hunt 25-27 VM run, all passed): two small notes. Ctrl+L
   did nothing while Create New Torrent was open (fixed in 1.2.73: every dialog has it); and after the tray

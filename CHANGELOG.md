@@ -4,6 +4,83 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2027-01-01_015804_1798765084 — Rookparcel 1.3.77 release candidate
+
+Since 1.3.67, all four clients support batch review, including remote sessions on protocol 32. Delete Data, Move Storage and automatic torrent moves protect changed files. See the [release notes](docs/releases/1.3.77.md).
+
+## 2026-12-31_164109_1798731669 — Large batches and interrupted remote sessions (1.3.77)
+
+- The Web UI stops on connection loss, offers Reload for interrupted previews and keeps the remaining choices for explicit confirmation after login. Native clients group repeated errors into a count and example.
+- Fixed clipped Mac translations and Windows scaling of the Add dialogs. Kept desktop reconnect behavior and the remote protocol unchanged.
+- [Real engine walkthroughs](docs/work/done/batch-add.md) with 1,000 inputs per client, competing sessions, connection loss, dark mode and scaled layouts. Workspace tests passed (2,419 passed, 18 ignored). The final browser checks also covered a 500-file reload and expiry during a 52-file submission.
+
+## 2026-12-31_161741_1798730261 — Batch review walkthroughs (1.3.76)
+
+- Fixed hidden Skip hash check warnings on Windows, GTK and the Web UI. Made the Windows dialog resizable, kept GTK row actions and Priority visible, and made browser conflicts readable at phone width.
+- Remote lists show server holds. Desktop editors omit local free space for server paths and distinguish missing or replaced input files from connection failures.
+- [Walkthroughs](docs/work/done/batch-add.md) with 52–60 files covered local and remote desktops, concurrent browser logins and a real loopback engine. Workspace tests passed (2,418 passed, 18 ignored), as did formatting and Clippy.
+
+## 2026-12-31_151231_1798726351 — macOS batch review (1.3.75)
+
+- Let the name column absorb width changes so narrow windows still show holds and skipped reasons. Keep the Skip hash check warning visible when More options is collapsed and when a checked individual draft enables it.
+- [AppKit walkthrough](docs/work/done/batch-add.md) on macOS 26.6.2 with 52 and 60 inputs. Verified one held torrent in each run, custom labels, cancellation and resizing. Mac and frontend tests and Clippy passed.
+
+## 2026-12-31_145259_1798725179 — Batch torrent additions (1.3.74, D123)
+
+- [One review per group](docs/work/done/batch-add.md) in Win32, macOS, GTK and the Web UI. Added GTK file drops and a separate batch preference. Individual edits inherit unchanged fields. Skipped files stay visible and strong warnings stay on hold.
+- Remote protocol 32 adds server previews and conditional adds. Upgrade desktop clients and servers together. The peer ID is unchanged.
+- Passed 2,416 workspace tests, 255 Windows tests and 52 GTK tests on Debian. A Windows layout test caught a clipped Tamil label. Corrected it and reran all languages. Muted Chrome covered 53 inputs, phone drops and login recovery. Two remote clients confirmed a competing add preserves the original torrent. Additional server preference and invalid input checks passed.
+
+## 2026-12-31_134933_1798721373 — WinGet
+
+- Confirmed 1.3.39 in the Windows catalog. Validated and [submitted 1.3.67](https://github.com/microsoft/winget-pkgs/pull/523240) for x64 and Arm64. Enabled automatic submissions for future releases.
+- Published README, download and wiki instructions. All 49 site tests passed. Checked both commands on all five live download pages.
+
+## 2026-12-31_091850_1798705130 — Protect automatic .torrent moves and watched files (1.3.73)
+
+- [Automatic .torrent moves](docs/work/done/torrent-copy-safety.md) use the checked operations from Move Storage (D122). Keep edited files, refuse overwrites and check both copies before removing a duplicate. Apply current daemon save roots to both folders.
+- Watch-folder cleanup checks the file actually loaded and keeps both files if the `.loaded` name is taken. Mac FAT and exFAT writes expose their final IDs and timestamps before close.
+- Both new daemon regressions failed on 1.3.72. All 2,404 enabled macOS tests and three doc tests passed, plus 228 repeated checks, 47 local daemon scenarios and focused tests on Windows and Linux ARM64 and x86-64.
+
+## 2026-12-30_235631_1798671391 — Protect files during Move Storage and rollback (1.3.72)
+
+- [Move Storage](docs/work/done/move-storage-safety.md) checks both locations before removing a copy or replacing an existing file (D121). Keep changed files and the last usable copy. Preserve displaced destinations until the batch succeeds and log paths if recovery is blocked.
+- Include hidden part files, incomplete names and directory identities. Protect reoccupied hard links through restart and recheck. Warn that cancelling a move can leave files in both folders.
+- All 2,395 enabled macOS tests and three doc tests passed. Verified 580 repeat runs, 43 local daemon scenarios, Windows and Linux ARM64 and x86-64, Mac APFS, HFS+, FAT32 and exFAT volumes, and 93 language tables.
+
+## 2026-12-30_224712_1798667232 — Protect user folders and extra links during Delete Data (1.3.71)
+
+- [Safety review](docs/work/done/delete-data-review.md) (D120). Clean up only the exact folders Rookparcel created or that held fully verified original data at the first check. Keep replacements, unverified empty files and extra hard links, including after restarts and rechecks.
+- Record the original name and parent identities. Reject redirected paths and unexpected write lengths. Protect user files during incomplete-file renames, temporary exports and failed Unix copies.
+- All 2,366 enabled macOS workspace tests and three doc tests passed. Verified on macOS, Linux and Windows on ARM64 and x86-64, in 33 daemon scenarios and in 1,200 stress test runs. An upgrade from 1.3.70 kept unverified files and logged why.
+
+## 2026-12-30_212016_1798662016 — Keep changed and unverified files when deleting torrent data (1.3.70)
+
+- [Delete Data](docs/work/done/delete-changed-files.md) compares local file IDs, sizes and modification times without rehashing (D119). It keeps and logs changed files and older downloads missing a record. A successful file check can establish one.
+- Record files on creation, follow writes and moves, and exclude these records from imports and backups. Drop buffered writes when deleting an active torrent. Folder cleanup leaves preserved files alone.
+- All 2,344 enabled macOS workspace tests and three doc tests passed. Checked Debian and Windows ARM64 and x64, 20 local Web UI and API cases and an upgrade from 1.3.69.
+
+## 2026-12-30_190020_1798653620 — Clean up Finder and Explorer metadata on all platforms (1.3.69)
+
+- Delete Data removes folders left with any combination of `.DS_Store`, `Thumbs.db` and `desktop.ini`. It keeps the save folder, unlisted subfolders and metadata beside other entries. It respects plain files kept beside partial downloads.
+- Fixed deletion through a replaced parent folder. Unix uses the already locked `libc` directly for directory-relative operations. Windows checks handles and can remove read-only Explorer folders without changing their attributes. [Scope and checks](docs/work/done/torrent-folder-cleanup.md).
+- Verified deletion on macOS, Debian and Windows ARM64 and x64. All 2,331 enabled macOS workspace tests, three doc tests and 12 local Web UI and API cases passed.
+
+## 2026-12-30_182000_1798651200 — Remove torrent folders containing only `.DS_Store` (1.3.68)
+
+- Delete Data now removes Finder’s `.DS_Store` and its folder when that regular file is the only entry left. Cleanup works from the deepest folder up and stops before the save folder. Any other remaining file or subfolder keeps both in place.
+- Reproduced the leftover folders on 1.3.67. The deletion tests passed on macOS, Debian and Windows, including link checks on Unix. All 2,319 enabled macOS workspace tests and six local Web UI and API checks passed, covering v1, v2, hybrid and ordinary Remove.
+
+## 2026-12-30_120449_1798628689 — Apple notarization still blocked (code 7000)
+
+- At the owner's request, built 1.3.67 from its tag, signed it with the Developer ID and submitted it. Apple rejected it with code 7000, "Team is not yet configured for notarization", and listed no issues. [Details and next step](docs/work/macos-homebrew.md).
+- `packaging/macos/notarize.sh` now repeats the signing and submission. `Rookparcel.entitlements` allows Apple events, which the hardened runtime otherwise blocks: Auto Shutdown needs them. A real sleep or shutdown from a signed build is untested. Published builds are unchanged.
+
+## 2026-12-30_094923_1798620563 — Rookparcel 1.3.67 Microsoft Store packages
+
+- Built the x64 and Arm64 packages from the released program sources. Fixed the Store resource declarations after Windows rejected `ckb`, `ha` and `uz` at registration. The metadata test covers the 92 Store tags and all 93 app languages.
+- [Windows 11 validation](docs/work/msix.md) passed 259 selected tests per architecture, four TCP and uTP transfers and all six shared-profile update scenarios from 1.3.35. Added and passed private-profile upgrades on both architectures. The Store submission and manual publication are separate.
+
 ## 2026-12-30_090120_1798617680 — Scoop updated to 1.3.67
 
 - [Excavator updated the bucket](https://github.com/Balls0fSteel/scoop-rookparcel/commit/68ecb3643ce4066334344f56bcddd2383955701b) on 2026-12-30 at 06:51 UTC. Both Windows ZIP URLs and SHA-256 digests matched the verified x64 and ARM64 downloads.
@@ -74,97 +151,3 @@ Earlier history: [archive index](docs/archive/README.md), including all 148 orig
 - `tools/gui-audit/gtk.sh` uses the VM `debian` through `vm.sh` (`VM_SH`), or any SSH target in
   `LINUX_HOST`; `UBUNTU_IP` and `UTM_VM_SH` are gone with the old Ubuntu VM. A missing VM now
   stops it with a message. Checked with a full German run: the tour finished, no cut-off text.
-
-## 2026-12-22_234020_1797979220 — The torrent Auto Shutdown waits for stands out in the list (issue #44, 1.3.64)
-
-- Its state icon and Status text take turns with a red power icon and "Shut Down when done",
-  two seconds each (D118), on Windows, GTK and the Mac; the Web UI keeps the icon and swaps the
-  text. With animations turned off nothing swaps and both are shown. The row keeps its place.
-- The Status column starts at 160 pixels instead of 110, for new profiles only: saved widths stay.
-- Icon packs can replace the new `states/power`. No new texts: the one in the status bar is
-  used without the torrent's name, checked in all 93 languages.
-- Tests: 975 on the Mac, 977 on Debian arm64, 538 of 539 on Windows ARM64 (the one that cannot
-  pass on a hidden desktop, as in 1.3.63). Seen on screen on Windows, Debian, the Mac and in a
-  browser (desktop and phone size). The animations-off view was seen on Debian only.
-
-## 2026-12-22_232302_1797978182 — Auto Shutdown in the Web UI, and only what the system allows (issue #44, 1.3.63)
-
-- The Web UI has Advanced > When This Download Completes, the choice in the status bar and the
-  countdown with Cancel on every open page (D117). Hosted by the Windows app it is the window's
-  own choice; under nox, nox runs it.
-- The system is asked before, not at the end. Windows greys Shut Down, Standby and Hibernate for
-  an account without the shutdown right. The GTK window says when Linux will ask for a password.
-  macOS asks for its Automation permission when the action is chosen. nox offers only what works
-  without a password, and checks again before it acts.
-- Tests: 973 on the Mac, 975 on Debian arm64 (two timing tests failed under load and passed
-  alone), nox's 288 and the Windows app's 251 on Windows ARM64. One Windows app test
-  (`lower_integrity_processes_cannot_forward`) cannot pass on the hidden desktop used this time.
-- Driven: the Web UI in a browser and over HTTP (nox as user and as root, and the Windows app),
-  the GTK and Mac windows, all with dry-run power actions. One real shutdown: nox as root powered
-  off the Debian VM. Not tried: a real shutdown on Windows or macOS, and the macOS permission
-  question itself (macOS reports that consent is required).
-- Four new texts in 92 languages, by agents, no native review.
-
-## 2026-12-22_215922_1797973162 — Auto Shutdown for one torrent (issue #44, 1.3.62)
-
-- Advanced > When This Download Completes on one unfinished torrent: Quit, Standby, Hibernate or
-  Shut Down when that download is done (D116). It shares the one Auto Shutdown setting: Options >
-  Auto Shutdown shows it as an extra marked line, the status bar shows any choice, and the
-  countdown names the torrent. A stop, error, check or move never sets it off.
-- After Auto Shutdown quits or shuts down, global modes included, the next start's Logger says so
-  once, with the time and the choice.
-- Fixed on Windows: in time zones west of UTC every date and time shown was one minute ahead (the
-  offset was rounded towards zero).
-- What's New entry, help texts and 92 translations (by agents, no native review; least sure: qu,
-  yo, ig, ug, tt). The wiki page in five languages.
-- Driven end to end in the real GTK, Win32 and Mac windows with dry-run power actions: choose,
-  countdown, cancel, quit and the next start. GTK and Win32 also read the Logger line; GTK also
-  checked that a stop does not fire.
-- Suites: 968 tests on the Mac (frontend, nox, Mac app), 971 on Debian arm64 (frontend, nox,
-  GTK), 906 on Windows ARM64 (frontend, Win32). Cleaned 30 GB of old debug builds off the
-  Windows VM.
-
-## 2026-12-21_180246_1797872566 — IP filter Logger lines tested on every platform (issue #42, 1.3.61)
-
-- Real loopback runs blocked a seeder with an `ipfilter.dat` holding a non-rule line, with the
-  period at 1 minute. Every run showed: the unused list at start, the rule count and skipped
-  line, one blocked line for repeated connects, and the summary a minute later.
-- nox Web UI (`tools/nox-e2e/ipfilter_log.py`, `.ps1`): all 93 tables passed on the Mac, on
-  Debian arm64 and on Windows ARM64. 12 languages passed on amd64 under qemu.
-- GUIs: the Mac app in Hungarian; GTK in en, hu, ar and ja (20 checks); Win32 in en, hu, ar
-  and ko (24 checks). GTK and Win32 showed `ip_filter_log_minutes` at 1 on Advanced. Arabic
-  displays right to left on screen.
-- Suites: 45 Mac app tests passed. On Debian arm64, 2,303 tests passed (core, frontend, nox,
-  GTK). On Windows, 2,529 of 2,530 passed; one DHT flake passed 30 reruns. Three qemu-only
-  amd64 failures also occur on 1.3.60; all are in `docs/BACKLOG.md`.
-- Parallel Web UI logins from one address can trip the 5-failure ban, since each counts as
-  failed until its hash check ends (SEC-03). The PowerShell check logs in once.
-
-## 2026-12-21_171313_1797869593 — Microsoft Store profile warning on Download
-
-- The Windows chooser now warns that uninstalling removes the Store app’s private profile.
-  All five editions explain how to import it before switching and which downloads stay on disk.
-- Passed 49 site tests, a strict build with published release data and 40 headless browser
-  checks of the download pages and backup links with and without JavaScript.
-
-## 2026-12-21_161832_1797866312 — IP filter status in the Logger (issue #42, 1.3.61)
-
-- The filter is off by default, and then nothing was logged even with an `ipfilter.dat` in
-  place, which made a working filter and an unused list look alike. At start a filter that is
-  off now says when a list is there unused, and every load counts the lines that were not rules.
-- Blocked peers no longer log a line per block (D115): an address is logged the first time it is
-  blocked in a period (at most 20 a period), and one line counts the addresses at the period's
-  end. The period is the new Advanced row `ip_filter_log_minutes` (default 60, at most 60, 0 for
-  none) in all four frontends, so the remote protocol is 31. Four strings and one help text are
-  in all 92 tables, and the five wiki editions describe the lines.
-- 2,253 tests passed for core, frontend (all tables) and nox on the Mac. The Win32 crate checks
-  for `x86_64-pc-windows-msvc`. GTK was built and tested on the Debian VM.
-
-## 2026-12-21_000035_1797807635 — Website navigation and button contrast
-
-- Fixed cream text on white buttons in the home page's light theme. The header now uses
-  the full Postal Rook stamp at both pixel densities, a clearer FAQ symbol and a book for
-  Guide. Compact language links and larger system buttons fit phone screens.
-- The strict offline build and 48 site tests passed. Checked all 34 pages in headless Chrome
-  at seven widths in both themes. The two guide buttons measured at least 8:1 contrast
-  across the sampled default, hover and keyboard focus states.

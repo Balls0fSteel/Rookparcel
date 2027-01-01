@@ -129,6 +129,8 @@ Rookparcel kann einen Ordner überwachen und jede neue `.torrent`-Datei hinzufü
 
 Rookparcel fügt eine neue Datei einige Sekunden hinzu, nachdem sie sich nicht mehr ändert, ohne das Fenster „Neuen Torrent hinzufügen“. Eine geladene Datei wird in `.torrent.loaded` umbenannt oder gelöscht, wenn **Geladene .torrent-Dateien löschen** an ist. Probleme werden in den [Reiter Protokoll](Torrent-Details-und-Dateien#protokoll) geschrieben.
 
+*Neu in 1.3.73 (noch nicht veröffentlicht).* Ändert sich die Datei nach dem Einlesen und vor dem Umbenennen oder Löschen, bleibt sie an ihrem Platz. Ist der Name mit der Endung `.torrent.loaded` schon belegt, überspringt Rookparcel das Umbenennen und behält beide Dateien.
+
 Dieselbe Seite kann eine Kopie jeder hinzugefügten `.torrent`-Datei aufbewahren (**.torrent-Dateien speichern in:**). Siehe [Datenträger und Speicher](Datenträger-und-Speicher) und [Einstellungen im Überblick](Einstellungen-im-Überblick).
 
 ## In der GTK-Version (Linux, BSD)

@@ -30,11 +30,11 @@ Se aplica a los torrents que terminen a partir de ahora; los que terminaron ante
 
 ### Mover un torrent usted mismo
 
-Haga clic con el botón derecho en los torrents y elija **Avanzado > Establecer ubicación de descarga...** para elegir una carpeta y mover sus archivos allí. Los archivos con el mismo nombre que ya estén en esa carpeta se reemplazan. El elemento está en gris mientras el torrent ya se está moviendo. Un solo archivo de un torrent puede moverse con **Reubicar...** de la pestaña Archivos: vea [Detalles y archivos del torrent](Detalles-y-archivos-del-torrent).
+Haga clic con el botón derecho en los torrents y elija **Avanzado > Establecer ubicación de descarga...** para elegir una carpeta y mover sus archivos allí. Elija una carpeta en la que pueda reemplazar los archivos del mismo nombre. El elemento está en gris mientras el torrent ya se está moviendo. Un solo archivo de un torrent puede moverse con **Reubicar...** de la pestaña Archivos: vea [Detalles y archivos del torrent](Detalles-y-archivos-del-torrent).
 
 ### Cerrar mientras se mueven archivos
 
-Si sale mientras se mueven archivos, la ventana de cierre espera a que terminen los movimientos, con su progreso, ya que detenerse a mitad podría dejar un torrent mitad en una carpeta y mitad en la otra. **Salir ahora** pregunta primero y dice qué deshará: los archivos del torrent se quedan en la carpeta antigua, lo copiado a la nueva se borra y usted puede moverlo de nuevo más tarde.
+Normalmente Rookparcel espera a que terminen los traslados. **Salir ahora** pide confirmación antes de cancelarlos. Si hay cambios durante el traslado, pueden quedar archivos en ambas carpetas. Consulte [Gestionar torrents](Gestionar-torrents) para saber cómo recuperarlos.
 
 ### Archivos incompletos y .!ut
 
@@ -51,7 +51,7 @@ Si sale mientras se mueven archivos, la ventana de cierre espera a que terminen 
 
 **Si viene de µTorrent o qBittorrent.** Esté la casilla marcada o no, un archivo que falta con su nombre esperado se busca con `.!ut` (el sufijo de µTorrent) y con `.!qB` (la opción «Añadir la extensión .!qB a los archivos incompletos» de qBittorrent). Un torrent [importado](Importar-desde-uTorrent-y-qBittorrent) o añadido de nuevo con **Guardar en** apuntando a su carpeta antigua continúa por tanto desde sus archivos parciales en lugar de empezar de cero. Después se renombran al nombre que les da Rookparcel: `.!ut` mientras están sin terminar con la casilla marcada, el nombre simple en caso contrario. La carpeta separada de qBittorrent para los archivos incompletos y sus carpetas `.unwanted` no se examinan.
 
-**Quitar y > Borrar datos** borra un archivo `.!ut` o `.!qB` solo cuando contiene datos de este torrent: Rookparcel escribió en él, o las piezas que contiene superaron su comprobación (o Rookparcel lo creó con [Preasignar espacio para todos los archivos](#preasignar-los-archivos)). Un archivo parcial con ese nombre que el torrent nunca tocó (de otro programa, o recogido pero aún sin comprobar) se conserva, y el Registro lo nombra.
+*Novedad de la versión 1.3.70 (aún sin publicar).* **Quitar y > Borrar datos** aplica las mismas [comprobaciones](Gestionar-torrents#quitar-torrents) a los archivos `.!ut` y `.!qB` que a los demás. Rookparcel guarda los datos de identificación de los archivos que crea, incluso con [Preasignar espacio para todos los archivos](#preasignar-los-archivos). Un archivo existente debe tener el tamaño previsto y todas sus piezas deben superar la comprobación.
 
 ### Preasignar los archivos
 

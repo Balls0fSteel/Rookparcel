@@ -294,6 +294,7 @@ pub(crate) struct Prefs {
     /// The page shows the Add New Torrent dialog for `.torrent` files (`GET /pa/add`'s
     /// `show_dialog`).
     pub show_add_dialog: bool,
+    pub show_batch_dialog: bool,
     /// UI Settings > When Adding Torrents (D74, `GuiOptions::exclude_names`, `exclude_list`,
     /// kept as `frontend::exclude::to_stored` gives it): files whose names match the list start
     /// unchecked in the page's Add dialog, and are not downloaded in torrents added without it
@@ -389,6 +390,7 @@ impl Prefs {
             torrent_folders: TorrentFolders::default(),
             confirm_delete: true,
             show_add_dialog: true,
+            show_batch_dialog: true,
             exclude_names: false,
             exclude_list: String::new(),
             fake_check: true,
@@ -452,6 +454,7 @@ impl Prefs {
             activate_on_add: true,
             add_stopped: self.start_paused,
             show_add_dialog: self.show_add_dialog,
+            show_batch_dialog: self.show_batch_dialog,
             random_port: self.random_port,
             pex: self.pex,
             max_peers_per_torrent: self.max_peers_per_torrent,
@@ -538,6 +541,7 @@ impl Prefs {
         self.confirm_delete = g.confirm_delete;
         self.start_paused = g.add_stopped;
         self.show_add_dialog = g.show_add_dialog;
+        self.show_batch_dialog = g.show_batch_dialog;
         self.random_port = g.random_port;
         self.pex = g.pex;
         self.max_peers_per_torrent = g.max_peers_per_torrent;
@@ -1948,7 +1952,29 @@ impl WebUi {
         // hosted: the automations (`.torrent` folders, seeding goal, scheduler, scrapes,
         // auto-load, RSS) are the host's; the cache, the replies and the Web UI's own adds stay
         let hosted = st.hosted;
-        let folders = st.prefs.torrent_folders.clone();
+        let mut folders = st.prefs.torrent_folders.clone();
+        // A saved setting can predate --webui-save-root. As with the watch
+        // folder, check it at use time without changing the saved preference.
+        if !hosted
+            && folders.stores_in().is_some()
+            && alerts.iter().any(|a| {
+                matches!(
+                    a,
+                    Alert::TorrentAdded { .. } | Alert::TorrentFile { .. } | Alert::TorrentFinished { .. }
+                )
+            })
+        {
+            if let Err(why) = self.shared.path_policy.check(&folders.store_dir) {
+                st.push_log(None, format!("{}: {why}", folders.store_dir), now);
+                folders.store = false;
+            }
+            if let Some(to) = folders.moves_finished_to() {
+                if let Err(why) = self.shared.path_policy.check(to) {
+                    st.push_log(None, format!("{to}: {why}"), now);
+                    folders.move_finished = false;
+                }
+            }
+        }
         for a in alerts {
             if !hosted {
                 for line in st.torrent_files.on_alert(a, &folders, &self.shared.handle) {
@@ -2298,7 +2324,7 @@ fn autoload(st: &mut State, policy: &path_policy::PathPolicy, now: i64) -> Vec<(
     }
     let mut found = Vec::new();
     for path in paths {
-        let (bytes, ti) = match torrent_folders::read(&path) {
+        let (bytes, ti, source) = match torrent_folders::read(&path) {
             Ok(r) => r,
             Err(e) => {
                 st.push_log(None, tr!(FoldersNotLoaded, path = path.display(), error = e), now);
@@ -2306,13 +2332,11 @@ fn autoload(st: &mut State, policy: &path_policy::PathPolicy, now: i64) -> Vec<(
             }
         };
         if st.listed_or_adding(&torrent::hash_of(&ti.info_hashes())) {
-            let key = ti.info_hashes().key_hex();
-            let line =
-                torrent_folders::loaded(ti.name(), &key, &path, st.prefs.torrent_folders.autoload_delete);
+            let line = torrent_folders::loaded(ti.name(), &source, st.prefs.torrent_folders.autoload_delete);
             st.push_log(None, tr!(LogAlreadyInList, line), now);
             continue;
         }
-        st.torrent_files.loading(&ti, path.clone());
+        st.torrent_files.loading(&ti, source);
         found.push((path, commands::Source::Torrent(bytes, Box::new(ti))));
     }
     found

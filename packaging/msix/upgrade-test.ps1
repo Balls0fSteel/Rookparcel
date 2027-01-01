@@ -4,11 +4,13 @@
 # -Mode closed: the app is closed first. deferred: the update waits while the app runs and
 # takes effect when it closes (Add-AppxPackage -DeferRegistrationWhenPackagesAreInUse).
 # forced: the app is shut down mid-download (-ForceApplicationShutdown).
+# -PrivateProfile seeds the package's own AppData as on a Store-only installation.
 # Run in the disposable VM's signed-in desktop session, with both packages' test certificates
 # trusted (README.md). -Nox is a rookparcel-nox.exe for the local seeds.
 param([Parameter(Mandatory)][string]$Old, [Parameter(Mandatory)][string]$New,
       [Parameter(Mandatory)][string]$Nox,
-      [ValidateSet('closed','deferred','forced')][string]$Mode = 'forced')
+      [ValidateSet('closed','deferred','forced')][string]$Mode = 'forced',
+      [switch]$PrivateProfile)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot\..\..").Path
 $Old = (Resolve-Path -LiteralPath $Old).Path
@@ -35,7 +37,7 @@ public static class UpgradeActivation {
 }
 '@
 $name = 'msix-up-' + [guid]::NewGuid().ToString('N').Substring(0,8)
-$profileDir = "$env:APPDATA\Rookparcel\profiles\$name"
+$sharedDir = "$env:APPDATA\Rookparcel\profiles\$name"
 $save = "$root\dist\msix\$name"
 $base = 'http://127.0.0.1:38091/api/v2'
 $pass = [guid]::NewGuid().ToString('N')
@@ -98,16 +100,25 @@ function Wait-Row([string]$file, [scriptblock]$done, [int]$port, [int]$seconds =
 }
 function Read-Ini { $h = [ordered]@{}; foreach ($l in Get-Content "$profileDir\rookparcel.ini") { if ($l -match '^([^=;#\[]+)=(.*)$') { $h[$Matches[1].Trim()] = $Matches[2] } }; $h }
 
-New-Item -ItemType Directory $profileDir,$save | Out-Null
+if (Test-Path -LiteralPath $sharedDir) { throw 'Test profile already exists.' }
+New-Item -ItemType Directory $save | Out-Null
+$profileCreated = $false
 try {
+    Add-AppxPackage -Path $Old
+    $before = Get-AppxPackage -Name Rookparcel.Prototype
+    if (!$before) { throw 'Expected the old prototype.' }
+    $profileDir = $sharedDir
+    if ($PrivateProfile) {
+        $profileDir = "$env:LOCALAPPDATA\Packages\$($before.PackageFamilyName)\LocalCache\Roaming\Rookparcel\profiles\$name"
+    }
+    New-Item -ItemType Directory $profileDir | Out-Null
+    $profileCreated = $true
     @('ui.setup_guide_seen=1','ui.show_add_dialog=0','update.check=0','ui.check_assoc=0',
       'lt.enable_dht=false','lt.enable_lsd=false','lt.enable_upnp=false','lt.enable_natpmp=false',
       'lt.enable_outgoing_utp=false','lt.enable_incoming_utp=false',
       'lt.listen_interfaces=127.0.0.1:38092',"dir.download=$save",
       'webui.enabled=1','webui.username=admin',"webui.password=$hash",
       'webui.listen=127.0.0.1:38091','webui.https=0') | Set-Content -Encoding UTF8 "$profileDir\rookparcel.ini"
-    Add-AppxPackage -Path $Old
-    $before = Get-AppxPackage -Name Rookparcel.Prototype
     Start-Packaged
 
     # set it up through the app, as a user would
@@ -201,6 +212,11 @@ try {
         if ((Get-FileHash "$save\$($t.Name)").Hash -ne $t.Hash) { $failed += "$($t.Name) differs from the seed" }
     }
     Write-Host 'Both downloads match their seeds (SHA-256)'
+    if ($PrivateProfile) {
+        if (Test-Path -LiteralPath $sharedDir) { throw 'Private profile leaked into shared AppData.' }
+        if (!(Test-Path -LiteralPath "$profileDir\state\resume.log")) { throw 'Private resume journal missing.' }
+        Write-Host 'Profile and resume journal stayed in package storage'
+    }
     $iniAfter = Read-Ini
     foreach ($k in $iniBefore.Keys) {
         if (!$iniAfter.Contains($k)) { $failed += "setting $k dropped" }
@@ -215,5 +231,6 @@ try {
     if ($client -and !$client.HasExited) { try { Stop-Packaged } catch { Stop-Process -Id $client.Id -Force } }
     foreach ($s in $seeds) { if (!$s.HasExited) { Stop-Process -Id $s.Id -Force; $s.WaitForExit() } }
     Get-AppxPackage -Name Rookparcel.Prototype | Remove-AppxPackage
-    Remove-Item -LiteralPath $profileDir,$save -Recurse -Force -ErrorAction SilentlyContinue
+    if ($profileCreated) { Remove-Item -LiteralPath $profileDir -Recurse -Force -ErrorAction SilentlyContinue }
+    Remove-Item -LiteralPath $save -Recurse -Force -ErrorAction SilentlyContinue
 }

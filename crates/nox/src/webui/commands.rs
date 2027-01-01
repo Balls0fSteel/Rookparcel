@@ -1614,6 +1614,77 @@ pub fn save_in(st: &State) -> Vec<String> {
     add::save_in_choices(&st.prefs.save_path, &add::recent_dirs(&st.options))
 }
 
+/// A preview never reserves the hash, changes labels or creates directories. Recheck
+/// the actual wanted files, including edits made after the initial preview.
+fn batch_preview(
+    shared: &Shared,
+    ti: &TorrentInfo,
+    o: &AddOptions,
+) -> Result<(GuiOptions, rookparcel_core::remote::BatchReply), CmdError> {
+    let (gui, duplicate) = {
+        let st = shared.lock();
+        (st.prefs.gui(), st.listed_or_adding(&hash_of(&ti.info_hashes())))
+    };
+    let priorities = if o.priorities.is_empty() {
+        let fs = ti.files();
+        let excluded = exclude::excluded(ti, &gui);
+        (0..fs.num_files())
+            .map(|i| {
+                if excluded[i] || fs.pad_file_at(i) {
+                    DownloadPriority::DONT_DOWNLOAD
+                } else {
+                    DownloadPriority::NORMAL
+                }
+            })
+            .collect()
+    } else {
+        file_priorities(ti, o)?
+    };
+    let held = gui.fake_check
+        && fake_hold::verdict_of(ti, &priorities).level()
+            == Some(rookparcel_frontend::fake_check::Level::Hold);
+    Ok((gui, rookparcel_core::remote::BatchReply { duplicate, held, priorities, error: String::new() }))
+}
+
+/// Desktop batch requests use the same path policy, hash reservation, scheduler,
+/// label persistence and fake-download checks as Web UI batches.
+pub(super) fn remote_batch(
+    shared: &Shared,
+    r: rookparcel_core::remote::BatchRequest,
+) -> Result<rookparcel_core::remote::BatchReply, CmdError> {
+    if r.bytes.len() > shared.limits.max_body {
+        return Err(err(413, "torrent file too large"));
+    }
+    if r.name.as_deref().is_some_and(|s| !rookparcel_core::util::path::is_relative_name(s)) {
+        return Err(err(400, rookparcel_core::remote::NAME_REFUSED));
+    }
+    let source = Source::from_torrent_bytes(r.bytes)?;
+    let Source::Torrent(_, ti) = &source else { unreachable!() };
+    if (!r.priorities.is_empty() && r.priorities.len() != ti.files().num_files())
+        || r.priorities.iter().any(|p| p.0 > 7)
+    {
+        return Err(err(400, "invalid file priorities"));
+    }
+    let o = AddOptions {
+        save: (!r.save.trim().is_empty()).then_some(r.save),
+        label: r.label,
+        name: r.name,
+        start: Some(r.start),
+        top: r.top,
+        skip_check: r.skip,
+        sequential: r.sequential,
+        first_last: r.first_last,
+        priorities: r.priorities.into_iter().enumerate().map(|(i, p)| (i as u32, p)).collect(),
+        ..Default::default()
+    };
+    let (_, mut reply) = batch_preview(shared, ti, &o)?;
+    if r.commit && !reply.duplicate {
+        reply.priorities.clear();
+        add_new(shared, source, &o)?;
+    }
+    Ok(reply)
+}
+
 /// `/pa/torrent-info`: the Add dialog's Torrent Contents for a `.torrent` without adding it:
 /// name, comment, created_by, size (bytes and text), date (Unix and text), private, hash, and
 /// the files as `{"i": engine index, "path": below the torrent's folder, "size", "text"}`, pad
@@ -1621,6 +1692,10 @@ pub fn save_in(st: &State) -> Vec<String> {
 /// "Do not download files named" leaves out (D74, `gui`) has `"excluded": true` and starts
 /// unchecked. `collapsed` is Preferences' "Show the folders collapsed" (issue #22).
 pub fn torrent_info(ti: &TorrentInfo, gui: &GuiOptions) -> Json {
+    torrent_details(ti, gui, false)
+}
+
+fn torrent_details(ti: &TorrentInfo, gui: &GuiOptions, batch: bool) -> Json {
     let fs = ti.files();
     let excluded = exclude::excluded(ti, gui);
     // the fake download check's warning (D93): it only informs; the files a hold names start
@@ -1659,7 +1734,7 @@ pub fn torrent_info(ti: &TorrentInfo, gui: &GuiOptions) -> Json {
         if excluded.get(i).copied().unwrap_or(false) {
             file.set("excluded", true);
         }
-        if unchecked.get(i).copied().unwrap_or(false) {
+        if !batch && unchecked.get(i).copied().unwrap_or(false) {
             file.set("excluded", true);
         }
         if flagged.get(i).copied().unwrap_or(false) {
@@ -1987,6 +2062,7 @@ fn serve_inner(shared: &Shared, endpoint: &str, req: &Request, key: &str) -> Res
                         .with("labels", Json::Arr(labels))
                         .with("start", !st.prefs.start_paused)
                         .with("show_dialog", st.prefs.show_add_dialog)
+                        .with("show_batch", st.prefs.show_batch_dialog)
                         .with("ready", ready_adds(&st)),
                 ))
             }
@@ -2081,6 +2157,33 @@ fn serve_inner(shared: &Shared, endpoint: &str, req: &Request, key: &str) -> Res
                 return Ok(Response::json(&Json::obj().with("hash", hash)));
             }
             Ok(no_content())
+        }
+        "batch-preview" | "batch-add" => {
+            let (mut files, options) = multipart_body(req)?;
+            if files.len() != 1 {
+                return Err(err(400, "expected one torrent file"));
+            }
+            let source = Source::from_torrent_bytes(files.pop().unwrap().data)?;
+            let mut o = AddOptions::parse(&options).map_err(|e| err(400, e))?;
+            // A batch confirmation never constitutes an individual warning override.
+            o.dialog = false;
+            if o.name.as_deref().is_some_and(|s| !rookparcel_core::util::path::is_relative_name(s)) {
+                return Err(err(400, rookparcel_core::remote::NAME_REFUSED));
+            }
+            if options.get("hash").and_then(Json::as_str).is_some_and(|hash| hash != source.hash()) {
+                return Err(err(400, "torrent changed since preview"));
+            }
+            if endpoint == "batch-add" {
+                add_new(shared, source, &o)?;
+                return Ok(no_content());
+            }
+            let Source::Torrent(_, ti) = source else { unreachable!() };
+            let (gui, preview) = batch_preview(shared, &ti, &o)?;
+            Ok(Response::json(
+                &torrent_details(&ti, &gui, true)
+                    .with("duplicate", preview.duplicate)
+                    .with("held", preview.held),
+            ))
         }
         "torrent-info" => {
             let (files, _) = multipart_body(req)?;

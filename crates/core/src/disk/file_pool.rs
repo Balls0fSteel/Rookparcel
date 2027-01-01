@@ -6,13 +6,14 @@
 
 //! A bounded, shared pool of open files.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::{File, OpenOptions};
 use std::io;
 use std::path::Path;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 
 use super::allocate::{Allocation, preallocate};
+use super::{FileMark, Storage};
 
 /// (storage id, file index).
 type Key = (u64, u32);
@@ -25,6 +26,7 @@ struct Entry {
 
 struct Inner {
     files: HashMap<Key, Entry>,
+    opening: HashSet<Key>,
     clock: u64,
     limit: usize,
 }
@@ -33,11 +35,20 @@ struct Inner {
 /// torrents. Handles are shared, so several disk threads can use one file concurrently.
 pub(crate) struct FilePool {
     inner: Mutex<Inner>,
+    opened: Condvar,
 }
 
 impl FilePool {
     pub fn new(limit: usize) -> FilePool {
-        FilePool { inner: Mutex::new(Inner { files: HashMap::new(), clock: 0, limit: limit.max(1) }) }
+        FilePool {
+            inner: Mutex::new(Inner {
+                files: HashMap::new(),
+                opening: HashSet::new(),
+                clock: 0,
+                limit: limit.max(1),
+            }),
+            opened: Condvar::new(),
+        }
     }
 
     pub fn set_limit(&self, limit: usize) {
@@ -47,24 +58,43 @@ impl FilePool {
     /// Returns an open handle for `path`. With `writable`, the file and its parent directories
     /// are created if missing.
     pub fn open(&self, storage: u64, file: u32, path: &Path, writable: bool) -> io::Result<Arc<File>> {
-        self.open_or_create(storage, file, path, writable, &|| Ok(()), None)
+        self.cached(storage, file, writable, || {
+            open_or_create(
+                path,
+                writable,
+                &|| path.parent().map_or(Ok(()), std::fs::create_dir_all),
+                None,
+                |_| {},
+            )
+        })
     }
 
-    /// [`FilePool::open`], running `before_create` before a file that is not there is made (an
-    /// error from it is the open's, and nothing is created). A file made here is pre-allocated
-    /// to `allocate` bytes when that is given (D92, [`open_or_create`]).
-    pub fn open_or_create(
+    /// Only exclusive creation establishes a new record. Finding an existing
+    /// file on a cache miss, even an empty one, proves nothing about its owner.
+    pub fn open_for_write(
+        &self,
+        storage: &Storage,
+        index: usize,
+        path: &Path,
+        allocate: Option<u64>,
+    ) -> io::Result<Arc<File>> {
+        self.cached(storage.id, index as u32, true, || {
+            open_or_create(path, true, &|| storage.prepare_creation(path), allocate, |file| {
+                storage.remember(index, FileMark::read(file));
+            })
+        })
+    }
+
+    fn cached(
         &self,
         storage: u64,
         file: u32,
-        path: &Path,
         writable: bool,
-        before_create: &dyn Fn() -> io::Result<()>,
-        allocate: Option<u64>,
+        open: impl FnOnce() -> io::Result<File>,
     ) -> io::Result<Arc<File>> {
         let key = (storage, file);
-        {
-            let mut inner = self.lock();
+        let mut inner = self.lock();
+        loop {
             inner.clock += 1;
             let now = inner.clock;
             if let Some(e) = inner.files.get_mut(&key) {
@@ -73,10 +103,22 @@ impl FilePool {
                     return Ok(e.file.clone());
                 }
             }
+            // A second writer must not touch the new file until its creator
+            // has finished allocation and recorded its starting identity.
+            if !writable || inner.opening.insert(key) {
+                break;
+            }
+            inner = self.opened.wait(inner).unwrap_or_else(|e| e.into_inner());
         }
-        // Open without holding the lock: opening can be slow (network drives, antivirus).
-        let file = Arc::new(open_or_create(path, writable, before_create, allocate)?);
+        // Unrelated opens and all writes still run in parallel.
+        drop(inner);
+        let result = open();
         let mut inner = self.lock();
+        if writable {
+            inner.opening.remove(&key);
+            self.opened.notify_all();
+        }
+        let file = Arc::new(result?);
         inner.clock += 1;
         let now = inner.clock;
         if inner.files.len() >= inner.limit && !inner.files.contains_key(&key) {
@@ -110,49 +152,43 @@ impl FilePool {
     }
 }
 
+pub(super) fn write_options(_path: &Path) -> OpenOptions {
+    let mut opts = OpenOptions::new();
+    opts.read(true).write(true).truncate(false);
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.custom_flags(super::drive::write_flags(_path));
+    }
+    opts
+}
+
 /// Opens `path`; with `writable`, a file that is not there is made, with its parent
 /// directories, once `before_create` lets it (the save path's file system check,
 /// `Storage::may_create`). An existing file is opened without it. A file made here with
 /// `allocate` is pre-allocated to that length (D92); where the file system cannot, it stays
-/// empty and sparse as without. An error (a full disk) is the open's, and the file stays: once
-/// made, another I/O thread may open it and write a block into it before the reservation ends.
+/// empty and sparse as without. An error (a full disk) is the open's. A partial
+/// file opened by another torrent must stay in place.
 pub(crate) fn open_or_create(
     path: &Path,
     writable: bool,
     before_create: &dyn Fn() -> io::Result<()>,
     allocate: Option<u64>,
+    created: impl FnOnce(&File),
 ) -> io::Result<File> {
     if !writable {
         return File::open(path);
     }
-    let mut opts = OpenOptions::new();
-    opts.read(true).write(true).truncate(false);
+    let opts = write_options(path);
     let file = match opts.open(path) {
         Ok(f) => f,
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
-            before_create()?;
-            // D92: a file to reserve is made only if it is still not there, so one another job
-            // made meanwhile (another torrent's of the same path) is never reserved here
-            let mut create = opts.clone();
-            if allocate.is_some() {
-                create.create_new(true);
-            } else {
-                create.create(true);
-            }
-            let made = match create.open(path) {
-                Err(e) if e.kind() == io::ErrorKind::NotFound => {
-                    if let Some(parent) = path.parent() {
-                        std::fs::create_dir_all(parent)?;
-                    }
-                    create.open(path)
-                }
-                made => made,
-            };
-            match made {
+            match create_new(path, before_create) {
                 Ok(file) => {
                     if let Some(len) = allocate {
                         preallocate(&file, len)?;
                     }
+                    created(&file);
                     file
                 }
                 // there after all: opened as found, not reserved
@@ -168,54 +204,42 @@ pub(crate) fn open_or_create(
     Ok(file)
 }
 
-/// D92: makes `path` at its full length `len` with its space reserved, unless something is there
-/// already (`Ok(None)`); `before_create` runs first, as for [`open_or_create`]. Where the file
-/// system cannot reserve space the file is not left behind (`Ok(Some(Unsupported))`), so the
-/// torrent's files are made as they download, as without the setting.
-pub(crate) fn create_allocated(
-    path: &Path,
-    len: u64,
-    before_create: &dyn Fn() -> io::Result<()>,
-) -> io::Result<Option<Allocation>> {
+/// Make a file exclusively. A name already in use is never opened for writing.
+pub(super) fn create_new(path: &Path, before_create: &dyn Fn() -> io::Result<()>) -> io::Result<File> {
     before_create()?;
-    let mut opts = OpenOptions::new();
-    opts.read(true).write(true).create_new(true);
-    let file = match opts.open(path) {
-        Ok(f) => f,
-        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => return Ok(None),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => {
-            if let Some(parent) = path.parent() {
-                std::fs::create_dir_all(parent)?;
-            }
-            match opts.open(path) {
-                Ok(f) => f,
-                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => return Ok(None),
-                Err(e) => return Err(e),
-            }
-        }
-        Err(e) => return Err(e),
-    };
-    let r = reserve_or_remove(&file, path, len)?;
-    if r == Allocation::Unsupported {
-        drop(file);
-        let _ = std::fs::remove_file(path);
-    }
-    Ok(Some(r))
+    write_options(path).create_new(true).open(path)
 }
 
-/// Pre-allocates `file`, just made at `path`; on an error (a full disk, a quota) the file is
-/// deleted, so no empty or part-reserved file is taken for the torrent's.
-fn reserve_or_remove(file: &File, path: &Path, len: u64) -> io::Result<Allocation> {
-    preallocate(file, len).inspect_err(|_| {
-        let _ = file.set_len(0);
-        let _ = std::fs::remove_file(path);
-    })
+/// D92: reserve space for a new file. On unsupported filesystems or errors
+/// discard only the file we made, even if its path has since been reused.
+pub(super) fn create_allocated(
+    path: &Path,
+    save: &Path,
+    len: u64,
+    before_create: &dyn Fn() -> io::Result<()>,
+    created: impl FnOnce(&File),
+) -> io::Result<Option<Allocation>> {
+    let file = match create_new(path, before_create) {
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => return Ok(None),
+        result => result?,
+    };
+    let result = preallocate(&file, len);
+    if matches!(result, Ok(Allocation::Reserved)) {
+        created(&file);
+    } else {
+        let mark = FileMark::read(&file);
+        drop(file);
+        if let Some(mark) = mark.filter(|m| m.size == 0) {
+            let _ = super::delete::remove_file(path, save, mark, None);
+        }
+    }
+    result.map(Some)
 }
 
 /// Marks a new file sparse, so writing near its end does not make NTFS zero-fill everything
 /// before it (libtorrent `file::set_size` / `FSCTL_SET_SPARSE`). Unix files are sparse already.
 #[cfg(windows)]
-fn set_sparse(file: &File) {
+pub(super) fn set_sparse(file: &File) {
     use std::os::windows::io::AsRawHandle;
     use windows_sys::Win32::System::IO::DeviceIoControl;
     use windows_sys::Win32::System::Ioctl::FSCTL_SET_SPARSE;
@@ -237,7 +261,7 @@ fn set_sparse(file: &File) {
 }
 
 #[cfg(not(windows))]
-fn set_sparse(_file: &File) {}
+pub(super) fn set_sparse(_file: &File) {}
 
 /// `path` as a NUL-terminated UTF-16 string for a Win32 file call, in the extended-length form
 /// (`\\?\C:\...`, `\\?\UNC\server\share\...`) once it is too long for the plain one, as
@@ -372,6 +396,39 @@ fn pwrite(file: &File, buf: &[u8], offset: u64) -> io::Result<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn concurrent_writers_wait_for_creation_of_their_file_only() {
+        let dir = crate::disk::tests::temp_dir("pool-creation");
+        let pool = FilePool::new(2);
+        // A failed attempt must allow the next writer to try again.
+        assert!(pool.cached(1, 0, true, || Err(io::Error::other("failed"))).is_err());
+        std::thread::scope(|scope| {
+            let mut other = None;
+            let first = pool
+                .cached(1, 0, true, || {
+                    let file = File::create_new(dir.join("data"))?;
+                    // While the first writer is still initializing its file, an
+                    // unrelated open can complete and a second writer must wait.
+                    pool.open(1, 1, &dir.join("other"), true)?;
+                    let tick = pool.lock().clock;
+                    other = Some(scope.spawn(|| {
+                        pool.cached(1, 0, true, || panic!("opened a file still being initialized"))
+                    }));
+                    // Wait for the second writer to enter the cache, without
+                    // depending on a particular scheduling delay.
+                    while pool.lock().clock == tick {
+                        std::thread::yield_now();
+                    }
+                    Ok(file)
+                })
+                .unwrap();
+            let second = other.unwrap().join().unwrap().unwrap();
+            assert!(Arc::ptr_eq(&first, &second));
+        });
+        pool.release(1);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn lru_eviction_and_release() {

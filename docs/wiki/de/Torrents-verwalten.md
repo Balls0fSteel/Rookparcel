@@ -62,6 +62,16 @@ Im Fenster „Torrent hinzufügen“ stellt **An den Anfang der Warteschlange** 
 - **Entfernen** (<kbd>Del</kbd>) nimmt die Torrents aus der Liste. Die heruntergeladenen Daten bleiben auf dem Datenträger.
 - **Entfernen und > Daten löschen** (<kbd>Shift</kbd>+<kbd>Del</kbd>) nimmt sie heraus und löscht ihre heruntergeladenen Dateien. Unter Windows umgehen die Dateien den Papierkorb und lassen sich von dort nicht wiederherstellen. Eine Teildatei, die auf `.!ut` oder `.!qB` endet und von der Rookparcel nicht belegen kann, dass sie die Daten dieses Torrents enthält, bleibt erhalten; siehe [Datenträger und Speicher](Datenträger-und-Speicher#unvollständige-dateien-und-ut).
 
+Beim Löschen der Daten geht Rookparcel die Dateiliste des Torrents durch. Leere Torrent-Ordner werden gelöscht. Der Speicherordner bleibt erhalten. Wenn Sie in einer älteren Version eine aufgeführte Datei durch eine eigene ersetzt haben, verschieben Sie diese vor dem Löschen an einen anderen Ort.
+
+*Neu in 1.3.70 (noch nicht veröffentlicht).* Vor dem Löschen einer aufgeführten Datei vergleicht Rookparcel die Datei-ID, die Größe und den Zeitpunkt der letzten Änderung mit den gespeicherten Angaben. Weicht ein Wert ab oder fehlen die Angaben, bleibt die Datei erhalten. Den Grund finden Sie im Protokoll. Das gilt auch für Dateien aus älteren Versionen, bis Rookparcel die Angaben nach einer erfolgreichen Prüfung speichert, etwa mit **Erneut prüfen**.
+
+Beim Löschen prüft Rookparcel den Inhalt der Datei nicht erneut. Änderungen an derselben Datei können unbemerkt bleiben, wenn Größe und Änderungszeit gleich bleiben.
+
+*Neu in 1.3.68 und 1.3.69 (noch nicht veröffentlicht).* Auf allen Plattformen entfernt Rookparcel auch Torrent-Ordner, die nur noch `.DS_Store`, `Thumbs.db` oder `desktop.ini` in beliebiger Kombination enthalten. Bleibt eine andere Datei, ein Link oder auch nur ein leerer Unterordner übrig, bleiben der Ordner und seine Metadaten erhalten. Von Ihnen hinzugefügte Ordner durchsucht Rookparcel beim Löschen nicht.
+
+*Neu in 1.3.71 (noch nicht veröffentlicht).* Rookparcel entfernt nur Ordner, die es selbst erstellt hat oder in denen es bei der ersten Prüfung alle ursprünglichen Daten bestätigen konnte. Schon vorher leere, ersetzte oder nicht eindeutig erkennbare Ordner bleiben erhalten. Eine spätere Prüfung kann eine Datei bestätigen, ohne den Ordner zum Löschen freizugeben. Ein neuer Hardlink auf eine heruntergeladene Datei bleibt auch dann erhalten, wenn er den Namen einer Metadatendatei oder eines unvollständigen Downloads trägt. Leere Dateien enthalten keine prüfbaren Teile. Rookparcel entfernt deshalb nur solche, die es selbst erstellt hat.
+
 Ist **Löschen von Torrents bestätigen** eingeschaltet (Einstellungen > Oberfläche, standardmäßig an), fragt Rookparcel zuerst nach und sagt, ob auch die Dateien gelöscht werden. Ist es ausgeschaltet, handelt „Entfernen“ sofort.
 
 ## Erneut prüfen
@@ -82,9 +92,11 @@ Wie schonend Prüfungen den Datenträger nutzen, stellen Sie unter **Einstellung
 2. Wählen Sie **Erweitert > Speicherort festlegen...**.
 3. Wählen Sie den neuen Ordner.
 
-Rookparcel verschiebt die Dateien dorthin und lädt oder seedet vom neuen Ort aus weiter. Der Status zeigt währenddessen **Wird verschoben**, und der Eintrag ist bei einem Torrent, der bereits verschoben wird, ausgegraut. Gleichnamige Dateien, die schon im neuen Ordner liegen, werden ersetzt.
+Rookparcel verschiebt die Dateien und setzt das Seeden oder Herunterladen im neuen Ordner fort. Der Status zeigt währenddessen **Wird verschoben**. Wählen Sie einen Ordner ohne gleichnamige Dateien, die Sie behalten möchten. Rookparcel ersetzt sie normalerweise.
 
-Wenn Sie beenden, während Dateien verschoben werden, wartet Rookparcel, bis die Verschiebungen fertig sind, und zeigt deren Fortschritt. **Jetzt beenden** bricht eine Verschiebung ab: Ihre Dateien bleiben im alten Ordner, und was schon kopiert war, wird gelöscht. Verschieben Sie sie später erneut.
+*Neu in 1.3.72 (noch nicht veröffentlicht).* Vor dem Entfernen der Originale prüft Rookparcel Dateien und Ordner erneut. Erkennt es eine Änderung, behält es die betroffenen Dateien. Unter macOS benötigen Sie beim Verschieben auf FAT oder exFAT Platz für eine Kopie und einen freien Dateinamen am Ziel, auch auf demselben Laufwerk. Enthält eine Mac-Datei zusätzliche Daten in einem Resource Fork, kopiert Rookparcel sie nur auf APFS oder HFS+. Andernfalls bleibt das Original an seinem Platz.
+
+Wenn Sie das Programm während des Verschiebens beenden, wartet Rookparcel und zeigt den Fortschritt an. Mit **Jetzt beenden** versucht Rookparcel, den Vorgang abzubrechen und rückgängig zu machen. Falls sich eine Datei nicht sicher wiederherstellen lässt, prüfen Sie vor einem erneuten Versuch beide Ordner und das Protokoll. Eine versteckte Datei namens `.rp-move-*.bak` enthält die vorherige Zieldatei.
 
 Wie Sie fertige Downloads automatisch verschieben, steht unter **Abgeschlossene Downloads verschieben nach:** auf [Datenträger und Speicher](Datenträger-und-Speicher).
 

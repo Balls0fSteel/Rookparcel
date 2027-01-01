@@ -28,11 +28,11 @@ It applies to torrents that finish from now on; torrents finished before stay wh
 
 ### Moving a torrent yourself
 
-Right-click torrents and choose **Advanced > Set Download Location...** to pick a folder and move their files there. Files of the same name already in that folder are replaced. The item is grey while the torrent is already moving. A single file of a torrent can be moved from the Files tab's **Relocate...**: see [Torrent details and files](Torrent-details-and-files).
+Right-click torrents and choose **Advanced > Set Download Location...** to pick a folder and move their files there. Pick a folder where it is safe to replace files with the same names. The item is grey while the torrent is already moving. A single file of a torrent can be moved from the Files tab's **Relocate...**: see [Torrent details and files](Torrent-details-and-files).
 
 ### Closing while files move
 
-If you quit while files are moving, the closing window waits for the moves, with their progress, since stopping in the middle could leave a torrent half in one folder and half in the other. **Quit Now** asks first and says what it would undo: the torrent's files stay in the old folder, what was copied to the new one is deleted, and you can move it again later.
+Rookparcel normally waits for moves to finish. **Quit Now** asks for confirmation before cancelling them. Files can remain in both folders if anything changes during the move. See [Managing torrents](Managing-torrents) for recovery steps.
 
 ### Incomplete files and .!ut
 
@@ -49,7 +49,7 @@ If you quit while files are moving, the closing window waits for the moves, with
 
 **Coming from µTorrent or qBittorrent.** Whether the box is ticked or not, a file missing under its expected name is looked for with `.!ut` (µTorrent's suffix) and with `.!qB` (qBittorrent's "Append .!qB extension to incomplete files"). A torrent [imported](Importing-from-uTorrent-and-qBittorrent) or added again with **Save In** set to its old folder therefore carries on from its partial files instead of starting over. They are then renamed to the name Rookparcel gives them: `.!ut` while unfinished with the box ticked, the plain name otherwise. qBittorrent's separate folder for incomplete files and its `.unwanted` folders are not looked in.
 
-**Remove And > Delete Data** deletes a `.!ut` or `.!qB` file only when it holds data of this torrent: Rookparcel wrote to it, or pieces in it passed their check (or Rookparcel made it with [Pre-allocate all files](#pre-allocating-files)). A partial file of that name that the torrent never touched (another program's, or one picked up but not checked yet) is kept, and the Logger names it.
+*New in 1.3.70 (not in a published release yet).* **Remove And > Delete Data** applies the same [file checks](Managing-torrents#removing-torrents) to `.!ut` and `.!qB` files as to other files. Rookparcel records files it creates, including those made with [Pre-allocate all files](#pre-allocating-files). For an existing file, all pieces that cover it must pass a check and the file must have the expected size.
 
 ### Pre-allocating files
 

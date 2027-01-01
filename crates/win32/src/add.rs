@@ -10,6 +10,8 @@
 //! them. The check boxes are state images drawn with the theme at the list's DPI (on, off and
 //! mixed for folders whose files differ); a click on one, or Space, toggles the rows.
 
+pub mod batch;
+
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::mem::{size_of, zeroed};
@@ -190,8 +192,11 @@ struct State {
 
 impl State {
     fn new(ti: &TorrentInfo, setup: Setup) -> State {
-        // the fake download check (D93): its flagged files start unchecked as well
-        let warning = if setup.fake_check { fake_hold::add_warning(ti, &setup.exclude) } else { None };
+        // Only the single-file dialog automatically unchecks flagged files (D93).
+        let mut warning = if setup.fake_check { fake_hold::add_warning(ti, &setup.exclude) } else { None };
+        if let Some(w) = warning.as_mut().filter(|_| setup.draft.is_some()) {
+            w.unchecked.clear();
+        }
         let mut tree = FileTree::for_add(ti, &setup);
         if let Some(w) = warning.as_ref().filter(|w| !w.unchecked.is_empty()) {
             let mut mask = vec![false; tree.num_files()];
@@ -241,6 +246,7 @@ pub struct Shown {
 pub fn remember(prefs: &mut Prefs, shown: &Shown) {
     add::remember_window(prefs, shown.window);
     if shown.dont_show_again {
+        rookparcel_frontend::batch::preserve_preference(prefs);
         prefs.set_bool("ui.show_add_dialog", false);
     }
 }
@@ -250,7 +256,7 @@ pub fn show(owner: HWND, ti: &TorrentInfo, setup: Setup) -> Shown {
     let mut st = State::new(ti, setup);
     // a smaller font where the dialog would run past the screen (150 % on a 1080-line one)
     let warn = st.warning.is_some();
-    let template = template(crate::dialogs::fit_points(owner, W, H + if warn { WARN_H } else { 0 }), warn);
+    let template = template(crate::dialogs::fit_points(owner, W, H + if warn { WARN_H } else { 0 }), &st);
     unsafe {
         DialogBoxIndirectParamW(
             GetModuleHandleW(null()),
@@ -272,7 +278,9 @@ const WARN_H: i16 = 22;
 
 /// The template, its font at `points` instead of the system's size (`dialogs::fit_points`);
 /// with the fake download check's `warning` over the contents (D93).
-fn template(points: Option<u16>, warning: bool) -> Vec<u16> {
+fn template(points: Option<u16>, st: &State) -> Vec<u16> {
+    let warning = st.warning.is_some();
+    let draft = st.setup.draft.is_some();
     const C: u32 = WS_CHILD | WS_VISIBLE;
     const TAB: u32 = C | WS_TABSTOP;
     const LINE: u32 = TAB | WS_BORDER | ES_AUTOHSCROLL as u32;
@@ -335,10 +343,19 @@ fn template(points: Option<u16>, warning: bool) -> Vec<u16> {
         "",
     );
     t.item(Class::Name("SysListView32"), ID_FILES, list, [14, 196 + dy, 392, 119], "");
-    t.item(BUTTON, ID_AGAIN, CHECK, [7, 329 + dy, 220, 10], tr!(AddDontShowAgain));
-    // wider under a warning, for "Download anyway" (`update_size`)
-    let ok_x = if warning { 279 } else { 309 };
-    t.item(BUTTON, IDOK as u16, TAB | BS_DEFPUSHBUTTON as u32, [ok_x, 327 + dy, 359 - ok_x, 14], tr!(BtnOk));
+    if !draft {
+        t.item(BUTTON, ID_AGAIN, CHECK, [7, 329 + dy, 220, 10], tr!(AddDontShowAgain));
+    }
+    // Leave room for "Save changes" and "Download anyway" (`update_size`).
+    let ok_x = if draft {
+        235
+    } else if warning {
+        279
+    } else {
+        309
+    };
+    let ok = if draft { tr!(BatchSave) } else { tr!(BtnOk) };
+    t.item(BUTTON, IDOK as u16, TAB | BS_DEFPUSHBUTTON as u32, [ok_x, 327 + dy, 359 - ok_x, 14], ok);
     t.item(BUTTON, IDCANCEL as u16, PUSH, [363, 327 + dy, 50, 14], tr!(BtnCancel));
     t.sizable();
     t.finish()
@@ -484,10 +501,7 @@ unsafe fn message(dlg: HWND, st: &mut State, msg: u32, wp: WPARAM, lp: LPARAM) -
                         _ => (unscale(size.0, dpi), unscale(size.1, dpi)),
                     };
                 }
-                if st.checks != 0 {
-                    ImageList_Destroy(st.checks);
-                    st.checks = 0;
-                }
+                remove_checks(item(dlg, ID_FILES), &mut st.checks);
                 0
             }
             _ => 0,
@@ -502,20 +516,16 @@ unsafe fn dlu(dlg: HWND, x: i32) -> i32 {
     rc.right
 }
 
-unsafe fn init(dlg: HWND, st: &mut State) {
+unsafe fn init_options(dlg: HWND, setup: &Setup) {
     unsafe {
-        set_text(dlg, tr!(AddTitle));
-        crate::uia::label(item(dlg, ID_FILES), tr!(TabFiles));
-        crate::uia::label(item(dlg, ID_FILTER), tr!(FilesFilterCue));
         let save = item(dlg, ID_SAVE);
-        for d in &st.setup.save_dirs {
+        for d in &setup.save_dirs {
             let w = wide(d);
             send(save, CB_ADDSTRING, 0, w.as_ptr() as LPARAM);
         }
-        set_text(save, st.setup.save_dirs.first().map_or("", String::as_str));
-        set_text(item(dlg, ID_NAME), &st.name);
-        set_check(dlg, ID_START, st.setup.start);
-        if st.setup.in_session {
+        set_text(save, setup.save_dirs.first().map_or("", String::as_str));
+        set_check(dlg, ID_START, setup.start);
+        if setup.in_session {
             EnableWindow(item(dlg, ID_SKIP), 0);
         }
         // a folder on this computer means nothing to a remote server: the path is typed
@@ -523,9 +533,35 @@ unsafe fn init(dlg: HWND, st: &mut State) {
             EnableWindow(item(dlg, ID_BROWSE), 0);
         }
         let label = item(dlg, ID_LABEL);
-        for l in &st.setup.labels {
+        for l in &setup.labels {
             let w = wide(l);
             send(label, CB_ADDSTRING, 0, w.as_ptr() as LPARAM);
+        }
+    }
+}
+
+unsafe fn set_options(dlg: HWND, c: &AddChoice) {
+    unsafe {
+        set_text(item(dlg, ID_SAVE), &c.save_path);
+        set_text(item(dlg, ID_LABEL), &c.label);
+        set_check(dlg, ID_START, c.start);
+        set_check(dlg, ID_SKIP, c.skip_hash_check);
+        set_check(dlg, ID_TOP, c.top_of_queue);
+        set_check(dlg, ID_SEQUENTIAL, c.sequential);
+        set_check(dlg, ID_FIRST_LAST, c.first_last);
+    }
+}
+
+unsafe fn init(dlg: HWND, st: &mut State) {
+    unsafe {
+        set_text(dlg, tr!(AddTitle));
+        crate::uia::label(item(dlg, ID_FILES), tr!(TabFiles));
+        crate::uia::label(item(dlg, ID_FILTER), tr!(FilesFilterCue));
+        init_options(dlg, &st.setup);
+        let draft = st.setup.draft.as_ref();
+        set_text(item(dlg, ID_NAME), draft.and_then(|c| c.name.as_deref()).unwrap_or(&st.name));
+        if let Some(c) = draft {
+            set_options(dlg, c);
         }
 
         set_text(item(dlg, ID_T_NAME), &st.name);
@@ -556,8 +592,7 @@ unsafe fn init(dlg: HWND, st: &mut State) {
             send(lv, LVM_INSERTCOLUMNW, i, &c as *const _ as LPARAM);
         }
         send(lv, LVM_SETCALLBACKMASK, LVIS_STATEIMAGEMASK as usize, 0);
-        st.checks = check_images(lv);
-        send(lv, LVM_SETIMAGELIST, LVSIL_STATE as usize, st.checks as LPARAM);
+        update_checks(lv, &mut st.checks, GetDpiForWindow(lv));
         st.icons = ShellIcons::load();
         st.icons.set_on(lv, true);
         controls::set_count(lv, st.tree.len());
@@ -643,9 +678,11 @@ fn rescaling(st: &State, dpi: u32) {
 /// After Windows rescaled the dialog: the texts fitted again, the controls' rects taken where
 /// it put them (the old ones belong to the old scale), the dialog grown to its smallest size
 /// and kept on its screen.
-unsafe fn rescaled(dlg: HWND, st: &State) {
+unsafe fn rescaled(dlg: HWND, st: &mut State) {
     unsafe {
         crate::fit::fit_texts(dlg, |_| Some(0));
+        let lv = item(dlg, ID_FILES);
+        update_checks(lv, &mut st.checks, GetDpiForWindow(lv));
         if st.rescaling.replace(false) {
             take_rects(dlg, st);
             // Windows scales a dialog by its font, a little less than the DPI the smallest
@@ -883,10 +920,33 @@ unsafe fn shell_icon(name: &str, attrs: u32, extra: u32) -> (usize, i32) {
     }
 }
 
-/// State images 1..=3: unchecked, checked and mixed check boxes, themed, at the list's DPI.
-unsafe fn check_images(lv: HWND) -> HIMAGELIST {
+unsafe fn remove_checks(lv: HWND, checks: &mut HIMAGELIST) {
     unsafe {
-        let dpi = GetDpiForWindow(lv).max(96);
+        if *checks != 0 {
+            send(lv, LVM_SETIMAGELIST, LVSIL_STATE as usize, 0);
+            ImageList_Destroy(std::mem::take(checks));
+        }
+    }
+}
+
+/// Both Add dialogs use LVS_SHAREIMAGELISTS. Replace the old images only
+/// after the new list is ready, and keep ownership of the installed list.
+unsafe fn update_checks(lv: HWND, checks: &mut HIMAGELIST, dpi: u32) {
+    unsafe {
+        let next = check_images_for_dpi(lv, dpi.max(96));
+        if next != 0 {
+            send(lv, LVM_SETIMAGELIST, LVSIL_STATE as usize, next);
+            if *checks != 0 {
+                ImageList_Destroy(*checks);
+            }
+            *checks = next;
+        }
+    }
+}
+
+/// State images 1..=3: unchecked, checked and mixed check boxes, themed, at the list's DPI.
+unsafe fn check_images_for_dpi(lv: HWND, dpi: u32) -> HIMAGELIST {
+    unsafe {
         let (cx, cy) = (scale(16, dpi), scale(16, dpi));
         let box_ = scale(13, dpi);
         let list = ImageList_Create(cx, cy, ILC_COLOR24 | ILC_MASK, 3, 0);
@@ -975,7 +1035,7 @@ unsafe fn command(dlg: HWND, st: &mut State, id: u16, code: u32) -> bool {
             _ if id == IDOK as u16 => {
                 if let Some(c) = collect(dlg, st) {
                     st.choice = Some(c);
-                    st.again = checked(dlg, ID_AGAIN);
+                    st.again = st.setup.draft.is_none() && checked(dlg, ID_AGAIN);
                     EndDialog(dlg, IDOK as isize);
                 }
             }
@@ -991,7 +1051,12 @@ unsafe fn command(dlg: HWND, st: &mut State, id: u16, code: u32) -> bool {
 /// Reads the fields; `None` after telling the user what is wrong.
 unsafe fn collect(dlg: HWND, st: &State) -> Option<AddChoice> {
     unsafe {
-        let save_path = match add::save_folder(&window_text(item(dlg, ID_SAVE))) {
+        let folder = if st.setup.draft.is_some() || crate::remote_ui::is_remote() {
+            add::draft_folder
+        } else {
+            add::save_folder
+        };
+        let save_path = match folder(&window_text(item(dlg, ID_SAVE))) {
             Ok(dir) => dir,
             Err(e) => {
                 dialogs::error(dlg, &e);
@@ -1025,7 +1090,7 @@ unsafe fn update_size(dlg: HWND, st: &State) {
         }
         set_text(item(dlg, ID_T_SIZE), &text);
         // OK downloads a file the fake download check flagged: it says so (D93)
-        if let Some(w) = &st.warning {
+        if let Some(w) = st.warning.as_ref().filter(|_| st.setup.draft.is_none()) {
             let anyway = w.downloads_flagged(&st.tree.file_priorities());
             set_text(item(dlg, IDOK as u16), if anyway { tr!(FcDownloadAnyway) } else { tr!(BtnOk) });
         }
@@ -1034,6 +1099,10 @@ unsafe fn update_size(dlg: HWND, st: &State) {
 
 /// Free bytes on the volume of `dir` (or of its nearest existing parent).
 fn free_space(dir: &str) -> Option<u64> {
+    // A server path can name a different local volume or a network share.
+    if crate::remote_ui::is_remote() {
+        return None;
+    }
     let mut p = std::path::Path::new(dir.trim());
     loop {
         if p.as_os_str().is_empty() {
@@ -1325,7 +1394,7 @@ mod tests {
     use super::*;
 
     /// A multi-file torrent: `name/` with the given (path, size) files and a comment.
-    fn torrent(name: &str, files: &[(&str, u64)], comment: &str) -> Vec<u8> {
+    pub(super) fn torrent(name: &str, files: &[(&str, u64)], comment: &str) -> Vec<u8> {
         let total: u64 = files.iter().map(|f| f.1).sum();
         let pieces = total.div_ceil(16384).max(1);
         let mut b =
@@ -1366,7 +1435,7 @@ mod tests {
             }
             let ti = TorrentInfo::from_bytes(&torrent("Pack", files, comment)).expect("test torrent");
             let mut st = Box::new(State::new(&ti, setup));
-            let template = template(None, st.warning.is_some());
+            let template = template(None, &st);
             let dlg = unsafe {
                 CreateDialogIndirectParamW(
                     GetModuleHandleW(null()),
@@ -1460,7 +1529,7 @@ mod tests {
     const FILES: [(&str, u64); 4] =
         [("readme.txt", 100), ("cd1/a.bin", 20_000), ("cd1/b.bin", 30_000), ("cd2/c.bin", 40_000)];
 
-    fn setup() -> Setup {
+    pub(super) fn setup() -> Setup {
         Setup {
             save_dirs: vec![r"C:\Downloads".into(), r"D:\Recent".into()],
             labels: vec!["Linux".into(), "Music".into()],
@@ -1471,6 +1540,7 @@ mod tests {
             exclude: String::new(),
             fake_check: false,
             add_collapsed: false,
+            draft: None,
         }
     }
 
@@ -2098,6 +2168,33 @@ mod tests {
         g.click(IDOK as u16);
         let c = g.st.choice.take().expect("OK gives a choice");
         assert_eq!(c.file_priorities.iter().map(|p| p.0).collect::<Vec<_>>(), [4, 4, 4, 4]);
+    }
+
+    #[test]
+    fn batch_draft_preserves_priorities_and_never_creates_a_folder() {
+        use rookparcel_core::DownloadPriority;
+        let dir = std::env::temp_dir().join(format!("rookparcel-draft-{}", std::process::id()));
+        let files = [("Film.2022.1080p.BluRay.mkv", 4_000_000_000), ("Codec Installer.exe", 3_000_000)];
+        let choice = AddChoice {
+            save_path: dir.to_string_lossy().into_owned(),
+            name: Some("Other".into()),
+            file_priorities: vec![DownloadPriority::DONT_DOWNLOAD, DownloadPriority::TOP],
+            start: false,
+            skip_hash_check: true,
+            top_of_queue: true,
+            label: "Draft".into(),
+            sequential: true,
+            first_last: true,
+        };
+        let mut f = Fixture::new(
+            &files,
+            Setup { draft: Some(Box::new(choice.clone())), fake_check: true, ..setup() },
+        );
+        assert_eq!(f.text(IDOK as u16), tr!(BatchSave));
+        assert!(unsafe { item(f.dlg, ID_AGAIN) }.is_null());
+        f.click(IDOK as u16);
+        assert_eq!(f.st.choice.take(), Some(choice));
+        assert!(!f.st.again && !dir.exists());
     }
 
     #[test]

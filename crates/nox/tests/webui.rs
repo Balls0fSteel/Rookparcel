@@ -964,14 +964,16 @@ fn whats_new_after_an_update() {
         assert_eq!(entries(&all).len(), whats_new::ENTRIES.iter().filter(|e| e.web).count());
         assert_eq!(s(all.get("title")), "What's New");
         let Some(Json::Arr(list)) = all.get("entries") else { panic!() };
-        assert_eq!(s(list[0].get("title")), "Auto Shutdown");
-        assert_eq!(s(list[1].get("title")), "Scheduler");
-        assert_eq!(list[1].get("fields"), Some(&Json::Arr(vec![])));
-        assert_eq!(s(list[2].get("title")), "Transfer Cap");
-        assert_eq!(list[2].get("fields"), Some(&Json::Arr(vec![Json::Str("transfer_cap_enabled".into())])));
-        assert_eq!(s(list[3].get("title")), "Selected Size");
-        assert_eq!(list[3].get("fields"), Some(&Json::Arr(vec![])));
-        assert_eq!(list[4].get("fields"), Some(&Json::Arr(vec![Json::Str("disk_in_order".into())])));
+        assert_eq!(s(list[0].get("title")), "Add torrents");
+        assert_eq!(list[0].get("fields"), Some(&Json::Arr(vec![Json::Str("ui.show_batch_dialog".into())])));
+        assert_eq!(s(list[1].get("title")), "Auto Shutdown");
+        assert_eq!(s(list[2].get("title")), "Scheduler");
+        assert_eq!(list[2].get("fields"), Some(&Json::Arr(vec![])));
+        assert_eq!(s(list[3].get("title")), "Transfer Cap");
+        assert_eq!(list[3].get("fields"), Some(&Json::Arr(vec![Json::Str("transfer_cap_enabled".into())])));
+        assert_eq!(s(list[4].get("title")), "Selected Size");
+        assert_eq!(list[4].get("fields"), Some(&Json::Arr(vec![])));
+        assert_eq!(list[5].get("fields"), Some(&Json::Arr(vec![Json::Str("disk_in_order".into())])));
         assert!(!s(list[0].get("title")).is_empty() && !s(list[0].get("text")).is_empty());
         // every field is one the Preferences model has
         let prefs = t.get(&sid, "/pa/prefs").json();
@@ -1010,13 +1012,13 @@ fn whats_new_after_an_update() {
     assert_eq!(hello.get("whats_new"), Some(&Json::Bool(true)));
     assert_eq!(
         entries(&t.get(&sid, "/pa/whats-new").json()),
-        ["1.3.62", "1.3.60", "1.3.47", "1.3.28", "1.3.16", "1.3.15"]
+        ["1.3.74", "1.3.62", "1.3.60", "1.3.47", "1.3.28", "1.3.16", "1.3.15"]
     );
     // a box already ticked is not asked about
     assert_eq!(t.pa(&sid, "/pa/prefs", r#"{"disk_in_order":true}"#).status, 204);
     assert_eq!(
         entries(&t.get(&sid, "/pa/whats-new").json()),
-        ["1.3.62", "1.3.60", "1.3.47", "1.3.28", "1.3.15"]
+        ["1.3.74", "1.3.62", "1.3.60", "1.3.47", "1.3.28", "1.3.15"]
     );
     // answered: seen, stored, asked no more
     assert_eq!(t.req("GET", "/pa/whats-new", &[], Body::None).status, 403);
@@ -2892,10 +2894,14 @@ fn native_commands_against_the_engine() {
     let (a_bytes, a) = torrent_named("alpha", None);
     let (b_bytes, b) = torrent_named("bravo", None);
     let (c_bytes, c) = torrent_named("charlie", None);
-    // data on disk for bravo, so "remove with data" has something to delete
+    // Verify all of a.bin, including its shared piece. A different last
+    // byte in b.bin keeps bravo in the download queue.
     let bravo_dir = t.dir.join("dl").join("bravo");
     std::fs::create_dir_all(&bravo_dir).unwrap();
-    std::fs::write(bravo_dir.join("a.bin"), vec![1u8; 40_000]).unwrap();
+    let mut data = torrent_data();
+    *data.last_mut().unwrap() ^= 1;
+    std::fs::write(bravo_dir.join("a.bin"), &data[..40_000]).unwrap();
+    std::fs::write(bravo_dir.join("b.bin"), &data[40_000..]).unwrap();
     for bytes in [&a_bytes, &b_bytes, &c_bytes] {
         let r = t.pa_upload(&sid, "/pa/add", r#"{"start":true}"#, bytes);
         assert_eq!((r.status, r.text().as_str()), (204, ""));
@@ -3042,7 +3048,7 @@ fn native_commands_against_the_engine() {
     );
     assert_eq!(t.get(&sid, "/pa/torrents/start").status, 405);
 
-    // remove with data: bravo's files go
+    // Delete Data takes only the file whose pieces passed.
     assert!(bravo_dir.join("a.bin").exists());
     assert_eq!(t.pa(&sid, "/pa/torrents/remove", &format!(r#"{{"ids":["{b}"],"data":true}}"#)).status, 204);
     let deadline = Instant::now() + Duration::from_secs(20);
@@ -3051,6 +3057,7 @@ fn native_commands_against_the_engine() {
         std::thread::sleep(Duration::from_millis(50));
     }
     t.wait_for_gone(&sid, &b);
+    assert_eq!(std::fs::read(bravo_dir.join("b.bin")).unwrap(), &data[40_000..]);
     assert_eq!(
         t.pa(&sid, "/pa/torrents/remove", &format!(r#"{{"ids":["{a}","{c}"],"data":false}}"#)).status,
         204
@@ -3829,12 +3836,23 @@ fn torrent_folders_store_copies_and_auto_load() {
     wait_until("the stored copy", || store.join("folders-added.torrent").exists());
     assert_eq!(std::fs::read(store.join("folders-added.torrent")).unwrap(), bytes);
 
+    // The duplicate is processed first. Its .loaded name already belongs to someone else.
+    let duplicate = watch.join("already.torrent");
+    let occupied = watch.join("already.torrent.loaded");
+    std::fs::write(&occupied, b"keep").unwrap();
+    std::fs::write(&duplicate, &bytes).unwrap();
+
     // dropped into the watched folder: added without a dialog, renamed to .torrent.loaded
     let (bytes, hash) = torrent_named("folders-auto", None);
     std::fs::write(watch.join("dropped.torrent"), &bytes).unwrap();
     t.wait_for(&sid, &hash, "the auto-loaded torrent", |_| true);
     wait_until("the .loaded rename", || watch.join("dropped.torrent.loaded").exists());
     assert!(!watch.join("dropped.torrent").exists());
+    assert_eq!(std::fs::read(&occupied).unwrap(), b"keep");
+    assert_eq!(
+        std::fs::read(&duplicate).unwrap(),
+        std::fs::read(store.join("folders-added.torrent")).unwrap()
+    );
     wait_until("the auto-loaded copy", || store.join("folders-auto.torrent").exists());
 
     // with "Delete loaded .torrents" the file goes; one already in the list is finished too
@@ -3852,6 +3870,78 @@ fn torrent_folders_store_copies_and_auto_load() {
     std::fs::write(watch.join("broken.torrent"), b"not bencode").unwrap();
     std::thread::sleep(Duration::from_secs(5));
     assert!(watch.join("broken.torrent").exists());
+}
+
+fn complete_download(t: &Harness, sid: &str, name: &str, hash: &str) {
+    let data = t.dir.join("dl").join(name);
+    std::fs::create_dir_all(&data).unwrap();
+    let all = torrent_data();
+    std::fs::write(data.join("a.bin"), &all[..40_000]).unwrap();
+    std::fs::write(data.join("b.bin"), &all[40_000..]).unwrap();
+    assert_eq!(t.post(sid, "/api/v2/torrents/recheck", &format!("hashes={hash}")).status, 200);
+    t.wait_for(sid, hash, "complete", |x| matches!(s(x.get("state")), "uploading" | "stalledUP"));
+}
+
+#[test]
+fn torrent_folders_move_the_original_and_keep_a_later_edit() {
+    let t = Harness::start("torrent-move");
+    let sid = t.login();
+    let (store, done) = (t.dir.join("store"), t.dir.join("done"));
+    std::fs::create_dir(&done).unwrap();
+    let prefs = Json::obj()
+        .with("dir.store_torrents", true)
+        .with("dir.torrents", store.to_string_lossy().as_ref())
+        .with("dir.move_torrents", true)
+        .with("dir.finished_torrents", done.to_string_lossy().as_ref());
+    assert_eq!(t.pa(&sid, "/pa/prefs", &prefs.to_json()).status, 204);
+    // Editing the announce URL leaves the info-hash unchanged.
+    let edited = torrent_named("edited", Some("https://example.invalid/announce")).0;
+    for name in ["edited", "original"] {
+        let (bytes, hash) = torrent_named(name, None);
+        assert_eq!(t.pa_upload(&sid, "/pa/add", r#"{"start":true}"#, &bytes).status, 204);
+        t.wait_for(&sid, &hash, "downloading", |x| matches!(s(x.get("state")), "stalledDL" | "downloading"));
+        let src = store.join(format!("{name}.torrent"));
+        assert_eq!(std::fs::read(&src).unwrap(), bytes);
+        if name == "edited" {
+            std::fs::write(&src, &edited).unwrap();
+        } else {
+            std::fs::write(done.join("original.torrent"), b"keep").unwrap();
+        }
+        complete_download(&t, &sid, name, &hash);
+    }
+    wait_until("the second completion", || done.join("original.1.torrent").is_file());
+    assert!(!store.join("original.torrent").exists());
+    assert_eq!(std::fs::read(done.join("original.torrent")).unwrap(), b"keep");
+    assert_eq!(std::fs::read(done.join("original.1.torrent")).unwrap(), torrent_named("original", None).0);
+    assert_eq!(std::fs::read(store.join("edited.torrent")).unwrap(), edited);
+    assert!(!done.join("edited.torrent").exists());
+}
+
+#[test]
+fn torrent_folders_honor_new_save_roots_for_both_locations() {
+    for outside_source in [false, true] {
+        let dir = temp_dir("torrent-roots");
+        let (root, outside) = (dir.join("dl"), dir.join("outside"));
+        let inside = root.join("copies");
+        let (store, done) = if outside_source { (&outside, &inside) } else { (&inside, &outside) };
+        let state = dir.join("state");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir(&state).unwrap();
+        let options = Json::obj()
+            .with("dir.store_torrents", "1")
+            .with("dir.torrents", store.to_string_lossy().as_ref())
+            .with("dir.move_torrents", "1")
+            .with("dir.finished_torrents", done.to_string_lossy().as_ref());
+        std::fs::write(state.join(STATE_FILE), Json::obj().with("options", options).to_json()).unwrap();
+        let t = Harness::start_rooted(dir, Some(PASS), vec![root]);
+        let sid = t.login();
+        let (bytes, hash) = torrent_named("roots", None);
+        assert_eq!(t.pa_upload(&sid, "/pa/add", r#"{"start":true}"#, &bytes).status, 204);
+        t.wait_for(&sid, &hash, "downloading", |x| matches!(s(x.get("state")), "stalledDL" | "downloading"));
+        complete_download(&t, &sid, "roots", &hash);
+        assert!(!outside.exists());
+        assert_eq!(inside.join("roots.torrent").is_file(), !outside_source);
+    }
 }
 
 /// SEC-05: an auto-load folder stored before `--webui-save-root` was given, outside the roots,
@@ -6860,4 +6950,39 @@ fn speed_tab_graphs_from_the_usage_endpoint() {
     let Some(Json::Arr(days)) = chart.get("days") else { panic!() };
     assert!((7..=62).contains(&days.len()), "{}", days.len());
     assert_eq!(days.last().unwrap().get("in"), Some(&Json::Bool(true)));
+}
+
+#[test]
+fn batch_preview_and_add_recheck_selection_and_duplicates() {
+    let t = Harness::start("batch");
+    let sid = t.login();
+    let (bytes, hash) = fake_film("Film 2024 1080p WEB-DL");
+    let preview = |options: &str| t.pa_upload(&sid, "/pa/batch-preview", options, &bytes).json();
+    let info = preview("{}");
+    assert_eq!(info.get("held"), Some(&Json::Bool(true)));
+    assert_eq!(info.get("duplicate"), Some(&Json::Bool(false)));
+    for options in [r#"{"hash":"changed"}"#, r#"{"name":"../outside"}"#, r#"{"priorities":{"999":4}}"#] {
+        assert_eq!(t.pa_upload(&sid, "/pa/batch-add", options, &bytes).status, 400);
+    }
+    let edited = preview(r#"{"priorities":{"0":0}}"#);
+    assert_eq!(edited.get("held"), Some(&Json::Bool(false)));
+    assert_eq!(t.get(&sid, "/api/v2/torrents/info").json(), Json::Arr(vec![]));
+    assert_eq!(
+        t.pa_upload(&sid, "/pa/batch-add", r#"{"dialog":true,"start":true,"label":"original"}"#, &bytes)
+            .status,
+        204
+    );
+    assert_eq!(t.pa_upload(&sid, "/pa/batch-add", r#"{"label":"wrong"}"#, &bytes).status, 409);
+    t.wait_for(&sid, &hash, "held on confirmation", |x| {
+        s(x.get("category")) == "original" && matches!(s(x.get("state")), "pausedDL" | "stoppedDL")
+    });
+    assert_eq!(preview("{}").get("duplicate"), Some(&Json::Bool(true)));
+    assert_eq!(t.pa_upload(&sid, "/pa/batch-preview", "{}", b"broken").status, 415);
+    assert_eq!(
+        t.pa(&sid, "/pa/prefs", r#"{"ui.show_add_dialog":false,"ui.show_batch_dialog":true}"#).status,
+        204
+    );
+    let setup = t.get(&sid, "/pa/add").json();
+    assert_eq!(setup.get("show_dialog"), Some(&Json::Bool(false)));
+    assert_eq!(setup.get("show_batch"), Some(&Json::Bool(true)));
 }

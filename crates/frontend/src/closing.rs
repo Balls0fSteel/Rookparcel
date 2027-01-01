@@ -100,7 +100,7 @@ pub fn consequences(s: &ExitStatus) -> Vec<String> {
     let named = if s.moves.len() > ASK_MOVES + 1 { ASK_MOVES } else { s.moves.len() };
     let mut out: Vec<String> = s.moves[..named]
         .iter()
-        .map(|m| tr!(ExitAbortMove, name = m.name, folder = m.from, dest = m.to))
+        .map(|m| tr!(ExitCancelMove, name = m.name, folder = m.from, dest = m.to))
         .collect();
     if named < s.moves.len() {
         out.push(tr!(ExitAbortMoreMoves, count = s.moves.len() - named));
@@ -183,6 +183,7 @@ mod tests {
         assert!(
             all[0].contains("Debian 0") && all[0].contains(r"C:\Downloads") && all[0].contains(r"\\nas\done")
         );
+        assert!(all[0].contains("Files may remain in both"));
         assert_eq!(all[1], tr!(ExitAbortTrackers));
         assert!(all[2].contains("1.00 MB"));
         // three moves are named; past that two are and the rest counted

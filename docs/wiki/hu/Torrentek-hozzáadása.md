@@ -129,6 +129,8 @@ A Rookparcel figyelhet egy mappát, és hozzáadhat minden oda tett új `.torren
 
 A Rookparcel az új fájlt néhány másodperccel azután adja hozzá, hogy az már nem változik, az Új torrent hozzáadása ablak nélkül. A betöltött fájl `.torrent.loaded` nevet kap, vagy törlődik, ha a **Betöltött .torrent fájlok törlése** be van kapcsolva. A problémák a [Napló lapra](Torrent-részletek-és-fájlok#napló) íródnak.
 
+*Újdonság az 1.3.73-as verzióban (még nem jelent meg).* Ha a fájl az olvasás után, de még az átnevezés vagy törlés előtt megváltozik, a Rookparcel a helyén hagyja. Ha a `.torrent.loaded` végződésű név már foglalt, mindkét fájl megmarad az eredeti nevén.
+
 Ugyanezen az oldalon másolatot is tarthat minden hozzáadott `.torrent` fájlról (**.torrent fájlok tárolása itt:**). Lásd: [Lemez és tárolás](Lemez-és-tárolás) és [A beállítások leírása](A-beállítások-leírása).
 
 ## A GTK-s változatban (Linux, BSD)

@@ -30,10 +30,14 @@ pub struct AddRequest {
 
 #[derive(Clone, Debug)]
 enum Source {
+    Draft,
     /// A `.torrent` file's contents, not in the session yet.
     File(Vec<u8>),
     /// A magnet in the session (upload mode, [`AwaitingMetadata`]) added to `save_path`.
-    Magnet { id: TorrentId, save_path: String },
+    Magnet {
+        id: TorrentId,
+        save_path: String,
+    },
 }
 
 impl AddRequest {
@@ -150,6 +154,9 @@ impl Core {
     /// The Add New Torrent dialog's answer (`None`: Cancel). For a `.torrent` OK adds it with
     /// the choices; for a magnet see [`Core::finish_magnet`], whose next dialog is returned.
     pub fn finish_add(&mut self, r: AddRequest, choice: Option<AddChoice>) -> Option<AddRequest> {
+        if matches!(r.source, Source::Draft) {
+            return None;
+        }
         if r.is_magnet() {
             return self.finish_magnet(r, choice);
         }
@@ -347,5 +354,43 @@ impl Core {
                 Err(e) => self.ev.errors.push((tr!(CannotDownload, url), e)),
             }
         }
+    }
+}
+
+impl AddRequest {
+    /// A file editor that returns its choices to the batch instead of the session.
+    pub fn draft(batch: &crate::batch::Batch, i: usize) -> Self {
+        let row = &batch.rows[i];
+        let mut setup = batch.setup.clone();
+        setup.draft = Some(Box::new(batch.choice(i)));
+        Self {
+            ti: row.ti.clone().expect("only valid rows are editable"),
+            setup,
+            key: row.key.clone(),
+            source: Source::Draft,
+        }
+    }
+}
+
+impl Core {
+    pub fn load_batch(&self, paths: Vec<PathBuf>) -> crate::batch::Batch {
+        let setup = Setup::new(&self.gui_options(), &self.prefs, self.labels());
+        let keys: std::collections::HashSet<_> =
+            self.list.ids().filter_map(|id| self.list.get(id)).map(|s| s.info_hashes.key_hex()).collect();
+        crate::batch::Batch::load(paths, setup, |key| keys.contains(key), &self.handle, self.remote.is_some())
+    }
+    pub fn submit_batch(&mut self, batch: crate::batch::Batch) -> Vec<String> {
+        let keys: std::collections::HashSet<_> =
+            self.list.ids().filter_map(|id| self.list.get(id)).map(|s| s.info_hashes.key_hex()).collect();
+        let (pending, errors) =
+            batch.submit(&self.gui_options(), &mut self.prefs, &mut self.checks, |key| keys.contains(key));
+        for row in pending {
+            if row.top {
+                self.queue_top.insert(row.key);
+            }
+            self.add_to_session(row.params);
+        }
+        self.save_prefs();
+        errors
     }
 }

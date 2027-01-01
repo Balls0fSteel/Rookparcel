@@ -62,6 +62,16 @@ Dans la fenêtre Ajouter un nouveau torrent, **Ajouter en tête de file** place 
 - **Supprimer** (<kbd>Del</kbd>) retire les torrents de la liste. Les données téléchargées restent sur le disque.
 - **Supprimer et > Effacer les données** (<kbd>Shift</kbd>+<kbd>Del</kbd>) les retire et efface leurs fichiers téléchargés. Sous Windows, les fichiers ne passent pas par la Corbeille et ne peuvent pas y être récupérés. Un fichier partiel dont le nom se termine par `.!ut` ou `.!qB` et dont Rookparcel ne peut pas montrer qu'il contient les données de ce torrent est conservé ; voir [Disque et stockage](Disque-et-stockage#fichiers-incomplets-et-ut).
 
+Pour effacer les données, Rookparcel suit la liste des fichiers du torrent. Il supprime les dossiers vides du torrent et conserve le dossier de destination. Avec une version antérieure, si vous avez remplacé un fichier de la liste par un fichier personnel, déplacez ce dernier avant d’effacer les données.
+
+*Nouveauté de la version 1.3.70 (pas encore publiée).* Avant de supprimer un fichier de la liste, Rookparcel compare son identifiant, sa taille et la date et l’heure de sa dernière modification aux valeurs enregistrées. Si une valeur diffère ou manque, Rookparcel conserve le fichier et en indique la raison dans le Journal. Cela vaut aussi pour les fichiers des versions antérieures jusqu’à ce qu’une vérification réussie, par exemple avec **Forcer la vérification**, permette d’enregistrer ces valeurs.
+
+Rookparcel ne revérifie pas le contenu des fichiers au moment de la suppression. Une modification du même fichier peut passer inaperçue si sa taille et son horodatage restent identiques.
+
+*Nouveauté des versions 1.3.68 et 1.3.69 (pas encore publiées).* Sur toutes les plateformes, Rookparcel supprime aussi les dossiers du torrent qui ne contiennent plus qu’un ou plusieurs des fichiers `.DS_Store`, `Thumbs.db` et `desktop.ini`. S’il reste un autre fichier, un lien ou même un sous-dossier vide, Rookparcel conserve le dossier et ses métadonnées. Il ne cherche pas de fichiers à supprimer dans les dossiers que vous avez ajoutés.
+
+*Nouveauté de la version 1.3.71 (pas encore publiée).* Rookparcel ne supprime que les dossiers qu’il a créés ou dont il a pu vérifier toutes les données d’origine lors du premier contrôle. Il conserve les dossiers déjà vides, ceux qui ont été remplacés et ceux qu’il ne peut pas identifier. Un contrôle ultérieur peut valider un fichier sans autoriser la suppression de son dossier. Tout nouveau lien physique vers un fichier téléchargé est conservé, même s’il porte le nom d’un fichier de métadonnées ou d’un téléchargement partiel. Les fichiers vides ne contiennent aucun morceau à vérifier. Rookparcel ne supprime donc que ceux qu’il a créés.
+
 Si **Confirmer la suppression des torrents** est activé (Préférences > Interface, activé par défaut), Rookparcel demande d'abord confirmation et précise si les fichiers sont aussi supprimés. Désactivée, la commande Supprimer agit immédiatement.
 
 ## Forcer la vérification
@@ -82,9 +92,11 @@ La douceur avec laquelle les vérifications sollicitent le disque se règle dans
 2. Choisissez **Avancé > Définir l'emplacement de téléchargement...**.
 3. Choisissez le nouveau dossier.
 
-Rookparcel y déplace les fichiers et continue de partager ou de télécharger depuis le nouvel emplacement. L'état affiche **Déplacement** pendant ce temps, et l'entrée est grisée pour un torrent déjà en cours de déplacement. Les fichiers de même nom déjà présents dans le nouveau dossier sont remplacés.
+Rookparcel déplace les fichiers et poursuit le partage ou le téléchargement depuis le nouveau dossier. L’état indique **Déplacement** pendant l’opération. Choisissez un dossier qui ne contient pas de fichiers de même nom que vous souhaitez conserver. Rookparcel les remplace en temps normal.
 
-Si vous quittez pendant un déplacement, Rookparcel attend la fin des déplacements et en affiche la progression. **Quitter maintenant** interrompt un déplacement : ses fichiers restent dans l'ancien dossier, et ce qui avait déjà été copié est effacé. Déplacez-le de nouveau plus tard.
+*Nouveauté de la version 1.3.72 (pas encore publiée).* Avant de supprimer les originaux, Rookparcel vérifie à nouveau les fichiers et les dossiers. S’il détecte un changement, il conserve les fichiers concernés. Sur macOS, un déplacement vers un volume FAT ou exFAT nécessite de la place pour une copie et un nom libre à destination, même sur le même disque. Si un fichier Mac contient des données supplémentaires dans une fourche de ressources, Rookparcel ne le copie que vers un volume APFS ou HFS+. Sinon, l’original reste en place.
+
+Si vous quittez le logiciel pendant un déplacement, Rookparcel attend et affiche la progression. Avec **Quitter maintenant**, Rookparcel essaie d’interrompre le déplacement et de remettre les fichiers en place. S’il ne peut pas restaurer un fichier sans risque, vérifiez les deux dossiers et le journal avant de réessayer. Un fichier caché nommé `.rp-move-*.bak` contient le fichier qui se trouvait auparavant à destination.
 
 Pour déplacer automatiquement les téléchargements terminés, voir **Déplacer les téléchargements terminés vers :** sur la page [Disque et stockage](Disque-et-stockage).
 

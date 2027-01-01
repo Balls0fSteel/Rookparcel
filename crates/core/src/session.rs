@@ -141,7 +141,7 @@ pub struct SessionParams {
 /// Owns the engine thread. Dropping it shuts the engine down and waits for it, like
 /// libtorrent's `session` destructor.
 pub struct Session {
-    handle: SessionHandle,
+    pub(crate) handle: SessionHandle,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -192,7 +192,7 @@ impl Session {
             .name("lt-network".into())
             .spawn(move || engine(rx, engine_shared, settings))
             .expect("failed to spawn the network thread");
-        Session { handle: SessionHandle { shared }, thread: Some(thread) }
+        Session { handle: SessionHandle { shared, batch: None }, thread: Some(thread) }
     }
 
     pub fn handle(&self) -> SessionHandle {
@@ -232,6 +232,7 @@ impl Drop for Session {
 /// session has shut down they are silently ignored (alerts stop arriving).
 #[derive(Clone)]
 pub struct SessionHandle {
+    pub(crate) batch: Option<mpsc::Sender<crate::remote::BatchCall>>,
     shared: Arc<Shared>,
 }
 
@@ -619,11 +620,12 @@ impl TorrentHandle {
         self.session.send(Command::PostWebSeeds(self.id));
     }
 
-    /// Moves the torrent's files to `save_path` (libtorrent `move_storage`). A running torrent's
-    /// disk jobs wait behind the move; a stopped torrent's files are moved too. Answered by
-    /// [`Alert::StorageMoved`](crate::Alert::StorageMoved) or
-    /// [`Alert::StorageMovedFailed`](crate::Alert::StorageMovedFailed); the part file of skipped
-    /// files moves with them and empty directories left behind are removed.
+    /// Moves the torrent's files and its part file to `save_path` (libtorrent `move_storage`).
+    /// A running torrent's disk jobs wait behind the move. A stopped torrent's files move too.
+    /// Answered by [`Alert::StorageMoved`](crate::Alert::StorageMoved) or
+    /// [`Alert::StorageMovedFailed`](crate::Alert::StorageMovedFailed). If files change during
+    /// the move, cleanup or rollback may leave files in either folder. Check
+    /// [`Alert::Log`](crate::Alert::Log) for paths to review.
     pub fn move_storage(&self, save_path: impl Into<String>, flags: MoveFlags) {
         self.session.send(Command::MoveStorage(self.id, save_path.into(), flags));
     }

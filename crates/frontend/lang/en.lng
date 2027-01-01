@@ -780,6 +780,27 @@ TagInvalid=A tag cannot be empty or contain a comma, a tab or a line break.
 # A new tag refused (D76): {max} is the most tags there can be (1024).
 TagTooMany=There can be at most {max} tags. Delete one before making another.
 AddTitle=Add New Torrent
+BatchTitle=Add torrents
+BatchReview=Review individually
+BatchEdit=Edit
+BatchReset=Use batch settings
+BatchCustom=Custom
+BatchMore=More options
+BatchWarning=Skip hash check assumes all selected files are already complete.
+BatchSave=Save changes
+BatchStatus=Status
+BatchStart=Start torrents
+BatchReady=Ready
+BatchHeld=On hold
+BatchSkipped=Skipped
+BatchUnavailable=Server unavailable
+BatchInvalid=Invalid torrent
+BatchUnreadable=Cannot read file
+BatchDuplicate=Duplicate in batch
+BatchExisting=Already added
+BatchAdd=Add {count}
+BatchNew=Review multiple torrent files in one window. Set the folder and label once or edit individual torrents before adding them.
+PrefShowBatchDialog=Show the batch dialog when adding multiple torrents
 AddSaveIn=Save In
 AddName=&Name
 AddOptions=Torrent Options
@@ -927,11 +948,10 @@ ExitQuitNow=&Quit Now
 # Asked after Quit Now; {list} is one or more of the lines below, each starting with "• ".
 ExitAskQuit=Quit now, without waiting?\n\n{list}\n\nThe torrent list and progress are saved first in any case.
 
-# {name} is the torrent, {folder} where its files stay, {dest} where they were going.
-# "Set Download Location" is the menu item MenuSetLocation.
-ExitAbortMove=• "{name}" stops moving. Its files stay in {folder}; what was already copied to {dest} is deleted. Move it again later with Set Download Location.
+# {name} is the torrent, {folder} its original folder and {dest} its destination.
+ExitCancelMove=• The move of "{name}" stops. Files may remain in both {folder} and {dest}.
 
-# After two ExitAbortMove lines when more torrents are moving; {count} is 2 or more.
+# After two ExitCancelMove lines when more torrents are moving; {count} is 2 or more.
 ExitAbortMoreMoves=• Additional torrents whose moves will also stop: {count}.
 ExitAbortTrackers=• The trackers are not told that Rookparcel stopped; they forget it by themselves after a while.
 
@@ -2653,7 +2673,8 @@ help.PrefCloseToTray=The window's close button hides Rookparcel in the tray inst
 help.PrefMinimizeToTray=Minimizing hides the window in the tray instead of the taskbar. Click the tray icon to bring it back.
 help.PrefDontStart=New torrents are added stopped and outside the queue, so nothing is downloaded until you start them.
 help.PrefActivateWindow=Brings the main window to the front when another program, such as a browser, hands Rookparcel a torrent. Off, only the Add New Torrent window comes up.
-help.PrefShowAddDialog=Opens the Add New Torrent window for each torrent you add, to choose the folder and the files first; for a magnet link, once its file list has arrived. Off, torrents are added at once with the defaults.
+help.PrefShowBatchDialog=Review two or more torrent files together. When off, add the group automatically with the defaults.
+help.PrefShowAddDialog=Choose the folder and files when adding one torrent. For a magnet link, the window opens once the file list arrives. When off, single torrents use the defaults.
 help.PrefExcludeNames=Files whose names match one of these patterns are not downloaded: they start unchecked in torrents you add from now on. Separate the patterns with semicolons; * stands for any characters and ? for one, and case does not matter, as in *.lnk; Thumbs.db; *sample*. Only a file's own name counts, not its folders. You can still tick such a file in the Add New Torrent window, or later on the Files tab. A torrent whose every file matches is left alone.
 help.PrefFakeCheck=Before a torrent you add downloads anything, its file names and sizes are checked for signs of a fake: a program posing as a video (Film.mp4.exe), a program in a film, album or book, or a film locked in an archive with a password file. Such a torrent is held until you decide. Weaker signs, such as a 1080p film of 200 MB, only mark it as suspicious. Nothing is sent anywhere, and the files themselves are left to your antivirus.
 help.PrefAddCollapsed=The Add New Torrent window starts with every folder of the torrent closed, so a torrent with many subfolders is easy to scan. Expand All and Collapse All in the window open or close them all at any time.

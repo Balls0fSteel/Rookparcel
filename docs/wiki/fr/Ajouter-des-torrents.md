@@ -129,6 +129,8 @@ Rookparcel peut surveiller un dossier et ajouter chaque nouveau fichier `.torren
 
 Rookparcel ajoute un nouveau fichier quelques secondes après qu'il a cessé de changer, sans la fenêtre Ajouter un nouveau torrent. Un fichier chargé est renommé en `.torrent.loaded`, ou supprimé quand **Effacer les .torrent chargés** est cochée. Les problèmes sont écrits dans l'[onglet Journal](Détails-et-fichiers-des-torrents#journal).
 
+*Nouveauté de la version 1.3.73 (pas encore publiée).* Si le fichier change après sa lecture et avant son renommage ou sa suppression, Rookparcel le laisse en place. Si le nom se terminant par `.torrent.loaded` est déjà pris, Rookparcel conserve les deux fichiers sans les renommer.
+
 La même page peut conserver une copie de chaque fichier `.torrent` ajouté (**Stocker les .torrent dans :**). Voir [Disque et stockage](Disque-et-stockage) et la [Référence des préférences](Référence-des-préférences).
 
 ## Dans la version GTK (Linux, BSD)

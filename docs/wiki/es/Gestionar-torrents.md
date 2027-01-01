@@ -62,6 +62,16 @@ En la ventana Añadir nuevo torrent, **Añadir al principio de la cola** coloca 
 - **Quitar** (<kbd>Del</kbd>) saca los torrents de la lista. Los datos descargados se conservan en el disco.
 - **Quitar y > Borrar datos** (<kbd>Shift</kbd>+<kbd>Del</kbd>) los saca y borra sus archivos descargados. En Windows los archivos no pasan por la Papelera de reciclaje y no se pueden recuperar desde ella. Se conserva un archivo parcial terminado en `.!ut` o `.!qB` del que Rookparcel no pueda demostrar que contiene los datos de este torrent; consulte [Disco y almacenamiento](Disco-y-almacenamiento#archivos-incompletos-y-ut).
 
+Al borrar los datos, Rookparcel recorre la lista de archivos del torrent. Borra las carpetas vacías del torrent y conserva la carpeta de destino. En versiones anteriores, si ha sustituido un archivo de la lista por uno propio, muévalo a otro lugar antes de borrar los datos.
+
+*Novedad de la versión 1.3.70 (aún sin publicar).* Antes de borrar un archivo de la lista, Rookparcel compara su identificador, su tamaño y la fecha y hora de su última modificación con los valores guardados. Si falta algún valor o no coincide, conserva el archivo e indica el motivo en el Registro. Esto también se aplica a los archivos de versiones anteriores hasta que una comprobación satisfactoria, por ejemplo con **Forzar comprobación**, permita guardar estos valores.
+
+Rookparcel no vuelve a comprobar el contenido de los archivos al borrarlos. Si edita el mismo archivo sin cambiar su tamaño ni la fecha y hora de modificación, el cambio puede pasar inadvertido.
+
+*Novedad de las versiones 1.3.68 y 1.3.69 (aún sin publicar).* En todas las plataformas, Rookparcel también elimina las carpetas del torrent que solo contengan `.DS_Store`, `Thumbs.db` o `desktop.ini` en cualquier combinación. Si queda otro archivo, un enlace o incluso una subcarpeta vacía, Rookparcel conserva la carpeta y sus metadatos. No busca archivos para borrar en las carpetas que haya añadido.
+
+*Novedad de la versión 1.3.71 (aún sin publicar).* Rookparcel solo elimina las carpetas que creó o en las que verificó todos los datos originales en la primera comprobación. Conserva las carpetas que ya estaban vacías, las que se han sustituido y las que no puede identificar. Una comprobación posterior puede verificar un archivo sin autorizar el borrado de la carpeta. Los enlaces físicos nuevos a archivos descargados se conservan aunque tengan el nombre de un archivo de metadatos o de una descarga parcial. Los archivos vacíos no contienen piezas que se puedan verificar. Rookparcel solo elimina los que creó.
+
 Con **Confirmar al borrar torrents** activado (Preferencias > Interfaz, activado de forma predeterminada), Rookparcel pregunta antes e indica si también se borran los archivos. Si se desactiva, Quitar actúa de inmediato.
 
 ## Forzar comprobación
@@ -82,9 +92,11 @@ Lo suave que es el uso del disco en las comprobaciones se define en **Preferenci
 2. Elija **Avanzado > Establecer ubicación de descarga...**.
 3. Seleccione la nueva carpeta.
 
-Rookparcel mueve los archivos allí y sigue sembrando o descargando desde el nuevo lugar. Mientras tanto, el estado muestra **Moviendo**, y el elemento aparece atenuado para un torrent que ya se está moviendo. Los archivos del mismo nombre que ya estén en la nueva carpeta se reemplazan.
+Rookparcel mueve los archivos y sigue compartiendo o descargando desde la nueva carpeta. Durante el traslado se muestra el estado **Moviendo**. Elija una carpeta sin archivos del mismo nombre que quiera conservar. Normalmente Rookparcel los reemplaza.
 
-Si sale mientras se mueven archivos, Rookparcel espera a que terminen los movimientos y muestra su progreso. **Salir ahora** detiene un movimiento: sus archivos se quedan en la carpeta antigua, y lo que ya se había copiado se borra. Vuelva a moverlo más tarde.
+*Novedad de la versión 1.3.72 (aún sin publicar).* Antes de borrar los originales, Rookparcel vuelve a comprobar los archivos y las carpetas. Si detecta algún cambio, conserva los archivos afectados. En macOS, para mover archivos a FAT o exFAT hace falta espacio para una copia y un nombre libre en el destino, incluso en la misma unidad. Si un archivo de Mac contiene datos adicionales en una bifurcación de recursos, Rookparcel solo lo copia a APFS o HFS+. En los demás casos conserva el original en su ubicación.
+
+Si sale durante un traslado, Rookparcel espera y muestra el progreso. Con **Salir ahora**, Rookparcel intenta cancelar y deshacer el traslado. Si no puede restaurar un archivo de forma segura, revise ambas carpetas y el registro antes de volver a intentarlo. Un archivo oculto llamado `.rp-move-*.bak` contiene el archivo anterior del destino.
 
 Para mover automáticamente las descargas terminadas, consulte **Mover las descargas completadas a:** en [Disco y almacenamiento](Disco-y-almacenamiento).
 

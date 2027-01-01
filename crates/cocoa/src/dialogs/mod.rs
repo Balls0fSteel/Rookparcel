@@ -21,6 +21,7 @@
 
 pub mod add;
 pub mod add_url;
+mod batch;
 pub mod create;
 pub mod input;
 pub mod pin;

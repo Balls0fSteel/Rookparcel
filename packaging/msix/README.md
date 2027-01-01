@@ -25,6 +25,11 @@ spot like x64) as `rookparcel-<version>-arm64.msix` with `ProcessorArchitecture=
 the SDK tools are picked for the machine running the script. Pass the same `-Arch arm64` to
 `test.ps1`, with an Arm64 `rookparcel.exe` as `-Unpackaged`, on an Arm64 machine.
 
+After a language change, run `.github/scripts/test_windows_languages.py` and install the
+signed prototype. Windows can reject a resource tag at registration even after MakeAppx
+accepts it. Use [Store language codes](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements#supported-languages)
+and keep the app's own language keys unchanged.
+
 ## Check the prototype
 
 On the disposable VM, check the certificate came from your own build.
@@ -67,6 +72,10 @@ released (each build signs with its own certificate: trust each one), for exampl
 powershell -NoProfile -File .\packaging\msix\upgrade-test.ps1 -Old old-x64.msix -New new-arm64.msix -Nox .\target\release\rookparcel-nox.exe -Mode forced
 ```
 
+Repeat with `-PrivateProfile` for Store-only users. This puts the test settings in
+the old package's private AppData, checks that the new copy still has the resume
+journal there and verifies no matching profile appeared in shared AppData.
+
 The tests use the desktop activation API
 with explicit arguments. Explorer, browser defaults and sign-in still need
 interactive checks. No change to a user's default handlers is required.
@@ -101,3 +110,15 @@ Keep this file outside Git. The script writes an unsigned package to
 Build it twice, once with `-Arch arm64`, and upload both packages to the same submission's
 Packages page: the Store offers each PC its own architecture (an x64-only submission still
 reaches Arm64 PCs through emulation).
+
+Check the executable for local paths, including Cargo registry paths in diagnostic strings.
+For a clean build with the default Cargo home, run the following in a fresh PowerShell
+process from the repository root before packaging. The flags include the static CRT setting
+from `.cargo/config.toml` because Cargo's environment flags replace the target flags.
+
+```powershell
+$env:CARGO_ENCODED_RUSTFLAGS = @(
+    '-C', 'target-feature=+crt-static',
+    "--remap-path-prefix=$HOME=/build", "--remap-path-prefix=$PWD=/src"
+) -join [char]31
+```

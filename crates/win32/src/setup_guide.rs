@@ -935,6 +935,7 @@ mod tests {
         assert_eq!(
             keys,
             [
+                "ui.show_batch_dialog",
                 "ui.language",
                 "transfer_cap_enabled",
                 "disk_in_order",

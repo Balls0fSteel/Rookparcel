@@ -348,6 +348,13 @@ pub(crate) static FIELDS: &[Field] = &[
         |w| Value::Bool(w.prefs.show_add_dialog),
         |w, v| w.prefs.show_add_dialog = boolean(&v)
     ),
+    field!(
+        "ui.show_batch_dialog",
+        Some(S::PrefShowBatchDialog),
+        Kind::Bool,
+        |w| Value::Bool(w.prefs.show_batch_dialog),
+        |w, v| w.prefs.show_batch_dialog = boolean(&v)
+    ),
     // D74: "Do not download files named" and its patterns, kept tidy (`exclude::to_stored`)
     field!(
         pref_pages::EXCLUDE_NAMES,
@@ -1264,6 +1271,7 @@ fn pages(settings_dir: &Path, hosted: bool, run_open: bool) -> Vec<Json> {
                     vec![
                         f("ui.add_stopped"),
                         f("ui.show_add_dialog"),
+                        f("ui.show_batch_dialog"),
                         // D93 (the Windows GUI's own check, when it hosts this page)
                         f(pref_pages::FAKE_CHECK),
                         f(pref_pages::ADD_COLLAPSED),
@@ -2602,6 +2610,9 @@ pub(crate) fn read_back(st: &mut State) -> bool {
         for (k, v) in o.entries() {
             filled.set(k, v);
         }
+        if o.get("ui.show_batch_dialog").is_none() {
+            filled.remove("ui.show_batch_dialog");
+        }
         let gui = GuiOptions::load(&filled, &st.default_save_path);
         st.prefs.set_gui(&gui);
     }
@@ -3136,6 +3147,19 @@ mod tests {
         }
         assert!(d.prefs.show_add_dialog);
         assert_eq!(json_of(&Value::Int(3)), Json::Int(3));
+    }
+
+    #[test]
+    fn batch_review_inherits_the_old_dialog_setting_only_until_saved() {
+        let mut st = state();
+        assert!(st.prefs.show_add_dialog && st.prefs.show_batch_dialog);
+        st.options.set_bool("ui.show_add_dialog", false);
+        read_back(&mut st);
+        assert!(!st.prefs.show_add_dialog && !st.prefs.show_batch_dialog);
+        st.prefs.show_add_dialog = true;
+        store(&mut st, &[]);
+        read_back(&mut st);
+        assert!(st.prefs.show_add_dialog && !st.prefs.show_batch_dialog);
     }
 
     #[test]

@@ -70,6 +70,7 @@ use crate::table::Table;
 use crate::tray::{Command as TrayCommand, Tray};
 
 mod backup;
+mod batch;
 
 /// The application id (D-Bus name, desktop file, single instance).
 pub const APP_ID: &str = rookparcel_frontend::integration::APP_ID;
@@ -248,7 +249,7 @@ struct LockState {
 enum Source {
     /// A `magnet:` or `http(s)` link.
     Link(String),
-    File(gio::File),
+    Files(Vec<PathBuf>),
 }
 
 /// Opens a command-line torrent, or keeps it until the window is there.
@@ -266,7 +267,7 @@ fn open(source: Source) {
     }
     match source {
         Source::Link(link) => open_link(link),
-        Source::File(f) => open_source(&f),
+        Source::Files(paths) => batch::external(paths),
     }
 }
 
@@ -444,6 +445,7 @@ pub fn run() -> ExitCode {
         } else if !stay {
             app.activate();
         }
+        let mut files = Vec::new();
         for arg in &args {
             if arg.starts_with("--") {
                 continue;
@@ -452,8 +454,13 @@ pub fn run() -> ExitCode {
                 open(Source::Link(arg.clone()));
             } else {
                 // relative to the directory of the process that was started
-                open(Source::File(cmdline.create_file_for_arg(arg)));
+                if let Some(path) = cmdline.create_file_for_arg(arg).path() {
+                    files.push(path);
+                }
             }
+        }
+        if !files.is_empty() {
+            open(Source::Files(files));
         }
         glib::ExitCode::SUCCESS
     });
@@ -1807,6 +1814,7 @@ fn build(app: &gtk::Application, remote_session: Option<Session>) {
         .default_height(prefs.get_i32("gtk.height").unwrap_or(620).max(300))
         .show_menubar(true)
         .build();
+    batch::install_drop(&window);
     if prefs.get_bool("gtk.maximized", false) {
         window.maximize();
     }
@@ -4842,9 +4850,20 @@ fn add_files() {
     let dialog = gtk::FileDialog::builder().title(tr!(PickTorrent)).modal(true).filters(&filters).build();
     dialog.open_multiple(Some(&window), None::<&gio::Cancellable>, |r| {
         let Ok(files) = r else { return };
-        for f in files.iter::<gio::File>().flatten() {
-            open_source(&f);
-        }
+        when_unlocked(move || {
+            let mut paths = Vec::new();
+            for f in files.iter::<gio::File>().flatten() {
+                if let Some(path) = f.path() {
+                    paths.push(path);
+                } else {
+                    let uri = f.uri();
+                    if uri.starts_with("http://") || uri.starts_with("https://") {
+                        download(uri.to_string());
+                    }
+                }
+            }
+            batch::open_files(paths);
+        });
     });
 }
 
@@ -4854,19 +4873,6 @@ fn open_link(link: String) {
         add_magnet(link);
     } else {
         download(link);
-    }
-}
-
-/// A `.torrent` file from the command line, another instance or a dialog.
-fn open_source(f: &gio::File) {
-    let uri = f.uri().to_string();
-    if uri.starts_with("http://") || uri.starts_with("https://") {
-        download(uri);
-    } else if let Some(path) = f.path() {
-        match std::fs::read(&path) {
-            Ok(bytes) => add_torrent_file(bytes),
-            Err(e) => error(&tr!(CannotOpen, path = path.display()), &e.to_string()),
-        }
     }
 }
 
@@ -5127,7 +5133,7 @@ fn autoload(a: &mut App) {
         a.detail.push_log(format!("{} {}", now_hms(), tr!(LogAutoloadError, error = e)));
     }
     for (path, read) in scan.files {
-        let (bytes, ti) = match read {
+        let (bytes, ti, source) = match read {
             Ok(r) => r,
             Err(e) => {
                 let line = tr!(FoldersNotLoaded, path = path.display(), error = e);
@@ -5136,12 +5142,11 @@ fn autoload(a: &mut App) {
             }
         };
         if in_list(a, &ti.info_hashes().key_hex()).is_some() {
-            let key = ti.info_hashes().key_hex();
-            let line = torrent_folders::loaded(ti.name(), &key, &path, a.torrent_folders.autoload_delete);
+            let line = torrent_folders::loaded(ti.name(), &source, a.torrent_folders.autoload_delete);
             a.detail.push_log(format!("{} {}", now_hms(), tr!(LogAlreadyInList, line)));
             continue;
         }
-        a.torrent_files.loading(&ti, path);
+        a.torrent_files.loading(&ti, source);
         let mut p = AddTorrentParams::new(TorrentSource::TorrentFile(bytes), a.save_path.clone());
         let gui = GuiOptions::load(&a.prefs, &a.save_path);
         gui.apply_to_new(&mut p);

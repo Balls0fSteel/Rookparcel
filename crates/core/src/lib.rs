@@ -51,6 +51,7 @@ pub use alert::{
 };
 /// "Pre-allocate all files" (D92): the native calls, for the engine and `lt-swarm write-disk`.
 pub use disk::allocate::{Allocation, SUPPORTED as PREALLOCATE_SUPPORTED, preallocate};
+pub use disk::torrent_file::TorrentFileSnapshot;
 /// Peer classes (libtorrent `peer_class_t`, `peer_class_info`, `peer_class_type_filter`).
 pub use engine::peer_class::{PeerClassId, PeerClassInfo, PeerClassTypeFilter, SocketType};
 pub use engine::usage::{CapKind, CapPeriod, DayUsage, local_day};

@@ -10,8 +10,8 @@
 //!   and links) and ends with status 0 ([`forward_to_running`]); the running copy opens them and
 //!   comes to the front ([`started`] listens).
 //!
-//! A file is read and given to `Core::add_file`, a link to `Core::add_link`; what comes of it
-//! goes to `dialogs::add::handle` (the Add New Torrent dialog, or a message). The window comes to
+//! File groups go to batch review. A lone file waits briefly for other opens. Links go
+//! directly to `Core::add_link` as before. The window comes to
 //! the front unless Preferences' "Activate the program window" (`ui.activate_on_add`) is off.
 //!
 //! D69: while the windows are locked, what comes waits for the PIN, which is asked for
@@ -28,13 +28,16 @@ use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2_app_kit::NSApplication;
-use objc2_foundation::{NSArray, NSDictionary, NSDistributedNotificationCenter, NSNotification, NSString};
+use objc2_foundation::{
+    NSArray, NSDictionary, NSDistributedNotificationCenter, NSNotification, NSRunLoop, NSRunLoopCommonModes,
+    NSString, NSTimer,
+};
 use rookparcel_core::util::lockfile;
 use rookparcel_frontend::integration::mac::{Target, target};
-use rookparcel_frontend::{profile, tr};
+use rookparcel_frontend::{batch::COLLECT_MS, profile};
 
 use crate::app::{peek, with_core};
-use crate::{mainq, ui};
+use crate::mainq;
 
 /// The distributed notification a second start posts.
 const NOTIFICATION: &str = "io.github.balls0fsteel.Rookparcel.open";
@@ -47,6 +50,8 @@ const KEY_RESET: &str = "reset";
 thread_local! {
     /// What came before `Core` (opened by [`started`]).
     static PENDING: RefCell<Vec<Target>> = const { RefCell::new(Vec::new()) };
+    /// Single-file opens received during the same collection interval.
+    static COLLECTING: RefCell<Vec<PathBuf>> = const { RefCell::new(Vec::new()) };
     /// This process is a second start handing everything to the running one.
     static FORWARDING: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
     static STARTED: Cell<bool> = const { Cell::new(false) };
@@ -103,29 +108,57 @@ fn open_targets(targets: Vec<Target>) {
     if front {
         super::lifecycle::show_window();
     }
-    for t in targets {
-        open_one(t);
+    dispatch(targets);
+}
+
+fn split(targets: Vec<Target>) -> (Vec<PathBuf>, Vec<String>) {
+    let mut files = Vec::new();
+    let mut links = Vec::new();
+    for target in targets {
+        match target {
+            Target::File(path) => files.push(path),
+            Target::Link(link) => links.push(link),
+        }
+    }
+    (files, links)
+}
+
+fn dispatch(targets: Vec<Target>) {
+    let (mut files, links) = split(targets);
+    match files.len() {
+        0 => {}
+        1 => collect(files.remove(0)),
+        _ => crate::dialogs::add::add_paths(files),
+    }
+    for link in links {
+        if let Some(step) = with_core(|c| c.add_link(link)) {
+            crate::dialogs::add::handle(step);
+        }
+        crate::app::apply(with_core(|c| c.events()));
     }
 }
 
-fn open_one(t: Target) {
-    let step = match t {
-        Target::Link(link) => with_core(|c| c.add_link(link)),
-        Target::File(path) => match std::fs::read(&path) {
-            Ok(bytes) => with_core(|c| c.add_file(bytes)),
-            Err(e) => {
-                let Some(mtm) = MainThreadMarker::new() else { return };
-                let window = crate::app::ui().map(|u| u.window.clone());
-                let text = tr!(ErrOpenFile, path = path.display(), error = e);
-                ui::sheet(window.as_deref(), ui::Style::Error, &text, "", &[], |_| {}, mtm);
-                return;
-            }
-        },
-    };
-    if let Some(step) = step {
-        crate::dialogs::add::handle(step);
+/// Finder can deliver one open per file. Start a single timer at the first one.
+/// The callback goes through the same PIN check as a drop, even if locked meanwhile.
+fn collect(path: PathBuf) {
+    let first = COLLECTING.with(|p| {
+        let mut pending = p.borrow_mut();
+        pending.push(path);
+        pending.len() == 1
+    });
+    if !first {
+        return;
     }
-    crate::app::apply(with_core(|c| c.events()));
+    let block = RcBlock::new(|_: NonNull<NSTimer>| {
+        crate::dialogs::add::add_paths(COLLECTING.with(RefCell::take));
+    });
+    // SAFETY: the main run loop retains this one-shot timer and executes the block
+    // on the main thread. The block captures no references.
+    unsafe {
+        let timer =
+            NSTimer::timerWithTimeInterval_repeats_block(f64::from(COLLECT_MS) / 1000.0, false, &block);
+        NSRunLoop::mainRunLoop().addTimer_forMode(&timer, NSRunLoopCommonModes);
+    }
 }
 
 /// What waited for the lock's PIN (`lock`), after the right one: opened as if just handed over.
@@ -147,9 +180,7 @@ pub fn started(_mtm: MainThreadMarker) {
         crate::lock::hold_targets(first);
         return;
     }
-    for t in first {
-        open_one(t);
-    }
+    dispatch(first);
 }
 
 /// The library `data` is locked by another process: when a Rookparcel of this profile runs
@@ -277,5 +308,22 @@ fn show_or_open(targets: Vec<Target>) {
         super::lifecycle::show_window();
     } else {
         open_targets(targets);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn file_group_excludes_links_and_keeps_file_order() {
+        let (files, links) = split(vec![
+            Target::File("b.torrent".into()),
+            Target::Link("magnet:?xt=test".into()),
+            Target::File("a.torrent".into()),
+            Target::Link("https://example.org/c.torrent".into()),
+        ]);
+        assert_eq!(files, [PathBuf::from("b.torrent"), PathBuf::from("a.torrent")]);
+        assert_eq!(links, ["magnet:?xt=test", "https://example.org/c.torrent"]);
     }
 }

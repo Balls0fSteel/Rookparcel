@@ -199,7 +199,8 @@ fn wait_state(w: &mut Watch, id: TorrentId, state: TorrentState, secs: u64) -> T
 fn wait_moved(w: &mut Watch, id: TorrentId) -> Result<(String, String), (String, FileOperation)> {
     wait(w, 30, "storage moved", |a| match a {
         Alert::StorageMoved { id: i, old, new } if *i == id => Some(Ok((old.clone(), new.clone()))),
-        Alert::StorageMovedFailed { id: i, file, operation, .. } if *i == id => {
+        Alert::StorageMovedFailed { id: i, file, operation, error } if *i == id => {
+            eprintln!("move failed at {operation:?} for {file} ({error})");
             Some(Err((file.clone(), *operation)))
         }
         _ => None,
@@ -565,6 +566,8 @@ fn commands_queued_behind_a_move_see_the_new_path() {
     let f = fixture();
     let dir = temp_dir("queued");
     write_files(&f, &dir);
+    // Let the first check create the empty file. Its record must survive both moves.
+    std::fs::remove_file(dir.join("move-test/empty")).unwrap();
     let (a, b) = (dir.join("a"), dir.join("b"));
     let s = start_with(None, |_| {});
     let mut w = Watch::new(s.handle());
@@ -597,8 +600,8 @@ fn commands_queued_behind_a_move_see_the_new_path() {
 
 #[test]
 fn a_seed_moves_between_the_temp_and_target_directories() {
-    // On a machine where the temporary directory is another file system (tmpfs) the rename
-    // fails with EXDEV and the files are copied, then deleted.
+    // A temporary directory on another volume (e.g. tmpfs) exercises
+    // copy, installation and cleanup on both filesystems.
     let f = fixture();
     let dir = temp_dir("volume");
     write_files(&f, &dir);
@@ -620,9 +623,22 @@ fn a_seed_moves_between_the_temp_and_target_directories() {
     wait(&mut w, 20, "checked", |a| matches!(a, Alert::TorrentChecked { id: i } if *i == id).then_some(()));
     let st = wait_state(&mut w, id, TorrentState::Seeding, 20);
     assert_eq!(st.total_done, st.total);
-    s.shutdown();
     assert_files(&f, &target);
     assert!(!dir.join("move-test").exists());
+
+    // Move back after verification, including the empty file. No staging
+    // or backup names should remain alongside the payloads.
+    s.handle().torrent(id).move_storage(dir.to_string_lossy(), MoveFlags::AlwaysReplaceFiles);
+    wait_moved(&mut w, id).expect("return move");
+    s.shutdown();
+    assert_files(&f, &dir);
+    assert!(!target.join("move-test").exists());
+    for folder in ["move-test", "move-test/sub"] {
+        // macOS may add AppleDouble sidecars on an external drive.
+        for item in std::fs::read_dir(dir.join(folder)).unwrap() {
+            assert!(!item.unwrap().file_name().to_string_lossy().starts_with(".rp-move-"));
+        }
+    }
     let _ = std::fs::remove_dir_all(dir);
     let _ = std::fs::remove_dir_all(target);
 }

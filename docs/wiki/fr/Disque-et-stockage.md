@@ -30,11 +30,11 @@ Cela s'applique aux torrents qui se terminent à partir de maintenant ; ceux qui
 
 ### Déplacer un torrent soi-même
 
-Faites un clic droit sur des torrents et choisissez **Avancé > Définir l'emplacement de téléchargement...** pour choisir un dossier et y déplacer leurs fichiers. Les fichiers de même nom déjà présents dans ce dossier sont remplacés. L'élément est grisé tant que le torrent est déjà en cours de déplacement. Un fichier isolé d'un torrent peut être déplacé depuis **Déplacer...** de l'onglet Fichiers : voir [Détails et fichiers des torrents](Détails-et-fichiers-des-torrents).
+Faites un clic droit sur des torrents et choisissez **Avancé > Définir l'emplacement de téléchargement...** pour choisir un dossier et y déplacer leurs fichiers. Choisissez un dossier où vous pouvez remplacer les fichiers de même nom. L'élément est grisé tant que le torrent est déjà en cours de déplacement. Un fichier isolé d'un torrent peut être déplacé depuis **Déplacer...** de l'onglet Fichiers : voir [Détails et fichiers des torrents](Détails-et-fichiers-des-torrents).
 
 ### Fermer pendant le déplacement de fichiers
 
-Si vous quittez pendant que des fichiers sont déplacés, la fenêtre de fermeture attend la fin des déplacements, avec leur progression, car s'arrêter au milieu pourrait laisser un torrent moitié dans un dossier, moitié dans l'autre. **Quitter maintenant** demande d'abord confirmation et indique ce qui serait annulé : les fichiers du torrent restent dans l'ancien dossier, ce qui a été copié vers le nouveau est supprimé, et vous pouvez le déplacer de nouveau plus tard.
+Rookparcel attend normalement la fin des déplacements. **Quitter maintenant** demande confirmation avant de les interrompre. En cas de changement pendant le déplacement, des fichiers peuvent rester dans les deux dossiers. Consultez [Gérer les torrents](Gérer-les-torrents) pour savoir comment les récupérer.
 
 ### Fichiers incomplets et .!ut
 
@@ -51,7 +51,7 @@ Si vous quittez pendant que des fichiers sont déplacés, la fenêtre de fermetu
 
 **Si vous venez de µTorrent ou de qBittorrent.** Que la case soit cochée ou non, un fichier absent sous le nom attendu est cherché avec `.!ut` (le suffixe de µTorrent) et avec `.!qB` (l'option « Append .!qB extension to incomplete files » de qBittorrent). Un torrent [importé](Importer-depuis-uTorrent-et-qBittorrent) ou ajouté de nouveau avec **Enregistrer dans** réglé sur son ancien dossier reprend donc à partir de ses fichiers partiels au lieu de recommencer. Ils sont ensuite renommés selon le nom que Rookparcel leur donne : `.!ut` tant qu'ils sont inachevés avec la case cochée, le nom simple sinon. Le dossier séparé de qBittorrent pour les fichiers incomplets et ses dossiers `.unwanted` ne sont pas consultés.
 
-**Supprimer et > Effacer les données** ne supprime un fichier `.!ut` ou `.!qB` que s'il contient des données de ce torrent : Rookparcel y a écrit, ou des morceaux qu'il contient ont passé leur vérification (ou Rookparcel l'a créé avec [Préallouer l'espace de tous les fichiers](#préallouer-les-fichiers)). Un fichier partiel de ce nom que le torrent n'a jamais touché (celui d'un autre programme, ou repéré mais pas encore vérifié) est conservé, et le Journal le nomme.
+*Nouveauté de la version 1.3.70 (pas encore publiée).* **Supprimer et > Effacer les données** applique les mêmes [contrôles](Gérer-les-torrents#supprimer-des-torrents) aux fichiers `.!ut` et `.!qB` qu’aux autres fichiers. Rookparcel enregistre les informations des fichiers qu’il crée, y compris avec [Préallouer l'espace de tous les fichiers](#préallouer-les-fichiers). Pour un fichier existant, la taille doit correspondre à celle prévue et tous les morceaux qui le composent doivent passer la vérification.
 
 ### Préallouer les fichiers
 

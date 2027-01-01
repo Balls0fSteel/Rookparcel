@@ -56,9 +56,10 @@ impl TorrentFlags {
 bit_flags! {
     /// libtorrent `remove_flags_t`.
     pub struct RemoveFlags: u8 {
-        /// Delete the downloaded files too.
+        /// Delete downloaded files whose saved identity, size and modification
+        /// time still match. Files without a record are kept and logged.
         const DELETE_FILES = 0;
-        /// Delete only the part file holding pieces of unwanted files.
+        /// Delete only the part file holding pieces of unwanted files, with the same checks.
         const DELETE_PARTFILE = 1;
     }
 }
@@ -67,11 +68,11 @@ bit_flags! {
 /// already exist at the destination (libtorrent `move_flags_t`).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum MoveFlags {
-    /// Replace files at the destination.
+    /// Replace regular files present and unchanged since the initial destination scan.
     #[default]
     AlwaysReplaceFiles,
-    /// Fail, moving nothing, if any of the torrent's files exists at the destination. The check
-    /// comes before the move, so a file created in between is still replaced.
+    /// Fail if any of the torrent's files exists at the destination. A name
+    /// claimed while the move is in progress is never overwritten either.
     FailIfExist,
     /// Keep files that exist at the destination instead of ours; the torrent is rechecked.
     DontReplace,

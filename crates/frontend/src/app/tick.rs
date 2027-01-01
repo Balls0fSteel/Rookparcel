@@ -155,7 +155,7 @@ impl Core {
             self.log(tr!(LogAutoloadError, error = e));
         }
         for (path, read) in scan.files {
-            let (bytes, ti) = match read {
+            let (bytes, ti, source) = match read {
                 Ok(r) => r,
                 Err(e) => {
                     self.log(tr!(FoldersNotLoaded, path = path.display(), error = e));
@@ -164,12 +164,11 @@ impl Core {
             };
             let key = ti.info_hashes().key_hex();
             if self.in_list(&key).is_some() {
-                let line =
-                    torrent_folders::loaded(ti.name(), &key, &path, self.torrent_folders.autoload_delete);
+                let line = torrent_folders::loaded(ti.name(), &source, self.torrent_folders.autoload_delete);
                 self.log(tr!(LogAlreadyInList, line));
                 continue;
             }
-            self.torrent_files.loading(&ti, path);
+            self.torrent_files.loading(&ti, source);
             let mut p = AddTorrentParams::new(TorrentSource::TorrentFile(bytes), self.save_path.clone());
             self.gui_options().apply_to_new(&mut p);
             self.add_without_dialog(p);

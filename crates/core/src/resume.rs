@@ -15,7 +15,7 @@
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 
 use crate::bencode::{Entry, Node, bdecode};
-use crate::disk::{Checkpoint, FileStamp};
+use crate::disk::{Checkpoint, FileRecord, FileStamp, FolderMark};
 use crate::error::Error;
 use crate::types::{InfoHashes, Sha1Hash, Sha256Hash};
 use crate::util::bitfield::Bitfield;
@@ -55,9 +55,12 @@ pub(crate) struct ResumeData {
     /// The first and last pieces of each wanted file come first (`TorrentFlags::
     /// FIRST_LAST_PIECES`, `rp-first-last`; written only when set).
     pub first_last_pieces: bool,
-    /// D92: the files the torrent made at their full length ("Pre-allocate all files"), its
-    /// own for Delete Data though they hold no data yet (`rp-allocated`; written only when set).
+    /// D92: the files the torrent made at their full length.
     pub allocated: Vec<u32>,
+    /// Local evidence for Delete Data. Empty in older and imported records.
+    pub file_marks: Vec<Option<FileRecord>>,
+    pub folder_marks: Vec<(u64, FolderMark)>,
+    pub folders_checked: bool,
     pub file_priority: Vec<u8>,
     /// The pieces a downloaded file touches (`lt-wanted-pieces`, packed as `pieces`); `None`
     /// when every piece is wanted. Lets a stopped torrent count only its selected files without
@@ -209,6 +212,13 @@ impl ResumeData {
         }
         if !self.allocated.is_empty() {
             *e.key("rp-allocated") = Entry::List(self.allocated.iter().map(|&f| int(f as i64)).collect());
+        }
+        if self.file_marks.iter().any(Option::is_some) || !self.folder_marks.is_empty() {
+            *e.key("rp-file-marks-v2") = Entry::Bytes(FileRecord::encode(&self.file_marks));
+        }
+        // Even an empty first check ends the chance to adopt existing folders.
+        if self.folders_checked || !self.folder_marks.is_empty() {
+            *e.key("rp-folder-marks") = Entry::Bytes(FolderMark::encode(&self.folder_marks));
         }
         if let Some(cp) = &self.check_point {
             *e.key("rp-check-done") = Entry::Bytes(cp.done.as_bytes().to_vec());
@@ -414,6 +424,13 @@ impl ResumeData {
         );
         if let Some(info) = root.dict_find_dict("info") {
             r.info = Some(info.data_section().to_vec());
+        }
+        if let Some(bytes) = root.dict_find_string_value("rp-file-marks-v2") {
+            r.file_marks = FileRecord::decode(bytes);
+        }
+        if let Some(folders) = root.dict_find_string_value("rp-folder-marks") {
+            r.folder_marks = FolderMark::decode(folders);
+            r.folders_checked = true;
         }
         r.check_point = read_check_point(root, r.num_pieces);
         if r.info_hashes.v1.is_none() && r.info_hashes.v2.is_none() {
@@ -656,6 +673,9 @@ mod tests {
             disable_pex: true,
             first_last_pieces: true,
             allocated: vec![0, 2],
+            file_marks: FileRecord::decode(&[[0; 56], [1; 56], [0; 56], [0xff; 56]].concat()),
+            folder_marks: FolderMark::decode(&[[1; 48], [0xff; 48]].concat()),
+            folders_checked: true,
             file_priority: vec![4, 0, 7],
             mapped_files: [(1, "x/renamed.bin".to_owned()), (3, "/abs/y".to_owned())].into(),
             trackers: vec![vec!["http://a/announce".into()], vec!["udp://b:1".into(), "udp://c:2".into()]],
@@ -779,6 +799,17 @@ mod tests {
             *e.key("lt-num-pieces") = Entry::Int(n);
         }
         e.bencode()
+    }
+
+    #[test]
+    fn an_empty_first_check_survives_without_granting_permission_to_old_records() {
+        let bytes = v1_record(&[1], Some(1));
+        let mut old = Entry::from_node(bdecode(&bytes[..]).unwrap().root().unwrap());
+        *old.key("rp-file-marks") = Entry::Bytes(vec![1; 64]);
+        let mut r = ResumeData::decode(&old.bencode()).unwrap();
+        assert!(r.file_marks.is_empty() && r.folder_marks.is_empty() && !r.folders_checked);
+        r.folders_checked = true;
+        assert_eq!(ResumeData::decode(&r.encode()).unwrap(), r);
     }
 
     #[test]

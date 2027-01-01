@@ -117,6 +117,15 @@ impl FileTree {
         if !patterns.is_empty() {
             t.uncheck(&crate::exclude::excluded_by(ti, &patterns));
         }
+        if let Some(choice) = &setup.draft {
+            for (i, &priority) in choice.file_priorities.iter().take(t.wanted.len()).enumerate() {
+                t.wanted[i] = priority != DownloadPriority::DONT_DOWNLOAD && t.node_of[i].is_some();
+                if t.wanted[i] {
+                    t.priority[i] = priority;
+                }
+            }
+            t.recount();
+        }
         if setup.add_collapsed {
             t.collapse_all();
         }
@@ -877,6 +886,8 @@ impl FileTree {
 /// What the dialog starts with, read from the preferences and the list.
 #[derive(Clone, Debug, Default)]
 pub struct Setup {
+    /// An individual editor inside a batch returns a draft, without adding or writing preferences.
+    pub draft: Option<Box<AddChoice>>,
     /// The Save In list; the first is selected.
     pub save_dirs: Vec<String>,
     /// The labels already in use.
@@ -904,6 +915,7 @@ impl Setup {
     /// For a `.torrent`: the default download folder, then the recent ones.
     pub fn new(gui: &GuiOptions, prefs: &Prefs, labels: Vec<String>) -> Setup {
         Setup {
+            draft: None,
             save_dirs: save_in_choices(&gui.download_dir, &recent_dirs(prefs)),
             labels,
             start: !gui.add_stopped,
@@ -929,11 +941,17 @@ impl Setup {
 /// The Save In text as a folder: trimmed, quotes removed, created if missing. `Err` is the
 /// message for the user.
 pub fn save_folder(text: &str) -> Result<String, String> {
+    let dir = draft_folder(text)?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{dir}:\n{e}"))?;
+    Ok(dir)
+}
+
+/// Check the text without touching disk, including for paths on a remote server.
+pub fn draft_folder(text: &str) -> Result<String, String> {
     let dir = text.trim().trim_matches('"').trim();
     if dir.is_empty() {
         return Err(crate::tr!(AddNoFolder).to_owned());
     }
-    std::fs::create_dir_all(dir).map_err(|e| format!("{dir}:\n{e}"))?;
     Ok(dir.to_owned())
 }
 
@@ -1218,6 +1236,7 @@ pub fn remember_window(prefs: &mut Prefs, (w, h): (i32, i32)) {
 pub fn remember_dialog(prefs: &mut Prefs, window: (i32, i32), dont_show_again: bool) {
     remember_window(prefs, window);
     if dont_show_again {
+        crate::batch::preserve_preference(prefs);
         prefs.set_bool("ui.show_add_dialog", false);
     }
 }

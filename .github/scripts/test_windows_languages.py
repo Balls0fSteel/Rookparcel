@@ -14,16 +14,24 @@ NSIS = ROOT / 'packaging/windows'
 
 class Languages(unittest.TestCase):
     def test_store_languages(self):
+        # The editing sheet keeps drafts for every translation, including Esperanto.
         names = {'en': 'en-US', 'az': 'az-Latn', 'sr': 'sr-Cyrl'}
         tables = [names.get(p.stem, p.stem) for p in (ROOT / 'crates/frontend/lang').glob('*.lng')]
+        # Store resource codes differ from the draft names. Windows registration
+        # also rejects bare ha and uz even though the Store lists them.
+        tags = {
+            'ckb': 'ku-Arab-IQ', 'ha': 'ha-Latn-NG', 'ig': 'ig-NG', 'ky': 'ky-KG',
+            'mn': 'mn-Cyrl', 'qu': 'quz-PE', 'tg': 'tg-Cyrl-TJ', 'tk': 'tk-Latn',
+            'tt': 'tt-Cyrl', 'ug': 'ug-Arab', 'uz': 'uz-Latn-UZ', 'yo': 'yo-NG',
+        }
         manifest = ET.parse(MSIX / 'AppxManifest.xml')
         resources = [e.attrib['Language'] for e in manifest.findall('./{*}Resources/{*}Resource')]
         self.assertEqual(resources[0], 'en-US')
-        self.assertCountEqual(resources, tables)
+        self.assertCountEqual(resources, [tags.get(t, t) for t in tables if t != 'eo'])
         # The English copy is in listing/README.md.
         with (MSIX / 'listing/descriptions.csv').open(encoding='utf-8', newline='') as f:
             rows = list(csv.DictReader(f))
-        self.assertCountEqual([row['Language'] for row in rows], resources[1:])
+        self.assertCountEqual([row['Language'] for row in rows], [t for t in tables if t != 'en-US'])
         for row in rows:
             self.assertTrue(row['Description'].strip(), row['Language'])
 

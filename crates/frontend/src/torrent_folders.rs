@@ -14,8 +14,8 @@
 //! * Store: the copy is named after the torrent (`<name>.torrent`, sanitised for every file
 //!   system; a different torrent of the same name gets `<name>.1.torrent`, ...). An identical
 //!   file already there is kept.
-//! * Move for finished jobs: on `TorrentFinished` the stored copy (found by name and checked by
-//!   info-hash) moves to the second folder, by rename or, across volumes, copy and delete.
+//! * Move for finished jobs: on `TorrentFinished` the checked copy moves to the second folder.
+//!   After a restart it is found by name and info-hash. Never replace an occupied name.
 //! * Auto-load: the folder is scanned every [`POLL_INTERVAL`]; a `*.torrent` whose size and
 //!   modification time are the same on two scans is added without the Add New Torrent dialog,
 //!   and once the engine has it the file is renamed to `*.torrent.loaded` (µTorrent's suffix)
@@ -33,7 +33,8 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError, sync_channel};
 use std::time::{Duration, Instant, SystemTime};
 
-use rookparcel_core::metainfo::{LoadLimits, MetainfoError, TorrentInfo};
+use rookparcel_core::TorrentFileSnapshot;
+use rookparcel_core::metainfo::TorrentInfo;
 use rookparcel_core::{AddTorrentParams, Alert, SessionHandle, TorrentId, TorrentSource};
 
 use crate::prefs::Prefs;
@@ -150,138 +151,106 @@ fn candidates(name: &str) -> impl Iterator<Item = String> {
     (0..1000).map(move |i| if i == 0 { format!("{base}.torrent") } else { format!("{base}.{i}.torrent") })
 }
 
-/// Puts `bytes` into `dir` as torrent `name`'s copy (creating the folder): an identical file
-/// already there is kept, a different one gets the next free name. Returns the copy's path.
-pub fn place(dir: &Path, name: &str, bytes: &[u8]) -> io::Result<PathBuf> {
+fn no_free_name() -> io::Error {
+    io::Error::new(io::ErrorKind::AlreadyExists, "too many copies of the same name")
+}
+
+/// Store once, skipping all occupied names except an identical regular file.
+fn place(dir: &Path, name: &str, bytes: &[u8]) -> io::Result<TorrentFileSnapshot> {
     fs::create_dir_all(dir)?;
     for file in candidates(name) {
         let path = dir.join(file);
-        match fs::OpenOptions::new().write(true).create_new(true).open(&path) {
-            Ok(mut f) => {
-                use std::io::Write;
-                if let Err(e) = f.write_all(bytes).and_then(|()| f.sync_all()) {
-                    drop(f);
-                    let _ = fs::remove_file(&path);
-                    return Err(e);
-                }
-                return Ok(path);
-            }
+        match TorrentFileSnapshot::create(&path, bytes) {
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
-                if read_torrent_file(&path).is_ok_and(|b| b == bytes) {
-                    return Ok(path);
+                if let Ok((copy, data)) = TorrentFileSnapshot::read(&path) {
+                    if data == bytes {
+                        return Ok(copy);
+                    }
                 }
+            }
+            result => return result,
+        }
+    }
+    Err(no_free_name())
+}
+
+/// After a restart, find the copy by name and info-hash. Carry the identity
+/// and contents of that exact read through the move.
+fn find(dir: &Path, name: &str, key: &str) -> io::Result<Option<TorrentFileSnapshot>> {
+    let mut found = None;
+    let mut misses = 0;
+    for file in candidates(name) {
+        match TorrentFileSnapshot::read(&dir.join(file)) {
+            Ok((copy, bytes)) => {
+                misses = 0;
+                if TorrentInfo::from_bytes(&bytes).is_ok_and(|ti| ti.info_hashes().key_hex() == key) {
+                    if found.is_some() {
+                        return Err(io::Error::other("more than one stored .torrent matches this download"));
+                    }
+                    found = Some(copy);
+                }
+            }
+            // A gap left by a moved copy. Occupied names, including links
+            // and oversized files, don't count as gaps.
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                misses += 1;
+                if misses > 3 {
+                    break;
+                }
+            }
+            Err(e) if e.kind() == io::ErrorKind::InvalidData => misses = 0,
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(found)
+}
+
+/// An occupied destination either holds an independently checked duplicate
+/// or makes us try the next number. A late arrival never authorizes removal.
+fn move_copy(src: &TorrentFileSnapshot, to: &Path, name: &str) -> io::Result<PathBuf> {
+    fs::create_dir_all(to)?;
+    if src.in_folder(to) {
+        return Ok(src.path().to_owned());
+    }
+    for file in candidates(name) {
+        let target = to.join(file);
+        match target.symlink_metadata() {
+            Ok(_) => {
+                if let Ok((copy, _)) = TorrentFileSnapshot::read(&target) {
+                    if src.same_contents(&copy) {
+                        src.remove_duplicate(&copy)?;
+                        return Ok(target);
+                    }
+                }
+            }
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                src.move_to(&target)?;
+                return Ok(target);
             }
             Err(e) => return Err(e),
         }
     }
-    Err(io::Error::new(io::ErrorKind::AlreadyExists, "too many copies of the same name"))
+    Err(no_free_name())
 }
 
-/// Torrent `name`'s copy in `dir`: the first of its [candidate names](place) whose info-hash
-/// is `key` (`InfoHashes::key_hex`).
-pub fn find(dir: &Path, name: &str, key: &str) -> Option<PathBuf> {
-    let mut misses = 0;
-    for file in candidates(name) {
-        let path = dir.join(file);
-        match read_torrent_file(&path) {
-            Ok(b) => {
-                misses = 0;
-                if TorrentInfo::from_bytes(&b).is_ok_and(|ti| ti.info_hashes().key_hex() == key) {
-                    return Some(path);
-                }
-            }
-            // a file too large to be a `.torrent`: there, but not the copy
-            Err(e) if e.kind() == io::ErrorKind::InvalidData => misses = 0,
-            // a gap left by a moved copy; a few in a row end the search
-            Err(_) => {
-                misses += 1;
-                if misses > 3 {
-                    return None;
-                }
-            }
-        }
-    }
-    None
-}
-
-/// Moves torrent `name`'s copy (info-hash `key`) from `from` into `to`. `Ok(None)`: there is
-/// none in `from`. Renames when it can, else copies and deletes (another volume).
-pub fn move_copy(from: &Path, to: &Path, name: &str, key: &str) -> io::Result<Option<PathBuf>> {
-    let Some(src) = find(from, name, key) else { return Ok(None) };
-    if same_dir(from, to) {
-        return Ok(Some(src));
-    }
-    let bytes = fs::read(&src)?;
-    fs::create_dir_all(to)?;
-    // the name the copy would get there, without writing it yet
-    let target = candidates(name)
-        .map(|f| to.join(f))
-        .find(|p| !p.exists() || read_torrent_file(p).is_ok_and(|b| b == bytes))
-        .ok_or_else(|| io::Error::new(io::ErrorKind::AlreadyExists, "too many copies of the same name"))?;
-    if target.exists() {
-        fs::remove_file(&src)?;
-    } else if fs::rename(&src, &target).is_err() {
-        let target = place(to, name, &bytes)?;
-        fs::remove_file(&src)?;
-        return Ok(Some(target));
-    }
-    Ok(Some(target))
-}
-
-fn same_dir(a: &Path, b: &Path) -> bool {
-    rookparcel_core::same_dir(&a.to_string_lossy(), &b.to_string_lossy())
-}
-
-/// Reads and parses a `.torrent` the poller handed out. A file longer than a `.torrent` may be
-/// ([`LoadLimits::max_buffer_size`]) is refused without being read into memory: anything can
-/// land in a watched folder (a browser's downloads, a shared folder), whatever its size.
-pub fn read(path: &Path) -> Result<(Vec<u8>, TorrentInfo), String> {
-    let bytes = read_torrent_file(path).map_err(|e| e.to_string())?;
+/// Read and parse a watched file once. Keep its snapshot until the engine
+/// reports success, including when the file is to be deleted (SEC-05).
+pub fn read(path: &Path) -> Read {
+    let (source, bytes) = TorrentFileSnapshot::read(path).map_err(|e| e.to_string())?;
     let ti = TorrentInfo::from_bytes(&bytes).map_err(|e| e.to_string())?;
-    Ok((bytes, ti))
+    Ok((bytes, ti, source))
 }
 
-/// A file's bytes, at most [`LoadLimits::max_buffer_size`] of them: a longer file is an
-/// error, read no further than one byte past the limit (it may grow while it is read).
-fn read_torrent_file(path: &Path) -> io::Result<Vec<u8>> {
-    use std::io::Read as _;
-    let max = LoadLimits::default().max_buffer_size;
-    let too_large =
-        || io::Error::new(io::ErrorKind::InvalidData, MetainfoError::MetadataTooLarge.to_string());
-    let f = fs::File::open(path)?;
-    if f.metadata()?.len() > max as u64 {
-        return Err(too_large());
-    }
-    let mut bytes = Vec::new();
-    f.take(max as u64 + 1).read_to_end(&mut bytes)?;
-    if bytes.len() > max {
-        return Err(too_large());
-    }
-    Ok(bytes)
-}
-
-/// Done with an auto-loaded file: deleted, or renamed to `<file>.loaded` (replacing an older
-/// one). Returns the new name, `None` when deleted.
-///
-/// Only the file that was loaded: still a plain file (not a link) holding the torrent whose
-/// info-hash key ([`InfoHashes::key_hex`](rookparcel_core::InfoHashes::key_hex)) is `key`. A file
-/// that was replaced in the meantime is left as it is (SEC-05).
-pub fn finish_loaded(path: &Path, key: &str, delete: bool) -> io::Result<Option<PathBuf>> {
-    if !fs::symlink_metadata(path)?.is_file() {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "not a plain file"));
-    }
-    let (_, ti) = read(path).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-    if ti.info_hashes().key_hex() != key {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, "a different torrent since it was loaded"));
-    }
+/// Only finish the file actually loaded. Do not overwrite an earlier .loaded file.
+fn finish_loaded(source: &TorrentFileSnapshot, delete: bool) -> io::Result<Option<PathBuf>> {
     if delete {
-        fs::remove_file(path)?;
+        source.remove()?;
         return Ok(None);
     }
-    let mut loaded = path.as_os_str().to_owned();
+    let mut loaded = source.path().as_os_str().to_owned();
     loaded.push(LOADED_SUFFIX);
     let loaded = PathBuf::from(loaded);
-    fs::rename(path, &loaded)?;
+    source.move_to(&loaded)?;
     Ok(Some(loaded))
 }
 
@@ -400,7 +369,7 @@ impl Poller {
 }
 
 /// A `.torrent` read and parsed by [`read`].
-pub type Read = Result<(Vec<u8>, TorrentInfo), String>;
+pub type Read = Result<(Vec<u8>, TorrentInfo, TorrentFileSnapshot), String>;
 
 /// What one [`Watcher`] scan found.
 #[derive(Debug, Default)]
@@ -468,13 +437,37 @@ impl Watcher {
 /// A torrent on its way into the session.
 #[derive(Debug, Default)]
 struct Pending {
-    name: String,
     /// The `.torrent` to store once added.
     bytes: Option<Vec<u8>>,
     /// The auto-loaded file to rename or delete once added.
-    loaded_from: Option<PathBuf>,
+    loaded_from: Option<TorrentFileSnapshot>,
     /// A magnet: stored once its metadata is known.
     magnet: bool,
+}
+
+/// A fresh add knows the exact copy, even if another file with the same
+/// info-hash is beside it. Only a restored job needs the name search.
+#[derive(Debug)]
+enum Stored {
+    None,
+    File(Box<TorrentFileSnapshot>),
+    Restored(String),
+}
+
+impl Stored {
+    fn finish(&mut self, from: &Path, to: &Path, name: &str) -> io::Result<Option<PathBuf>> {
+        if let Self::Restored(key) = self {
+            let Some(src) = find(from, name, key)? else { return Ok(None) };
+            *self = Self::File(Box::new(src));
+        }
+        let Self::File(src) = self else { return Ok(None) };
+        if !src.in_folder(from) {
+            return Err(io::Error::other("the stored .torrent folder changed"));
+        }
+        let path = move_copy(src, to, name)?;
+        *self = Self::None;
+        Ok(Some(path))
+    }
 }
 
 /// Follows the session's alerts for the `.torrent` folders: stores the copies of torrents the
@@ -483,8 +476,8 @@ struct Pending {
 pub struct TorrentFiles {
     /// By `InfoHashes::key_hex`.
     pending: HashMap<String, Pending>,
-    /// Every torrent the session reported: its info-hash key and name.
-    known: HashMap<TorrentId, (String, String)>,
+    /// Every torrent the session reported, with its current display name.
+    known: HashMap<TorrentId, (Stored, String)>,
     /// Magnets added while storing was on, whose `.torrent` is stored once their metadata is
     /// known.
     magnets: std::collections::HashSet<TorrentId>,
@@ -493,6 +486,17 @@ pub struct TorrentFiles {
 impl TorrentFiles {
     pub fn new() -> TorrentFiles {
         TorrentFiles::default()
+    }
+
+    fn store(&mut self, id: TorrentId, dir: &str, name: &str, data: &[u8]) -> String {
+        match place(Path::new(dir), name, data) {
+            Ok(copy) => {
+                let line = tr!(FoldersStored, name, path = copy.path().display());
+                self.known.insert(id, (Stored::File(Box::new(copy)), name.to_owned()));
+                line
+            }
+            Err(e) => tr!(FoldersStoreFailed, name, dir, error = e),
+        }
     }
 
     /// A torrent is being added with `p`: a `.torrent`'s copy is stored once the engine has it,
@@ -517,16 +521,12 @@ impl TorrentFiles {
             TorrentSource::Resume(_) => return,
         };
         let Ok(ti) = TorrentInfo::from_bytes(bytes) else { return };
-        let e = self.pending.entry(ti.info_hashes().key_hex()).or_default();
-        e.name = ti.name().to_owned();
-        e.bytes = Some(bytes.clone());
+        self.pending.entry(ti.info_hashes().key_hex()).or_default().bytes = Some(bytes.clone());
     }
 
-    /// `ti` was auto-loaded from `path`: the file is finished once the engine has the torrent.
-    pub fn loading(&mut self, ti: &TorrentInfo, path: PathBuf) {
-        let e = self.pending.entry(ti.info_hashes().key_hex()).or_default();
-        e.name = ti.name().to_owned();
-        e.loaded_from = Some(path);
+    /// `ti` was auto-loaded from `source`: the file is finished once the engine has the torrent.
+    pub fn loading(&mut self, ti: &TorrentInfo, source: TorrentFileSnapshot) {
+        self.pending.entry(ti.info_hashes().key_hex()).or_default().loaded_from = Some(source);
     }
 
     /// Looks at one alert (asking `handle` for a magnet's `.torrent` once its metadata is in);
@@ -541,19 +541,16 @@ impl TorrentFiles {
         match alert {
             Alert::TorrentAdded { id, info_hashes, name } => {
                 let key = info_hashes.key_hex();
-                self.known.insert(*id, (key.clone(), name.clone()));
+                self.known.entry(*id).or_insert_with(|| (Stored::None, name.clone()));
                 let Some(p) = self.pending.remove(&key) else { return log };
                 if p.magnet {
                     self.magnets.insert(*id);
                 }
                 if let (Some(bytes), Some(dir)) = (&p.bytes, folders.stores_in()) {
-                    match place(Path::new(dir), name, bytes) {
-                        Ok(path) => log.push(tr!(FoldersStored, name, path = path.display())),
-                        Err(e) => log.push(tr!(FoldersStoreFailed, name, dir, error = e)),
-                    }
+                    log.push(self.store(*id, dir, name, bytes));
                 }
-                if let Some(path) = &p.loaded_from {
-                    log.push(loaded(name, &key, path, folders.autoload_delete));
+                if let Some(source) = &p.loaded_from {
+                    log.push(loaded(name, source, folders.autoload_delete));
                 }
             }
             Alert::AddTorrentFailed { info_hashes, error, .. } => {
@@ -564,8 +561,8 @@ impl TorrentFiles {
                 let Some(p) = info_hashes.as_ref().and_then(|h| self.pending.remove(&h.key_hex())) else {
                     return log;
                 };
-                if let Some(path) = &p.loaded_from {
-                    log.push(tr!(FoldersNotLoaded, path = path.display(), error));
+                if let Some(source) = &p.loaded_from {
+                    log.push(tr!(FoldersNotLoaded, path = source.path().display(), error));
                 }
             }
             Alert::StateUpdate(v) => {
@@ -573,7 +570,8 @@ impl TorrentFiles {
                     if let Some(k) = self.known.get_mut(&st.id) {
                         k.1.clone_from(&st.name);
                     } else {
-                        self.known.insert(st.id, (st.info_hashes.key_hex(), st.name.clone()));
+                        self.known
+                            .insert(st.id, (Stored::Restored(st.info_hashes.key_hex()), st.name.clone()));
                     }
                 }
             }
@@ -589,19 +587,15 @@ impl TorrentFiles {
                 let (Some(dir), Ok(ti)) = (folders.stores_in(), TorrentInfo::from_bytes(data)) else {
                     return log;
                 };
-                let name = ti.name();
-                match place(Path::new(dir), name, data) {
-                    Ok(path) => log.push(tr!(FoldersStored, name, path = path.display())),
-                    Err(e) => log.push(tr!(FoldersStoreFailed, name, dir, error = e)),
-                }
+                log.push(self.store(*id, dir, ti.name(), data));
             }
             Alert::TorrentFinished { id } => {
-                let (Some(from), Some(to), Some((key, name))) =
-                    (folders.stores_in(), folders.moves_finished_to(), self.known.get(id))
+                let (Some(from), Some(to), Some((stored, name))) =
+                    (folders.stores_in(), folders.moves_finished_to(), self.known.get_mut(id))
                 else {
                     return log;
                 };
-                match move_copy(Path::new(from), Path::new(to), name, key) {
+                match stored.finish(Path::new(from), Path::new(to), name) {
                     Ok(Some(path)) => log.push(tr!(FoldersMoved, name, path = path.display())),
                     Ok(None) => {}
                     Err(e) => log.push(tr!(FoldersMoveFailed, name, dir = to, error = e)),
@@ -613,10 +607,10 @@ impl TorrentFiles {
     }
 }
 
-/// Renames or deletes an auto-loaded file whose torrent (info-hash key `key`) is in the
-/// session; the log line.
-pub fn loaded(name: &str, key: &str, path: &Path, delete: bool) -> String {
-    match finish_loaded(path, key, delete) {
+/// Finish an auto-loaded file whose torrent is in the session and return the log line.
+pub fn loaded(name: &str, source: &TorrentFileSnapshot, delete: bool) -> String {
+    let path = source.path();
+    match finish_loaded(source, delete) {
         Ok(Some(to)) => tr!(FoldersLoadedRenamed, name, path = path.display(), to = to.display()),
         Ok(None) => tr!(FoldersLoadedDeleted, name, path = path.display()),
         Err(e) => tr!(FoldersLoadedKept, name, path = path.display(), error = e),
@@ -625,6 +619,7 @@ pub fn loaded(name: &str, key: &str, path: &Path, delete: bool) -> String {
 
 #[cfg(test)]
 mod tests {
+    use rookparcel_core::metainfo::LoadLimits;
     use rookparcel_core::{InfoHashes, TorrentStatus};
 
     use super::*;
@@ -766,35 +761,131 @@ mod tests {
         let b = torrent("x", 2);
         // the same torrent twice is one file; another of the same name gets the next one
         let pa = place(&store, "x", &a).unwrap();
-        assert_eq!(pa, store.join("x.torrent"));
+        assert_eq!(pa.path(), store.join("x.torrent"));
         assert_eq!(place(&store, "x", &a).unwrap(), pa);
         let pb = place(&store, "x", &b).unwrap();
-        assert_eq!(pb, store.join("x.1.torrent"));
-        assert_eq!(find(&store, "x", &key(&b)), Some(pb.clone()));
-        assert_eq!(find(&store, "x", &key(&a)), Some(pa.clone()));
-        assert_eq!(find(&store, "y", &key(&a)), None);
+        assert_eq!(pb.path(), store.join("x.1.torrent"));
+        assert_eq!(find(&store, "x", &key(&b)).unwrap().as_ref(), Some(&pb));
+        assert_eq!(find(&store, "x", &key(&a)).unwrap().as_ref(), Some(&pa));
+        assert_eq!(find(&store, "y", &key(&a)).unwrap(), None);
 
         // moved: b lands as x.torrent in the new folder; a, moved after, as x.1.torrent
-        assert_eq!(move_copy(&store, &done, "x", &key(&b)).unwrap(), Some(done.join("x.torrent")));
-        assert!(!pb.exists());
-        assert_eq!(move_copy(&store, &done, "x", &key(&a)).unwrap(), Some(done.join("x.1.torrent")));
+        assert_eq!(move_copy(&pb, &done, "x").unwrap(), done.join("x.torrent"));
+        assert!(!pb.path().exists());
+        assert_eq!(move_copy(&pa, &done, "x").unwrap(), done.join("x.1.torrent"));
         assert_eq!(fs::read(done.join("x.1.torrent")).unwrap(), a);
-        assert_eq!(move_copy(&store, &done, "x", &key(&a)).unwrap(), None, "nothing left to move");
+        assert!(find(&store, "x", &key(&a)).unwrap().is_none(), "nothing left to move");
 
         // a gap (x.torrent gone) does not hide x.1.torrent; an identical target is reused
         place(&store, "x", &a).unwrap();
         fs::copy(store.join("x.torrent"), store.join("x.1.torrent")).unwrap();
         fs::remove_file(store.join("x.torrent")).unwrap();
-        assert_eq!(find(&store, "x", &key(&a)), Some(store.join("x.1.torrent")));
-        assert_eq!(move_copy(&store, &done, "x", &key(&a)).unwrap(), Some(done.join("x.1.torrent")));
+        let mut restored = Stored::Restored(key(&a));
+        assert_eq!(restored.finish(&store, &done, "x").unwrap(), Some(done.join("x.1.torrent")));
         assert!(!store.join("x.1.torrent").exists());
         assert_eq!(fs::read_dir(&done).unwrap().count(), 2);
 
         // the same folder: left where it is
-        place(&store, "x", &a).unwrap();
-        assert_eq!(move_copy(&store, &store, "x", &key(&a)).unwrap(), Some(store.join("x.torrent")));
+        let copy = place(&store, "x", &a).unwrap();
+        assert_eq!(move_copy(&copy, &store, "x").unwrap(), store.join("x.torrent"));
+        assert_eq!(fs::read(copy.path()).unwrap(), a);
         let _ = fs::remove_dir_all(&store);
         let _ = fs::remove_dir_all(&done);
+    }
+
+    #[test]
+    fn completion_moves_only_the_stored_copy_even_when_info_hashes_match() {
+        let store = temp("same-info");
+        let done = temp("same-info-done");
+        let f = folders(&store, Some(&done));
+        let mut files = TorrentFiles::new();
+        let session = rookparcel_core::Session::start_mock(Default::default(), Default::default());
+        let h = session.handle();
+        let id = TorrentId::from_raw(1);
+        let a = torrent("movie", 0);
+        let mut b = b"d7:comment4:mine".to_vec();
+        b.extend_from_slice(&a[1..]);
+        assert_eq!(key(&a), key(&b));
+        fs::write(store.join("movie.torrent"), &a).unwrap();
+        files.adding(&f, &AddTorrentParams::new(TorrentSource::TorrentFile(b.clone()), "x"));
+        let add = Alert::TorrentAdded { id, info_hashes: hashes(&b), name: "movie".into() };
+        files.on_alert(&add, &f, &h);
+        // A restored job has only the info-hash and must not guess between these files.
+        let mut restored = Stored::Restored(key(&b));
+        assert!(restored.finish(&store, &done, "movie").is_err());
+        let finished = Alert::TorrentFinished { id };
+        files.on_alert(&finished, &f, &h);
+        assert_eq!(fs::read(done.join("movie.torrent")).unwrap(), b);
+        assert!(!store.join("movie.1.torrent").exists());
+        assert!(files.on_alert(&finished, &f, &h).is_empty());
+        assert_eq!(fs::read(store.join("movie.torrent")).unwrap(), a);
+        fs::remove_dir_all(store).unwrap();
+        fs::remove_dir_all(done).unwrap();
+    }
+
+    #[test]
+    fn a_changed_comment_is_kept_on_completion_and_after_autoload() {
+        let store = temp("comment");
+        let done = temp("comment-done");
+        let f = folders(&store, Some(&done));
+        let mut files = TorrentFiles::new();
+        let session = rookparcel_core::Session::start_mock(Default::default(), Default::default());
+        let h = session.handle();
+        let id = TorrentId::from_raw(1);
+        let mut bytes = b"d7:comment4:mine".to_vec();
+        bytes.extend_from_slice(&torrent("movie", 0)[1..]);
+        files.adding(&f, &AddTorrentParams::new(TorrentSource::TorrentFile(bytes.clone()), "x"));
+        let add = Alert::TorrentAdded { id, info_hashes: hashes(&bytes), name: "movie".into() };
+        files.on_alert(&add, &f, &h);
+        let path = store.join("movie.torrent");
+        let (_, ti, loaded) = read(&path).unwrap();
+        let time = path.metadata().unwrap().modified().unwrap();
+        bytes[12..16].copy_from_slice(b"edit");
+        assert_eq!(hashes(&bytes), ti.info_hashes());
+        fs::write(&path, &bytes).unwrap();
+        fs::File::options().write(true).open(&path).unwrap().set_modified(time).unwrap();
+        let log = files.on_alert(&Alert::TorrentFinished { id }, &f, &h);
+        assert!(log[0].contains("could not move"), "{log:?}");
+        assert!(finish_loaded(&loaded, false).is_err());
+        assert!(finish_loaded(&loaded, true).is_err());
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+        assert!(!done.join("movie.torrent").exists());
+        fs::remove_dir_all(store).unwrap();
+        fs::remove_dir_all(done).unwrap();
+    }
+
+    #[test]
+    fn links_and_existing_loaded_files_are_never_overwritten() {
+        let store = temp("collisions");
+        let done = temp("collisions-done");
+        let data = torrent("x", 0);
+        let copy = place(&store, "x", &data).unwrap();
+        let loaded = store.join("x.torrent.loaded");
+        fs::write(&loaded, b"notes").unwrap();
+        assert!(finish_loaded(&copy, false).is_err());
+        assert_eq!(fs::read(&loaded).unwrap(), b"notes");
+        let other = done.join("x.torrent");
+        fs::hard_link(copy.path(), &other).unwrap();
+        assert!(move_copy(&copy, &done, "x").is_err());
+        assert_eq!(fs::read(&other).unwrap(), data);
+        assert_eq!(fs::read(copy.path()).unwrap(), data);
+        fs::remove_file(&other).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::symlink;
+            let alias = done.join("alias");
+            symlink(&store, &alias).unwrap();
+            assert_eq!(move_copy(&copy, &alias, "x").unwrap(), copy.path());
+            assert_eq!(fs::read(copy.path()).unwrap(), data);
+            symlink(copy.path(), &other).unwrap();
+            symlink(done.join("missing"), done.join("x.1.torrent")).unwrap();
+            assert!(find(&done, "x", &key(&data)).unwrap().is_none());
+            assert_eq!(move_copy(&copy, &done, "x").unwrap(), done.join("x.2.torrent"));
+            assert_eq!(fs::read(done.join("x.2.torrent")).unwrap(), data);
+            assert!(other.is_symlink() && done.join("x.1.torrent").is_symlink());
+        }
+        fs::remove_dir_all(store).unwrap();
+        fs::remove_dir_all(done).unwrap();
     }
 
     #[test]
@@ -821,10 +912,10 @@ mod tests {
         fs::write(dir.join("a.torrent"), torrent("a", 10)).unwrap();
         p.scan(&dir);
         assert_eq!(p.scan(&dir), [dir.join("a.torrent")]);
-        let renamed = finish_loaded(&dir.join("a.torrent"), &key(&torrent("a", 10)), false).unwrap().unwrap();
+        let renamed = finish_loaded(&read(&dir.join("a.torrent")).unwrap().2, false).unwrap().unwrap();
         assert_eq!(renamed, dir.join("a.torrent.loaded"));
         assert!(p.scan(&dir).is_empty());
-        assert_eq!(finish_loaded(&dir.join("B.TORRENT"), &key(&torrent("b", 0)), true).unwrap(), None);
+        assert_eq!(finish_loaded(&read(&dir.join("B.TORRENT")).unwrap().2, true).unwrap(), None);
         assert!(!dir.join("B.TORRENT").exists());
 
         // poll() keeps to the interval
@@ -851,24 +942,26 @@ mod tests {
         let dir = temp("finish-only-loaded");
         let path = dir.join("a.torrent");
         fs::write(&path, torrent("a", 0)).unwrap();
-        let loaded_key = key(&torrent("a", 0));
+        let source = read(&path).unwrap().2;
         // replaced by another torrent: kept
         fs::write(&path, torrent("other", 0)).unwrap();
-        assert!(finish_loaded(&path, &loaded_key, true).is_err());
+        assert!(finish_loaded(&source, true).is_err());
         assert!(path.exists());
         // replaced by something that is not a torrent: kept
         fs::write(&path, "not bencode").unwrap();
-        assert!(finish_loaded(&path, &loaded_key, true).is_err());
+        assert!(finish_loaded(&source, true).is_err());
         assert!(path.exists());
-        // replaced by a folder: kept
-        fs::remove_file(&path).unwrap();
+        // Keep the old inode alive even on filesystems that recycle IDs immediately.
+        fs::rename(&path, dir.join("old")).unwrap();
         fs::create_dir(&path).unwrap();
-        assert!(finish_loaded(&path, &loaded_key, true).is_err());
+        assert!(finish_loaded(&source, true).is_err());
         assert!(path.is_dir());
         fs::remove_dir(&path).unwrap();
-        // the same torrent: deleted
+        // Even the same torrent in a new file needs a fresh read before deletion.
         fs::write(&path, torrent("a", 0)).unwrap();
-        assert_eq!(finish_loaded(&path, &loaded_key, true).unwrap(), None);
+        assert!(finish_loaded(&source, true).is_err());
+        let again = read(&path).unwrap().2;
+        assert_eq!(finish_loaded(&again, true).unwrap(), None);
         assert!(!path.exists());
 
         // a link to a torrent outside the folder
@@ -884,8 +977,7 @@ mod tests {
             let mut p = Poller::new();
             assert!(p.scan(&dir).is_empty());
             assert!(p.scan(&dir).is_empty(), "a link is not handed out");
-            assert!(finish_loaded(&link, &key(&torrent("keep", 0)), true).is_err());
-            assert!(finish_loaded(&link, &key(&torrent("keep", 0)), false).is_err());
+            assert!(read(&link).is_err());
             assert!(link.symlink_metadata().is_ok() && target.exists());
         } else {
             eprintln!("symbolic links cannot be made here; the link case is not tested");
@@ -917,7 +1009,7 @@ mod tests {
         let second = wait(&mut w, &dir, t + POLL_INTERVAL);
         let names: Vec<_> = second.files.iter().map(|(p, _)| p.file_name().unwrap().to_owned()).collect();
         assert_eq!(names, ["a.torrent", "bad.torrent"]);
-        assert!(second.files[0].1.as_ref().is_ok_and(|(b, ti)| *b == torrent("a", 0) && ti.name() == "a"));
+        assert!(second.files[0].1.as_ref().is_ok_and(|(b, ti, _)| *b == torrent("a", 0) && ti.name() == "a"));
         assert!(second.files[1].1.is_err());
 
         let scan = wait(&mut w, &dir.join("missing"), t + POLL_INTERVAL);
@@ -935,14 +1027,14 @@ mod tests {
         fs::File::create(&big).unwrap().set_len(max + 1).unwrap();
         let e = read(&big).unwrap_err();
         assert!(e.contains("metadata too large"), "{e}");
-        // a file that never ends and claims no length: read to the limit, not for ever
+        // Reject non-regular files without trying to read from them.
         #[cfg(unix)]
-        assert!(read(Path::new("/dev/zero")).unwrap_err().contains("metadata too large"));
+        assert!(read(Path::new("/dev/zero")).unwrap_err().contains("regular"));
         // a copy's name taken by such a file: the next name is the copy
         let bytes = torrent("big", 0);
         fs::write(dir.join("big.1.torrent"), &bytes).unwrap();
-        assert_eq!(find(&dir, "big", &key(&bytes)), Some(dir.join("big.1.torrent")));
-        assert_eq!(place(&dir, "big", &bytes).unwrap(), dir.join("big.1.torrent"));
+        assert_eq!(find(&dir, "big", &key(&bytes)).unwrap().unwrap().path(), dir.join("big.1.torrent"));
+        assert_eq!(place(&dir, "big", &bytes).unwrap().path(), dir.join("big.1.torrent"));
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -992,10 +1084,10 @@ mod tests {
         let other = torrent("show", 0);
         let path = watch.join("show.torrent");
         fs::write(&path, &other).unwrap();
-        let (b, ti) = read(&path).unwrap();
+        let (b, ti, source) = read(&path).unwrap();
         let p = AddTorrentParams::new(TorrentSource::TorrentFile(b), "x");
         files.adding(&f, &p);
-        files.loading(&ti, path.clone());
+        files.loading(&ti, source);
         let id2 = TorrentId::from_raw(8);
         let log = files.on_alert(
             &Alert::TorrentAdded { id: id2, info_hashes: hashes(&other), name: "show".into() },
@@ -1010,8 +1102,8 @@ mod tests {
         let third = torrent("bad", 0);
         let path = watch.join("bad.torrent");
         fs::write(&path, &third).unwrap();
-        let (_, ti) = read(&path).unwrap();
-        files.loading(&ti, path.clone());
+        let (_, ti, source) = read(&path).unwrap();
+        files.loading(&ti, source);
         let failed = Alert::AddTorrentFailed {
             name: "bad".into(),
             info_hashes: Some(ti.info_hashes()),
@@ -1072,8 +1164,8 @@ mod tests {
         fs::write(&path2, &second).unwrap();
         let (ti1, ti2) =
             (TorrentInfo::from_bytes(&first).unwrap(), TorrentInfo::from_bytes(&second).unwrap());
-        files.loading(&ti1, path1.clone());
-        files.loading(&ti2, path2.clone());
+        files.loading(&ti1, read(&path1).unwrap().2);
+        files.loading(&ti2, read(&path2).unwrap().2);
         // two magnets marked for storing
         let (ih_a, ih_b) = (hashes(&torrent("a", 0)), hashes(&torrent("b", 0)));
         for ih in [ih_a, ih_b] {

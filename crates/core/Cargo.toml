@@ -22,6 +22,8 @@ mio.workspace = true
 # `SourceFd`: the network-change notifier's netlink / PF_ROUTE socket on the reactor
 [target.'cfg(unix)'.dependencies]
 mio = { workspace = true, features = ["os-ext"] }
+# Delete Data uses openat and unlinkat relative to checked directory handles.
+libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = [

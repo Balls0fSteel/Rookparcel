@@ -31,7 +31,7 @@ the first version; the bucket repository exists and its excavator picks up a rel
   checked against the 1.28.0 JSON schemas.
 - [x] Scoop manifest for 1.3.39 ([packaging/scoop](../../packaging/scoop/README.md)), checked
   against Scoop's schema; zip layout and hash checked against the release.
-- [x] `.github/workflows/winget.yml`, off until `WINGET_SUBMIT` is `true`.
+- [x] `.github/workflows/winget.yml`, enabled 2026-12-31.
 - [x] **Windows run (2026-12-15, Hetzner cx33 from `winlab-image`, Windows Server 2025, winget
   1.30.320, Scoop 0.6.0; server and keys deleted after):** see "Windows results" below.
 - [x] Forked microsoft/winget-pkgs to `Balls0fSteel/winget-pkgs` (2026-12-15, owner's go-ahead).
@@ -39,12 +39,12 @@ the first version; the bucket repository exists and its excavator picks up a rel
   (New package: DukeCorp1996.Rookparcel version 1.3.39), branch
   `DukeCorp1996.Rookparcel-1.3.39` on the fork.
 - [x] **Owner:** signed the Microsoft CLA on that PR (2026-12-15).
-- [ ] **winget-pkgs moderator:** checked 2026-12-17 (unchanged since 2026-12-16): all ten validation steps and `license/cla`
-  passed (labels `Validation-Completed`, `Azure-Pipeline-Passed`, `New-Package`); since
-  2026-12-15 09:25 UTC it waits for a volunteer moderator's approval. Reviewers may still ask
-  about the unsigned setup, Defender results or the publisher name.
-- [ ] **Owner:** after the merge, create a classic token (`public_repo`, `workflow`) as the secret
-  `WINGET_TOKEN`, and set the variable `WINGET_SUBMIT` to `true`.
+- [x] #506957 merged 2026-12-30. Confirmed 1.3.39 via `winget show` on Windows 11 Arm64.
+- [x] [Submitted 1.3.67](https://github.com/microsoft/winget-pkgs/pull/523240) on 2026-12-31.
+  Both setups matched SHA256SUMS and GitHub digests. All three schemas and WinGet 1.30.320
+  validation passed. Did not install this manifest locally.
+- [x] Verified the repository secret name and `WINGET_SUBMIT=true` on 2026-12-31.
+- [ ] Check the merge and the next automated submission for x64 and Arm64, user and machine.
 - [x] Created [Balls0fSteel/scoop-rookparcel](https://github.com/Balls0fSteel/scoop-rookparcel)
   from ScoopInstaller/BucketTemplate (2026-12-15): `bucket/rookparcel.json` (1.3.39), README,
   `auto-pr.ps1` pointed at it. Its CI (manifest tests, Windows PowerShell and pwsh) and a manual
@@ -53,9 +53,8 @@ the first version; the bucket repository exists and its excavator picks up a rel
   `packaging/scoop/bucket` here is the source copy; the bucket repository is the live one once Excavator updates it.
 - [ ] Optional: the `scoop-bucket` topic on the bucket repository, so scoop.sh lists it.
 - [x] Website download page (five languages) and README: the Scoop commands (2026-12-17).
-- [ ] winget on the download page, README, and the wiki "Installing Rookparcel" and "Updating
-  Rookparcel" pages (five languages) for both, once winget-pkgs has merged the first version.
-  Checked 2026-12-17: #506957 still waits for a moderator.
+- [x] Published WinGet in the README and all five download pages, plus WinGet and Scoop
+  in all five editions of the installation and update wiki pages (2026-12-31).
 - [ ] Extras: request it once the repository passes 100 stars or 50 forks.
 
 ## Windows results (2026-12-15)

@@ -3975,8 +3975,126 @@ fn a_preallocated_download_fills_its_reserved_files() {
     let _ = std::fs::remove_dir_all(seed_dir);
 }
 
-/// The 1.2.138 review's finding: pre-allocated `.!ut` files hold no data yet, so after a restart
-/// only the torrent's record (`rp-allocated`) says they are its own; Delete Data takes them.
+/// A same-size replacement with the same write time survives both immediate
+/// deletion of a restored, stopped torrent and a fast resume before deletion.
+#[test]
+fn deleting_after_a_restart_preserves_a_replacement_with_the_same_length_and_time() {
+    use rookparcel_core::RemoveFlags;
+    for paused in [true, false] {
+        let f = fixture(None);
+        let dir = temp_dir("delete-replaced");
+        let state = temp_dir("delete-replaced-state");
+        write_files(&f, &dir);
+        {
+            let session = start(Some(state.clone()));
+            let mut w = Watch::new(session.handle());
+            let id = add(&mut w, &f, &dir);
+            wait_state(&mut w, id, TorrentState::Seeding, 10);
+            if paused {
+                session.handle().torrent(id).pause();
+                wait(&mut w, 10, "paused", |a| {
+                    status_of(a, id).filter(|s| s.flags.contains(TorrentFlags::PAUSED))
+                });
+            }
+            session.shutdown();
+        }
+
+        let sub = dir.join("swarm-test/sub");
+        let path = sub.join("gamma.txt");
+        let modified = path.metadata().unwrap().modified().unwrap();
+        std::fs::rename(&path, dir.join("original")).unwrap();
+        let data = vec![37; f.files[2].1.len()];
+        std::fs::write(&path, &data).unwrap();
+        std::fs::File::options().write(true).open(&path).unwrap().set_modified(modified).unwrap();
+        assert_eq!(path.metadata().unwrap().modified().unwrap(), modified);
+        std::fs::write(sub.join("Thumbs.db"), b"keep").unwrap();
+
+        let session = start(Some(state.clone()));
+        let mut w = Watch::new(session.handle());
+        let id = first_restored(&mut w).id;
+        if !paused {
+            wait_state(&mut w, id, TorrentState::Seeding, 10);
+        }
+        session.handle().remove_torrent(id, RemoveFlags::DELETE_FILES);
+        let mut logged = false;
+        wait(&mut w, 10, "deleted", |a| match a {
+            Alert::Log { id: Some(i), message } if *i == id => {
+                logged |= message.contains("gamma.txt") && message.contains("kept");
+                None
+            }
+            Alert::TorrentDeleted { id: i, .. } if *i == id => Some(()),
+            Alert::TorrentDeleteFailed { error, .. } => panic!("delete failed: {error}"),
+            _ => None,
+        });
+        session.shutdown();
+        assert!(logged);
+        // The pre-existing empty file has no pieces a check could verify.
+        assert_eq!(listing(&dir), ["empty", "sub/Thumbs.db", "sub/gamma.txt"]);
+        assert_eq!(std::fs::read(path).unwrap(), data);
+        for d in [dir, state] {
+            let _ = std::fs::remove_dir_all(d);
+        }
+    }
+}
+
+#[test]
+fn deleting_after_a_restart_only_cleans_the_original_folders() {
+    use rookparcel_core::RemoveFlags;
+    let f = fixture(None);
+    for replaced in [false, true] {
+        let dir = temp_dir("delete-directory");
+        let state = temp_dir("delete-directory-state");
+        write_files(&f, &dir);
+        // Let Rookparcel create the empty file so the folder can become empty.
+        std::fs::remove_file(dir.join("swarm-test/empty")).unwrap();
+        {
+            let session = start(Some(state.clone()));
+            let mut w = Watch::new(session.handle());
+            let id = add(&mut w, &f, &dir);
+            wait_state(&mut w, id, TorrentState::Seeding, 10);
+            session.handle().torrent(id).pause();
+            wait(&mut w, 10, "paused", |a| {
+                status_of(a, id).filter(|s| s.flags.contains(TorrentFlags::PAUSED))
+            });
+            session.shutdown();
+        }
+        let root = dir.join("swarm-test");
+        let sub = root.join("sub");
+        if replaced {
+            std::fs::rename(&sub, dir.join("saved")).unwrap();
+            std::fs::create_dir(&sub).unwrap();
+        } else {
+            for name in ["beta.bin", "gamma.txt"] {
+                std::fs::rename(sub.join(name), dir.join(name)).unwrap();
+            }
+        }
+        std::fs::write(sub.join("Thumbs.db"), b"cache").unwrap();
+        let session = start(Some(state.clone()));
+        let mut w = Watch::new(session.handle());
+        let id = first_restored(&mut w).id;
+        session.handle().remove_torrent(id, RemoveFlags::DELETE_FILES);
+        wait(&mut w, 10, "deleted", |a| match a {
+            Alert::TorrentDeleted { id: i, .. } if *i == id => Some(()),
+            Alert::TorrentDeleteFailed { error, .. } => panic!("delete failed: {error}"),
+            _ => None,
+        });
+        session.shutdown();
+        if replaced {
+            assert_eq!(listing(&dir), ["sub/Thumbs.db"]);
+            assert_eq!(std::fs::read(sub.join("Thumbs.db")).unwrap(), b"cache");
+        } else {
+            assert!(!root.exists(), "only original folders and metadata remained");
+        }
+        let saved = if replaced { dir.join("saved") } else { dir.clone() };
+        assert_eq!(std::fs::read(saved.join("gamma.txt")).unwrap(), f.files[2].1);
+        for d in [dir, state] {
+            let _ = std::fs::remove_dir_all(d);
+        }
+    }
+}
+
+/// A pre-allocated partial can be deleted after a restart, even before
+/// the first downloaded block. Its file record was made at creation.
 #[test]
 fn preallocated_files_are_deleted_with_the_data_after_a_restart() {
     use rookparcel_core::RemoveFlags;

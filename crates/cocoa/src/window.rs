@@ -213,7 +213,7 @@ define_class!(
             let any = !paths.is_empty();
             if any {
                 // once the drag is over: adding may open dialogs
-                crate::mainq::on_main(move || crate::list::add_files(paths));
+                crate::mainq::on_main(move || crate::dialogs::add::add_paths(paths));
             }
             any
         }

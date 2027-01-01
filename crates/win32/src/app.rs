@@ -221,8 +221,10 @@ unsafe fn take_forwarded(hwnd: HWND, args: Vec<String>) -> LRESULT {
         if !GetPropW(hwnd, EXITING_PROP).is_null() {
             return 0;
         }
+        // The first posted message can drain several starts together.
+        let count = args.len();
         FORWARDED_ARGS.with(|f| f.borrow_mut().extend(args));
-        PostMessageW(hwnd, WM_APP_ARGS, 0, 0);
+        PostMessageW(hwnd, WM_APP_ARGS, count, 0);
         1
     }
 }
@@ -304,6 +306,7 @@ const REMOTE_CLASS: PCWSTR = w!("RookparcelRemoteWnd");
 const FIELD_CLASS: PCWSTR = w!("RookparcelGeneralField");
 const PANEL_CLASS: PCWSTR = w!("RookparcelPanel");
 const TIMER_REFRESH: usize = 1;
+const TIMER_OPEN: usize = 3;
 
 const IDC_TOOLBAR: usize = 10;
 const IDC_TREE: usize = 11;
@@ -641,6 +644,8 @@ struct App {
     /// What's New (D105) after an update, waiting for the window to be shown
     /// (`WM_APP_WHATS_NEW`): the version seen before this start, whose later features it shows.
     whats_new_held: Option<String>,
+    /// Explorer can start one process per file. Wait briefly for the other paths.
+    opening: Vec<String>,
     quitting: bool,
     taskbar_created: u32,
     /// Torrents (by `InfoHashes::key_hex`) to move to the top of the queue once added.
@@ -1268,7 +1273,7 @@ pub fn run(args: Args) -> i32 {
         let mut sources = args.sources.clone();
         sources.extend(close_waiting_window(waiting));
         // locked: held, and the PIN asked for
-        add_sources(hwnd, &sources);
+        external_sources(hwnd, &sources, args.sources.len());
         // What's New (D105) after the torrents opened with this start (their dialogs first)
         if with_app(|a| a.whats_new_held.is_some()) == Some(true) {
             PostMessageW(hwnd, WM_APP_WHATS_NEW, 0, 0);
@@ -1937,6 +1942,7 @@ unsafe fn init(hwnd: HWND, session: Session, prefs: Prefs) {
             tray_hidden: Vec::new(),
             update_held: None,
             whats_new_held: None,
+            opening: Vec::new(),
             quitting: false,
             taskbar_created: RegisterWindowMessageW(w!("TaskbarCreated")),
             queue_top: HashSet::new(),
@@ -4202,7 +4208,7 @@ fn autoload(a: &mut App) {
         a.detail.push_log(format!("{} {}", now_hms(), tr!(LogAutoloadError, error = e)));
     }
     for (path, read) in scan.files {
-        let (bytes, ti) = match read {
+        let (bytes, ti, source) = match read {
             Ok(r) => r,
             Err(e) => {
                 let line = tr!(FoldersNotLoaded, path = path.display(), error = e);
@@ -4212,11 +4218,11 @@ fn autoload(a: &mut App) {
         };
         let key = ti.info_hashes().key_hex();
         if a.list.ids().any(|id| a.list.get(id).is_some_and(|s| s.info_hashes.key_hex() == key)) {
-            let line = torrent_folders::loaded(ti.name(), &key, &path, a.torrent_folders.autoload_delete);
+            let line = torrent_folders::loaded(ti.name(), &source, a.torrent_folders.autoload_delete);
             a.detail.push_log(format!("{} {}", now_hms(), tr!(LogAlreadyInList, line)));
             continue;
         }
-        a.torrent_files.loading(&ti, path);
+        a.torrent_files.loading(&ti, source);
         let mut p = AddTorrentParams::new(TorrentSource::TorrentFile(bytes), a.save_path.clone());
         p.flags = TorrentFlags::DEFAULT;
         GuiOptions::load(&a.prefs, &a.save_path).apply_to_new(&mut p);
@@ -4777,6 +4783,22 @@ unsafe fn update_status_bar() {
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     unsafe {
         match msg {
+            WM_TIMER if wparam == TIMER_OPEN => {
+                let pending = with_app(|a| {
+                    if a.lock.asking_reset || (IsWindowEnabled(hwnd) == 0 && !ui_lock::is_locked(&a.prefs)) {
+                        return None;
+                    }
+                    Some(std::mem::take(&mut a.opening))
+                });
+                if let Some(Some(sources)) = pending {
+                    KillTimer(hwnd, TIMER_OPEN);
+                    add_sources(hwnd, &sources);
+                    if with_app(|a| a.whats_new_held.is_some()) == Some(true) {
+                        PostMessageW(hwnd, WM_APP_WHATS_NEW, 0, 0);
+                    }
+                }
+                0
+            }
             WM_TIMER if wparam == TIMER_REFRESH => {
                 on_timer();
                 0
@@ -4832,7 +4854,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                     // a start without torrents shows the window: here, the PIN prompt
                     request_unlock(hwnd);
                 } else {
-                    add_sources(hwnd, &args);
+                    external_sources(hwnd, &args, wparam);
                 }
                 0
             }
@@ -5021,6 +5043,9 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                     // a local window reads its settings again: a browser of its Web UI may have
                     // answered meanwhile (`on_web_changes`)
                     let held = with_app(|a| {
+                        if !a.opening.is_empty() {
+                            return None;
+                        }
                         let held = a.whats_new_held.take()?;
                         Some(if crate::remote_ui::is_remote() { held } else { whats_new::seen(&a.prefs) })
                     });
@@ -5259,6 +5284,7 @@ fn save_window_state(a: &mut App) {
 unsafe fn close_session(hwnd: HWND, end_session: bool) {
     unsafe {
         SetPropW(hwnd, EXITING_PROP, std::ptr::without_provenance_mut(1));
+        KillTimer(hwnd, TIMER_OPEN);
         KillTimer(hwnd, TIMER_REFRESH);
         with_app(save_window_state);
         // Stopping the session saves resume data; take it out of the RefCell first so nothing
@@ -7128,15 +7154,95 @@ unsafe fn remove_selected(hwnd: HWND, delete_data: bool) {
     });
 }
 
+fn torrent_path(s: &str) -> bool {
+    let path = s.trim().trim_matches('"');
+    !path.starts_with("magnet:")
+        && !path.starts_with("http://")
+        && !path.starts_with("https://")
+        && Path::new(path).extension().is_some_and(|ext| ext.eq_ignore_ascii_case("torrent"))
+}
+
+/// Only separate shell opens need collecting. Explicit groups, picker selections
+/// and drops already have a boundary, and links keep their own handling.
+unsafe fn external_sources(hwnd: HWND, sources: &[String], first_count: usize) {
+    if !sources.is_empty()
+        && (sources.len() == 1 || sources.len() > first_count)
+        && sources.iter().all(|s| torrent_path(s))
+    {
+        let queued = with_app(|a| {
+            if unsafe { SetTimer(hwnd, TIMER_OPEN, rookparcel_frontend::batch::COLLECT_MS, None) } == 0 {
+                return false;
+            }
+            a.opening.extend_from_slice(sources);
+            true
+        });
+        if queued == Some(true) {
+            return;
+        }
+    }
+    unsafe { add_sources(hwnd, sources) };
+}
+
+fn known_hashes(list: &TorrentList) -> HashSet<String> {
+    list.ids().filter_map(|id| list.get(id).map(|s| s.info_hashes.key_hex())).collect()
+}
+
+fn add_batch(hwnd: HWND, paths: Vec<PathBuf>) {
+    let remote = crate::remote_ui::is_remote();
+    let Some((show, setup, known, handle)) = with_app(|a| {
+        let gui = GuiOptions::load(&a.prefs, &a.save_path);
+        let setup = add::Setup::new(&gui, &a.prefs, a.list.labels().into_iter().map(|(l, _)| l).collect());
+        (gui.show_batch_dialog, setup, known_hashes(&a.list), a.handle.clone())
+    }) else {
+        return;
+    };
+    let mut batch =
+        rookparcel_frontend::batch::Batch::load(paths, setup, |key| known.contains(key), &handle, remote);
+    drop(known);
+    if show && !crate::add::batch::show(hwnd, &mut batch) {
+        return;
+    }
+    let errors = with_app(|a| {
+        if ui_lock::is_locked(&a.prefs) {
+            return Vec::new();
+        }
+        let known = known_hashes(&a.list);
+        let gui = GuiOptions::load(&a.prefs, &a.save_path);
+        let (pending, mut errors) =
+            batch.submit(&gui, &mut a.prefs, &mut a.checks, |key| known.contains(key));
+        if !show {
+            errors.extend(batch.skipped_errors());
+        }
+        for mut p in pending {
+            if p.top {
+                a.queue_top.insert(p.key);
+            }
+            a.scheduler.apply_to_new(&mut p.params);
+            add_to_session(a, p.params);
+        }
+        save_prefs_now(a);
+        errors
+    });
+    if let Some(errors) = errors.filter(|e| !e.is_empty()) {
+        unsafe { show_or_hold(hwnd, Popup::Error(errors.join("\n"))) };
+    }
+}
+
 /// Adds `.torrent` paths, `magnet:` links and `http(s)://` URLs. Locked (D69), they wait for the
 /// PIN, which is asked for; one locked meanwhile (from the tray, during an Add dialog) holds
 /// the rest without asking.
 unsafe fn add_sources(hwnd: HWND, sources: &[String]) {
+    let mut batched = false;
     for (i, s) in sources.iter().enumerate() {
+        if batched && torrent_path(s) {
+            continue;
+        }
         let held = with_app(|a| {
             let locked = ui_lock::is_locked(&a.prefs);
             if locked {
-                a.lock.held.hold_sources(sources[i..].iter().cloned());
+                a.lock
+                    .held
+                    .hold_sources(sources[i..].iter().filter(|s| !batched || !torrent_path(s)).cloned());
             }
             locked
         });
@@ -7145,6 +7251,16 @@ unsafe fn add_sources(hwnd: HWND, sources: &[String]) {
                 unsafe { PostMessageW(hwnd, WM_APP_UNLOCK, 0, 0) };
             }
             return;
+        }
+        if torrent_path(s) && sources[i + 1..].iter().any(|s| torrent_path(s)) {
+            let paths = sources[i..]
+                .iter()
+                .filter(|s| torrent_path(s))
+                .map(|s| PathBuf::from(s.trim().trim_matches('"')))
+                .collect();
+            add_batch(hwnd, paths);
+            batched = true;
+            continue;
         }
         let s = s.trim().trim_matches('"');
         if s.is_empty() {
@@ -8198,6 +8314,25 @@ mod url_tests {
             let err = URL_ERRORS.with(|e| e.borrow()[0].clone());
             assert!(err.contains("http://127.0.0.1:1/x.torrent"), "{err}");
             assert_eq!(names().len(), 1);
+
+            // Explorer may launch one process per file. Neither is opened before
+            // the timer, then both go through the silent batch path together.
+            let paths = ["file-one", "file-two"].map(|name| {
+                let path = dir.join(format!("{name}.torrent"));
+                let mut bytes = torrent();
+                let at = bytes.windows(8).position(|w| w == b"url-test").unwrap();
+                bytes[at..at + 8].copy_from_slice(name.as_bytes());
+                std::fs::write(&path, bytes).unwrap();
+                path.to_string_lossy().into_owned()
+            });
+            for path in &paths {
+                external_sources(hwnd, std::slice::from_ref(path), 1);
+            }
+            assert_eq!(with_app(|a| a.opening.clone()).unwrap(), paths);
+            assert_eq!(names().len(), 1);
+            SendMessageW(hwnd, WM_TIMER, TIMER_OPEN, 0);
+            assert!(with_app(|a| a.opening.is_empty()).unwrap());
+            assert!(pump_until(|| names().len() == 3), "{:?}", names());
 
             // Show current speed in the title bar: the title follows the option, both ways
             let title = || crate::util::window_text(hwnd);
@@ -9479,6 +9614,15 @@ mod search_tests {
             let states = [I::TrackerWorking, I::TrackerNotContacted, I::TrackerUpdating];
             assert_eq!(icons[..3], states.map(|i| i as i32), "the sources' icons");
         }
+    }
+
+    #[test]
+    fn only_torrent_paths_join_a_batch() {
+        assert!(torrent_path(r#""C:\With spaces\a.TORRENT""#));
+        assert!(torrent_path("b.torrent"));
+        assert!(!torrent_path("b.torrent.loaded"));
+        assert!(!torrent_path("https://example.invalid/a.torrent"));
+        assert!(!torrent_path("magnet:?xt=urn:btih:00&dn=a.torrent"));
     }
 
     #[test]

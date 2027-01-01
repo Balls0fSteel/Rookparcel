@@ -62,8 +62,8 @@ use mio::{Events, Interest, Poll, Token, Waker};
 use crate::alert::{Alert, FileOperation};
 use crate::crypto::mse;
 use crate::disk::{
-    BLOCK_SIZE, CheckMode, CheckResult, Completion, DiskIo, FenceAction, HashVerdict, MoveError, MoveStatus,
-    NameFailure, Storage,
+    BLOCK_SIZE, CheckMode, CheckResult, Completion, DiskIo, FenceAction, HashVerdict, MoveEffects, MoveError,
+    MoveStatus, NameFailure,
 };
 use crate::error::Error;
 use crate::exit::{ExitMove, ExitPhase};
@@ -921,11 +921,26 @@ impl Engine {
                 cancelled = true;
             }
             match self.disk_rx.recv_timeout(Duration::from_millis(100)) {
-                Ok(Completion::Moved { storage, status, save_path, error, foreign }) => {
-                    self.on_storage_moved(storage, status, save_path, error, &foreign, false)
+                Ok(Completion::Moved { storage, status, save_path, error, effects }) => {
+                    self.on_storage_moved(storage, status, save_path, error, effects, false)
                 }
                 Ok(Completion::Renamed { storage, file, name, error }) => {
                     self.on_file_renamed(storage, file, name, error, false)
+                }
+                Ok(Completion::Fenced { storage, .. }) => {
+                    self.storages.remove(&storage);
+                }
+                Ok(_) | Err(mpsc::RecvTimeoutError::Timeout) => {}
+                Err(mpsc::RecvTimeoutError::Disconnected) => break,
+            }
+        }
+        // A release writes held blocks and the part-file header. Save their
+        // final file records, too. Quit now can still skip the wait. An older
+        // record then errs on the side of keeping the file.
+        while self.store.is_some() && !self.storages.is_empty() && !exit.hurried() {
+            match self.disk_rx.recv_timeout(Duration::from_millis(100)) {
+                Ok(Completion::Fenced { storage, .. }) => {
+                    self.storages.remove(&storage);
                 }
                 Ok(_) | Err(mpsc::RecvTimeoutError::Timeout) => {}
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
@@ -2198,10 +2213,14 @@ impl Engine {
                 Err(e) => return fail(self, fallback_name, None, e.into()),
             },
             TorrentSource::Resume(bytes) => {
-                let r = match ResumeData::decode(bytes) {
+                let mut r = match ResumeData::decode(bytes) {
                     Ok(r) => r,
                     Err(e) => return fail(self, fallback_name, None, e),
                 };
+                // Only the local session store can vouch for a file on disk.
+                r.file_marks.clear();
+                r.folder_marks.clear();
+                r.folders_checked = false;
                 let hashes = Some(r.info_hashes);
                 let Some(info) = r.info.clone() else {
                     let e = Error::Unsupported("resume data without the info dictionary");
@@ -2550,15 +2569,22 @@ impl Engine {
         if delete.is_some() {
             self.ensure_metadata(id);
         }
-        // A storage still moving files: deleting (or releasing) waits behind the move on it.
-        let moving = self.torrent(id).and_then(|t| t.moving.take());
-        // (what the running storage wrote is the torrent's data: a file it wrote is deleted
-        // under a suffixed name, D77)
-        let running = self.torrent_ref(id).and_then(|t| t.storage.clone());
+        // Delete on the live storage, behind its own jobs. A separate stop
+        // would flush held blocks into a possible replacement before deletion.
+        // A stopped torrent may still have a move or rename in flight.
+        let existing = self.torrent(id).and_then(|t| {
+            let moving = t.moving.take();
+            if delete == Some(FenceAction::Delete) {
+                t.storage.take().map(|s| (s, false)).or(moving)
+            } else {
+                moving
+            }
+        });
         self.stop_torrent(id, true);
+        self.names_pending.remove(&id);
         self.reap_peers();
         let slot = &mut self.slots[id.index() as usize];
-        let t = slot.torrent.take().expect("checked");
+        let mut t = slot.torrent.take().expect("checked");
         self.free_slots.push(id.index());
         for ih in t.info_hashes.wire_hashes() {
             self.by_hash.remove(&ih);
@@ -2573,18 +2599,9 @@ impl Engine {
             self.store_flush_due.get_or_insert(Instant::now() + STORE_FLUSH_DELAY);
         }
         self.alert(Alert::TorrentRemoved { id, info_hashes: t.info_hashes });
-        // D77: the files holding pieces or blocks of the torrent are its data, whatever their
-        // names (only those are deleted under a suffixed one)
-        let note_data = |storage: &Storage, from: Option<Arc<Storage>>| {
-            let have = t.have_bits();
-            storage.note_data(&|p| have.is_some_and(|h| h.get(p as usize)), &t.unfinished, from);
-            // D92: and the files it pre-allocated, data in them or not
-            storage.note_allocated(t.allocated());
-        };
-        if let Some((storage, temporary)) = &moving {
+        if let Some((storage, temporary)) = &existing {
             match delete {
                 Some(action) => {
-                    note_data(storage, running);
                     self.deleting.insert(storage.id, (id, t.info_hashes));
                     self.disk.async_fence(storage, action);
                 }
@@ -2595,9 +2612,13 @@ impl Engine {
             match t.ti.clone() {
                 Some(ti) => {
                     let names = names_for(self.settings.append_incomplete_ext, &ti, t.have_bits());
-                    let storage = self.disk.new_storage(t.save_path.to_string(), ti, Vec::new());
+                    let storage = self.disk.storage_with_history(
+                        t.save_path.to_string(),
+                        ti,
+                        Vec::new(),
+                        t.file_history(),
+                    );
                     storage.init_names(&names);
-                    note_data(&storage, running);
                     self.deleting.insert(storage.id, (id, t.info_hashes));
                     self.disk.async_fence(&storage, action);
                 }
@@ -2659,7 +2680,8 @@ impl Engine {
         let (save_path, ti, prio) =
             (t.save_path.to_string(), t.ti.clone().expect("loaded"), t.file_priority.clone());
         let names = names_for(names_on, &ti, t.have_bits());
-        let storage = self.disk.new_storage(save_path, ti, prio);
+        let history = t.file_history();
+        let storage = self.disk.storage_with_history(save_path, ti, prio, history);
         storage.init_names(&names);
         self.storages.insert(storage.id, id);
         let t = self.torrent(id).expect("exists");
@@ -2677,22 +2699,26 @@ impl Engine {
         status: MoveStatus,
         save_path: String,
         error: Option<MoveError>,
-        foreign: &[u32],
+        effects: MoveEffects,
         resume: bool,
     ) {
         let Some(&id) = self.storages.get(&storage) else { return };
+        for message in effects.log {
+            self.alert(Alert::Log { id: Some(id), message });
+        }
         let keep_metadata = self.store.is_none();
         let Some(t) = self.torrent(id) else { return };
         t.moves_pending = t.moves_pending.saturating_sub(1);
         t.status_dirty = true;
+        // Even a failed move can update an identity or retire a name
+        // during rollback. Persist that before the next Delete Data.
+        t.resume_dirty = true;
         match status {
             MoveStatus::NoError | MoveStatus::NeedFullCheck => {
                 let old = std::mem::replace(&mut t.save_path, save_path.as_str().into()).to_string();
-                t.resume_dirty = true;
-                // D92: a file found at the new path and kept (or every file, for a reset save
-                // path) is not one this torrent pre-allocated: Delete Data must not take it
-                // for its own; a check that follows records the files it makes there
-                t.forget_allocated(foreign);
+                // D92: drop old allocation claims for files kept at the new path.
+                // The move has already cleared the corresponding file records.
+                t.forget_allocated(&effects.foreign);
                 self.alert(Alert::StorageMoved { id, old, new: save_path });
             }
             MoveStatus::FileExist | MoveStatus::FatalDiskError => {
@@ -2761,7 +2787,8 @@ impl Engine {
             (None, None) => {
                 let (save_path, prio) = (t.save_path.to_string(), t.file_priority.clone());
                 let names = names_for(names_on, &ti, t.have_bits());
-                let s = self.disk.new_storage(save_path, ti, prio);
+                let history = t.file_history();
+                let s = self.disk.storage_with_history(save_path, ti, prio, history);
                 s.init_names(&names);
                 self.storages.insert(s.id, id);
                 self.torrent(id).expect("exists").moving = Some((s.clone(), true));
@@ -2957,7 +2984,8 @@ impl Engine {
         let upload_mode = t.flags.contains(TorrentFlags::UPLOAD_MODE);
         // D77: the names the resume data's pieces call for; the check finds what is on disk
         let names = names_for(names_on, &ti, t.stored_have());
-        let storage = self.disk.new_storage(save_path, ti.clone(), file_priority);
+        let history = t.file_history();
+        let storage = self.disk.storage_with_history(save_path, ti.clone(), file_priority, history);
         storage.upload_mode.store(upload_mode, std::sync::atomic::Ordering::Relaxed);
         storage.init_names(&names);
         self.storages.insert(storage.id, id);
@@ -3869,8 +3897,7 @@ impl Engine {
             Completion::PathsProbed { present } => self.on_paths_probed(present),
             Completion::Checked { storage, result } => {
                 let Some(&id) = self.storages.get(&storage) else { return };
-                // D92: the files it made are recorded even when a stop or pause overtook the
-                // check, so Delete Data still takes them
+                // D92: retain the allocation list even when a stop overtook the check.
                 if let (Ok(r), Some(t)) = (&result, self.torrent(id)) {
                     t.note_allocated(&r.allocated);
                 }
@@ -3901,18 +3928,23 @@ impl Engine {
                     self.update_running(id);
                 }
             }
-            Completion::Moved { storage, status, save_path, error, foreign } => {
-                self.on_storage_moved(storage, status, save_path, error, &foreign, true)
+            Completion::Moved { storage, status, save_path, error, effects } => {
+                self.on_storage_moved(storage, status, save_path, error, effects, true)
             }
             Completion::Renamed { storage, file, name, error } => {
                 self.on_file_renamed(storage, file, name, error, true)
             }
             Completion::Names { storage, failed, pending } => self.on_names(storage, failed, pending),
             Completion::Fenced { storage, action, error, log } => {
-                self.storages.remove(&storage);
+                if let Some(id) = self.storages.remove(&storage) {
+                    // A periodic save may have overtaken the last writes.
+                    if let Some(t) = self.torrent(id) {
+                        t.resume_dirty = true;
+                    }
+                }
                 if action != FenceAction::Release {
                     if let Some((id, info_hashes)) = self.deleting.remove(&storage) {
-                        // D77: files deleted or kept under a suffixed name
+                        // Include the reason for every file we kept.
                         for message in log {
                             self.alert(Alert::Log { id: Some(id), message });
                         }
@@ -5201,11 +5233,7 @@ fn apply_resume(t: &mut Torrent, r: &ResumeData) {
     }
     // D83: whether it fits the torrent is told when the check starts
     t.check_point = r.check_point.clone().map(Box::new);
-    // D92: only indices of the torrent's own files (a hand-edited record keeps no others)
-    let files = t.ti.as_ref().map(|ti| ti.files().num_files());
-    let allocated: Vec<u32> =
-        r.allocated.iter().copied().filter(|&f| files.is_none_or(|n| (f as usize) < n)).collect();
-    t.allocated = (!allocated.is_empty()).then(|| Box::new(allocated));
+    t.restore_files(r);
     t.prev_uploaded = r.total_uploaded;
     t.prev_downloaded = r.total_downloaded;
     t.active_secs = r.active_time as f64;

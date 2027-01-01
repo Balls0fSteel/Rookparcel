@@ -79,6 +79,8 @@ Mehr: [Infobereich, Benachrichtigungen und Autostart](Infobereich-Benachrichtigu
 | **.torrent-Dateien automatisch laden aus:** | Überwacht diesen Ordner und fügt jede neue dort abgelegte `.torrent`-Datei hinzu, ohne das Fenster „Neuen Torrent hinzufügen“. Eine geladene Datei wird in `.torrent.loaded` umbenannt. |
 | **Geladene .torrent-Dateien löschen** | Löscht eine automatisch geladene `.torrent`-Datei, sobald ihr Torrent hinzugefügt ist, statt sie umzubenennen. |
 
+*Neu in 1.3.73 (noch nicht veröffentlicht).* Ist der Zielname belegt, verwendet Rookparcel eine identische Kopie oder versucht es mit einem nummerierten Namen wie `film.1.torrent`. Erkennt Rookparcel eine Änderung an der gespeicherten Datei, bleibt sie an ihrem Platz. Nach einem Neustart sucht Rookparcel die Kopie anhand von Name und Info-Hash. Dabei lassen sich frühere Änderungen nicht immer erkennen.
+
 Mehr: [Datenträger und Speicher](Datenträger-und-Speicher), [Torrents hinzufügen](Torrents-hinzufügen), [Warteschlange und Seeding](Warteschlange-und-Seeding).
 
 ## Verbindung

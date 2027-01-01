@@ -1,12 +1,41 @@
 # Microsoft Store validation
 
-**Goal** — a free x64 GUI package that can share the setup client's library
-without losing files or allowing concurrent writers (D46). See the
+**Goal** — free x64 and Arm64 GUI packages that preserve active transfers
+and settings through Store updates (D46, D106, D109). See the
 [release checklist](../STORE.md) and [build and test commands](../../packaging/msix/README.md).
+
+## 1.3.67 Store update (2026-12-30)
+
+- [x] Built both unsigned packages from `v1.3.67` with corrected MSIX resource names.
+  Windows 11 rejected `ckb`, then `ha` and `uz`, even though MakeAppx succeeded.
+  [The metadata check](../../.github/scripts/test_windows_languages.py) now maps 12
+  additional tags. Windows registered all 92. Esperanto remains in the app and
+  the draft translations, outside the Store resource list.
+- [x] Verified the existing product identity, version 1.3.67.0, architecture,
+  block hashes, artwork, licences, file handlers, opt-in startup and Store link.
+  No nox, signatures, test certificates, donation URLs or local build paths.
+- [x] On Windows 11 Arm64, 259 selected Store-mode tests passed for each target,
+  including sorting, update behaviour and the hosted Web UI. The x64 build ran
+  under emulation. The Windows App Certification Kit was absent from the SDK.
+- [x] Tested the exact Store executables under a disposable package identity.
+  Both architectures passed the TCP and uTP runs against the released ZIP clients.
+  All four restored partial progress, matched the 2 MiB seed, excluded a second
+  writer and kept three torrents through upgrade and removal on a shared profile.
+- [x] Rebuilt the original 1.3.35 x64 client from `a5c001be`. Forced, deferred and
+  closed-app upgrades to each architecture kept all four torrents, preferences,
+  categories, tags and save paths. The 12 MiB download reopened at 16–18% and
+  finished. Both files matched their seeds in every run.
+- [x] Tested the new `upgrade-test.ps1 -PrivateProfile` path. A deferred update
+  to Arm64 and a forced update to x64 kept settings and the resume journal
+  inside package storage. Neither created a shared profile. Both files matched
+  their seeds in each case.
 
 ## A Store-only install from scratch (desk check 2026-12-19_081319_1797664399)
 
-From Microsoft's MSIX docs and our code, not yet run on Windows. The shipped manifest has no
+The [1.3.55 backup tests](backup.md) later confirmed private storage, Open Profile Folder,
+export, removal and migration on Windows 11. The original desk check follows.
+
+From Microsoft's MSIX docs and our code. The shipped manifest has no
 virtualization opt-out, and the Store build uses `%APPDATA%\Rookparcel` like setup (`app_root`).
 Windows (10 1903+, 11) writes **newly created** AppData files and folders to a private per-user,
 per-package store and merges it into the app's own view. Existing files are changed in place.
@@ -28,8 +57,6 @@ All earlier tests seeded the folder first, which is why they passed. With no set
 - D46 Q4 (one folder shared with setup) holds only when setup ran first. The owner chose
   (2026-12-19, D109) not to opt out of virtualization: File > Export/Import moves a profile
   between the copies ([backup](backup.md)).
-- [ ] Confirm on the Windows 11 VM: a fresh user, the Store package alone, then check where the
-  files are, Open Profile Folder, uninstall, and setup installed afterwards.
 
 ## A lagging Store copy on a newer profile (2026-12-17_135950_1797512390)
 
@@ -61,10 +88,9 @@ All earlier tests seeded the folder first, which is why they passed. With no set
   passed `test.ps1` in both orders with `-Transfer` (TCP and uTP): identity, Web UI login,
   second writer excluded, 2 MiB transfer with matching SHA-256, minimized launch, upgrade and
   uninstall keeping all three torrents. Test trust and package removed after.
-- [ ] **Owner:** in the next Store submission (after 1.3.42 is released), upload the x64 and
-  arm64 Store candidates together. Not yet run: the App Certification Kit on the arm64 package.
+- [ ] Run the App Certification Kit on the Arm64 package when available.
 
-## 1.3.35 submission draft
+## 1.3.35 (Submission 1)
 
 - [x] Built the unsigned Store candidate and a separate test pair. Verified
   the product identity, licence and version. The Store executable contains
@@ -167,7 +193,7 @@ All earlier tests seeded the folder first, which is why they passed. With no set
   restarted its only seed. The harness now leaves the seed running at
   half the original rate and rejects a completed transfer at reopen.
 
-## Still needed for release
+## Earlier manual checks
 
 - [ ] Repeat as a standard user on Windows 10 and 11 x64 desktops. Include
   first run without seeded settings, journal compaction, settings replacements

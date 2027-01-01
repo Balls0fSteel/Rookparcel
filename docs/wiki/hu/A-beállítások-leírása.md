@@ -79,6 +79,8 @@ További információ: [Tálca, értesítések és indítás](Tálca-értesíté
 | **.torrent fájlok automatikus betöltése innen:** | Figyeli ezt a mappát, és az Új torrent hozzáadása ablak nélkül hozzáadja az ide tett új `.torrent` fájlokat. A betöltött fájl `.torrent.loaded` nevet kap. |
 | **Betöltött .torrent fájlok törlése** | Az automatikusan betöltött `.torrent` fájlt törli, amint a torrentje hozzáadódott, átnevezés helyett. |
 
+*Újdonság az 1.3.73-as verzióban (még nem jelent meg).* Ha a célmappában már foglalt a név, a Rookparcel felhasználja az azonos tartalmú másolatot, vagy számozott névvel próbálkozik, például `film.1.torrent`. Ha változást észlel a mentett fájlban, a helyén hagyja. Újraindítás után a név és az info-hash alapján keresi meg a másolatot, így nem minden korábbi módosítást tud felismerni.
+
 További információ: [Lemez és tárolás](Lemez-és-tárolás), [Torrentek hozzáadása](Torrentek-hozzáadása), [Várólista és seedelés](Várólista-és-seedelés).
 
 ## Kapcsolat

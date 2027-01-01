@@ -59,6 +59,8 @@ pub struct GuiOptions {
     /// Show the Add New Torrent dialog for `.torrent` files (`ui.show_add_dialog`; µTorrent's
     /// "Show a window that displays the files inside the torrent").
     pub show_add_dialog: bool,
+    /// Show one review for explicitly grouped torrent files.
+    pub show_batch_dialog: bool,
     /// Pick a new listen port at every start (`net.random_port`).
     pub random_port: bool,
     /// Peer exchange for every torrent (`bt.pex`); off sets `DISABLE_PEX` on each one.
@@ -157,6 +159,8 @@ impl GuiOptions {
             balloons: prefs.get_bool("ui.balloons", true),
             activate_on_add: prefs.get_bool("ui.activate_on_add", true),
             add_stopped: prefs.get_bool("ui.add_stopped", false),
+            show_batch_dialog: prefs
+                .get_bool("ui.show_batch_dialog", prefs.get_bool("ui.show_add_dialog", true)),
             show_add_dialog: prefs.get_bool("ui.show_add_dialog", true),
             random_port: prefs.get_bool("net.random_port", false),
             pex: prefs.get_bool("bt.pex", true),
@@ -214,6 +218,7 @@ impl GuiOptions {
         prefs.set_bool("ui.balloons", self.balloons);
         prefs.set_bool("ui.activate_on_add", self.activate_on_add);
         prefs.set_bool("ui.add_stopped", self.add_stopped);
+        prefs.set_bool("ui.show_batch_dialog", self.show_batch_dialog);
         prefs.set_bool("ui.show_add_dialog", self.show_add_dialog);
         prefs.set_bool("net.random_port", self.random_port);
         prefs.set_bool("bt.pex", self.pex);
@@ -428,6 +433,7 @@ mod tests {
             activate_on_add: false,
             add_stopped: true,
             show_add_dialog: false,
+            show_batch_dialog: true,
             random_port: true,
             pex: false,
             max_peers_per_torrent: 50,

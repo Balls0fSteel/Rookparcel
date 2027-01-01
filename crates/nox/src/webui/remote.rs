@@ -180,6 +180,12 @@ pub(super) fn run(mut stream: Conn, buf: Vec<u8>, shared: &Shared) {
             match remote::dispatch(&shared.handle, &frame, &path) {
                 None => return,
                 Some(Request::Forwarded) => {}
+                Some(Request::Batch(id, request)) => {
+                    let result = super::commands::remote_batch(shared, *request).unwrap_or_else(|e| {
+                        remote::BatchReply { duplicate: e.status == 409, error: e.msg, ..Default::default() }
+                    });
+                    remote::batch_reply_frame(id, &result, &mut out);
+                }
                 Some(Request::Refused(a)) => remote::alert_frame(&a, &mut out),
                 Some(Request::PostTorrentUpdates) => {
                     let st = shared.lock();
@@ -187,7 +193,12 @@ pub(super) fn run(mut stream: Conn, buf: Vec<u8>, shared: &Shared) {
                         .torrents
                         .values()
                         .filter(|e| e.version >= sent_until)
-                        .map(|e| e.status.clone())
+                        .map(|e| {
+                            let mut status = e.status.clone();
+                            status.remote_held =
+                                st.fake_mark(e) == Some(rookparcel_frontend::fake_check::Level::Hold);
+                            status
+                        })
                         .collect();
                     sent_until = st.next_version;
                     drop(st);

@@ -80,11 +80,22 @@ struct Dialog {
 
 /// Shows the dialog for `ti` over `parent`; `done` gets the choice (`None` on Cancel).
 pub fn show(
-    parent: &gtk::ApplicationWindow,
+    parent: &impl IsA<gtk::Window>,
     ti: &TorrentInfo,
     setup: Setup,
     done: impl FnOnce(Option<AddChoice>) + 'static,
 ) {
+    let (window, ok) = build(parent, ti, setup, done);
+    window.present();
+    ok.grab_focus();
+}
+
+fn build(
+    parent: &impl IsA<gtk::Window>,
+    ti: &TorrentInfo,
+    setup: Setup,
+    done: impl FnOnce(Option<AddChoice>) + 'static,
+) -> (gtk::Window, gtk::Button) {
     let window = gtk::Window::builder()
         .title(tr!(AddTitle))
         .transient_for(parent)
@@ -95,13 +106,8 @@ pub fn show(
     crate::app::lock_key(&window);
 
     // Save In: the folder, the remembered ones and a folder picker
-    let (save_row, save) = entry_with_choices(&setup.save_dirs, tr!(AddSaveIn));
-    save.set_text(setup.save_dirs.first().map_or("", String::as_str));
-    save.set_hexpand(true);
-    let browse = gtk::Button::with_label("...");
-    // a folder on this computer means nothing to a remote server: the path is typed
-    browse.set_sensitive(!crate::remote::is_remote());
-    save_row.append(&browse);
+    let draft = setup.draft.as_ref();
+    let (save_row, save) = save_entry(&window, &setup.save_dirs);
     let name = gtk::Entry::new();
     name.set_text(ti.name());
     name.set_activates_default(true);
@@ -118,6 +124,16 @@ pub fn show(
     let (label_row, label) = entry_with_choices(&setup.labels, tr!(AddLabel));
     label.set_hexpand(true);
     label.set_activates_default(true);
+    if let Some(choice) = draft {
+        name.set_text(choice.name.as_deref().unwrap_or(ti.name()));
+        save.set_text(&choice.save_path);
+        label.set_text(&choice.label);
+        start.set_active(choice.start);
+        top.set_active(choice.top_of_queue);
+        sequential.set_active(choice.sequential);
+        first_last.set_active(choice.first_last);
+        skip.set_active(choice.skip_hash_check);
+    }
     let label_caption = gtk::Label::with_mnemonic(&gtk_mnemonic(tr!(AddLabel)));
     label_caption.set_mnemonic_widget(Some(&label));
     let label_line = gtk::Box::new(gtk::Orientation::Horizontal, 6);
@@ -182,7 +198,11 @@ pub fn show(
     filter_bar.append(&count);
     // the files Preferences leave out start unchecked (D74), and those the fake download check
     // flags when the rest is worth having (D93)
-    let warning = if setup.fake_check { fake_hold::add_warning(ti, &setup.exclude) } else { None };
+    let mut warning = if setup.fake_check { fake_hold::add_warning(ti, &setup.exclude) } else { None };
+    // A draft already has its file choices. Don't change them or tell the user we did.
+    if let Some(w) = warning.as_mut().filter(|_| draft.is_some()) {
+        w.unchecked.clear();
+    }
     let mut tree = FileTree::for_add(ti, &setup);
     if let Some(w) = warning.as_ref().filter(|w| !w.unchecked.is_empty()) {
         let mut mask = vec![false; tree.num_files()];
@@ -194,7 +214,7 @@ pub fn show(
         tree.uncheck(&mask);
     }
     let banner = warning.as_ref().map(warning_banner);
-    let ok = gtk::Button::with_label(tr!(BtnOk));
+    let ok = gtk::Button::with_label(if draft.is_some() { tr!(BatchSave) } else { tr!(BtnOk) });
     let d = Rc::new(Dialog {
         tree: RefCell::new(tree),
         model,
@@ -207,7 +227,7 @@ pub fn show(
         size,
         count,
         typeahead: RefCell::default(),
-        warning,
+        warning: warning.filter(|_| draft.is_none()),
         ok: ok.clone(),
         done: RefCell::new(Some(Box::new(done))),
     });
@@ -447,22 +467,6 @@ pub fn show(
             }
         }
     });
-    browse.connect_clicked({
-        let (window, save) = (window.downgrade(), save.downgrade());
-        move |_| {
-            let (Some(window), Some(save)) = (window.upgrade(), save.upgrade()) else { return };
-            let picker = gtk::FileDialog::builder().title(tr!(AddPickFolder)).modal(true).build();
-            let current = save.text();
-            if Path::new(current.trim()).is_dir() {
-                picker.set_initial_folder(Some(&gio::File::for_path(current.trim())));
-            }
-            picker.select_folder(Some(&window), None::<&gio::Cancellable>, move |r| {
-                if let Some(path) = r.ok().and_then(|f| f.path()) {
-                    save.set_text(&path.to_string_lossy());
-                }
-            });
-        }
-    });
     cancel.connect_clicked({
         let window = window.downgrade();
         move |_| {
@@ -477,6 +481,7 @@ pub fn show(
         let (name, skip, start, top, label) =
             (name.downgrade(), skip.downgrade(), start.downgrade(), top.downgrade(), label.downgrade());
         let (sequential, first_last) = (sequential.downgrade(), first_last.downgrade());
+        let editing = draft.is_some();
         let (torrent_name, in_session) = (ti.name().to_owned(), setup.in_session);
         move |_| {
             let (Some(d), Some(window)) = (w.upgrade(), window.upgrade()) else { return };
@@ -485,7 +490,9 @@ pub fn show(
             else {
                 return;
             };
-            let save_path = match add::save_folder(&d.save.text()) {
+            let folder =
+                if editing { add::draft_folder(&d.save.text()) } else { add::save_folder(&d.save.text()) };
+            let save_path = match folder {
                 Ok(dir) => dir,
                 Err(e) => {
                     gtk::AlertDialog::builder().message(e).modal(true).build().show(Some(&window));
@@ -526,13 +533,12 @@ pub fn show(
     });
 
     d.update_size();
-    window.present();
-    ok.grab_focus();
+    (window, ok)
 }
 
 fn file_columns() -> Rc<Vec<gtk::ColumnViewColumn>> {
     let mut cols = Vec::new();
-    for (column, title, width) in [(0, tr!(ColName), 300), (1, tr!(ColSize), 90), (2, tr!(ColPriority), 100)]
+    for (column, title, width) in [(0, tr!(ColName), 200), (1, tr!(ColSize), 90), (2, tr!(ColPriority), 100)]
     {
         let col = gtk::ColumnViewColumn::new(Some(title), None::<gtk::ListItemFactory>);
         col.set_resizable(true);
@@ -906,6 +912,34 @@ fn framed(title: &str, child: &impl IsA<gtk::Widget>, target: Option<&gtk::Entry
     frame
 }
 
+/// Shared by the single-torrent editor and the batch defaults.
+pub(crate) fn save_entry(window: &gtk::Window, dirs: &[String]) -> (gtk::Box, gtk::Entry) {
+    let (save_row, save) = entry_with_choices(dirs, tr!(AddSaveIn));
+    save.set_text(dirs.first().map_or("", String::as_str));
+    save.set_hexpand(true);
+    let browse = gtk::Button::with_label("...");
+    // a folder on this computer means nothing to a remote server: the path is typed
+    browse.set_sensitive(!crate::remote::is_remote());
+    save_row.append(&browse);
+    browse.connect_clicked({
+        let (window, save) = (window.downgrade(), save.downgrade());
+        move |_| {
+            let (Some(window), Some(save)) = (window.upgrade(), save.upgrade()) else { return };
+            let picker = gtk::FileDialog::builder().title(tr!(AddPickFolder)).modal(true).build();
+            let current = save.text();
+            if Path::new(current.trim()).is_dir() {
+                picker.set_initial_folder(Some(&gio::File::for_path(current.trim())));
+            }
+            picker.select_folder(Some(&window), None::<&gio::Cancellable>, move |r| {
+                if let Some(path) = r.ok().and_then(|f| f.path()) {
+                    save.set_text(&path.to_string_lossy());
+                }
+            });
+        }
+    });
+    (save_row, save)
+}
+
 /// An entry with a drop-down of `choices` beside it (none when there are none).
 pub(crate) fn entry_with_choices(choices: &[String], name: &str) -> (gtk::Box, gtk::Entry) {
     let entry = gtk::Entry::new();
@@ -987,6 +1021,10 @@ fn set_text(l: &gtk::Label, text: &str) {
 
 /// Free bytes on the file system of `dir` (or of its nearest existing parent).
 fn free_space(dir: &str) -> Option<u64> {
+    // The remote path belongs to the server, even when it also exists locally.
+    if crate::remote::is_remote() {
+        return None;
+    }
     let dir = Path::new(dir.trim().trim_matches('"').trim());
     let p = dir.ancestors().find(|p| p.is_dir())?;
     // An ejected drive may leave an empty mount directory, or just its parent.
@@ -1019,13 +1057,58 @@ fn missing_drive(root: &str, p: &Path, empty: bool) -> bool {
 mod tests {
     use super::*;
 
+    // GTK must run on one thread even when cargo test runs the suite in parallel.
+    fn on_display(test: fn()) {
+        if std::env::var_os("DISPLAY").is_some() || std::env::var_os("WAYLAND_DISPLAY").is_some() {
+            gtk::test_synced(test);
+        }
+    }
+
+    #[test]
+    fn draft_save_preserves_the_choice_without_creating_the_folder() {
+        on_display(|| {
+            use rookparcel_core::DownloadPriority;
+            use rookparcel_frontend::{options::GuiOptions, prefs::Prefs};
+
+            let ti = TorrentInfo::from_bytes(
+                b"d4:infod6:lengthi5e4:name5:a.iso12:piece lengthi16384e6:pieces20:aaaaaaaaaaaaaaaaaaaaee",
+            )
+            .unwrap();
+            let dir = std::env::temp_dir().join(format!("rookparcel-draft-{}", std::process::id()));
+            assert!(!dir.exists());
+            let prefs = Prefs::default();
+            let mut setup = Setup::new(&GuiOptions::load(&prefs, "/dl"), &prefs, vec![]);
+            let draft = AddChoice {
+                save_path: dir.to_string_lossy().into_owned(),
+                name: Some("new.iso".to_owned()),
+                file_priorities: vec![DownloadPriority::TOP],
+                start: false,
+                skip_hash_check: true,
+                top_of_queue: true,
+                label: "New label".to_owned(),
+                sequential: true,
+                first_last: true,
+            };
+            setup.draft = Some(Box::new(draft.clone()));
+            let saved = Rc::new(RefCell::new(None));
+            let out = saved.clone();
+            let parent = gtk::Window::new();
+            let (window, ok) = build(&parent, &ti, setup, move |choice| *out.borrow_mut() = choice);
+            assert_eq!(ok.label().as_deref(), Some(tr!(BatchSave)));
+            ok.emit_clicked();
+            assert_eq!(saved.take(), Some(draft));
+            assert!(!dir.exists());
+            window.destroy();
+            parent.destroy();
+        });
+    }
+
     #[test]
     fn headers_reorder_the_add_tree_and_keep_the_selected_file() {
-        // Run under Xvfb or a desktop. The headless CI builders have no display.
-        if std::env::var_os("DISPLAY").is_none() && std::env::var_os("WAYLAND_DISPLAY").is_none() {
-            return;
-        }
-        gtk::init().unwrap();
+        on_display(check_headers);
+    }
+
+    fn check_headers() {
         let tree = FileTree::new([
             (vec!["part10".into()], 10, false),
             (vec!["part1".into()], 30, false),

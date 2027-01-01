@@ -16,7 +16,8 @@
   <Dependencies>
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0"/>
   </Dependencies>
-  <!-- en-US first (the default), then every UI language (D110). -->
+  <!-- en-US first. Use Store resource tags, not the app's language keys.
+       Esperanto is available in the app but has no Store tag (D110). -->
   <Resources>
     <Resource Language="en-US"/>
     <Resource Language="af"/>
@@ -29,13 +30,12 @@
     <Resource Language="bn"/>
     <Resource Language="bs"/>
     <Resource Language="ca"/>
-    <Resource Language="ckb"/>
+    <Resource Language="ku-Arab-IQ"/>
     <Resource Language="cs"/>
     <Resource Language="cy"/>
     <Resource Language="da"/>
     <Resource Language="de"/>
     <Resource Language="el"/>
-    <Resource Language="eo"/>
     <Resource Language="es"/>
     <Resource Language="es-419"/>
     <Resource Language="et"/>
@@ -47,14 +47,14 @@
     <Resource Language="ga"/>
     <Resource Language="gl"/>
     <Resource Language="gu"/>
-    <Resource Language="ha"/>
+    <Resource Language="ha-Latn-NG"/>
     <Resource Language="he"/>
     <Resource Language="hi"/>
     <Resource Language="hr"/>
     <Resource Language="hu"/>
     <Resource Language="hy"/>
     <Resource Language="id"/>
-    <Resource Language="ig"/>
+    <Resource Language="ig-NG"/>
     <Resource Language="is"/>
     <Resource Language="it"/>
     <Resource Language="ja"/>
@@ -63,14 +63,14 @@
     <Resource Language="km"/>
     <Resource Language="kn"/>
     <Resource Language="ko"/>
-    <Resource Language="ky"/>
+    <Resource Language="ky-KG"/>
     <Resource Language="lb"/>
     <Resource Language="lo"/>
     <Resource Language="lt"/>
     <Resource Language="lv"/>
     <Resource Language="mk"/>
     <Resource Language="ml"/>
-    <Resource Language="mn"/>
+    <Resource Language="mn-Cyrl"/>
     <Resource Language="mr"/>
     <Resource Language="ms"/>
     <Resource Language="mt"/>
@@ -83,7 +83,7 @@
     <Resource Language="pl"/>
     <Resource Language="pt-BR"/>
     <Resource Language="pt-PT"/>
-    <Resource Language="qu"/>
+    <Resource Language="quz-PE"/>
     <Resource Language="ro"/>
     <Resource Language="ru"/>
     <Resource Language="si"/>
@@ -96,18 +96,18 @@
     <Resource Language="sw"/>
     <Resource Language="ta"/>
     <Resource Language="te"/>
-    <Resource Language="tg"/>
+    <Resource Language="tg-Cyrl-TJ"/>
     <Resource Language="th"/>
-    <Resource Language="tk"/>
+    <Resource Language="tk-Latn"/>
     <Resource Language="tr"/>
-    <Resource Language="tt"/>
-    <Resource Language="ug"/>
+    <Resource Language="tt-Cyrl"/>
+    <Resource Language="ug-Arab"/>
     <Resource Language="uk"/>
     <Resource Language="ur"/>
-    <Resource Language="uz"/>
+    <Resource Language="uz-Latn-UZ"/>
     <Resource Language="vi"/>
     <Resource Language="xh"/>
-    <Resource Language="yo"/>
+    <Resource Language="yo-NG"/>
     <Resource Language="zh-Hans"/>
     <Resource Language="zh-Hant"/>
     <Resource Language="zu"/>

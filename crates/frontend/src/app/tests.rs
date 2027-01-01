@@ -1296,7 +1296,7 @@ fn whats_new_is_held_for_the_window() {
     let news = core.take_whats_new().expect("held");
     assert_eq!(
         news.iter().map(|e| e.since).collect::<Vec<_>>(),
-        ["1.3.62", "1.3.60", "1.3.54", "1.3.47", "1.3.28", "1.3.16", "1.3.15"]
+        ["1.3.74", "1.3.62", "1.3.60", "1.3.54", "1.3.47", "1.3.28", "1.3.16", "1.3.15"]
     );
     assert!(core.take_whats_new().is_none(), "taken once");
     core.whats_new_seen();
@@ -1314,7 +1314,7 @@ fn whats_new_is_held_for_the_window() {
     let news = core.take_whats_new().expect("held");
     assert_eq!(
         news.iter().map(|e| e.since).collect::<Vec<_>>(),
-        ["1.3.62", "1.3.60", "1.3.54", "1.3.47", "1.3.28", "1.3.16"]
+        ["1.3.74", "1.3.62", "1.3.60", "1.3.54", "1.3.47", "1.3.28", "1.3.16"]
     );
     // the server keeps it, not this window's settings
     core.whats_new_seen();
@@ -1398,4 +1398,125 @@ fn one_torrents_auto_shutdown_acts_and_is_told_at_the_next_start() {
     let core = s.start("when-done-next");
     assert!(logged(&core, &tr!(LogShutdownLast, time = fmt::date_time(NOON), what = text)));
     assert!(core.prefs().get(crate::auto_shutdown::LAST_KEY).is_none(), "said once");
+}
+
+#[test]
+fn batch_review_52_files_keeps_overrides_and_held_torrents() {
+    use crate::batch::{Filter, Status};
+    let mut core = Setup::new().start("batch-52");
+    let dir = temp("batch-52-input");
+    let folder = dir.join("destination");
+    let mut names: Vec<_> = (0..48).map(|i| format!("distribution-{i}")).collect();
+    names.extend(["Film.mp4.exe", "distribution-0", "already-added", "invalid"].map(str::to_owned));
+    let AddStep::Dialog(r) = core.add_file(torrent("already-added")) else { panic!() };
+    core.finish_add(r, Some(AddChoice { label: "original".into(), ..choice() }));
+    pump(&mut core, "existing torrent", |c| c.list().len() == 1);
+    let paths: Vec<_> = names
+        .iter()
+        .enumerate()
+        .map(|(i, name)| {
+            let path = dir.join(format!("{i}.torrent"));
+            std::fs::write(&path, if name == "invalid" { vec![1] } else { torrent(name) }).unwrap();
+            path
+        })
+        .collect();
+    let mut batch = core.load_batch(paths);
+    assert_eq!(batch.visible(Filter::All).len(), 52);
+    assert_eq!(batch.visible(Filter::Ready).len(), 48);
+    assert_eq!(batch.visible(Filter::Held), [48]);
+    assert_eq!(batch.visible(Filter::Skipped), [49, 50, 51]);
+    assert_eq!(batch.rows[49].status, Status::Duplicate);
+    assert_eq!(batch.rows[50].status, Status::Existing);
+    assert_eq!(batch.rows[51].status, Status::Invalid);
+    batch.set_checked(51, true);
+    assert_eq!(batch.selected().len(), 49);
+    batch.set_checked(5, false);
+    assert_eq!(batch.selected().len(), 48);
+    batch.set_checked(5, true);
+    let mut edit = batch.choice(0);
+    edit.label = "Archive".into();
+    batch.edit(0, edit);
+    batch.defaults.label = "Archive".into();
+    batch.edit(0, batch.choice(0));
+    batch.defaults.label = "Live".into();
+    batch.defaults.save_path = folder.to_string_lossy().into_owned();
+    assert_eq!(batch.choice(0).label, "Archive");
+    assert_eq!(batch.choice(0).save_path, batch.defaults.save_path);
+    assert!(!folder.exists());
+    assert_eq!(core.list().len(), 1);
+    batch.edit(1, batch.choice(1));
+    assert!(!batch.rows[1].custom());
+    assert!(!batch.skips_hash_check(false));
+    assert_eq!(batch.choice(1).label, "Live");
+    assert!(core.submit_batch(batch).is_empty());
+    pump(&mut core, "49 new torrents", |c| c.list().len() == 50);
+    for id in core.list().ids() {
+        let st = core.list().get(id).unwrap();
+        let label = match st.name.as_str() {
+            "already-added" => "original",
+            "distribution-0" => "Archive",
+            _ => "Live",
+        };
+        assert_eq!(core.list().extra(id).label, label);
+        assert_eq!(core.checks.is_held(id), st.name == "Film.mp4.exe");
+    }
+    drop(core);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn batch_cancel_and_changed_input_do_not_apply_stale_choices() {
+    let mut core = Setup::new().start("batch-stale");
+    let dir = temp("batch-stale-input");
+    let paths = vec![dir.join("a.torrent"), dir.join("b.torrent")];
+    for (i, p) in paths.iter().enumerate() {
+        std::fs::write(p, torrent(&i.to_string())).unwrap();
+    }
+    let mut batch = core.load_batch(paths.clone());
+    batch.defaults.save_path = dir.join("cancelled").to_string_lossy().into_owned();
+    let mut choice = batch.choice(1);
+    choice.start = false;
+    choice.skip_hash_check = true;
+    batch.edit(1, choice);
+    assert!(batch.rows[1].custom());
+    assert!(batch.skips_hash_check(false));
+    batch.set_checked(1, false);
+    assert!(!batch.skips_hash_check(false));
+    assert!(batch.skips_hash_check(true));
+    batch.set_checked(1, true);
+    batch.reset(1);
+    assert!(!batch.rows[1].custom());
+    assert!(!batch.skips_hash_check(false));
+    drop(batch);
+    assert!(!dir.join("cancelled").exists());
+    let mut batch = core.load_batch(paths.clone());
+    assert!(!batch.defaults.skip_hash_check);
+    batch.defaults.save_path = dir.to_string_lossy().into_owned();
+    std::fs::write(&paths[0], torrent("replacement")).unwrap();
+    assert_eq!(core.submit_batch(batch).len(), 1);
+    pump(&mut core, "unchanged file", |c| c.list().len() == 1);
+    assert_eq!(core.list().get(core.ids()[0]).unwrap().name, "1");
+    drop(core);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn batch_pref_inherits_once_and_then_is_independent() {
+    let mut prefs = Prefs::default();
+    assert!(Options::load(&prefs, "").gui.show_batch_dialog);
+    crate::add::remember_dialog(&mut prefs, (500, 400), true);
+    let g = Options::load(&prefs, "").gui;
+    assert!(!g.show_add_dialog && g.show_batch_dialog);
+    let mut old = Prefs::from_text("ui.show_add_dialog=0\n");
+    let mut g = Options::load(&old, "").gui;
+    assert!(!g.show_batch_dialog);
+    for single in [true, false] {
+        for batch in [false, true] {
+            g.show_add_dialog = single;
+            g.show_batch_dialog = batch;
+            g.store(&mut old);
+            let got = Options::load(&old, "").gui;
+            assert_eq!((got.show_add_dialog, got.show_batch_dialog), (single, batch));
+        }
+    }
 }

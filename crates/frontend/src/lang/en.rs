@@ -689,6 +689,27 @@ strings! {
     // ---- Add New Torrent
 
     AddTitle = "Add New Torrent";
+    BatchTitle = "Add torrents";
+    BatchReview = "Review individually";
+    BatchEdit = "Edit";
+    BatchReset = "Use batch settings";
+    BatchCustom = "Custom";
+    BatchMore = "More options";
+    BatchWarning = "Skip hash check assumes all selected files are already complete.";
+    BatchSave = "Save changes";
+    BatchStatus = "Status";
+    BatchStart = "Start torrents";
+    BatchReady = "Ready";
+    BatchHeld = "On hold";
+    BatchSkipped = "Skipped";
+    BatchUnavailable = "Server unavailable";
+    BatchInvalid = "Invalid torrent";
+    BatchUnreadable = "Cannot read file";
+    BatchDuplicate = "Duplicate in batch";
+    BatchExisting = "Already added";
+    BatchAdd = "Add {count}";
+    BatchNew = "Review multiple torrent files in one window. Set the folder and label once or edit individual torrents before adding them.";
+    PrefShowBatchDialog = "Show the batch dialog when adding multiple torrents";
     AddSaveIn = "Save In";
     AddName = "&Name";
     AddOptions = "Torrent Options";
@@ -823,10 +844,9 @@ strings! {
     ExitQuitNow = "&Quit Now";
     /// Asked after Quit Now; {list} is one or more of the lines below, each starting with "• ".
     ExitAskQuit = "Quit now, without waiting?\n\n{list}\n\nThe torrent list and progress are saved first in any case.";
-    /// {name} is the torrent, {folder} where its files stay, {dest} where they were going.
-    /// "Set Download Location" is the menu item MenuSetLocation.
-    ExitAbortMove = "• \"{name}\" stops moving. Its files stay in {folder}; what was already copied to {dest} is deleted. Move it again later with Set Download Location.";
-    /// After two ExitAbortMove lines when more torrents are moving; {count} is 2 or more.
+    /// {name} is the torrent, {folder} its original folder and {dest} its destination.
+    ExitCancelMove = "• The move of \"{name}\" stops. Files may remain in both {folder} and {dest}.";
+    /// After two ExitCancelMove lines when more torrents are moving; {count} is 2 or more.
     ExitAbortMoreMoves = "• Additional torrents whose moves will also stop: {count}.";
     ExitAbortTrackers = "• The trackers are not told that Rookparcel stopped; they forget it by themselves after a while.";
     /// {size} is like 3.2 MB.

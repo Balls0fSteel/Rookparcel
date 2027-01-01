@@ -90,6 +90,10 @@
     <span id="shutdown-banner-text"></span>
     <button type="button" id="shutdown-banner-cancel" data-t="BtnCancel">Cancel</button>
   </div>
+  <div id="batch-issues" hidden>
+    <ul id="batch-errors" aria-live="polite" aria-label="Skipped" data-t-aria="BatchSkipped" tabindex="0"></ul>
+    <button type="button" id="batch-dismiss" data-t="BtnClose">Close</button>
+  </div>
   <div id="statusbar">
     <span id="st-conn"></span>
     <button type="button" id="st-net" disabled></button>
@@ -106,6 +110,46 @@
   <div id="gate" hidden></div>
 </div>
 </main>
+<dialog id="batch" aria-labelledby="batch-title">
+  <form id="batch-form">
+    <h2 id="batch-title" data-t="BatchTitle">Add torrents</h2>
+    <div class="batch-defaults">
+      <label for="batch-save" data-t="AddSaveIn">Save In</label>
+      <input id="batch-save" list="batch-dirs" autocomplete="off" required>
+      <datalist id="batch-dirs"></datalist>
+      <label for="batch-label" data-t="AddLabel">Label:</label>
+      <input id="batch-label" list="batch-labels" autocomplete="off">
+      <datalist id="batch-labels"></datalist>
+    </div>
+    <label><input type="checkbox" id="batch-start"> <span data-t="BatchStart">Start torrents</span></label>
+    <details id="batch-more">
+      <summary data-t="BatchMore">More options</summary>
+      <label><input type="checkbox" id="batch-top"> <span data-t="AddTopOfQueue">Add to top of queue</span></label>
+      <label><input type="checkbox" id="batch-seq"> <span data-t="AddSequential">Download in sequential order</span></label>
+      <label><input type="checkbox" id="batch-fl"> <span data-t="AddFirstLast">Download first and last pieces first</span></label>
+      <label><input type="checkbox" id="batch-skip"> <span data-t="AddSkipCheck">Skip hash check</span></label>
+    </details>
+    <div id="batch-warning" role="note" data-t="BatchWarning" hidden>Skip hash check assumes all selected files are already complete.</div>
+    <div class="batch-toolbar">
+      <div id="batch-filters"></div>
+      <button type="button" id="batch-review" data-t="BatchReview">Review individually</button>
+    </div>
+    <div id="batch-list">
+      <table>
+        <thead><tr><th data-t="ColName">Name</th><th data-t="ColSize">Size</th><th data-t="BatchStatus">Status</th><th></th></tr></thead>
+        <tbody id="batch-rows"></tbody>
+      </table>
+    </div>
+    <div id="batch-interrupted" role="alert" tabindex="-1" data-t="BatchUnavailable" hidden>Server unavailable</div>
+    <div class="batch-footer">
+      <span id="batch-summary" role="status"></span>
+      <button type="button" id="batch-cancel" data-t="BtnCancel">Cancel</button>
+      <button type="button" id="batch-reload" data-t="PrefReload">Reload</button>
+      <button type="submit" id="batch-ok"></button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="add" aria-labelledby="add-title">
   <form id="add-form">
     <h2 id="add-title" data-t="AddTitle">Add New Torrent</h2>

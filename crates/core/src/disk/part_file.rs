@@ -16,12 +16,14 @@
 //! `header_size + s * piece_size`, at the piece-relative offset of each block.
 
 use std::collections::{BTreeSet, HashMap};
-use std::fs::{File, OpenOptions};
+use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, Weak};
 
 use super::file_pool::{read_at, write_at};
+use super::history::Writers;
+use super::{FileHistory, FileMark};
 
 /// libtorrent `round_up`: header sizes are multiples of 1 KiB.
 fn round_up(n: u64) -> u64 {
@@ -166,7 +168,7 @@ impl SlotMap {
 }
 
 struct Inner {
-    /// The directory holding the file (changed by `move_partfile`).
+    /// The directory holding the file (changed by `finish_move`).
     dir: PathBuf,
     map: SlotMap,
     dirty: bool,
@@ -181,11 +183,19 @@ pub(crate) struct PartFile {
     piece_size: u32,
     header_size: u64,
     inner: Mutex<Inner>,
+    history: Arc<FileHistory>,
+    writers: Writers,
 }
 
 impl PartFile {
     /// Loads the header of `dir/name` if the file exists. Nothing is created until a write.
-    pub fn new(dir: &Path, name: &str, num_pieces: u32, piece_size: u32) -> PartFile {
+    pub fn new(
+        dir: &Path,
+        name: &str,
+        num_pieces: u32,
+        piece_size: u32,
+        history: Arc<FileHistory>,
+    ) -> PartFile {
         debug_assert!(num_pieces > 0 && piece_size > 0);
         let header_size = SlotMap::header_size(num_pieces);
         let path = dir.join(name);
@@ -203,6 +213,8 @@ impl PartFile {
             name: name.to_owned(),
             piece_size,
             header_size,
+            history,
+            writers: Writers::default(),
             inner: Mutex::new(Inner { dir: dir.to_path_buf(), map, dirty: false, file: None }),
         }
     }
@@ -241,7 +253,7 @@ impl PartFile {
             }
         };
         drop(inner);
-        write_at(&file, buf, self.slot_offset(slot) + offset as u64)
+        self.writers.write_at(&self.history, None, &file, self.slot_offset(slot) + offset as u64, buf)
     }
 
     /// Fills `buf` from `offset` in `piece`. A piece without a slot is `NotFound`.
@@ -348,18 +360,21 @@ impl PartFile {
     /// `flush_metadata`). Trailing free slots are cut off.
     pub fn flush_metadata(&self) -> io::Result<()> {
         let mut inner = self.lock();
-        if !inner.dirty {
+        if !inner.dirty || self.history.deleting() {
             return Ok(());
         }
         let path = inner.path(self);
         if inner.map.is_empty() {
             inner.file = None;
             inner.map.trim();
-            match std::fs::remove_file(&path) {
-                Ok(()) => {}
-                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-                Err(e) => return Err(e),
-            }
+            super::remove_known(
+                &path,
+                &inner.dir,
+                &self.history,
+                self.history.get(None),
+                false,
+                &mut Vec::new(),
+            )?;
             inner.dirty = false;
             return Ok(());
         }
@@ -367,10 +382,24 @@ impl PartFile {
         let file = inner.open(self, true, &|| Ok(()))?;
         let slots = inner.map.trim();
         let len = self.slot_offset(slots);
-        if file.metadata()?.len() > len {
-            file.set_len(len)?;
+        // A release can be queued immediately before Delete Data. Do not
+        // rewrite a replacement's header with our old slot map.
+        if self.history.get(None).is_some_and(|mark| FileMark::read(&file) != Some(mark)) {
+            inner.dirty = false;
+            return Err(io::Error::other("part file changed before its header was written"));
         }
-        write_at(&file, &inner.map.serialize(), 0)?;
+        self.writers.track(
+            &self.history,
+            None,
+            &file,
+            |n| n.clamp(self.header_size, len),
+            || {
+                if file.metadata()?.len() > len {
+                    file.set_len(len)?;
+                }
+                write_at(&file, &inner.map.serialize(), 0)
+            },
+        )?;
         inner.dirty = false;
         Ok(())
     }
@@ -382,38 +411,32 @@ impl PartFile {
         r
     }
 
+    /// A second add can find the first add's still-live slot map by path.
+    /// It does not own the other torrent's approval to delete the file.
+    pub fn belongs_to(&self, history: &Arc<FileHistory>) -> bool {
+        Arc::ptr_eq(&self.history, history)
+    }
+
     /// Forgets every piece and deletes the file (removing a torrent with its data).
-    pub fn delete(&self) -> io::Result<()> {
+    pub fn delete(&self, log: &mut Vec<String>) -> io::Result<()> {
         let mut inner = self.lock();
         inner.file = None;
         inner.map = SlotMap::new(inner.map.max_pieces, self.piece_size);
         inner.dirty = false;
-        match std::fs::remove_file(inner.path(self)) {
-            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
-            _ => Ok(()),
-        }
+        super::remove_known(&inner.path(self), &inner.dir, &self.history, self.history.get(None), false, log)
+            .map(|_| ())
     }
 
-    /// Moves the file to `dir` (libtorrent `move_partfile`): a rename, or a copy and delete
-    /// across file systems.
-    pub fn move_partfile(&self, dir: &Path) -> io::Result<()> {
-        self.flush_metadata()?;
-        let mut inner = self.lock();
-        inner.file = None;
-        if !inner.map.is_empty() {
-            let old = inner.path(self);
-            let new = dir.join(&self.name);
-            match std::fs::rename(&old, &new) {
-                Ok(()) => {}
-                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-                Err(_) => {
-                    std::fs::copy(&old, &new)?;
-                    std::fs::remove_file(&old)?;
-                }
-            }
-        }
-        inner.dir = dir.to_path_buf();
-        Ok(())
+    /// Flush before the payload starts moving. The same move and rollback
+    /// checks apply to the part file, including for a stopped torrent.
+    pub(super) fn prepare_move(&self) -> io::Result<bool> {
+        self.release()?;
+        Ok(!self.lock().map.is_empty())
+    }
+
+    /// The move has committed. Until then all I/O still belongs at the old location.
+    pub(super) fn finish_move(&self, dir: &Path) {
+        self.lock().dir = dir.to_path_buf();
     }
 }
 
@@ -437,8 +460,7 @@ impl Inner {
         }
         let path = self.path(pf);
         let file = if write {
-            let mut opts = OpenOptions::new();
-            opts.read(true).write(true).truncate(false);
+            let mut opts = super::file_pool::write_options(&path);
             #[cfg(windows)]
             {
                 use std::os::windows::fs::OpenOptionsExt;
@@ -448,8 +470,8 @@ impl Inner {
             match opts.open(&path) {
                 Err(e) if e.kind() == io::ErrorKind::NotFound => {
                     before_create()?;
-                    opts.create(true);
-                    match opts.open(&path) {
+                    opts.create_new(true);
+                    let made = match opts.open(&path) {
                         Err(e) if e.kind() == io::ErrorKind::NotFound => {
                             if let Some(parent) = path.parent() {
                                 std::fs::create_dir_all(parent)?;
@@ -457,7 +479,10 @@ impl Inner {
                             opts.open(&path)?
                         }
                         r => r?,
-                    }
+                    };
+                    pf.history.remember_save(&self.dir);
+                    pf.history.set(None, FileMark::read(&made));
+                    made
                 }
                 r => r?,
             }
@@ -484,14 +509,21 @@ pub(crate) struct PartFiles {
 }
 
 impl PartFiles {
-    pub fn get_or_open(&self, dir: &Path, name: &str, num_pieces: u32, piece_size: u32) -> Arc<PartFile> {
+    pub fn get_or_open(
+        &self,
+        dir: &Path,
+        name: &str,
+        num_pieces: u32,
+        piece_size: u32,
+        history: Arc<FileHistory>,
+    ) -> Arc<PartFile> {
         let mut open = self.open.lock().unwrap_or_else(|e| e.into_inner());
         let path = dir.join(name);
         if let Some(pf) = open.get(&path).and_then(Weak::upgrade) {
             return pf;
         }
         open.retain(|_, w| w.strong_count() > 0);
-        let pf = Arc::new(PartFile::new(dir, name, num_pieces, piece_size));
+        let pf = Arc::new(PartFile::new(dir, name, num_pieces, piece_size, history));
         open.insert(path, Arc::downgrade(&pf));
         pf
     }
@@ -517,6 +549,10 @@ mod tests {
 
     const PIECE: u32 = 16 * 0x4000;
 
+    fn history() -> Arc<FileHistory> {
+        Arc::new(FileHistory::from_marks(vec![None], &[]))
+    }
+
     fn pattern() -> Vec<u8> {
         (0..1024).map(|i| i as u8).collect()
     }
@@ -524,13 +560,14 @@ mod tests {
     /// test_part_file.cpp `part_file` (and `posix_part_file`, the same code here).
     #[test]
     fn part_file() {
+        let history = history();
         let root = crate::disk::tests::temp_dir("part_file");
         let (dir, dir2) = (root.join("partfile_test_dir"), root.join("partfile_test_dir2"));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::create_dir_all(&dir2).unwrap();
         let buf = pattern();
         {
-            let pf = PartFile::new(&dir, "partfile.parts", 100, PIECE);
+            let pf = PartFile::new(&dir, "partfile.parts", 100, PIECE, history.clone());
             pf.flush_metadata().unwrap();
             // Nothing is in the part file, so it has not been created yet.
             assert!(!dir.join("partfile.parts").exists());
@@ -539,7 +576,12 @@ mod tests {
             pf.flush_metadata().unwrap();
             assert!(dir.join("partfile.parts").exists());
 
-            pf.move_partfile(&dir2).unwrap();
+            assert!(pf.prepare_move().unwrap());
+            std::fs::rename(dir.join("partfile.parts"), dir2.join("partfile.parts")).unwrap();
+            pf.finish_move(&dir2);
+            let destination = FileHistory::default();
+            destination.remember_save(&dir2);
+            history.moved_to(&destination);
             assert!(!dir.join("partfile.parts").exists());
             assert!(dir2.join("partfile.parts").exists());
 
@@ -550,7 +592,7 @@ mod tests {
         }
         {
             // Load the part file back in.
-            let pf = PartFile::new(&dir2, "partfile.parts", 100, PIECE);
+            let pf = PartFile::new(&dir2, "partfile.parts", 100, PIECE, history.clone());
             let mut back = vec![0u8; 1024];
             pf.read(&mut back, 10, 0).unwrap();
             assert_eq!(back, buf);
@@ -617,8 +659,9 @@ mod tests {
 
     #[test]
     fn freed_slots_are_reused_and_trailing_ones_cut_off() {
+        let history = history();
         let root = crate::disk::tests::temp_dir("part_file_trim");
-        let pf = PartFile::new(&root, ".x.parts", 8, 0x4000);
+        let pf = PartFile::new(&root, ".x.parts", 8, 0x4000, history.clone());
         let block = vec![7u8; 0x4000];
         for piece in [5, 1, 6] {
             pf.write(&block, piece, 0).unwrap();
@@ -631,9 +674,9 @@ mod tests {
         assert_eq!(std::fs::metadata(&path).unwrap().len(), 1024 + 2 * 0x4000);
         pf.free_piece(5);
         pf.write(&block[..10], 3, 100).unwrap();
-        pf.flush_metadata().unwrap();
+        pf.release().unwrap();
         // Piece 3 took slot 0, freed by piece 5.
-        let pf2 = PartFile::new(&root, ".x.parts", 8, 0x4000);
+        let pf2 = PartFile::new(&root, ".x.parts", 8, 0x4000, history);
         assert!(pf2.has_piece(3) && pf2.has_piece(1) && !pf2.has_piece(5));
         let mut b = vec![0u8; 10];
         pf2.read(&mut b, 3, 100).unwrap();
@@ -648,9 +691,10 @@ mod tests {
 
     #[test]
     fn export_frees_only_whole_pieces() {
+        let history = history();
         let root = crate::disk::tests::temp_dir("part_file_export");
         let ps = 0x4000u32;
-        let pf = PartFile::new(&root, ".e.parts", 4, ps);
+        let pf = PartFile::new(&root, ".e.parts", 4, ps, history.clone());
         let data: Vec<u8> = (0..4 * ps).map(|i| (i % 249) as u8).collect();
         // A file covering the end of piece 0, all of piece 1 and the start of piece 2.
         let (start, len) = (ps as u64 - 100, ps as u64 + 300);
@@ -691,9 +735,9 @@ mod tests {
         assert!(pf.has_piece(0) && !pf.has_piece(1) && pf.has_piece(2));
         drop(pf);
         // Dropping flushes the header.
-        let pf = PartFile::new(&root, ".e.parts", 4, ps);
+        let pf = PartFile::new(&root, ".e.parts", 4, ps, history.clone());
         assert!(pf.has_piece(0) && !pf.has_piece(1) && pf.has_piece(2));
-        pf.delete().unwrap();
+        pf.delete(&mut Vec::new()).unwrap();
         assert!(!root.join(".e.parts").exists());
         drop(pf);
         assert!(!root.join(".e.parts").exists(), "a deleted part file is not written back");
@@ -702,10 +746,11 @@ mod tests {
 
     #[test]
     fn registry_shares_live_part_files() {
+        let history = history();
         let root = crate::disk::tests::temp_dir("part_file_registry");
         let reg = PartFiles::default();
-        let a = reg.get_or_open(&root, ".r.parts", 2, 0x4000);
-        let b = reg.get_or_open(&root, ".r.parts", 2, 0x4000);
+        let a = reg.get_or_open(&root, ".r.parts", 2, 0x4000, history.clone());
+        let b = reg.get_or_open(&root, ".r.parts", 2, 0x4000, history.clone());
         assert!(Arc::ptr_eq(&a, &b));
         assert!(reg.get(&root.join(".r.parts")).is_some());
         drop((a, b));

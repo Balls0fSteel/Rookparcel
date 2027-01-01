@@ -122,6 +122,12 @@ pub enum CellValue {
     Drawn(Box<dyn std::any::Any>, String),
     /// A `CellKind::Check` cell: on or off, and its title.
     Check(bool, String),
+    /// A check box in its own column. VoiceOver announces the row name.
+    RowCheck {
+        on: bool,
+        enabled: bool,
+        name: String,
+    },
     Empty,
 }
 
@@ -1066,10 +1072,19 @@ fn fill_cell(view: &NSView, value: CellValue) {
         return;
     }
     if let Some(b) = check_box(view) {
-        if let CellValue::Check(on, title) = value {
-            b.setTitle(&NSString::from_str(&title));
-            b.setState(if on { NSControlStateValueOn } else { NSControlStateValueOff });
-        }
+        let on = match value {
+            CellValue::Check(on, title) => {
+                b.setTitle(&NSString::from_str(&title));
+                on
+            }
+            CellValue::RowCheck { on, enabled, name } => {
+                crate::ui::accessible_name(&b, &name);
+                b.setEnabled(enabled);
+                on
+            }
+            _ => return,
+        };
+        b.setState(if on { NSControlStateValueOn } else { NSControlStateValueOff });
         return;
     }
     let Some(cell) = view.downcast_ref::<NSTableCellView>() else { return };
@@ -1078,7 +1093,7 @@ fn fill_cell(view: &NSView, value: CellValue) {
         CellValue::IconText(i, t) => (i, t),
         CellValue::Bar(b) => (None, b.text),
         CellValue::Drawn(_, t) => (None, t),
-        CellValue::Check(_, t) => (None, t),
+        CellValue::Check(_, t) | CellValue::RowCheck { name: t, .. } => (None, t),
         CellValue::Empty => (None, String::new()),
     };
     // SAFETY: the cell's own subviews, set in `make_cell`.

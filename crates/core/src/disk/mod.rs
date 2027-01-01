@@ -16,20 +16,25 @@
 // and barriers of the storage clear. Incomplete files may carry µTorrent's `.!ut` (D77, not in
 // libtorrent): the suffix is a per-file state of the storage, found on disk by the first job and
 // changed only by barriers, never saved. A file never takes a suffixed name that is another path
-// of the torrent (`Clash`), and is deleted under one only when it holds data known to be ours.
+// of the torrent (`Clash`). Delete Data checks the saved file record under every name.
 
 //! Disk I/O: a thread pool doing file reads, writes, piece hashing and file checking for the
 //! network thread.
 
 pub(crate) mod allocate;
+mod delete;
 pub(crate) mod drive;
 pub(crate) mod file_pool;
 pub(crate) mod gentle;
+mod history;
+mod moving;
+pub(crate) use history::{FileHistory, FileMark, FileRecord, FolderMark};
 pub(crate) mod pace;
 pub(crate) mod part_file;
 pub(crate) mod read_cache;
 pub(crate) mod save_device;
 pub(crate) mod smart;
+pub(crate) mod torrent_file;
 pub(crate) mod write_hold;
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
@@ -89,18 +94,17 @@ pub(crate) struct Storage {
     /// Set by [`Storage::init_names`] before the first job, by the probe
     /// ([`Storage::probe_names`]) and by renames, all of which run with no other job of the
     /// storage in flight (the check is the storage's first job; renames are barriers), so the
-    /// other jobs read it without a lock. The high bits: the suffixes the file may not carry
-    /// ([`NO_UT`], [`NO_QB`]: the name would be another path of the torrent, [`Clash`]) and
-    /// whether the file holds data known to be this torrent's ([`OURS`]).
+    /// other jobs read it without a lock. The high bits forbid suffixes that would
+    /// take another path of the torrent (see Clash).
     names: Vec<AtomicU8>,
     /// D77: the torrent's paths that a suffixed name could take; `None` when no path of the
     /// torrent ends like one (nearly every torrent). Rebuilt when a rename or a move changes
     /// the paths.
     clash: RwLock<Option<Clash>>,
-    /// The torrent's storage before this one (a running torrent's, released before its files
-    /// are deleted with a storage made for that): what it wrote counts as ours too
-    /// ([`Storage::note_data`]).
-    data_from: Mutex<Option<Arc<Storage>>>,
+    /// The torrent's saved evidence for Delete Data, shared with the engine.
+    history: Arc<FileHistory>,
+    /// Concurrent writes per file, used only by disk workers.
+    writers: history::Writers,
     /// The names were looked for on disk ([`Storage::probe_names`]).
     probed: AtomicBool,
     /// Files whose failed rename to the name they should have was reported; reported again only
@@ -173,10 +177,6 @@ const SUFFIX_BITS: u8 = 0b11;
 const NO_UT: u8 = 1 << 2;
 /// [`Storage::names`]: the file may not carry `.!qB` ([`Clash`]).
 const NO_QB: u8 = 1 << 3;
-/// [`Storage::names`]: the file holds data known to be this torrent's: the storage wrote to
-/// it, a piece of it passed a check, or the engine knows pieces or blocks of it
-/// ([`Storage::note_data`]). Only such a file is deleted under a suffixed name.
-const OURS: u8 = 1 << 4;
 
 fn forbid_bit(suffix: Suffix) -> u8 {
     match suffix {
@@ -328,14 +328,27 @@ struct FileState {
 }
 
 impl Storage {
+    #[cfg(test)]
     fn new(
+        id: u64,
+        save_path: String,
+        info: Arc<TorrentInfo>,
+        priority: Vec<u8>,
+        part_files: Arc<PartFiles>,
+    ) -> Storage {
+        Self::with_history(id, save_path, info, priority, part_files, Arc::default())
+    }
+
+    fn with_history(
         id: u64,
         save_path: String,
         info: Arc<TorrentInfo>,
         mut priority: Vec<u8>,
         part_files: Arc<PartFiles>,
+        history: Arc<FileHistory>,
     ) -> Storage {
         let n = info.files().num_files();
+        history.prepare(n);
         priority.resize(n.max(priority.len()), DEFAULT_PRIORITY);
         let files = Mutex::new(FileState { priority, use_partfile: vec![true; n], part: None });
         let save_path = RwLock::new(save_path);
@@ -353,7 +366,8 @@ impl Storage {
             drive,
             names: (0..n).map(|_| AtomicU8::new(Suffix::Plain as u8)).collect(),
             clash: RwLock::new(None),
-            data_from: Mutex::new(None),
+            history,
+            writers: history::Writers::default(),
             probed: AtomicBool::new(false),
             rename_reported: Mutex::new(vec![false; n]),
             check_point: Mutex::new(None),
@@ -456,75 +470,6 @@ impl Storage {
     fn taken(&self, path: &Path) -> bool {
         let clash = self.clash.read().unwrap_or_else(|e| e.into_inner());
         clash.as_ref().is_some_and(|c| c.taken.contains(&fold_key(path)))
-    }
-
-    /// D77: notes which files hold data known to be this torrent's, so that deleting the
-    /// torrent's files takes them under a suffixed name ([`delete_files`]): those a piece
-    /// `has_piece` says we have overlaps, those a block of `unfinished` (pieces and their
-    /// blocks on disk) lands in, and what `from`, the torrent's storage before this one, wrote
-    /// or noted (security review, 2026-11-16).
-    pub fn note_data(
-        &self,
-        has_piece: &dyn Fn(u32) -> bool,
-        unfinished: &[(u32, Bitfield)],
-        from: Option<Arc<Storage>>,
-    ) {
-        let fs = self.info.files();
-        for f in 0..fs.num_files() {
-            if fs.pad_file_at(f) || fs.file_size(f) == 0 {
-                continue;
-            }
-            let (first, end) = crate::metainfo::file_storage::file_piece_range_inclusive(fs, f);
-            if (first..end).any(has_piece) {
-                self.note_ours(f);
-            }
-        }
-        for (piece, blocks) in unfinished {
-            if *piece >= self.info.num_pieces() {
-                continue;
-            }
-            let size = self.info.piece_size(*piece);
-            for b in (0..blocks.len()).filter(|&b| blocks.get(b)) {
-                let offset = b as u32 * BLOCK_SIZE;
-                if offset >= size {
-                    break;
-                }
-                let len = (size - offset).min(BLOCK_SIZE);
-                for s in fs.map_block(*piece, offset as u64, len as u64) {
-                    self.note_ours(s.file_index);
-                }
-            }
-        }
-        if let Some(from) = from.filter(|s| !std::ptr::eq(Arc::as_ptr(s), self)) {
-            *self.data_from.lock().unwrap_or_else(|e| e.into_inner()) = Some(from);
-        }
-    }
-
-    /// The files `piece` overlaps hold data of ours (it passed a check).
-    fn note_piece(&self, piece: u32) {
-        for s in self.info.files().map_block(piece, 0, self.info.piece_size(piece) as u64) {
-            self.note_ours(s.file_index);
-        }
-    }
-
-    fn note_ours(&self, file: usize) {
-        if let Some(n) = self.names.get(file) {
-            if n.load(Ordering::Relaxed) & OURS == 0 {
-                n.fetch_or(OURS, Ordering::Relaxed);
-            }
-        }
-    }
-
-    /// Whether file `file` holds data known to be ours ([`OURS`]), here or in the storage
-    /// before this one.
-    fn ours(&self, file: usize) -> bool {
-        let here = self.names.get(file).is_some_and(|n| n.load(Ordering::Relaxed) & OURS != 0);
-        here || self
-            .data_from
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .as_ref()
-            .is_some_and(|s| s.ours(file))
     }
 
     pub fn save_path(&self) -> String {
@@ -754,6 +699,7 @@ impl Storage {
                     &self.part_file_name(),
                     self.info.num_pieces(),
                     self.info.piece_length(),
+                    self.history.clone(),
                 )
             })
             .clone()
@@ -861,10 +807,16 @@ impl Storage {
         {
             return Ok(None);
         }
-        let made = file_pool::create_allocated(&self.file_path(file), len, &|| self.may_create())?;
-        if made == Some(allocate::Allocation::Reserved) {
-            self.note_ours(file);
-        }
+        let path = self.file_path(file);
+        let made = file_pool::create_allocated(
+            &path,
+            Path::new(&self.save_path()),
+            len,
+            &|| self.prepare_creation(&path),
+            |f| {
+                self.remember(file, FileMark::read(f));
+            },
+        )?;
         Ok(made)
     }
 
@@ -885,22 +837,24 @@ impl Storage {
                 Ok(Some(allocate::Allocation::Unsupported)) => return Err(AllocRefused::Unsupported(made)),
                 Ok(None) => {}
                 Err(e) => {
+                    let save = self.save_path();
                     for &m in &made {
-                        let _ = std::fs::remove_file(self.file_path(m as usize));
+                        let index = m as usize;
+                        if let Some(mark) = self.history.get(Some(index)) {
+                            let _ = delete::remove_file(
+                                &self.file_path(index),
+                                Path::new(&save),
+                                mark,
+                                Some(&self.history),
+                            );
+                            self.history.set(Some(index), None);
+                        }
                     }
                     return Err(AllocRefused::Failed(io_error(self, f, e)));
                 }
             }
         }
         Ok(made)
-    }
-
-    /// D92: the files this torrent pre-allocated (its record's `rp-allocated`) are its own for
-    /// Delete Data, data in them or not: a `.!ut` one is deleted with the rest.
-    pub(crate) fn note_allocated(&self, files: &[u32]) {
-        for &f in files {
-            self.note_ours(f as usize);
-        }
     }
 }
 
@@ -1064,9 +1018,16 @@ pub(crate) enum MoveStatus {
     NoError,
     /// Moved (or not, for `ResetSavePath`), but the files must be checked at the new path.
     NeedFullCheck,
-    /// `FailIfExist` found a file at the destination; nothing was moved.
+    /// `FailIfExist` found a file at the destination. Keep the original save path.
     FileExist,
     FatalDiskError,
+}
+
+/// Files already at the new location and notices about recovery or leftovers.
+#[derive(Default, Debug)]
+pub(crate) struct MoveEffects {
+    pub foreign: Vec<u32>,
+    pub log: Vec<String>,
 }
 
 /// Why a move failed (libtorrent `storage_error`, with the file resolved to a path).
@@ -1181,7 +1142,7 @@ pub(crate) enum Completion {
         storage: u64,
         action: FenceAction,
         error: Option<Error>,
-        /// For the Logger: files a delete took or kept under a suffixed name (D77).
+        /// Logger lines for kept files and deleted partial files (D77, D119).
         log: Vec<String>,
     },
     /// Answer to [`DiskIo::async_set_file_priority`]; on error the change stopped at that file.
@@ -1200,7 +1161,7 @@ pub(crate) enum Completion {
         error: Option<MoveError>,
         /// D92: the files whose copy at `save_path` the move did not bring (one found there
         /// and kept, or every file for a reset save path): not files the torrent made.
-        foreign: Vec<u32>,
+        effects: MoveEffects,
     },
     /// Answer to [`DiskIo::async_rename_file`]: file `file` is stored as `name` unless there
     /// is an error (the path it is about, and the error).
@@ -1258,6 +1219,12 @@ pub(crate) struct DiskIo {
 struct Moves {
     running: Mutex<Vec<MoveProgress>>,
     cancel: AtomicBool,
+    #[cfg(test)]
+    force_copy: AtomicBool,
+    #[cfg(test)]
+    after_transfer: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    #[cfg(test)]
+    before_cleanup: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
 
 /// A move asked for: bytes moved of the files' total, to `to`; `started` once a disk thread
@@ -1546,15 +1513,26 @@ impl DiskIo {
 
     /// A storage for `info` in `save_path`. Files whose `file_priority` is 0 keep their blocks
     /// in the part file.
+    #[cfg(test)]
     pub fn new_storage(
         &mut self,
         save_path: String,
         info: Arc<TorrentInfo>,
         file_priority: Vec<u8>,
     ) -> Arc<Storage> {
+        self.storage_with_history(save_path, info, file_priority, Arc::default())
+    }
+
+    pub fn storage_with_history(
+        &mut self,
+        save_path: String,
+        info: Arc<TorrentInfo>,
+        file_priority: Vec<u8>,
+        history: Arc<FileHistory>,
+    ) -> Arc<Storage> {
         let id = self.next_storage_id;
         self.next_storage_id += 1;
-        Arc::new(Storage::new(id, save_path, info, file_priority, self.part_files.clone()))
+        Arc::new(Storage::with_history(id, save_path, info, file_priority, self.part_files.clone(), history))
     }
 
     pub fn set_file_pool_size(&self, n: usize) {
@@ -1655,6 +1633,9 @@ impl DiskIo {
     /// Runs `action` after every job queued so far for `storage` has finished (libtorrent
     /// `disk_job_fence`). Answered by [`Completion::Fenced`].
     pub fn async_fence(&self, storage: &Arc<Storage>, action: FenceAction) {
+        if action == FenceAction::Delete {
+            storage.history.begin_delete();
+        }
         storage.abort.store(true, Ordering::Relaxed);
         let fence = Arc::new(Fence { remaining: AtomicUsize::new(self.fenced_threads()), action });
         for tx in self.threads.iter().chain([&self.hasher]) {
@@ -2060,18 +2041,22 @@ impl Worker {
                 }
                 if fence.remaining.fetch_sub(1, Ordering::AcqRel) == 1 {
                     ctx.pool.release(id);
-                    if let Some(part) = storage.lock_files().part.take() {
-                        // libtorrent ignores this error too; the header is rewritten next time.
-                        let _ = part.release();
-                    }
                     let (error, log) = match fence.action {
-                        FenceAction::Release => (None, Vec::new()),
+                        FenceAction::Release => {
+                            if let Some(part) = storage.lock_files().part.take() {
+                                // libtorrent ignores this error too; the header is rewritten next time.
+                                let _ = part.release();
+                            }
+                            (None, Vec::new())
+                        }
                         FenceAction::Delete => {
                             let (r, log) = delete_files(&storage);
                             (r.err(), log)
                         }
                         FenceAction::DeletePartFile => {
-                            (delete_part_file(&storage).err().map(Error::from), Vec::new())
+                            let mut log = Vec::new();
+                            let error = delete_part_file(&storage, &mut log).err().map(Error::from);
+                            (error, log)
                         }
                     };
                     ctx.send(Completion::Fenced { storage: id, action: fence.action, error, log });
@@ -2098,15 +2083,15 @@ impl Worker {
                         ctx.send(Completion::FilePriority { storage: storage.id, error, allocated });
                     }
                     BarrierAction::Move { path, flags } => {
-                        let mut foreign = Vec::new();
+                        let mut effects = MoveEffects::default();
                         let (status, save_path, error) =
-                            move_storage(&storage, ctx, path, *flags, &mut foreign);
+                            move_storage(&storage, ctx, path, *flags, &mut effects);
                         ctx.send(Completion::Moved {
                             storage: storage.id,
                             status,
                             save_path,
                             error,
-                            foreign,
+                            effects,
                         });
                     }
                     BarrierAction::Rename { file, name } => {
@@ -2305,6 +2290,11 @@ fn write_run(
     let fs = storage.info.files();
     let mut pos = 0usize;
     for slice in fs.map_block(piece, offset as u64, data.len() as u64) {
+        // Even before the fence runs, a queued write or an expiring
+        // write hold must not put data back in a file being removed.
+        if storage.history.deleting() {
+            break;
+        }
         let n = slice.size as usize;
         if storage.skip_file(slice.file_index) {
             // pad files are not written
@@ -2315,14 +2305,7 @@ fn write_run(
             let path = storage.file_path(slice.file_index);
             let file = ctx
                 .pool
-                .open_or_create(
-                    storage.id,
-                    slice.file_index as u32,
-                    &path,
-                    true,
-                    &|| storage.may_create(),
-                    storage.allocate_len(ctx, slice.file_index),
-                )
+                .open_for_write(storage, slice.file_index, &path, storage.allocate_len(ctx, slice.file_index))
                 .map_err(|e| io_error(storage, slice.file_index, e))?;
             // D103: synced to the drive in batches (the writer waits in `pace::settle` while the
             // drive is two behind); a handle seen first gives its length before the write
@@ -2331,9 +2314,9 @@ fn write_run(
                 .as_ref()
                 .filter(|p| p.needs_length(&file))
                 .and_then(|_| file.metadata().ok().map(|m| m.len()));
-            write_at(&file, &data[pos..pos + n], slice.offset)
+            storage
+                .write_to(slice.file_index, &file, slice.offset, &data[pos..pos + n])
                 .map_err(|e| io_error(storage, slice.file_index, e))?;
-            storage.note_ours(slice.file_index);
             if let Some(p) = pace {
                 p.wrote(&file, slice.offset, n as u64, len_before);
             }
@@ -2550,7 +2533,7 @@ fn read_into(
     offset: u32,
     buf: &mut [u8],
 ) -> Result<(), Error> {
-    read_slices(storage, pool, piece, offset, buf).map_err(|(_, e)| e)
+    read_slices(storage, pool, piece, offset, buf, |_, _, _| {}).map_err(|(_, e)| e)
 }
 
 /// [`read_into`], naming the file a failed read was in (`None`: past the torrent's end).
@@ -2560,6 +2543,7 @@ fn read_slices(
     piece: u32,
     offset: u32,
     buf: &mut [u8],
+    mut inspect: impl FnMut(usize, u64, &std::fs::File),
 ) -> Result<(), (Option<usize>, Error)> {
     let fs = storage.info.files();
     let mut pos = 0usize;
@@ -2574,6 +2558,7 @@ fn read_slices(
             part.read(&mut buf[pos..pos + n], piece, offset + pos as u32).map_err(err)?;
         } else {
             let file = pool.open(storage.id, f as u32, &storage.file_path(f), false).map_err(err)?;
+            inspect(f, slice.offset, &file);
             if read_at(&file, &mut buf[pos..pos + n], slice.offset).map_err(err)? != n {
                 return Err(err(io::Error::new(io::ErrorKind::UnexpectedEof, "file too short")));
             }
@@ -2647,10 +2632,11 @@ fn check_files_probed(
 ) -> Result<CheckResult, (String, Error)> {
     let fs = storage.info.files();
     let num_pieces = storage.info.num_pieces();
-    let mut resume_failed = false;
+    let mut rejected_resume = None;
     // D77: every file under the name it has on disk, before anything looks at the files; the
     // lengths of those found serve the resume data's test below
     let mut names = storage.probe(matches!(mode, CheckMode::Full), Some(&mut *sizes));
+    let mut originals = storage.first_check(matches!(mode, CheckMode::Full), sizes);
 
     // D79: a resume check that finds none of the files its pieces are in (a drive pulled, a
     // share or mount not there, the save path gone) is a storage that is missing, not data
@@ -2699,8 +2685,8 @@ fn check_files_probed(
     export_unskipped(storage, ctx)?;
     poll();
 
-    // Empty files hold no pieces, so nothing else would ever create them. Skipped ones are not
-    // created.
+    // Empty files hold no pieces. Create wanted ones here, but a full
+    // check cannot prove the identity of an existing empty placeholder.
     for (f, &skip) in skipped.iter().enumerate() {
         if aborted(storage) {
             break;
@@ -2708,9 +2694,7 @@ fn check_files_probed(
         if fs.file_size(f) == 0 && !storage.skip_file(f) && !skip {
             let path = storage.file_path(f);
             if !path.exists() {
-                ctx.pool
-                    .open_or_create(storage.id, f as u32, &path, true, &|| storage.may_create(), None)
-                    .map_err(|e| io_error(storage, f, e))?;
+                ctx.pool.open_for_write(storage, f, &path, None).map_err(|e| io_error(storage, f, e))?;
             }
         }
     }
@@ -2721,11 +2705,8 @@ fn check_files_probed(
         } else {
             ResumeFiles::Mismatch
         };
-        // the pieces the resume data has are ours (those of a file that is gone go below)
-        let have_files = |have: &Bitfield| storage.note_data(&|p| have.get(p as usize), &[], None);
         match files {
             ResumeFiles::Match => {
-                have_files(&have);
                 return Ok(CheckResult {
                     have,
                     resume_failed: false,
@@ -2750,7 +2731,6 @@ fn check_files_probed(
                         have.set(piece as usize, false);
                     }
                 }
-                have_files(&have);
                 return Ok(CheckResult {
                     have,
                     resume_failed: false,
@@ -2760,9 +2740,10 @@ fn check_files_probed(
                     allocated: Vec::new(),
                 });
             }
-            ResumeFiles::Mismatch => resume_failed = true,
+            ResumeFiles::Mismatch => rejected_resume = Some(have),
         }
     }
+    let resume_failed = rejected_resume.is_some();
 
     // Nothing on disk: nothing to hash. Stopped meanwhile: nobody wants the result.
     let any_file = storage.lock_files().part.as_ref().is_some_and(|p| !p.is_empty())
@@ -2784,6 +2765,10 @@ fn check_files_probed(
     let given = storage.lock_check_point().as_ref().map_or(0, Checkpoint::num_done);
     let cp = continue_check(storage, &mut names);
     let mut done = cp.num_done();
+    // A resumed check may skip whole pieces. Only trust files read in
+    // full here. The checkpoint's older length and time alone cannot
+    // identify a replacement.
+    let mut checking = vec![None; fs.num_files()];
     *storage.lock_check_point() = Some(cp);
     // also 0 when changed files dropped what the engine's check point had: `CheckStarted` showed
     // that count
@@ -2835,7 +2820,14 @@ fn check_files_probed(
             }
         }
         let started = Instant::now();
-        let read = read_slices(storage, &pool, piece, 0, &mut buf[..size]);
+        let read = read_slices(storage, &pool, piece, 0, &mut buf[..size], |f, offset, file| {
+            if offset == 0 {
+                checking[f] = FileMark::read(file).map(|mark| (mark, 0u32));
+            }
+            if let Some((_, read)) = &mut checking[f] {
+                *read += 1;
+            }
+        });
         if let Err((Some(f), e)) = &read {
             if !absent(e) && !aborted(storage) {
                 ctx.pool.release(storage.id);
@@ -2868,12 +2860,22 @@ fn check_files_probed(
                 HashVerdict::Passed => {
                     passed = true;
                     have.set(piece as usize, true);
-                    storage.note_piece(piece);
                 }
-                HashVerdict::Failed => {}
-                HashVerdict::Inconsistent => {
-                    inconsistent = Some(piece);
-                    break;
+                verdict => {
+                    // A failed hash outweighs matching metadata. A resume
+                    // fallback also hashes holes we never claimed to have.
+                    if rejected_resume
+                        .as_ref()
+                        .is_none_or(|old| old.len() != num_pieces as usize || old.get(piece as usize))
+                    {
+                        for slice in fs.map_block(piece, 0, size as u64) {
+                            storage.remember(slice.file_index, None);
+                        }
+                    }
+                    if verdict == HashVerdict::Inconsistent {
+                        inconsistent = Some(piece);
+                        break;
+                    }
                 }
             }
         }
@@ -2888,6 +2890,28 @@ fn check_files_probed(
         pause(storage, wait);
         poll();
     }
+    // Use the handle from before the first read. A new look at the path
+    // here could bless a replacement made during a long check.
+    for (f, checked) in checking.into_iter().enumerate() {
+        let verified = checked.and_then(|(mark, read)| {
+            let (first, end) = crate::metainfo::file_storage::file_piece_range_inclusive(fs, f);
+            (mark.size == fs.file_size(f)
+                && read == end - first
+                && (first..end).all(|p| have.get(p as usize)))
+            .then_some(mark)
+        });
+        if let Some(before) = &mut originals {
+            if before[f] != verified {
+                before[f] = None;
+            }
+        }
+        if let Some(mark) = verified {
+            storage.remember_verified(f, mark);
+        }
+    }
+    if let Some(originals) = originals.filter(|_| !aborted(storage) && inconsistent.is_none()) {
+        storage.finish_first_check(originals);
+    }
     // Checking may open hundreds of files; don't keep them all.
     ctx.pool.release(storage.id);
     Ok(CheckResult { have, resume_failed, inconsistent, missing: Vec::new(), names, allocated: Vec::new() })
@@ -2897,7 +2921,7 @@ fn check_files_probed(
 /// ([`Storage::set_check_point`]) less the pieces of each file that is not as the earlier check
 /// found it (another length or modification time, or the part file instead of the file), or a
 /// new one. A record that does not fit the torrent is dropped. Notes the Logger line in `log`
-/// and the kept pieces as ours (D77).
+/// when progress can be reused.
 fn continue_check(storage: &Storage, log: &mut Vec<String>) -> Checkpoint {
     let fs = storage.info.files();
     let num_pieces = storage.info.num_pieces();
@@ -2937,7 +2961,6 @@ fn continue_check(storage: &Storage, log: &mut Vec<String>) -> Checkpoint {
     if done == 0 {
         return fresh();
     }
-    storage.note_data(&|p| cp.have.get(p as usize), &[], None);
     let pct = done as f64 * 100.0 / num_pieces.max(1) as f64;
     log.push(match changed {
         0 => format!("check continued: {done} of {num_pieces} pieces ({pct:.1} %) were checked before"),
@@ -3067,44 +3090,71 @@ fn resume_files(storage: &Storage, have: &Bitfield, sizes: &[Option<u64>]) -> Re
 /// Deletes the torrent's files, then the directories that became empty (deepest first),
 /// never the save path itself. Returns the Logger lines too.
 ///
-/// D77: a file is deleted under a suffixed name (`.!ut`, `.!qB`) only when it holds data known
-/// to be this torrent's ([`OURS`]: written by it, a piece of it checked, or pieces or blocks
-/// of it the engine has): the probe takes a same-named partial file in the folder for the
-/// file's, and that may be another client's, untouched by this torrent. A file under its
-/// plain name is deleted as it always was.
+/// The saved record applies only to the actual file under its last known name.
+/// Neither a plain name nor a sibling partial file is proof on its own.
 fn delete_files(storage: &Storage) -> (Result<(), Error>, Vec<String>) {
     let fs = storage.info.files();
     let mut dirs = std::collections::BTreeSet::new();
+    let mut listed_metadata = HashSet::new();
+    let mut payloads = HashSet::new();
+    if let Some(part) = storage.history.get(None) {
+        payloads.insert(part.id);
+    }
     let mut first_error = None;
     let mut log = Vec::new();
     let save = PathBuf::from(storage.save_path());
     storage.probe_names(false);
     for f in 0..fs.num_files() {
-        if fs.pad_file_at(f) {
-            continue;
-        }
-        let path = storage.file_path(f);
-        let (suffix, ours) = (storage.suffix(f), storage.ours(f));
-        // the name the file has, and a `.!ut` one of ours left beside it (an incomplete
-        // file's while the plain one is used); a plain file beside a `.!ut` one is not ours
-        let mut paths = Vec::new();
-        if suffix == Suffix::Plain || ours {
-            paths.push((path.clone(), suffix != Suffix::Plain));
-        } else if found(&path) {
-            log.push(format!("\"{}\" is not known to be this torrent's data and is kept", path.display()));
-        }
+        // A listed name belongs to the file pass alone. In particular, if we take
+        // desktop.ini.!ut and leave desktop.ini, cleanup must not take it either.
         let base = storage.base_path(f);
-        if ours && suffix != Suffix::Ut && storage.may_suffix(f, &base) {
-            let leftover = with_suffix(base, Suffix::Ut);
-            if !storage.clashes(f, &leftover) {
-                paths.push((leftover, true));
+        if let Some(key) = delete::listed_key(&base) {
+            listed_metadata.insert(key);
+            // The filesystem may present this name with a different spelling.
+            if let Some(actual) = FileMark::at(&base) {
+                payloads.insert(actual.id);
             }
         }
-        for (p, suffixed) in paths {
-            match std::fs::remove_file(&p) {
-                Ok(()) if suffixed => log.push(format!("deleted \"{}\"", p.display())),
-                Ok(()) => {}
-                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        if storage.skip_file(f) {
+            continue;
+        }
+        let suffix = storage.suffix(f);
+        let path = with_suffix(base.clone(), suffix);
+        // A mapped name with ".." does not identify a safe chain of torrent folders.
+        if path
+            .strip_prefix(&save)
+            .unwrap_or(&path)
+            .components()
+            .any(|c| c == std::path::Component::ParentDir)
+        {
+            log.push(format!("\"{}\" contains a parent path and is kept", path.display()));
+            continue;
+        }
+        let mut record = storage.history.record(f).filter(|r| r.mark.size <= fs.file_size(f));
+        if let Some(r) = record {
+            payloads.insert(r.mark.id);
+        }
+        let mut paths = vec![(path.clone(), suffix)];
+        // Probe order can differ from the last successful creation, check
+        // or rename. Only the name on the record may use it, even when two
+        // candidate names are hard links to the very same file.
+        let displaced = record.is_some_and(|r| !r.at(&path, &save));
+        for other in [Suffix::Plain, Suffix::Ut, Suffix::Qb] {
+            let partial = other == Suffix::Ut && storage.may_suffix(f, &base);
+            if other == suffix || (!partial && !displaced) || !storage.may_find(f, &base, other) {
+                continue;
+            }
+            let candidate = with_suffix(base.clone(), other);
+            if (partial || record.is_some_and(|r| r.at(&candidate, &save))) && !storage.clashes(f, &candidate)
+            {
+                paths.push((candidate, other));
+            }
+        }
+        for (p, suffix) in paths {
+            let expected = record.filter(|r| r.at(&p, &save)).map(|r| r.mark);
+            match remove_known(&p, &save, &storage.history, expected, suffix != Suffix::Plain, &mut log) {
+                Ok(true) => record = None,
+                Ok(false) => {}
                 Err(e) => {
                     first_error.get_or_insert(Error::from(e));
                 }
@@ -3120,25 +3170,75 @@ fn delete_files(storage: &Storage) -> (Result<(), Error>, Vec<String>) {
         }
     }
     for dir in dirs.iter().rev() {
-        let _ = std::fs::remove_dir(dir);
+        let _ = delete::remove_dir(dir, &save, &storage.history, &listed_metadata, &payloads);
     }
-    if let Err(e) = delete_part_file(storage) {
+    if let Err(e) = delete_part_file(storage, &mut log) {
         first_error.get_or_insert(Error::from(e));
     }
     (first_error.map_or(Ok(()), Err), log)
 }
 
-/// Deletes the part file. One still open elsewhere forgets its pieces, so it is not written
-/// back.
-fn delete_part_file(storage: &Storage) -> io::Result<()> {
-    let part = storage.part_file_path();
-    let removed = match storage.part_files.get(&part) {
-        Some(pf) => pf.delete(),
-        None => std::fs::remove_file(&part),
+/// A missing file needs no action. Report a changed or unverified file
+/// to the Logger, including a replacement for the hidden part file.
+fn remove_known(
+    path: &Path,
+    save: &Path,
+    history: &FileHistory,
+    expected: Option<FileMark>,
+    suffixed: bool,
+    log: &mut Vec<String>,
+) -> io::Result<bool> {
+    let Some(mark) = expected else {
+        match path.symlink_metadata() {
+            Ok(_) => log.push(format!("\"{}\" has no verified file record and is kept", path.display())),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) if e.kind() == io::ErrorKind::NotADirectory => {
+                log.push(format!("\"{}\" has a changed parent and is kept", path.display()));
+            }
+            Err(e) => return Err(e),
+        }
+        return Ok(false);
     };
-    match removed {
-        Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
-        _ => Ok(()),
+    match delete::remove_file(path, save, mark, Some(history)) {
+        Ok(true) => {
+            if suffixed {
+                log.push(format!("deleted \"{}\"", path.display()));
+            }
+            return Ok(true);
+        }
+        Ok(false) => log.push(format!("\"{}\" changed or was replaced and is kept", path.display())),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        #[cfg(windows)]
+        Err(e)
+            if e.raw_os_error() == Some(windows_sys::Win32::Foundation::ERROR_SHARING_VIOLATION as i32) =>
+        {
+            log.push(format!("\"{}\" is in use and is kept", path.display()));
+        }
+        Err(e) => return Err(e),
+    }
+    Ok(false)
+}
+
+/// A part file still open elsewhere forgets its pieces, so it is not written back.
+fn delete_part_file(storage: &Storage, log: &mut Vec<String>) -> io::Result<()> {
+    let part = storage.part_file_path();
+    // Drop a pending header instead of writing it into a possible replacement.
+    let open = storage.lock_files().part.take();
+    match open.or_else(|| storage.part_files.get(&part)) {
+        Some(pf) if pf.belongs_to(&storage.history) => pf.delete(log),
+        Some(_) => {
+            log.push(format!("\"{}\" belongs to another torrent instance and is kept", part.display()));
+            Ok(())
+        }
+        None => remove_known(
+            &part,
+            Path::new(&storage.save_path()),
+            &storage.history,
+            storage.history.get(None),
+            false,
+            log,
+        )
+        .map(|_| ()),
     }
 }
 
@@ -3202,73 +3302,70 @@ fn export_file(storage: &Storage, ctx: &Ctx, part: &PartFile, f: usize) -> Resul
                 offset,
                 size,
                 |offset, buf| {
-                    let file = ctx.pool.open_or_create(
-                        storage.id,
-                        f as u32,
-                        &path,
-                        true,
-                        &|| storage.may_create(),
-                        storage.allocate_len(ctx, f),
-                    )?;
-                    write_at(&file, buf, offset)
+                    let file = ctx.pool.open_for_write(storage, f, &path, storage.allocate_len(ctx, f))?;
+                    storage.write_to(f, &file, offset, buf)
                 },
                 || Ok(()),
             )
             .map_err(|e| io_error(storage, f, e));
     }
     let tmp = export_temp(storage, &path);
-    // what an earlier interrupted export left
-    let _ = std::fs::remove_file(&tmp);
     let file = std::cell::RefCell::new(None);
+    let written = std::cell::Cell::new(None);
     let r = part.export_file(
         offset,
         size,
         |offset, buf| {
-            let mut file = file.borrow_mut();
-            if file.is_none() {
-                *file = Some(file_pool::open_or_create(
-                    &tmp,
-                    true,
-                    &|| storage.may_create(),
-                    storage.allocate_len(ctx, f),
-                )?);
+            let mut slot = file.borrow_mut();
+            if slot.is_none() {
+                let new = slot.insert(file_pool::create_new(&tmp, &|| storage.prepare_creation(&tmp))?);
+                if let Some(len) = storage.allocate_len(ctx, f) {
+                    allocate::preallocate(new, len)?;
+                }
+                if new.metadata()?.len() == 0 {
+                    file_pool::set_sparse(new);
+                }
             }
-            write_at(file.as_ref().expect("opened above"), buf, offset)
+            write_at(slot.as_ref().expect("opened above"), buf, offset)
         },
-        || match file.borrow_mut().take() {
-            Some(file) => {
-                file.sync_data()?;
-                // closed before the rename, which Windows refuses for an open file
-                drop(file);
-                file_pool::rename_no_replace(&tmp, &path)
+        || {
+            // Nothing in the part file means nothing was created.
+            let Some(file) = file.borrow_mut().take() else { return Ok(()) };
+            let result = file.sync_data();
+            let mark = FileMark::read(&file);
+            written.set(mark);
+            drop(file);
+            result?;
+            if mark.is_none() || FileMark::at(&tmp) != mark {
+                return Err(io::Error::other("temporary export changed before rename"));
             }
-            // nothing was in the part file: no file, as before
-            None => Ok(()),
+            file_pool::rename_no_replace(&tmp, &path)?;
+            storage.remember(f, mark);
+            Ok(())
         },
     );
     if r.is_err() {
-        drop(file.borrow_mut().take());
-        let _ = std::fs::remove_file(&tmp);
+        // Never unlink a colliding file or the replacement of a failed export.
+        if let Some(open) = file.into_inner() {
+            written.set(FileMark::read(&open));
+        }
+        if let Some(mark) = written.get() {
+            let _ = delete::remove_file(&tmp, Path::new(&storage.save_path()), mark, None);
+        }
     }
     r.map_err(|e| io_error(storage, f, e))
 }
 
-/// The name [`export_file`] writes `path` under: `path` with [`EXPORT_EXT`] (a suffix is given
-/// only where that still fits, [`suffix_fits`]), unless a file or directory of the torrent has
-/// that name, which the export would delete first and then take: then `.1.pa-export`,
-/// `.2.pa-export`, ... beside it, the first such name the torrent has no path of (each ends
-/// like an export, so [`Storage::taken`] knows it if the torrent has it).
+/// Avoid both torrent names and existing files, including stale exports.
+/// An obstructing directory still reports the error. Exclusive creation
+/// protects the selected name if someone else gets there first.
 fn export_temp(storage: &Storage, path: &Path) -> PathBuf {
     let mut tmp = path.as_os_str().to_owned();
     tmp.push(EXPORT_EXT);
-    let tmp = PathBuf::from(tmp);
-    if !storage.taken(&tmp) {
-        return tmp;
-    }
-    (1u32..)
-        .map(|n| path.with_file_name(format!(".{n}{EXPORT_EXT}")))
-        .find(|p| !storage.taken(p))
-        .expect("the torrent has fewer paths than names")
+    std::iter::once(PathBuf::from(tmp))
+        .chain((1u32..).map(|n| path.with_file_name(format!(".{n}{EXPORT_EXT}"))))
+        .find(|p| !storage.taken(p) && !p.symlink_metadata().is_ok_and(|m| !m.is_dir()))
+        .expect("the folder has fewer paths than names")
 }
 
 /// Frees the part file's pieces that overlap no file kept in it, then flushes the header (which
@@ -3326,103 +3423,6 @@ fn cancelled() -> io::Error {
     io::Error::new(io::ErrorKind::Interrupted, "move cancelled at exit")
 }
 
-/// Copies `from` to `to` (a move across volumes), passing the bytes copied to `progress` as
-/// they go. Once `cancel` is set it stops with [`cancelled`] and leaves no partial copy.
-#[cfg(windows)]
-fn copy_file(from: &Path, to: &Path, cancel: &AtomicBool, progress: &mut dyn FnMut(u64)) -> io::Result<()> {
-    use windows_sys::Win32::Foundation::{ERROR_REQUEST_ABORTED, HANDLE};
-    use windows_sys::Win32::Storage::FileSystem::{
-        CopyFileExW, LPPROGRESS_ROUTINE_CALLBACK_REASON, PROGRESS_CANCEL, PROGRESS_CONTINUE,
-    };
-
-    struct Progress<'a> {
-        cancel: &'a AtomicBool,
-        progress: &'a mut dyn FnMut(u64),
-        reported: u64,
-    }
-    #[allow(clippy::too_many_arguments)]
-    unsafe extern "system" fn routine(
-        _total: i64,
-        transferred: i64,
-        _stream_size: i64,
-        _stream_transferred: i64,
-        _stream: u32,
-        _reason: LPPROGRESS_ROUTINE_CALLBACK_REASON,
-        _src: HANDLE,
-        _dst: HANDLE,
-        data: *const std::ffi::c_void,
-    ) -> u32 {
-        // SAFETY: `data` is the `Progress` below, alive for the whole CopyFileExW call, which
-        // runs this routine on the calling thread.
-        let p = unsafe { &mut *(data as *mut Progress<'_>) };
-        let now = transferred.max(0) as u64;
-        (p.progress)(now.saturating_sub(p.reported));
-        p.reported = now;
-        if p.cancel.load(Ordering::Relaxed) { PROGRESS_CANCEL } else { PROGRESS_CONTINUE }
-    }
-
-    let (src, dst) = (file_pool::wide_path(from)?, file_pool::wide_path(to)?);
-    let mut p = Progress { cancel, progress, reported: 0 };
-    // CopyFileExW is what `std::fs::copy` calls: the same attributes, and a share may copy on
-    // the server. A cancelled copy deletes its partial file.
-    let ok = unsafe {
-        CopyFileExW(
-            src.as_ptr(),
-            dst.as_ptr(),
-            Some(routine),
-            &mut p as *mut Progress<'_> as *const std::ffi::c_void,
-            std::ptr::null_mut(),
-            0,
-        )
-    };
-    if ok != 0 {
-        return Ok(());
-    }
-    let e = io::Error::last_os_error();
-    if e.raw_os_error() == Some(ERROR_REQUEST_ABORTED as i32) { Err(cancelled()) } else { Err(e) }
-}
-
-/// Copies `from` to `to` (a move across volumes), passing the bytes copied to `progress` as
-/// they go. Once `cancel` is set it stops with [`cancelled`] and leaves no partial copy.
-#[cfg(not(windows))]
-fn copy_file(from: &Path, to: &Path, cancel: &AtomicBool, progress: &mut dyn FnMut(u64)) -> io::Result<()> {
-    use std::io::{Read, Write};
-    let mut copy = || -> io::Result<()> {
-        let mut src = std::fs::File::open(from)?;
-        let mut dst = std::fs::File::create(to)?;
-        let mut buf = vec![0u8; 4 << 20];
-        loop {
-            if cancel.load(Ordering::Relaxed) {
-                return Err(cancelled());
-            }
-            let n = match src.read(&mut buf) {
-                Ok(0) => break,
-                Ok(n) => n,
-                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-                Err(e) => return Err(e),
-            };
-            dst.write_all(&buf[..n])?;
-            progress(n as u64);
-        }
-        dst.set_permissions(src.metadata()?.permissions())
-    };
-    copy().inspect_err(|_| {
-        let _ = std::fs::remove_file(to);
-    })
-}
-
-/// libtorrent `move_file`: creates the destination's directory, then renames.
-fn move_file(old: &Path, new: &Path) -> Result<(), (FileOperation, io::Error)> {
-    std::fs::metadata(old).map_err(|e| (FileOperation::FileStat, e))?;
-    if let Some(parent) = new.parent().filter(|p| !p.as_os_str().is_empty()) {
-        std::fs::create_dir_all(parent).map_err(|e| (FileOperation::Mkdir, e))?;
-    }
-    if old == new {
-        return Ok(());
-    }
-    std::fs::rename(old, new).map_err(|e| (FileOperation::FileRename, e))
-}
-
 fn is_not_found<T>(r: io::Result<T>) -> bool {
     matches!(r, Err(e) if e.kind() == io::ErrorKind::NotFound)
 }
@@ -3470,6 +3470,7 @@ fn rename_file(storage: &Storage, ctx: &Ctx, file: usize, name: &str) -> Result<
         s if s != Suffix::Plain && suffix_fits(&new_base) && !forbids(s) => s,
         _ => Suffix::Plain,
     };
+    let mut renamed = false;
     match old.try_exists() {
         Ok(true) => {
             let new = with_suffix(new_base.clone(), suffix);
@@ -3492,14 +3493,14 @@ fn rename_file(storage: &Storage, ctx: &Ctx, file: usize, name: &str) -> Result<
                 return fail(&new_base, e);
             }
             if let Some(dir) = new.parent().filter(|d| !d.as_os_str().is_empty()) {
-                if let Err(e) = std::fs::create_dir_all(dir) {
+                if let Err(e) = storage.history.create_dirs(Path::new(&storage.save_path()), dir) {
                     return fail(dir, e);
                 }
             }
             // Open files cannot be renamed on Windows.
             ctx.pool.release(storage.id);
             match file_pool::rename_no_replace(&old, &new) {
-                Ok(()) => {}
+                Ok(()) => renamed = true,
                 Err(e) if e.kind() == io::ErrorKind::NotFound => {}
                 Err(e) if e.kind() == io::ErrorKind::AlreadyExists => return fail(&new, e),
                 Err(e) => return fail(&old, e),
@@ -3511,6 +3512,7 @@ fn rename_file(storage: &Storage, ctx: &Ctx, file: usize, name: &str) -> Result<
         // (never a name that is another path of the torrent: another file's, which it would
         // then share)
         Ok(false) => {
+            storage.remember(file, None);
             let may = suffix_possible(&new_base);
             let there = [Suffix::Plain, Suffix::Ut, Suffix::Qb]
                 .into_iter()
@@ -3529,6 +3531,9 @@ fn rename_file(storage: &Storage, ctx: &Ctx, file: usize, name: &str) -> Result<
         Arc::make_mut(files).rename_file(file, name);
     }
     storage.set_suffix(file, suffix);
+    if renamed {
+        storage.remember_rename(file, &old);
+    }
     if next.is_some() || had_clash {
         storage.rebuild_clash();
     }
@@ -3587,32 +3592,38 @@ fn set_names(storage: &Storage, ctx: &Ctx, incomplete: &[bool]) -> (Vec<NameFail
         }
         // our handles share deletion, but a file is closed before it is renamed all the same
         ctx.pool.release_file(storage.id, f as u32);
-        match file_pool::rename_no_replace(&from, &to) {
-            Ok(()) => {
-                storage.set_suffix(f, want);
-                if let Some(r) = storage.rename_reported.lock().unwrap_or_else(|e| e.into_inner()).get_mut(f)
-                {
-                    *r = false;
-                }
-            }
-            // gone between the look and the rename: as not on disk
-            Err(e) if e.kind() == io::ErrorKind::NotFound && !found(&from) => storage.set_suffix(f, want),
-            // Unix renames are a link plus an unlink: a crash between them leaves both names on
-            // one file, and the old one only has to go
+        let renamed = match file_pool::rename_no_replace(&from, &to) {
+            Ok(()) => true,
+            // Gone during the rename. Only the desired name changes.
+            Err(e) if e.kind() == io::ErrorKind::NotFound && !found(&from) => false,
+            // An interrupted Unix link/unlink can leave both names. A
+            // user can create the same pair. Only retire a verified old
+            // name and never transfer its record to a pre-existing link.
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists && same_file(&from, &to) => {
-                match std::fs::remove_file(&from) {
-                    Ok(()) => {
-                        storage.set_suffix(f, want);
-                        if let Some(r) =
-                            storage.rename_reported.lock().unwrap_or_else(|e| e.into_inner()).get_mut(f)
-                        {
-                            *r = false;
+                let save = storage.save_path();
+                let save = Path::new(&save);
+                if let Some(record) = storage.history.record(f).filter(|r| r.at(&from, save)) {
+                    match delete::remove_file(&from, save, record.mark, Some(&storage.history)) {
+                        Ok(_) => storage.history.retire_name(f, record.mark),
+                        Err(e) => {
+                            report(f, &from, &to, e, &mut pending);
+                            continue;
                         }
                     }
-                    Err(e) => report(f, &from, &to, e, &mut pending),
                 }
+                false
             }
-            Err(e) => report(f, &from, &to, e, &mut pending),
+            Err(e) => {
+                report(f, &from, &to, e, &mut pending);
+                continue;
+            }
+        };
+        storage.set_suffix(f, want);
+        if renamed {
+            storage.remember_rename(f, &from);
+        }
+        if let Some(r) = storage.rename_reported.lock().unwrap_or_else(|e| e.into_inner()).get_mut(f) {
+            *r = false;
         }
     }
     (failed, pending)
@@ -3649,58 +3660,50 @@ fn same_file(_: &Path, _: &Path) -> bool {
     false
 }
 
-/// libtorrent `posix_storage::move_storage` and `aux::move_storage`: moves every file (rename,
-/// or copy and delete across volumes) and the part file to `dest`, rolls the renames back on
-/// an error, then removes the directories left empty. Runs with no other job of `storage` in
-/// flight. Returns the status, the save path now in use and the error, if any.
+/// Move the payload and part file as one batch. The fence excludes other
+/// jobs for this storage, while external changes still need disk checks.
+/// Returns the status, the save path now in use and the error, if any.
 fn move_storage(
     storage: &Storage,
     ctx: &Ctx,
     dest: &str,
     flags: MoveFlags,
-    foreign: &mut Vec<u32>,
+    effects: &mut MoveEffects,
+) -> (MoveStatus, String, Option<MoveError>) {
+    let path = complete(dest);
+    let mapped = storage.mapped();
+    let fs = mapped.as_deref().unwrap_or(storage.info.files());
+    let total = (0..fs.num_files())
+        .filter(|&i| !fs.file_absolute_path(i) && !storage.skip_file(i))
+        .map(|i| fs.file_size(i))
+        .sum();
+    ctx.moves.start(storage.id, &path, total);
+    let result = move_to(storage, ctx, fs, path, flags, effects);
+    ctx.moves.end(storage.id);
+    result
+}
+
+fn move_to(
+    storage: &Storage,
+    ctx: &Ctx,
+    fs: &FileStorage,
+    new_save_path: String,
+    flags: MoveFlags,
+    effects: &mut MoveEffects,
 ) -> (MoveStatus, String, Option<MoveError>) {
     // Open files cannot be renamed on Windows (libtorrent `mmap_storage` releases them too).
     ctx.pool.release(storage.id);
     // D77: the files move under the names they have, a suffix included
     storage.probe_names(false);
-    let mapped = storage.mapped();
-    let fs = mapped.as_deref().unwrap_or(storage.info.files());
     let at = |i: usize, root: &str| with_suffix(PathBuf::from(fs.file_path(i, root)), storage.suffix(i));
     let save_path = storage.save_path();
-    let new_save_path = complete(dest);
     let fail = |status, file: String, operation, e: io::Error| {
         (status, save_path.clone(), Some(MoveError { file, operation, error: e.into() }))
     };
-    let movable = |i: &usize| !fs.file_absolute_path(*i) && !fs.pad_file_at(*i);
-
-    // D77: a file of the torrent at `root` under any name it may have there (plain, `.!ut`,
-    // `.!qB`), the name it has here first
-    // (not under a suffix that makes it another path of the torrent: the paths are the same
-    // relative to any root, [`Clash`])
-    let there = |i: usize, root: &str| {
-        let base = PathBuf::from(fs.file_path(i, root));
-        let mut order = vec![storage.suffix(i)];
-        order.extend(
-            [Suffix::Plain, Suffix::Ut, Suffix::Qb].into_iter().filter(|&s| storage.may_find(i, &base, s)),
-        );
-        order.into_iter().map(|s| with_suffix(base.clone(), s)).find(|p| found(p))
-    };
-
-    if flags == MoveFlags::FailIfExist && !is_not_found(std::fs::metadata(&new_save_path)) {
-        // The directory exists: so may the files.
-        for i in (0..fs.num_files()).filter(movable) {
-            let path = there(i, &new_save_path).unwrap_or_else(|| at(i, &new_save_path));
-            let path = path.to_string_lossy().into_owned();
-            match std::fs::metadata(&path) {
-                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-                Err(e) => return fail(MoveStatus::FileExist, path, FileOperation::FileStat, e),
-                Ok(_) => {
-                    let e = io::Error::new(io::ErrorKind::AlreadyExists, "file already exists");
-                    return fail(MoveStatus::FileExist, path, FileOperation::FileStat, e);
-                }
-            }
-        }
+    // A move to the same folder must not adopt a replacement root or
+    // change which files and folders are eligible for Delete Data.
+    if flags == MoveFlags::AlwaysReplaceFiles && Path::new(&save_path) == Path::new(&new_save_path) {
+        return (MoveStatus::NoError, save_path, None);
     }
 
     // D104: nothing moves onto FAT when one of the files could not go there (one on disk, or
@@ -3746,7 +3749,14 @@ fn move_storage(
         storage.probe_names(false);
     };
     if matches!(flags, MoveFlags::ResetSavePath | MoveFlags::ResetSavePathUnchecked) {
-        foreign.extend(0..fs.num_files() as u32);
+        effects.foreign.extend(0..fs.num_files() as u32);
+        for i in 0..fs.num_files() {
+            if !fs.file_absolute_path(i) {
+                storage.remember(i, None);
+            }
+        }
+        storage.history.set(None, None);
+        storage.history.forget_folders();
     }
     match flags {
         MoveFlags::ResetSavePath => {
@@ -3762,133 +3772,20 @@ fn move_storage(
         _ => {}
     }
 
-    let mut status = MoveStatus::NoError;
-    // Files we renamed (rolled back on an error) and files we copied (their sources are deleted
-    // once everything is across, the copies on an error).
-    let mut renamed = vec![false; fs.num_files()];
-    let mut copied = vec![false; fs.num_files()];
-    let mut error = None;
-    let (moves, id) = (&ctx.moves, storage.id);
-    moves.start(id, &new_save_path, (0..fs.num_files()).filter(movable).map(|i| fs.file_size(i)).sum());
-    for i in (0..fs.num_files()).filter(movable) {
-        if moves.cancelled() {
-            error = Some((i, FileOperation::FileCopy, cancelled()));
-            break;
+    let status = match moving::transfer(storage, &ctx.moves, fs, &new_save_path, flags, effects) {
+        Ok(status) => status,
+        Err(error) => {
+            let exists = flags == MoveFlags::FailIfExist
+                && matches!(error.error, Error::Io { kind: io::ErrorKind::AlreadyExists, .. });
+            let status = if exists { MoveStatus::FileExist } else { MoveStatus::FatalDiskError };
+            return (status, save_path, Some(error));
         }
-        let old = at(i, &save_path);
-        let new = at(i, &new_save_path);
-        let done = moves.done(id) + fs.file_size(i);
-        // (D77: the file there under any of its names is kept, and used under it after the
-        // check; see the probe below)
-        if flags == MoveFlags::DontReplace && there(i, &new_save_path).is_some() {
-            foreign.push(i as u32);
-            status = MoveStatus::NeedFullCheck;
-            moves.set_done(id, done);
-            continue;
-        }
-        // D77: a file of the same name there is replaced as it always was, whatever name ours
-        // carries now: our `x.!ut` takes the place of a plain `x` (which would keep it from
-        // ever getting its name)
-        if flags == MoveFlags::AlwaysReplaceFiles
-            && storage.suffix(i) != Suffix::Plain
-            && save_path != new_save_path
-            && found(&old)
-        {
-            let plain = PathBuf::from(fs.file_path(i, &new_save_path));
-            match std::fs::remove_file(&plain) {
-                Ok(()) => {}
-                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-                Err(e) => {
-                    error = Some((i, FileOperation::FileRename, e));
-                    break;
-                }
-            }
-        }
-        match move_file(&old, &new) {
-            Ok(()) => renamed[i] = old != new,
-            // A file that is not there (not downloaded yet) is not a problem.
-            Err((_, e)) if e.kind() == io::ErrorKind::NotFound => {}
-            Err((op, e))
-                if matches!(e.kind(), io::ErrorKind::InvalidInput | io::ErrorKind::PermissionDenied) =>
-            {
-                error = Some((i, op, e));
-                break;
-            }
-            // Renaming across volumes fails (EXDEV, ERROR_NOT_SAME_DEVICE): copy instead.
-            Err(_) => match copy_file(&old, &new, &moves.cancel, &mut |n| moves.add(id, n)) {
-                Ok(()) => copied[i] = true,
-                Err(e) => {
-                    error = Some((i, FileOperation::FileCopy, e));
-                    break;
-                }
-            },
-        }
-        // the file's whole size, whatever the copy reported
-        moves.set_done(id, done);
-    }
-    moves.end(id);
-    let mut error = error.map(|(i, operation, e)| MoveError {
-        file: at(i, &save_path).to_string_lossy().into_owned(),
-        operation,
-        error: e.into(),
-    });
-
-    if error.is_none() {
-        let mut st = storage.lock_files();
-        if st.part.is_none() && storage.part_file_path().exists() {
-            storage.need_partfile(&mut st);
-        }
-        if let Some(part) = st.part.clone() {
-            let old = storage.part_file_path();
-            let new_dir = Path::new(&new_save_path);
-            match part.move_partfile(new_dir) {
-                Ok(()) => storage.part_files.rekey(&old, &new_dir.join(storage.part_file_name())),
-                Err(e) => {
-                    error = Some(MoveError {
-                        file: old.to_string_lossy().into_owned(),
-                        operation: FileOperation::PartfileMove,
-                        error: e.into(),
-                    })
-                }
-            }
-        }
-    }
-
-    if let Some(error) = error {
-        // Roll back. libtorrent moves back every file before the failing one; only the ones
-        // renamed are moved here, so a destination file kept by `DontReplace` stays put. The
-        // copies are deleted: their sources are all still there.
-        for i in (0..fs.num_files()).rev() {
-            let new = at(i, &new_save_path);
-            if renamed[i] {
-                let _ = move_file(&new, &at(i, &save_path));
-            } else if copied[i] {
-                let _ = std::fs::remove_file(&new);
-            }
-        }
-        return (MoveStatus::FatalDiskError, save_path, Some(error));
-    }
+    };
     set_save_path(&new_save_path);
-
-    // Delete the sources of copied files, then the directories left empty (deepest first along
-    // each file's path, stopping at the first that is not empty, never the save path).
-    let mut subdirs = std::collections::BTreeSet::new();
-    for i in (0..fs.num_files()).filter(movable) {
-        let rel = PathBuf::from(fs.file_path(i, ""));
-        if let Some(parent) = rel.parent().filter(|p| !p.as_os_str().is_empty()) {
-            subdirs.insert(parent.to_path_buf());
-        }
-        if copied[i] {
-            let _ = std::fs::remove_file(at(i, &save_path));
-        }
-    }
-    let root = Path::new(&save_path);
-    for sub in subdirs {
-        let mut dir = root.join(sub);
-        while dir != root && std::fs::remove_dir(&dir).is_ok() {
-            match dir.parent() {
-                Some(p) => dir = p.to_path_buf(),
-                None => break,
+    for index in 0..fs.num_files() {
+        if fs.file_absolute_path(index) {
+            if let Some(mark) = storage.history.get(Some(index)) {
+                storage.remember_folders(index, mark);
             }
         }
     }
@@ -3903,6 +3800,8 @@ mod names_tests;
 
 #[cfg(test)]
 pub(crate) mod tests {
+    mod move_safety;
+
     use super::*;
     use crate::bencode::Entry;
     use std::time::Duration;
@@ -4207,8 +4106,14 @@ pub(crate) mod tests {
         drop(f);
         r.disk.async_fence(&r.storage, FenceAction::Release);
         assert!(matches!(next(&r.rx), Completion::Fenced { action: FenceAction::Release, error: None, .. }));
-        let storage2 =
-            Arc::new(Storage::new(99, r.storage.save_path(), info.clone(), Vec::new(), Arc::default()));
+        let storage2 = Arc::new(Storage::with_history(
+            99,
+            r.storage.save_path(),
+            info.clone(),
+            Vec::new(),
+            Arc::default(),
+            r.storage.history.clone(),
+        ));
         r.disk.async_check(&storage2, CheckMode::Resume(have));
         match next(&r.rx) {
             Completion::Checked { result: Ok(res), .. } => {
@@ -4668,8 +4573,9 @@ pub(crate) mod tests {
         while !matches!(next(&r.rx), Completion::Fenced { .. }) {}
         assert!(part.exists());
         let Rig { mut disk, rx, storage, dir, contents } = r;
+        let history = storage.history.clone();
         drop(storage);
-        let s2 = disk.new_storage(save.clone(), info.clone(), vec![4, 0, 4]);
+        let s2 = disk.storage_with_history(save.clone(), info.clone(), vec![4, 0, 4], history);
         disk.async_check(&s2, CheckMode::Resume(have.clone()));
         let res = checked(&rx);
         assert!(!res.resume_failed);
@@ -4701,6 +4607,65 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn deleting_preserves_an_unknown_or_replaced_hidden_part_file() {
+        for how in ["unknown", "replaced", "edited", "unchanged"] {
+            let mut r = rig_with("part-replaced", SKIP_MIDDLE, BLOCK_SIZE, vec![4, 0, 4]);
+            let path = r.storage.part_file_path();
+            if how != "unknown" {
+                r.disk.async_check(&r.storage, CheckMode::Full);
+                checked(&r.rx);
+                write_pieces(&r, &r.storage, &[2]);
+                assert!(path.exists());
+                if how == "replaced" {
+                    std::fs::rename(&path, r.dir.join("original")).unwrap();
+                }
+            }
+            if how != "unchanged" {
+                std::fs::write(&path, b"my file").unwrap();
+            }
+            r.disk.async_fence(&r.storage, FenceAction::Release);
+            while !matches!(next(&r.rx), Completion::Fenced { .. }) {}
+            let gone = r.disk.storage_with_history(
+                r.storage.save_path(),
+                r.storage.info.clone(),
+                Vec::new(),
+                r.storage.history.clone(),
+            );
+            r.disk.async_fence(&gone, FenceAction::Delete);
+            let Completion::Fenced { log, error: None, .. } = next(&r.rx) else { panic!("delete failed") };
+            if how == "unchanged" {
+                assert!(!path.exists(), "{log:?}");
+            } else {
+                assert_eq!(std::fs::read(&path).unwrap(), b"my file", "{how}");
+                assert!(log.iter().any(|l| l.contains(".parts") && l.contains("kept")), "{log:?}");
+            }
+            drop(r.disk);
+            let _ = std::fs::remove_dir_all(&r.dir);
+        }
+    }
+
+    #[test]
+    fn deleting_a_new_add_cannot_use_an_old_adds_live_part_file_record() {
+        let mut r = rig_with("part-readded", SKIP_MIDDLE, BLOCK_SIZE, vec![4, 0, 4]);
+        r.disk.async_check(&r.storage, CheckMode::Full);
+        checked(&r.rx);
+        write_pieces(&r, &r.storage, &[2]);
+        let _still_open = r.storage.lock_files().part.clone().unwrap();
+        r.disk.async_fence(&r.storage, FenceAction::Release);
+        while !matches!(next(&r.rx), Completion::Fenced { .. }) {}
+        let path = r.storage.part_file_path();
+        let data = std::fs::read(&path).unwrap();
+        // The first add still has an outstanding reference to the part file.
+        let new = r.disk.new_storage(r.storage.save_path(), r.storage.info.clone(), Vec::new());
+        r.disk.async_fence(&new, FenceAction::Delete);
+        let Completion::Fenced { log, error: None, .. } = next(&r.rx) else { panic!("delete failed") };
+        assert_eq!(std::fs::read(path).unwrap(), data);
+        assert!(log.iter().any(|l| l.contains(".parts") && l.contains("kept")), "{log:?}");
+        drop(r.disk);
+        let _ = std::fs::remove_dir_all(&r.dir);
+    }
+
+    #[test]
     fn deleting_removes_the_part_file_and_resume_needs_its_pieces() {
         let files = &[("a", 40_000), ("b", 50_000), ("c", 30_000), ("empty", 0)];
         let mut r = rig_with("disk-part-delete", files, BLOCK_SIZE, vec![4, 0, 4, 0]);
@@ -4725,8 +4690,9 @@ pub(crate) mod tests {
         assert!(res.resume_failed);
         assert_eq!(wanted(&res.have), [1, 2]);
 
-        // Remove deleting the part file only, while the old storage still holds it.
-        let gone = r.disk.new_storage(r.storage.save_path(), info.clone(), Vec::new());
+        // Remove deleting the part file only, while the same torrent's old storage still holds it.
+        let gone =
+            r.disk.storage_with_history(r.storage.save_path(), info, Vec::new(), r.storage.history.clone());
         r.disk.async_fence(&gone, FenceAction::DeletePartFile);
         assert!(matches!(
             next(&r.rx),
@@ -4735,11 +4701,10 @@ pub(crate) mod tests {
         assert!(!part.exists());
         assert!(r.dir.join("test/a").exists(), "the files stay");
 
-        // Remove with data.
+        // Remove with data on the live storage, closing its writers first.
         write_pieces(&r, &storage, &[2]);
         assert!(part.exists());
-        let gone = r.disk.new_storage(r.storage.save_path(), info, Vec::new());
-        r.disk.async_fence(&gone, FenceAction::Delete);
+        r.disk.async_fence(&storage, FenceAction::Delete);
         assert!(matches!(next(&r.rx), Completion::Fenced { action: FenceAction::Delete, error: None, .. }));
         assert!(!part.exists());
         assert!(!r.dir.join("test").exists());
@@ -5153,7 +5118,12 @@ pub(crate) mod tests {
         assert!(part.exists());
 
         // Started again with b wanted: its boundary blocks move into b before the check.
-        let s2 = r.disk.new_storage(r.storage.save_path(), info, vec![4, 4, 4]);
+        let s2 = r.disk.storage_with_history(
+            r.storage.save_path(),
+            info,
+            vec![4, 4, 4],
+            r.storage.history.clone(),
+        );
         r.disk.async_check(&s2, CheckMode::Full);
         assert_eq!(wanted(&checked(&r.rx).have), [2, 5]);
         assert!(!part.exists());
@@ -5183,7 +5153,12 @@ pub(crate) mod tests {
         // a folder where the export's temporary file goes makes it fail
         let blocker = r.dir.join("test/b.pa-export");
         std::fs::create_dir_all(&blocker).unwrap();
-        let s2 = r.disk.new_storage(r.storage.save_path(), info.clone(), vec![4, 4, 4]);
+        let s2 = r.disk.storage_with_history(
+            r.storage.save_path(),
+            info.clone(),
+            vec![4, 4, 4],
+            r.storage.history.clone(),
+        );
         r.disk.async_check(&s2, CheckMode::Full);
         match next(&r.rx) {
             Completion::Checked { result, .. } => assert!(result.is_err(), "the export failed"),
@@ -5196,7 +5171,12 @@ pub(crate) mod tests {
         assert!(part.exists(), "the blocks stay in the part file");
 
         std::fs::remove_dir(&blocker).unwrap();
-        let s3 = r.disk.new_storage(r.storage.save_path(), info, vec![4, 4, 4]);
+        let s3 = r.disk.storage_with_history(
+            r.storage.save_path(),
+            info,
+            vec![4, 4, 4],
+            r.storage.history.clone(),
+        );
         r.disk.async_check(&s3, CheckMode::Full);
         assert_eq!(wanted(&checked(&r.rx).have), [2, 5]);
         assert!(!part.exists());
@@ -5245,8 +5225,8 @@ pub(crate) mod tests {
     fn moved_foreign(rx: &mpsc::Receiver<Completion>) -> (MoveStatus, String, Option<MoveError>, Vec<u32>) {
         loop {
             match next(rx) {
-                Completion::Moved { status, save_path, error, foreign, .. } => {
-                    break (status, save_path, error, foreign);
+                Completion::Moved { status, save_path, error, effects, .. } => {
+                    break (status, save_path, error, effects.foreign);
                 }
                 Completion::Write { error: None, .. }
                 | Completion::Hashed { verdict: HashVerdict::Passed, .. } => {}
@@ -5449,15 +5429,20 @@ pub(crate) mod tests {
         // a move onto FAT moves nothing and makes no folder there; elsewhere it moves
         let dest = dir.join("card").join("fat");
         let (status, path, error) =
-            move_storage(&other, &ctx, &s(&dest), MoveFlags::AlwaysReplaceFiles, &mut Vec::new());
+            move_storage(&other, &ctx, &s(&dest), MoveFlags::AlwaysReplaceFiles, &mut MoveEffects::default());
         assert_eq!((status, path), (MoveStatus::FatalDiskError, s(&dir.join("ntfs"))));
         let e = error.expect("refused");
         assert!(e.file.ends_with("big"), "{}", e.file);
         assert!(matches!(e.error, Error::Io { kind: io::ErrorKind::FileTooLarge, .. }), "{:?}", e.error);
         assert!(!dest.exists());
         let elsewhere = dir.join("ntfs2");
-        let (status, path, error) =
-            move_storage(&other, &ctx, &s(&elsewhere), MoveFlags::AlwaysReplaceFiles, &mut Vec::new());
+        let (status, path, error) = move_storage(
+            &other,
+            &ctx,
+            &s(&elsewhere),
+            MoveFlags::AlwaysReplaceFiles,
+            &mut MoveEffects::default(),
+        );
         assert_eq!((status, path), (MoveStatus::NoError, s(&elsewhere)), "{error:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -5514,8 +5499,13 @@ pub(crate) mod tests {
         // moved to a folder of the root file system: the move notes it, so the root is not
         // taken for the file system above an unmounted one
         let new = temp_dir("unmounted-moved");
-        let (status, path, error) =
-            move_storage(&r.storage, &ctx, &s(&new), MoveFlags::AlwaysReplaceFiles, &mut Vec::new());
+        let (status, path, error) = move_storage(
+            &r.storage,
+            &ctx,
+            &s(&new),
+            MoveFlags::AlwaysReplaceFiles,
+            &mut MoveEffects::default(),
+        );
         assert_eq!((status, path), (MoveStatus::NoError, s(&new)), "{error:?}");
         write(4).unwrap();
         assert!(new.join("test/c").exists());
@@ -5570,6 +5560,41 @@ pub(crate) mod tests {
         assert_eq!(m.running().len(), 2);
     }
 
+    fn copy_file(
+        src: &Path,
+        dst: &Path,
+        expected: FileMark,
+        cancel: &AtomicBool,
+        progress: &mut dyn FnMut(u64),
+    ) -> io::Result<FileMark> {
+        let dir = |path: &Path| delete::parent(path, path.parent().unwrap(), None).unwrap().unwrap();
+        moving::copy_file(&dir(src), src, expected, &dir(dst), dst, cancel, progress)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn failed_copies_leave_untouched_and_replaced_destinations_alone() {
+        let dir = temp_dir("copy-ownership");
+        let (src, dst) = (dir.join("a"), dir.join("b"));
+        let cancel = AtomicBool::new(false);
+        std::fs::write(&dst, b"existing").unwrap();
+        let other = FileMark::at(&dst).unwrap();
+        assert!(copy_file(&src, &dst, other, &cancel, &mut |_| {}).is_err());
+        assert_eq!(std::fs::read(&dst).unwrap(), b"existing");
+
+        std::fs::remove_file(&dst).unwrap();
+        std::fs::write(&src, b"payload").unwrap();
+        let err = copy_file(&src, &dst, FileMark::at(&src).unwrap(), &cancel, &mut |_| {
+            std::fs::rename(&dst, dir.join("partial")).unwrap();
+            std::fs::write(&dst, b"replacement").unwrap();
+            cancel.store(true, Ordering::Relaxed);
+        })
+        .unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::Interrupted);
+        assert_eq!(std::fs::read(&dst).unwrap(), b"replacement");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     #[test]
     fn copies_report_progress_and_stop_when_cancelled() {
         let dir = temp_dir("copy-file");
@@ -5578,13 +5603,17 @@ pub(crate) mod tests {
         std::fs::write(&src, &data).unwrap();
         let cancel = AtomicBool::new(false);
         let mut copied = 0;
-        copy_file(&src, &dst, &cancel, &mut |n| copied += n).unwrap();
+        let mark = |path| FileMark::read(&std::fs::File::open(path).unwrap()).unwrap();
+        let original = mark(&src);
+        let copied_mark = copy_file(&src, &dst, original, &cancel, &mut |n| copied += n).unwrap();
+        assert_eq!(copied_mark, mark(&dst));
+        assert!(!original.same_file(copied_mark));
         assert_eq!(copied, data.len() as u64);
         assert_eq!(std::fs::read(&dst).unwrap(), data);
         std::fs::remove_file(&dst).unwrap();
 
         cancel.store(true, Ordering::Relaxed);
-        let e = copy_file(&src, &dst, &cancel, &mut |_| {}).unwrap_err();
+        let e = copy_file(&src, &dst, original, &cancel, &mut |_| {}).unwrap_err();
         assert_eq!(e.kind(), io::ErrorKind::Interrupted);
         assert!(!dst.exists(), "no partial copy");
         assert!(src.exists());
@@ -5600,7 +5629,15 @@ pub(crate) mod tests {
         let (src, dst) = (deep.join("a".repeat(100)), deep.join("b".repeat(100)));
         std::fs::write(&src, b"long").unwrap();
         let mut copied = 0;
-        copy_file(&src, &dst, &AtomicBool::new(false), &mut |n| copied += n).unwrap();
+        let other = FileMark::read(&std::fs::File::open(&src).unwrap()).unwrap();
+        std::fs::rename(&src, dir.join("old")).unwrap();
+        std::fs::write(&src, b"long").unwrap();
+        let cancel = AtomicBool::new(false);
+        assert!(copy_file(&src, &dst, other, &cancel, &mut |_| {}).is_err());
+        assert!(!dst.exists(), "a replacement must not be copied as the original");
+        let current = FileMark::at(&src).unwrap();
+        let mark = copy_file(&src, &dst, current, &cancel, &mut |n| copied += n).unwrap();
+        assert_eq!(Some(mark), FileMark::at(&dst));
         assert_eq!(std::fs::read(&dst).unwrap(), b"long");
         assert_eq!(copied, 4);
         let _ = std::fs::remove_dir_all(&dir);
@@ -5618,6 +5655,10 @@ pub(crate) mod tests {
         for (i, (name, _)) in MOVE_FILES.iter().enumerate() {
             assert_eq!(std::fs::read(Path::new(&save).join("test").join(name)).unwrap(), r.contents[i]);
         }
+        assert!(r.disk.moves().is_empty());
+        r.disk.async_fence(&r.storage, FenceAction::Delete);
+        assert!(matches!(next(&r.rx), Completion::Fenced { error: None, .. }));
+        assert!(!Path::new(&save).join("test").exists());
         drop(r.disk);
         let _ = std::fs::remove_dir_all(&r.dir);
     }
@@ -5897,7 +5938,14 @@ pub(crate) mod tests {
         assert_eq!(&std::fs::read(&path).unwrap()[..2 * b], &all[..2 * b]);
         assert_eq!((w.held_bytes, ctx.hold.held()), (0, 0));
 
-        let s2 = Arc::new(Storage::new(91, s.save_path(), s.info.clone(), Vec::new(), Arc::default()));
+        let s2 = Arc::new(Storage::with_history(
+            91,
+            s.save_path(),
+            s.info.clone(),
+            Vec::new(),
+            Arc::default(),
+            s.history.clone(),
+        ));
         w.handle(write_job(&s2, &all, piece, 3, 0), &ctx);
         assert_eq!(w.held_bytes, b);
         w.handle(
@@ -5909,6 +5957,33 @@ pub(crate) mod tests {
         );
         assert_eq!((w.held_bytes, ctx.hold.held()), (0, 0));
         assert!(!path.exists(), "deleted, and the held block was not written after");
+        drop(r.disk);
+        let _ = std::fs::remove_dir_all(&r.dir);
+    }
+
+    #[test]
+    fn deleting_prevents_a_late_write_or_expiring_hold_overwriting_a_user_file() {
+        let piece = 4 * BLOCK_SIZE;
+        let mut r = rig("delete-late-write", &[("f", piece as usize)], piece);
+        let all = torrent_bytes(&r.contents);
+        let (tx, _rx) = mpsc::channel();
+        let ctx = hold_ctx(tx, 1 << 20);
+        let mut w = Worker::default();
+        let s = &r.storage;
+        w.handle(write_job(s, &all, piece, 0, 0), &ctx);
+        assert_eq!(w.held_bytes, BLOCK_SIZE as usize);
+        let path = r.dir.join("test/f");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, b"my file").unwrap();
+        // A stop immediately followed by deletion can leave another
+        // worker still holding a block for the previous storage.
+        let gone = r.disk.storage_with_history(s.save_path(), s.info.clone(), Vec::new(), s.history.clone());
+        r.disk.async_fence(&gone, FenceAction::Delete);
+        w.write_out(&ctx, |_| true);
+        ctx.hold.set(0);
+        w.handle(write_job(s, &all, piece, 0, 1), &ctx);
+        assert!(matches!(next(&r.rx), Completion::Fenced { error: None, .. }));
+        assert_eq!(std::fs::read(path).unwrap(), b"my file");
         drop(r.disk);
         let _ = std::fs::remove_dir_all(&r.dir);
     }

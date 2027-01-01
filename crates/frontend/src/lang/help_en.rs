@@ -90,8 +90,10 @@ helps! {
     PrefDontStart = "New torrents are added stopped and outside the queue, so nothing is downloaded until you start them.";
     /// frontend: crates/win32/src/app.rs (WM_COPYDATA activate_on_add), crates/gtk/src/app.rs
     PrefActivateWindow = "Brings the main window to the front when another program, such as a browser, hands Rookparcel a torrent. Off, only the Add New Torrent window comes up.";
+    /// frontend: crates/frontend/src/batch.rs and options.rs (GuiOptions::show_batch_dialog)
+    PrefShowBatchDialog = "Review two or more torrent files together. When off, add the group automatically with the defaults.";
     /// frontend: crates/win32/src/app.rs (add_magnet waits for the metadata), crates/win32/src/add.rs
-    PrefShowAddDialog = "Opens the Add New Torrent window for each torrent you add, to choose the folder and the files first; for a magnet link, once its file list has arrived. Off, torrents are added at once with the defaults.";
+    PrefShowAddDialog = "Choose the folder and files when adding one torrent. For a magnet link, the window opens once the file list arrives. When off, single torrents use the defaults.";
     /// frontend: crates/frontend/src/exclude.rs (mask: the file's own name, pad files, all-matching torrents; apply_to_new, Pending for magnets), patterns.rs (SkipPatterns: * ?, separators, no case), add.rs (FileTree::for_add)
     PrefExcludeNames = "Files whose names match one of these patterns are not downloaded: they start unchecked in torrents you add from now on. Separate the patterns with semicolons; * stands for any characters and ? for one, and case does not matter, as in *.lnk; Thumbs.db; *sample*. Only a file's own name counts, not its folders. You can still tick such a file in the Add New Torrent window, or later on the Files tab. A torrent whose every file matches is left alone.";
     /// frontend: crates/frontend/src/fake_check.rs (check: the rules, Level::Hold / Warn), fake_hold.rs (Checks: magnets in upload mode until their file list, the held and marked torrents)

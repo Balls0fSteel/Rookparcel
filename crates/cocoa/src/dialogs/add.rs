@@ -24,7 +24,7 @@
 //! "Download anyway" while one of them is to be downloaded.
 
 use std::cell::{Cell, RefCell};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
 
 use objc2::MainThreadMarker;
@@ -70,8 +70,7 @@ const PRIORITY: u8 = SORT + 3;
 /// The dialog's size when none is remembered.
 const SIZE: (f64, f64) = (840.0, 520.0);
 
-/// File > Add Torrent: an open panel for `.torrent` files (several at once), each through
-/// `Core::add_file`.
+/// File > Add Torrent: a single selection can include several files.
 pub fn open_files() {
     let Some(mtm) = MainThreadMarker::new() else { return };
     let pick = ui::Pick {
@@ -82,16 +81,25 @@ pub fn open_files() {
         ..ui::Pick::default()
     };
     let main = super::main_window();
-    super::open_panel(
-        main.as_deref(),
-        pick,
-        |paths| {
-            for p in paths {
-                add_path(&p);
-            }
-        },
-        mtm,
-    );
+    super::open_panel(main.as_deref(), pick, add_paths, mtm);
+}
+
+/// File picker, drag and drop, Finder and command line converge here.
+pub fn add_paths(paths: Vec<PathBuf>) {
+    if paths.is_empty() {
+        return;
+    }
+    if crate::lock::is_locked() {
+        use rookparcel_frontend::integration::mac::Target;
+        crate::lock::hold_targets(paths.into_iter().map(Target::File).collect());
+        return;
+    }
+    if paths.len() == 1 {
+        add_path(&paths[0]);
+    } else {
+        super::batch::open(paths);
+    }
+    apply(with_core(|c| c.events()));
 }
 
 /// A `.torrent` file on disk, through `Core::add_file` (the dialog, a message, or added).
@@ -247,11 +255,18 @@ pub fn script(op: &str) -> String {
     out
 }
 
+/// A sheet edits a batch row without adding it to the session.
+pub(super) struct Draft {
+    pub parent: Retained<NSWindow>,
+    pub done: Box<dyn FnOnce(Option<AddChoice>)>,
+}
+
 /// One open dialog; its handler owns it.
 struct Dialog {
     id: u16,
     /// The request, until OK or Cancel answers it.
     req: RefCell<Option<AddRequest>>,
+    draft: RefCell<Option<Draft>>,
     tree: Rc<RefCell<FileTree>>,
     window: Retained<NSWindow>,
     outline: Retained<NSOutlineView>,
@@ -260,6 +275,7 @@ struct Dialog {
     filter: Retained<NSSearchField>,
     /// "12 of 3,400 files" beside the filter, while it filters.
     count: Retained<NSTextField>,
+    remote: bool,
     save: Retained<NSComboBox>,
     name: Retained<NSTextField>,
     skip: Retained<NSButton>,
@@ -281,7 +297,7 @@ struct Dialog {
 }
 
 /// An editable combo box of `items` (the Save In folders, the labels).
-fn combo(
+pub(super) fn combo(
     items: &[String],
     value: &str,
     action: crate::commands::Command,
@@ -319,15 +335,45 @@ fn check_image(c: Check) -> Option<Retained<NSImage>> {
     NSImage::imageWithSystemSymbolName_accessibilityDescription(&ns(name), Some(&ui::nstext(description)))
 }
 
+/// A draft already has the exact priorities to show. The single-file dialog
+/// alone may deselect a suspicious file and announce that in its warning.
+fn initial_files(
+    ti: &rookparcel_core::metainfo::TorrentInfo,
+    setup: &fadd::Setup,
+) -> (FileTree, Option<fake_hold::AddWarning>) {
+    let mut files = FileTree::for_add(ti, setup);
+    let mut warning = if setup.fake_check { fake_hold::add_warning(ti, &setup.exclude) } else { None };
+    if let Some(w) = warning.as_mut().filter(|w| !w.unchecked.is_empty()) {
+        if setup.draft.is_some() {
+            w.unchecked.clear();
+        } else {
+            let mut mask = vec![false; files.num_files()];
+            for &i in &w.unchecked {
+                if let Some(m) = mask.get_mut(i) {
+                    *m = true;
+                }
+            }
+            files.uncheck(&mask);
+        }
+    }
+    (files, warning)
+}
+
 fn show(req: AddRequest, mtm: MainThreadMarker) {
+    editor(req, None, mtm);
+}
+
+pub(super) fn editor(req: AddRequest, draft: Option<Draft>, mtm: MainThreadMarker) {
     let id = super::new_id();
     let remote = peek(|c| c.is_remote()).unwrap_or(false);
     let ti = req.ti.clone();
     let setup = req.setup.clone();
 
     // Save In, Name, the options and Label
-    let save =
-        combo(&setup.save_dirs, setup.save_dirs.first().map_or("", String::as_str), cmd(id, SAVE_IN), mtm);
+    let choice = setup.draft.as_ref();
+    let folder =
+        choice.map_or_else(|| setup.save_dirs.first().map_or("", String::as_str), |c| c.save_path.as_str());
+    let save = combo(&setup.save_dirs, folder, cmd(id, SAVE_IN), mtm);
     layout::stretch(&save);
     layout::min_width(&save, 200.0);
     let browse = ui::button("\u{2026}", cmd(id, BROWSE), mtm);
@@ -335,16 +381,15 @@ fn show(req: AddRequest, mtm: MainThreadMarker) {
     // a folder on this computer means nothing to a remote server: the path is typed
     browse.setEnabled(!remote);
     let save_row = layout::hstack(&[&save, &browse], mtm);
-    let name = ui::field(ti.name(), "", mtm);
+    let name = ui::field(choice.and_then(|c| c.name.as_deref()).unwrap_or(ti.name()), "", mtm);
     let check = |s: &str, on: bool| ui::check(&ui::text(s), on, cmd(id, NOTHING), mtm);
-    let skip = check(tr!(AddSkipCheck), false);
+    let skip = check(tr!(AddSkipCheck), choice.is_some_and(|c| c.skip_hash_check));
     skip.setEnabled(!setup.in_session);
-    let start = check(tr!(AddStart), setup.start);
-    let top = check(tr!(AddTopOfQueue), false);
-    // off each time: not remembered between adds
-    let sequential = check(tr!(AddSequential), false);
-    let first_last = check(tr!(AddFirstLast), false);
-    let label = combo(&setup.labels, "", cmd(id, NOTHING), mtm);
+    let start = check(tr!(AddStart), choice.map_or(setup.start, |c| c.start));
+    let top = check(tr!(AddTopOfQueue), choice.is_some_and(|c| c.top_of_queue));
+    let sequential = check(tr!(AddSequential), choice.is_some_and(|c| c.sequential));
+    let first_last = check(tr!(AddFirstLast), choice.is_some_and(|c| c.first_last));
+    let label = combo(&setup.labels, choice.map_or("", |c| c.label.as_str()), cmd(id, NOTHING), mtm);
     ui::accessible_name(&save, tr!(AddSaveIn));
     ui::accessible_name(&browse, tr!(AddPickFolder));
     ui::accessible_name(&name, tr!(AddName));
@@ -395,19 +440,7 @@ fn show(req: AddRequest, mtm: MainThreadMarker) {
         ],
         mtm,
     );
-    // the files Preferences' "Do not download files named" matches start unchecked (D74), and
-    // those the fake download check flags when the rest is worth having (D93)
-    let warning = if setup.fake_check { fake_hold::add_warning(&ti, &setup.exclude) } else { None };
-    let mut files = FileTree::for_add(&ti, &setup);
-    if let Some(w) = warning.as_ref().filter(|w| !w.unchecked.is_empty()) {
-        let mut mask = vec![false; files.num_files()];
-        for &i in &w.unchecked {
-            if let Some(m) = mask.get_mut(i) {
-                *m = true;
-            }
-        }
-        files.uncheck(&mask);
-    }
+    let (files, warning) = initial_files(&ti, &setup);
     let tree = Rc::new(RefCell::new(files));
     let (scroll, outline, source) = files_outline(&tree, id, mtm);
     // Match FileTree::for_add without expanding a collapsed tree just to close it again.
@@ -457,9 +490,10 @@ fn show(req: AddRequest, mtm: MainThreadMarker) {
     body.setSpacing(20.0);
     layout::activate(&[right.bottomAnchor().constraintEqualToAnchor(&body.bottomAnchor())]);
     let again = check(tr!(AddDontShowAgain), false);
-    let ok = ui::button_tr(tr!(BtnOk), cmd(id, OK), mtm);
+    let ok = ui::button_tr(if draft.is_some() { tr!(BatchSave) } else { tr!(BtnOk) }, cmd(id, OK), mtm);
     let cancel = ui::button_tr(tr!(BtnCancel), cmd(id, CANCEL), mtm);
-    let buttons = super::buttons(&[&again], &cancel, &ok, mtm);
+    let leading: &[&NSView] = if draft.is_some() { &[] } else { &[&again] };
+    let buttons = super::buttons(leading, &cancel, &ok, mtm);
     let root = super::column(&[&body, &buttons], mtm);
     root.setSpacing(16.0);
     body.setContentHuggingPriority_forOrientation(
@@ -470,7 +504,9 @@ fn show(req: AddRequest, mtm: MainThreadMarker) {
     let window = super::window(&ui::text(tr!(AddTitle)), &root, Some(NSSize::new(w, h)), true, mtm);
     window.setInitialFirstResponder(Some(&ok));
 
+    let parent = draft.as_ref().map(|d| d.parent.clone());
     let d = Rc::new(Dialog {
+        draft: RefCell::new(draft),
         id,
         req: RefCell::new(Some(req)),
         tree,
@@ -479,6 +515,7 @@ fn show(req: AddRequest, mtm: MainThreadMarker) {
         files: source,
         filter,
         count,
+        remote,
         save,
         name,
         skip,
@@ -501,8 +538,12 @@ fn show(req: AddRequest, mtm: MainThreadMarker) {
     super::set_handler(id, move |act| handler.act(act));
     super::test_accept(id, OK);
     d.update_size();
-    window.center();
-    window.makeKeyAndOrderFront(None);
+    if let Some(parent) = parent {
+        parent.beginSheet_completionHandler(&window, None);
+    } else {
+        window.center();
+        window.makeKeyAndOrderFront(None);
+    }
 }
 
 /// The file tree: Name (check box and name), Size, Priority, over the tree's nodes (an item's id
@@ -679,7 +720,8 @@ impl Dialog {
 
     /// OK: the choices, or a word about the Save In folder.
     fn ok(&self, mtm: MainThreadMarker) {
-        let save_path = match fadd::save_folder(&ui::value(&self.save)) {
+        let folder = if self.draft.borrow().is_some() { fadd::draft_folder } else { fadd::save_folder };
+        let save_path = match folder(&ui::value(&self.save)) {
             Ok(dir) => dir,
             Err(e) => {
                 super::tell(Some(&self.window), ui::Style::Warning, &e, "", mtm);
@@ -706,8 +748,8 @@ impl Dialog {
         self.answer(Some(choice), ui::checked(&self.again), true);
     }
 
-    /// OK (`choice`), Cancel or the window's close: the request goes to `Core::finish_add` once,
-    /// the window closes (unless it is closing already), and a magnet's next dialog opens.
+    /// Return a sheet's choices to its batch. Standalone dialogs answer
+    /// `Core::finish_add` once and open the next magnet dialog if needed.
     fn answer(&self, choice: Option<AddChoice>, dont_show_again: bool, close: bool) {
         let Some(req) = self.req.borrow_mut().take() else { return };
         let content = self.window.contentLayoutRect().size;
@@ -715,10 +757,15 @@ impl Dialog {
         if let Some(o) = self.observer.borrow_mut().take() {
             super::forget(&o);
         }
+        super::retire(self.id);
+        if let Some(draft) = self.draft.take() {
+            draft.parent.endSheet(&self.window);
+            (draft.done)(choice);
+            return;
+        }
         if close {
             self.window.close();
         }
-        super::retire(self.id);
         let done = with_core(|c| {
             fadd::remember_dialog(c.prefs_mut(), size, dont_show_again);
             let next = c.finish_add(req, choice);
@@ -934,13 +981,15 @@ impl Dialog {
     fn update_size(&self) {
         let (selected, all) = self.tree.borrow().sizes();
         let mut text = fadd::size_text(selected, all);
-        if let Some(free) = free_space(&ui::value(&self.save)) {
-            text.push(' ');
-            text.push_str(&tr!(AddDiskSpace, free = fmt::size(free)));
+        if !self.remote {
+            if let Some(free) = free_space(&ui::value(&self.save)) {
+                text.push(' ');
+                text.push_str(&tr!(AddDiskSpace, free = fmt::size(free)));
+            }
         }
         self.size.setStringValue(&ns(&text));
         // OK downloads a file the fake download check flagged: it says so (D93)
-        if let Some(w) = &self.warning {
+        if let Some(w) = self.warning.as_ref().filter(|_| self.draft.borrow().is_none()) {
             let anyway = w.downloads_flagged(&self.tree.borrow().file_priorities());
             let title = ui::text(if anyway { tr!(FcDownloadAnyway) } else { tr!(BtnOk) });
             if self.ok.title().to_string() != title {
@@ -1007,7 +1056,9 @@ fn free_space(dir: &str) -> Option<u64> {
 
 #[cfg(test)]
 mod tests {
-    use super::free_space;
+    use super::*;
+    use rookparcel_core::{DownloadPriority as P, metainfo::TorrentInfo};
+    use rookparcel_frontend::{options::GuiOptions, prefs::Prefs};
 
     #[test]
     fn free_space_stays_on_the_destination_volume() {
@@ -1016,5 +1067,42 @@ mod tests {
         assert_eq!(free_space("\"/volumes/rookparcel-missing-test-volume\""), None);
         let new_folder = std::env::temp_dir().join("rookparcel-new-folder/subfolder");
         assert!(free_space(&new_folder.to_string_lossy()).is_some());
+    }
+
+    #[test]
+    fn draft_keeps_priorities_and_does_not_claim_to_have_unchecked_files() {
+        let film = "Film.2022.1080p.BluRay.mkv";
+        let name = "Film 2022 1080p BluRay";
+        let pieces = "a".repeat(20 * 4_003_000_000_usize.div_ceil(16_777_216));
+        let bytes = format!(
+            "d4:infod5:filesld6:lengthi4000000000e4:pathl{}:{film}ee\
+             d6:lengthi3000000e4:pathl19:Codec Installer.exeeee4:name{}:{name}\
+             12:piece lengthi16777216e6:pieces{}:{pieces}ee",
+            film.len(),
+            name.len(),
+            pieces.len()
+        );
+        let ti = TorrentInfo::from_bytes(bytes.as_bytes()).unwrap();
+        let prefs = Prefs::default();
+        let mut setup = fadd::Setup::new(&GuiOptions::load(&prefs, "Downloads"), &prefs, vec![]);
+        setup.fake_check = true;
+        let (single, warning) = initial_files(&ti, &setup);
+        assert_eq!(single.file_priorities(), [P::NORMAL, P::DONT_DOWNLOAD]);
+        assert_eq!(warning.unwrap().intro(), tr!(AddSuspicious));
+
+        setup.draft = Some(Box::new(AddChoice {
+            save_path: "Downloads".into(),
+            name: None,
+            file_priorities: vec![P::TOP, P::NORMAL],
+            start: true,
+            skip_hash_check: false,
+            top_of_queue: false,
+            label: String::new(),
+            sequential: false,
+            first_last: false,
+        }));
+        let (draft, warning) = initial_files(&ti, &setup);
+        assert_eq!(draft.file_priorities(), [P::TOP, P::NORMAL]);
+        assert_eq!(warning.unwrap().intro(), tr!(AddSuspiciousAll));
     }
 }

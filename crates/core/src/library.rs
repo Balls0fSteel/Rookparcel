@@ -89,10 +89,13 @@ pub fn write(dir: &Path, root: Option<&Path>, torrents: &[LibraryTorrent]) -> Re
     crate::store::write_new(dir, root, &parts)
 }
 
-/// A record without what a backup leaves out: the peers, the check point and the info.
+/// Leave peers, check progress, local file identities and the info dictionary out of backups.
 fn clean(mut r: ResumeData) -> ResumeData {
     r.peers = Default::default();
     r.check_point = None;
+    r.file_marks.clear();
+    r.folder_marks.clear();
+    r.folders_checked = false;
     r.info = None;
     r
 }
@@ -237,6 +240,9 @@ impl TorrentRecord {
         r.pieces = None;
         r.unfinished.clear();
         r.check_point = None;
+        r.file_marks.clear();
+        r.folder_marks.clear();
+        r.folders_checked = false;
         for path in r.mapped_files.values_mut() {
             let mut out = String::new();
             for part in path.split(['/', '\\']).filter(|p| !p.is_empty()) {
@@ -738,7 +744,11 @@ mod tests {
         nothing.0.unfinished.clear();
         nothing.distrust();
         assert!(nothing.0.paused && !nothing.0.stop_when_ready);
+        t.0.file_marks = crate::disk::FileRecord::decode(&[1; 56]);
+        t.0.folder_marks = crate::disk::FolderMark::decode(&[1; 48]);
         t.distrust();
+        assert!(t.0.file_marks.is_empty());
+        assert!(t.0.folder_marks.is_empty());
         assert!(!t.0.paused && t.0.stop_when_ready && t.0.pieces.is_none());
         let p = t.magnet_params();
         assert!(
@@ -894,12 +904,15 @@ mod tests {
     fn read_and_write_a_library() {
         let dir = crate::disk::tests::temp_dir("library-rw");
         let rec = sample();
-        let t = LibraryTorrent {
+        let mut t = LibraryTorrent {
             key: rec.key(),
             record: rec.clone(),
             info: Some(b"d4:name1:xe".to_vec()),
             layers: Some(b"de".to_vec()),
         };
+        // The local store has a file record. The exported library must omit it.
+        t.record.0.file_marks = crate::disk::FileRecord::decode(&[1; 112]);
+        t.record.0.folder_marks = crate::disk::FolderMark::decode(&[1; 48]);
         write(&dir, None, std::slice::from_ref(&t)).unwrap();
         // a second write into the same folder is refused
         assert!(write(&dir, None, std::slice::from_ref(&t)).is_err());
@@ -927,5 +940,7 @@ mod tests {
         // not a resume database
         std::fs::write(empty.join("resume.db"), b"d3:fooi1ee").unwrap();
         assert!(read(&empty, None).is_err());
+        std::fs::remove_dir_all(empty).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

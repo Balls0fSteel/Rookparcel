@@ -246,8 +246,8 @@ Once, before the first tag after the rename:
      should read "In publishing", then "In the Store". Then open the Store listing and install
      from the Store once.
    - **winget:** [`winget.yml`](../.github/workflows/winget.yml) opens the winget-pkgs pull
-     request when the release is published, once `WINGET_SUBMIT` and `WINGET_TOKEN` are set;
-     until then submit by hand ([packaging/winget](../packaging/winget/README.md)). Check that
+     request on Windows releases. If it fails, check `WINGET_TOKEN` expiry and
+     [manual submission steps](../packaging/winget/README.md). Check that
      the pull request was opened, passes validation and is merged (a community moderator
      approves it, often days later); `winget show DukeCorp1996.Rookparcel` then lists the version.
      The pull request should list x64 and arm64 installers (D106), each for user and machine

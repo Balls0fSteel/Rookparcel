@@ -30,11 +30,11 @@ Es gilt für Torrents, die ab jetzt fertig werden; früher fertig gewordene Torr
 
 ### Einen Torrent selbst verschieben
 
-Klicken Sie mit der rechten Maustaste auf Torrents und wählen Sie **Erweitert > Speicherort festlegen...**, um einen Ordner zu wählen und ihre Dateien dorthin zu verschieben. Gleichnamige Dateien, die schon in diesem Ordner liegen, werden ersetzt. Der Eintrag ist grau, solange der Torrent bereits verschoben wird. Eine einzelne Datei eines Torrents lässt sich mit **Verschieben...** im Reiter „Dateien“ verschieben: siehe [Torrent-Details und Dateien](Torrent-Details-und-Dateien).
+Klicken Sie mit der rechten Maustaste auf Torrents und wählen Sie **Erweitert > Speicherort festlegen...**, um einen Ordner zu wählen und ihre Dateien dorthin zu verschieben. Wählen Sie einen Ordner, in dem gleichnamige Dateien ersetzt werden dürfen. Der Eintrag ist grau, solange der Torrent bereits verschoben wird. Eine einzelne Datei eines Torrents lässt sich mit **Verschieben...** im Reiter „Dateien“ verschieben: siehe [Torrent-Details und Dateien](Torrent-Details-und-Dateien).
 
 ### Schließen, während Dateien verschoben werden
 
-Wenn Sie beenden, während Dateien verschoben werden, wartet das Schließen-Fenster mit Fortschrittsanzeige auf die Verschiebungen, denn ein Abbruch mittendrin könnte einen Torrent halb in dem einen und halb in dem anderen Ordner zurücklassen. **Jetzt beenden** fragt zuerst nach und sagt, was es rückgängig machen würde: Die Dateien des Torrents bleiben im alten Ordner, was in den neuen kopiert wurde, wird gelöscht, und Sie können ihn später erneut verschieben.
+Rookparcel wartet normalerweise, bis alle Dateien verschoben sind. **Jetzt beenden** fragt vor dem Abbruch nach. Bei Änderungen während des Verschiebens können in beiden Ordnern Dateien verbleiben. Hinweise zur Wiederherstellung finden Sie unter [Torrents verwalten](Torrents-verwalten).
 
 ### Unvollständige Dateien und .!ut
 
@@ -51,7 +51,7 @@ Wenn Sie beenden, während Dateien verschoben werden, wartet das Schließen-Fens
 
 **Wenn Sie von µTorrent oder qBittorrent kommen.** Ob das Kästchen angehakt ist oder nicht: Eine Datei, die unter dem erwarteten Namen fehlt, wird mit `.!ut` (dem Suffix von µTorrent) und mit `.!qB` (qBittorrents „Append .!qB extension to incomplete files“) gesucht. Ein [importierter](Import-aus-uTorrent-und-qBittorrent) oder erneut hinzugefügter Torrent, bei dem **Speichern in** auf seinen alten Ordner gesetzt ist, macht deshalb mit seinen Teildateien weiter, statt von vorn anzufangen. Sie werden dann in den Namen umbenannt, den Rookparcel ihnen gibt: `.!ut`, solange sie unfertig sind und das Kästchen angehakt ist, sonst der einfache Name. qBittorrents separater Ordner für unvollständige Dateien und seine `.unwanted`-Ordner werden nicht durchsucht.
 
-**Entfernen und > Daten löschen** löscht eine `.!ut`- oder `.!qB`-Datei nur, wenn sie Daten dieses Torrents enthält: Rookparcel hat in sie geschrieben, oder Teile darin haben ihre Prüfung bestanden (oder Rookparcel hat sie mit [Speicherplatz für alle Dateien vorab belegen](#dateien-vorab-belegen) angelegt). Eine Teildatei dieses Namens, die der Torrent nie berührt hat (die eines anderen Programms oder eine aufgenommene, aber noch nicht geprüfte), bleibt erhalten, und das Protokoll nennt sie.
+*Neu in 1.3.70 (noch nicht veröffentlicht).* **Entfernen und > Daten löschen** wendet auf Dateien mit `.!ut` oder `.!qB` dieselben [Prüfungen](Torrents-verwalten#torrents-entfernen) an wie auf andere Dateien. Rookparcel erfasst die Dateien, die es selbst anlegt, auch mit [Speicherplatz für alle Dateien vorab belegen](#dateien-vorab-belegen). Bei einer vorhandenen Datei muss die Größe stimmen und alle zugehörigen Teile müssen die Prüfung bestehen.
 
 ### Dateien vorab belegen
 

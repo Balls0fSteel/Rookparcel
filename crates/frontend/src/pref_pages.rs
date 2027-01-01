@@ -687,6 +687,12 @@ pub fn pages(features: Features) -> Vec<Page> {
             |o| o.gui.show_add_dialog,
             |o, v| o.gui.show_add_dialog = v,
         )),
+        F(checkbox(
+            "ui.show_batch_dialog",
+            S::PrefShowBatchDialog,
+            |o| o.gui.show_batch_dialog,
+            |o, v| o.gui.show_batch_dialog = v,
+        )),
         // D74, `exclude`: the patterns under their box
         F(checkbox(
             EXCLUDE_NAMES,
@@ -2101,7 +2107,7 @@ mod tests {
         assert_eq!(page_of(&pages, EXCLUDE_NAMES).map(|p| p.key), Some("ui"));
         let ui: Vec<&str> = fields(&pages[1..2]).map(|f| f.key).collect();
         let at = ui.iter().position(|k| *k == "ui.show_add_dialog").unwrap();
-        assert_eq!(ui[at + 1..at + 3], [EXCLUDE_NAMES, EXCLUDE_LIST]);
+        assert_eq!(ui[at + 1..at + 4], ["ui.show_batch_dialog", EXCLUDE_NAMES, EXCLUDE_LIST]);
         assert_eq!(fields_by(&pages, EXCLUDE_LIST).help_key(), Some(H::PrefExcludeNames));
         assert_eq!(fields_by(&pages, EXCLUDE_NAMES).label, Some(S::PrefExcludeNames));
 

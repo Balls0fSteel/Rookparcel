@@ -129,6 +129,8 @@ Rookparcel puede vigilar una carpeta y añadir cada archivo `.torrent` nuevo que
 
 Rookparcel añade un archivo nuevo unos segundos después de que deje de cambiar, sin la ventana Añadir nuevo torrent. Un archivo cargado se renombra a `.torrent.loaded`, o se borra cuando **Borrar los .torrent cargados** está activada. Los problemas se escriben en la [pestaña Registro](Detalles-y-archivos-del-torrent#registro).
 
+*Novedad de la versión 1.3.73 (aún sin publicar).* Si el archivo cambia después de la lectura y antes de que se le cambie el nombre o se borre, Rookparcel lo deja en su sitio. Si el nombre con la extensión `.torrent.loaded` ya está ocupado, Rookparcel conserva ambos archivos con sus nombres originales.
+
 La misma página puede guardar una copia de cada archivo `.torrent` añadido (**Guardar los .torrent en:**). Consulte [Disco y almacenamiento](Disco-y-almacenamiento) y la [Referencia de preferencias](Referencia-de-preferencias).
 
 ## En la versión GTK (Linux, BSD)

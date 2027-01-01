@@ -78,6 +78,8 @@ More: [Tray, notifications and startup](Tray-notifications-and-startup), [Adding
 | **Automatically load .torrents from:** | Watches this folder and adds each new `.torrent` file put there, without the Add New Torrent window. A loaded file is renamed to `.torrent.loaded`. |
 | **Delete loaded .torrents** | Deletes an automatically loaded `.torrent` file once its torrent is added, instead of renaming it. |
 
+*New in 1.3.73 (not in a published release yet).* If the destination name is taken, Rookparcel reuses an identical copy or tries a numbered name such as `film.1.torrent`. If it detects that the stored file changed, it leaves it in place. After a restart it looks up the copy by name and info-hash, so it cannot detect every earlier edit.
+
 More: [Disk and storage](Disk-and-storage), [Adding torrents](Adding-torrents), [Queueing and seeding](Queueing-and-seeding).
 
 ## Connection

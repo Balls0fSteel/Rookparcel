@@ -62,6 +62,16 @@ Az Új torrent hozzáadása ablakban az **A sor elejére** jelölőnégyzet az �
 - Az **Eltávolítás** (<kbd>Del</kbd>) kiveszi a torrenteket a listából. A letöltött adatok a lemezen maradnak.
 - Az **Eltávolítás és > Adatok törlése** (<kbd>Shift</kbd>+<kbd>Del</kbd>) kiveszi őket, és törli a letöltött fájlokat is. Windowson a fájlok kikerülik a Lomtárat, onnan nem állíthatók vissza. A `.!ut` vagy `.!qB` végződésű részleges fájlt, amelyről a Rookparcel nem tudja megállapítani, hogy ennek a torrentnek az adatait tartalmazza, megtartja; lásd a [Lemez és tárolás](Lemez-és-tárolás#befejezetlen-fájlok-és-a-ut) oldalt.
 
+Az adatok törlésekor a Rookparcel a torrent fájllistája alapján jár el. Törli a torrent üresen maradt mappáit, de a mentési mappát megtartja. Ha régebbi verziót használ, és a listán szereplő valamelyik fájl helyére saját fájlt tett, ezt a fájlt törlés előtt helyezze át máshová.
+
+*Újdonság az 1.3.70-es verzióban (még nem jelent meg).* Törlés előtt a Rookparcel összeveti a listán szereplő fájl azonosítóját, méretét és utolsó módosításának időpontját a mentett értékekkel. Ha bármelyik érték eltér vagy hiányzik, a fájl megmarad, az ok pedig bekerül a Naplóba. Ez a régebbi verziókból származó fájlokra is vonatkozik, amíg a Rookparcel egy sikeres ellenőrzés, például a **Kényszerített ellenőrzés** után nem rögzíti az értékeket.
+
+Törléskor a Rookparcel nem ellenőrzi újra a fájl tartalmát. Ha ugyanazt a fájlt úgy szerkeszti, hogy a mérete és a módosítás időpontja változatlan marad, a módosítás észrevétlen maradhat.
+
+*Újdonság az 1.3.68-as és az 1.3.69-es verzióban (még nem jelentek meg).* A Rookparcel minden platformon törli a torrent azon mappáit is, amelyekben már csak a `.DS_Store`, a `Thumbs.db` és a `desktop.ini` fájlok közül maradt egy vagy több. Ha más fájl, hivatkozás vagy akár egy üres almappa is maradt, a mappa és a metaadatfájlok megmaradnak. A Rookparcel nem keres törlendő fájlokat az Ön által létrehozott mappákban.
+
+*Újdonság az 1.3.71-es verzióban (még nem jelent meg).* A Rookparcel csak azokat a mappákat törli, amelyeket maga hozott létre, vagy amelyekben az első ellenőrzéskor minden eredeti adatot hiánytalannak és hibátlannak talált. A már eleve üres, a lecserélt és a nem azonosítható mappákat megtartja. Egy későbbi ellenőrzés igazolhatja a fájl épségét, de ettől a mappa még nem válik törölhetővé. A letöltött fájlra mutató új merev hivatkozás akkor is megmarad, ha metaadatfájl vagy részleges letöltés nevét viseli. Az üres fájlokban nincs ellenőrizhető adat, így a Rookparcel csak azokat törli, amelyeket maga hozott létre.
+
 Ha a **Torrentek eltávolításának megerősítése** be van kapcsolva (Tulajdonságok > Felület, alapértelmezés szerint be van kapcsolva), a Rookparcel előbb rákérdez, és közli, hogy a fájlok is törlődnek-e. Kikapcsolva az Eltávolítás azonnal végrehajtódik.
 
 ## Kényszerített ellenőrzés
@@ -82,9 +92,11 @@ A **Tracker frissítése** most felveszi a kapcsolatot a torrent trackereivel, a
 2. Válassza a **Haladó > Letöltési hely megadása...** parancsot.
 3. Válassza ki az új mappát.
 
-A Rookparcel áthelyezi oda a fájlokat, és az új helyről folytatja a megosztást vagy a letöltést. Az állapot közben **Áthelyezés**, és a menüpont szürke azon a torrenten, amelynek az áthelyezése már folyamatban van. Az azonos nevű fájlokat az új mappában lecseréli.
+A Rookparcel áthelyezi a fájlokat, és az új mappából folytatja a megosztást vagy a letöltést. Az állapot közben **Áthelyezés**. Válasszon olyan mappát, ahol nincs megőrzendő azonos nevű fájl. A Rookparcel általában lecseréli az azonos nevű fájlokat.
 
-Ha kilép, miközben fájlok mozognak, a Rookparcel megvárja az áthelyezések végét, és mutatja az előrehaladásukat. A **Kilépés most** megszakít egy áthelyezést: a fájljai a régi mappában maradnak, a már átmásolt részek pedig törlődnek. Helyezze át újra később.
+*Újdonság az 1.3.72-es verzióban (még nem jelent meg).* A Rookparcel az eredeti fájlok törlése előtt újra ellenőrzi a fájlokat és a mappákat. Ha változást észlel, megtartja az érintett fájlokat. macOS alatt FAT vagy exFAT fájlrendszerre való áthelyezéskor a másolatnak elegendő helyre és a célmappában szabad fájlnévre van szükség, még ugyanazon a meghajtón is. Ha egy Mac-fájl az erőforráságában (resource fork) is tartalmaz adatokat, a Rookparcel csak APFS vagy HFS+ kötetre másolja. Más esetben a fájlt az eredeti helyén hagyja.
+
+Ha áthelyezés közben lép ki, a Rookparcel megvárja a művelet végét, és jelzi az előrehaladást. A **Kilépés most** hatására megpróbálja megszakítani és visszavonni az áthelyezést. Ha egy fájl nem állítható vissza biztonságosan, az újabb próbálkozás előtt ellenőrizze mindkét mappát és a naplót. A `.rp-move-*.bak` nevű rejtett fájl a célmappában korábban ott lévő fájlt tartalmazza.
 
 A kész letöltések automatikus áthelyezéséhez lásd a **Kész letöltések áthelyezése ide:** beállítást a [Lemez és tárolás](Lemez-és-tárolás) oldalon.
 

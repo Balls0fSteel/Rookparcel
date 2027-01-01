@@ -79,6 +79,8 @@ Más información: [Bandeja, notificaciones e inicio](Bandeja-notificaciones-e-i
 | **Cargar automáticamente los .torrent de:** | Vigila esta carpeta y añade cada archivo `.torrent` nuevo que se ponga en ella, sin la ventana Añadir nuevo torrent. Un archivo cargado pasa a llamarse `.torrent.loaded`. |
 | **Borrar los .torrent cargados** | Borra un archivo `.torrent` cargado automáticamente cuando su torrent ya está añadido, en lugar de cambiarle el nombre. |
 
+*Novedad de la versión 1.3.73 (aún sin publicar).* Si el nombre de destino ya está ocupado, Rookparcel reutiliza una copia idéntica o prueba con un nombre numerado como `film.1.torrent`. Si detecta un cambio en el archivo guardado, lo deja en su sitio. Tras reiniciar, busca la copia por el nombre y el hash de información, por lo que algunos cambios anteriores pueden pasar inadvertidos.
+
 Más información: [Disco y almacenamiento](Disco-y-almacenamiento), [Añadir torrents](Añadir-torrents), [Cola y siembra](Cola-y-siembra).
 
 ## Conexión

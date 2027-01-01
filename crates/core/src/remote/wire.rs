@@ -362,19 +362,21 @@ wire_unit!(MixedModeAlgorithm { PreferTcp, PeerProportional });
 wire_unit!(ProxyType { None, Socks4, Socks5, Socks5Pw, Http, HttpPw });
 wire_unit!(NetworkStatus { Any, Bound, Missing, Waiting, Held });
 
-/// Structs travel as the list of their fields.
+/// Structs travel as the list of their fields. A trailing flag may be absent
+/// on older senders. Readers already ignore unknown trailing fields.
 macro_rules! wire_struct {
-    ($t:ident { $($f:ident),* $(,)? }) => {
+    ($t:ident { $($f:ident),* $(,)? $(; $flag:ident)? }) => {
         impl Wire for $t {
             fn put(&self, e: &mut Enc) {
-                let $t { $($f),* } = self;
+                let $t { $($f,)* $($flag)? } = self;
                 e.list();
                 $( $f.put(e); )*
+                $( if *$flag { $flag.put(e); } )?
                 e.end();
             }
             fn get(n: Node<'_>) -> Option<Self> {
                 let mut f = Fields::of(n)?;
-                Some($t { $($f: f.next()?,)* })
+                Some($t { $($f: f.next()?,)* $($flag: f.next().unwrap_or(false),)? })
             }
         }
     };
@@ -445,6 +447,7 @@ wire_struct!(TorrentStatus {
     upload_limit,
     connections_limit,
     uploads_limit,
+    ; remote_held
 });
 wire_struct!(SessionStats {
     dht_nodes,

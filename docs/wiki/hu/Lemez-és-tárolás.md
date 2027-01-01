@@ -30,11 +30,11 @@ A mostantól befejeződő torrentekre vonatkozik; a korábban befejezettek a hel
 
 ### Torrent áthelyezése kézzel
 
-Kattintson jobb gombbal a torrentekre, és válassza a **Haladó > Letöltési hely megadása...** parancsot, hogy kiválasszon egy mappát, és a fájljaikat oda helyezze. Az ugyanolyan nevű, már ott lévő fájlokat felülírja. A tétel szürke, amíg a torrent áthelyezése már folyamatban van. A torrent egyetlen fájlja a Fájlok lap **Áthelyezés...** parancsával helyezhető át: lásd [Torrent-részletek és fájlok](Torrent-részletek-és-fájlok).
+Kattintson jobb gombbal a torrentekre, és válassza a **Haladó > Letöltési hely megadása...** parancsot, hogy kiválasszon egy mappát, és a fájljaikat oda helyezze. Olyan mappát válasszon, ahol az azonos nevű fájlok felülírhatók. A tétel szürke, amíg a torrent áthelyezése már folyamatban van. A torrent egyetlen fájlja a Fájlok lap **Áthelyezés...** parancsával helyezhető át: lásd [Torrent-részletek és fájlok](Torrent-részletek-és-fájlok).
 
 ### Kilépés fájlok áthelyezése közben
 
-Ha kilép, miközben fájlokat helyeznek át, a záródó ablak megvárja az áthelyezéseket, a haladásukkal együtt, mert félúton megállva egy torrent fél részben az egyik, fél részben a másik mappában maradhatna. A **Kilépés most** előbb rákérdez, és megmondja, mit vonna vissza: a torrent fájljai a régi mappában maradnak, az új helyre már átmásolt részek törlődnek, és később újra áthelyezheti.
+A Rookparcel általában megvárja az áthelyezések végét. A **Kilépés most** megszakítás előtt megerősítést kér. Ha áthelyezés közben valami megváltozik, mindkét mappában maradhatnak fájlok. A helyreállításról a [Torrentek kezelése](Torrentek-kezelése) oldalon olvashat.
 
 ### Befejezetlen fájlok és a .!ut
 
@@ -51,7 +51,7 @@ Ha kilép, miközben fájlokat helyeznek át, a záródó ablak megvárja az át
 
 **µTorrentből vagy qBittorrentből érkezve.** Akár be van jelölve a négyzet, akár nem, a várt néven hiányzó fájlt a `.!ut` (a µTorrent toldaléka) és a `.!qB` (a qBittorrent „Append .!qB extension to incomplete files” beállítása) névvel is megkeresi. Az [importált](Importálás-uTorrentből-és-qBittorrentből) vagy a **Mentés ide** mezőben a régi mappájával újra hozzáadott torrent ezért a részleges fájljaiból folytatódik, ahelyett hogy elölről kezdené. Ezeket utána átnevezi arra a névre, amelyet a Rookparcel ad nekik: a `.!ut` névre, amíg befejezetlenek és a négyzet be van jelölve, egyébként a sima névre. A qBittorrent külön mappájában a befejezetlen fájlok, valamint a `.unwanted` mappák között nem keres.
 
-Az **Eltávolítás és > Adatok törlése** a `.!ut` vagy `.!qB` fájlt csak akkor törli, ha az ennek a torrentnek az adatait tartalmazza: a Rookparcel írt bele, vagy a benne lévő darabok átmentek az ellenőrzésen (vagy a Rookparcel a [Hely előzetes lefoglalása minden fájlnak](#fájlok-előzetes-lefoglalása) beállítással hozta létre). Az ilyen nevű részleges fájlt, amelyhez a torrent soha nem nyúlt (másik programé, vagy felvett, de még nem ellenőrzött), megtartja, és a Napló megnevezi.
+*Újdonság az 1.3.70-es verzióban (még nem jelent meg).* Az **Eltávolítás és > Adatok törlése** a `.!ut` és `.!qB` végű fájlokon is ugyanazokat az [ellenőrzéseket](Torrentek-kezelése#torrentek-eltávolítása) végzi el, mint a többi fájlon. A Rookparcel rögzíti az általa létrehozott fájlok adatait, akkor is, ha a [Hely előzetes lefoglalása minden fájlnak](#fájlok-előzetes-lefoglalása) beállítás aktív. Meglévő fájl esetén a méretnek egyeznie kell az elvárt mérettel, és minden érintett darabnak át kell mennie az ellenőrzésen.
 
 ### Fájlok előzetes lefoglalása
 

@@ -156,6 +156,9 @@ pub struct TorrentStatus {
     /// `uploads_limit`); `None` = no limit of its own.
     pub connections_limit: Option<u32>,
     pub uploads_limit: Option<u32>,
+    /// Display only. The remote server owns the suspicious torrent hold.
+    /// Paused upload mode alone can also mean a scheduler or metadata wait.
+    pub remote_held: bool,
 }
 
 impl TorrentStatus {

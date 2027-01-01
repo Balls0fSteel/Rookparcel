@@ -181,7 +181,12 @@ impl Rig {
     fn restart_with(&mut self, incomplete: &[bool], prio: Vec<u8>) {
         self.disk.async_fence(&self.storage, FenceAction::Release);
         while !matches!(next(&self.rx), Completion::Fenced { .. }) {}
-        self.storage = self.disk.new_storage(self.storage.save_path(), self.info.clone(), prio);
+        self.storage = self.disk.storage_with_history(
+            self.storage.save_path(),
+            self.info.clone(),
+            prio,
+            self.storage.history.clone(),
+        );
         self.storage.init_names(incomplete);
     }
 
@@ -620,30 +625,784 @@ fn moves_take_the_files_under_the_names_they_have() {
     assert!(r.check(CheckMode::Full).have.all_set());
 }
 
+fn set_mtime(path: &Path, time: std::time::SystemTime) {
+    std::fs::File::options().write(true).open(path).unwrap().set_modified(time).unwrap();
+}
+
 #[test]
-fn deleting_removes_suffixed_files_and_our_leftovers() {
+fn deleting_checks_identity_length_and_exact_time_independently() {
+    let names = ["replaced", "edited", "truncated", "appended", "unchanged", "desktop.ini"];
+    let sizes: Vec<_> = names.iter().map(|name| (*name, 8)).collect();
+    let r = rig("delete-evidence", &sizes, Vec::new());
+    r.write(&[0]);
+    r.disk.pool.release(r.storage.id);
+    for name in ["replaced", "desktop.ini"] {
+        let path = r.path(name);
+        let time = path.metadata().unwrap().modified().unwrap();
+        std::fs::rename(&path, r.dir.join(name)).unwrap();
+        std::fs::write(&path, b"my files").unwrap();
+        set_mtime(&path, time);
+        assert_eq!(path.metadata().unwrap().modified().unwrap(), time);
+    }
+    let edited = r.path("edited");
+    std::fs::write(&edited, b"my files").unwrap();
+    set_mtime(&edited, std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000));
+    for (name, data) in [("truncated", "short"), ("appended", "more than eight")] {
+        let path = r.path(name);
+        let time = path.metadata().unwrap().modified().unwrap();
+        std::fs::write(&path, data).unwrap();
+        set_mtime(&path, time);
+    }
+    std::fs::write(r.path(".DS_Store"), b"keep").unwrap();
+
+    let log = r.delete();
+    assert_eq!(log.len(), 5, "{log:?}");
+    assert!(log.iter().all(|l| l.contains("changed or was replaced") && l.contains("kept")), "{log:?}");
+    assert!(!r.path("unchanged").exists());
+    for name in ["replaced", "edited", "desktop.ini"] {
+        assert_eq!(std::fs::read(r.path(name)).unwrap(), b"my files");
+    }
+    assert_eq!(std::fs::read(r.path("truncated")).unwrap(), b"short");
+    assert_eq!(std::fs::read(r.path("appended")).unwrap(), b"more than eight");
+    assert!(r.path(".DS_Store").is_file());
+}
+
+#[test]
+fn deleting_never_adopts_an_existing_or_replaced_empty_file_on_recheck() {
+    // A torrent has no hash covering a zero-length file. Its name and
+    // length alone cannot establish that an existing entry is ours.
+    let r =
+        rig("delete-empty-origin", &[("existing", 0), ("replaced", 0), ("ours", 0), ("data", 4)], Vec::new());
+    std::fs::create_dir_all(r.path("")).unwrap();
+    std::fs::write(r.path("existing"), []).unwrap();
+    std::fs::write(r.path("data"), &r.contents[3]).unwrap();
+    assert!(r.check(CheckMode::Full).have.all_set());
+    std::fs::rename(r.path("replaced"), r.dir.join("original")).unwrap();
+    std::fs::write(r.path("replaced"), []).unwrap();
+    assert!(r.check(CheckMode::Full).have.all_set());
+    let log = r.delete();
+    assert_eq!(r.listing(), ["existing", "replaced"], "{log:?}");
+    assert_eq!(log.len(), 2, "{log:?}");
+}
+
+#[test]
+fn deleting_removes_an_unchanged_empty_file_but_keeps_new_data_in_another() {
+    let r = rig("delete-empty", &[("empty", 0), ("filled", 0), ("data", 4)], Vec::new());
+    r.check(CheckMode::Full);
+    r.write(&[0]);
+    std::fs::write(r.path("filled"), b"mine").unwrap();
+    let log = r.delete();
+    assert_eq!(r.listing(), ["filled"], "{log:?}");
+    assert_eq!(std::fs::read(r.path("filled")).unwrap(), b"mine");
+}
+
+#[cfg(windows)]
+#[test]
+fn deleting_keeps_a_file_open_for_writing_even_with_delete_sharing() {
+    let r = rig("delete-open", &[("editing", 4), ("other", 5)], Vec::new());
+    r.write(&[0]);
+    let writer = std::fs::File::options().write(true).open(r.path("editing")).unwrap();
+    let log = r.delete();
+    assert_eq!(r.listing(), ["editing"], "{log:?}");
+    assert!(log.iter().any(|l| l.contains("in use") && l.contains("kept")), "{log:?}");
+    drop(writer);
+}
+
+#[test]
+fn deleting_cannot_reclassify_a_changed_listed_metadata_file() {
+    let r = rig("delete-listed", &[("desktop.ini", 4), ("other", 5)], Vec::new());
+    r.write(&[0]);
+    std::fs::write(r.path("desktop.ini"), b"my settings").unwrap();
+    std::fs::write(r.path("Thumbs.db"), b"keep").unwrap();
+    r.delete();
+    assert!(!r.path("other").exists());
+    assert_eq!(std::fs::read(r.path("desktop.ini")).unwrap(), b"my settings");
+    assert!(r.path("Thumbs.db").is_file());
+}
+
+#[test]
+fn deleting_respects_the_latest_full_check_even_if_the_timestamp_was_restored() {
+    for restored in [false, true] {
+        let r = rig("delete-recheck", &[("file", 8)], Vec::new());
+        r.write(&[0]);
+        r.disk.pool.release(r.storage.id);
+        let path = r.path("file");
+        let time = path.metadata().unwrap().modified().unwrap();
+        std::fs::write(&path, b"my files").unwrap();
+        set_mtime(&path, time);
+        assert!(r.check(CheckMode::Full).have.none_set());
+        if restored {
+            std::fs::write(&path, &r.contents[0]).unwrap();
+            assert!(r.check(CheckMode::Full).have.all_set());
+        }
+        let log = r.delete();
+        if restored {
+            assert!(!path.exists(), "{log:?}");
+        } else {
+            assert_eq!(std::fs::read(path).unwrap(), b"my files");
+        }
+    }
+}
+
+#[test]
+fn deleting_trusts_only_fully_checked_files_and_rejects_extra_bytes() {
+    let b = BLOCK_SIZE as usize;
+    let r = rig("delete-full-check", &[("partial", b * 2), ("extra", b), ("good", b)], Vec::new());
+    std::fs::create_dir_all(r.path("")).unwrap();
+    let mut partial = r.contents[0].clone();
+    partial[b] ^= 1;
+    let mut extra = r.contents[1].clone();
+    extra.extend_from_slice(b"mine");
+    std::fs::write(r.path("partial"), &partial).unwrap();
+    std::fs::write(r.path("extra"), &extra).unwrap();
+    std::fs::write(r.path("good"), &r.contents[2]).unwrap();
+    assert_eq!(wanted(&r.check(CheckMode::Full).have), [0, 2, 3]);
+    let log = r.delete();
+    assert_eq!(log.len(), 2, "{log:?}");
+    assert_eq!(std::fs::read(r.path("partial")).unwrap(), partial);
+    assert_eq!(std::fs::read(r.path("extra")).unwrap(), extra);
+    assert!(!r.path("good").exists());
+}
+
+#[test]
+fn deleting_protects_a_partial_file_replaced_before_or_between_writes() {
+    for overwrite in [false, true] {
+        let mut r = rig("delete-replaced-partial", FILES, Vec::new());
+        r.storage.init_names(&[true; 3]);
+        r.write(&[0, 3]);
+        r.restart(&[true; 3]);
+        let partial = r.path("a.!ut");
+        let time = partial.metadata().unwrap().modified().unwrap();
+        std::fs::rename(&partial, r.dir.join("original")).unwrap();
+        std::fs::write(&partial, vec![7; BLOCK_SIZE as usize]).unwrap();
+        set_mtime(&partial, time);
+        if overwrite {
+            r.write(&[1]);
+        }
+        let log = r.delete();
+        assert!(log.iter().any(|l| l.contains("a.!ut") && l.contains("kept")), "{log:?}");
+        assert_eq!(r.listing(), ["a.!ut"]);
+        assert!(std::fs::read(partial).unwrap()[..BLOCK_SIZE as usize].iter().all(|&b| b == 7));
+    }
+}
+
+#[test]
+fn deleting_removes_lone_ds_store_files_up_to_the_save_folder() {
+    let r = rig("delete-finder", &[("sub/file", 1)], Vec::new());
+    r.write(&[0]);
+    for dir in [r.dir.clone(), r.path(""), r.path("sub")] {
+        std::fs::write(dir.join(".DS_Store"), b"Finder").unwrap();
+    }
+
+    r.delete();
+    assert!(!r.path("").exists(), "both the subfolder and the torrent folder should go");
+    assert_eq!(std::fs::read(r.dir.join(".DS_Store")).unwrap(), b"Finder");
+}
+
+#[test]
+fn deleting_removes_explorer_metadata_alone_or_with_finder_metadata() {
+    for names in [
+        &["Thumbs.db"][..],
+        &["desktop.ini"],
+        &["THUMBS.DB", "Desktop.ini"],
+        &[".DS_Store", "Thumbs.db", "desktop.ini"],
+    ] {
+        let r = rig("delete-explorer", &[("sub/file", 1)], Vec::new());
+        r.write(&[0]);
+        for name in names {
+            std::fs::write(r.path("sub").join(name), b"metadata").unwrap();
+        }
+        std::fs::write(r.dir.join("desktop.ini"), b"save folder").unwrap();
+
+        r.delete();
+        assert!(!r.path("sub/file").exists());
+        assert!(!r.path("").exists(), "left behind with {names:?}");
+        assert_eq!(std::fs::read(r.dir.join("desktop.ini")).unwrap(), b"save folder");
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn deleting_checks_readonly_explorer_folders_without_changing_their_attributes() {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_READONLY, FILE_ATTRIBUTE_SYSTEM,
+    };
+
+    let r = rig("delete-readonly", &[("clean/file", 1), ("mixed/file", 1)], Vec::new());
+    std::fs::create_dir_all(r.path("mixed")).unwrap();
+    let original = r.path("mixed").metadata().unwrap().permissions();
+    r.write(&[0]);
+    for sub in ["clean", "mixed"] {
+        let dir = r.path(sub);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::File::options()
+            .write(true)
+            .create_new(true)
+            .attributes(FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM | FILE_ATTRIBUTE_READONLY)
+            .open(dir.join("desktop.ini"))
+            .unwrap();
+        let mut attrs = dir.metadata().unwrap().permissions();
+        attrs.set_readonly(true);
+        std::fs::set_permissions(dir, attrs).unwrap();
+    }
+    std::fs::write(r.path("mixed/keep.txt"), b"mine").unwrap();
+
+    r.delete();
+    assert!(!r.path("clean").exists());
+    assert!(!r.path("mixed/file").exists());
+    assert_eq!(std::fs::read(r.path("mixed/keep.txt")).unwrap(), b"mine");
+    assert!(r.path("mixed/desktop.ini").is_file());
+    assert!(r.path("mixed").metadata().unwrap().permissions().readonly());
+    std::fs::set_permissions(r.path("mixed"), original).unwrap();
+    std::fs::remove_file(r.path("mixed/desktop.ini")).unwrap();
+}
+
+#[test]
+fn deleting_keeps_all_metadata_beside_other_files_or_folders() {
+    let r = rig("delete-mixed", &[("sub/file", 1), ("other/file", 1)], Vec::new());
+    r.write(&[0]);
+    let metadata = [".DS_Store", "Thumbs.db", "desktop.ini"];
+    for sub in ["sub", "other"] {
+        std::fs::create_dir_all(r.path(sub)).unwrap();
+        for name in metadata {
+            std::fs::write(r.path(sub).join(name), b"metadata").unwrap();
+        }
+    }
+    std::fs::write(r.path("sub/desktop.ini.bak"), b"mine").unwrap();
+    std::fs::create_dir(r.path("other/empty")).unwrap();
+    std::fs::write(r.path(".DS_Store"), b"Finder").unwrap();
+
+    r.delete();
+    for sub in ["sub", "other"] {
+        assert!(!r.path(sub).join("file").exists());
+        for name in metadata {
+            assert_eq!(std::fs::read(r.path(sub).join(name)).unwrap(), b"metadata");
+        }
+    }
+    assert_eq!(std::fs::read(r.path(".DS_Store")).unwrap(), b"Finder");
+    assert_eq!(std::fs::read(r.path("sub/desktop.ini.bak")).unwrap(), b"mine");
+    assert!(r.path("other/empty").is_dir());
+}
+
+#[test]
+fn deleting_only_recognizes_the_exact_ds_store_file() {
+    let r = rig("delete-lookalikes", &[("sub/file", 1), ("other/file", 1)], Vec::new());
+    std::fs::create_dir_all(r.path("sub/.DS_Store")).unwrap();
+    std::fs::create_dir_all(r.path("other")).unwrap();
+    std::fs::write(r.path("other/.ds_store"), b"mine").unwrap();
+
+    r.delete();
+    assert!(r.path("sub/.DS_Store").is_dir());
+    assert_eq!(std::fs::read(r.path("other/.ds_store")).unwrap(), b"mine");
+}
+
+#[test]
+fn deleting_keeps_unlisted_folders_and_renamed_files() {
+    let r = rig("delete-user", &[("clean/file", 1), ("renamed/file", 1), ("file", 1)], Vec::new());
+    for sub in ["unlisted", "empty", "desktop.ini"] {
+        std::fs::create_dir_all(r.path(sub)).unwrap();
+    }
+    r.write(&[0]);
+    std::fs::rename(r.path("renamed/file"), r.path("renamed/old-name")).unwrap();
+    std::fs::write(r.path("clean/Thumbs.db"), b"x").unwrap();
+    let keep =
+        ["renamed/old-name", "renamed/Thumbs.db", "unlisted/.DS_Store", "unlisted/desktop.ini", "Thumbs.db"];
+    for name in keep {
+        std::fs::write(r.path(name), b"keep").unwrap();
+    }
+
+    r.delete();
+    assert!(!r.path("clean").exists());
+    assert!(!r.path("file").exists());
+    assert!(r.path("empty").is_dir());
+    assert!(r.path("desktop.ini").is_dir());
+    for name in keep {
+        assert_eq!(std::fs::read(r.path(name)).unwrap(), b"keep", "{name}");
+    }
+}
+
+#[test]
+fn deleting_does_not_guess_at_other_junk_names() {
+    for name in [".directory", "notes~", "._.DS_Store", "Thumbs.db.bak", ".hidden", "desktop.ini.old"] {
+        let r = rig("delete-similar", &[("file", 1)], Vec::new());
+        r.write(&[0]);
+        std::fs::write(r.path("Thumbs.db"), b"keep").unwrap();
+        std::fs::write(r.path(name), b"mine").unwrap();
+
+        r.delete();
+        assert!(!r.path("file").exists());
+        assert_eq!(std::fs::read(r.path(name)).unwrap(), b"mine", "{name}");
+        assert_eq!(std::fs::read(r.path("Thumbs.db")).unwrap(), b"keep", "{name}");
+    }
+}
+
+#[test]
+fn deleting_uses_the_mapped_paths_and_never_cleans_above_the_save_folder() {
+    let mut r = rig("delete-relocate", &[("a", 1), ("b", 1), ("c", 1)], Vec::new());
+    let save = r.dir.join("save");
+    let outside = r.dir.join("elsewhere");
+    std::fs::create_dir_all(&save).unwrap();
+    std::fs::create_dir_all(&outside).unwrap();
+    r.storage = r.disk.new_storage(save.to_string_lossy().into_owned(), r.info.clone(), Vec::new());
+    for (i, path) in
+        [PathBuf::from("moved/file"), outside.join("listed"), PathBuf::from("../elsewhere/unlisted")]
+            .iter()
+            .enumerate()
+    {
+        r.disk.async_rename_file(&r.storage, i as u32, path.to_string_lossy().into_owned());
+        assert!(renamed(&r.rx).1.is_none());
+    }
+    r.write(&[0]);
+    for dir in [&save, &outside, &save.join("moved")] {
+        std::fs::write(dir.join("Thumbs.db"), b"metadata").unwrap();
+    }
+    std::fs::write(outside.join("unlisted"), b"y").unwrap();
+
+    r.delete();
+    assert!(!save.join("moved").exists());
+    assert!(save.join("Thumbs.db").is_file());
+    assert!(!outside.join("listed").exists());
+    assert!(outside.join("Thumbs.db").is_file());
+    assert_eq!(std::fs::read(outside.join("unlisted")).unwrap(), b"y");
+}
+
+pub(super) fn link_directory(target: &Path, link: &Path) {
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(target, link).unwrap();
+    #[cfg(windows)]
+    {
+        // A junction works even on Windows machines without permission to create symlinks.
+        use std::os::windows::process::CommandExt;
+        use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
+        let output = std::process::Command::new("cmd.exe")
+            .args(["/d", "/c", "mklink", "/J"])
+            .arg(link)
+            .arg(target)
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+    }
+}
+
+#[test]
+fn deleting_respects_the_chosen_symlinked_save_folder_and_unknown_names() {
+    let mut r = rig("delete-save-link", &[("sub/file", 1), ("other/file", 1)], Vec::new());
+    let save = r.dir.join("save-link");
+    let data = r.dir.join("chosen");
+    std::fs::create_dir_all(data.join("test/other")).unwrap();
+    link_directory(&data, &save);
+    r.storage = r.disk.new_storage(save.to_string_lossy().into_owned(), r.info.clone(), Vec::new());
+    // APFS requires valid UTF-8. Exercise a non-UTF-8 name on Linux.
+    #[cfg(target_os = "linux")]
+    let name = <std::ffi::OsStr as std::os::unix::ffi::OsStrExt>::from_bytes(b"desktop.ini\xff");
+    #[cfg(all(unix, not(target_os = "linux")))]
+    let name = "desktop.inı"; // dotless i
+    #[cfg(windows)]
+    let name = "desktop.ini.copy";
+    let unknown = data.join("test/other").join(name);
+    std::fs::write(&unknown, b"mine").unwrap();
+    r.write(&[0]);
+    for sub in ["sub", "other"] {
+        let dir = data.join("test").join(sub);
+        std::fs::write(dir.join("desktop.ini"), b"metadata").unwrap();
+    }
+
+    r.delete();
+    assert!(save.read_link().is_ok());
+    assert!(!data.join("test/sub").exists());
+    assert!(data.join("test/other/desktop.ini").is_file());
+    assert!(!data.join("test/other/file").exists());
+    assert_eq!(std::fs::read(unknown).unwrap(), b"mine");
+}
+
+#[test]
+fn deleting_does_not_reclassify_a_kept_plain_file_as_metadata() {
+    let r = rig("delete-plain-metadata", &[("desktop.ini", 50)], Vec::new());
+    r.storage.init_names(&[true]);
+    r.write(&[0]);
+    std::fs::write(r.path("desktop.ini"), b"other file").unwrap();
+    std::fs::write(r.path("Thumbs.db"), b"keep").unwrap();
+
+    r.delete();
+    assert!(!r.path("desktop.ini.!ut").exists());
+    assert_eq!(std::fs::read(r.path("desktop.ini")).unwrap(), b"other file");
+    assert!(r.path("Thumbs.db").is_file());
+}
+
+#[cfg(windows)]
+#[test]
+fn deleting_keeps_all_metadata_if_windows_has_one_file_locked() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let r = rig("delete-locked", &[("file", 1)], Vec::new());
+    r.write(&[0]);
+    std::fs::write(r.path("desktop.ini"), b"keep").unwrap();
+    std::fs::write(r.path("Thumbs.db"), b"busy").unwrap();
+    let lock = std::fs::File::options().read(true).share_mode(0).open(r.path("Thumbs.db")).unwrap();
+
+    r.delete();
+    drop(lock);
+    assert!(!r.path("file").exists());
+    assert!(r.path("desktop.ini").is_file());
+    assert!(r.path("Thumbs.db").is_file());
+}
+
+#[cfg(unix)]
+#[test]
+fn deleting_never_changes_permissions_to_remove_metadata() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let r = rig("delete-permissions", &[("sub/file", 1)], Vec::new());
+    let dir = r.path("sub");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join(".DS_Store"), b"cache").unwrap();
+    let original = dir.metadata().unwrap().permissions();
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+    // A privileged account can still unlink files in a read-only directory.
+    if std::fs::File::create(dir.join("probe")).is_err() {
+        r.delete();
+        assert_eq!(dir.metadata().unwrap().permissions().mode() & 0o777, 0o555);
+        assert!(dir.join(".DS_Store").is_file());
+    }
+    std::fs::set_permissions(&dir, original).unwrap();
+}
+
+#[test]
+fn deleting_preserves_metadata_with_another_hard_link() {
+    let r = rig("delete-linked-metadata", &[("file", 1)], Vec::new());
+    r.write(&[0]);
+    std::fs::write(r.path("desktop.ini"), b"keep").unwrap();
+    let other = r.dir.join("shared");
+    std::fs::write(&other, b"mine").unwrap();
+    std::fs::hard_link(&other, r.path("Thumbs.db")).unwrap();
+
+    r.delete();
+    assert!(!r.path("file").exists());
+    assert_eq!(std::fs::read(other).unwrap(), b"mine");
+    assert_eq!(std::fs::read(r.path("Thumbs.db")).unwrap(), b"mine");
+    assert_eq!(std::fs::read(r.path("desktop.ini")).unwrap(), b"keep");
+}
+
+#[test]
+fn deleting_distinguishes_existing_directories_from_original_data_on_the_first_check() {
+    let b = BLOCK_SIZE as usize;
+    let files = [
+        ("seed/file", b),
+        ("preexisting/file", b),
+        ("later/file", b),
+        ("new/file", b),
+        ("mixed/a", b),
+        ("mixed/b", b),
+        ("empty/file", 0),
+    ];
+    let mut r = rig("delete-first-check", &files, Vec::new());
+    for name in ["seed", "preexisting", "later", "mixed", "empty"] {
+        std::fs::create_dir_all(r.path(name)).unwrap();
+        std::fs::write(r.path(name).join("desktop.ini"), b"original").unwrap();
+    }
+    std::fs::write(r.path("seed/file"), &r.contents[0]).unwrap();
+    std::fs::write(r.path("mixed/a"), &r.contents[4]).unwrap();
+    assert_eq!(wanted(&r.check(CheckMode::Full).have), [0, 4]);
+    r.write(&[1, 3, 5]);
+    std::fs::write(r.path("new/Thumbs.db"), b"cache").unwrap();
+    std::fs::write(r.path("later/file"), &r.contents[2]).unwrap();
+    r.restart(&[false; 7]);
+    assert!(r.check(CheckMode::Full).have.all_set());
+    r.delete();
+    assert!(!r.path("seed").exists(), "verified at the first check");
+    assert!(!r.path("new").exists(), "created by us");
+    for name in ["preexisting", "later", "mixed", "empty"] {
+        assert_eq!(std::fs::read(r.path(name).join("desktop.ini")).unwrap(), b"original");
+    }
+    assert_eq!(
+        r.listing(),
+        ["empty/desktop.ini", "later/desktop.ini", "mixed/desktop.ini", "preexisting/desktop.ini"]
+    );
+}
+
+#[test]
+fn deleting_does_not_adopt_a_replacement_on_a_later_recheck_or_creation() {
+    for recheck in [true, false] {
+        let b = BLOCK_SIZE as usize;
+        let mut r = rig("delete-recheck-parent", &[("sub/a", b), ("sub/b", b)], Vec::new());
+        r.check(CheckMode::Full);
+        r.write(&[0]);
+        r.disk.pool.release(r.storage.id);
+        std::fs::rename(r.path("sub"), r.dir.join("saved")).unwrap();
+        std::fs::create_dir(r.path("sub")).unwrap();
+        std::fs::write(r.path("sub/desktop.ini"), b"personal").unwrap();
+        if recheck {
+            for (f, name) in ["sub/a", "sub/b"].iter().enumerate() {
+                std::fs::write(r.path(name), &r.contents[f]).unwrap();
+            }
+            r.restart(&[false; 2]);
+            assert!(r.check(CheckMode::Full).have.all_set());
+        } else {
+            r.write(&[1]);
+        }
+        r.delete();
+        assert_eq!(std::fs::read(r.path("sub/desktop.ini")).unwrap(), b"personal");
+        if recheck {
+            assert_eq!(std::fs::read(r.path("sub/a")).unwrap(), r.contents[0]);
+        }
+    }
+}
+
+#[test]
+fn retargeting_the_save_link_cannot_remove_a_link_to_the_original_payload() {
+    let mut r = rig("delete-save-retargeted", &[("item", 4)], Vec::new());
+    let save = r.dir.join("chosen");
+    let data = r.dir.join("data");
+    let other = r.dir.join("other");
+    std::fs::create_dir(&data).unwrap();
+    std::fs::create_dir(&other).unwrap();
+    link_directory(&data, &save);
+    r.storage = r.disk.new_storage(save.to_string_lossy().into_owned(), r.info.clone(), Vec::new());
+    r.disk.async_rename_file(&r.storage, 0, "direct".to_owned());
+    assert!(renamed(&r.rx).1.is_none());
+    r.write(&[0]);
+    r.disk.pool.release(r.storage.id);
+    std::fs::hard_link(data.join("direct"), other.join("direct")).unwrap();
+    #[cfg(unix)]
+    std::fs::remove_file(&save).unwrap();
+    #[cfg(windows)]
+    std::fs::remove_dir(&save).unwrap();
+    link_directory(&other, &save);
+    r.delete();
+    assert_eq!(std::fs::read(other.join("direct")).unwrap(), r.contents[0]);
+    assert!(data.join("direct").is_file());
+}
+
+#[test]
+fn a_link_replacing_an_absolute_relocated_parent_cannot_redirect_deletion() {
+    let mut r = rig("delete-outside-parent", &[("file", 4)], Vec::new());
+    let save = r.dir.join("save");
+    let parent = r.dir.join("external");
+    let other = r.dir.join("other");
+    std::fs::create_dir_all(&save).unwrap();
+    std::fs::create_dir(&other).unwrap();
+    r.storage = r.disk.new_storage(save.to_string_lossy().into_owned(), r.info.clone(), Vec::new());
+    r.disk.async_rename_file(&r.storage, 0, parent.join("file").to_string_lossy().into_owned());
+    assert!(renamed(&r.rx).1.is_none());
+    r.write(&[0]);
+    r.disk.pool.release(r.storage.id);
+    std::fs::hard_link(parent.join("file"), other.join("file")).unwrap();
+    std::fs::rename(&parent, r.dir.join("saved")).unwrap();
+    link_directory(&other, &parent);
+    r.delete();
+    assert_eq!(std::fs::read(other.join("file")).unwrap(), r.contents[0]);
+    assert!(parent.read_link().is_ok());
+}
+
+#[test]
+fn deleting_only_cleans_known_directories_even_when_the_payload_was_moved_out() {
+    for restarted in [false, true] {
+        let cases = [("original/file", 1), ("replaced/file", 1), ("empty/file", 1), ("missing/file", 1)];
+        let mut r = rig("delete-original-folders", &cases, Vec::new());
+        r.write(&[0]);
+        r.disk.pool.release(r.storage.id);
+        for dir in ["replaced", "empty"] {
+            std::fs::rename(r.path(dir), r.dir.join(dir)).unwrap();
+            std::fs::create_dir(r.path(dir)).unwrap();
+        }
+        std::fs::remove_file(r.path("missing/file")).unwrap();
+        for dir in ["original", "replaced", "missing"] {
+            std::fs::write(r.path(dir).join("desktop.ini"), b"metadata").unwrap();
+        }
+        if restarted {
+            r.restart(&[false; 4]);
+        }
+        r.delete();
+        assert!(!r.path("original").exists());
+        assert!(!r.path("missing").exists(), "original folder, payload already gone");
+        assert!(r.path("empty").is_dir(), "new empty folder");
+        assert_eq!(std::fs::read(r.path("replaced/desktop.ini")).unwrap(), b"metadata");
+    }
+}
+
+#[test]
+fn deleting_never_cleans_user_folders_for_a_torrent_that_never_started() {
+    let r = rig("delete-never-started", &[("new/file", 1), ("empty/file", 1)], Vec::new());
+    std::fs::create_dir_all(r.path("new")).unwrap();
+    std::fs::create_dir_all(r.path("empty")).unwrap();
+    std::fs::write(r.path("new/Thumbs.db"), b"mine").unwrap();
+    r.delete();
+    assert!(r.path("empty").is_dir());
+    assert_eq!(std::fs::read(r.path("new/Thumbs.db")).unwrap(), b"mine");
+}
+
+#[test]
+fn deleting_after_a_restart_distinguishes_the_recorded_name_from_a_new_partial_link() {
+    for (incomplete, recheck) in [(false, false), (true, false), (false, true), (true, true)] {
+        let mut r = rig("delete-link-after-restart", &[("item", 4)], Vec::new());
+        r.storage.init_names(&[incomplete]);
+        r.write(&[0]);
+        r.disk.pool.release(r.storage.id);
+        let (original, alias) = if incomplete { ("item.!ut", "item") } else { ("item", "item.!ut") };
+        std::fs::hard_link(r.path(original), r.path(alias)).unwrap();
+        // An option change makes the name probe prefer the user's link.
+        r.restart(&[!incomplete]);
+        if recheck {
+            assert!(r.check(CheckMode::Full).have.all_set());
+        }
+        r.delete();
+        assert_eq!(std::fs::read(r.path(alias)).unwrap(), r.contents[0]);
+        assert!(!r.path(original).exists());
+    }
+}
+
+#[test]
+fn deleting_keeps_a_users_rename_to_a_partial_name() {
+    for name in ["file.!ut", "file.!qB"] {
+        let mut r = rig("delete-renamed-as-partial", &[("file", 4)], Vec::new());
+        r.write(&[0]);
+        r.disk.pool.release(r.storage.id);
+        std::fs::rename(r.path("file"), r.path(name)).unwrap();
+        r.restart(&[false]);
+        r.delete();
+        assert_eq!(std::fs::read(r.path(name)).unwrap(), r.contents[0]);
+    }
+}
+
+#[test]
+fn deleting_does_not_take_a_second_link_under_a_partial_or_metadata_name() {
+    for name in ["file.!ut", "Thumbs.db", ".DS_Store", "desktop.ini"] {
+        let r = rig("delete-alias", &[("file", 4)], Vec::new());
+        r.write(&[0]);
+        r.disk.pool.release(r.storage.id);
+        std::fs::hard_link(r.path("file"), r.path(name)).unwrap();
+        r.delete();
+        assert!(!r.path("file").exists(), "torrent entry");
+        assert!(r.path(name).exists(), "user link {name}");
+        assert_eq!(std::fs::read(r.path(name)).unwrap(), r.contents[0]);
+    }
+}
+
+#[test]
+fn deleting_does_not_follow_a_payload_link_into_a_replacement_folder() {
+    let r = rig("delete-link-new-parent", &[("old/file", 4)], Vec::new());
+    r.write(&[0]);
+    r.disk.pool.release(r.storage.id);
+    std::fs::rename(r.path("old"), r.dir.join("saved")).unwrap();
+    std::fs::create_dir(r.path("old")).unwrap();
+    std::fs::hard_link(r.dir.join("saved/file"), r.path("old/file")).unwrap();
+    let log = r.delete();
+    assert_eq!(std::fs::read(r.path("old/file")).unwrap(), r.contents[0]);
+    assert!(log.iter().any(|line| line.contains("file") && line.contains("kept")), "{log:?}");
+}
+
+#[test]
+fn deleting_does_not_clean_a_folder_renamed_to_another_torrent_path() {
+    let r = rig("delete-swapped-folders", &[("one/a", 4), ("two/b", 4)], Vec::new());
+    r.write(&[0]);
+    r.disk.pool.release(r.storage.id);
+    std::fs::rename(r.path("one"), r.dir.join("saved")).unwrap();
+    std::fs::rename(r.path("two"), r.path("one")).unwrap();
+    std::fs::rename(r.path("one/b"), r.dir.join("saved/b")).unwrap();
+    std::fs::write(r.path("one/desktop.ini"), b"mine").unwrap();
+    r.delete();
+    assert_eq!(std::fs::read(r.path("one/desktop.ini")).unwrap(), b"mine");
+}
+
+#[test]
+fn deleting_keeps_a_regular_file_that_replaced_a_parent_directory() {
+    for verified in [false, true] {
+        let r = rig("delete-parent", &[("folder/file", 1)], Vec::new());
+        std::fs::create_dir_all(r.path("")).unwrap();
+        if verified {
+            r.write(&[0]);
+            r.disk.pool.release(r.storage.id);
+            std::fs::rename(r.path("folder"), r.dir.join("original")).unwrap();
+        }
+        std::fs::write(r.path("folder"), b"mine").unwrap();
+        r.delete();
+        assert_eq!(std::fs::read(r.path("folder")).unwrap(), b"mine");
+    }
+}
+
+#[test]
+fn deleting_preserves_a_folder_in_place_of_a_file() {
+    let r = rig("delete-changed", &[("file", 1), ("sibling", 1)], Vec::new());
+    r.write(&[0]);
+    std::fs::rename(r.path("file"), r.dir.join("original")).unwrap();
+    std::fs::create_dir_all(r.path("file")).unwrap();
+    std::fs::write(r.path("file/desktop.ini"), b"mine").unwrap();
+    std::fs::write(r.path("Thumbs.db"), b"keep").unwrap();
+
+    r.delete();
+    assert!(!r.path("sibling").exists());
+    assert_eq!(std::fs::read(r.path("file/desktop.ini")).unwrap(), b"mine");
+    assert!(r.path("Thumbs.db").exists());
+}
+
+#[cfg(any(unix, windows))]
+#[test]
+fn deleting_preserves_a_linked_parent_and_its_contents() {
+    let r = rig("delete-redirect", &[("link/deeper/file", 1), ("link/empty/file", 1)], Vec::new());
+    r.write(&[0]);
+    r.disk.pool.release(r.storage.id);
+    std::fs::rename(r.path("link"), r.dir.join("old")).unwrap();
+    let elsewhere = r.dir.join("elsewhere");
+    std::fs::create_dir_all(elsewhere.join("deeper")).unwrap();
+    std::fs::create_dir_all(elsewhere.join("empty")).unwrap();
+    std::fs::write(elsewhere.join("deeper/file"), b"z").unwrap();
+    std::fs::write(elsewhere.join("deeper/desktop.ini"), b"mine").unwrap();
+    std::fs::create_dir_all(r.path("")).unwrap();
+    link_directory(&elsewhere, &r.path("link"));
+
+    r.delete();
+    assert!(r.path("link").exists());
+    assert!(elsewhere.join("empty").is_dir());
+    assert_eq!(std::fs::read(elsewhere.join("deeper/file")).unwrap(), b"z");
+    assert_eq!(std::fs::read(elsewhere.join("deeper/desktop.ini")).unwrap(), b"mine");
+}
+
+#[cfg(unix)]
+#[test]
+fn deleting_does_not_follow_links_to_remove_ds_store() {
+    use std::os::unix::fs::symlink;
+
+    let r = rig("delete-links", &[("sub/file", 1), ("link/deeper/file", 1)], Vec::new());
+    std::fs::create_dir_all(r.dir.join("elsewhere/deeper")).unwrap();
+    r.write(&[0]);
+    std::fs::rename(r.path("link"), r.dir.join("old")).unwrap();
+    std::fs::remove_file(r.path("sub/file")).unwrap();
+    let finder = r.dir.join("elsewhere/deeper/.DS_Store");
+    std::fs::write(&finder, b"elsewhere").unwrap();
+    symlink(&finder, r.path("sub/.DS_Store")).unwrap();
+    symlink(&finder, r.path("sub/file")).unwrap();
+    symlink("missing", r.path("sub/desktop.ini")).unwrap();
+    std::fs::write(r.path("sub/Thumbs.db"), b"keep").unwrap();
+    symlink(r.dir.join("elsewhere"), r.path("link")).unwrap();
+
+    r.delete();
+    assert!(r.path("sub/file").is_symlink());
+    assert!(r.path("sub/.DS_Store").is_symlink());
+    assert!(r.path("sub/desktop.ini").is_symlink());
+    assert!(r.path("sub/Thumbs.db").is_file());
+    assert_eq!(std::fs::read(finder).unwrap(), b"elsewhere");
+}
+
+#[test]
+fn deleting_only_removes_the_known_file_among_partial_and_plain_names() {
     let r = rig("names-delete", FILES, Vec::new());
-    std::fs::create_dir_all(r.dir.join("test")).unwrap();
-    std::fs::write(r.path("a.!ut"), &r.contents[0][..100]).unwrap();
-    std::fs::write(r.path("b"), &r.contents[1]).unwrap();
-    std::fs::write(r.path("c"), &r.contents[2]).unwrap();
+    r.storage.init_names(&[true, false, false]);
+    r.write(&[0, 3, 6]);
     std::fs::write(r.path("c.!ut"), b"left over").unwrap();
     std::fs::write(r.dir.join("keep.txt"), b"not the torrent's").unwrap();
-    // a storage made for the delete, with names the engine would guess, and the pieces and
-    // blocks the torrent has (some of every file)
-    r.storage.init_names(&[false; 3]);
-    r.storage.note_data(&|p| [0, 3, 6].contains(&p), &[], None);
     let log = r.delete();
-    assert!(!r.dir.join("test").exists(), "every file gone, and the folder");
+    assert_eq!(r.listing(), ["c.!ut"]);
+    assert_eq!(std::fs::read(r.path("c.!ut")).unwrap(), b"left over");
     assert!(r.dir.join("keep.txt").exists());
     assert_eq!(log.len(), 2, "{log:?}");
-    assert!(log.iter().any(|l| l.contains("a.!ut")) && log.iter().any(|l| l.contains("c.!ut")), "{log:?}");
+    assert!(log.iter().any(|l| l.contains("a.!ut") && l.starts_with("deleted")), "{log:?}");
+    assert!(log.iter().any(|l| l.contains("c.!ut") && l.contains("kept")), "{log:?}");
 }
 
 /// Security review 2026-11-16: a torrent that never wrote anything, removed with its data,
 /// leaves another client's partial files of the same names (`y.!qB`, `z.!ut`) alone: the probe
-/// takes them for the torrent's, but nothing says they are. A plain file of the name is
-/// deleted as it always was.
+/// takes them for the torrent's, but nothing says they are. This also protects plain names.
 #[test]
 fn deleting_keeps_suffixed_files_not_known_to_be_ours() {
     let r = rig("names-delete-foreign", FILES, Vec::new());
@@ -654,8 +1413,8 @@ fn deleting_keeps_suffixed_files_not_known_to_be_ours() {
     std::fs::write(r.path("c.!ut"), b"another client's partial").unwrap();
     r.storage.init_names(&[false; 3]);
     let log = r.delete();
-    assert_eq!(r.listing(), ["a.!qB", "b.!ut", "c.!ut"]);
-    assert_eq!(log.len(), 2, "{log:?}");
+    assert_eq!(r.listing(), ["a.!qB", "b.!ut", "c", "c.!ut"]);
+    assert_eq!(log.len(), 4, "{log:?}");
     assert!(log.iter().all(|l| l.contains("kept")), "{log:?}");
 
     // the option on, a storage made for the delete: the same
@@ -667,26 +1426,23 @@ fn deleting_keeps_suffixed_files_not_known_to_be_ours() {
     assert_eq!(r.listing(), ["a.!ut"]);
 }
 
-/// D92: a file the torrent pre-allocated holds no data of it yet, but it is the torrent's (its
-/// record's `rp-allocated`): a storage made for the delete after a restart takes it, `.!ut`
-/// name and all, while a same-named file the record does not name is kept as above.
+/// Old records can claim pieces or allocations without identifying a file.
 #[test]
-fn preallocated_files_in_the_record_are_deleted_with_the_data() {
-    let r = rig("names-delete-allocated", FILES, Vec::new());
-    std::fs::create_dir_all(r.dir.join("test")).unwrap();
-    std::fs::write(r.path("a.!ut"), vec![0u8; 100]).unwrap();
-    std::fs::write(r.path("b.!ut"), vec![0u8; 100]).unwrap();
-    r.storage.init_names(&[true; 3]);
-    r.storage.note_data(&|_| false, &[], None);
-    r.storage.note_allocated(&[0]);
+fn deleting_keeps_unverified_plain_and_partial_files_after_a_fast_resume() {
+    let r = rig("names-delete-legacy", FILES, Vec::new());
+    std::fs::create_dir_all(r.path("")).unwrap();
+    for (i, name) in ["a.!ut", "b.!qB", "c"].iter().enumerate() {
+        std::fs::write(r.path(name), &r.contents[i]).unwrap();
+    }
+    let all = Bitfield::new(r.info.num_pieces() as usize, true);
+    assert!(!r.check(CheckMode::Resume(all)).resume_failed);
     let log = r.delete();
-    assert_eq!(r.listing(), ["b.!ut"], "{log:?}");
-    assert!(log.iter().any(|l| l.contains("a.!ut") && l.starts_with("deleted")), "{log:?}");
+    assert_eq!(r.listing(), ["a.!ut", "b.!qB", "c"]);
+    assert_eq!(log.len(), 3);
+    assert!(log.iter().all(|l| l.contains("no verified file record") && l.contains("kept")), "{log:?}");
 }
 
-/// The other side of the above: our own partial files go with the data, whether the storage
-/// that wrote them deletes them, one made for the delete knows pieces or blocks of them, or
-/// that one was handed the storage that wrote them (a running torrent's, released first).
+/// Our own partial files go with the data, including after a stop and restart.
 #[test]
 fn our_own_partial_files_are_deleted_with_the_data() {
     // written by this storage (nothing passed for c yet: one block of piece 5 is c's)
@@ -703,39 +1459,22 @@ fn our_own_partial_files_are_deleted_with_the_data() {
     assert_eq!(r.listing(), ["b.!qB"], "{log:?}");
     assert_eq!(log.iter().filter(|l| l.starts_with("deleted")).count(), 2, "{log:?}");
 
-    // a storage made for the delete: the pieces and blocks the engine has of them
+    // A storage made for deletion uses the records of the one that wrote them.
     let mut r = rig("names-delete-ours-later", FILES, Vec::new());
     r.storage.init_names(&[true; 3]);
     r.check(CheckMode::Full);
     r.write(&[0, 1, 6]);
     assert_eq!(r.listing(), ["a.!ut", "c.!ut"]);
     r.restart(&[true; 3]);
-    let mut blocks = Bitfield::new(1, false);
-    blocks.set(0, true);
-    r.storage.note_data(&|p| p == 0, &[(6, blocks)], None);
-    r.delete();
-    assert!(r.listing().is_empty());
-
-    // one handed the storage that wrote them, which knows of no piece
-    let mut r = rig("names-delete-ours-from", FILES, Vec::new());
-    r.storage.init_names(&[true; 3]);
-    r.check(CheckMode::Full);
-    r.write(&[3]);
-    assert_eq!(r.listing(), ["b.!ut"]);
-    let old = r.storage.clone();
-    r.restart(&[true; 3]);
-    r.storage.note_data(&|_| false, &[], Some(old.clone()));
-    // (the storage itself is no evidence for itself)
-    old.note_data(&|_| false, &[], Some(old.clone()));
     r.delete();
     assert!(r.listing().is_empty());
 
     // a check that matched a file: it is ours
-    let r = rig("names-delete-checked", FILES, Vec::new());
+    let r = rig("names-delete-checked", &[("a", 32768), ("c", 30_000)], Vec::new());
     std::fs::create_dir_all(r.dir.join("test")).unwrap();
     std::fs::write(r.path("a.!qB"), &r.contents[0]).unwrap();
     std::fs::write(r.path("c.!qB"), b"not c's data").unwrap();
-    r.storage.init_names(&[false; 3]);
+    r.storage.init_names(&[false; 2]);
     assert_eq!(wanted(&r.check(CheckMode::Full).have), [0, 1]);
     r.delete();
     assert_eq!(r.listing(), ["c.!qB"]);
@@ -852,8 +1591,27 @@ fn the_probe_never_takes_another_files_name() {
     assert!(r.check(CheckMode::Full).have.all_set());
 }
 
-/// A part file's export writes a file under its name plus `.pa-export` first, deleting what is
-/// there: never another file of the torrent of that name.
+#[test]
+fn an_export_preserves_unlisted_files_in_its_temporary_names() {
+    for name in ["b.pa-export", ".1.pa-export"] {
+        let mut files = vec![("a", 40_000), ("b", 50_000), ("c", 30_000)];
+        if name.starts_with('.') {
+            files[2].0 = "b.pa-export";
+        }
+        let mut r = rig("names-export-unlisted", &files, vec![4, 0, 4]);
+        r.check(CheckMode::Full);
+        r.write(&[0, 1, 2, 5, 6, 7]);
+        std::fs::write(r.path(name), b"user file").unwrap();
+        r.disk.async_set_file_priority(&r.storage, vec![4, 4, 4]);
+        r.write(&[3, 4]);
+        assert_eq!(std::fs::read(r.path("b")).unwrap(), r.contents[1]);
+        r.delete();
+        assert_eq!(r.listing(), [name]);
+        assert_eq!(std::fs::read(r.path(name)).unwrap(), b"user file");
+    }
+}
+
+/// A temporary export must avoid reserved torrent paths too.
 #[test]
 fn an_export_never_takes_another_files_name() {
     let files: &[(&str, usize)] = &[("a", 40_000), ("b", 50_000), ("b.pa-export", 30_000)];
@@ -1222,26 +1980,48 @@ fn moves_replace_files_of_the_same_name_and_use_those_they_keep() {
     assert_eq!(r.listing(), ["a.!ut"]);
 }
 
+#[cfg(unix)]
+#[test]
+fn finishing_a_rename_does_not_authorize_deleting_a_users_link() {
+    for (incomplete, recheck) in [(false, false), (true, false), (false, true), (true, true)] {
+        let mut r = rig("names-linked-alias", &[("item", 4)], Vec::new());
+        r.storage.init_names(&[incomplete]);
+        r.write(&[0]);
+        r.disk.pool.release(r.storage.id);
+        let (original, alias) = if incomplete { ("item.!ut", "item") } else { ("item", "item.!ut") };
+        std::fs::hard_link(r.path(original), r.path(alias)).unwrap();
+        r.restart(&[true]);
+        assert_eq!(r.names(&[false]), (Vec::new(), false));
+        if recheck {
+            r.restart(&[false]);
+            assert!(r.check(CheckMode::Full).have.all_set());
+        }
+        r.delete();
+        assert_eq!(std::fs::read(r.path(alias)).unwrap(), r.contents[0]);
+        assert!(!r.path(original).exists());
+    }
+}
+
 /// A Unix rename to the name a file should have is a hard link plus an unlink: one cut short
 /// between them (a crash) leaves both names on one file. The next names job finishes it.
 #[cfg(unix)]
 #[test]
 fn a_rename_cut_short_between_link_and_unlink_is_finished() {
-    let mut r = rig("names-link", FILES, Vec::new());
-    std::fs::create_dir_all(r.dir.join("test")).unwrap();
-    std::fs::write(r.path("a.!ut"), &r.contents[0]).unwrap();
+    let mut r = rig("names-link", &[("a", BLOCK_SIZE as usize * 2)], Vec::new());
+    r.storage.init_names(&[true]);
+    r.write(&[0, 1]);
+    r.disk.pool.release(r.storage.id);
     std::fs::hard_link(r.path("a.!ut"), r.path("a")).unwrap();
-    // the resume data saved before the crash: a incomplete
-    r.storage.init_names(&[true; 3]);
-    r.check(CheckMode::Full);
+    // Resume still has the verified incomplete name before the interrupted rename.
+    r.restart(&[true]);
     assert_eq!(r.storage.suffix(0), Suffix::Ut);
-    assert_eq!(r.names(&[false, true, true]), (Vec::new(), false));
+    assert_eq!(r.names(&[false]), (Vec::new(), false));
     assert_eq!(r.listing(), ["a"]);
     assert_eq!(std::fs::read(r.path("a")).unwrap(), r.contents[0]);
     // a different file of the name: refused as before, not deleted
     std::fs::write(r.path("a.!ut"), b"another").unwrap();
     r.storage.set_suffix(0, Suffix::Ut);
-    let (failed, pending) = r.names(&[false, true, true]);
+    let (failed, pending) = r.names(&[false]);
     assert!(!pending && failed.len() == 1, "{failed:?}");
     assert_eq!(std::fs::read(r.path("a.!ut")).unwrap(), b"another");
 }

@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2026-12-30_090120_1798617680
+Updated: 2027-01-01_015804_1798765084
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -19,12 +19,14 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Now
 
+- **[1.3.77 release checks](docs/work/release-1.3.77.md).** [Batch review](docs/work/done/batch-add.md) tested with 1,000 inputs on all four clients, including interrupted remote sessions. Remote protocol 32 requires upgrading both ends together. Peer ID unchanged.
+- **1.3.71–1.3.73.** [Automatic .torrent moves](docs/work/done/torrent-copy-safety.md), [Move Storage](docs/work/done/move-storage-safety.md) and [Delete Data](docs/work/done/delete-data-review.md) check files before removal.
 - **[1.3.67 published](docs/releases/1.3.67.md).** [Add dialog sorting, #46](docs/work/done/add-sort.md) shipped on all frontends. Protocol 31 and peer ID `-RP1017-` are unchanged.
 - **[1.3.65](docs/work/done/release-1.3.65.md).** Answer [#44](https://github.com/Balls0fSteel/Rookparcel/issues/44) on per-torrent Auto Shutdown and [#42](https://github.com/Balls0fSteel/Rookparcel/issues/42) on IP filter logging. Still to try by hand are macOS consent and real Windows and Mac shutdowns.
 - **[1.3.60 published](docs/releases/1.3.60.md) (1.3.52–1.3.60, 2026-12-20).** Desktop backups, 93 languages, keyboard controls, menu icons and accessibility (D109–D114). [Release checks](docs/work/done/menus-a11y-languages.md#release-verification). Docker `latest` matches the versioned image. Protocol 30 and peer ID `-RP1017-` are unchanged.
 - **Privacy.** Coordinate publication of the rewritten history before fetching old branches or tags. Existing clones and release downloads may retain older files.
 - **[1.3.39 published](docs/releases/1.3.39.md) (1.3.27–1.3.39, 2026-12-14).** #30 seeding at the limit and UPnP renewals, [Selected Size](docs/work/done/selected-size.md) (protocol 29), [Peer dl.](docs/work/done/peer-rate.md), [donations](docs/work/done/donation-links.md), peer ID `-RP1017-`. Answer #30, #32 and #33. Snaps: [GTK upload](docs/work/snap.md) needs CLI login.
-- **[Mac signing and Homebrew](docs/work/macos-homebrew.md)** stopped at the owner's request after Apple returned code 7000 twice. Developer ID signing passed locally. The team lacks notarization access. No further retries planned.
+- **[Mac signing and Homebrew](docs/work/macos-homebrew.md)** is blocked by Apple: code 7000 again on 2026-12-30 (third time), no fault in the app. The owner must get Developer Programs Support to enable the team. Retry only after Apple replies.
 - **[1.3.26](docs/work/done/release-1.3.26.md) (1.3.22–1.3.26).** Simpler setup, clearer Auto limits, update links, Windows tree and resize fixes, [large Mac file lists and missing drives](docs/work/done/mac-add-tree.md).
 - **1.3.0-1.3.21 (2026-12-09 to 12-11; CHANGELOG and the archive).** Open: answer #15-#25; BACKLOG hand checks for 1.3.4-1.3.12; the owner's two Mac choices ([macos-liquid-glass](docs/work/macos-liquid-glass.md)); D103 on a hard disk ([work file](docs/work/done/disk-pace.md)).
 - **What's New after an update (D105, 1.3.17; [work file](docs/work/done/whats-new.md)):** each new feature gets an entry in `frontend::whats_new::ENTRIES`. Open: the Win32 window by eye; hu/tr and hr/sr strings by native speakers.
@@ -46,13 +48,13 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - **[File > Export/Import (D109)](docs/work/backup.md).** Built and driven in every window
   (1.3.52-1.3.55): tests pass on all three systems, the GUI drivers in `tools/gui-drive/` pass
   every check, the Store cases and all cross-system imports. Left: BACKLOG "Backups".
-- **[1.3.51 published](docs/releases/1.3.51.md) (1.3.40–1.3.51, 2026-12-17).** [Transfer cap](docs/work/done/transfer-cap.md) (D108, [checks](docs/BACKLOG.md#transfer-cap-d108-built-2026-12-17-1345-1350)), Windows Arm64 (D106, setup refused an x64 VM in 1.3.67), `rookparcel-nox-static` (D107, try on NAS or Pi), nox's second SIGTERM, Copy on the General tab. Protocol 30, peer ID `-RP1017-`. Answer [#34](https://github.com/Balls0fSteel/Rookparcel/issues/34). The owner uploads [MSIX for both architectures](docs/work/msix.md). Submit winget by hand until `WINGET_SUBMIT` is set (1.3.39 still pending). Snaps are manual.
+- **[1.3.51 published](docs/releases/1.3.51.md) (1.3.40–1.3.51, 2026-12-17).** [Transfer cap](docs/work/done/transfer-cap.md) (D108, [checks](docs/BACKLOG.md#transfer-cap-d108-built-2026-12-17-1345-1350)), Windows Arm64 (D106, setup refused an x64 VM in 1.3.67), `rookparcel-nox-static` (D107, try on NAS or Pi), nox's second SIGTERM, Copy on the General tab. Protocol 30, peer ID `-RP1017-`. Answer [#34](https://github.com/Balls0fSteel/Rookparcel/issues/34). Snaps are manual.
 - **[Seeding stops after hours (#30)](docs/work/seeding-stall.md).** 1.3.38 admits incoming peers at the connection limit by replacing idle peers; 1.3.39 limits each remote host to one replacement and shortens the trial handshake. Check peer interest, connection count and router mappings during a real stall. Review Windows runs after Dec 15 13:17 UTC (UPnP off) and Dec 16 11:23 UTC (UPnP on).
 - **1.3.26.** Answer [#28](https://github.com/Balls0fSteel/Rookparcel/issues/28) and [#29](https://github.com/Balls0fSteel/Rookparcel/issues/29) about the Windows fixes.
 - **Windows validation.** When the local test VM answers SSH again, run `tools/windows-clean` on the 1.3.39 zip and setup and the upgrade from 1.3.26; check the GTK AppImage and Flatpak on a Linux desktop. Hosted installer checks passed.
 - **macOS 11–15 (D98).** Check whether 1.2.153 also freezes with a large file tree. It attaches the outline after loading the data source. Assess the 1.3.25 fix for that line if reproduced.
 - **Test time** ([measurements](docs/work/done/test-time.md)). Six early starts helped on Mac and Ubuntu. Before narrowing Windows CI, repeat on hosted Windows and guard the ignored-test inventory. Watch for another nextest `LEAK` on `piece_size2` (once in four default runs, none in 50 focused repeats).
-- **[winget and Scoop](docs/work/winget-scoop.md).** Tested on Windows 2026-12-15. Scoop bucket [scoop-rookparcel](https://github.com/Balls0fSteel/scoop-rookparcel) is live. winget: [winget-pkgs#506957](https://github.com/microsoft/winget-pkgs/pull/506957) passed validation, CLA signed, waits for a moderator (checked 2026-12-17); after the merge the owner sets `WINGET_TOKEN` and `WINGET_SUBMIT`. SmartScreen stops winget installs of the unsigned setup (work file).
+- **[winget and Scoop](docs/work/winget-scoop.md).** WinGet lists 1.3.39. Track [1.3.67 for x64 and Arm64](https://github.com/microsoft/winget-pkgs/pull/523240). Check the first automatic PR at the next Windows release for both scopes on each architecture.
 - **Setup and Auto.** Check Simple setup on Windows and Advanced on all desktops, refresh the wiki screenshot, and verify Auto during an SD card download.
 
 **After 1.2.96:** step 5 done on every platform (CHANGELOG); answer issues #8 and libtorrent 9031 with the figures, and #4-#6; then BACKLOG "Column menu and peer countries", "Check progress kept", "uTP and seeding".
@@ -62,7 +64,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 **Feature order chosen by the owner (2026-10-30_085652_1793347012):**
 
 - **C-E** done: RSS in hosted mode and Torznab search (D41), no alternative speed limits in Win32 (owner); profiles and portable mode (D42, 1.2.0). Hand checks in BACKLOG ([profiles](docs/BACKLOG.md#profiles-and-portable-mode-d42)).
-- **F.** [MSIX 1.3.35](docs/work/msix.md) (D46). Low priority (owner, 2026-12-15): no Windows 10 testing (out of support), no further work unless certification asks. Live in the Store since 2026-12-17 (1.3.35, x64; Download page, News and README link it). Next: a Store install on a real PC. A Store-only install keeps its profile in the package's private store; the owner chose File > Export/Import as the bridge (D109, [backup](docs/work/backup.md)), not a virtualization opt-out..
+- **F.** [Microsoft Store](docs/work/msix.md) (D46, D106). Live since 2026-12-17 with 1.3.35 x64. Submit 1.3.67 x64 and Arm64 together, keep manual publication and check the Store download on a real PC after release. Store-only profiles use private storage and File > Export/Import for migration (D109, [backup](docs/work/backup.md)). No Windows 10 tests per owner.
 - **G.** Smart disk I/O (D48) and Keep ping low (D49) shipped in 1.1.29-1.1.40. Open: real-disk busy-throttle measurements (BACKLOG "Disk and storage"), a gaming connection, a Mac run, 2.2.1's "Stop transfers on user interaction".
 - **H.** D56: the theme pass (D63) and Win32 dark mode (D64) shipped by 1.2.29, hand checks in [BACKLOG "Themes"](docs/BACKLOG.md#themes-researched-2026-11-02_110639_1793613999-theme-pass-2026-11-09_152030_1794234030). Icon skins and web search engines remain, each designed before code.
 - **I.** The owner's six points (D50-D55, [PROPOSALS.md](docs/PROPOSALS.md)) shipped; the 2026-11-05 hunt's 38 closed. **Open:** a real VPN run, a real first start through the guide, the GUI looks; the Win32 test binary's rare heap fault under parallel load (BACKLOG "Validation"; run its tests on one thread).
@@ -111,7 +113,8 @@ Owner priorities recorded 2026-10-21 and reaffirmed 2026-10-23. Goals 1-3 are do
 
 ## Known TODOs
 
-- [Release follow-ups](docs/BACKLOG.md) include intermittent Windows ARM64 DHT and remote session tests, the GTK Priority column width and an AppImage cache action warning.
+- Core rustdoc reports 11 unrelated link warnings in existing API docs.
+- [Release follow-ups](docs/BACKLOG.md) include intermittent Windows ARM64 DHT and remote session tests and an AppImage cache action warning.
 - On macOS, Cargo warns about unused dependencies in the Win32 and GTK stubs (`rookparcel-nox` and `rookparcel-frontend` respectively).
 
 Use the topic headings in [BACKLOG.md](docs/BACKLOG.md) for unresolved implementation gaps, behavioral differences and specific unverified checks. Update the relevant topic when work lands; summarize its outcome in the changelog. Historical completed milestones belong in the [archive](docs/archive/README.md), not in this plan.

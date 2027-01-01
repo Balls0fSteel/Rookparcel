@@ -5,7 +5,6 @@
 //! menu) and `.torrent` files dropped on the window.
 
 use std::collections::HashSet;
-use std::path::PathBuf;
 
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
@@ -14,7 +13,7 @@ use rookparcel_core::TorrentId;
 use rookparcel_frontend::columns::{Align as ColAlign, Column, RowExtra};
 use rookparcel_frontend::status::{done_bar, row_icon};
 
-use crate::app::{apply, log_line, peek, with_core};
+use crate::app::{peek, with_core};
 use crate::commands::Command;
 use crate::table::{
     self, Align, CellKind, CellValue, ColumnSpec, Hooks, Key, RPTableSource, RPTableView, TableKind,
@@ -180,22 +179,6 @@ pub fn key(key: Key, ids: &[u64]) -> bool {
         Key::Delete => crate::app::run(Command::Remove),
     }
     true
-}
-
-/// `.torrent` files dropped on the window: each is added as File > Add Torrent adds it (the
-/// Add New Torrent dialog when Preferences ask for it).
-pub fn add_files(paths: Vec<PathBuf>) {
-    for p in paths {
-        match std::fs::read(&p) {
-            Ok(bytes) => {
-                if let Some(step) = with_core(|c| c.add_file(bytes)) {
-                    crate::dialogs::add::handle(step);
-                }
-            }
-            Err(e) => log_line(&format!("{}: {e}", p.display())),
-        }
-    }
-    apply(with_core(|c| c.events()));
 }
 
 #[cfg(test)]

@@ -260,23 +260,27 @@
   // ---- the native commands (docs/WEBUI.md "Commands") --------------------------------------
   // A JSON POST with the CSRF header; 204 on success, else {"error"} shown in the status bar.
   // `body` may be a FormData (the uploads) instead of an object.
+  // Batch requests collect errors in one place. Authentication still runs as usual.
   let pendingWrites = 0;
-  async function pa(path, body) {
+  async function pa(path, body, quiet = false) {
     // A language update must not interrupt a submitted edit or a file upload.
-    if (body === undefined) return request(path, body);
+    if (body === undefined) return request(path, body, quiet);
     pendingWrites++;
     try {
-      return await request(path, body);
+      return await request(path, body, quiet);
     } finally {
       pendingWrites--;
     }
   }
-  async function request(path, body) {
+  async function request(path, body, quiet) {
     const opts = { method: body === undefined ? "GET" : "POST", credentials: "same-origin", headers: { "X-Requested-With": "Rookparcel" } };
     if (body instanceof FormData) opts.body = body;
     else if (body !== undefined) {
       opts.headers["Content-Type"] = "application/json";
       opts.body = JSON.stringify(body);
+    }
+    if (path === "batch-add" || path === "batch-preview" || (path === "add" && body === undefined)) {
+      opts.signal = AbortSignal.timeout?.(30000);
     }
     const r = await fetch("pa/" + path, opts);
     if (r.status === 403) {
@@ -290,8 +294,8 @@
         showLogin();
         throw new Error("forbidden");
       }
-      flash(path + ": " + (msg || "forbidden"));
-      throw new Error(path + ": " + msg);
+      if (!quiet) flash(path + ": " + (msg || "forbidden"));
+      throw Object.assign(new Error(path + ": " + msg), { status: 403, msg });
     }
     if (!r.ok) {
       let msg = "";
@@ -300,7 +304,7 @@
       } catch (e) {
         /* no body */
       }
-      flash(path + ": " + (msg || "HTTP " + r.status));
+      if (!quiet) flash(path + ": " + (msg || "HTTP " + r.status));
       const err = new Error(path + ": HTTP " + r.status);
       err.msg = msg; // the server's {"error"} text, for a dialog that shows it in place
       err.status = r.status;
@@ -649,7 +653,7 @@
   let pendingLanguage = null;
   function followLanguage(revision) {
     if (revision) pendingLanguage = revision === window.PA_LANG?.revision ? null : revision;
-    if (!pendingLanguage || pendingWrites || addQueue.length || document.querySelector("dialog[open]")) return;
+    if (!pendingLanguage || pendingWrites || loadingAdd || batchState || addQueue.length || document.querySelector("dialog[open]")) return;
     if (document.activeElement === $("search") || $("app").hidden) return;
     // One navigation per revision, even if an intermediary serves stale lang.js.
     if (history.state?.paLanguage !== pendingLanguage) {
@@ -3720,7 +3724,10 @@
   // changes, GET pa/add lists it as ready and the same dialog opens for it (pa/torrent-info?
   // hash=); OK sends the choices with its hash, Cancel removes it. Other URLs add directly.
   const addDlg = $("add");
-  const addQueue = []; // files, and {hash} of waiting magnets, waiting for their turn
+  const addQueue = []; // a File, a {files} group or a waiting magnet's {hash}
+  const batchDlg = $("batch");
+  let batchState = null;
+  let loadingAdd = false;
   let addState = null; // {file, info, tree, sort, sel, anchor, done}; file is {hash} for a magnet
   const shownAdds = new Set(); // waiting magnets queued or shown here
   let addsVersion = 0;
@@ -3799,14 +3806,25 @@
     if (!addDlg.open) nextAdd();
   }
   function queueTorrents(files) {
-    for (const f of files) addQueue.push(f);
-    if (!addDlg.open) nextAdd();
+    if (!files.length) return;
+    addQueue.push(files.length === 1 ? files[0] : { files });
+    nextAdd();
   }
   async function nextAdd() {
-    // not while the login is shown: the queue waits for it (showApp goes on)
-    if ($("app").hidden) return;
-    const file = addQueue.shift();
-    if (!file) return;
+    // One queue owner even when a magnet becomes ready during a preview.
+    if (loadingAdd || addState || batchState || $("app").hidden) return;
+    loadingAdd = true;
+    try {
+      while (addQueue.length && !addState && !batchState && !$("app").hidden) {
+        const file = addQueue.shift();
+        if (file.files) await openBatch(file);
+        else await openSingle(file);
+      }
+    } finally {
+      loadingAdd = false;
+    }
+  }
+  async function openSingle(file) {
     if (file.hash) {
       let info;
       let setup = { save_in: [""], labels, start: true };
@@ -3814,10 +3832,7 @@
         info = await pa("torrent-info?hash=" + encodeURIComponent(file.hash));
         setup = await pa("add");
       } catch (e) {
-        if (!info) {
-          nextAdd();
-          return;
-        }
+        if (!info) return;
       }
       setup.in_session = true;
       // the session ended meanwhile: the next socket's tick offers the magnet again
@@ -3833,7 +3848,6 @@
     } catch (e) {
       // the session ended meanwhile: the file waits for the login
       if ($("app").hidden) addQueue.unshift(file);
-      else nextAdd();
       return;
     }
     let setup = { save_in: [""], labels, start: true, show_dialog: true };
@@ -3842,17 +3856,16 @@
     } catch (e) {
       /* the defaults */
     }
+    if ($("app").hidden) {
+      addQueue.unshift(file);
+      return;
+    }
     if (setup.show_dialog === false) {
       // the server's preference: no dialog, the defaults
       const out = new FormData();
       out.append("torrent", file, file.name);
       out.append("options", JSON.stringify({}));
       pa("add", out).catch(() => {});
-      nextAdd();
-      return;
-    }
-    if ($("app").hidden) {
-      addQueue.unshift(file);
       return;
     }
     openAddDialog(file, info, setup);
@@ -3881,6 +3894,345 @@
       ev.preventDefault();
       addUrl(text);
     }
+  });
+
+  // ---- a group of .torrent files ---------------------------------------------------------
+  function setAddDefaults(prefix, setup, saved) {
+    const field = (name) => $(prefix + "-" + name);
+    for (const [id, values] of [["dirs", setup.save_in || []], ["labels", setup.labels || labels]]) {
+      const list = field(id);
+      list.textContent = "";
+      for (const value of values) list.appendChild(new Option(value, value));
+    }
+    field("save").value = saved?.save ?? setup.save_in?.[0] ?? "";
+    field("label").value = saved?.label ?? "";
+    field("start").checked = saved?.start ?? (setup.start !== false);
+    field("top").checked = !!saved?.top;
+    field("seq").checked = !!saved?.sequential;
+    field("fl").checked = !!saved?.first_last;
+    field("skip").checked = !!saved?.skip_check;
+  }
+  function batchDefaults() {
+    return {
+      save: $("batch-save").value.trim(),
+      label: $("batch-label").value.trim(),
+      start: $("batch-start").checked,
+      top: $("batch-top").checked,
+      skip_check: $("batch-skip").checked,
+      sequential: $("batch-seq").checked,
+      first_last: $("batch-fl").checked,
+    };
+  }
+  function batchRequest(path, file, options) {
+    const fd = new FormData();
+    fd.append("torrent", file, file.name);
+    fd.append("options", JSON.stringify(options));
+    return pa(path, fd, true); // errors go in the list or one summary
+  }
+  function batchIssue(e) {
+    if (e.status === 409) return "BatchExisting";
+    if (e.status === 400 || e.status === 415) return "BatchInvalid";
+    return e.status === 413 ? "BatchUnreadable" : "BatchUnavailable";
+  }
+  function connectionLost(error) {
+    return !error.status || [502, 503, 504].includes(error.status);
+  }
+  function interruptedPreview() {
+    // Don't wait through one timeout per four files or submit a partial preview.
+    $("batch-form").classList.add("preview-failed");
+    $("batch-interrupted").hidden = false;
+    showBatchFrame();
+    layerOpened(closeBatch);
+    $("batch-reload").focus();
+  }
+  $("batch-reload").addEventListener("click", () => {
+    addQueue.unshift({ ...batchState.group, review: true, issues: [] });
+    closeBatch();
+  });
+  async function openBatch(group) {
+    const st = { group, rows: [], filter: "all", issues: group.issues || [] };
+    batchState = st;
+    $("batch-form").classList.remove("preview-failed");
+    try {
+      st.setup = await pa("add");
+    } catch (e) {
+      if (batchState !== st) return;
+      if (connectionLost(e)) return interruptedPreview();
+      st.setup = { save_in: [""], labels, start: false };
+    }
+    if (batchState !== st) return;
+    setAddDefaults("batch", st.setup, group.defaults);
+    $("batch-interrupted").hidden = true;
+    $("batch-more").open = false;
+    const seen = new Set();
+    // Bound concurrent file reads, and resolve duplicates in the original order.
+    for (let i = 0; i < group.files.length; i += 4) {
+      const rows = await Promise.all(group.files.slice(i, i + 4).map(async (file) => {
+        try {
+          const saved = group.drafts?.get(file);
+          const overrides = saved?.overrides || {};
+          const info = await batchRequest("batch-preview", file, { priorities: overrides.priorities });
+          if (saved && saved.hash !== info.hash) return { file, skipped: "BatchInvalid" };
+          const priorities = {};
+          for (const f of info.files) priorities[f.i] = f.excluded ? 0 : 4;
+          return { file, info, priorities, overrides, held: info.held, checked: saved?.checked ?? true };
+        } catch (e) {
+          return { file, skipped: batchIssue(e), offline: connectionLost(e) };
+        }
+      }));
+      if (batchState !== st) return;
+      if (rows.some((row) => row.offline)) return interruptedPreview();
+      for (const row of rows) {
+        if (row.info) {
+          if (row.info.duplicate) row.skipped = "BatchExisting";
+          else if (seen.has(row.info.hash)) row.skipped = "BatchDuplicate";
+          seen.add(row.info.hash);
+        }
+        row.checked = !row.skipped && row.checked;
+        row.size = batchSize(row);
+        st.rows.push(row);
+      }
+    }
+    st.previewed = true;
+    if (!group.review && st.setup.show_batch === false) {
+      await submitBatch(st, true);
+      return;
+    }
+    renderBatch(st);
+    showBatchFrame();
+    layerOpened(closeBatch);
+    $("batch-save").focus();
+  }
+  const batchFilters = { all: "RssQualityAll", ready: "BatchReady", held: "BatchHeld", skipped: "BatchSkipped" };
+  for (const key of Object.keys(batchFilters)) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.filter = key;
+    button.addEventListener("click", () => {
+      batchState.filter = key;
+      renderBatch(batchState);
+    });
+    $("batch-filters").appendChild(button);
+  }
+  function batchSize(row) {
+    if (row.skipped) return row.info?.size || 0;
+    const priorities = row.overrides.priorities || row.priorities;
+    return row.info.files.reduce((sum, f) => sum + (priorities[f.i] ? f.size : 0), 0);
+  }
+  function updateBatchSummary(st) {
+    const sharedSkip = $("batch-skip").checked;
+    let count = 0, size = 0, held = 0, skip = false;
+    for (const row of st.rows) {
+      if (!row.checked) continue;
+      count++;
+      size += row.size;
+      if (row.held) held++;
+      if (row.overrides.skip_check ?? sharedSkip) skip = true;
+    }
+    let summary = T("WebSelected", { count }) + " · " + fmtSize(size);
+    if (held) summary += " · " + T("BatchHeld") + ": " + held;
+    setText("batch-summary", summary);
+    $("batch-warning").hidden = !skip;
+    setText("batch-ok", T("BatchAdd", { count }));
+    $("batch-ok").disabled = $("batch-review").disabled = !count;
+  }
+  function renderBatch(st) {
+    const body = $("batch-rows");
+    const counts = { all: st.rows.length, ready: 0, held: 0, skipped: 0 };
+    body.textContent = "";
+    for (const row of st.rows) {
+      const status = row.skipped ? "skipped" : row.held ? "held" : "ready";
+      counts[status]++;
+      if (st.filter !== "all" && st.filter !== status) continue;
+      const tr = body.insertRow();
+      tr.className = status;
+      const name = row.skipped ? row.file.name : row.overrides.name || row.info.name || row.file.name;
+      const cell = tr.insertCell();
+      const check = document.createElement("input");
+      check.type = "checkbox";
+      check.checked = row.checked;
+      check.disabled = !!row.skipped;
+      check.setAttribute("aria-label", name);
+      check.addEventListener("change", () => {
+        row.checked = check.checked;
+        updateBatchSummary(st);
+      });
+      cell.append(check, " ", name);
+      cell.title = row.file.name;
+      tr.insertCell().textContent = fmtSize(row.size);
+      tr.insertCell().textContent = T(row.skipped || batchFilters[status]);
+      const actions = tr.insertCell();
+      if (row.skipped) continue;
+      const button = (key, run) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = T(key);
+        b.setAttribute("aria-label", T(key) + " " + name);
+        b.addEventListener("click", run);
+        actions.appendChild(b);
+        return b;
+      };
+      const edit = () => editBatchRows(st, [row]);
+      row.edit = button("BatchEdit", edit);
+      tr.addEventListener("dblclick", (ev) => {
+        if (!ev.target.closest("button, input")) edit();
+      });
+      if (Object.keys(row.overrides).length) {
+        const mark = document.createElement("strong");
+        mark.className = "custom";
+        mark.textContent = T("BatchCustom");
+        cell.appendChild(mark);
+        button("BatchReset", () => refreshDraft(st, row, {}, []));
+      }
+    }
+    for (const button of $("batch-filters").children) {
+      const key = button.dataset.filter;
+      button.setAttribute("aria-pressed", String(key === st.filter));
+      button.textContent = T(batchFilters[key]) + " (" + counts[key] + ")";
+    }
+    updateBatchSummary(st);
+  }
+  function batchChoice(row, defaults) {
+    return { ...defaults, priorities: row.priorities, ...row.overrides };
+  }
+  function editBatchRows(st, rows) {
+    const row = rows.shift();
+    if (!row || st !== batchState || st.busy) return;
+    const defaults = batchDefaults();
+    const choice = batchChoice(row, defaults);
+    openAddDialog(row.file, row.info, st.setup, { st, row, rows, defaults, choice });
+  }
+  async function saveDraft({ st, row, rows, defaults, choice }, options) {
+    const overrides = { ...row.overrides };
+    // Only changed fields stop inheriting. A later change of the batch label,
+    // for example, still reaches a torrent with a custom file selection.
+    for (const key of Object.keys(defaults)) {
+      if (options[key] === choice[key]) continue;
+      if (options[key] === defaults[key]) delete overrides[key];
+      else overrides[key] = options[key];
+    }
+    if (options.name) overrides.name = options.name;
+    else delete overrides.name;
+    if (row.info.files.some((f) => options.priorities[f.i] !== row.priorities[f.i])) {
+      overrides.priorities = options.priorities;
+    } else delete overrides.priorities;
+    await refreshDraft(st, row, overrides, rows);
+  }
+  async function refreshDraft(st, row, overrides, rows) {
+    st.busy = $("batch-form").inert = true;
+    try {
+      const info = await batchRequest("batch-preview", row.file, { priorities: overrides.priorities || row.priorities });
+      if (info.duplicate) row.skipped = "BatchExisting";
+      else if (info.hash !== row.info.hash) row.skipped = "BatchInvalid";
+      row.held = info.held;
+    } catch (e) {
+      row.skipped = batchIssue(e);
+    }
+    if (st !== batchState) return;
+    if (row.skipped) row.checked = false;
+    row.overrides = overrides;
+    row.size = batchSize(row);
+    st.busy = $("batch-form").inert = false;
+    renderBatch(st);
+    if (rows.length) editBatchRows(st, rows);
+    else if (row.edit.isConnected) row.edit.focus();
+    else $("batch-filters").querySelector('[aria-pressed=true]').focus();
+  }
+  async function submitBatch(st, automatic) {
+    if (st.busy) return;
+    const defaults = batchDefaults();
+    if (!automatic && !defaults.save) {
+      $("batch-save").focus();
+      return;
+    }
+    st.busy = $("batch-form").inert = true;
+    const selected = st.rows.filter((row) => row.checked);
+    st.submitting = selected;
+    st.sent = 0;
+    const issues = st.issues;
+    if (automatic) {
+      for (const row of st.rows) if (row.skipped) issues.push(row.file.name + ": " + T(row.skipped));
+    }
+    $("batch-interrupted").hidden = true;
+    for (const row of selected) {
+      if (!automatic) setText("batch-ok", T("BatchAdd", { count: (st.sent + 1) + " / " + selected.length }));
+      const options = batchChoice(row, defaults);
+      try {
+        await batchRequest("batch-add", row.file, { ...options, hash: row.info.hash });
+        if (st !== batchState) return;
+        if (options.label && !labels.includes(options.label)) labels.push(options.label);
+      } catch (e) {
+        if (st !== batchState) return;
+        if (connectionLost(e)) {
+          // A lost response might already have committed this hash. Only an
+          // explicit Add may retry it, using the server's duplicate check.
+          st.rows = selected.slice(st.sent);
+          st.submitting = st.rows;
+          st.sent = 0;
+          st.filter = "all";
+          st.busy = $("batch-form").inert = false;
+          labels.sort();
+          renderTree();
+          renderBatch(st);
+          $("batch-list").scrollTop = 0;
+          $("batch-interrupted").hidden = false;
+          if (!batchDlg.open) {
+            showBatchFrame();
+            layerOpened(closeBatch);
+          }
+          $("batch-interrupted").focus();
+          return;
+        }
+        issues.push(row.file.name + ": " + (e.status === 409 ? T("BatchExisting") : e.msg || T(batchIssue(e))));
+      }
+      st.sent++;
+    }
+    labels.sort();
+    renderTree();
+    st.busy = false;
+    closeBatch();
+  }
+  function reportBatchIssues(issues) {
+    // Keep every failure readable, even across queued drops and on narrow screens.
+    if (issues.length) {
+      $("batch-issues").hidden = false;
+      for (const issue of issues) {
+        const li = document.createElement("li");
+        li.textContent = issue;
+        $("batch-errors").appendChild(li);
+      }
+    }
+  }
+  function dismissBatchIssues() {
+    $("batch-issues").hidden = true;
+    $("batch-errors").textContent = "";
+  }
+  $("batch-dismiss").addEventListener("click", dismissBatchIssues);
+  function clearBatch() {
+    batchState = null;
+    $("batch-form").inert = false;
+    $("batch-rows").textContent = "";
+  }
+  function closeBatch() {
+    if (!batchState || batchState.busy) return;
+    if (batchDlg.open) batchDlg.close();
+    reportBatchIssues(batchState.issues);
+    clearBatch();
+    nextAdd();
+  }
+  $("batch-skip").addEventListener("change", () => updateBatchSummary(batchState));
+  $("batch-review").addEventListener("click", () => editBatchRows(batchState, batchState.rows.filter((r) => r.checked)));
+  $("batch-cancel").addEventListener("click", closeBatch);
+  $("batch-form").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    if (batchState?.previewed) submitBatch(batchState, false);
+  });
+  batchDlg.addEventListener("cancel", (ev) => {
+    ev.preventDefault();
+    closeBatch();
+  });
+  batchDlg.addEventListener("close", () => {
+    if (!batchDlg.open) layerClosed(closeBatch);
   });
 
   // ---- the file tree (frontend::add::FileTree): the Add dialog's and the Files tab's -------
@@ -4042,44 +4394,40 @@
     return { shown, files };
   }
 
-  function openAddDialog(file, info, setup) {
+  function openAddDialog(file, info, setup, draft = null) {
     const tree = buildTree(info.files || []);
+    if (draft) {
+      for (const n of tree.byFile) {
+        const node = tree.nodes[n];
+        const p = draft.choice.priorities[node.i];
+        node.wanted = p !== 0;
+        node.prio = p || 4;
+      }
+    }
     summarize(tree);
     // Preferences' "Show the folders collapsed in the Add New Torrent window" (issue #22)
     if (info.collapsed) for (const node of tree.nodes) if (node.dir) node.expanded = false;
     // cur: the keyboard's row; typed: the type-ahead's letters
-    addState = { file, info, tree, sort: null, sel: new Set(), anchor: -1, filter: null, cur: -1, typed: "", typedAt: 0 };
+    addState = { file, info, tree, draft, sort: null, sel: new Set(), anchor: -1, filter: null, cur: -1, typed: "", typedAt: 0 };
     $("add-filter").value = "";
-    const dirs = $("add-dirs");
-    dirs.textContent = "";
-    for (const d of setup.save_in || []) {
-      const o = document.createElement("option");
-      o.value = d;
-      dirs.appendChild(o);
-    }
-    $("add-save").value = (setup.save_in || [""])[0] || "";
-    const ls = $("add-labels");
-    ls.textContent = "";
-    for (const l of setup.labels || labels) {
-      const o = document.createElement("option");
-      o.value = l;
-      ls.appendChild(o);
-    }
-    $("add-label").value = "";
-    $("add-name").value = info.name || "";
-    $("add-skip").checked = false;
-    // a waiting magnet's files were checked when its metadata arrived
+    setAddDefaults("add", setup);
+    const choice = draft ? draft.choice : {};
+    $("add-name").value = choice.name || info.name || "";
     $("add-skip").disabled = !!setup.in_session;
-    $("add-start").checked = setup.start !== false;
-    $("add-top").checked = false;
-    // the download order is chosen for each add, never remembered (D72)
-    $("add-seq").checked = false;
-    $("add-fl").checked = false;
+    if (draft) {
+      $("add-save").value = choice.save;
+      $("add-label").value = choice.label;
+      $("add-start").checked = choice.start;
+      $("add-top").checked = choice.top;
+      $("add-skip").checked = choice.skip_check;
+      $("add-seq").checked = choice.sequential;
+      $("add-fl").checked = choice.first_last;
+    }
     // the fake download check's warning (D93): it only informs; OK says Download Anyway while
     // a file a hold names is ticked
     const fake = info.fake;
     $("add-fake").hidden = !fake;
-    setText("add-fake-intro", fake ? fake.intro : "");
+    setText("add-fake-intro", fake ? (draft ? T("AddSuspiciousAll") : fake.intro) : "");
     const reasons = $("add-fake-reasons");
     reasons.textContent = "";
     for (const r of (fake && fake.reasons) || []) {
@@ -4134,7 +4482,7 @@
     const { tree } = st;
     const flagged = new Set((st.info.files || []).filter((f) => f.flagged).map((f) => f.i));
     const anyway = tree.nodes.some((node) => !node.dir && node.wanted && flagged.has(node.i));
-    setText("add-ok", T(anyway ? "FcDownloadAnyway" : "BtnOk"));
+    setText("add-ok", T(st.draft ? "BatchSave" : anyway ? "FcDownloadAnyway" : "BtnOk"));
     const shown = st.filter && st.filter.shown;
     const count = $("add-filter-count");
     count.hidden = !st.filter;
@@ -4470,7 +4818,9 @@
   $("add-expand").addEventListener("click", () => addExpandAll(true));
   $("add-collapse").addEventListener("click", () => addExpandAll(false));
   $("add-cancel").addEventListener("click", closeAddDialog);
-  addDlg.addEventListener("close", () => layerClosed(closeAddDialog));
+  addDlg.addEventListener("close", () => {
+    if (!addDlg.open) layerClosed(closeAddDialog);
+  });
   addDlg.addEventListener("cancel", (ev) => {
     ev.preventDefault();
     closeAddDialog();
@@ -4499,11 +4849,16 @@
     if (name && name !== st.info.name) options.name = name;
     // with files the preferences left out (D74), every file's priority is sent, so the
     // server takes this choice even when the user ticked them all back
-    const every = (st.info.files || []).some((f) => f.excluded || f.flagged);
+    const every = st.draft || (st.info.files || []).some((f) => f.excluded || f.flagged);
     for (const node of st.tree.nodes) {
       if (node.dir) continue;
       const p = node.wanted ? node.prio : 0;
       if (p !== 4 || every) options.priorities[node.i] = p;
+    }
+    if (st.draft) {
+      closeAddDialog();
+      await saveDraft(st.draft, options);
+      return;
     }
     try {
       if (st.file.hash) {
@@ -6567,7 +6922,7 @@
   $("tb-prefs").addEventListener("click", openPrefs);
   document.addEventListener("keydown", (ev) => {
     if (!(ev.ctrlKey || ev.metaKey) || ev.shiftKey || ev.altKey || ev.key.toLowerCase() !== "p") return;
-    if ($("app").hidden || addDlg.open || $("props").open || $("whatsnew").open) return;
+    if ($("app").hidden || addDlg.open || batchDlg.open || $("props").open || $("whatsnew").open) return;
     ev.preventDefault();
     if (!prefsDlg.open) openPrefs();
   });
@@ -6825,6 +7180,7 @@
     };
   }
   const showAddFrame = dialogFrame(addDlg, 640, 340);
+  const showBatchFrame = dialogFrame(batchDlg, 540, 340);
   const showPrefsFrame = dialogFrame(prefsDlg, 540, 320);
   const showPropsFrame = dialogFrame(propsDlg, 420, 300);
   const showRssFrame = dialogFrame(rssDlg, 740, 410);
@@ -6896,10 +7252,30 @@
   /// magnets are offered again after the login (the next socket's tick names them).
   function closeDialogsForLogin() {
     closeMenu();
+    dismissBatchIssues();
     if (addState) {
-      if (!addState.file.hash) addQueue.unshift(addState.file);
+      if (!addState.file.hash && !addState.draft) addQueue.unshift(addState.file);
       addState = null;
       $("add-files").textContent = "";
+    }
+    if (batchState) {
+      // A login during submission may leave a partially accepted batch. Never
+      // automatically retry it or queue files the user unchecked.
+      const st = batchState;
+      if (!st.previewed) {
+        addQueue.unshift({ ...st.group, review: true });
+      } else {
+        const rows = st.submitting ? st.submitting.slice(st.sent).filter((r) => r.checked) : st.rows;
+        // Recheck every hash on login before applying any saved choices.
+        const drafts = new Map();
+        for (const row of rows) {
+          if (row.info) drafts.set(row.file, { hash: row.info.hash, checked: row.checked, overrides: row.overrides });
+        }
+        if (rows.length) {
+          addQueue.unshift({ files: rows.map((r) => r.file), review: true, defaults: batchDefaults(), drafts, issues: st.issues });
+        }
+      }
+      clearBatch();
     }
     for (let i = addQueue.length - 1; i >= 0; i--) if (addQueue[i].hash) addQueue.splice(i, 1);
     shownAdds.clear();

@@ -3,14 +3,13 @@
 //! safe.
 //!
 //! [`Session::begin_shutdown`](crate::Session::begin_shutdown) returns an [`Exit`]. The engine
-//! goes through the [`ExitPhase`]s in order. [`Exit::hurry`] cancels the moves in flight (their
-//! copies are deleted, the files stay where they were, the torrents keep their old folder) and
-//! skips the wait for the trackers; the resume data is saved in any case. Once the phase is
-//! [`ExitPhase::Closing`] what is left is writing the downloaded blocks still queued (at most
-//! about `max_queued_disk_bytes`) and closing files: a GUI may stop waiting then
-//! ([`Exit::abandon`]). The blocks not written are not in the resume data, so they are only
-//! downloaded again; what was written is in the operating system's hands and survives the
-//! process.
+//! goes through the [`ExitPhase`]s in order. [`Exit::hurry`] asks the engine to cancel moves
+//! and skips the wait for the trackers. Cancelled moves keep the old save path. A conflict
+//! during recovery can leave files in both folders. The engine always saves resume data.
+//! In [`ExitPhase::Closing`] the engine writes the remaining queued blocks (at most about
+//! `max_queued_disk_bytes`) and closes files. A GUI may stop waiting then ([`Exit::abandon`]).
+//! Unwritten blocks are absent from the resume data and download again. The OS keeps data
+//! already written after the process exits.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};

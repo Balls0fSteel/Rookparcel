@@ -1,6 +1,6 @@
 # Planning and changelog history
 
-Last updated: 2026-12-29_215624_1798577784
+Last updated: 2026-12-31_145259_1798725179
 
 Start with [PLAN.md](../../PLAN.md) and [CHANGELOG.md](../../CHANGELOG.md). Active decision rationale is in [DECISIONS.md](../DECISIONS.md); detailed unfinished work is in [BACKLOG.md](../BACKLOG.md).
 
@@ -176,3 +176,5 @@ Keep archives as plain Markdown so Git diffs, repository browsing and targeted s
 | [Changelog, 1.3.51 release](CHANGELOG-2026-12-17-release-1.3.51-2026-12-20_164601_1797781561.md) | `2026-12-17_135040_1797511840` through `2026-12-17_150109_1797516069` | Transfer cap fixes, downgrade check and publication. |
 | [Changelog, backups and languages](CHANGELOG-2026-12-19-backups-languages-2026-12-20_213825_1797799105.md) | `2026-12-19_081319_1797664399` through `2026-12-20_170129_1797782489` | Store profiles, desktop backups, language downloads, release checks, keyboard and accessibility work through 1.3.58. |
 | [Changelog, 1.3.60 release](CHANGELOG-2026-12-20-release-1.3.60-2026-12-29_215624_1798577784.md) | `2026-12-20_170924_1797782964` through `2026-12-20_232112_1797805272` | Language switching, accessibility, Windows language tests and 1.3.60 publication. |
+| [Changelog, 1.3.61 and website](CHANGELOG-2026-12-21-ip-filter-2026-12-30_212016_1798662016.md) | `2026-12-21_000035_1797807635` through `2026-12-21_180246_1797872566` | Four entries on IP filter logging, website navigation and the Store profile warning. |
+| [Changelog, Auto Shutdown](CHANGELOG-2026-12-22-auto-shutdown-2026-12-31_145259_1798725179.md) | `2026-12-22_215922_1797973162` through `2026-12-22_234020_1797979220` | Three entries on scheduling shutdown after a torrent finishes, the Web UI and the list indicator. |

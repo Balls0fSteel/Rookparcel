@@ -1,11 +1,11 @@
 # Rookparcel Store listing
 
-Draft for the first Microsoft Store release. Use the customer copy below
-for English (United States). [Localized descriptions](descriptions.csv)
-cover the other 92 UI languages (D110). The CSV is an editing sheet. Map the
-text into a fresh Partner Center export before bulk import. The MSIX declares all
-93 languages (en-US first).
-Have speakers review translations before publication.
+The published listing is in English (United States). [Localized drafts](descriptions.csv)
+cover the other 92 UI languages (D110). Have speakers review translations before
+publication. Use a fresh Partner Center export for bulk import. Map draft codes to
+[Store resource tags](../../../.github/scripts/test_windows_languages.py) and skip
+Esperanto, which has no Store tag. The MSIX declares 92 languages with en-US first.
+All 93 remain available in the app.
 
 ## Product details
 
@@ -13,7 +13,7 @@ Have speakers review translations before publication.
 |---|---|
 | Product name | Rookparcel |
 | Category | Utilities & tools |
-| Price and availability | Free, all available markets, Windows desktop x64 |
+| Price and availability | Free, all available markets, Windows desktop x64 and Arm64 |
 | Website | https://balls0fsteel.github.io/Rookparcel/ |
 | Support | https://github.com/Balls0fSteel/Rookparcel/issues |
 | Privacy policy | https://balls0fsteel.github.io/Rookparcel/privacy.html |
@@ -50,9 +50,13 @@ Rookparcel is free for noncommercial use under the PolyForm Noncommercial Licens
 - Choose light or dark mode and customize the columns in your torrent list.
 - Enable the Web UI to manage transfers from a browser.
 
-## First release notes
+## What's new in 1.3.67
 
-The first Microsoft Store edition brings the Rookparcel desktop client to Windows with Store-managed updates. It can share local profiles with the standalone installer. Close the other edition before opening the same profile.
+In Add New Torrent, click Name, Size or Priority to sort files within each folder. Click again to reverse the order and a third time to restore the original order. Your selections, check marks and priorities stay with the same files.
+
+Rookparcel now runs natively on Windows on Arm. You can set a transfer cap, back up your profile with File > Export/Import and schedule shutdown when a chosen download finishes. This update also improves keyboard and screen reader support.
+
+Before uninstalling the Store app or moving to the standalone edition, export your profile. Copy downloaded files separately.
 
 ## Notes for certification
 

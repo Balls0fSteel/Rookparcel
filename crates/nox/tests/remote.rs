@@ -587,3 +587,219 @@ fn a_remote_session_cannot_change_run_program() {
     assert!(n.web.run_program_enabled());
     client.shutdown();
 }
+
+#[test]
+fn remote_batch_preview_holds_and_reserves_new_files() {
+    use remote::BatchRequest;
+    let n = nox_with("batch", false, true);
+    let (client, hello) = remote::connect(&target(n.web.local_addr(), None, PASS), TIMEOUT).unwrap();
+    let h = Client::new(client.handle());
+    let bytes =
+        b"d4:infod6:lengthi8e4:name12:Film.mp4.exe12:piece lengthi16384e6:pieces20:abcdefghijklmnopqrstee";
+    let request = |commit, save: String| {
+        h.batch_request(BatchRequest {
+            bytes: bytes.to_vec(),
+            commit,
+            save,
+            start: true,
+            label: "Movies".into(),
+            ..Default::default()
+        })
+        .recv_timeout(TIMEOUT)
+        .unwrap()
+    };
+    let preview = request(false, hello.save_path.clone());
+    assert!(preview.error.is_empty() && preview.held && !preview.duplicate, "{preview:?}");
+    assert_eq!(preview.priorities.len(), 1);
+    let refused = request(true, n.dir.join("outside").to_string_lossy().into_owned());
+    assert!(refused.error.contains("outside the folders"), "{refused:?}");
+    let result = request(true, hello.save_path.clone());
+    assert!(result.held && result.error.is_empty() && !result.duplicate, "{result:?}");
+    assert!(request(true, hello.save_path).duplicate);
+    let id = h.wait_for(|a| match a {
+        Alert::TorrentAdded { id, .. } => Some(*id),
+        Alert::AddTorrentFailed { error, .. } => panic!("{error}"),
+        _ => None,
+    });
+    h.status_of(id, |s| {
+        s.remote_held
+            && s.flags.contains(TorrentFlags::PAUSED | TorrentFlags::UPLOAD_MODE)
+            && !s.flags.contains(TorrentFlags::AUTO_MANAGED)
+    });
+    client.shutdown();
+}
+
+#[test]
+fn desktop_batch_rechecks_competing_adds_and_finishes_the_other_rows() {
+    use rookparcel_frontend::{
+        add::Setup,
+        batch::{Batch, Filter, Status},
+        fake_hold::Checks,
+        options::GuiOptions,
+        prefs::Prefs,
+    };
+    let n = nox_with("batch-race", false, true);
+    let connect = || remote::connect(&target(n.web.local_addr(), None, PASS), TIMEOUT).unwrap();
+    let (client, hello) = connect();
+    let (other, _) = connect();
+    let h = Client::new(client.handle());
+    let mut prefs = Prefs::default();
+    let gui = GuiOptions::load(&prefs, &hello.save_path);
+    let setup = Setup::new(&gui, &prefs, vec![]);
+    let paths: Vec<_> = (0..60)
+        .map(|i| {
+            let name = if i == 17 { "Film.mp4.exe".to_owned() } else { format!("disc-{i}.iso") };
+            let path = n.dir.join(format!("{i}.torrent"));
+            let data = format!(
+                "d4:infod6:lengthi8e4:name{}:{name}12:piece lengthi16384e6:pieces20:abcdefghijklmnopqrstee",
+                name.len()
+            );
+            std::fs::write(&path, data).unwrap();
+            path
+        })
+        .collect();
+    let bytes = std::fs::read(&paths[0]).unwrap();
+    let mut b = Batch::load(paths.clone(), setup, |_| false, &h, true);
+    assert_eq!(b.visible(Filter::Held), [17]);
+    assert_eq!(b.selected().len(), 60);
+    // The local inputs can change while an individual settings sheet is open.
+    std::fs::remove_file(&paths[58]).unwrap();
+    std::fs::write(&paths[59], &bytes).unwrap();
+    b.edit(58, b.choice(58));
+    b.edit(59, b.choice(59));
+    assert_eq!(b.rows[58].status, Status::Unreadable);
+    assert_eq!(b.rows[59].status, Status::Invalid);
+    assert_eq!(b.visible(Filter::Skipped), [58, 59]);
+    assert_eq!(b.selected().len(), 58);
+    let mut edit = b.choice(17);
+    edit.file_priorities[0] = rookparcel_core::DownloadPriority::DONT_DOWNLOAD;
+    b.edit(17, edit);
+    assert!(b.visible(Filter::Held).is_empty());
+    b.reset(17);
+    assert_eq!(b.visible(Filter::Held), [17]);
+    let mut custom = b.choice(48);
+    custom.label = "Archive".into();
+    b.edit(48, custom);
+    b.defaults.label = "New".into();
+    b.defaults.start = false;
+    let reply = other
+        .handle()
+        .batch_request(remote::BatchRequest {
+            bytes,
+            commit: true,
+            label: "Original".into(),
+            name: Some("first.iso".into()),
+            ..Default::default()
+        })
+        .recv_timeout(TIMEOUT)
+        .unwrap();
+    assert!(reply.error.is_empty() && !reply.duplicate);
+    let (local, errors) = b.submit(&gui, &mut prefs, &mut Checks::new(), |_| false);
+    assert!(local.is_empty());
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(errors[0].starts_with("disc-0.iso"));
+    assert_eq!(prefs.get(&format!("torrent.{}.label", b.rows[0].key)), None);
+    assert_eq!(prefs.get(&format!("torrent.{}.label", b.rows[1].key)), Some("New"));
+    h.wait_for(|_| (h.seen.borrow().len() == 58).then_some(()));
+    let seen = h.seen.borrow();
+    assert!(seen.values().any(|s| s.name == "first.iso"));
+    assert_eq!(seen.values().filter(|s| s.flags.contains(TorrentFlags::UPLOAD_MODE)).count(), 1);
+    let info = shim_get(n.web.local_addr(), "/api/v2/torrents/info");
+    use rookparcel_nox::webui::json::{self, Json};
+    let Json::Arr(rows) = json::parse(&info).unwrap() else { panic!("expected torrent list") };
+    assert_eq!(rows.len(), 58);
+    for row in rows {
+        let expected = match row.get("name").and_then(Json::as_str) {
+            Some("first.iso") => "Original",
+            Some("disc-48.iso") => "Archive",
+            _ => "New",
+        };
+        assert_eq!(row.get("category").and_then(Json::as_str), Some(expected));
+    }
+    other.shutdown();
+    client.shutdown();
+}
+
+/// Cut a real upgraded connection between two groups of commits. The first
+/// group must remain on the server and only missing hashes can be retried.
+#[test]
+fn desktop_batch_reconnect_skips_committed_rows() {
+    use rookparcel_frontend::{
+        add::Setup,
+        batch::{Batch, Filter},
+        fake_hold::Checks,
+        options::GuiOptions,
+        prefs::Prefs,
+    };
+    use std::io::{BufRead, BufReader};
+    use std::net::{Shutdown, TcpListener};
+    let n = nox_with("batch-cut", false, true);
+    let addr = n.web.local_addr();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let via = listener.local_addr().unwrap();
+    let relay = std::thread::spawn(move || {
+        let (down, _) = listener.accept().unwrap();
+        let mut up = TcpStream::connect(addr).unwrap();
+        down.set_read_timeout(Some(TIMEOUT)).unwrap();
+        up.set_read_timeout(Some(TIMEOUT)).unwrap();
+        let mut replies = up.try_clone().unwrap();
+        let mut writer = down.try_clone().unwrap();
+        let copy = std::thread::spawn(move || std::io::copy(&mut replies, &mut writer));
+        let mut input = BufReader::new(down);
+        loop {
+            let mut line = Vec::new();
+            assert!(input.read_until(b'\n', &mut line).unwrap() > 0);
+            up.write_all(&line).unwrap();
+            if line == b"\r\n" {
+                break;
+            }
+        }
+        let mut calls = 0;
+        loop {
+            let mut length = [0; 4];
+            input.read_exact(&mut length).unwrap();
+            let mut body = vec![0; u32::from_be_bytes(length) as usize];
+            input.read_exact(&mut body).unwrap();
+            if body.starts_with(b"l5:batch") {
+                calls += 1;
+                // 64 previews and the first 16 submissions got through.
+                if calls == 81 {
+                    break;
+                }
+            }
+            up.write_all(&length).unwrap();
+            up.write_all(&body).unwrap();
+        }
+        let _ = up.shutdown(Shutdown::Both);
+        let _ = input.get_ref().shutdown(Shutdown::Both);
+        let _ = copy.join().unwrap();
+    });
+    let (client, hello) = remote::connect(&target(via, None, PASS), TIMEOUT).unwrap();
+    let mut prefs = Prefs::default();
+    let gui = GuiOptions::load(&prefs, &hello.save_path);
+    let setup = Setup::new(&gui, &prefs, vec![]);
+    let paths: Vec<_> = (0..64).map(|i| {
+        let path = n.dir.join(format!("{i}.torrent"));
+        std::fs::write(&path, format!("d4:infod6:lengthi8e4:name6:{i:02}.iso12:piece lengthi16384e6:pieces20:abcdefghijklmnopqrstee")).unwrap();
+        path
+    }).collect();
+    let mut batch = Batch::load(paths.clone(), setup.clone(), |_| false, &client.handle(), true);
+    assert_eq!(batch.selected().len(), 64);
+    batch.defaults.start = false;
+    let (_, errors) = batch.submit(&gui, &mut prefs, &mut Checks::new(), |_| false);
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(errors[0].contains("Server unavailable (48)"), "{errors:?}");
+    relay.join().unwrap();
+    client.shutdown();
+    let (again, _) = remote::connect(&target(addr, None, PASS), TIMEOUT).unwrap();
+    let h = Client::new(again.handle());
+    h.wait_for(|_| (h.seen.borrow().len() == 16).then_some(()));
+    let mut retry = Batch::load(paths, setup, |_| false, &h, true);
+    assert_eq!(retry.visible(Filter::Skipped), (0..16).collect::<Vec<_>>());
+    assert_eq!(retry.selected().len(), 48);
+    retry.defaults.start = false;
+    let (_, errors) = retry.submit(&gui, &mut prefs, &mut Checks::new(), |_| false);
+    assert!(errors.is_empty(), "{errors:?}");
+    h.wait_for(|_| (h.seen.borrow().len() == 64).then_some(()));
+    again.shutdown();
+}

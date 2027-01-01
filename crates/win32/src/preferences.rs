@@ -148,6 +148,7 @@ const ID_CLOSE_TRAY: u16 = id(1, 3);
 const ID_MIN_TRAY: u16 = id(1, 4);
 const ID_ADD_STOPPED: u16 = id(1, 5);
 const ID_SHOW_ADD: u16 = id(1, 6);
+const ID_SHOW_BATCH: u16 = id(1, 19);
 const ID_ALT_ROWS: u16 = id(1, 7);
 const ID_ACTIVATE: u16 = id(1, 8);
 const ID_TITLE_SPEED: u16 = id(1, 9);
@@ -397,6 +398,7 @@ const FIELD_KEYS: &[(u16, &str)] = &[
     (ID_ADD_STOPPED, "ui.add_stopped"),
     (ID_ACTIVATE, "ui.activate_on_add"),
     (ID_SHOW_ADD, "ui.show_add_dialog"),
+    (ID_SHOW_BATCH, "ui.show_batch_dialog"),
     (ID_EXCLUDE, pref_pages::EXCLUDE_NAMES),
     (ID_FAKE_CHECK, pref_pages::FAKE_CHECK),
     (ID_ADD_COLLAPSED, pref_pages::ADD_COLLAPSED),
@@ -634,6 +636,11 @@ static FIELDS: &[Field] = &[
     Field::Check { id: ID_ADD_STOPPED, get: |o| o.gui.add_stopped, set: |o, v| o.gui.add_stopped = v },
     Field::Check { id: ID_ACTIVATE, get: |o| o.gui.activate_on_add, set: |o, v| o.gui.activate_on_add = v },
     Field::Check { id: ID_SHOW_ADD, get: |o| o.gui.show_add_dialog, set: |o, v| o.gui.show_add_dialog = v },
+    Field::Check {
+        id: ID_SHOW_BATCH,
+        get: |o| o.gui.show_batch_dialog,
+        set: |o, v| o.gui.show_batch_dialog = v,
+    },
     Field::Check { id: ID_EXCLUDE, get: |o| o.gui.exclude_names, set: |o, v| o.gui.exclude_names = v },
     Field::Check { id: ID_FAKE_CHECK, get: |o| o.gui.fake_check, set: |o, v| o.gui.fake_check = v },
     Field::Check { id: ID_ADD_COLLAPSED, get: |o| o.gui.add_collapsed, set: |o, v| o.gui.add_collapsed = v },
@@ -1598,20 +1605,19 @@ fn build_at(points: Option<u16>) -> (Vec<u16>, Vec<(u16, u16)>) {
     b.ctl(BUTTON, ID_RESOLVE_COUNTRY, CHECK, [8, 98, 290, 10], tr!(PrefPeerCountries));
     let (link_class, link_text) = geoip_link();
     b.ctl(link_class, ID_GEOIP_LINK, TAB, [20, 111, 278, 9], &link_text);
-    // the rows from here on 12 apart rather than 14, so the fake download check's box (D93) and
-    // the collapsed folders' box (issue #22) fit above the help frame
     b.group([0, 126, W, 42], tr!(PrefTray));
     b.ctl(BUTTON, ID_CLOSE_TRAY, CHECK, [8, 139, 290, 10], tr!(PrefCloseToTray));
     b.ctl(BUTTON, ID_MIN_TRAY, CHECK, [8, 151, 290, 10], tr!(PrefMinimizeToTray));
     b.group([0, 171, W, 106], tr!(PrefWhenAdding));
-    b.ctl(BUTTON, ID_ADD_STOPPED, CHECK, [8, 184, 290, 10], tr!(PrefDontStart));
-    b.ctl(BUTTON, ID_ACTIVATE, CHECK, [8, 196, 290, 10], tr!(PrefActivateWindow));
-    b.ctl(BUTTON, ID_SHOW_ADD, CHECK, [8, 208, 290, 10], tr!(PrefShowAddDialog));
-    b.ctl(BUTTON, ID_ADD_COLLAPSED, CHECK, [8, 220, 290, 10], tr!(PrefAddCollapsed));
-    b.ctl(BUTTON, ID_FAKE_CHECK, CHECK, [8, 232, 290, 10], tr!(PrefFakeCheck));
+    b.ctl(BUTTON, ID_ADD_STOPPED, CHECK, [8, 182, 290, 10], tr!(PrefDontStart));
+    b.ctl(BUTTON, ID_ACTIVATE, CHECK, [8, 193, 290, 10], tr!(PrefActivateWindow));
+    b.ctl(BUTTON, ID_SHOW_ADD, CHECK, [8, 204, 290, 10], tr!(PrefShowAddDialog));
+    b.ctl(BUTTON, ID_SHOW_BATCH, CHECK, [8, 215, 290, 10], tr!(PrefShowBatchDialog));
+    b.ctl(BUTTON, ID_ADD_COLLAPSED, CHECK, [8, 226, 290, 10], tr!(PrefAddCollapsed));
+    b.ctl(BUTTON, ID_FAKE_CHECK, CHECK, [8, 237, 290, 10], tr!(PrefFakeCheck));
     // the patterns under their box (D74), greyed while it is off (`update_exclude_controls`)
-    b.ctl(BUTTON, ID_EXCLUDE, CHECK, [8, 244, 290, 10], tr!(PrefExcludeNames));
-    b.ctl(EDIT, ID_EXCLUDE_LIST, LINE, [20, 257, 282, 13], "");
+    b.ctl(BUTTON, ID_EXCLUDE, CHECK, [8, 248, 290, 10], tr!(PrefExcludeNames));
+    b.ctl(EDIT, ID_EXCLUDE_LIST, LINE, [20, 260, 282, 13], "");
 
     b.page(2);
     b.group([0, 0, W, 96], tr!(PrefDownloadLocation));
@@ -4674,6 +4680,7 @@ mod tests {
         f.page(1);
         unsafe {
             assert!(shown(item(f.dlg, ID_SHOW_ADD)));
+            assert!(shown(item(f.dlg, ID_SHOW_BATCH)) && checked(f.dlg, ID_SHOW_BATCH));
             assert!(checked(f.dlg, ID_SHOW_ADD), "on by default, as in µTorrent");
         }
         f.check(ID_SHOW_ADD, false);
@@ -4683,7 +4690,14 @@ mod tests {
         let mut prefs = Prefs::default();
         o.store(&mut prefs);
         assert!(prefs.to_text().contains("ui.show_add_dialog=0"));
-        assert!(!Options::load(&prefs, "unused").gui.show_add_dialog);
+        let gui = Options::load(&prefs, "unused").gui;
+        assert!(!gui.show_add_dialog && gui.show_batch_dialog);
+        f.check(ID_SHOW_ADD, true);
+        f.check(ID_SHOW_BATCH, false);
+        f.click(ID_APPLY);
+        f.last_applied().store(&mut prefs);
+        let gui = Options::load(&prefs, "unused").gui;
+        assert!(gui.show_add_dialog && !gui.show_batch_dialog);
     }
 
     #[test]
@@ -5193,7 +5207,15 @@ mod tests {
                 GetWindowRect(item(f.dlg, id), &mut r);
                 r
             };
-            let ids = [ID_ADD_STOPPED, ID_ACTIVATE, ID_SHOW_ADD, ID_ADD_COLLAPSED, ID_FAKE_CHECK, ID_EXCLUDE];
+            let ids = [
+                ID_ADD_STOPPED,
+                ID_ACTIVATE,
+                ID_SHOW_ADD,
+                ID_SHOW_BATCH,
+                ID_ADD_COLLAPSED,
+                ID_FAKE_CHECK,
+                ID_EXCLUDE,
+            ];
             for w in ids.windows(2) {
                 assert!(rect(w[0]).bottom <= rect(w[1]).top, "{}: {} over {}", l.code, w[0], w[1]);
             }

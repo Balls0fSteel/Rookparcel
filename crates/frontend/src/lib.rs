@@ -54,6 +54,7 @@ pub mod add;
 pub mod app;
 pub mod auto_shutdown;
 pub mod backup;
+pub mod batch;
 pub mod closing;
 pub mod columns;
 pub mod create;

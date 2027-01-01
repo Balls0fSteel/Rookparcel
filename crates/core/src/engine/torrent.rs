@@ -18,7 +18,7 @@ use super::picker::PiecePicker;
 use super::smart_ban::SmartBan;
 use super::tracker::TrackerEntry;
 use super::web_seed::WebSeeds;
-use crate::disk::{BLOCK_SIZE, Checkpoint, Storage};
+use crate::disk::{BLOCK_SIZE, Checkpoint, FileHistory, Storage};
 use crate::metainfo::file_storage::FileFlags;
 use crate::metainfo::merkle_tree::MerkleTree;
 use crate::metainfo::{TorrentInfo, WebSeedKind, is_valid_tracker_url};
@@ -125,6 +125,14 @@ struct Selection {
     pieces: Option<Bitfield>,
 }
 
+/// Shared with disk jobs while running. Keep the older allocation list for
+/// compatibility with readers of rp-allocated.
+#[derive(Default)]
+struct DataFiles {
+    history: Arc<FileHistory>,
+    allocated: Vec<u32>,
+}
+
 pub(crate) struct Torrent {
     pub id: TorrentId,
     pub info_hashes: InfoHashes,
@@ -190,11 +198,8 @@ pub(crate) struct Torrent {
     /// Partial pieces while there is no picker: (piece, finished blocks), from resume data or
     /// saved when the torrent stopped. Restored into the picker once resume data is verified.
     pub unfinished: Vec<(u32, Bitfield)>,
-    /// D92: the files this torrent made at their full length ("Pre-allocate all files"), sorted:
-    /// its own for Delete Data though no data is in them yet (`rp-allocated` in its record);
-    /// boxed, and `None` for the torrents that never pre-allocated (D21's 100,000).
-    #[allow(clippy::box_collection)] // 8 bytes in every torrent instead of a `Vec`'s 24
-    pub allocated: Option<Box<Vec<u32>>>,
+    /// Absent until the torrent uses storage or loads saved file records.
+    data_files: Option<Box<DataFiles>>,
     /// True once `have` was verified this session (by a check or by resume verification).
     pub checked: bool,
     pub checking: bool,
@@ -322,7 +327,7 @@ impl Torrent {
             have: None,
             have_all: false,
             unfinished: Vec::new(),
-            allocated: None,
+            data_files: None,
             checked: false,
             checking: false,
             checked_pieces: 0,
@@ -1033,13 +1038,31 @@ impl Torrent {
             upload_limit: self.upload_limit.limit,
             connections_limit: self.max_connections,
             uploads_limit: self.max_uploads,
+            remote_held: false,
         }
     }
 
-    /// D92: adds the files the disk made at their full length to [`Torrent::allocated`].
+    pub fn file_history(&mut self) -> Arc<FileHistory> {
+        self.data_files.get_or_insert_with(Box::default).history.clone()
+    }
+
+    pub fn restore_files(&mut self, r: &ResumeData) {
+        let count = self.ti.as_ref().map(|ti| ti.num_files());
+        let allocated: Vec<u32> =
+            r.allocated.iter().copied().filter(|&f| count.is_none_or(|n| (f as usize) < n)).collect();
+        let marks = &r.file_marks;
+        self.data_files = (!allocated.is_empty() || !marks.is_empty() || r.folders_checked).then(|| {
+            Box::new(DataFiles {
+                history: Arc::new(FileHistory::from_marks(marks.clone(), &r.folder_marks)),
+                allocated,
+            })
+        });
+    }
+
+    /// D92: files the disk made at full length.
     pub fn note_allocated(&mut self, files: &[u32]) {
         for &f in files {
-            let list = self.allocated.get_or_insert_with(Box::default);
+            let list = &mut self.data_files.get_or_insert_with(Box::default).allocated;
             if let Err(i) = list.binary_search(&f) {
                 list.insert(i, f);
                 self.resume_dirty = true;
@@ -1047,21 +1070,14 @@ impl Torrent {
         }
     }
 
-    /// D92: takes `files` out of [`Torrent::allocated`] (files at the save path that the
-    /// torrent did not make).
     pub fn forget_allocated(&mut self, files: &[u32]) {
-        if let Some(list) = self.allocated.as_mut() {
-            // (`files` ascends, as the move lists them)
-            list.retain(|f| files.binary_search(f).is_err());
-            if list.is_empty() {
-                self.allocated = None;
-            }
+        if let Some(data) = self.data_files.as_mut() {
+            data.allocated.retain(|f| files.binary_search(f).is_err());
         }
     }
 
-    /// D92: the files this torrent pre-allocated ([`Torrent::allocated`]).
     pub fn allocated(&self) -> &[u32] {
-        self.allocated.as_deref().map_or(&[], |v| v.as_slice())
+        self.data_files.as_deref().map_or(&[], |data| data.allocated.as_slice())
     }
 
     pub fn resume_data(&self) -> ResumeData {
@@ -1115,6 +1131,9 @@ impl Torrent {
             sequential_download: self.flags.contains(TorrentFlags::SEQUENTIAL_DOWNLOAD),
             first_last_pieces: self.flags.contains(TorrentFlags::FIRST_LAST_PIECES),
             allocated: self.allocated().to_vec(),
+            file_marks: self.data_files.as_ref().map(|d| d.history.snapshot()).unwrap_or_default(),
+            folder_marks: self.data_files.as_ref().map(|d| d.history.folder_marks()).unwrap_or_default(),
+            folders_checked: self.data_files.as_ref().is_some_and(|d| d.history.checked()),
             super_seeding: self.flags.contains(TorrentFlags::SUPER_SEEDING),
             disable_dht: self.flags.contains(TorrentFlags::DISABLE_DHT),
             disable_lsd: self.flags.contains(TorrentFlags::DISABLE_LSD),
@@ -1832,7 +1851,7 @@ mod tests {
         // 704: 664 plus the boxed `.torrent` text (`created`), which a stopped torrent keeps, the
         // boxed seed-mode state (SEC-20), the boxed file selection and wanted pieces,
         // the boxed progress of an unfinished check (D83), which a stopped one keeps, and
-        // the boxed list of pre-allocated files (D92), `None` unless the torrent made any
+        // the boxed allocation list (D92) and file history for Delete Data
         assert!(size <= 704, "Torrent grew to {size} bytes: box what a stopped torrent does not use");
         let mut t = Torrent::new(
             TorrentId::default(),

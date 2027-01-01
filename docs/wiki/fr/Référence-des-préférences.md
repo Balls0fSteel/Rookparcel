@@ -79,6 +79,8 @@ Voir aussi : [Zone de notification, notifications et démarrage](Zone-de-notific
 | **Charger automatiquement les .torrent depuis :** | Surveille ce dossier et ajoute chaque nouveau fichier `.torrent` qu'on y dépose, sans la fenêtre Ajouter un nouveau torrent. Un fichier chargé est renommé en `.torrent.loaded`. |
 | **Effacer les .torrent chargés** | Efface un fichier `.torrent` chargé automatiquement dès que son torrent est ajouté, au lieu de le renommer. |
 
+*Nouveauté de la version 1.3.73 (pas encore publiée).* Si le nom de destination est déjà pris, Rookparcel réutilise une copie identique ou essaie un nom numéroté comme `film.1.torrent`. S’il détecte une modification du fichier enregistré, il le laisse en place. Après un redémarrage, il recherche la copie par son nom et son info-hash. Certaines modifications antérieures peuvent alors passer inaperçues.
+
 Voir aussi : [Disque et stockage](Disque-et-stockage), [Ajouter des torrents](Ajouter-des-torrents), [Mise en file et partage](Mise-en-file-et-partage).
 
 ## Connexion
