@@ -44,7 +44,8 @@ the first version; the bucket repository exists and its excavator picks up a rel
   Both setups matched SHA256SUMS and GitHub digests. All three schemas and WinGet 1.30.320
   validation passed. Did not install this manifest locally.
 - [x] Verified the repository secret name and `WINGET_SUBMIT=true` on 2026-12-31.
-- [ ] Check the merge and the next automated submission for x64 and Arm64, user and machine.
+- [x] 1.3.67 merged. The automated [1.3.78 PR](https://github.com/microsoft/winget-pkgs/pull/523909) omitted both install scopes. Restored the accepted layout and verified both setup hashes. Scoop updated both architectures.
+- [ ] Track 1.3.78 acceptance. Make future automatic submissions preserve both scopes.
 - [x] Created [Balls0fSteel/scoop-rookparcel](https://github.com/Balls0fSteel/scoop-rookparcel)
   from ScoopInstaller/BucketTemplate (2026-12-15): `bucket/rookparcel.json` (1.3.39), README,
   `auto-pr.ps1` pointed at it. Its CI (manifest tests, Windows PowerShell and pwsh) and a manual

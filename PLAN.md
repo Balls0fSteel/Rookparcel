@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2027-01-01_020930_1798765770
+Updated: 2027-01-01_025035_1798768235
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -19,9 +19,8 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Now
 
-- **[1.3.78 release checks](docs/work/release-1.3.78.md).** [Batch review](docs/work/done/batch-add.md) tested with 1,000 inputs on all four clients, including interrupted remote sessions. Remote protocol 32 requires upgrading both ends together. Peer ID unchanged.
+- **[1.3.78 published](docs/work/release-1.3.78.md).** [Batch review](docs/work/done/batch-add.md) tested with 1,000 inputs on all four clients, including interrupted remote sessions. Upgrade both ends to protocol 32. Store and Snap uploads need sign-in. [AppImage warning](docs/BACKLOG.md#macos-and-packaged-linux-builds).
 - **1.3.71–1.3.73.** [Automatic .torrent moves](docs/work/done/torrent-copy-safety.md), [Move Storage](docs/work/done/move-storage-safety.md) and [Delete Data](docs/work/done/delete-data-review.md) check files before removal.
-- **[1.3.67 published](docs/releases/1.3.67.md).** [Add dialog sorting, #46](docs/work/done/add-sort.md) shipped on all frontends. Protocol 31 and peer ID `-RP1017-` are unchanged.
 - **[1.3.65](docs/work/done/release-1.3.65.md).** Answer [#44](https://github.com/Balls0fSteel/Rookparcel/issues/44) on per-torrent Auto Shutdown and [#42](https://github.com/Balls0fSteel/Rookparcel/issues/42) on IP filter logging. Still to try by hand are macOS consent and real Windows and Mac shutdowns.
 - **[1.3.60 published](docs/releases/1.3.60.md) (1.3.52–1.3.60, 2026-12-20).** Desktop backups, 93 languages, keyboard controls, menu icons and accessibility (D109–D114). [Release checks](docs/work/done/menus-a11y-languages.md#release-verification). Docker `latest` matches the versioned image. Protocol 30 and peer ID `-RP1017-` are unchanged.
 - **Privacy.** Coordinate publication of the rewritten history before fetching old branches or tags. Existing clones and release downloads may retain older files.
@@ -37,8 +36,8 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - **Native macOS GUI (D52, D61, [MACOS_GUI.md](docs/MACOS_GUI.md)):** since 1.2.19; arm64 and Retina by hand are open (BACKLOG "macOS").
 - **Renamed PaTorrent to Rookparcel** (D59, 1.2.5). Open: upgrading a real PaTorrent 1.2 install on each platform.
 - **Artwork:** the app icon is the Postal Rook (D60; [small marks](docs/art/postal-rook-small-2026-11-05/README.md), the stamp from 48 px in `assets/rookparcel-icons`); toolbar candidate C since 1.2.99 (D90, [candidates](docs/art/toolbar-candidates-2026-12-02/README.md)).
-- **Releases.** [Notes](docs/releases/) through 1.3.67 and 1.2.153 (macOS 11–15). Open: RELEASING.md step 5 by hand for 1.2.63-1.2.69; BACKLOG "Security review 1.2.63", "Files tab sort and the unfocused selection", "Trackers and Peers tab sort", a macOS swarm-test flake.
-- **Version texts.** README, the five wiki editions and site news are at 1.3.67. Skip BRIEF.md when copying to the wiki.
+- **Releases.** [Notes](docs/releases/) through 1.3.78 and 1.2.153 (macOS 11–15). Open: RELEASING.md step 5 by hand for 1.2.63-1.2.69; BACKLOG "Security review 1.2.63", "Files tab sort and the unfocused selection", "Trackers and Peers tab sort", a macOS swarm-test flake.
+- **Version texts.** README, the five wiki editions and site news are at 1.3.78. Skip BRIEF.md when copying to the wiki.
 - **UI lock (D69, released in 1.2.54; D71's off switch in 1.2.63):** a 4-6 digit PIN hides all three GUIs' windows in the tray; Ctrl or Option at start, or `--reset-lock`, removes a forgotten one; wiki page `Locking-Rookparcel`. Open: BACKLOG "UI lock".
 - **Benchmarks:** [BENCHMARKS.md](docs/BENCHMARKS.md) (on the website; 10,000 torrents in 67.5 MB, qBittorrent 612 MB). BACKLOG "Disk and storage": the SHA-1 suspect without SHA-NI, an unreproduced 10,000-listing delay.
 - Scale baselines: [plan snapshot](docs/archive/PLAN-2026-11-13.md); the low-end gate (item 5) is open.
@@ -52,9 +51,9 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 - **[Seeding stops after hours (#30)](docs/work/seeding-stall.md).** 1.3.38 admits incoming peers at the connection limit by replacing idle peers; 1.3.39 limits each remote host to one replacement and shortens the trial handshake. Check peer interest, connection count and router mappings during a real stall. Review Windows runs after Dec 15 13:17 UTC (UPnP off) and Dec 16 11:23 UTC (UPnP on).
 - **1.3.26.** Answer [#28](https://github.com/Balls0fSteel/Rookparcel/issues/28) and [#29](https://github.com/Balls0fSteel/Rookparcel/issues/29) about the Windows fixes.
 - **Windows validation.** When the local test VM answers SSH again, run `tools/windows-clean` on the 1.3.39 zip and setup and the upgrade from 1.3.26; check the GTK AppImage and Flatpak on a Linux desktop. Hosted installer checks passed.
-- **macOS 11–15 (D98).** Check whether 1.2.153 also freezes with a large file tree. It attaches the outline after loading the data source. Assess the 1.3.25 fix for that line if reproduced.
+- **macOS 11–15 (D98).** Backport storage safety fixes separately. Check whether 1.2.153 also freezes with a large file tree. It attaches the outline after loading the data source. Assess the 1.3.25 fix for that line if reproduced.
 - **Test time** ([measurements](docs/work/done/test-time.md)). Six early starts helped on Mac and Ubuntu. Before narrowing Windows CI, repeat on hosted Windows and guard the ignored-test inventory. Watch for another nextest `LEAK` on `piece_size2` (once in four default runs, none in 50 focused repeats).
-- **[winget and Scoop](docs/work/winget-scoop.md).** WinGet lists 1.3.39. Track [1.3.67 for x64 and Arm64](https://github.com/microsoft/winget-pkgs/pull/523240). Check the first automatic PR at the next Windows release for both scopes on each architecture.
+- **[WinGet and Scoop](docs/work/winget-scoop.md).** Scoop updated. Track [1.3.78](https://github.com/microsoft/winget-pkgs/pull/523909) and preserve both install scopes in future automation.
 - **Setup and Auto.** Check Simple setup on Windows and Advanced on all desktops, refresh the wiki screenshot, and verify Auto during an SD card download.
 
 **After 1.2.96:** step 5 done on every platform (CHANGELOG); answer issues #8 and libtorrent 9031 with the figures, and #4-#6; then BACKLOG "Column menu and peer countries", "Check progress kept", "uTP and seeding".
@@ -64,7 +63,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 **Feature order chosen by the owner (2026-10-30_085652_1793347012):**
 
 - **C-E** done: RSS in hosted mode and Torznab search (D41), no alternative speed limits in Win32 (owner); profiles and portable mode (D42, 1.2.0). Hand checks in BACKLOG ([profiles](docs/BACKLOG.md#profiles-and-portable-mode-d42)).
-- **F.** [Microsoft Store](docs/work/msix.md) (D46, D106). Live since 2026-12-17 with 1.3.35 x64. Submit 1.3.67 x64 and Arm64 together, keep manual publication and check the Store download on a real PC after release. Store-only profiles use private storage and File > Export/Import for migration (D109, [backup](docs/work/backup.md)). No Windows 10 tests per owner.
+- **F.** [Microsoft Store](docs/work/msix.md) (D46, D106). Live since 2026-12-17 with 1.3.35 x64. Submit 1.3.78 x64 and Arm64 together, keep manual publication and check the Store download on a real PC after release. Store-only profiles use private storage and File > Export/Import for migration (D109, [backup](docs/work/backup.md)). No Windows 10 tests per owner.
 - **G.** Smart disk I/O (D48) and Keep ping low (D49) shipped in 1.1.29-1.1.40. Open: real-disk busy-throttle measurements (BACKLOG "Disk and storage"), a gaming connection, a Mac run, 2.2.1's "Stop transfers on user interaction".
 - **H.** D56: the theme pass (D63) and Win32 dark mode (D64) shipped by 1.2.29, hand checks in [BACKLOG "Themes"](docs/BACKLOG.md#themes-researched-2026-11-02_110639_1793613999-theme-pass-2026-11-09_152030_1794234030). Icon skins and web search engines remain, each designed before code.
 - **I.** The owner's six points (D50-D55, [PROPOSALS.md](docs/PROPOSALS.md)) shipped; the 2026-11-05 hunt's 38 closed. **Open:** a real VPN run, a real first start through the guide, the GUI looks; the Win32 test binary's rare heap fault under parallel load (BACKLOG "Validation"; run its tests on one thread).

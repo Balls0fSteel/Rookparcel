@@ -1,6 +1,6 @@
 # Planning and changelog history
 
-Last updated: 2026-12-31_145259_1798725179
+Last updated: 2027-01-01_024410_1798767850
 
 Start with [PLAN.md](../../PLAN.md) and [CHANGELOG.md](../../CHANGELOG.md). Active decision rationale is in [DECISIONS.md](../DECISIONS.md); detailed unfinished work is in [BACKLOG.md](../BACKLOG.md).
 
@@ -178,3 +178,4 @@ Keep archives as plain Markdown so Git diffs, repository browsing and targeted s
 | [Changelog, 1.3.60 release](CHANGELOG-2026-12-20-release-1.3.60-2026-12-29_215624_1798577784.md) | `2026-12-20_170924_1797782964` through `2026-12-20_232112_1797805272` | Language switching, accessibility, Windows language tests and 1.3.60 publication. |
 | [Changelog, 1.3.61 and website](CHANGELOG-2026-12-21-ip-filter-2026-12-30_212016_1798662016.md) | `2026-12-21_000035_1797807635` through `2026-12-21_180246_1797872566` | Four entries on IP filter logging, website navigation and the Store profile warning. |
 | [Changelog, Auto Shutdown](CHANGELOG-2026-12-22-auto-shutdown-2026-12-31_145259_1798725179.md) | `2026-12-22_215922_1797973162` through `2026-12-22_234020_1797979220` | Three entries on scheduling shutdown after a torrent finishes, the Web UI and the list indicator. |
+| [Changelog, GTK and release review](CHANGELOG-2026-12-23--24-pre-1.3.78.md) | `2026-12-23_014113_1797986473` through `2026-12-24_013231_1798072351` | GTK audit and review of 1.3.61–1.3.64. |

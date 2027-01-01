@@ -641,6 +641,8 @@ widgets); the scheduler's Off cell is the surface colour in every UI. Still open
 
 ## macOS and packaged Linux builds
 
+- 1.3.78 arm64 AppImage on Debian logged a host GVfs symbol mismatch (`g_variant_builder_init_static`). Local batch input worked. Check virtual filesystem access and compatible GIO modules separately.
+
 - Both 1.3.67 AppImage jobs passed with a GitHub warning that
   `actions/cache/restore@v4` targets Node 20 and ran under Node 24.
   Update the restore and save actions together and test a fresh build and a cache hit.
