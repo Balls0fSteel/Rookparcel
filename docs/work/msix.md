@@ -4,6 +4,12 @@
 and settings through Store updates (D46, D106, D109). See the
 [release checklist](../STORE.md) and [build and test commands](../../packaging/msix/README.md).
 
+## 1.3.78 Store update (2027-01-01)
+
+- [x] Submitted x64 and Arm64 1.3.78.0 together in Submission 2. The original 1.3.35.0 package was superseded in the draft. Retained the English listing and excluded 91 empty listing drafts without changing package languages. Kept the existing runFullTrust explanation, pricing and availability.
+- [x] Selected automatic publication for this submission at the owner's request. Partner Center confirmed certification in progress and publication on approval.
+- [ ] Verify both architectures in the public catalogue and check Store installation.
+
 ## 1.3.67 Store update (2026-12-30)
 
 - [x] Built both unsigned packages from `v1.3.67` with corrected MSIX resource names.

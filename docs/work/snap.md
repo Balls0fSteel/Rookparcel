@@ -1,4 +1,11 @@
-# First private Snap upload
+# Snap distribution
+
+## 1.3.78 (2027-01-01)
+
+- [x] Checked all four local builds against the native job hashes. The nox builds passed review. Published revisions 3 (amd64) and 4 (arm64) to latest/stable and verified both versions using the public Store API.
+- [ ] GTK revisions 3 (amd64) and 4 (arm64) were recorded but processing stopped behind the previous review. Neither can be released. The name is private. Check the original D-Bus request and grant in the publisher dashboard. Keep the existing review pending. If a replacement upload is necessary after the grant, use 1.3.78, never the older builds. Verify public visibility and both architectures after publication.
+
+## First private Snap upload
 
 The owner needs a tested GTK revision of `rookparcel` in the Snap Store
 without releasing to a channel. Verify the uploaded revision and its status

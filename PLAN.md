@@ -1,6 +1,6 @@
 # Rookparcel plan
 
-Updated: 2027-01-01_025035_1798768235
+Updated: 2027-01-01_113912_1798799952
 
 [Open work](docs/BACKLOG.md) · [Decisions](docs/DECISIONS.md) · [History](docs/archive/README.md)
 
@@ -19,12 +19,12 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 
 ## Now
 
-- **[1.3.78 published](docs/work/release-1.3.78.md).** [Batch review](docs/work/done/batch-add.md) tested with 1,000 inputs on all four clients, including interrupted remote sessions. Upgrade both ends to protocol 32. Store and Snap uploads need sign-in. [AppImage warning](docs/BACKLOG.md#macos-and-packaged-linux-builds).
+- **[1.3.78 published](docs/work/release-1.3.78.md).** [Batch review](docs/work/done/batch-add.md) tested with 1,000 inputs on all four clients, including interrupted remote sessions. Upgrade both ends to protocol 32. Microsoft certifying. The nox Snap is live. GTK awaits D-Bus review. [AppImage warning](docs/BACKLOG.md#macos-and-packaged-linux-builds).
 - **1.3.71–1.3.73.** [Automatic .torrent moves](docs/work/done/torrent-copy-safety.md), [Move Storage](docs/work/done/move-storage-safety.md) and [Delete Data](docs/work/done/delete-data-review.md) check files before removal.
 - **[1.3.65](docs/work/done/release-1.3.65.md).** Answer [#44](https://github.com/Balls0fSteel/Rookparcel/issues/44) on per-torrent Auto Shutdown and [#42](https://github.com/Balls0fSteel/Rookparcel/issues/42) on IP filter logging. Still to try by hand are macOS consent and real Windows and Mac shutdowns.
 - **[1.3.60 published](docs/releases/1.3.60.md) (1.3.52–1.3.60, 2026-12-20).** Desktop backups, 93 languages, keyboard controls, menu icons and accessibility (D109–D114). [Release checks](docs/work/done/menus-a11y-languages.md#release-verification). Docker `latest` matches the versioned image. Protocol 30 and peer ID `-RP1017-` are unchanged.
 - **Privacy.** Coordinate publication of the rewritten history before fetching old branches or tags. Existing clones and release downloads may retain older files.
-- **[1.3.39 published](docs/releases/1.3.39.md) (1.3.27–1.3.39, 2026-12-14).** #30 seeding at the limit and UPnP renewals, [Selected Size](docs/work/done/selected-size.md) (protocol 29), [Peer dl.](docs/work/done/peer-rate.md), [donations](docs/work/done/donation-links.md), peer ID `-RP1017-`. Answer #30, #32 and #33. Snaps: [GTK upload](docs/work/snap.md) needs CLI login.
+- **[1.3.39 published](docs/releases/1.3.39.md) (1.3.27–1.3.39, 2026-12-14).** #30 seeding at the limit and UPnP renewals, [Selected Size](docs/work/done/selected-size.md) (protocol 29), [Peer dl.](docs/work/done/peer-rate.md), [donations](docs/work/done/donation-links.md), peer ID `-RP1017-`. Answer #30, #32 and #33. Snaps: [GTK review](docs/work/snap.md) pending.
 - **[Mac signing and Homebrew](docs/work/macos-homebrew.md)** is blocked by Apple: code 7000 again on 2026-12-30 (third time), no fault in the app. The owner must get Developer Programs Support to enable the team. Retry only after Apple replies.
 - **[1.3.26](docs/work/done/release-1.3.26.md) (1.3.22–1.3.26).** Simpler setup, clearer Auto limits, update links, Windows tree and resize fixes, [large Mac file lists and missing drives](docs/work/done/mac-add-tree.md).
 - **1.3.0-1.3.21 (2026-12-09 to 12-11; CHANGELOG and the archive).** Open: answer #15-#25; BACKLOG hand checks for 1.3.4-1.3.12; the owner's two Mac choices ([macos-liquid-glass](docs/work/macos-liquid-glass.md)); D103 on a hard disk ([work file](docs/work/done/disk-pace.md)).
@@ -63,7 +63,7 @@ Design: [ARCHITECTURE.md](docs/ARCHITECTURE.md), [PORTING.md](docs/PORTING.md), 
 **Feature order chosen by the owner (2026-10-30_085652_1793347012):**
 
 - **C-E** done: RSS in hosted mode and Torznab search (D41), no alternative speed limits in Win32 (owner); profiles and portable mode (D42, 1.2.0). Hand checks in BACKLOG ([profiles](docs/BACKLOG.md#profiles-and-portable-mode-d42)).
-- **F.** [Microsoft Store](docs/work/msix.md) (D46, D106). Live since 2026-12-17 with 1.3.35 x64. Submit 1.3.78 x64 and Arm64 together, keep manual publication and check the Store download on a real PC after release. Store-only profiles use private storage and File > Export/Import for migration (D109, [backup](docs/work/backup.md)). No Windows 10 tests per owner.
+- **F.** [Microsoft Store](docs/work/msix.md) (D46, D106). Live since 2026-12-17 with 1.3.35 x64. Submission 2 (1.3.78 x64 and Arm64) publishes on certification. Check both downloads afterwards. Store-only profiles use private storage and File > Export/Import for migration (D109, [backup](docs/work/backup.md)). No Windows 10 tests per owner.
 - **G.** Smart disk I/O (D48) and Keep ping low (D49) shipped in 1.1.29-1.1.40. Open: real-disk busy-throttle measurements (BACKLOG "Disk and storage"), a gaming connection, a Mac run, 2.2.1's "Stop transfers on user interaction".
 - **H.** D56: the theme pass (D63) and Win32 dark mode (D64) shipped by 1.2.29, hand checks in [BACKLOG "Themes"](docs/BACKLOG.md#themes-researched-2026-11-02_110639_1793613999-theme-pass-2026-11-09_152030_1794234030). Icon skins and web search engines remain, each designed before code.
 - **I.** The owner's six points (D50-D55, [PROPOSALS.md](docs/PROPOSALS.md)) shipped; the 2026-11-05 hunt's 38 closed. **Open:** a real VPN run, a real first start through the guide, the GUI looks; the Win32 test binary's rare heap fault under parallel load (BACKLOG "Validation"; run its tests on one thread).

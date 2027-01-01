@@ -21,4 +21,9 @@ Publish the batch review and storage fixes on every available channel.
 
 Published at 01:46:59 UTC on 2027-01-01. Verified the public asset digests, stable update feed, news, five website editions, wiki head, amd64 and arm64 Docker index and Scoop hashes. [WinGet](https://github.com/microsoft/winget-pkgs/pull/523909) needed a correction to restore user and machine options on each architecture.
 
-Both Store builds and four Snaps are ready locally. Sign in to Partner Center and Snapcraft before submission. Verify the GTK D-Bus review and publish after approval. No Store or Snap upload yet.
+## Store submissions on 2027-01-01
+
+- [x] [Microsoft](msix.md) accepted both 1.3.78.0 packages in Submission 2. Publishing begins automatically after certification.
+- [ ] Verify public Store availability for both architectures after certification.
+- [x] [Headless Snap](snap.md) 1.3.78 released to latest/stable and verified on amd64 and arm64.
+- [ ] Both GTK uploads received revision numbers but could not be processed until the old review finishes. Check the D-Bus grant before resubmitting or publishing.

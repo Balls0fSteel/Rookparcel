@@ -4,6 +4,11 @@ Recent completed changes, issues and decisions. Timestamps: `YYYY-MM-DD_HHMMSS_<
 
 Earlier history: [archive index](docs/archive/README.md), including all 148 original entries from 2026-10-15 through 2026-10-23. Open archived entries only for a specific historical question. Current work: [PLAN.md](PLAN.md).
 
+## 2027-01-01_113912_1798799952 — Store submissions for 1.3.78
+
+- Microsoft accepted both Windows packages for certification with automatic publication. Kept the English listing and all 92 package languages.
+- Verified [rookparcel-nox](https://snapcraft.io/rookparcel-nox) 1.3.78 on stable for amd64 and arm64. The [GTK uploads](docs/work/snap.md) are blocked by the earlier review.
+
 ## 2027-01-01_025035_1798768235 — Rookparcel 1.3.78 published
 
 - [GitHub](https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.78) published batch review and storage fixes on 2027-01-01 at 01:46 UTC. Upgrade remote clients and servers together for protocol 32.
