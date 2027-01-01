@@ -106,7 +106,6 @@
  "For Intel and AMD (x86_64): {link}.": "Pour Intel et AMD (x86_64) : {link}.",
  "An AppImage; it needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 or later).": "Une AppImage ; elle demande glibc 2.35 ou plus récent (Ubuntu 22.04, Debian 12, Fedora 36 ou plus récent).",
  "Flatpak, plain binaries and the server daemon: {link}all Linux files{end}.": "Flatpak, binaires seuls et démon pour serveurs : {link}tous les fichiers Linux{end}.",
- "Or get it from the {link}Microsoft Store{end}.": "Ou prenez-le dans le {link}Microsoft Store{end}.",
  "Get it from the Microsoft Store": "Obtenir dans le Microsoft Store",
  "Free, with automatic updates from Microsoft.": "Gratuit, avec mises à jour automatiques par Microsoft.",
  "Uninstalling the Store app deletes its private profile.": "La désinstallation de l’application du Store supprime son profil privé.",

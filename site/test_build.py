@@ -308,7 +308,12 @@ class Pages(unittest.TestCase):
         # the Microsoft Store beside the downloads, in the card and on the home page
         self.assertIn(f'href="{b.STORE_URL}">Get it from the Microsoft Store</a>', blocks["pick"])
         self.assertIn('href="#store"', blocks["pick"])
-        self.assertIn(f'<a href="{b.STORE_URL}">Microsoft Store</a>', blocks["hero-download"])
+        self.assertIn(f'data-os="windows" hidden href="{b.STORE_URL}">Microsoft Store</a>', blocks["hero-download"])
+        hero = blocks["hero-download"]
+        for x64, arm in [(names[2], names[0]), (names[3], names[1])]:
+            self.assertLess(hero.index(x64), hero.index(arm))
+            self.assertRegex(hero, f'{re.escape(x64)}" [^>]+>x64</a>')
+            self.assertRegex(hero, f'{re.escape(arm)}" [^>]+>Arm64</a>')
         order = [a.name for a in b.group(b.parse_releases([rel("v1.4.0", assets=names)])[0])["windows"]]
         self.assertEqual(order, [names[2], names[0], names[3], names[1]])
 
@@ -577,6 +582,43 @@ class WholeBuild(unittest.TestCase):
             for page, group in [(home, "hero-support"), (donate, "cta-buttons")]:
                 row = page.split(f'<p class="{group}">', 1)[1].split("</p>", 1)[0]
                 self.assertCountEqual(re.findall(r'href="([^"]+)"', row), links, code)
+
+    def test_guides_in_every_language(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "_site"
+            self.assertEqual(b.build(out, SAMPLE, REPO, "/Rookparcel/"), [])
+            self.assertFalse((out / "guides").exists())
+            titles, descriptions = set(), set()
+            self.assertEqual(len(b.GUIDES), 7)
+            readme = (b.ROOT / "README.md").read_text(encoding="utf-8")
+            for slug in b.GUIDES:
+                self.assertIn(f"https://balls0fsteel.github.io/Rookparcel/{slug}.html", readme)
+            for code in b.LANGS:
+                sub = "" if code == "en" else code
+                folder = out / sub
+                up = "" if code == "en" else "../"
+                data = json.loads((HERE / "guides" / f"{code}.json").read_text(encoding="utf-8"))
+                for name in data["wiki"].values():
+                    self.assertTrue((b.ROOT / "docs/wiki" / sub / f"{name}.md").is_file(), name)
+                home = (folder / "index.html").read_text(encoding="utf-8")
+                for slug in b.GUIDES:
+                    with self.subTest(code=code, guide=slug):
+                        self.assertIn(f'href="{slug}.html"', home)
+                        text = (folder / f"{slug}.html").read_text(encoding="utf-8")
+                        self.assertNotIn("<!-- build:", text)
+                        self.assertIn(f'<html lang="{code}">', text)
+                        self.assertEqual(text.count("<h1>"), 1)
+                        self.assertEqual(text.count("<section>"), 3)
+                        self.assertIn(f'<h1>{b.esc(data["pages"][slug]["title"])}</h1>', text)
+                        self.assertIn(f'>{b.esc(data["download"])}</a>', text)
+                        for lang in b.LANGS:
+                            prefix = "" if lang == "en" else lang + "/"
+                            self.assertIn(f'hreflang="{lang}" href="{up}{prefix}{slug}.html"', text)
+                            self.assertIn(f'href="{up}{prefix}{slug}.html" hreflang="{lang}"', text)
+                        titles.add(re.search(r"<title>(.*?)</title>", text).group(1))
+                        descriptions.add(re.search(r'<meta name="description" content="([^"]+)"', text).group(1))
+            self.assertEqual(len(titles), 35)
+            self.assertEqual(len(descriptions), 35)
 
     def test_store_profile_warning_in_every_language(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,64 +1,31 @@
 # Rookparcel
 
-## Short hand-written note by author
+**A lightweight BitTorrent client for people who miss µTorrent 2.2.1.** Keep the familiar queue, file tree and detail tabs. Bring your existing downloads along from µTorrent or qBittorrent. Free for [noncommercial use](#license), with no ads.
 
-Thank you for your interest in the project! You can see our project goals below and you can find benchmarks on the Github pages website. Please, help the project out by testing, making issue reports on our tracker, and getting it whitelisted on trackers.
+**[Download Rookparcel](https://balls0fsteel.github.io/Rookparcel/download.html)** · [Microsoft Store](https://apps.microsoft.com/detail/9P2XGGT0T8D3) · [Install guide](https://balls0fsteel.github.io/Rookparcel/install.html) · [User guide](https://github.com/Balls0fSteel/Rookparcel/wiki) · [Release notes](docs/releases)
 
-## Will the client get me banned on a private tracker?
+[![Rookparcel on Windows with the torrent queue, file progress and transfer statistics](site/img/screenshot-windows.png)](https://balls0fsteel.github.io/Rookparcel/utorrent-alternative.html)
 
-Before the very first public release the client has been thoroughly tested. It passes all interop tests (transfer to/from other clients) and regular tests. I've been using it since the first binary and had no issues whatsoever. But, for safety, we do use our own peerID.
+**[English](https://balls0fsteel.github.io/Rookparcel/)** · [Deutsch](https://balls0fsteel.github.io/Rookparcel/de/) · [Español](https://balls0fsteel.github.io/Rookparcel/es/) · [Français](https://balls0fsteel.github.io/Rookparcel/fr/) · [Magyar](https://balls0fsteel.github.io/Rookparcel/hu/)
 
-What Rookparcel tells trackers and other peers about itself:
+## What would you like to do?
 
-| What | Value |
-|---|---|
-| Peer ID | `-RP1017-` and 12 random characters, new at every start. `RP` is Rookparcel's client code. The four digits are not the version: they are a counter that goes up only when the engine's behaviour on the wire changes. Before the rename to Rookparcel it was `-PA…` (PaTorrent). |
-| User-Agent (trackers, web seeds) | `Rookparcel/<version>`, for example `Rookparcel/1.2.105` |
-| Client name in the peer handshake (BEP 10 `v`) | `Rookparcel <version>` |
-| DHT messages (BEP 5 `v`) | `RP` and the peer ID's counter as two bytes (1016 is `03 F8`) |
+- **Switch clients.** Import from [µTorrent](https://balls0fsteel.github.io/Rookparcel/migrate-from-utorrent.html) or [qBittorrent](https://balls0fsteel.github.io/Rookparcel/migrate-from-qbittorrent.html). Close the old client first. Rookparcel checks the files in place and keeps labels, priorities and statistics.
+- **Manage [10,000+ torrents](https://balls0fsteel.github.io/Rookparcel/large-torrent-libraries.html).** Review a batch before adding it, organize torrents with labels and tags, and limit disk use during rechecks.
+- **[Keep ping low while gaming](https://balls0fsteel.github.io/Rookparcel/gaming-low-ping.html).** Let Rookparcel slow transfers when your connection starts to queue packets and speed up again when it clears.
+- **[Run a Raspberry Pi or NAS](https://balls0fsteel.github.io/Rookparcel/raspberry-pi-nas.html).** Control the daemon from a browser or a native desktop app. Connect Sonarr, Radarr or Prowlarr through the [qBittorrent API subset](docs/INTEGRATIONS.md).
 
-Rookparcel never pretends to be another client. If you run a tracker and want to allow it, these are the values to match.
+### How much memory does a large library use?
 
-## Is it safe to use?
+| Linux daemon, 10,000 idle torrents | Memory after restart | Time to list all torrents |
+|---|---:|---:|
+| Rookparcel 1.2.76 | 67.5 MB | 0.22 s |
+| qBittorrent 5.1.4 | 612 MB | 1.62 s |
 
-Security is utmost importance for us. It has been designed with security in mind, but we also run proactive scans on the codebase as well. Still, if you have attack Claude access for example, feel free to comb through our code (please) and contact me on the security email address. I will be sure to fix any issues ASAP.
-
-## Was it written by LLMs?
-
-They heavily helped out, yes. Several LLM models were used to ensure speed and security. Porting an entire libtorrent engine and several other functionality is no simple task.
-
-## How can I help?
-
-- Test, test, test! If you encounter any issues, please open a ticket and include all the details, reproduction tests.
-- Want Rookparcel on Flathub? The Flatpak exists, but someone else has to submit and look after it there: [docs/FLATHUB.md](docs/FLATHUB.md).
-- If you are a company who rents out Apple machines (such as Mac Mini), please contact me. I'd love to have a remote Mac for testing.
-- If you are a seedbox company - just contact me. Our license do not allow just stealing the code or hosting Rookparcel, but I'm more than willing to allow this. It's our goal to make it the best client out there. Just contact me, we will work something out. Even a tiny percentage, or a donation if there is enough users - anything works. Just to keep the project alive and help pay us the bills.
-
-## Donation
-
-Please donate - if you can. Your support means the world to us, but only give if you are comfortably able to do so. Your own financial well-being always comes first. Tokens are expensive. I have other projects too (published and work in progress), your support will be put to good use I assure you.
-
-[Donate with PayPal](https://www.paypal.com/ncp/payment/2UDQNM8TGRUA4) or [sponsor on GitHub](https://github.com/sponsors/Balls0fSteel). You can also find both options on the [donation page](https://balls0fsteel.github.io/Rookparcel/donate.html), available from **Help > Donate** or **Donate** in the Web UI.
+We ran both daemons on the same server in November 2026 with generated torrents and no transfers. Desktop and active download workloads differ. [Compare the two clients](https://balls0fsteel.github.io/Rookparcel/rookparcel-vs-qbittorrent.html) or [reproduce the benchmark](docs/BENCHMARKS.md).
 
 > [!NOTE]
-> **Rookparcel 1.3.78 is the latest stable release.** It has been used mostly by its author so far. The Windows downloads here are unsigned. The Mac app is ad-hoc signed and has no Apple notarization. Avoid private trackers until they allow Rookparcel's client ID.
->
-> Feedback and [bug reports](https://github.com/Balls0fSteel/Rookparcel/issues) are welcome.
-
-## What Rookparcel is
-
-**Rookparcel** is a lean BitTorrent client in the spirit of µTorrent 2.2.1: tiny, fast, native, and comfortable with thousands of torrents. Until 1.2.1 it was called PaTorrent; Rookparcel takes over a PaTorrent installation's settings and torrents at its first start.
-
-- **Website:** <https://balls0fsteel.github.io/Rookparcel/>, with downloads, an [install guide](https://balls0fsteel.github.io/Rookparcel/install.html) for each system, the [News](https://balls0fsteel.github.io/Rookparcel/news.html) page and an FAQ.
-- **User guide:** the [wiki](https://github.com/Balls0fSteel/Rookparcel/wiki), with screenshots: installing, managing torrents, every Preferences page, ports and VPNs, the Web UI, `rookparcel-nox`, Sonarr/Radarr, search, RSS and troubleshooting. Its source is [docs/wiki](docs/wiki).
-- **Release notes:** [docs/releases](docs/releases).
-
-**Goals:**
-
-- single self-contained executables
-- minimal dependencies
-- low RAM and CPU use
-- 100,000 torrents on a modest PC, with an instant UI
+> **Rookparcel 1.3.78 is the latest stable release.** Most testing so far has been by the author. The Windows downloads on GitHub are unsigned. The Mac app is ad-hoc signed and has no Apple notarization. [Check private tracker rules](#will-the-client-get-me-banned-on-a-private-tracker) before importing.
 
 ## Programs
 
@@ -128,6 +95,41 @@ The release files are not code-signed, so Windows SmartScreen and macOS Gatekeep
 The desktop apps outside the Microsoft Store check the website's list of releases 10 seconds after they start and every 12 hours, and ask once when a newer version is out. A Rookparcel installed by the Windows setup can download the new setup (checked against `SHA256SUMS`), install over itself and start again. A portable copy, the GTK GUI and the Mac app open the release page instead. The installer downloads only after you agree. `rookparcel-nox` prints a line and shows a link in its Web UI.
 
 To turn the check off, use Preferences > General > Privacy, or `--no-update-check` for `rookparcel-nox`. The Flatpak leaves updating to Flathub.
+
+## Will the client get me banned on a private tracker?
+
+Only use Rookparcel where the tracker explicitly allows it. Passing interoperability tests does not imply tracker approval. Rookparcel uses its own identity and never impersonates another client.
+
+| What | Value |
+|---|---|
+| Peer ID | `-RP1017-` and 12 random characters, new at every start. `RP` is Rookparcel's client code. The four digits are not the version: they are a counter that goes up only when the engine's behaviour on the wire changes. Before the rename to Rookparcel it was `-PA…` (PaTorrent). |
+| User-Agent (trackers, web seeds) | `Rookparcel/<version>`, for example `Rookparcel/1.3.78` |
+| Client name in the peer handshake (BEP 10 `v`) | `Rookparcel <version>` |
+| DHT messages (BEP 5 `v`) | `RP` and the peer ID's counter as two bytes (1017 is `03 F9`) |
+
+Rookparcel never pretends to be another client. If you run a tracker and want to allow it, these are the values to match.
+
+## Security and development
+
+We test transfers with other clients, fuzz parsers and review the code for security issues. See the [security policy](SECURITY.md) to report a vulnerability privately.
+
+The project makes extensive use of large language models for development, including the Rust port of libtorrent and security reviews. The [porting notes](docs/PORTING.md) describe the work and remaining differences.
+
+Rookparcel was called PaTorrent until 1.2.1. On first launch it picks up an existing PaTorrent installation’s settings and torrents. Our long-term goal is a responsive interface with 100,000 torrents on a modest PC.
+
+## How can I help?
+
+Thank you for trying Rookparcel. Reports from real setups help us find problems our tests miss.
+
+- [Report a bug](https://github.com/Balls0fSteel/Rookparcel/issues) with your version, operating system and steps to reproduce it. Remove personal data and tracker passkeys first.
+- Ask your tracker to review Rookparcel’s [client identifiers](#will-the-client-get-me-banned-on-a-private-tracker).
+- Help [maintain a Flathub listing](docs/FLATHUB.md), provide access to a Mac for testing or get in touch about [commercial seedbox hosting](#license).
+
+## Donation
+
+If you’d like to help cover development and testing costs, please give only if you can comfortably afford it.
+
+[Donate with PayPal](https://www.paypal.com/ncp/payment/2UDQNM8TGRUA4) or [sponsor on GitHub](https://github.com/sponsors/Balls0fSteel). You can also find both options on the [donation page](https://balls0fsteel.github.io/Rookparcel/donate.html), available from **Help > Donate** or **Donate** in the Web UI.
 
 ## Building
 

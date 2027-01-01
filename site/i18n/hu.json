@@ -106,7 +106,6 @@
  "For Intel and AMD (x86_64): {link}.": "Intelre és AMD-re (x86_64): {link}.",
  "An AppImage; it needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 or later).": "AppImage; glibc 2.35 vagy újabb kell hozzá (Ubuntu 22.04, Debian 12, Fedora 36 vagy újabb).",
  "Flatpak, plain binaries and the server daemon: {link}all Linux files{end}.": "Flatpak, egyszerű binárisok és a szerverdémon: {link}az összes Linux-fájl{end}.",
- "Or get it from the {link}Microsoft Store{end}.": "Vagy töltse le a {link}Microsoft Store{end}-ból.",
  "Get it from the Microsoft Store": "Letöltés a Microsoft Store-ból",
  "Free, with automatic updates from Microsoft.": "Ingyenes, a Microsoft automatikusan frissíti.",
  "Uninstalling the Store app deletes its private profile.": "A Store-verzió eltávolításakor a Windows törli a hozzá tartozó külön profilt.",

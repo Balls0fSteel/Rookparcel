@@ -1,0 +1,166 @@
+{
+  "download": "Descargar Rookparcel",
+  "related": "Guías relacionadas",
+  "benchmarks": "Ver las mediciones y condiciones de las pruebas (en inglés)",
+  "memory": "Memoria tras reiniciar con 10 000 torrents en reposo",
+  "unit": "MB",
+  "pages": {
+    "utorrent-alternative": {
+      "label": "Explorar la interfaz clásica",
+      "title": "Una alternativa ligera a µTorrent 2.2.1",
+      "intro": "La cola, las etiquetas y las prioridades de los archivos siguen donde las recuerda. Rookparcel combina una interfaz familiar de Windows con un motor BitTorrent moderno escrito en Rust.",
+      "sections": [
+        [
+          "Toda la cola en una ventana",
+          "Elija una etiqueta a la izquierda, seleccione un torrent arriba y consulte sus archivos, pares o trackers abajo. Arrastre las columnas para ordenarlas a su gusto. La pestaña Velocidad muestra cuánto ancho de banda está usando."
+        ],
+        [
+          "Elegir qué guardar en el disco",
+          "Abra un torrent y filtre el árbol de archivos por nombre. Puede omitir una carpeta entera o dar mayor prioridad a un archivo. Para añadir un lote, elija un destino común y revise las opciones de cada torrent antes de confirmar."
+        ],
+        [
+          "Conservar sus herramientas",
+          "Programe transferencias, siga fuentes RSS y fije un límite mensual de datos. Rookparcel admite enlaces magnet, torrents BitTorrent v2 e híbridos y torrents antiguos."
+        ]
+      ],
+      "note": "Rookparcel es un cliente independiente con su propio identificador de par. Antes de cambiar de cliente, compruebe que su tracker privado lo admite.",
+      "reference": "Conocer la ventana principal"
+    },
+    "rookparcel-vs-qbittorrent": {
+      "label": "Comparar con qBittorrent",
+      "title": "Rookparcel frente a qBittorrent",
+      "intro": "¿Cuánta memoria necesita una cola larga? En noviembre de 2026 probamos ambos clientes sin interfaz gráfica en el mismo servidor Linux.",
+      "sections": [
+        [
+          "Tras reiniciar",
+          "Con 10 000 torrents generados para la prueba, Rookparcel 1.2.76 usó 67,5 MB de memoria residente y qBittorrent 5.1.4 usó 612 MB. La lista completa estuvo disponible en 0,22 y 1,62 segundos, respectivamente."
+        ],
+        [
+          "Al añadir la misma biblioteca",
+          "En esa prueba, qBittorrent añadió los torrents más rápido, en 2,0 segundos frente a 5,4. Tras una corrección, repetimos la prueba en otro servidor y medimos 1,59 segundos para Rookparcel 1.2.77 y 2,16 para qBittorrent."
+        ],
+        [
+          "Antes de cambiar de cliente",
+          "Rookparcel importa las categorías como etiquetas y conserva las marcas y los límites de compartición de cada torrent. Su API web admite parte de las llamadas de qBittorrent. Compruebe qué llamadas necesitan sus scripts y qué clientes permite su tracker."
+        ]
+      ],
+      "note": "Las cifras de memoria son las medianas de tres pruebas sin transferencias. La interfaz gráfica, los pares activos y las cachés de disco influyen en el uso de memoria.",
+      "reference": "Consultar las llamadas de API compatibles (en inglés)"
+    },
+    "migrate-from-qbittorrent": {
+      "label": "Migrar desde qBittorrent",
+      "title": "Importar desde qBittorrent sin volver a descargar los archivos",
+      "intro": "Deje los archivos completos en sus unidades actuales. Rookparcel lee los registros locales de qBittorrent y comprueba los datos antes de reanudar las transferencias.",
+      "sections": [
+        [
+          "Preparar la biblioteca",
+          "Haga una copia de seguridad de su perfil, conecte las unidades en sus rutas habituales y cierre qBittorrent, incluido el icono de la bandeja. Revise las normas de sus trackers privados antes de importar. Abra Rookparcel en modo local en el mismo equipo."
+        ],
+        [
+          "Elegir el origen",
+          "Elija Archivo → Exportar/Importar → Importar de qBittorrent. Si se le solicita, seleccione BT_backup, la carpeta que contiene los pares de archivos .torrent y .fastresume. Revise las carpetas en la vista previa antes de confirmar."
+        ],
+        [
+          "Revisar el resultado",
+          "Las categorías pasan a ser etiquetas. Rookparcel conserva las marcas, las prioridades de los archivos y los objetivos de siembra de cada torrent. Omite las entradas que ya existen. Consulte la pestaña Registro si falta alguna y espere a que termine la comprobación para evaluar el progreso."
+        ]
+      ],
+      "note": "Mantenga qBittorrent cerrado mientras Rookparcel use los mismos archivos. Al iniciar un torrent, Rookparcel puede cambiar el nombre de los archivos incompletos con el sufijo .!qB. Las piezas que falten aún tendrán que descargarse.",
+      "reference": "Localizar la carpeta de respaldo en su sistema"
+    },
+    "migrate-from-utorrent": {
+      "label": "Migrar desde µTorrent",
+      "title": "Pasar su biblioteca de µTorrent a Rookparcel",
+      "intro": "Use el archivo resume.dat de µTorrent para recuperar las etiquetas, los trackers, las estadísticas y las prioridades de los archivos. Las descargas completas se quedan en sus carpetas originales.",
+      "sections": [
+        [
+          "Guardar el progreso",
+          "Compruebe que sus trackers privados admiten Rookparcel. Cierre µTorrent por completo, incluido el icono de la bandeja. Haga una copia de seguridad de la carpeta que contiene resume.dat y los archivos .torrent. En Windows, busque en %APPDATA%\\uTorrent."
+        ],
+        [
+          "Importar en el mismo equipo",
+          "Vuelva a conectar las unidades externas con sus letras originales. En una ventana local, elija Archivo → Exportar/Importar → Importar de µTorrent. Si se le solicita, seleccione la carpeta que contiene resume.dat y confirme las rutas de los datos."
+        ],
+        [
+          "Esperar a que se comprueben los archivos",
+          "Rookparcel lee los archivos para comprobar las piezas completas. En un disco grande, esto puede tardar. Consulte las entradas omitidas en la pestaña Registro. Si faltaba un archivo .torrent, restáurelo y repita la importación. Rookparcel omite los duplicados."
+        ]
+      ],
+      "note": "Deje µTorrent cerrado mientras Rookparcel use los datos. Los archivos parciales con el sufijo .!ut pueden cambiar de nombre al iniciar las transferencias. Solo habrá que descargar las piezas que falten o estén dañadas.",
+      "reference": "Leer la guía completa de importación"
+    },
+    "large-torrent-libraries": {
+      "label": "Gestionar 10 000 torrents o más",
+      "title": "Cómo gestionar 10 000 torrents o más",
+      "intro": "En una biblioteca grande, muchos torrents pasan la mayor parte del tiempo en espera. Rookparcel carga los metadatos detallados a medida que se activan los torrents, así que la cola en reposo ocupa poca memoria.",
+      "sections": [
+        [
+          "Qué queda en memoria",
+          "En nuestra prueba con Linux de noviembre de 2026, rookparcel-nox 1.2.76 usó 310 MB justo después de añadir 10 000 torrents generados para la prueba. Tras reiniciar, el consumo bajó a 67,5 MB. Ningún par transfería datos."
+        ],
+        [
+          "Organizar un lote",
+          "Arrastre varios archivos .torrent a una misma ventana, elija una carpeta y una etiqueta para el lote y revise las excepciones antes de confirmar. Use marcas para los torrents que pertenecen a varios grupos y filtre la lista por nombre para encontrar una entrada concreta."
+        ],
+        [
+          "Mantener la agilidad del disco",
+          "Para las comprobaciones largas, abra Preferencias → Juegos. Active las comprobaciones en segundo plano o limite su velocidad. Empiece con un lote y observe la actividad del disco antes de importar el resto."
+        ]
+      ],
+      "note": "Una cola con 10 000 entradas no implica que haya 10 000 transferencias simultáneas. Haga una prueba con sus propios torrents activos, archivos y unidades.",
+      "reference": "Organizar y filtrar sus torrents"
+    },
+    "gaming-low-ping": {
+      "label": "Mantener el ping bajo al jugar",
+      "title": "Cómo reducir la latencia al jugar mientras descarga torrents",
+      "intro": "Cuando una transferencia llena la cola del router, los paquetes del juego tienen que esperar. Rookparcel puede ajustar las velocidades de subida y bajada según varíe la latencia.",
+      "sections": [
+        [
+          "Medir el ping en reposo",
+          "Ponga las transferencias en pausa y compruebe el ping del juego. Reanude un torrent con mucha actividad y compare el ping en el mismo servidor. Si aumenta la latencia, pruebe el límite automático."
+        ],
+        [
+          "Activar «Mantener el ping bajo»",
+          "Abra Preferencias → Juegos, marque Mantener el ping bajo y pulse Aplicar. Espere unos 20 segundos para que Rookparcel mida la latencia en reposo. Sus límites de velocidad siguen vigentes."
+        ],
+        [
+          "Comparar durante las transferencias",
+          "Observe los límites automáticos en la barra de estado y vuelva a comparar el ping del juego. Rookparcel reduce la velocidad cuando crece la cola y la aumenta al vaciarse. Desactive la opción para volver a sus propios límites."
+        ]
+      ],
+      "note": "En una prueba controlada con medio segundo de búfer, el ping bajó de unos 480 ms a 10 ms y se mantuvo entre el 80 y el 92 % de la velocidad de la línea. Los resultados dependen de la conexión. Esta función envía paquetes de prueba a un router o a servidores alternativos. En BSD se usan las mediciones de uTP.",
+      "reference": "Cómo funcionan las mediciones y los límites"
+    },
+    "raspberry-pi-nas": {
+      "label": "Configurar una Raspberry Pi o un NAS",
+      "title": "Un cliente de torrents ligero para Raspberry Pi y NAS",
+      "intro": "Deje rookparcel-nox en marcha en su servidor doméstico y cierre el portátil. Gestione la cola desde el navegador o conecte la aplicación de escritorio de Rookparcel.",
+      "sections": [
+        [
+          "Comprobar el procesador y el sistema",
+          "Para una Raspberry Pi con Linux de 64 bits, elija arm64. Un NAS con procesador Intel o AMD suele necesitar amd64. La imagen de Docker admite ambas arquitecturas. Compruebe que su NAS puede ejecutar contenedores Linux."
+        ],
+        [
+          "Conservar los datos",
+          "Siga la guía de Docker que aparece más abajo para iniciar ghcr.io/balls0fsteel/rookparcel-nox. Monte volúmenes persistentes en /config para la cola y en /downloads para los archivos. Si usa Sonarr o Radarr, utilice las mismas rutas de archivos multimedia en cada contenedor."
+        ],
+        [
+          "Iniciar sesión y probar",
+          "Restrinja el acceso a la interfaz web a una red de confianza. Consulte la contraseña temporal con docker logs rookparcel e inicie sesión como admin en el puerto 8080. Cambie la contraseña, añada un torrent público pequeño y reinicie el contenedor para comprobar que la cola se conserva."
+        ]
+      ],
+      "note": "Las pruebas publicadas se realizaron en un servidor x86-64 en la nube. El rendimiento de su Raspberry Pi o NAS depende del procesador, el almacenamiento y la carga de trabajo.",
+      "reference": "Comandos de Docker, volúmenes y puertos"
+    }
+  },
+  "preview": "Ampliar la captura de pantalla de Windows",
+  "wiki": {
+    "window": "La-ventana-principal",
+    "import": "Importar-desde-uTorrent-y-qBittorrent",
+    "manage": "Gestionar-torrents",
+    "gaming": "Mantener-el-ping-bajo",
+    "docker": "Rookparcel-en-Docker"
+  },
+  "conditions": "Demonios de Linux · Noviembre de 2026",
+  "local": "En este ejemplo, la interfaz web solo está disponible en el servidor. Abra http://127.0.0.1:8080 allí o reenvíe el puerto 8080 a su equipo por SSH."
+}

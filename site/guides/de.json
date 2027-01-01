@@ -1,0 +1,166 @@
+{
+  "download": "Rookparcel herunterladen",
+  "related": "Weitere Anleitungen",
+  "benchmarks": "Messwerte und Testbedingungen ansehen (Englisch)",
+  "memory": "Speicherbedarf nach dem Neustart mit 10.000 Torrents im Leerlauf",
+  "unit": "MB",
+  "pages": {
+    "utorrent-alternative": {
+      "label": "Klassische Oberfläche erkunden",
+      "title": "Eine schlanke Alternative zu µTorrent 2.2.1",
+      "intro": "Warteschlange, Labels und Dateiprioritäten finden Sie am gewohnten Platz. Rookparcel verbindet die vertraute Windows-Oberfläche mit einer modernen, in Rust geschriebenen BitTorrent-Engine.",
+      "sections": [
+        [
+          "Die ganze Warteschlange in einem Fenster",
+          "Wählen Sie links ein Label und oben einen Torrent aus. Unten sehen Sie die zugehörigen Dateien, Peers oder Tracker. Ziehen Sie die Spalten in die gewünschte Reihenfolge. Der Reiter „Geschwindigkeit“ zeigt, wie viel Bandbreite Sie nutzen."
+        ],
+        [
+          "Sie entscheiden, was auf die Festplatte kommt",
+          "Öffnen Sie einen Torrent und filtern Sie den Dateibaum nach Namen. Überspringen Sie ganze Ordner oder geben Sie einzelnen Dateien Vorrang. Für mehrere Torrents können Sie ein gemeinsames Ziel festlegen und vor dem Hinzufügen jede Auswahl einzeln prüfen."
+        ],
+        [
+          "Vertraute Werkzeuge weiter nutzen",
+          "Planen Sie Übertragungen, abonnieren Sie RSS-Feeds und legen Sie ein monatliches Datenlimit fest. Neben älteren Torrents unterstützt Rookparcel auch Magnet-Links, BitTorrent v2 und hybride Torrents."
+        ]
+      ],
+      "note": "Rookparcel ist ein eigenständiger Client mit eigener Peer-ID. Prüfen Sie vor dem Wechsel, ob Ihr privater Tracker ihn zulässt.",
+      "reference": "Das Hauptfenster kennenlernen"
+    },
+    "rookparcel-vs-qbittorrent": {
+      "label": "Mit qBittorrent vergleichen",
+      "title": "Rookparcel und qBittorrent im Vergleich",
+      "intro": "Wie viel Arbeitsspeicher braucht eine große Warteschlange? Im November 2026 haben wir beide Clients ohne grafische Oberfläche auf demselben Linux-Server getestet.",
+      "sections": [
+        [
+          "Nach dem Neustart",
+          "Mit 10.000 erzeugten Torrents belegte Rookparcel 1.2.76 im Arbeitsspeicher 67,5 MB und qBittorrent 5.1.4 belegte 612 MB. Die vollständige Liste stand bei Rookparcel nach 0,22 Sekunden bereit, bei qBittorrent nach 1,62 Sekunden."
+        ],
+        [
+          "Dieselbe Sammlung hinzufügen",
+          "Beim Hinzufügen war qBittorrent in diesem Test mit 2,0 gegenüber 5,4 Sekunden schneller. Nach einer Korrektur ergab ein weiterer Test auf einem anderen Server 1,59 Sekunden für Rookparcel 1.2.77 und 2,16 Sekunden für qBittorrent."
+        ],
+        [
+          "Vor dem Wechsel",
+          "Rookparcel übernimmt Kategorien als Labels sowie Tags und die Seeding-Limits einzelner Torrents. Die Web-API unterstützt einen Teil der qBittorrent-Aufrufe. Prüfen Sie vorab, welche Aufrufe Ihre Skripte benötigen und welche Clients Ihr Tracker zulässt."
+        ]
+      ],
+      "note": "Die Speicherwerte sind die Mediane aus drei Durchläufen ohne Datenübertragung. Grafische Oberflächen, aktive Peers und Festplatten-Caches beeinflussen den Speicherbedarf.",
+      "reference": "Unterstützte API-Aufrufe prüfen (Englisch)"
+    },
+    "migrate-from-qbittorrent": {
+      "label": "Von qBittorrent wechseln",
+      "title": "Aus qBittorrent importieren, ohne Dateien erneut herunterzuladen",
+      "intro": "Fertige Dateien bleiben auf ihren bisherigen Laufwerken. Rookparcel liest die lokalen Einträge von qBittorrent und prüft die Daten vor dem Fortsetzen.",
+      "sections": [
+        [
+          "Sammlung vorbereiten",
+          "Sichern Sie Ihr Profil, verbinden Sie die Laufwerke unter den gewohnten Pfaden und beenden Sie qBittorrent vollständig, auch im Infobereich. Prüfen Sie die Regeln Ihrer privaten Tracker. Öffnen Sie Rookparcel auf demselben Computer im lokalen Modus."
+        ],
+        [
+          "Quelle auswählen",
+          "Wählen Sie Datei → Export/Import → Aus qBittorrent importieren. Falls Sie nach einem Ordner gefragt werden, wählen Sie BT_backup. Darin liegen die zusammengehörigen .torrent- und .fastresume-Dateien. Prüfen Sie vor dem Bestätigen die Ordner in der Vorschau."
+        ],
+        [
+          "Ergebnis überprüfen",
+          "Kategorien werden zu Labels. Tags, Dateiprioritäten und individuelle Seeding-Ziele bleiben erhalten. Vorhandene Einträge werden übersprungen. Hinweise zu fehlenden Einträgen finden Sie im Reiter „Protokoll“. Warten Sie das Ende der Prüfung ab, bevor Sie den Fortschritt beurteilen."
+        ]
+      ],
+      "note": "Lassen Sie qBittorrent geschlossen, solange Rookparcel dieselben Dateien nutzt. Beim Start eines Torrents können unvollständige Dateien mit der Endung .!qB umbenannt werden. Fehlende Teile müssen noch heruntergeladen werden.",
+      "reference": "Den Sicherungsordner auf Ihrem System finden"
+    },
+    "migrate-from-utorrent": {
+      "label": "Von µTorrent wechseln",
+      "title": "Ihre µTorrent-Sammlung in Rookparcel übernehmen",
+      "intro": "Über die Datei resume.dat von µTorrent übernehmen Sie Labels, Tracker, Statistiken und Dateiprioritäten. Fertige Downloads bleiben in ihren bisherigen Ordnern.",
+      "sections": [
+        [
+          "Aktuellen Fortschritt sichern",
+          "Prüfen Sie, ob Ihre privaten Tracker Rookparcel zulassen. Beenden Sie µTorrent vollständig, auch im Infobereich. Sichern Sie den Ordner mit resume.dat und den .torrent-Dateien. Unter Windows finden Sie ihn normalerweise unter %APPDATA%\\uTorrent."
+        ],
+        [
+          "Auf demselben Computer importieren",
+          "Schließen Sie externe Laufwerke wieder mit ihren ursprünglichen Laufwerksbuchstaben an. Wählen Sie im lokalen Fenster Datei → Export/Import → Aus µTorrent importieren. Wählen Sie auf Nachfrage den Ordner mit resume.dat und bestätigen Sie die Datenpfade."
+        ],
+        [
+          "Dateiprüfung abwarten",
+          "Rookparcel liest die Dateien, um die fertigen Teile zu prüfen. Bei großen Laufwerken kann das dauern. Der Reiter „Protokoll“ zeigt übersprungene Einträge. Falls eine .torrent-Datei fehlte, stellen Sie sie wieder her und wiederholen Sie den Import. Duplikate werden übersprungen."
+        ]
+      ],
+      "note": "Lassen Sie µTorrent geschlossen, solange Rookparcel die Daten nutzt. Bei Übertragungsbeginn können Teildateien mit der Endung .!ut umbenannt werden. Nur fehlende oder beschädigte Teile müssen heruntergeladen werden.",
+      "reference": "Vollständige Importanleitung lesen"
+    },
+    "large-torrent-libraries": {
+      "label": "10.000 und mehr Torrents verwalten",
+      "title": "So verwalten Sie 10.000 und mehr Torrents",
+      "intro": "In großen Sammlungen warten viele Torrents auf ihren Einsatz. Rookparcel lädt detaillierte Metadaten erst, wenn ein Torrent aktiv wird. So bleibt der Speicherbedarf im Leerlauf gering.",
+      "sections": [
+        [
+          "Was im Speicher bleibt",
+          "In unserem Linux-Test im November 2026 belegte rookparcel-nox 1.2.76 direkt nach dem Hinzufügen von 10.000 erzeugten Torrents 310 MB. Nach einem Neustart waren es noch 67,5 MB. Es fand kein Datenaustausch mit Peers statt."
+        ],
+        [
+          "Mehrere Torrents auf einmal hinzufügen",
+          "Ziehen Sie mehrere .torrent-Dateien in ein Fenster und legen Sie einen gemeinsamen Ordner und ein Label fest. Prüfen Sie vor dem Bestätigen die Ausnahmen. Mit Tags kann ein Torrent mehreren Gruppen angehören. Mit dem Namensfilter finden Sie einzelne Einträge schnell wieder."
+        ],
+        [
+          "Das Laufwerk entlasten",
+          "Öffnen Sie für längere Nachprüfungen Einstellungen → Gaming. Aktivieren Sie schonende Prüfungen oder begrenzen Sie die Prüfgeschwindigkeit. Beginnen Sie mit einer Gruppe und beobachten Sie die Laufwerksauslastung, bevor Sie den Rest importieren."
+        ]
+      ],
+      "note": "10.000 Einträge in der Warteschlange bedeuten noch keine 10.000 gleichzeitigen Übertragungen. Testen Sie mit Ihren eigenen aktiven Torrents, Dateien und Laufwerken.",
+      "reference": "Torrents ordnen und filtern"
+    },
+    "gaming-low-ping": {
+      "label": "Beim Spielen den Ping niedrig halten",
+      "title": "Weniger Lag beim Spielen trotz Torrent-Downloads",
+      "intro": "Füllt eine Übertragung die Warteschlange des Routers, müssen die Datenpakete Ihres Spiels warten. Rookparcel kann die Upload- und Downloadgeschwindigkeit an die aktuelle Verzögerung anpassen.",
+      "sections": [
+        [
+          "Ausgangswert messen",
+          "Prüfen Sie den Ping im Spiel bei pausierten Übertragungen. Setzen Sie einen Torrent mit hohem Datenverkehr fort und vergleichen Sie den Ping auf demselben Spielserver. Steigt er, probieren Sie die automatische Begrenzung aus."
+        ],
+        [
+          "„Ping niedrig halten“ einschalten",
+          "Öffnen Sie Einstellungen → Gaming, aktivieren Sie „Ping niedrig halten“ und klicken Sie auf „Übernehmen“. Rookparcel braucht etwa 20 Sekunden, um den Ruhewert zu ermitteln. Ihre eigenen Geschwindigkeitsgrenzen gelten weiterhin."
+        ],
+        [
+          "Unter Last vergleichen",
+          "Beobachten Sie die automatischen Grenzen in der Statusleiste und vergleichen Sie erneut den Ping im Spiel. Wenn die Warteschlange wächst, drosselt Rookparcel das Tempo. Leert sie sich, steigt es wieder. Schalten Sie die Funktion aus, um allein Ihre eigenen Grenzen zu verwenden."
+        ]
+      ],
+      "note": "In einem kontrollierten Test mit einer halben Sekunde Puffer sank der Ping von etwa 480 ms auf 10 ms. Dabei blieben 80–92 % der Leitungsgeschwindigkeit erhalten. Das Ergebnis hängt vom Anschluss ab. Die Funktion sendet Messpakete an einen Router oder an Ausweichserver. Unter BSD nutzt sie Rückmeldungen über uTP.",
+      "reference": "So funktionieren Messung und Begrenzung"
+    },
+    "raspberry-pi-nas": {
+      "label": "Raspberry Pi oder NAS einrichten",
+      "title": "Ein schlanker Torrent-Client für Raspberry Pi und NAS",
+      "intro": "Lassen Sie rookparcel-nox auf Ihrem Heimserver laufen und klappen Sie den Laptop zu. Verwalten Sie die Warteschlange im Browser oder verbinden Sie die Desktop-App von Rookparcel mit dem Server.",
+      "sections": [
+        [
+          "Prozessor und Betriebssystem prüfen",
+          "Für einen Raspberry Pi mit 64-Bit-Linux wählen Sie arm64. Ein NAS mit Intel- oder AMD-Prozessor benötigt meist amd64. Das Docker-Image unterstützt beide Architekturen. Prüfen Sie, ob Ihr NAS Linux-Container ausführen kann."
+        ],
+        [
+          "Daten dauerhaft speichern",
+          "Starten Sie ghcr.io/balls0fsteel/rookparcel-nox wie in der unten verlinkten Docker-Anleitung beschrieben. Binden Sie für die Warteschlange unter /config und für die Dateien unter /downloads dauerhaften Speicher ein. Verwenden Sie mit Sonarr oder Radarr in allen Containern dieselben Medienpfade."
+        ],
+        [
+          "Anmelden und testen",
+          "Machen Sie die Weboberfläche nur in einem vertrauenswürdigen Netzwerk erreichbar. Lesen Sie das temporäre Passwort mit docker logs rookparcel aus und melden Sie sich über Port 8080 als admin an. Legen Sie ein neues Passwort fest, fügen Sie einen kleinen öffentlichen Torrent hinzu und starten Sie den Container neu. Prüfen Sie, ob die Warteschlange erhalten bleibt."
+        ]
+      ],
+      "note": "Für die veröffentlichten Servermessungen kam ein x86-64-Cloud-Server zum Einsatz. Die Leistung auf einem Raspberry Pi oder NAS hängt von Prozessor, Speicher und Auslastung ab.",
+      "reference": "Docker-Befehle, Volumes und Ports"
+    }
+  },
+  "preview": "Windows-Screenshot vergrößern",
+  "wiki": {
+    "window": "Das-Hauptfenster",
+    "import": "Import-aus-uTorrent-und-qBittorrent",
+    "manage": "Torrents-verwalten",
+    "gaming": "Niedrigen-Ping-halten",
+    "docker": "Rookparcel-mit-Docker"
+  },
+  "conditions": "Linux-Daemons · November 2026",
+  "local": "In diesem Beispiel ist die Weboberfläche nur auf dem Server erreichbar. Öffnen Sie dort http://127.0.0.1:8080 oder leiten Sie Port 8080 per SSH auf Ihren Computer weiter."
+}

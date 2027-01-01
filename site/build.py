@@ -8,6 +8,7 @@ What it does:
 
 1. Copies site/ (without this script and its tests) to the output folder, and the app icon's
    PNGs from the family `assets/patina-icons/app-icon.txt` names to img/icon-<size>.png.
+   Builds seven guides in each language with the matching home page navigation.
 2. Reads the releases (`GET /repos/<repo>/releases`, every page), skips drafts and tags that are
    not versions, and fills the pages' `<!-- build:NAME -->...<!-- /build:NAME -->` blocks: the
    download buttons, the file lists per platform (built from each release's real asset list,
@@ -58,7 +59,7 @@ STORE_URL = "https://apps.microsoft.com/detail/9P2XGGT0T8D3"
 VERSION_RE = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?")
 
 # Files of site/ that are not part of the site.
-NOT_PUBLISHED = ("build.py", "test_*.py", "testdata", "i18n", "__pycache__", "*.pyc")
+NOT_PUBLISHED = ("build.py", "test_*.py", "testdata", "guides", "i18n", "__pycache__", "*.pyc")
 
 # The app icon sizes the pages use (img/icon-<size>.png).
 ICON_SIZES = (16, 32, 64, 128, 256)
@@ -463,6 +464,122 @@ def esc(s: str) -> str:
     return html.escape(str(s), quote=True)
 
 
+# The guides share the local home page's head, navigation and footer.
+GUIDES = {
+    # slug: (toolbar symbol, wiki topic)
+    "utorrent-alternative": ("general", "window"),
+    "rookparcel-vs-qbittorrent": ("speed", "api"),
+    "migrate-from-qbittorrent": ("downloading", "import"),
+    "migrate-from-utorrent": ("downloading", "import"),
+    "large-torrent-libraries": ("all-torrents", "manage"),
+    "gaming-low-ping": ("speed", "gaming"),
+    "raspberry-pi-nas": ("web-ui", "docker"),
+}
+
+
+def guide_links(data: dict, up: str, current: str = "") -> str:
+    links = []
+    for slug, (icon, _) in GUIDES.items():
+        if slug == current:
+            continue
+        label = esc(data["pages"][slug]["label"])
+        links.append(f'<li><a href="{slug}.html"><svg class="ico ico-teal" aria-hidden="true">'
+                     f'<use href="{up}img/icons.svg#i-{icon}"/></svg>{label}</a></li>')
+    return '<ul class="guide-links">' + "".join(links) + '</ul>'
+
+
+def memory_chart(data: dict, up: str) -> str:
+    # Same November 2026 run as benchmarks.html, with one decimal place here.
+    unit = esc(data["unit"])
+    value = "67.5" if _lang["code"] == "en" else "67,5"
+    return f"""<figure class="memory-chart">
+      <figcaption>{esc(data["memory"])}</figcaption>
+      <p>{esc(data["conditions"])}</p>
+      <div>Rookparcel 1.2.76 <strong>{value} {unit}</strong></div>
+      <div class="meter"><span style="width:11.03%"></span></div>
+      <div>qBittorrent 5.1.4 <strong>612 {unit}</strong></div>
+      <div class="meter"><span style="width:100%"></span></div>
+      <a href="{up}benchmarks.html#many-h" hreflang="en">{esc(data["benchmarks"])}</a>
+    </figure>"""
+
+
+def guide_visual(slug: str, topic: str, data: dict, up: str) -> str:
+    if topic in ("api", "manage"):
+        return memory_chart(data, up)
+    if topic == "docker":
+        visual = r"""<pre><code>docker run -d --name rookparcel \
+  --restart unless-stopped --stop-timeout 60 \
+  -p 127.0.0.1:8080:8080 \
+  -p 6881:6881 -p 6881:6881/udp \
+  -v rookparcel-config:/config \
+  -v rookparcel-downloads:/downloads \
+  ghcr.io/balls0fsteel/rookparcel-nox
+docker logs rookparcel</code></pre>"""
+        return visual + f'<p>{esc(data["local"])}</p>'
+    if topic == "import":
+        paths = ({"Windows": r"%APPDATA%\uTorrent"} if slug == "migrate-from-utorrent" else {
+            "Windows": r"%LOCALAPPDATA%\qBittorrent\BT_backup",
+            "Linux / BSD": "~/.local/share/qBittorrent/BT_backup",
+            "macOS": "~/Library/Application Support/qBittorrent/BT_backup",
+        })
+        return "".join(f'<p><strong>{os_name}</strong><br><code>{path}</code></p>'
+                       for os_name, path in paths.items())
+    gaming = topic == "gaming"
+    image = "prefs-gaming.png" if gaming else "screenshot-windows.png"
+    alt = data["pages"][slug]["sections"][1][0] if gaming else data["preview"]
+    return (f'<a class="window-preview" href="{up}img/{image}">'
+            f'<img src="{up}img/{image}" alt="{esc(alt)}"></a>')
+
+
+def write_guides(out: Path, code: str) -> dict:
+    folder = out if code == "en" else out / code
+    up = "" if code == "en" else "../"
+    source = SITE / "guides" / f"{code}.json"
+    data = json.loads(source.read_text(encoding="utf-8"))
+    if data["pages"].keys() != GUIDES.keys():
+        raise BuildError(f"{source}: expected one translation per guide")
+    home = (folder / "index.html").read_text(encoding="utf-8")
+    head, body = home.split('<main id="main">')
+    footer = body.split('</main>')[1]
+    for slug, (_, topic) in GUIDES.items():
+        page = data["pages"][slug]
+        title, intro = esc(page["title"]), esc(page["intro"])
+        header = re.sub(r"<title>.*?</title>", lambda m: f"<title>{title} · Rookparcel</title>", head)
+        header = re.sub(r'<meta name="description".*?>',
+                        lambda m: f'<meta name="description" content="{intro}">', header)
+        if topic == "api":
+            ref = "https://github.com/Balls0fSteel/Rookparcel/blob/main/docs/INTEGRATIONS.md"
+        else:
+            ref = "https://github.com/Balls0fSteel/Rookparcel/wiki/" + urllib.parse.quote(data["wiki"][topic])
+        sections = "".join(f'<section><h2>{esc(h)}</h2><p>{esc(p)}</p></section>'
+                           for h, p in page["sections"])
+        visual = guide_visual(slug, topic, data, up)
+        download = "download.html#linux" if topic == "docker" else "download.html"
+        text = f"""{header}<main id="main">
+  <article>
+    <div class="page-head"><div class="wrap">
+      <h1>{title}</h1>
+      <p>{intro}</p>
+      <a class="btn btn-primary" href="{download}">{esc(data["download"])}</a>
+    </div></div>
+    <div class="wrap guide-body">
+      <div class="guide-sections">{sections}</div>
+      <div class="guide-side">
+        {visual}
+        <p class="note">{esc(page["note"])}</p>
+        <p><a href="{ref}">{esc(page["reference"])}</a></p>
+      </div>
+    </div>
+  </article>
+  <div class="wrap">
+    <h2>{esc(data["related"])}</h2>
+    {guide_links(data, up, slug)}
+  </div>
+</main>{footer}"""
+        (folder / f"{slug}.html").write_text(text, encoding="utf-8", newline="\n")
+    return {"guide-links": guide_links(data, up), "memory-chart": memory_chart(data, up)}
+
+
 def human_size(n: int) -> str:
     if n < 1024:
         return f"{n} B"
@@ -676,17 +793,21 @@ def direct_links(release: Release, held: list = (), releases_url: str = "") -> s
         size = f" ({esc(human_size(a.size))})".replace(" ", "\u00a0") if a.size else ""
         return f'<a href="{esc(a.url)}">{esc(a.name)}</a>{size}'
 
-    def first(kind: str):
-        return next((a for a in release.assets if a.kind == kind), None)
-
     out = []
-    win = [(label, a) for label, a in ((t("the installer"), first("windows-setup")),
-                                       (t("the portable zip"), first("windows-zip"))) if a]
+    # GitHub can list Arm64 first. Offer each available architecture in the
+    # download page's order, with the package type in the accessible name.
+    win = []
+    for kind, label in (("windows-setup", t("the installer")), ("windows-zip", t("the portable zip"))):
+        links = []
+        for a in groups.get("windows", []):
+            if a.kind == kind:
+                arch = esc(arch_label("windows", a.arch))
+                links.append(f'<a href="{esc(a.url)}" aria-label="{esc(label)} {arch}">{arch}</a>')
+        if links:
+            win.append(f'<span>{label} {" / ".join(links)}</span>')
     if win:
         out.append('<p class="direct" data-os="windows" hidden>' + t("For Windows:") + " "
-                   + t(", or ").join(f"{label} {link(a)}" for label, a in win) + ". "
-                   + t("Or get it from the {link}Microsoft Store{end}.",
-                       link=f'<a href="{STORE_URL}">', end="</a>") + "</p>")
+                   + t(", or ").join(win) + ".</p>")
     mac = groups.get("macos", [])
     dmg = next((a for a in mac if a.kind == "dmg"), None)
     old = next((a for a in mac if a.kind == "gtk-dmg" and a.arch == "arm64"), None)
@@ -718,10 +839,15 @@ def hero_block(featured: Optional[Release], releases_url: str, held: list = ()) 
         meta += " " + t("Published {date}", date=f'<time datetime="{iso}">{nice}</time>')
     if featured.url:
         meta += f' · <a href="{esc(featured.url)}">{t("Release notes")}</a>'
+    store = ""
+    if group(featured).get("windows"):
+        store = (f'<a class="btn btn-ghost" data-os="windows" hidden href="{STORE_URL}">'
+                 'Microsoft Store</a>')
     return ('<div class="cta"><p class="cta-buttons">'
             f'<a class="btn btn-primary" href="download.html">{t("Download Rookparcel {version}", version=esc(featured.version))}</a> '
-            f'<a class="btn btn-ghost" href="download.html#which">{t("Which file do I need?")}</a> '
-            f'<a class="btn btn-ghost" href="install.html">{t("Install guide")}</a></p>'
+            f'{store}</p><p class="cta-links">'
+            f'<a href="download.html#which">{t("Which file do I need?")}</a> '
+            f'<a href="install.html">{t("Install guide")}</a></p>'
             f'<p class="cta-meta">{meta}</p>{direct_links(featured, held, releases_url)}</div>')
 
 
@@ -1210,6 +1336,7 @@ def build(out: Path, releases: Optional[list], repo: str, base_path: str) -> lis
     (out / "img").mkdir(exist_ok=True)
     for size in ICON_SIZES:
         shutil.copyfile(family / f"{size}.png", out / "img" / f"icon-{size}.png")
+    shutil.copyfile(ROOT / "docs/wiki/images/prefs-gaming.png", out / "img/prefs-gaming.png")
     icon_stamp = icon_version(out / "img")
 
     news_page = out / NEWS_PAGE
@@ -1223,6 +1350,7 @@ def build(out: Path, releases: Optional[list], repo: str, base_path: str) -> lis
         blocks = blocks_for(releases, repo)
         blocks["base"] = f'<base href="{esc(base_path)}">'
         blocks["latest-news"] = latest_news_block(news, "" if code == "en" else "../")
+        blocks.update(write_guides(out, code))
         by_lang[code] = blocks
         if _lang["missing"]:
             warnings.extend(f"site/i18n/{code}.json: no translation for {s!r}"

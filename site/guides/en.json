@@ -1,0 +1,166 @@
+{
+  "download": "Download Rookparcel",
+  "related": "Related guides",
+  "benchmarks": "See measurements and test conditions",
+  "memory": "Memory after restart with 10,000 idle torrents",
+  "unit": "MB",
+  "pages": {
+    "utorrent-alternative": {
+      "label": "Explore the classic interface",
+      "title": "A lightweight alternative to µTorrent 2.2.1",
+      "intro": "Find your queue, labels and file priorities right where you remember them. Rookparcel pairs a familiar Windows layout with a modern BitTorrent engine written in Rust.",
+      "sections": [
+        [
+          "One window for the whole queue",
+          "Pick a label on the left, select a torrent above and inspect its files, peers or trackers below. Drag columns into the order you want. The Speed tab shows how much bandwidth you’re using."
+        ],
+        [
+          "Choose what lands on disk",
+          "Open a torrent and filter the file tree by name. Skip an entire folder or give one file higher priority. For a batch, set a common destination and review individual choices before adding anything."
+        ],
+        [
+          "Keep the tools you use",
+          "Schedule transfers, follow RSS feeds and set a monthly data cap. Magnet links and BitTorrent v2 and hybrid torrents work alongside older torrents."
+        ]
+      ],
+      "note": "Rookparcel is an independent client with its own peer ID. Check that your private tracker allows it before switching.",
+      "reference": "Tour the main window"
+    },
+    "rookparcel-vs-qbittorrent": {
+      "label": "Compare with qBittorrent",
+      "title": "Rookparcel vs qBittorrent",
+      "intro": "How much memory does a large queue need? We ran both clients without a desktop interface on the same Linux server in November 2026.",
+      "sections": [
+        [
+          "After a restart",
+          "With 10,000 generated torrents, Rookparcel 1.2.76 used 67.5 MB of resident memory and qBittorrent 5.1.4 used 612 MB. The full list appeared in 0.22 seconds and 1.62 seconds respectively."
+        ],
+        [
+          "Adding the same library",
+          "qBittorrent took 2.0 seconds to add the torrents. Rookparcel took 5.4 seconds. After a fix, a separate test on another server measured 1.59 seconds for Rookparcel 1.2.77 and 2.16 for qBittorrent."
+        ],
+        [
+          "Before you switch",
+          "Rookparcel can import categories as labels, tags and per-torrent share limits. Its Web API supports a subset of qBittorrent’s calls. Check the calls your scripts need and your tracker’s client rules first."
+        ]
+      ],
+      "note": "The memory figures are medians of three runs with no transfers. Desktop windows, active peers and disk caches change memory use.",
+      "reference": "Check supported API calls"
+    },
+    "migrate-from-qbittorrent": {
+      "label": "Move from qBittorrent",
+      "title": "Import from qBittorrent without downloading your files again",
+      "intro": "Keep completed files on their current drives. Rookparcel reads qBittorrent’s local records and checks the data before resuming.",
+      "sections": [
+        [
+          "Prepare the library",
+          "Back up your profile, connect the drives at their usual paths and quit qBittorrent, including its tray icon. Check private tracker rules before importing. Use a local Rookparcel window on the same computer."
+        ],
+        [
+          "Select the source",
+          "Choose File → Export/Import → Import from qBittorrent. If asked, select BT_backup, the folder containing the .torrent and .fastresume pairs. Check the folders in the preview before confirming."
+        ],
+        [
+          "Review the result",
+          "Categories become labels. Tags, file priorities and individual seeding goals carry over. Existing entries are skipped. Look in the Logger tab for missing records and let Checking finish before judging progress."
+        ]
+      ],
+      "note": "Keep qBittorrent closed while Rookparcel uses the same files. Incomplete files with a .!qB suffix can be renamed when a torrent runs. Missing pieces still need to download.",
+      "reference": "Find the backup folder on your system"
+    },
+    "migrate-from-utorrent": {
+      "label": "Move from µTorrent",
+      "title": "Move your µTorrent library to Rookparcel",
+      "intro": "Use µTorrent’s resume.dat to bring over labels, trackers, statistics and file priorities. Completed downloads stay in their original folders.",
+      "sections": [
+        [
+          "Save the latest progress",
+          "Check that your private trackers accept Rookparcel. Exit µTorrent completely, including its tray icon. Back up the folder containing resume.dat and the .torrent files. On Windows, look in %APPDATA%\\uTorrent."
+        ],
+        [
+          "Import on the same computer",
+          "Reconnect external drives with their original drive letters. In a local window, choose File → Export/Import → Import from µTorrent. Select the folder containing resume.dat if prompted, then confirm the data paths."
+        ],
+        [
+          "Wait for the file check",
+          "Rookparcel reads the files to verify completed pieces. A large drive can take a while. Check the Logger tab for skipped entries. If a .torrent file was missing, restore it and repeat the import. Duplicates are skipped."
+        ]
+      ],
+      "note": "Leave µTorrent closed while Rookparcel uses the data. Partial .!ut files may be renamed when transfers start. Only missing or damaged pieces need downloading.",
+      "reference": "Read the full import guide"
+    },
+    "large-torrent-libraries": {
+      "label": "Manage 10,000+ torrents",
+      "title": "Managing 10,000 torrents and beyond",
+      "intro": "A large library spends much of its time waiting. Rookparcel loads detailed metadata as torrents become active, so an idle queue can stay small.",
+      "sections": [
+        [
+          "What stays in memory",
+          "Our November 2026 Linux test measured 310 MB just after adding 10,000 generated torrents to rookparcel-nox 1.2.76. After a restart that fell to 67.5 MB. No peers were transferring data."
+        ],
+        [
+          "Organize a batch",
+          "Drop several .torrent files into one window, set a shared folder and label, then review exceptions before confirming. Use tags for overlapping groups and filter the list by name to find one entry quickly."
+        ],
+        [
+          "Keep the disk responsive",
+          "For long rechecks, open Preferences → Gaming. Enable gentle checks or cap checking speed. Start with one batch and watch disk activity before importing the rest."
+        ]
+      ],
+      "note": "A queue of 10,000 entries is different from 10,000 simultaneous transfers. Test with your own mix of active torrents, files and drives.",
+      "reference": "Organize and filter your torrents"
+    },
+    "gaming-low-ping": {
+      "label": "Keep ping low while gaming",
+      "title": "How to keep ping low while gaming and downloading torrents",
+      "intro": "When a transfer fills your router’s queue, game packets have to wait. Rookparcel can adjust both upload and download speeds as the delay changes.",
+      "sections": [
+        [
+          "Establish a baseline",
+          "Check your game’s ping with transfers paused. Resume a busy torrent and compare the same server. If latency climbs, try the automatic limit."
+        ],
+        [
+          "Turn on Keep ping low",
+          "Open Preferences → Gaming, enable Keep ping low and apply. Allow about 20 seconds to learn the idle delay. Your existing speed limits still apply."
+        ],
+        [
+          "Compare under load",
+          "Watch the automatic caps in the status bar and compare your game’s ping again. Rookparcel reduces rates when the queue grows and raises them as it clears. Turn it off to return to your own limits."
+        ]
+      ],
+      "note": "In a controlled test with half a second of buffering, ping dropped from about 480 ms to 10 ms while retaining 80–92% of line speed. Results depend on the connection. The feature sends probes to a router or fallback hosts. BSD uses uTP feedback.",
+      "reference": "How the probes and limits work"
+    },
+    "raspberry-pi-nas": {
+      "label": "Set up a Raspberry Pi or NAS",
+      "title": "A lightweight torrent client for Raspberry Pi and NAS",
+      "intro": "Leave rookparcel-nox running on your home server and close your laptop. Manage the queue in a browser or connect a Rookparcel desktop app.",
+      "sections": [
+        [
+          "Check the processor and OS",
+          "For a Raspberry Pi with 64-bit Linux, choose arm64. An Intel or AMD NAS usually needs amd64. The Docker image supports both. Check that your NAS can run Linux containers."
+        ],
+        [
+          "Give the data a permanent home",
+          "Start the container with the example command. Mount persistent storage at /config for the queue and /downloads for files. With Sonarr or Radarr, use the same media paths in each container."
+        ],
+        [
+          "Sign in and test",
+          "Keep the Web UI on a trusted network. Read the temporary password with docker logs rookparcel and sign in as admin on port 8080. Set a new password, add a small public torrent and restart the container to check that the queue survives."
+        ]
+      ],
+      "note": "The published server benchmarks were run on an x86-64 cloud server. Actual Pi and NAS performance depends on the processor, storage and workload.",
+      "reference": "Docker commands, volumes and ports"
+    }
+  },
+  "preview": "Enlarge the Windows screenshot",
+  "wiki": {
+    "window": "The-main-window",
+    "import": "Importing-from-uTorrent-and-qBittorrent",
+    "manage": "Managing-torrents",
+    "gaming": "Keep-ping-low",
+    "docker": "Docker"
+  },
+  "conditions": "Linux daemons · November 2026",
+  "local": "This example keeps the Web UI on the server. Open http://127.0.0.1:8080 there, or forward port 8080 over SSH to your computer."
+}

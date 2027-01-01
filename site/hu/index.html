@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rookparcel: könnyű BitTorrent-kliens a µTorrent 2.2.1 szellemében</title>
-<meta name="description" content="A Rookparcel könnyű BitTorrent-kliens a µTorrent 2.2.1 szellemében: natív Win32-es és natív macOS-es grafikus felülettel, GTK 4-es felülettel Linuxra és BSD-re, valamint saját Webes felülettel rendelkező, fej nélküli démonnal.">
+<title>Rookparcel – Kis erőforrás-igényű BitTorrent-kliens Windowsra, macOS-re és Linuxra</title>
+<meta name="description" content="Ismerős torrentkliens reklámok nélkül. Hozza át torrentjeit a µTorrentből vagy a qBittorrentből, kezeljen több ezer torrentet, és tartsa alacsonyan a pinget játék közben.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#14233d">
 <link rel="icon" type="image/png" sizes="32x32" href="../img/icon-32.png">
@@ -40,21 +40,21 @@
 <main id="main">
   <section class="hero" aria-labelledby="title">
     <div class="wrap hero-in">
-      <img class="hero-icon" src="../img/icon-128.png" srcset="../img/icon-256.png 2x" width="112" height="112" alt="">
       <div>
-        <div class="hero-heading">
-          <h1 id="title">Rookparcel</h1>
-          <p class="hero-support">
-            <a href="https://www.paypal.com/ncp/payment/2UDQNM8TGRUA4" rel="noopener">Adomány PayPalon</a>
-            <a href="https://github.com/sponsors/Balls0fSteel" rel="noopener">Támogatás a GitHubon</a>
-          </p>
-        </div>
-        <p class="lede">Könnyű BitTorrent-kliens a µTorrent 2.2.1 szellemében: kis méretű natív programok, kevés memória- és processzorhasználat, és egy felület, amely több tízezer torrent mellett is gyorsan reagál.</p>
-        <p>Natív Win32-es grafikus felület Windowson, natív AppKit-es felület macOS-en, GTK 4-es felület Linuxon és BSD-n, valamint egy fej nélküli démon, a <code>rookparcel-nox</code>, saját Webes felülettel. A motor a libtorrent-rasterbar 2.0.11 saját Rust-portja.</p>
+        <h1 id="title">Klasszikus torrentkliens nagy gyűjteményekhez</h1>
+        <p class="lede">Hiányzik a µTorrent 2.2.1 egyszerűsége? Hozza át torrentjeit a µTorrentből vagy a qBittorrentből. A fájljai a helyükön maradnak.</p>
+        <p class="availability">Windows, macOS, Linux és BSD · Személyes használatra ingyenes · Reklámmentes</p>
         <!-- build:hero-download -->
         <div class="cta"><p class="cta-buttons"><a class="btn btn-primary" href="https://github.com/Balls0fSteel/Rookparcel/releases">Letöltés a GitHubról</a> <a class="btn btn-ghost" href="download.html#which">Melyik fájlra van szükségem?</a> <a class="btn btn-ghost" href="install.html">Telepítési útmutató</a></p></div>
         <!-- /build:hero-download -->
+        <p class="hero-support">
+          <a href="https://www.paypal.com/ncp/payment/2UDQNM8TGRUA4" rel="noopener">Adomány PayPalon</a>
+          <a href="https://github.com/sponsors/Balls0fSteel" rel="noopener">Támogatás a GitHubon</a>
+        </p>
       </div>
+      <a class="window-preview" href="../img/screenshot-windows.png" aria-label="A windowsos képernyőkép nagyítása">
+        <img src="../img/screenshot-windows.png" alt="A Rookparcel főablaka Windowson, a µTorrent 2.2.1 elrendezésében: az eszköztár, a kategórialista, a torrentlista és alatta a részletek lapjai.">
+      </a>
     </div>
   </section>
 
@@ -73,14 +73,19 @@
     </aside>
     <!-- /build:if-prerelease -->
 
+    <section class="explore" aria-labelledby="explore">
+      <div>
+        <h2 id="explore">Mit szeretne tenni?</h2>
+        <!-- build:guide-links --><!-- /build:guide-links -->
+      </div>
+      <!-- build:memory-chart --><!-- /build:memory-chart -->
+    </section>
+
+    <details class="feature-list">
+      <summary>Összes funkció</summary>
     <section class="section" aria-labelledby="look">
       <h2 id="look">A µTorrent 2.2.1 ablaka, újraalkotva</h2>
       <p class="lead">A Windows-os grafikus felület a µTorrent 2.2.1 főablakának hű újraalkotása: a kategórialista, a torrentlista minden oszloppal, a részletek lapjai, a Tulajdonságok ablak és a párbeszédablakok. A µTorrent kódjából és grafikájából semmit sem használ.</p>
-      <div class="shots">
-        <figure class="shot">
-          <img src="../img/screenshot-windows.png" alt="A Rookparcel főablaka Windowson, a µTorrent 2.2.1 elrendezésében: az eszköztár, a kategórialista, a torrentlista és alatta a részletek lapjai.">
-          <figcaption>A Windows-os grafikus felület, a <code>rookparcel.exe</code>.</figcaption>
-        </figure>
         <div class="shot-pair">
           <figure class="shot">
             <img src="../img/add-new-torrent.png" width="751" height="602" loading="lazy" alt="Az Új torrent hozzáadása ablak: felül a Mentés ide mappa, a torrent neve, a torrent beállításai és egy címke; alattuk a torrent adatai és a fájljai a méretükkel és a prioritásukkal.">
@@ -92,7 +97,6 @@
             <p>Vagy hagyja futni a démont fej nélkül egy szerveren, és használja böngészőből, illetve bármelyik asztali grafikus felületről távoli módban.</p>
           </div>
         </div>
-      </div>
     </section>
 
     <section class="section" aria-labelledby="share">
@@ -101,13 +105,13 @@
       <ul class="spotlights">
         <li class="spotlight">
           <h3><svg class="ico ico-purple" aria-hidden="true" focusable="false"><use href="../img/icons.svg#i-speed"/></svg>Játékosmód: alacsony ping</h3>
-          <p>Jelölje be az <strong>Alacsony ping megtartása</strong> négyzetet a Tulajdonságok &gt; Sávszélesség oldalon. A Rookparcel megkeresi az első útválasztót a vonalán túl, és figyeli a ping értékét letöltés és feltöltés közben. Amint a vonalon sorban állás kezdődik, lassít, majd újra gyorsít, ha a sor elfogy, így a játékok és a videohívások reagálóképesek maradnak. Nincs játéklista, és semmit sem kell beállítani.</p>
+          <p>Jelölje be az <strong>Alacsony ping megtartása</strong> négyzetet a Tulajdonságok &gt; Játék oldalon. A Rookparcel megkeresi az első útválasztót a vonalán túl, és figyeli a ping értékét letöltés és feltöltés közben. Amint a vonalon sorban állás kezdődik, lassít, majd újra gyorsít, ha a sor elfogy, így a játékok és a videohívások reagálóképesek maradnak. Nincs játéklista, és semmit sem kell beállítani.</p>
           <p class="spotlight-fact">Egy fél másodpercnyi pufferrel rendelkező tesztvonalon a ping nagyjából 480&nbsp;ms-ról 10&nbsp;ms-ra csökkent, miközben a Rookparcel megtartotta a vonal sebességének 80-92&nbsp;%-át. Windowson, Linuxon és macOS-en működik; BSD-n a uTP-peerek által mért késleltetésekből dolgozik.</p>
         </li>
         <li class="spotlight">
           <h3><svg class="ico ico-teal" aria-hidden="true" focusable="false"><use href="../img/icons.svg#i-files"/></svg>Okos lemezkezelés</h3>
           <p>Az újraellenőrzések kíméletesen futnak: a rendszer háttérbeli lemezprioritásával, anélkül, hogy más programok fájljait kiszorítanák a memóriából, és félreállnak, amikor másik programnak kell a lemez. A Rookparcel megkülönbözteti az SSD-ket, a merevlemezeket és a hálózati megosztásokat. Meghajtónként egy torrentet ellenőriz, több meghajtón egyszerre, a merevlemezre pedig egyszerre csak két feladatot bíz, hogy ne a keresgéléssel teljen az ideje.</p>
-          <p class="spotlight-fact">Kívánságra a letöltéseket és a feltöltéseket is lassítja, amíg a lemez foglalt, és az ellenőrzést az Ön által megadott sebességre korlátozza: Tulajdonságok &gt; Haladó &gt; Lemez I/O.</p>
+          <p class="spotlight-fact">Kívánságra a letöltéseket és a feltöltéseket is lassítja, amíg a lemez foglalt, és az ellenőrzést az Ön által megadott sebességre korlátozza: Tulajdonságok &gt; Játék.</p>
         </li>
       </ul>
     </section>
@@ -202,12 +206,14 @@
       </ul>
     </section>
 
+    </details>
+
     <section class="section" aria-labelledby="platforms">
       <h2 id="platforms">Hol fut</h2>
       <div class="platforms">
         <div class="platform-card">
           <h3>Windows</h3>
-          <p>Windows 10 és 11, x64. A natív Win32-es grafikus felület és a démon.</p>
+          <p>Windows 10 és 11, x64 / Arm64. A natív Win32-es grafikus felület és a démon.</p>
           <p><a href="download.html#windows">Windows-letöltések</a></p>
         </div>
         <div class="platform-card">

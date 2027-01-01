@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rookparcel: ein schlanker BitTorrent-Client im Geist von µTorrent 2.2.1</title>
-<meta name="description" content="Rookparcel ist ein schlanker BitTorrent-Client im Geist von µTorrent 2.2.1: eine native Win32-Oberfläche, eine native macOS-Oberfläche, eine GTK-4-Oberfläche für Linux und BSD und ein Daemon ohne Fenster mit eigener Weboberfläche.">
+<title>Rookparcel – Schlanker BitTorrent-Client für Windows, macOS und Linux</title>
+<meta name="description" content="Die vertraute Torrent-Oberfläche ohne Werbung. Übernehmen Sie Ihre Torrents aus µTorrent oder qBittorrent, verwalten Sie Tausende Einträge und halten Sie beim Spielen den Ping niedrig.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#14233d">
 <link rel="icon" type="image/png" sizes="32x32" href="../img/icon-32.png">
@@ -40,21 +40,21 @@
 <main id="main">
   <section class="hero" aria-labelledby="title">
     <div class="wrap hero-in">
-      <img class="hero-icon" src="../img/icon-128.png" srcset="../img/icon-256.png 2x" width="112" height="112" alt="">
       <div>
-        <div class="hero-heading">
-          <h1 id="title">Rookparcel</h1>
-          <p class="hero-support">
-            <a href="https://www.paypal.com/ncp/payment/2UDQNM8TGRUA4" rel="noopener">Mit PayPal spenden</a>
-            <a href="https://github.com/sponsors/Balls0fSteel" rel="noopener">Auf GitHub unterstützen</a>
-          </p>
-        </div>
-        <p class="lede">Ein schlanker BitTorrent-Client im Geist von µTorrent 2.2.1: kleine native Programme, geringer Verbrauch an RAM und CPU und eine Oberfläche, die auch mit Zehntausenden Torrents flüssig bleibt.</p>
-        <p>Eine native Win32-Oberfläche unter Windows, eine native AppKit-Oberfläche unter macOS, eine GTK-4-Oberfläche unter Linux und BSD und ein Daemon ohne Fenster, <code>rookparcel-nox</code>, mit eigener Weboberfläche. Die Engine ist unsere eigene Rust-Portierung von libtorrent-rasterbar 2.0.11.</p>
+        <h1 id="title">Klassische Oberfläche für große Torrent-Sammlungen</h1>
+        <p class="lede">Vermissen Sie die einfache Bedienung von µTorrent 2.2.1? Übernehmen Sie Ihre Torrents aus µTorrent oder qBittorrent. Ihre Dateien bleiben, wo sie sind.</p>
+        <p class="availability">Windows, macOS, Linux und BSD · Für den privaten Gebrauch kostenlos · Werbefrei</p>
         <!-- build:hero-download -->
         <div class="cta"><p class="cta-buttons"><a class="btn btn-primary" href="https://github.com/Balls0fSteel/Rookparcel/releases">Von GitHub herunterladen</a> <a class="btn btn-ghost" href="download.html#which">Welche Datei brauche ich?</a> <a class="btn btn-ghost" href="install.html">Installationsanleitung</a></p></div>
         <!-- /build:hero-download -->
+        <p class="hero-support">
+          <a href="https://www.paypal.com/ncp/payment/2UDQNM8TGRUA4" rel="noopener">Mit PayPal spenden</a>
+          <a href="https://github.com/sponsors/Balls0fSteel" rel="noopener">Auf GitHub unterstützen</a>
+        </p>
       </div>
+      <a class="window-preview" href="../img/screenshot-windows.png" aria-label="Windows-Screenshot vergrößern">
+        <img src="../img/screenshot-windows.png" alt="Das Hauptfenster von Rookparcel unter Windows, aufgebaut wie µTorrent 2.2.1: die Symbolleiste, die Kategorienliste, die Torrent-Liste und darunter die Detailregisterkarten.">
+      </a>
     </div>
   </section>
 
@@ -73,14 +73,19 @@
     </aside>
     <!-- /build:if-prerelease -->
 
+    <section class="explore" aria-labelledby="explore">
+      <div>
+        <h2 id="explore">Was möchten Sie tun?</h2>
+        <!-- build:guide-links --><!-- /build:guide-links -->
+      </div>
+      <!-- build:memory-chart --><!-- /build:memory-chart -->
+    </section>
+
+    <details class="feature-list">
+      <summary>Alle Funktionen anzeigen</summary>
     <section class="section" aria-labelledby="look">
       <h2 id="look">Das Fenster von µTorrent 2.2.1, neu gebaut</h2>
       <p class="lead">Die Windows-Oberfläche ist eine getreue Nachbildung des Hauptfensters von µTorrent 2.2.1: die Kategorienliste, die Torrent-Liste mit allen Spalten, die Detailregisterkarten, die Einstellungen und die Dialoge. Sie verwendet weder Code noch Grafiken von µTorrent.</p>
-      <div class="shots">
-        <figure class="shot">
-          <img src="../img/screenshot-windows.png" alt="Das Hauptfenster von Rookparcel unter Windows, aufgebaut wie µTorrent 2.2.1: die Symbolleiste, die Kategorienliste, die Torrent-Liste und darunter die Detailregisterkarten.">
-          <figcaption>Die Windows-Oberfläche, <code>rookparcel.exe</code>.</figcaption>
-        </figure>
         <div class="shot-pair">
           <figure class="shot">
             <img src="../img/add-new-torrent.png" width="751" height="602" loading="lazy" alt="Der Dialog Neuen Torrent hinzufügen: oben der Speicherordner, der Name des Torrents, die Torrent-Optionen und ein Label; darunter die Details des Torrents und seine Dateien mit Größen und Prioritäten.">
@@ -89,10 +94,9 @@
           <div>
             <h3>Auf jedem Desktop</h3>
             <p>Unter macOS sind dasselbe Hauptfenster und dieselben Dialoge eine native Mac-App, und unter Linux und BSD laufen sie mit GTK 4, aus demselben Oberflächencode wie das Windows-Fenster.</p>
-            <p>Oder lassen Sie den Daemon ohne Fenster auf einem Server laufen und nutzen Sie ihn im Browser oder von beiden Desktop-Oberflächen aus im Fernsteuerungsmodus.</p>
+            <p>Oder lassen Sie den Daemon ohne Fenster auf einem Server laufen und nutzen Sie ihn im Browser oder von allen Desktop-Oberflächen aus im Fernsteuerungsmodus.</p>
           </div>
         </div>
-      </div>
     </section>
 
     <section class="section" aria-labelledby="share">
@@ -202,12 +206,14 @@
       </ul>
     </section>
 
+    </details>
+
     <section class="section" aria-labelledby="platforms">
       <h2 id="platforms">Wo es läuft</h2>
       <div class="platforms">
         <div class="platform-card">
           <h3>Windows</h3>
-          <p>Windows 10 und 11, x64. Die native Win32-Oberfläche und der Daemon.</p>
+          <p>Windows 10 und 11, x64 / Arm64. Die native Win32-Oberfläche und der Daemon.</p>
           <p><a href="download.html#windows">Downloads für Windows</a></p>
         </div>
         <div class="platform-card">

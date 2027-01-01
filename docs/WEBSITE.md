@@ -5,16 +5,16 @@ downloads of the newest release, a short changelog (News, with an Atom feed), qu
 user guide (the [GitHub wiki](https://github.com/Balls0fSteel/Rookparcel/wiki), source in `docs/wiki`), in English, French, Spanish, German and Hungarian. It also serves `update.txt`, the
 file Rookparcel's update check reads.
 
-The pages are hand-written HTML and CSS in `site/`: no framework, no generator, no external
-fonts, scripts, analytics or trackers, and no cookies. `site/build.py` (Python 3 standard library
-only) copies them to `_site/` and fills in the newest release from the GitHub releases API;
-`.github/workflows/pages.yml` runs it and deploys `_site/` to GitHub Pages.
+The site uses static HTML and CSS, local scripts and no external fonts, analytics, trackers or
+cookies. `site/build.py` uses the Python 3 standard library to build the guides and fill in the
+latest release from the GitHub releases API. The Pages workflow deploys the output in `_site/`.
 
 ## Files
 
 | Path | What |
 |---|---|
-| `site/index.html` | Home page with PayPal and GitHub Sponsors beside the title, the download button, screenshots, features (keep the list complete when a feature ships), platforms and a Support section linking the donation page |
+| `site/index.html` | Home page with downloads, a Windows preview, support links, guides, memory comparison and an expandable feature list. Keep the list complete when a feature ships. |
+| `site/guides/<code>.json` | Localized text and wiki destinations for seven guides per language. The build reuses each home page’s header and footer and copies the Gaming screenshot from the wiki. |
 | `site/news.html` | News: a short entry per release, newest first (below) |
 | `news.atom` (built) | The Atom feed of the news entries, written by the build from `news.html`; linked from `news.html` and the home page |
 | `site/download.html` | Every file of the release on offer, how to start each, SmartScreen and Gatekeeper, the daemon, checksums, updating |
@@ -101,7 +101,8 @@ markers is what the raw file shows, and the build replaces it. An unknown name f
 
 | Block | Where | Becomes |
 |---|---|---|
-| `hero-download` | home | the download button, the release's badge, date and notes, a direct link per system |
+| `hero-download` | home | Download button, release badge, date, notes and system-specific links. Windows shows the Store and the available installer and ZIP architectures. |
+| `guide-links`, `memory-chart` | home | Links to all seven guides in this language and the Linux daemon comparison from November 2026 |
 | `release` | download | the version on offer, its badge and links; a newer pre-release, if any |
 | `files-windows`, `files-linux`, `files-macos` | download | that platform's files (name, kind, architecture, size) and how to start each kind, with the real file names |
 | `files-other` | download | release files the build does not recognise, if any |
@@ -123,8 +124,8 @@ release without a file simply has no link to it:
 
 | Pattern (`<v>` the version) | Section, kind |
 |---|---|
-| `rookparcel-<v>-windows-x64-setup.exe` | Windows, installer |
-| `rookparcel-<v>-windows-x64.zip` | Windows, portable zip |
+| `rookparcel-<v>-windows-{x64,arm64}-setup.exe` | Windows, installer |
+| `rookparcel-<v>-windows-{x64,arm64}.zip` | Windows, portable zip |
 | `Rookparcel-<v>-{x86_64,aarch64}.AppImage` | Linux, AppImage |
 | `Rookparcel-<v>-{x86_64,aarch64}.flatpak` | Linux, Flatpak bundle |
 | `rookparcel-<v>-linux-{x86_64,aarch64}.tar.gz` | Linux, plain binaries |

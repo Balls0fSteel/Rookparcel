@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rookparcel : un client BitTorrent léger dans l'esprit de µTorrent 2.2.1</title>
-<meta name="description" content="Rookparcel est un client BitTorrent léger dans l'esprit de µTorrent 2.2.1 : une interface Win32 native, une interface macOS native, une interface GTK 4 pour Linux et BSD, et un démon sans interface avec sa propre interface web.">
+<title>Rookparcel – Un client BitTorrent léger pour Windows, macOS et Linux</title>
+<meta name="description" content="Un client torrent familier, sans publicité. Importez votre bibliothèque µTorrent ou qBittorrent, gérez des milliers de torrents et gardez un ping bas en jouant.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#14233d">
 <link rel="icon" type="image/png" sizes="32x32" href="../img/icon-32.png">
@@ -40,21 +40,21 @@
 <main id="main">
   <section class="hero" aria-labelledby="title">
     <div class="wrap hero-in">
-      <img class="hero-icon" src="../img/icon-128.png" srcset="../img/icon-256.png 2x" width="112" height="112" alt="">
       <div>
-        <div class="hero-heading">
-          <h1 id="title">Rookparcel</h1>
-          <p class="hero-support">
-            <a href="https://www.paypal.com/ncp/payment/2UDQNM8TGRUA4" rel="noopener">Donner avec PayPal</a>
-            <a href="https://github.com/sponsors/Balls0fSteel" rel="noopener">Parrainer sur GitHub</a>
-          </p>
-        </div>
-        <p class="lede">Un client BitTorrent léger dans l'esprit de µTorrent 2.2.1 : de petits programmes natifs, peu de mémoire et de processeur, et une interface qui reste réactive avec des dizaines de milliers de torrents.</p>
-        <p>Une interface Win32 native sous Windows, une interface AppKit native sous macOS, une interface GTK 4 sous Linux et BSD, et un démon sans interface, <code>rookparcel-nox</code>, avec sa propre interface web. Le moteur est notre propre portage en Rust de libtorrent-rasterbar 2.0.11.</p>
+        <h1 id="title">Un client torrent classique pour les grandes bibliothèques</h1>
+        <p class="lede">La simplicité de µTorrent 2.2.1 vous manque ? Importez vos torrents depuis µTorrent ou qBittorrent sans déplacer vos fichiers.</p>
+        <p class="availability">Windows, macOS, Linux et BSD · Gratuit pour un usage personnel · Sans publicité</p>
         <!-- build:hero-download -->
         <div class="cta"><p class="cta-buttons"><a class="btn btn-primary" href="https://github.com/Balls0fSteel/Rookparcel/releases">Télécharger depuis GitHub</a> <a class="btn btn-ghost" href="download.html#which">Quel fichier me faut-il ?</a> <a class="btn btn-ghost" href="install.html">Guide d'installation</a></p></div>
         <!-- /build:hero-download -->
+        <p class="hero-support">
+          <a href="https://www.paypal.com/ncp/payment/2UDQNM8TGRUA4" rel="noopener">Donner avec PayPal</a>
+          <a href="https://github.com/sponsors/Balls0fSteel" rel="noopener">Parrainer sur GitHub</a>
+        </p>
       </div>
+      <a class="window-preview" href="../img/screenshot-windows.png" aria-label="Agrandir la capture d’écran sous Windows">
+        <img src="../img/screenshot-windows.png" alt="La fenêtre principale de Rookparcel sous Windows, disposée comme celle de µTorrent 2.2.1 : la barre d'outils, la liste des catégories, la liste des torrents et, en dessous, les onglets de détails.">
+      </a>
     </div>
   </section>
 
@@ -73,14 +73,19 @@
     </aside>
     <!-- /build:if-prerelease -->
 
+    <section class="explore" aria-labelledby="explore">
+      <div>
+        <h2 id="explore">Que souhaitez-vous faire ?</h2>
+        <!-- build:guide-links --><!-- /build:guide-links -->
+      </div>
+      <!-- build:memory-chart --><!-- /build:memory-chart -->
+    </section>
+
+    <details class="feature-list">
+      <summary>Voir toutes les fonctionnalités</summary>
     <section class="section" aria-labelledby="look">
       <h2 id="look">La fenêtre de µTorrent 2.2.1, recréée</h2>
       <p class="lead">L'interface Windows est une recréation fidèle de la fenêtre principale de µTorrent 2.2.1 : la liste des catégories, la liste des torrents avec toutes ses colonnes, les onglets de détails, les Préférences et les boîtes de dialogue. Elle n'utilise ni le code ni les graphismes de µTorrent.</p>
-      <div class="shots">
-        <figure class="shot">
-          <img src="../img/screenshot-windows.png" alt="La fenêtre principale de Rookparcel sous Windows, disposée comme celle de µTorrent 2.2.1 : la barre d'outils, la liste des catégories, la liste des torrents et, en dessous, les onglets de détails.">
-          <figcaption>L'interface Windows, <code>rookparcel.exe</code>.</figcaption>
-        </figure>
         <div class="shot-pair">
           <figure class="shot">
             <img src="../img/add-new-torrent.png" width="751" height="602" loading="lazy" alt="La boîte de dialogue Ajouter un nouveau torrent : en haut, le dossier Enregistrer dans, le nom du torrent, ses options et une étiquette ; en dessous, les détails du torrent et ses fichiers avec leurs tailles et leurs priorités.">
@@ -92,7 +97,6 @@
             <p>Vous pouvez aussi laisser le démon tourner sans interface sur un serveur et l'utiliser depuis un navigateur, ou depuis l'une des interfaces de bureau en mode distant.</p>
           </div>
         </div>
-      </div>
     </section>
 
     <section class="section" aria-labelledby="share">
@@ -101,13 +105,13 @@
       <ul class="spotlights">
         <li class="spotlight">
           <h3><svg class="ico ico-purple" aria-hidden="true" focusable="false"><use href="../img/icons.svg#i-speed"/></svg>Mode joueur : garder un ping bas</h3>
-          <p>Cochez <strong>Garder un ping bas</strong> dans Préférences &gt; Bande passante. Rookparcel trouve le premier routeur après votre ligne et surveille son ping pendant qu'il télécharge et envoie. Dès que la ligne commence à saturer, il ralentit de lui-même, puis réaccélère quand la file se vide, si bien que les jeux et les appels vidéo restent réactifs. Il n'y a pas de liste de jeux et rien à configurer.</p>
+          <p>Cochez <strong>Garder un ping bas</strong> dans Préférences &gt; Jeux. Rookparcel trouve le premier routeur après votre ligne et surveille son ping pendant qu'il télécharge et envoie. Dès que la ligne commence à saturer, il ralentit de lui-même, puis réaccélère quand la file se vide, si bien que les jeux et les appels vidéo restent réactifs. Il n'y a pas de liste de jeux et rien à configurer.</p>
           <p class="spotlight-fact">Sur une ligne de test avec une demi-seconde de tampon, le ping est passé d'environ 480&nbsp;ms à 10&nbsp;ms, tandis que Rookparcel gardait 80 à 92&nbsp;% de la vitesse de la ligne. Cela fonctionne sous Windows, Linux et macOS ; sous BSD, il se règle sur les délais que mesurent ses pairs uTP.</p>
         </li>
         <li class="spotlight">
           <h3><svg class="ico ico-teal" aria-hidden="true" focusable="false"><use href="../img/icons.svg#i-files"/></svg>E/S disque intelligentes</h3>
           <p>Les revérifications se font en douceur : à la priorité disque d'arrière-plan du système, sans chasser de la mémoire les fichiers des autres programmes, et en cédant la place dès qu'un autre programme a besoin du disque. Rookparcel distingue les SSD, les disques durs et les partages réseau. Il vérifie un torrent par disque, plusieurs disques à la fois, et ne donne que deux tâches à la fois à un disque dur pour qu'il ne passe pas son temps à chercher.</p>
-          <p class="spotlight-fact">Si vous le souhaitez, il ralentit aussi les téléchargements ou les envois quand un disque est occupé, et limite la vérification à une vitesse de votre choix : Préférences &gt; Avancé &gt; E/S disque.</p>
+          <p class="spotlight-fact">Si vous le souhaitez, il ralentit aussi les téléchargements ou les envois quand un disque est occupé, et limite la vérification à une vitesse de votre choix : Préférences &gt; Jeux.</p>
         </li>
       </ul>
     </section>
@@ -202,12 +206,14 @@
       </ul>
     </section>
 
+    </details>
+
     <section class="section" aria-labelledby="platforms">
       <h2 id="platforms">Où il fonctionne</h2>
       <div class="platforms">
         <div class="platform-card">
           <h3>Windows</h3>
-          <p>Windows 10 et 11, x64. L'interface Win32 native et le démon.</p>
+          <p>Windows 10 et 11, x64 / Arm64. L'interface Win32 native et le démon.</p>
           <p><a href="download.html#windows">Téléchargements pour Windows</a></p>
         </div>
         <div class="platform-card">

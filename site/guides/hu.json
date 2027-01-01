@@ -1,0 +1,166 @@
+{
+  "download": "A Rookparcel letöltése",
+  "related": "Kapcsolódó útmutatók",
+  "benchmarks": "Mérési eredmények és tesztkörülmények (angolul)",
+  "memory": "Memóriahasználat újraindítás után 10 000 tétlen torrenttel",
+  "unit": "MB",
+  "pages": {
+    "utorrent-alternative": {
+      "label": "A klasszikus felület bemutatása",
+      "title": "A µTorrent 2.2.1 kis erőforrás-igényű alternatívája",
+      "intro": "A várólistát, a címkéket és a fájlprioritásokat a megszokott helyükön találja. A Rookparcel ismerős windowsos felülete mögött modern, Rust nyelven írt BitTorrent-motor dolgozik.",
+      "sections": [
+        [
+          "A teljes várólista egy ablakban",
+          "Válasszon bal oldalon egy címkét, majd fent egy torrentet. Lent megnézheti a hozzá tartozó fájlokat, peereket vagy trackereket. Húzással átrendezheti az oszlopokat. A Sebesség lapon láthatja, mennyi sávszélességet használ."
+        ],
+        [
+          "Ön dönti el, mi kerüljön a lemezre",
+          "Nyisson meg egy torrentet, és szűrje név szerint a fájlokat a fanézetben. Egész mappákat hagyhat ki, vagy elsőbbséget adhat egy fájlnak. Több torrentnek közös célmappát állíthat be, és hozzáadás előtt egyenként átnézheti a beállításaikat."
+        ],
+        [
+          "A megszokott eszközök",
+          "Ütemezheti az adatátvitelt, követheti az RSS-hírcsatornákat és havi adatkeretet állíthat be. A régebbi torrentek mellett a magnet linkek, a BitTorrent v2-es és a hibrid torrentek is működnek."
+        ]
+      ],
+      "note": "A Rookparcel önálló kliens, saját peerazonosítóval. Váltás előtt ellenőrizze, hogy a privát trackere engedélyezi-e a használatát.",
+      "reference": "A főablak bemutatása"
+    },
+    "rookparcel-vs-qbittorrent": {
+      "label": "Összevetés a qBittorrenttel",
+      "title": "A Rookparcel és a qBittorrent összehasonlítása",
+      "intro": "Mennyi memóriát igényel egy hosszú várólista? 2026 novemberében ugyanazon a linuxos szerveren futtattuk mindkét klienst grafikus felület nélkül.",
+      "sections": [
+        [
+          "Újraindítás után",
+          "10 000 mesterségesen előállított torrenttel a Rookparcel 1.2.76 összesen 67,5 MB, a qBittorrent 5.1.4 pedig 612 MB fizikai memóriát foglalt. A teljes lista a Rookparcelben 0,22 másodperc, a qBittorrentben 1,62 másodperc alatt jelent meg."
+        ],
+        [
+          "Ugyanannak a gyűjteménynek a hozzáadása",
+          "Ebben a mérésben a qBittorrent gyorsabban adta hozzá a torrenteket, 5,4 helyett 2,0 másodperc alatt. Egy javítás után egy másik szerveren megismételtük a tesztet. A Rookparcel 1.2.77 ideje 1,59 másodperc, a qBittorrenté 2,16 másodperc volt."
+        ],
+        [
+          "Váltás előtt",
+          "A Rookparcel címkeként veszi át a kategóriákat, és importálja a jelölőket és a torrentenkénti megosztási korlátokat is. A webes API a qBittorrent hívásainak egy részét támogatja. Ellenőrizze, milyen hívásokra van szükségük a szkriptjeinek, és milyen klienseket engedélyez a trackere."
+        ]
+      ],
+      "note": "A memóriaértékek három, adatátvitel nélküli mérés mediánjai. A grafikus felület, az aktív peerek és a lemezgyorsítótárak is befolyásolják a memóriahasználatot.",
+      "reference": "Támogatott API-hívások (angolul)"
+    },
+    "migrate-from-qbittorrent": {
+      "label": "Váltás a qBittorrentről",
+      "title": "Importálás a qBittorrentből a fájlok újbóli letöltése nélkül",
+      "intro": "A kész fájlok maradhatnak a jelenlegi meghajtóikon. A Rookparcel beolvassa a qBittorrent helyi nyilvántartását, és folytatás előtt ellenőrzi az adatokat.",
+      "sections": [
+        [
+          "A gyűjtemény előkészítése",
+          "Készítsen biztonsági mentést a profiljáról, csatlakoztassa a meghajtókat a megszokott elérési útjukon, és lépjen ki teljesen a qBittorrentből. Ellenőrizze, hogy a tálcaikonja is eltűnt-e. Importálás előtt nézze meg a privát trackerek szabályait. Ugyanezen a gépen nyissa meg a Rookparcelt helyi módban."
+        ],
+        [
+          "A forrás kiválasztása",
+          "Válassza a Fájl → Exportálás/importálás → Importálás a qBittorrentből parancsot. Ha a program mappát kér, válassza a BT_backup mappát, amelyben az összetartozó .torrent és .fastresume fájlok vannak. Jóváhagyás előtt ellenőrizze a felsorolt mappákat."
+        ],
+        [
+          "Az eredmény ellenőrzése",
+          "A kategóriákból címkék lesznek. A jelölők, a fájlprioritások és az egyedi megosztási célok is átkerülnek. A már meglévő bejegyzéseket a program kihagyja. Ha valami hiányzik, nézze meg a Napló lapot. A készültséget az ellenőrzés végén érdemes megnézni."
+        ]
+      ],
+      "note": "Ne indítsa el a qBittorrentet, amíg a Rookparcel ugyanazokat a fájlokat használja. A torrent indításakor a program átnevezheti a .!qB végződésű, befejezetlen fájlokat. A hiányzó részeket még le kell tölteni.",
+      "reference": "A biztonsági mentés helye az Ön rendszerén"
+    },
+    "migrate-from-utorrent": {
+      "label": "Váltás a µTorrentről",
+      "title": "A µTorrent gyűjteményének átvitele a Rookparcelbe",
+      "intro": "A µTorrent resume.dat fájljából átveheti a címkéket, a trackereket, a statisztikákat és a fájlprioritásokat. A kész letöltések az eredeti mappájukban maradnak.",
+      "sections": [
+        [
+          "Az aktuális állapot mentése",
+          "Ellenőrizze, hogy a privát trackerei engedélyezik-e a Rookparcelt. Lépjen ki teljesen a µTorrentből, hogy a tálcaikonja is eltűnjön. Készítsen biztonsági mentést a resume.dat és a .torrent fájlokat tartalmazó mappáról. Windowson a %APPDATA%\\uTorrent mappában keresse őket."
+        ],
+        [
+          "Importálás ugyanazon a gépen",
+          "Csatlakoztassa újra a külső meghajtókat az eredeti betűjelükkel. Helyi ablakban válassza a Fájl → Exportálás/importálás → Importálás a µTorrentből parancsot. Ha a program kéri, válassza ki a resume.dat fájlt tartalmazó mappát, majd hagyja jóvá az adatok elérési útját."
+        ],
+        [
+          "Várja meg a fájlellenőrzés végét",
+          "A Rookparcel a fájlok beolvasásával ellenőrzi az elkészült részeket. Nagy meghajtón ez eltarthat egy ideig. A kihagyott bejegyzéseket a Napló lapon találja. Ha hiányzott egy .torrent fájl, állítsa vissza, és ismételje meg az importálást. A program kihagyja a már hozzáadott torrenteket."
+        ]
+      ],
+      "note": "Ne indítsa el a µTorrentet, amíg a Rookparcel használja az adatokat. Az átvitel kezdetén átnevezheti a .!ut végződésű részleges fájlokat. Csak a hiányzó vagy sérült részeket kell letölteni.",
+      "reference": "A teljes importálási útmutató"
+    },
+    "large-torrent-libraries": {
+      "label": "10 000 vagy több torrent kezelése",
+      "title": "Hogyan kezelhet 10 000 vagy még több torrentet?",
+      "intro": "Egy nagy gyűjteményben sok torrent hosszú ideig várakozik. A Rookparcel akkor tölti be a részletes metaadatokat, amikor a torrent aktívvá válik. Így a tétlen várólista kevés memóriát foglal.",
+      "sections": [
+        [
+          "Mi marad a memóriában?",
+          "A 2026. novemberi linuxos tesztünkben a rookparcel-nox 1.2.76 közvetlenül 10 000 mesterségesen előállított torrent hozzáadása után 310 MB memóriát használt. Újraindítás után ez 67,5 MB-ra csökkent. A peerek között nem volt adatforgalom."
+        ],
+        [
+          "Több torrent rendszerezése egyszerre",
+          "Húzzon több .torrent fájlt egy ablakba, adjon meg közös mappát és címkét, majd jóváhagyás előtt nézze át a kivételeket. Jelölőkkel egy torrent több csoportba is besorolható. A listát név szerint szűrve gyorsan megtalálhat egy adott bejegyzést."
+        ],
+        [
+          "A lemez terhelésének csökkentése",
+          "Hosszú újraellenőrzésekhez nyissa meg a Tulajdonságok → Játék oldalt. Kapcsolja be a kíméletes ellenőrzést vagy korlátozza az ellenőrzés sebességét. Először csak egy csoportot importáljon, és figyelje meg a lemez terhelését, mielőtt a többit is hozzáadja."
+        ]
+      ],
+      "note": "Egy 10 000 tételes várólista más terhelést jelent, mint 10 000 egyidejű átvitel. Próbálja ki a saját aktív torrentjeivel, fájljaival és meghajtóival.",
+      "reference": "Torrentek rendezése és szűrése"
+    },
+    "gaming-low-ping": {
+      "label": "Alacsony ping játék közben",
+      "title": "Kevesebb késés a játékban torrentletöltés közben",
+      "intro": "Ha az adatátvitel megtölti a router várólistáját, a játék adatcsomagjainak várniuk kell. A Rookparcel a késleltetéshez igazíthatja a feltöltés és a letöltés sebességét is.",
+      "sections": [
+        [
+          "A kiindulási érték mérése",
+          "Szüneteltesse az átvitelt, és nézze meg a pinget a játékban. Indítson újra egy nagy forgalmú torrentet, és mérjen újra ugyanazon a játékszerveren. Ha nő a késleltetés, próbálja ki az automatikus korlátozást."
+        ],
+        [
+          "Az alacsony ping megtartásának bekapcsolása",
+          "A Tulajdonságok → Játék oldalon jelölje be az „Alacsony ping megtartása” négyzetet, és kattintson az „Alkalmaz” gombra. A nyugalmi késleltetés meghatározásához körülbelül 20 másodperc kell. A saját sebességkorlátai továbbra is érvényesek."
+        ],
+        [
+          "Összehasonlítás terhelés alatt",
+          "Figyelje az automatikus korlátokat az állapotsorban, és mérje meg újra a pinget a játékban. A Rookparcel lassít, ha nő a sor, és gyorsít, ahogy a sor elfogy. A funkciót kikapcsolva visszatérhet a saját korlátaihoz."
+        ]
+      ],
+      "note": "Egy ellenőrzött tesztben fél másodpercnyi puffer mellett a ping nagyjából 480 ms-ról 10 ms-ra csökkent, miközben a vonal sebességének 80–92%-a megmaradt. Az eredmény a kapcsolattól függ. A funkció mérőcsomagokat küld egy routernek vagy tartalék gépeknek. BSD-n az uTP visszajelzéseit használja.",
+      "reference": "A mérés és a korlátozás működése"
+    },
+    "raspberry-pi-nas": {
+      "label": "Raspberry Pi vagy NAS beállítása",
+      "title": "Kis erőforrás-igényű torrentkliens Raspberry Pi-re és NAS-ra",
+      "intro": "A rookparcel-nox az otthoni szerveren akkor is futhat, ha lecsukja a laptopját. A várólistát böngészőből vagy a szerverhez csatlakoztatott asztali Rookparcelből kezelheti.",
+      "sections": [
+        [
+          "A processzor és az operációs rendszer ellenőrzése",
+          "Ha a Raspberry Pi-n 64 bites Linux fut, válassza az arm64 változatot. Intel vagy AMD processzoros NAS-hoz általában az amd64 kell. A Docker-kép mindkettőt támogatja. Ellenőrizze, hogy a NAS tud-e linuxos konténereket futtatni."
+        ],
+        [
+          "Az adatok tartós tárolása",
+          "Az alábbi Docker-útmutató alapján indítsa el a ghcr.io/balls0fsteel/rookparcel-nox konténert. A várólista tárolásához a /config, a fájlokhoz a /downloads útvonalra csatoljon tartós tárhelyet. Sonarr vagy Radarr használatakor minden konténerben ugyanazt az elérési utat adja meg a médiafájlokhoz."
+        ],
+        [
+          "Bejelentkezés és próba",
+          "A webes felületet csak megbízható hálózatról tegye elérhetővé. A docker logs rookparcel paranccsal olvassa ki az ideiglenes jelszót, majd jelentkezzen be admin néven a 8080-as porton. Állítson be új jelszót, adjon hozzá egy kisméretű nyilvános torrentet, majd indítsa újra a konténert. Ellenőrizze, hogy megmaradt-e a várólista."
+        ]
+      ],
+      "note": "A közzétett szerverteszteket x86-64 architektúrájú felhőszerveren végeztük. A Raspberry Pi és a NAS tényleges teljesítménye a processzortól, a háttértártól és a terheléstől függ.",
+      "reference": "Docker-parancsok, kötetek és portok"
+    }
+  },
+  "preview": "A windowsos képernyőkép nagyítása",
+  "wiki": {
+    "window": "A-főablak",
+    "import": "Importálás-uTorrentből-és-qBittorrentből",
+    "manage": "Torrentek-kezelése",
+    "gaming": "Alacsony-ping",
+    "docker": "Rookparcel-Dockerben"
+  },
+  "conditions": "Linuxos démonok · 2026. november",
+  "local": "Ebben a példában a webes felület csak a szerveren érhető el. Ott nyissa meg a http://127.0.0.1:8080 címet, vagy továbbítsa a 8080-as portot SSH-n keresztül a saját gépére."
+}
