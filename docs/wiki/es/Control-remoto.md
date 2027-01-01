@@ -10,7 +10,7 @@ La alternativa es la [Interfaz web](Interfaz-web) en un navegador, que no necesi
 
 - Un `rookparcel-nox` en ejecución con su interfaz web activada, por ejemplo `rookparcel-nox run --webui 0.0.0.0:8443 --webui-https` ([Ejecutar rookparcel-nox](Ejecutar-rookparcel-nox)). La ventana remota usa el puerto y el inicio de sesión de la interfaz web.
 - El nombre de usuario y la contraseña de la interfaz web.
-- La misma versión de Rookparcel en ambos lados. Un servidor que habla otra versión rechaza la conexión con «the server refused the connection (HTTP 426): this server speaks remote protocol ...». El protocolo remoto cambia de vez en cuando (por última vez en 1.2.70), y 1.2.76 no se conecta con 1.2.63 a 1.2.69, así que actualice juntos el servidor y los equipos con ventanas remotas. La interfaz web y la API compatible con qBittorrent no se ven afectadas.
+- La versión 1.3.78 usa el protocolo remoto 32. Actualice a la vez la aplicación de escritorio y `rookparcel-nox` (o su imagen de Docker). Si las versiones del protocolo difieren, aparece el error HTTP 426. Esto no afecta a la interfaz web ni a la API compatible con qBittorrent.
 
 Una ventana remota se conecta a `rookparcel-nox`. La interfaz web propia del programa de Windows (**Preferencias > Interfaz web**) es para navegadores.
 

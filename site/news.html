@@ -49,6 +49,22 @@
     <!-- Newest first. site/build.py makes news.atom and the home page's latest-news line from
          these articles: keep the id, data-date, news-title and news-lede (docs/WEBSITE.md). -->
 
+    <article class="news-entry" id="v1.3.78" data-date="2027-01-01" aria-labelledby="v1.3.78-h">
+      <h2 id="v1.3.78-h"><a href="#v1.3.78"><time datetime="2027-01-01">Fri 1 Jan 2027</time> — <span class="news-title">Rookparcel 1.3.78</span></a></h2>
+      <p class="news-lede">Review several torrents in one window. Rookparcel also checks your files more carefully before moving or deleting them.</p>
+      <ul class="changes">
+        <li><span class="tag tag-new">New</span><span class="vh">:</span> <span>Select or drop several .torrent files on Windows, macOS, Linux, FreeBSD or the Web UI. Choose a folder, label and start setting for the group.</span></li>
+        <li><span class="tag tag-area">Review</span><span class="vh">:</span> <span>Edit one torrent or step through the checked rows. You can see why a file was skipped and which torrents will stay on hold.</span></li>
+        <li><span class="tag tag-area">Web UI</span><span class="vh">:</span> <span>If the connection drops during submission, sign back in and confirm the remaining choices.</span></li>
+        <li><span class="tag tag-fix">Delete Data</span><span class="vh">:</span> <span>Changed or unverified files stay in place. Check the log to see why Rookparcel kept a file.</span></li>
+        <li><span class="tag tag-fix">Folders</span><span class="vh">:</span> <span>Delete Data can clean up torrent folders containing only Finder or Explorer metadata. It keeps your save folder.</span></li>
+        <li><span class="tag tag-fix">Move Storage</span><span class="vh">:</span> <span>Rookparcel checks both locations before removing a copy. If you cancel a move, files may remain in both folders.</span></li>
+        <li><span class="tag tag-fix">Watch folders</span><span class="vh">:</span> <span>If the .torrent.loaded name is taken, both files keep their names. Automatic moves also protect edited .torrent files.</span></li>
+      </ul>
+      <p class="news-note">Remote protocol 32 requires updating the desktop app and <code>rookparcel-nox</code> together.</p>
+      <p class="news-links"><a href="https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.78">Download 1.3.78 on GitHub</a> · <a href="https://github.com/Balls0fSteel/Rookparcel/blob/main/docs/releases/1.3.78.md">Full release notes</a></p>
+    </article>
+
     <article class="news-entry" id="v1.3.67" data-date="2026-12-29" aria-labelledby="v1.3.67-h">
       <h2 id="v1.3.67-h"><a href="#v1.3.67"><time datetime="2026-12-29">Tue 29 Dec 2026</time> — <span class="news-title">Rookparcel 1.3.67</span></a></h2>
       <p class="news-lede">You can now sort files in Add New Torrent on Windows, macOS, Linux, FreeBSD and the Web UI.</p>

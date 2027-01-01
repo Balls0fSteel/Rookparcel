@@ -51,7 +51,7 @@ Normalmente Rookparcel espera a que terminen los traslados. **Salir ahora** pide
 
 **Si viene de µTorrent o qBittorrent.** Esté la casilla marcada o no, un archivo que falta con su nombre esperado se busca con `.!ut` (el sufijo de µTorrent) y con `.!qB` (la opción «Añadir la extensión .!qB a los archivos incompletos» de qBittorrent). Un torrent [importado](Importar-desde-uTorrent-y-qBittorrent) o añadido de nuevo con **Guardar en** apuntando a su carpeta antigua continúa por tanto desde sus archivos parciales en lugar de empezar de cero. Después se renombran al nombre que les da Rookparcel: `.!ut` mientras están sin terminar con la casilla marcada, el nombre simple en caso contrario. La carpeta separada de qBittorrent para los archivos incompletos y sus carpetas `.unwanted` no se examinan.
 
-*Novedad de la versión 1.3.70 (aún sin publicar).* **Quitar y > Borrar datos** aplica las mismas [comprobaciones](Gestionar-torrents#quitar-torrents) a los archivos `.!ut` y `.!qB` que a los demás. Rookparcel guarda los datos de identificación de los archivos que crea, incluso con [Preasignar espacio para todos los archivos](#preasignar-los-archivos). Un archivo existente debe tener el tamaño previsto y todas sus piezas deben superar la comprobación.
+*Novedad de la versión 1.3.70.* **Quitar y > Borrar datos** aplica las mismas [comprobaciones](Gestionar-torrents#quitar-torrents) a los archivos `.!ut` y `.!qB` que a los demás. Rookparcel guarda los datos de identificación de los archivos que crea, incluso con [Preasignar espacio para todos los archivos](#preasignar-los-archivos). Un archivo existente debe tener el tamaño previsto y todas sus piezas deben superar la comprobación.
 
 ### Preasignar los archivos
 

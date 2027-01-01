@@ -30,7 +30,7 @@ Eine Adresse wird im Hintergrund heruntergeladen, über Ihren Proxy, wenn Einste
 
 ## Ziehen und Ablegen
 
-Ziehen Sie eine oder mehrere `.torrent`-Dateien aus dem Explorer auf das Hauptfenster. Jede wird hinzugefügt, als hätten Sie sie mit **Torrent hinzufügen...** gewählt.
+Ziehen Sie eine oder mehrere `.torrent`-Dateien aus dem Explorer auf das Hauptfenster.
 
 ## Aus Ihrem Browser und Dateimanager
 
@@ -41,12 +41,24 @@ Läuft Rookparcel schon und Sie öffnen einen Torrent aus Ihrem Browser oder dem
 Sie können Rookparcel auch mit Torrents auf der Kommandozeile starten: `rookparcel.exe file.torrent "magnet:?xt=..."`. Jeder `.torrent`-Pfad, `magnet:`-Link und jede `http(s)://`-Adresse wird hinzugefügt. Läuft Rookparcel schon, gehen sie an das laufende Fenster.
 
 Wurde das laufende Rookparcel mit Administratorrechten gestartet, lässt Windows nicht zu, dass eine zweite Kopie ihm einen Torrent übergibt. Rookparcel sagt Ihnen das dann; fügen Sie den Torrent im laufenden Fenster hinzu oder starten Sie Rookparcel ohne Administratorrechte.
+## Mehrere Torrents hinzufügen
+
+*Neu in 1.3.78.* Wählen Sie mehrere `.torrent`-Dateien zusammen aus oder ziehen Sie sie ins Fenster. Unter Windows, macOS, GTK und in der Weboberfläche können Sie Ordner, Label und Startverhalten für die ganze Gruppe festlegen.
+
+Mit **Bearbeiten** ändern Sie einen Torrent. Mit **Einzeln prüfen** gehen Sie die markierten Zeilen durch. Nur geänderte Werte weichen von der Gruppe ab. **Gruppeneinstellungen übernehmen** setzt die Zeile zurück.
+
+Filter ändern die Häkchen nicht. Die Anzahl schließt ausgeblendete markierte Zeilen ein. Duplikate und unlesbare Dateien erscheinen als übersprungen. Bei einer schwerwiegenden Warnung bleibt der Torrent auch dann zurückgehalten, wenn Sie die Gruppe starten.
+
+Wenn die Verbindung beim Hinzufügen abbricht, verbinden Sie sich erneut und wählen Sie dieselben Dateien aus. Der Server überspringt bereits hinzugefügte Torrents. Melden Sie sich in der Weboberfläche bei Bedarf erneut an und bestätigen Sie die verbleibende Auswahl.
+
+**Einstellungen > Oberfläche > Beim Hinzufügen mehrerer Torrents den Gruppendialog anzeigen** — Prüfen Sie mehrere Dateien zusammen. Ist die Option aus, übernimmt die Gruppe die Vorgaben. Die Einstellung für einzelne Torrents ist unabhängig davon.
+
 
 ## Das Fenster „Neuen Torrent hinzufügen“
 
 ![Das Fenster „Neuen Torrent hinzufügen“](images/add-new-torrent.png)
 
-Ist **Ein Fenster mit den Dateien im Torrent anzeigen** an (Einstellungen > Oberfläche, standardmäßig an), öffnet sich dieses Fenster für jeden Torrent, den Sie hinzufügen. Ist es aus, werden Torrents sofort mit dem Standardordner und allen Dateien hinzugefügt.
+**Für einen einzelnen Torrent.** Ist **Ein Fenster mit den Dateien im Torrent anzeigen** an (Einstellungen > Oberfläche, standardmäßig an), öffnet sich dieses Fenster für diesen Torrent. Ist es aus, werden Torrents sofort mit dem Standardordner und allen Dateien hinzugefügt.
 
 Bei einem Magnet-Link öffnet sich das Fenster, sobald die Dateiliste des Torrents von anderen Peers eingetroffen ist. Bis dahin wartet der Torrent in der Liste als „Lade Metadaten“. Währenddessen schreibt er nichts auf den Datenträger. Beenden Sie Rookparcel, bevor die Liste eintrifft, kommt das Fenster beim nächsten Start wieder.
 
@@ -129,7 +141,7 @@ Rookparcel kann einen Ordner überwachen und jede neue `.torrent`-Datei hinzufü
 
 Rookparcel fügt eine neue Datei einige Sekunden hinzu, nachdem sie sich nicht mehr ändert, ohne das Fenster „Neuen Torrent hinzufügen“. Eine geladene Datei wird in `.torrent.loaded` umbenannt oder gelöscht, wenn **Geladene .torrent-Dateien löschen** an ist. Probleme werden in den [Reiter Protokoll](Torrent-Details-und-Dateien#protokoll) geschrieben.
 
-*Neu in 1.3.73 (noch nicht veröffentlicht).* Ändert sich die Datei nach dem Einlesen und vor dem Umbenennen oder Löschen, bleibt sie an ihrem Platz. Ist der Name mit der Endung `.torrent.loaded` schon belegt, überspringt Rookparcel das Umbenennen und behält beide Dateien.
+*Neu in 1.3.73.* Ändert sich die Datei nach dem Einlesen und vor dem Umbenennen oder Löschen, bleibt sie an ihrem Platz. Ist der Name mit der Endung `.torrent.loaded` schon belegt, überspringt Rookparcel das Umbenennen und behält beide Dateien.
 
 Dieselbe Seite kann eine Kopie jeder hinzugefügten `.torrent`-Datei aufbewahren (**.torrent-Dateien speichern in:**). Siehe [Datenträger und Speicher](Datenträger-und-Speicher) und [Einstellungen im Überblick](Einstellungen-im-Überblick).
 
@@ -137,7 +149,7 @@ Dieselbe Seite kann eine Kopie jeder hinzugefügten `.torrent`-Datei aufbewahren
 
 - Dieselben Menüeinträge, Tastenkürzel und dasselbe Fenster „Neuen Torrent hinzufügen“.
 - **Torrent von URL hinzufügen** füllt einen Link aus der Zwischenablage auf dieselbe Weise ein. Text, der kein `magnet:`-Link und keine `http(s)://`-Adresse ist, ergibt „Kein Link, den Rookparcel hinzufügen kann“.
-- Das GTK-Fenster nimmt keine abgelegten Dateien an. Verwenden Sie **Datei > Torrent hinzufügen...** oder öffnen Sie die Datei aus Ihrem Dateimanager mit Rookparcel.
+- *Neu in 1.3.78.* Sie können `.torrent`-Dateien auf das GTK-Fenster ziehen.
 - Unter Linux und BSD stehen die Dateiverknüpfungen unter **Desktop-Integration** auf Einstellungen > Allgemein. In einem Flatpak wählen Sie das Standardprogramm stattdessen in den Einstellungen Ihres Desktops. Siehe [Infobereich, Benachrichtigungen und Autostart](Infobereich-Benachrichtigungen-und-Autostart).
 
 ## In der Weboberfläche

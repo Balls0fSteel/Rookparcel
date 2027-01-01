@@ -57,7 +57,8 @@ More: [Tray, notifications and startup](Tray-notifications-and-startup), [Adding
 | **Minimize to tray** (System Tray) | Minimizing hides the window in the tray instead of the taskbar. Click the tray icon to bring it back. |
 | **Don't start the download automatically** (When Adding Torrents) | New torrents are added stopped and outside the queue, so nothing is downloaded until you start them. |
 | **Activate the program window** | Brings the main window to the front when another program, such as a browser, hands Rookparcel a torrent. Off, only the Add New Torrent window comes up. |
-| **Show a window that displays the files inside the torrent** | Opens the Add New Torrent window for each torrent you add, to choose the folder and the files first; for a magnet link, once its file list has arrived. Off, torrents are added at once with the defaults. |
+| **Show a window that displays the files inside the torrent** | Opens the Add New Torrent window for a single torrent, to choose the folder and the files first; for a magnet link, once its file list has arrived. Off, torrents are added at once with the defaults. |
+| **Show the batch dialog when adding multiple torrents** | *New in 1.3.78.* Review two or more files together. Turn this off to add groups with the defaults. The single-torrent setting is independent. |
 | **Do not download files named:** (When Adding Torrents) | Files whose names match one of the patterns in the box below start unticked, so they are not downloaded, in torrents you add from now on. Separate the patterns with semicolons; `*` stands for any characters and `?` for one, and case does not matter, as in `*.lnk; Thumbs.db; *sample*`. Only a file's own name counts, not its folders. Off by default. |
 | **Check new torrents for signs of a fake download** (When Adding Torrents) | Before a torrent you add downloads anything, its file names and sizes are checked for signs of a fake: a program posing as a video, a program in a film, album or book, or a video locked in an archive with a password file. Such a torrent is held until you decide; weaker signs only mark it as suspicious. Nothing is sent anywhere. On by default. *New in 1.2.145.* See [Adding torrents](Adding-torrents#torrents-that-look-fake). |
 
@@ -78,7 +79,7 @@ More: [Tray, notifications and startup](Tray-notifications-and-startup), [Adding
 | **Automatically load .torrents from:** | Watches this folder and adds each new `.torrent` file put there, without the Add New Torrent window. A loaded file is renamed to `.torrent.loaded`. |
 | **Delete loaded .torrents** | Deletes an automatically loaded `.torrent` file once its torrent is added, instead of renaming it. |
 
-*New in 1.3.73 (not in a published release yet).* If the destination name is taken, Rookparcel reuses an identical copy or tries a numbered name such as `film.1.torrent`. If it detects that the stored file changed, it leaves it in place. After a restart it looks up the copy by name and info-hash, so it cannot detect every earlier edit.
+*New in 1.3.73.* If the destination name is taken, Rookparcel reuses an identical copy or tries a numbered name such as `film.1.torrent`. If it detects that the stored file changed, it leaves it in place. After a restart it looks up the copy by name and info-hash, so it cannot detect every earlier edit.
 
 More: [Disk and storage](Disk-and-storage), [Adding torrents](Adding-torrents), [Queueing and seeding](Queueing-and-seeding).
 
@@ -379,7 +380,7 @@ The macOS app opens Preferences from **Rookparcel > Preferences** (<kbd>⌘</kbd
 The Web UI (of `rookparcel-nox`, or the one the Windows window serves) has a **Preferences** window with the same pages. Changed values on its Advanced page are shown in bold instead of with a `*`. Other differences:
 
 - **General**: the association and autostart boxes are greyed with the note "File associations and autostart belong to the desktop client." `rookparcel-nox` has its own **Privacy** group for its update check; the Web UI a Windows window serves does not.
-- **UI Settings** has only **Confirm when deleting torrents**, the two theme settings, **Don't start the download automatically**, **Show a window that displays the files inside the torrent** and **Do not download files named:**.
+- **UI Settings** has only **Confirm when deleting torrents**, the two theme settings, **Don't start the download automatically**, **Show a window that displays the files inside the torrent**, **Show the batch dialog when adding multiple torrents** and **Do not download files named:**.
 - **BitTorrent**: changing the IP filter's address, or the box above it, needs the current password, typed in **Current password:** on the Web UI page. The Web UI the Windows window serves has no address, **Update Now** or status line: the window's own Preferences hold them.
 - **Bandwidth** in `rookparcel-nox` has **Alternative Rate Limits**: **Alternative upload rate**, **Alternative download rate** and **Use the alternative rate limits now**, which apps that toggle qBittorrent's speed limits mode also switch.
 - **Queueing** has the box **Stop the torrent or limit its upload rate** above **Limit the upload rate to (kB/s): [0: stop]**; the box puts the seeding goal in force.

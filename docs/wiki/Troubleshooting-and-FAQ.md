@@ -90,7 +90,7 @@ See [Web UI](Web-UI) and [Sonarr, Radarr and Prowlarr](Sonarr-Radarr-and-Prowlar
 
 ## A remote window says "the server refused the connection (HTTP 426)"
 
-A window connected with **File > Connect to Remote...** and the `rookparcel-nox` it connects to must be the same version: the message ends with "this server speaks remote protocol ...". Some releases change the remote protocol (the last time in 1.2.70), so after you update one side to 1.2.76, update the other too: the desktop window, and the `rookparcel-nox` program or its Docker image. A browser using the Web UI does not have this limit. See [Remote control](Remote-control) and [Updating Rookparcel](Updating-Rookparcel).
+Version 1.3.78 uses remote protocol 32. Update the desktop app and `rookparcel-nox` (or its Docker image) together. A protocol mismatch causes HTTP 426. This requirement does not apply to the Web UI or the qBittorrent-compatible API. See [Remote control](Remote-control) and [Updating Rookparcel](Updating-Rookparcel).
 
 ## Closing Rookparcel takes a long time
 

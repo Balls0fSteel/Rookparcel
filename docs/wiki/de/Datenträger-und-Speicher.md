@@ -51,7 +51,7 @@ Rookparcel wartet normalerweise, bis alle Dateien verschoben sind. **Jetzt beend
 
 **Wenn Sie von µTorrent oder qBittorrent kommen.** Ob das Kästchen angehakt ist oder nicht: Eine Datei, die unter dem erwarteten Namen fehlt, wird mit `.!ut` (dem Suffix von µTorrent) und mit `.!qB` (qBittorrents „Append .!qB extension to incomplete files“) gesucht. Ein [importierter](Import-aus-uTorrent-und-qBittorrent) oder erneut hinzugefügter Torrent, bei dem **Speichern in** auf seinen alten Ordner gesetzt ist, macht deshalb mit seinen Teildateien weiter, statt von vorn anzufangen. Sie werden dann in den Namen umbenannt, den Rookparcel ihnen gibt: `.!ut`, solange sie unfertig sind und das Kästchen angehakt ist, sonst der einfache Name. qBittorrents separater Ordner für unvollständige Dateien und seine `.unwanted`-Ordner werden nicht durchsucht.
 
-*Neu in 1.3.70 (noch nicht veröffentlicht).* **Entfernen und > Daten löschen** wendet auf Dateien mit `.!ut` oder `.!qB` dieselben [Prüfungen](Torrents-verwalten#torrents-entfernen) an wie auf andere Dateien. Rookparcel erfasst die Dateien, die es selbst anlegt, auch mit [Speicherplatz für alle Dateien vorab belegen](#dateien-vorab-belegen). Bei einer vorhandenen Datei muss die Größe stimmen und alle zugehörigen Teile müssen die Prüfung bestehen.
+*Neu in 1.3.70.* **Entfernen und > Daten löschen** wendet auf Dateien mit `.!ut` oder `.!qB` dieselben [Prüfungen](Torrents-verwalten#torrents-entfernen) an wie auf andere Dateien. Rookparcel erfasst die Dateien, die es selbst anlegt, auch mit [Speicherplatz für alle Dateien vorab belegen](#dateien-vorab-belegen). Bei einer vorhandenen Datei muss die Größe stimmen und alle zugehörigen Teile müssen die Prüfung bestehen.
 
 ### Dateien vorab belegen
 

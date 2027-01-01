@@ -92,7 +92,7 @@ Voir [Interface web](Interface-Web) et [Sonarr, Radarr et Prowlarr](Sonarr-Radar
 
 ## Une fenêtre distante affiche « the server refused the connection (HTTP 426) »
 
-Une fenêtre connectée avec **Fichier > Se connecter à distance...** et le `rookparcel-nox` auquel elle se connecte doivent avoir la même version : le message (affiché en anglais) se termine par « this server speaks remote protocol ... ». Certaines versions changent le protocole distant (la dernière fois dans la 1.2.70) : après avoir mis l'un des côtés à jour vers la 1.2.76, mettez aussi l'autre à jour : la fenêtre de bureau, et le programme `rookparcel-nox` ou son image Docker. Un navigateur qui utilise l'interface web n'a pas cette limite. Voir [Contrôle à distance](Contrôle-à-distance) et [Mettre à jour Rookparcel](Mettre-à-jour-Rookparcel).
+La version 1.3.78 utilise le protocole distant 32. Mettez à jour ensemble l’application de bureau et `rookparcel-nox` (ou son image Docker). Des versions de protocole différentes entraînent une erreur HTTP 426. Cette contrainte ne concerne ni l’interface web ni l’API compatible qBittorrent. Voir [Contrôle à distance](Contrôle-à-distance) et [Mettre à jour Rookparcel](Mettre-à-jour-Rookparcel).
 
 ## La fermeture de Rookparcel prend beaucoup de temps
 

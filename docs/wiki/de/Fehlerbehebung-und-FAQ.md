@@ -92,7 +92,7 @@ Siehe [Weboberfläche](Weboberfläche) und [Sonarr, Radarr und Prowlarr](Sonarr-
 
 ## Ein Fernfenster meldet „the server refused the connection (HTTP 426)“
 
-Ein Fenster, das mit **Datei > Mit Fernsitzung verbinden...** verbunden wurde, und das `rookparcel-nox`, mit dem es sich verbindet, müssen dieselbe Version haben: Die Meldung endet mit „this server speaks remote protocol ...“. Manche Releases ändern das Fernprotokoll (zuletzt in 1.2.70); nachdem Sie eine Seite auf 1.2.76 aktualisiert haben, aktualisieren Sie also auch die andere: das Desktop-Fenster und das Programm `rookparcel-nox` oder sein Docker-Image. Ein Browser, der die Weboberfläche verwendet, unterliegt dieser Grenze nicht. Siehe [Fernsteuerung](Fernsteuerung) und [Rookparcel aktualisieren](Rookparcel-aktualisieren).
+Version 1.3.78 verwendet das Fernsteuerungsprotokoll 32. Aktualisieren Sie das Desktop-Programm und `rookparcel-nox` (oder sein Docker-Image) gemeinsam. Unterschiedliche Protokollversionen führen zu HTTP 426. Die Weboberfläche und die qBittorrent-kompatible API sind davon nicht betroffen. Siehe [Fernsteuerung](Fernsteuerung) und [Rookparcel aktualisieren](Rookparcel-aktualisieren).
 
 ## Das Beenden von Rookparcel dauert lange
 

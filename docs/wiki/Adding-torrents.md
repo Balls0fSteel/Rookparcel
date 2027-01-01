@@ -28,7 +28,7 @@ An address is downloaded in the background, through your proxy when Preferences 
 
 ## Drag and drop
 
-Drop one or more `.torrent` files from Explorer onto the main window. Each one is added as if you had picked it with **Add Torrent...**.
+Drop one or more `.torrent` files from Explorer onto the main window.
 
 ## From your browser and file manager
 
@@ -39,12 +39,24 @@ When Rookparcel is already running and you open a torrent from your browser or E
 You can also start Rookparcel with torrents on the command line: `rookparcel.exe file.torrent "magnet:?xt=..."`. Each `.torrent` path, `magnet:` link and `http(s)://` address is added. If Rookparcel is already running, they go to the running window.
 
 If the running Rookparcel was started with administrator rights, Windows does not let a second copy hand it a torrent. Rookparcel then tells you so; add the torrent from the running window, or start Rookparcel without administrator rights.
+## Adding several torrents
+
+*New in 1.3.78.* Select or drop several `.torrent` files together. Choose a folder, label and start setting for the group on Windows, macOS, GTK or the Web UI.
+
+Use **Edit** for one torrent or **Review individually** to step through the checked rows. Only the settings you change override the group. **Use batch settings** clears those changes for one row.
+
+Filters leave the check marks alone. The total includes checked torrents hidden by a filter. Duplicates and unreadable files show up as skipped. Torrents with strong warnings stay on hold even if you choose to start the group.
+
+If the desktop app loses its connection to the server, reconnect and select the same files again. The server skips those already added. In the Web UI, sign back in if prompted and confirm the remaining choices.
+
+**Preferences > UI Settings > Show the batch dialog when adding multiple torrents** — Review two or more files together. Turn this off to add groups with the defaults. The single-torrent setting is independent.
+
 
 ## The Add New Torrent window
 
 ![The Add New Torrent window](images/add-new-torrent.png)
 
-With **Show a window that displays the files inside the torrent** on (Preferences > UI Settings, on by default), this window opens for every torrent you add. Turned off, torrents are added at once with the default folder and all files.
+**For a single torrent.** With **Show a window that displays the files inside the torrent** on (Preferences > UI Settings, on by default), this window opens for the torrent. Turned off, torrents are added at once with the default folder and all files.
 
 For a magnet link, the window opens once the torrent's file list has arrived from other peers. Until then the torrent waits in the list as "Downloading metadata". It writes nothing to disk while it waits. If you quit Rookparcel before the list arrives, the window comes back at the next start.
 
@@ -160,7 +172,7 @@ Rookparcel can watch a folder and add every new `.torrent` file put there:
 
 Rookparcel adds a new file a few seconds after it stops changing, without the Add New Torrent window. A loaded file is renamed to `.torrent.loaded`, or deleted when **Delete loaded .torrents** is on. Problems are written to the [Logger tab](Torrent-details-and-files#logger).
 
-*New in 1.3.73 (not in a published release yet).* If the file changes between loading and cleanup, Rookparcel leaves it in place. If the `.torrent.loaded` name is already taken, it skips the rename and keeps both files.
+*New in 1.3.73.* If the file changes between loading and cleanup, Rookparcel leaves it in place. If the `.torrent.loaded` name is already taken, it skips the rename and keeps both files.
 
 The same page can keep a copy of every added `.torrent` file (**Store .torrents in:**). See [Disk and storage](Disk-and-storage) and the [Preferences reference](Preferences-reference).
 
@@ -168,7 +180,7 @@ The same page can keep a copy of every added `.torrent` file (**Store .torrents 
 
 - The same menu items, shortcuts and Add New Torrent window.
 - **Add Torrent from URL** fills in a link from the clipboard the same way. Text that is not a `magnet:` link or an `http(s)://` address gives "Not a link Rookparcel can add".
-- The GTK window does not accept dropped files. Use **File > Add Torrent...**, or open the file with Rookparcel from your file manager.
+- *New in 1.3.78.* You can drop `.torrent` files onto the GTK window.
 - On Linux and BSD, the file associations are under **Desktop Integration** on Preferences > General. In a Flatpak, choose the default program in your desktop's settings instead. See [Tray, notifications and startup](Tray-notifications-and-startup).
 
 ## In the Web UI

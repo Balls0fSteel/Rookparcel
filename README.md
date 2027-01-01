@@ -41,7 +41,7 @@ Please donate - if you can. Your support means the world to us, but only give if
 [Donate with PayPal](https://www.paypal.com/ncp/payment/2UDQNM8TGRUA4) or [sponsor on GitHub](https://github.com/sponsors/Balls0fSteel). You can also find both options on the [donation page](https://balls0fsteel.github.io/Rookparcel/donate.html), available from **Help > Donate** or **Donate** in the Web UI.
 
 > [!NOTE]
-> **Rookparcel 1.3.67 is the latest stable release.** It has been used mostly by its author so far. The Windows downloads here are unsigned. The Mac app is ad-hoc signed and has no Apple notarization. Avoid private trackers until they allow Rookparcel's client ID.
+> **Rookparcel 1.3.78 is the latest stable release.** It has been used mostly by its author so far. The Windows downloads here are unsigned. The Mac app is ad-hoc signed and has no Apple notarization. Avoid private trackers until they allow Rookparcel's client ID.
 >
 > Feedback and [bug reports](https://github.com/Balls0fSteel/Rookparcel/issues) are welcome.
 
@@ -82,15 +82,19 @@ Every GUI can also drive a `rookparcel-nox` on another machine (File > Connect t
 - **Safety:** all transfers are held if a proxy or network binding would be lost. A PIN lock hides the windows in the tray, and the Web UI can use HTTPS.
 - **Extras:** a transfer cap that stops at a monthly or rolling data allowance (from 1.3.47), Help > Statistics with all-time totals, Run Program on torrent events, the scheduler, Auto Shutdown, and trackers added to new downloads.
 
-### Fixed in 1.3.67
+### New in 1.3.78
 
-In [Add New Torrent](docs/wiki/Adding-torrents.md#torrent-contents), click **Name**, **Size** or **Priority** to sort the files in each folder. Click again to reverse the order and a third time to restore the torrent's order. Your file choices and download priorities stay the same.
+[Add several torrents at once](docs/wiki/Adding-torrents.md#adding-several-torrents). Pick a folder and label for the group, then edit individual torrents before confirming. This works on Windows, macOS, Linux, FreeBSD and the Web UI.
+
+[Delete Data and Move Storage](docs/wiki/Managing-torrents.md#removing-torrents) check files before removing them. Delete Data keeps changed or unverified files and logs why. Automatic moves and watch folders also protect changed `.torrent` files.
+
+**Remote users should update the desktop app and `rookparcel-nox` together.** Version 1.3.78 uses remote protocol 32.
 
 For what changed release by release, see the [News](https://balls0fsteel.github.io/Rookparcel/news.html) page.
 
 ## Download
 
-Download [Rookparcel 1.3.67](https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.67) or browse [all releases](https://github.com/Balls0fSteel/Rookparcel/releases). Unpack an archive and run the program, or use the Windows installer. Each release has `SHA256SUMS` and notes with the first-run steps for each platform.
+Download [Rookparcel 1.3.78](https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.78) or browse [all releases](https://github.com/Balls0fSteel/Rookparcel/releases). Unpack an archive and run the program, or use the Windows installer. Each release has `SHA256SUMS` and notes with the first-run steps for each platform.
 
 | Platform | File | What is inside |
 |---|---|---|

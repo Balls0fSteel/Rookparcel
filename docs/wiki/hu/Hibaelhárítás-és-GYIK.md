@@ -92,7 +92,7 @@ Lásd [Webes felület](Webes-felület) és [Sonarr, Radarr és Prowlarr](Sonarr-
 
 ## Egy távoli ablak azt írja: „the server refused the connection (HTTP 426)”
 
-A **Fájl > Csatlakozás távoli géphez...** paranccsal csatlakoztatott ablaknak és a `rookparcel-nox` programnak, amelyhez csatlakozik, ugyanannak a verziónak kell lennie: az üzenet így végződik: „this server speaks remote protocol ...”. Egyes kiadások megváltoztatják a távoli protokollt (utoljára az 1.2.70-ben), ezért ha az egyik oldalt 1.2.76-ra frissíti, frissítse a másikat is: az asztali ablakot, valamint a `rookparcel-nox` programot vagy a Docker-képfájlját. A webes felületet használó böngészőre nem vonatkozik ez a korlát. Lásd [Távvezérlés](Távvezérlés) és [A Rookparcel frissítése](A-Rookparcel-frissítése).
+Az 1.3.78-es verzió a 32-es távoli protokollt használja. Az asztali alkalmazást és a `rookparcel-nox` programot (vagy annak Docker-képfájlját) együtt frissítse. Eltérő protokollverziók esetén HTTP 426-os hiba jelenik meg. Ez nem érinti a webes felületet és a qBittorrent-kompatibilis API-t. Lásd [Távvezérlés](Távvezérlés) és [A Rookparcel frissítése](A-Rookparcel-frissítése).
 
 ## A Rookparcel bezárása sokáig tart
 

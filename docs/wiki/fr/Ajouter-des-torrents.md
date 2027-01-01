@@ -30,7 +30,7 @@ Une adresse est téléchargée en arrière-plan, par votre proxy quand Préfére
 
 ## Glisser-déposer
 
-Déposez un ou plusieurs fichiers `.torrent` de l'Explorateur sur la fenêtre principale. Chacun est ajouté comme si vous l'aviez choisi avec **Ajouter un torrent...**.
+Déposez un ou plusieurs fichiers `.torrent` de l'Explorateur sur la fenêtre principale.
 
 ## Depuis votre navigateur et votre gestionnaire de fichiers
 
@@ -41,12 +41,24 @@ Quand Rookparcel tourne déjà et que vous ouvrez un torrent depuis votre naviga
 Vous pouvez aussi lancer Rookparcel avec des torrents sur la ligne de commande : `rookparcel.exe file.torrent "magnet:?xt=..."`. Chaque chemin `.torrent`, lien `magnet:` et adresse `http(s)://` est ajouté. Si Rookparcel tourne déjà, ils vont à la fenêtre en cours.
 
 Si le Rookparcel en cours a été lancé avec les droits d'administrateur, Windows ne laisse pas une seconde copie lui transmettre un torrent. Rookparcel vous le dit alors ; ajoutez le torrent depuis la fenêtre en cours, ou lancez Rookparcel sans les droits d'administrateur.
+## Ajouter plusieurs torrents
+
+*Nouveau dans la version 1.3.78.* Sélectionnez ou déposez plusieurs fichiers `.torrent` à la fois. Sous Windows, macOS, GTK et dans l’interface web, choisissez le dossier, l’étiquette et le mode de démarrage du lot.
+
+Choisissez **Modifier** pour un torrent ou **Examiner un par un** pour parcourir les lignes cochées. Seuls les réglages modifiés remplacent ceux du lot. **Utiliser les paramètres du lot** annule les changements de la ligne.
+
+Les filtres conservent les coches. Le total inclut les lignes cochées masquées par le filtre. Les doublons et les fichiers illisibles sont signalés comme ignorés. Les torrents faisant l’objet d’un avertissement grave restent en attente même si vous démarrez le lot.
+
+Si la connexion est interrompue pendant l’ajout, reconnectez-vous et sélectionnez les mêmes fichiers. Le serveur ignore les torrents déjà ajoutés. Dans l’interface web, reconnectez-vous si nécessaire et confirmez la sélection restante.
+
+**Préférences > Interface > Afficher la boîte de dialogue du lot lors de l’ajout de plusieurs torrents** — Examinez plusieurs fichiers ensemble. Désactivez cette option pour ajouter les lots avec les valeurs par défaut. Le réglage pour un seul torrent est indépendant.
+
 
 ## La fenêtre Ajouter un nouveau torrent
 
 ![La fenêtre Ajouter un nouveau torrent](images/add-new-torrent.png)
 
-Avec **Afficher une fenêtre avec les fichiers du torrent** cochée (Préférences > Interface, cochée par défaut), cette fenêtre s'ouvre pour chaque torrent que vous ajoutez. Décochée, les torrents sont ajoutés aussitôt avec le dossier par défaut et tous les fichiers.
+**Pour un seul torrent.** Avec **Afficher une fenêtre avec les fichiers du torrent** cochée (Préférences > Interface, cochée par défaut), cette fenêtre s'ouvre pour ce torrent. Décochée, les torrents sont ajoutés aussitôt avec le dossier par défaut et tous les fichiers.
 
 Pour un lien magnet, la fenêtre s'ouvre quand la liste des fichiers du torrent est arrivée d'autres pairs. D'ici là, le torrent attend dans la liste sous la mention « Téléchargement des métadonnées ». Il n'écrit rien sur le disque pendant qu'il attend. Si vous quittez Rookparcel avant l'arrivée de la liste, la fenêtre revient au démarrage suivant.
 
@@ -129,7 +141,7 @@ Rookparcel peut surveiller un dossier et ajouter chaque nouveau fichier `.torren
 
 Rookparcel ajoute un nouveau fichier quelques secondes après qu'il a cessé de changer, sans la fenêtre Ajouter un nouveau torrent. Un fichier chargé est renommé en `.torrent.loaded`, ou supprimé quand **Effacer les .torrent chargés** est cochée. Les problèmes sont écrits dans l'[onglet Journal](Détails-et-fichiers-des-torrents#journal).
 
-*Nouveauté de la version 1.3.73 (pas encore publiée).* Si le fichier change après sa lecture et avant son renommage ou sa suppression, Rookparcel le laisse en place. Si le nom se terminant par `.torrent.loaded` est déjà pris, Rookparcel conserve les deux fichiers sans les renommer.
+*Nouveauté de la version 1.3.73.* Si le fichier change après sa lecture et avant son renommage ou sa suppression, Rookparcel le laisse en place. Si le nom se terminant par `.torrent.loaded` est déjà pris, Rookparcel conserve les deux fichiers sans les renommer.
 
 La même page peut conserver une copie de chaque fichier `.torrent` ajouté (**Stocker les .torrent dans :**). Voir [Disque et stockage](Disque-et-stockage) et la [Référence des préférences](Référence-des-préférences).
 
@@ -137,7 +149,7 @@ La même page peut conserver une copie de chaque fichier `.torrent` ajouté (**S
 
 - Les mêmes éléments de menu, les mêmes raccourcis et la même fenêtre Ajouter un nouveau torrent.
 - **Ajouter un torrent depuis une URL** remplit de la même façon un lien venant du presse-papiers. Un texte qui n'est ni un lien `magnet:` ni une adresse `http(s)://` donne « Ce n'est pas un lien que Rookparcel peut ajouter ».
-- La fenêtre GTK n'accepte pas les fichiers déposés. Utilisez **Fichier > Ajouter un torrent...**, ou ouvrez le fichier avec Rookparcel depuis votre gestionnaire de fichiers.
+- *Nouveau dans la version 1.3.78.* Vous pouvez déposer des fichiers `.torrent` dans la fenêtre GTK.
 - Sous Linux et BSD, les associations de fichiers se trouvent sous **Intégration au bureau** dans Préférences > Général. Dans un Flatpak, choisissez plutôt le programme par défaut dans les paramètres de votre bureau. Voir [Zone de notification et démarrage](Zone-de-notification-et-démarrage).
 
 ## Dans l'interface web

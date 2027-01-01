@@ -10,7 +10,7 @@ Az alternatíva a böngészőben futó [webes felület](Webes-felület), amelyhe
 
 - Egy `rookparcel-nox`, amelynek be van kapcsolva a webes felülete, például `rookparcel-nox run --webui 0.0.0.0:8443 --webui-https` ([A rookparcel-nox futtatása](A-rookparcel-nox-futtatása)). A távoli ablak a webes felület portját és bejelentkezését használja.
 - A webes felület felhasználóneve és jelszava.
-- Mindkét oldalon ugyanaz a Rookparcel-verzió. A más verziót beszélő kiszolgáló elutasítja a kapcsolatot ezzel: „the server refused the connection (HTTP 426): this server speaks remote protocol ...”. A távoli protokoll időnként változik (utoljára az 1.2.70-ben), az 1.2.76 pedig nem csatlakozik az 1.2.63-tól az 1.2.69-ig terjedő verziókhoz, ezért a kiszolgálót és a távoli ablakokat futtató számítógépeket együtt frissítse. A webes felületet és a qBittorrent-kompatibilis API-t ez nem érinti.
+- Az 1.3.78-es verzió a 32-es távoli protokollt használja. Az asztali alkalmazást és a `rookparcel-nox` programot (vagy annak Docker-képfájlját) együtt frissítse. Eltérő protokollverziók esetén HTTP 426-os hiba jelenik meg. Ez nem érinti a webes felületet és a qBittorrent-kompatibilis API-t.
 
 A távoli ablak a `rookparcel-nox` programhoz csatlakozik. A Windows-program saját webes felülete (**Tulajdonságok > Webes felület**) böngészőknek szól.
 

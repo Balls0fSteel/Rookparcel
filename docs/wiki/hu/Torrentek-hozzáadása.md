@@ -30,7 +30,7 @@ A címet a háttérben tölti le a program, a proxyján át, ha a Tulajdonságok
 
 ## Húzás és ejtés
 
-Ejtsen egy vagy több `.torrent` fájlt az Intézőből a főablakra. Mindegyik úgy kerül hozzáadásra, mintha a **Torrent hozzáadása...** paranccsal választotta volna ki.
+Ejtsen egy vagy több `.torrent` fájlt az Intézőből a főablakra.
 
 ## A böngészőből és a fájlkezelőből
 
@@ -41,12 +41,24 @@ Ha a Rookparcel már fut, és a böngészőjéből vagy az Intézőből megnyit 
 A Rookparcelt torrentekkel is elindíthatja a parancssorból: `rookparcel.exe file.torrent "magnet:?xt=..."`. Minden `.torrent` útvonal, `magnet:` hivatkozás és `http(s)://` cím hozzáadásra kerül. Ha a Rookparcel már fut, a futó ablakhoz kerülnek.
 
 Ha a futó Rookparcelt rendszergazdai jogokkal indították, a Windows nem engedi, hogy egy második példány átadjon neki egy torrentet. A Rookparcel ezt közli; adja hozzá a torrentet a futó ablakból, vagy indítsa el a Rookparcelt rendszergazdai jogok nélkül.
+## Több torrent hozzáadása
+
+*Új az 1.3.78-es verzióban.* Jelöljön ki több `.torrent` fájlt egyszerre, vagy húzza őket az ablakba. Windows és macOS alatt, a GTK-s változatban és a webes felületen az egész csoporthoz közös mappát, címkét és indítási módot választhat.
+
+Egy torrent módosításához használja a **Szerkesztés** gombot. Az **Áttekintés egyenként** gombbal végiglépkedhet a bejelölt sorokon. Csak a módosított értékek térnek el a csoportétól. A **Csoportbeállítások használata** visszaállítja a sor eredeti beállításait.
+
+A szűrés nem változtat a jelöléseken. Az összesítésbe a rejtett, bejelölt sorok is beleszámítanak. A másodpéldányok és az olvashatatlan fájlok kimaradnak, de láthatók a listában. Súlyos figyelmeztetés esetén a torrent a csoport indításakor is leállítva marad.
+
+Ha hozzáadás közben megszakad a kapcsolat, csatlakozzon újra, és válassza ki ugyanazokat a fájlokat. A kiszolgáló kihagyja a már hozzáadott torrenteket. A webes felületen szükség esetén jelentkezzen be újra, és erősítse meg a fennmaradó kijelölést.
+
+**Tulajdonságok > Felület > A csoportos hozzáadás ablakának megjelenítése több torrent hozzáadásakor** — Egyszerre több fájlt tekinthet át. Kikapcsolva a csoport az alapértelmezett beállításokkal kerül a listába. Az egyetlen torrent hozzáadására vonatkozó beállítás ettől független.
+
 
 ## Az Új torrent hozzáadása ablak
 
 ![Az Új torrent hozzáadása ablak](images/add-new-torrent.png)
 
-Ha az **Ablak megjelenítése a torrentben lévő fájlokkal** be van kapcsolva (Tulajdonságok > Felület, alapból be van kapcsolva), ez az ablak minden hozzáadott torrentnél megnyílik. Kikapcsolva a torrentek azonnal, az alapértelmezett mappával és az összes fájllal kerülnek hozzáadásra.
+**Egyetlen torrent esetén.** Ha az **Ablak megjelenítése a torrentben lévő fájlokkal** be van kapcsolva (Tulajdonságok > Felület, alapból be van kapcsolva), ez az ablak a torrent hozzáadásakor megnyílik. Kikapcsolva a torrentek azonnal, az alapértelmezett mappával és az összes fájllal kerülnek hozzáadásra.
 
 Magnet hivatkozásnál az ablak akkor nyílik meg, amikor a torrent fájllistája megérkezett a többi peertől. Addig a torrent a listában „Metaadatok letöltése” állapotban vár. Várakozás közben semmit sem ír a lemezre. Ha a lista megérkezése előtt kilép a Rookparcelből, az ablak a következő indításkor visszatér.
 
@@ -129,7 +141,7 @@ A Rookparcel figyelhet egy mappát, és hozzáadhat minden oda tett új `.torren
 
 A Rookparcel az új fájlt néhány másodperccel azután adja hozzá, hogy az már nem változik, az Új torrent hozzáadása ablak nélkül. A betöltött fájl `.torrent.loaded` nevet kap, vagy törlődik, ha a **Betöltött .torrent fájlok törlése** be van kapcsolva. A problémák a [Napló lapra](Torrent-részletek-és-fájlok#napló) íródnak.
 
-*Újdonság az 1.3.73-as verzióban (még nem jelent meg).* Ha a fájl az olvasás után, de még az átnevezés vagy törlés előtt megváltozik, a Rookparcel a helyén hagyja. Ha a `.torrent.loaded` végződésű név már foglalt, mindkét fájl megmarad az eredeti nevén.
+*Újdonság az 1.3.73-as verzióban.* Ha a fájl az olvasás után, de még az átnevezés vagy törlés előtt megváltozik, a Rookparcel a helyén hagyja. Ha a `.torrent.loaded` végződésű név már foglalt, mindkét fájl megmarad az eredeti nevén.
 
 Ugyanezen az oldalon másolatot is tarthat minden hozzáadott `.torrent` fájlról (**.torrent fájlok tárolása itt:**). Lásd: [Lemez és tárolás](Lemez-és-tárolás) és [A beállítások leírása](A-beállítások-leírása).
 
@@ -137,7 +149,7 @@ Ugyanezen az oldalon másolatot is tarthat minden hozzáadott `.torrent` fájlr�
 
 - Ugyanazok a menüelemek, billentyűparancsok és ugyanaz az Új torrent hozzáadása ablak.
 - A **Torrent hozzáadása URL-ről** ugyanúgy kitölti a vágólapról a hivatkozást. Az a szöveg, amely nem `magnet:` hivatkozás vagy `http(s)://` cím, ezt adja: „Nem olyan hivatkozás, amelyet a Rookparcel hozzá tud adni”.
-- A GTK-s ablak nem fogad ejtett fájlokat. Használja a **Fájl > Torrent hozzáadása...** parancsot, vagy nyissa meg a fájlt a Rookparcellel a fájlkezelőből.
+- *Új az 1.3.78-es verzióban.* A GTK-s ablakba is behúzhat `.torrent` fájlokat.
 - Linuxon és a BSD-ken a fájltársítások a Tulajdonságok > Általános oldalon az **Asztali integráció** alatt vannak. Flatpakban ehelyett az asztali környezet beállításaiban válassza ki az alapértelmezett programot. Lásd: [Tálca, értesítések és indítás](Tálca-értesítések-és-indítás).
 
 ## A webes felületen

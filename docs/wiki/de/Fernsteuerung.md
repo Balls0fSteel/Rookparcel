@@ -10,7 +10,7 @@ Die Alternative ist die [Web-UI](Weboberfläche) in einem Browser, die nichts In
 
 - Ein `rookparcel-nox`, das mit eingeschalteter Web-UI läuft, zum Beispiel `rookparcel-nox run --webui 0.0.0.0:8443 --webui-https` ([rookparcel-nox betreiben](rookparcel-nox-betreiben)). Das entfernte Fenster verwendet den Port und die Anmeldung der Web-UI.
 - Den Benutzernamen und das Passwort der Web-UI.
-- Dieselbe Rookparcel-Version auf beiden Seiten. Ein Server, der eine andere Version spricht, lehnt die Verbindung ab mit „the server refused the connection (HTTP 426): this server speaks remote protocol ...“. Das Fernsteuerungsprotokoll ändert sich von Zeit zu Zeit (zuletzt in 1.2.70), und 1.2.76 verbindet sich nicht mit 1.2.63 bis 1.2.69; aktualisieren Sie also den Server und die Computer mit entfernten Fenstern gemeinsam. Die Web-UI und die qBittorrent-kompatible API sind davon nicht betroffen.
+- Version 1.3.78 verwendet das Fernsteuerungsprotokoll 32. Aktualisieren Sie das Desktop-Programm und `rookparcel-nox` (oder sein Docker-Image) gemeinsam. Unterschiedliche Protokollversionen führen zu HTTP 426. Die Weboberfläche und die qBittorrent-kompatible API sind davon nicht betroffen.
 
 Ein entferntes Fenster verbindet sich mit `rookparcel-nox`. Die eigene Web-UI des Windows-Programms (**Einstellungen > Web-UI**) ist für Browser gedacht.
 

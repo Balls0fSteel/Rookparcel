@@ -49,7 +49,7 @@ Rookparcel normally waits for moves to finish. **Quit Now** asks for confirmatio
 
 **Coming from µTorrent or qBittorrent.** Whether the box is ticked or not, a file missing under its expected name is looked for with `.!ut` (µTorrent's suffix) and with `.!qB` (qBittorrent's "Append .!qB extension to incomplete files"). A torrent [imported](Importing-from-uTorrent-and-qBittorrent) or added again with **Save In** set to its old folder therefore carries on from its partial files instead of starting over. They are then renamed to the name Rookparcel gives them: `.!ut` while unfinished with the box ticked, the plain name otherwise. qBittorrent's separate folder for incomplete files and its `.unwanted` folders are not looked in.
 
-*New in 1.3.70 (not in a published release yet).* **Remove And > Delete Data** applies the same [file checks](Managing-torrents#removing-torrents) to `.!ut` and `.!qB` files as to other files. Rookparcel records files it creates, including those made with [Pre-allocate all files](#pre-allocating-files). For an existing file, all pieces that cover it must pass a check and the file must have the expected size.
+*New in 1.3.70.* **Remove And > Delete Data** applies the same [file checks](Managing-torrents#removing-torrents) to `.!ut` and `.!qB` files as to other files. Rookparcel records files it creates, including those made with [Pre-allocate all files](#pre-allocating-files). For an existing file, all pieces that cover it must pass a check and the file must have the expected size.
 
 ### Pre-allocating files
 
