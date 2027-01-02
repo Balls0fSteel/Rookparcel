@@ -1,7 +1,7 @@
 {
   "download": "A Rookparcel letöltése",
   "related": "Kapcsolódó útmutatók",
-  "benchmarks": "Mérési eredmények és tesztkörülmények (angolul)",
+  "benchmarks": "Mérési eredmények és tesztkörülmények",
   "memory": "Memóriahasználat újraindítás után 10 000 tétlen torrenttel",
   "unit": "MiB",
   "pages": {
@@ -30,22 +30,22 @@
     "rookparcel-vs-qbittorrent": {
       "label": "Összevetés a qBittorrenttel",
       "title": "A Rookparcel és a qBittorrent összehasonlítása",
-      "intro": "Melyik kliens illik egy hosszú várólistához? 2027. január 1-jén ugyanazon a linuxos szerveren teszteltük a Rookparcel 1.3.78 és a qBittorrent 5.1.4 verzióját.",
+      "intro": "Melyik kliens kezeli jól a hosszú várólistát? 2027. január 2-án ugyanazon a linuxos szerveren teszteltük a Rookparcel 1.3.78 és a qBittorrent 5.3.2 verzióját.",
       "sections": [
         [
           "10 000 torrent hozzáadása és visszaállítása",
-          "A hozzáadás a Rookparcelben 2,50 másodpercig, a qBittorrentben 2,26 másodpercig tartott. Újraindítás után a Rookparcel 0,33 másodperc alatt listázta az összes torrentet, és üresjáratban 74,8 MiB memóriát foglalt. A qBittorrentnél ugyanez 1,74 másodperc és 611,3 MiB volt."
+          "A hozzáadás a Rookparcelben 4,87 másodpercig, a qBittorrentben 3,14 másodpercig tartott. Újraindítás után a Rookparcel 0,72 másodperc alatt listázta mind a 10 000 torrentet, és üresjáratban 75,1 MiB memóriát foglalt. A qBittorrentnél ugyanez 2,13 másodperc és 724,4 MiB volt."
         ],
         [
-          "2 GiB letöltése egyetlen helyi partnertől",
-          "Az első bájttól a letöltés végéig a Rookparcelnek 2,60 másodpercre, a qBittorrentnek 2,56 másodpercre volt szüksége. Öt teljes letöltés alapján a GiB-onkénti processzoridő mediánja rendre 1,88 és 2,66 másodperc volt. Az interneten a sebesség a kapcsolattól és a partnerektől is függ."
+          "1 GiB letöltése Londonból Amszterdamba",
+          "A torrent hozzáadásától a letöltés végéig a Rookparcelben 9,79 másodperc, a qBittorrentben 10,01 másodperc telt el. A különbség kisebb volt, mint a befejezést ellenőrző mérések közötti 250 ms. A GiB-onkénti processzoridő a Rookparcelnél 8,07 másodperc, a qBittorrentnél 4,14 másodperc volt."
         ],
         [
           "Váltás előtt",
           "A Rookparcel címkeként veszi át a kategóriákat, és importálja a jelölőket és a torrentenkénti megosztási korlátokat is. A webes API a qBittorrent hívásainak egy részét támogatja. Ellenőrizze, milyen hívásokra van szükségük a szkriptjeinek, és milyen klienseket engedélyez a trackere."
         ]
       ],
-      "note": "A memóriaértékek három, adatátvitel nélküli mérés mediánjai. A grafikus felület, az aktív peerek és a lemezgyorsítótárak is befolyásolják a memóriahasználatot.",
+      "note": "Kliensenként három üresjárati mérés és öt, egyetlen forrásból végzett letöltés mediánját közöljük. A fogadó szerver Xeon processzorán nem volt elérhető a SHA-NI. Grafikus felülettel, más processzorral vagy több partnerrel eltérő eredményeket kaphat.",
       "reference": "Támogatott API-hívások (angolul)",
       "summary": "Hasonlítsa össze a memóriaigényt, az indulási időt és a processzorhasználatot ugyanazon a linuxos szerveren. Ellenőrizze a parancsfájljai kompatibilitását."
     },
@@ -100,7 +100,7 @@
       "sections": [
         [
           "Mi marad a memóriában?",
-          "A 2027. januári linuxos tesztünkben a rookparcel-nox 1.3.78 a 10 000 mesterségesen előállított torrent hozzáadása után üresjáratban 337,1 MiB memóriát foglalt. Újraindítás után ez 74,8 MiB volt. A peerek között nem volt adatforgalom."
+          "2027. január 2-án Linuxon 10 000 teszttorrentet adtunk a rookparcel-nox 1.3.78 várólistájához. Üresjáratban a rezidens memóriahasználat 338,2 MiB-on állandósult. Újraindítás után 75,1 MiB-ra csökkent. A partnerek között nem volt adatforgalom."
         ],
         [
           "Több torrent rendszerezése egyszerre",
@@ -162,25 +162,24 @@
     "rookparcel-vs-transmission": {
       "label": "Összehasonlítás a Transmissionnel",
       "title": "A Rookparcel és a Transmission összehasonlítása",
-      "intro": "Torrentklienst keres az otthoni szerverére? Hasonlítsa össze a memóriaigényt újraindítás előtt és után, és nézze meg, hogyan kezelheti távolról a várólistát.",
+      "intro": "Torrentklienst keres az otthoni szerverére? 2027. január 2-án ugyanazon a linuxos szerveren teszteltük a Rookparcel 1.3.78 és a Transmission 4.1.5 verzióját.",
       "sections": [
         [
-          "Kezdje üres várólistával",
-          "A 2026. novemberi linuxos tesztünkben torrentek nélkül a Rookparcel 1.2.76 rezidens memóriaigénye 16,0 MiB volt, a Transmission 4.1.1-é 21,8 MiB. Hagyjon helyet az aktív letöltéseknek és a lemez gyorsítótárának is."
+          "Memóriahasználat 10 000 torrenttel",
+          "A hozzáadás után üresjáratban a Rookparcel 338,2 MiB, a Transmission 329,8 MiB memóriát foglalt. Újraindítás után a Rookparcel 0,72 másodperc alatt listázta az összes torrentet, és 75,1 MiB memóriát használt. A Transmissionnél ugyanez 2,93 másodperc és 328,5 MiB volt."
         ],
         [
-          "Mi változik 10 000 torrentnél?",
-          "Ugyanazt a 10 000 tétlen torrentet hozzáadva a két démon hasonló mennyiségű memóriát használt (310,0 és 329,3 MiB). Újraindítás után a Rookparcel 67,5 MiB-ot, a Transmission 328,0 MiB-ot foglalt. Mindkettő helyreállította a teljes listát."
+          "1 GiB letöltése Londonból Amszterdamba",
+          "A torrent hozzáadásától a letöltés végéig a Rookparcelben 9,79 másodperc telt el, GiB-onként 8,07 másodperc processzoridővel. A Transmissionben a letöltés 48,52 másodpercig tartott, de kevesebb processzoridőt igényelt (GiB-onként 6,47 másodpercet)."
         ],
         [
           "Ellenőrizze a távvezérlést",
           "Ha a parancsfájljai a Transmission RPC felületét használják, az átírásukig maradjon a Transmissionnél. A Rookparcelnek saját webes felülete van. A Sonarrban vagy a Radarrban válassza a qBittorrent klienstípust, és a várólista átvitele előtt próbáljon ki egy letöltést."
         ]
       ],
-      "note": "Az adatok egy x86-64-es szerveren végzett három mérés mediánjai, grafikus felület és aktív partnerek nélkül. Raspberry Pi vagy NAS esetén próbálja ki a saját szokásos terhelésével is.",
+      "note": "Kliensenként három üresjárati mérés és öt, egyetlen forrásból végzett letöltés mediánját közöljük. A fogadó szerver Xeon processzorán nem volt elérhető a SHA-NI. Grafikus felülettel, más processzorral vagy több partnerrel eltérő eredményeket kaphat.",
       "reference": "A Sonarr és a Radarr támogatása",
-      "summary": "Nézze meg, hogyan függ a memóriaigény a várólista méretétől, és mely távvezérlő eszközöket használhatja tovább.",
-      "conditions": "Linuxos démonok · 2026. november"
+      "summary": "Hasonlítsa össze a memóriaigényt újraindítás előtt és után, a letöltés idejét és a processzoridőt. Ellenőrizze, mely távvezérlő eszközöket használhatja tovább."
     }
   },
   "preview": "A windowsos képernyőkép nagyítása",
@@ -191,16 +190,39 @@
     "gaming": "Alacsony-ping",
     "docker": "Rookparcel-Dockerben"
   },
-  "conditions": "Linuxos démonok · 2027. január",
+  "conditions": "Linuxos démonok · DigitalOcean · 2027. január 2.",
   "local": "Ebben a példában a webes felület csak a szerveren érhető el. Ott nyissa meg a http://127.0.0.1:8080 címet, vagy továbbítsa a 8080-as portot SSH-n keresztül a saját gépére.",
   "index": {
     "name": "Rookparcel-útmutatók",
     "title": "Kis erőforrás-igényű alternatíva a µTorrent és a qBittorrent helyett",
-    "intro": "Hasonlítsa össze a Rookparcelt a qBittorrenttel, nézze meg, mit vehet át a µTorrentből, és állítsa be a klienst számítógépen, Raspberry Pi-n vagy NAS-on.",
+    "intro": "Hasonlítsa össze a Rookparcel, a qBittorrent és a Transmission teljesítményét egy linuxos szerveren. Nézze meg, mit vehet át a µTorrentből, és hogyan állíthatja be a klienst számítógépen, Raspberry Pi-n vagy NAS-on.",
     "compare": "Kliensek összehasonlítása",
     "switch": "A gyűjtemény átvitele",
     "setup": "Beállítások különböző feladatokhoz",
     "warning": "Importálás előtt zárja be a korábbi klienst, és ellenőrizze a privát tracker szabályait. A Rookparcel saját kliensazonosítót használ.",
     "install": "Telepítési útmutató"
+  },
+  "results": {
+    "title": "A Rookparcel teljesítménye",
+    "intro": "Mind az öt linuxos kliens visszaállította mind a 10 000 torrentet. Újraindítás után a Rookparcel használta a legkevesebb memóriát. Az 1 GiB-os fájlt az rTorrent töltötte le a leggyorsabban.",
+    "library": "10 000 torrent",
+    "library_text": "Három mérés mediánja. A qBittorrent adta hozzá a leggyorsabban a torrenteket. Újraindítás után a Rookparcel 0,72 másodperc alatt megjelenítette a teljes listát, és körülbelül 90%-kal kevesebb memóriát használt, mint a qBittorrent.",
+    "rss_chart": "Memóriahasználat újraindítás után (MiB)",
+    "client": "Kliens",
+    "add": "Hozzáadás (s)",
+    "restart": "Újraindítás (s)",
+    "rss": "RSS (MiB)",
+    "library_note": "A rezidens memória méretét (RSS) 15 másodperc várakozás és 15 másodperc üresjárat után mértük. A teszthez létrehozott torrentek nem forgalmaztak adatot.",
+    "network": "1 GiB letöltése",
+    "network_text": "Kliensenként öt mérés mediánja. Az első bájtok beérkezése után a Deluge érte el a legnagyobb sebességet. A Rookparcel és a qBittorrent teljes ideje között 0,22 másodperc volt az eltérés. Ez kisebb a 250 ms-os ellenőrzési időköznél. A qBittorrent körülbelül feleannyi processzoridőt használt.",
+    "total_chart": "A torrent hozzáadásától a letöltés végéig eltelt idő (s)",
+    "total": "Összesen (s)",
+    "rate": "Sebesség (Mbit/s)",
+    "cpu": "CPU (s/GiB)",
+    "network_note": "A teljes idő és a processzoridő a kapcsolat felépítését is tartalmazza. A sebességet az első bájtoktól a letöltés végéig számoltuk. Mind a 25 fájl megegyezett az eredetivel.",
+    "setup": "Egyetlen londoni qBittorrent szolgálta ki az amszterdami klienseket, körönként változó sorrendben. Mindkét DigitalOcean-szerveren Ubuntu 26.04.1 futott négy dedikált virtuális processzorral és 8 GiB memóriával. A fogadó gép Xeon processzorán nem volt elérhető a SHA-NI. A háttértár, a grafikus felület és a nyilvános bolyok befolyásolhatják az eredményeket.",
+    "method": "Módszer és értéktartományok (angolul)",
+    "raw": "Nyers adatok",
+    "older": "Korábbi mérések (angolul)"
   }
 }

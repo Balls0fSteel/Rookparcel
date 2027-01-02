@@ -676,43 +676,61 @@ class WholeBuild(unittest.TestCase):
             self.assertEqual(len(descriptions), 45)
 
     def test_comparisons_match_verified_runs(self):
-        source = b.ROOT / "docs/benchmarks"
-        current = source / "2027-01-01-hetzner-ccx23-1.3.78.jsonl"
-        older = source / "2026-11-22-hetzner-ccx23-1.2.76-history.jsonl"
+        path = b.ROOT / "docs/benchmarks" / b.BENCH_FILE
+        rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(len(rows), 40)
         readme = (b.ROOT / "README.md").read_text(encoding="utf-8")
-        benchmark = (HERE / "benchmarks.html").read_text(encoding="utf-8").split('id="short-h"')[0]
-        self.assertIn(current.name, benchmark)
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "_site"
-            b.build(out, SAMPLE, REPO, "/Rookparcel/")
-            for path, clients in [(current, ("rookparcel", "qbittorrent")),
-                                  (older, ("rookparcel", "transmission"))]:
-                rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
-                for client in clients:
-                    many = [r for r in rows if r["client"] == client and r.get("count") == 10000]
-                    self.assertEqual(sorted(r["run"] for r in many), [1, 2, 3])
-                    self.assertTrue(all(r["count_seen"] == 10000 for r in many))
-                    rss = statistics.median(r["restarted_rss_mb"] for r in many)
-                    pages = [f"rookparcel-vs-{clients[1]}"]
-                    if path == current:
-                        pages.extend(["index", "large-torrent-libraries"])
-                        transfer = [r for r in rows if r["client"] == client and r.get("mib") == 2048]
-                        self.assertEqual(sorted(r["run"] for r in transfer), [1, 2, 3, 4, 5])
-                        self.assertTrue(all(r["verified"] for r in transfer))
-                        cpu = statistics.median(r["cpu_s_per_gib_total"] for r in transfer)
-                        duration = statistics.median(r["seconds"] - r["first_byte_s"] for r in transfer)
-                        self.assertIn(f"{rss:.1f} MiB", readme)
-                        for value in (f"{rss:.1f} MiB", f"{cpu:.2f} s", f"{duration:.2f} s"):
-                            self.assertIn(f"<td>{value}</td>", benchmark)
-                    for code in b.LANGS:
-                        folder = out if code == "en" else out / code
-                        number = f"{rss:.1f}" if code == "en" else f"{rss:.1f}".replace(".", ",")
+            self.assertEqual(b.build(out, SAMPLE, REPO, "/Rookparcel/"), [])
+            for client, label in b.CLIENTS.items():
+                samples = [r for r in rows if r["client"] == client]
+                self.assertTrue(all(label.split()[1] in r["version"] for r in samples))
+                many = [r for r in samples if r.get("count") == 10000]
+                transfer = [r for r in samples if r.get("mib") == 1024]
+                self.assertEqual(sorted(r["run"] for r in many), [1, 2, 3])
+                self.assertEqual(sorted(r["run"] for r in transfer), [1, 2, 3, 4, 5])
+                self.assertTrue(all(r["count_seen"] == 10000 for r in many))
+                self.assertTrue(all(r["verified"] for r in transfer))
+                rss = statistics.median(r["restarted_rss_mb"] for r in many)
+                values = [f'{statistics.median(r[k] for r in many):.2f}' for k in ("add_s", "restart_s")]
+                total = statistics.median(r["seconds"] for r in transfer)
+                cpu = statistics.median(r["cpu_s_per_gib_total"] for r in transfer)
+                rate = statistics.median(8589.934592 / (r["seconds"] - r["first_byte_s"]) for r in transfer)
+                line = next(line for line in readme.splitlines() if line.startswith("| ") and label in line)
+                for value in [*values, f"{rss:,.1f} MiB", f"{total:.2f}", f"{cpu:.2f}"]:
+                    self.assertIn(value, line)
+                for code in b.LANGS:
+                    folder = out if code == "en" else out / code
+                    page = (folder / "benchmarks.html").read_text(encoding="utf-8")
+                    self.assertIn(path.name, page)
+                    self.assertIn('href="benchmarks.html" aria-current="page"', page)
+                    self.assertEqual(page.count("<h1"), 1)
+                    self.assertNotIn("<!-- build:", page)
+                    self.assertIn(f"/Rookparcel/{'' if code == 'en' else code + '/'}benchmarks.html", readme)
+                    def local(s):
+                        return s if code == "en" else s.replace(".", ",")
+                    name, version = label.split()
+                    parts = page.split(f'<th scope="row">{name} <small>{version}</small></th>')
+                    self.assertEqual(len(parts), 3)
+                    for part, expected in zip(parts[1:], [values + [f"{rss:.1f}"],
+                                                          [f"{total:.2f}", f"{rate:.0f}", f"{cpu:.2f}"]]):
+                        self.assertEqual(re.findall(r'<td class="num">([^<]+)</td>', part.split("</tr>")[0]),
+                                         [local(s) for s in expected])
+                    pages = {"rookparcel": ["index", "large-torrent-libraries", "rookparcel-vs-qbittorrent",
+                                             "rookparcel-vs-transmission"],
+                             "qbittorrent": ["index", "large-torrent-libraries", "rookparcel-vs-qbittorrent"],
+                             "transmission": ["rookparcel-vs-transmission"]}
+                    for slug in pages.get(client, []):
+                        text = (folder / f"{slug}.html").read_text(encoding="utf-8")
+                        self.assertIn('href="benchmarks.html#current"', text)
                         unit = "Mio" if code == "fr" else "MiB"
-                        for page in pages:
-                            text = (folder / f"{page}.html").read_text(encoding="utf-8")
-                            self.assertIn(f"<strong>{number} {unit}</strong>", text, (code, page))
-                            if page.startswith("rookparcel-vs-"):
-                                self.assertIn(f"{number} {unit}", text.split('<div class="guide-side">')[0])
+                        memory = f"{local(f'{rss:.1f}')} {unit}"
+                        self.assertIn(f"<strong>{memory}</strong>", text)
+                        if slug.startswith("rookparcel-vs-"):
+                            prose = text.split('<div class="guide-side">')[0]
+                            for val in [memory, local(f"{cpu:.2f}"), local(f"{total:.2f}")]:
+                                self.assertIn(val, prose, (code, slug))
 
     def test_store_profile_warning_in_every_language(self):
         with tempfile.TemporaryDirectory() as tmp:

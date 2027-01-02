@@ -1034,6 +1034,19 @@ pre.sums { font-size: .78rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .listview.bench td, .listview.bench th { white-space: nowrap; }
 .listview.bench .client { font-weight: 600; }
 .listview.bench .num { text-align: end; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .listview.measured { min-width: 0; table-layout: fixed; }
+  .listview.measured th, .listview.measured td {
+    font-size: .81rem;
+    padding: .5rem .18rem;
+    white-space: normal;
+    hyphens: auto;
+    overflow-wrap: anywhere;
+  }
+  .measured th:first-child { width: 35%; }
+  .measured th small { display: block; font-size: .75rem; font-weight: 400; }
+  .measured td.num { vertical-align: middle; }
+}
 .comparison th:first-child { width: 44%; }
 .comparison tbody th { background: var(--surface); font-weight: 500; }
 .comparison td, .comparison th[scope="col"]:not(:first-child) {

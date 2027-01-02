@@ -1,7 +1,7 @@
 {
   "download": "Télécharger Rookparcel",
   "related": "Guides complémentaires",
-  "benchmarks": "Voir les mesures et les conditions du test (en anglais)",
+  "benchmarks": "Voir les mesures et les conditions du test",
   "memory": "Mémoire après redémarrage avec 10 000 torrents au repos",
   "unit": "Mio",
   "pages": {
@@ -30,22 +30,22 @@
     "rookparcel-vs-qbittorrent": {
       "label": "Comparer avec qBittorrent",
       "title": "Rookparcel ou qBittorrent ?",
-      "intro": "Quel client choisir pour une longue file de torrents ? Nous avons testé Rookparcel 1.3.78 et qBittorrent 5.1.4 sur le même serveur Linux le 1ᵉʳ janvier 2027.",
+      "intro": "Quel client choisir pour une longue file de torrents ? Nous avons testé Rookparcel 1.3.78 et qBittorrent 5.3.2 sur le même serveur Linux le 2 janvier 2027.",
       "sections": [
         [
           "Ajouter et restaurer 10 000 torrents",
-          "L’ajout a pris 2,50 s avec Rookparcel et 2,26 s avec qBittorrent. Après redémarrage, Rookparcel a affiché la liste complète en 0,33 s et occupait 74,8 Mio de mémoire résidente au repos. Pour qBittorrent, ces chiffres étaient de 1,74 s et 611,3 Mio."
+          "L’ajout a pris 4,87 s avec Rookparcel et 3,14 s avec qBittorrent. Après redémarrage, Rookparcel a affiché les 10 000 torrents en 0,72 s et occupait 75,1 Mio de mémoire résidente au repos. Pour qBittorrent, ces chiffres étaient de 2,13 s et 724,4 Mio."
         ],
         [
-          "Télécharger 2 Gio depuis un seul pair local",
-          "Du premier octet à la fin du transfert, il a fallu 2,60 s à Rookparcel et 2,56 s à qBittorrent. Sur cinq téléchargements complets, le temps processeur médian par Gio était respectivement de 1,88 s et 2,66 s. Sur Internet, le débit dépend de votre connexion et des pairs."
+          "Téléchargement de 1 Gio de Londres à Amsterdam",
+          "De l’ajout du torrent à la fin du téléchargement, il a fallu 9,79 s à Rookparcel et 10,01 s à qBittorrent. L’écart était inférieur aux 250 ms séparant deux vérifications de fin de transfert. Le temps processeur par Gio était de 8,07 s pour Rookparcel et de 4,14 s pour qBittorrent."
         ],
         [
           "Avant de changer de client",
           "Rookparcel importe les catégories sous forme d’étiquettes, ainsi que les tags et les limites de partage de chaque torrent. Son API web prend en charge une partie des appels de qBittorrent. Vérifiez les appels utilisés par vos scripts et les clients autorisés par votre tracker."
         ]
       ],
-      "note": "Les chiffres de mémoire correspondent aux médianes de trois essais sans transfert. L’interface graphique, les pairs actifs et les caches disque influent sur la consommation de mémoire.",
+      "note": "Pour chaque client, nous indiquons les médianes de trois essais avec la file au repos et de cinq téléchargements depuis une seule source. Les instructions SHA-NI étaient indisponibles sur le serveur de réception. Les résultats peuvent varier avec une interface graphique, un autre processeur ou davantage de pairs.",
       "reference": "Consulter les appels d’API pris en charge (en anglais)",
       "summary": "Comparez la mémoire utilisée, le temps de démarrage et le coût en temps processeur sur un même serveur Linux. Vérifiez la compatibilité de vos scripts."
     },
@@ -100,7 +100,7 @@
       "sections": [
         [
           "Ce qui reste en mémoire",
-          "Lors de notre test sous Linux en janvier 2027, rookparcel-nox 1.3.78 occupait 337,1 Mio de mémoire résidente au repos après l’ajout de 10 000 torrents générés pour le test. Après redémarrage, il en occupait 74,8 Mio. Aucun pair ne transférait de données."
+          "Le 2 janvier 2027, nous avons ajouté 10 000 torrents de test à rookparcel-nox 1.3.78 sous Linux. Au repos, la mémoire résidente s’est stabilisée à 338,2 Mio. Après redémarrage, elle est passée à 75,1 Mio. Aucun pair ne transférait de données."
         ],
         [
           "Organiser un lot",
@@ -162,25 +162,24 @@
     "rookparcel-vs-transmission": {
       "label": "Comparer avec Transmission",
       "title": "Rookparcel ou Transmission ?",
-      "intro": "Quel client torrent choisir pour votre serveur domestique ? Comparez la mémoire utilisée avant et après un redémarrage et vérifiez comment piloter la file à distance.",
+      "intro": "Quel client torrent choisir pour votre serveur domestique ? Nous avons testé Rookparcel 1.3.78 et Transmission 4.1.5 sur le même serveur Linux le 2 janvier 2027.",
       "sections": [
         [
-          "Commencer avec une file vide",
-          "Lors de notre test sous Linux en novembre 2026, Rookparcel 1.2.76 occupait 16,0 Mio de mémoire résidente sans torrent, contre 21,8 Mio pour Transmission 4.1.1. Prévoyez aussi de la mémoire pour les téléchargements actifs et le cache disque."
+          "Mémoire utilisée avec 10 000 torrents",
+          "Après l’ajout des torrents, Rookparcel occupait 338,2 Mio de mémoire résidente au repos et Transmission 329,8 Mio. Après redémarrage, Rookparcel a affiché la liste complète en 0,72 s et occupait 75,1 Mio. Pour Transmission, ces chiffres étaient de 2,93 s et 328,5 Mio."
         ],
         [
-          "Que se passe-t-il avec 10 000 torrents ?",
-          "Après l’ajout des mêmes torrents au repos, les deux démons occupaient des volumes proches (310,0 et 329,3 Mio). Après redémarrage, Rookparcel utilisait 67,5 Mio et Transmission 328,0 Mio. Tous deux ont restauré la liste complète."
+          "Téléchargement de 1 Gio de Londres à Amsterdam",
+          "De l’ajout du torrent à la fin du téléchargement, Rookparcel a mis 9,79 s et consommé 8,07 s de temps processeur par Gio. Transmission a mis 48,52 s et consommé moins de temps processeur (6,47 s par Gio)."
         ],
         [
           "Vérifier le pilotage à distance",
           "Si vos scripts dépendent de l’interface RPC de Transmission, conservez Transmission le temps de les adapter. Rookparcel propose sa propre interface web. Dans Sonarr ou Radarr, choisissez le type de client qBittorrent et testez un téléchargement avant de transférer la file."
         ]
       ],
-      "note": "Ces valeurs sont les médianes de trois essais sur un même serveur x86-64, sans interface graphique ni pairs actifs. Faites un essai avec votre charge habituelle sur votre Raspberry Pi ou votre NAS.",
+      "note": "Pour chaque client, nous indiquons les médianes de trois essais avec la file au repos et de cinq téléchargements depuis une seule source. Les instructions SHA-NI étaient indisponibles sur le serveur de réception. Les résultats peuvent varier avec une interface graphique, un autre processeur ou davantage de pairs.",
       "reference": "Vérifier la compatibilité avec Sonarr et Radarr",
-      "summary": "Découvrez comment la taille de la file influe sur la mémoire utilisée et quels outils de contrôle à distance vous pouvez conserver.",
-      "conditions": "Démons sous Linux · Novembre 2026"
+      "summary": "Comparez la mémoire utilisée avant et après redémarrage, la durée des téléchargements et le temps processeur. Vérifiez quels outils de pilotage à distance vous pouvez conserver."
     }
   },
   "preview": "Agrandir la capture d’écran sous Windows",
@@ -191,16 +190,39 @@
     "gaming": "Garder-un-ping-bas",
     "docker": "Rookparcel-avec-Docker"
   },
-  "conditions": "Démons sous Linux · Janvier 2027",
+  "conditions": "Démons sous Linux · DigitalOcean · 2 janvier 2027",
   "local": "Dans cet exemple, seul le serveur a accès à l’interface web. Ouvrez http://127.0.0.1:8080 sur le serveur ou redirigez le port 8080 vers votre ordinateur via SSH.",
   "index": {
     "name": "Guides Rookparcel",
     "title": "Une alternative légère à µTorrent et qBittorrent",
-    "intro": "Comparez Rookparcel à qBittorrent, découvrez ce que vous pouvez importer depuis µTorrent et configurez votre ordinateur, votre Raspberry Pi ou votre NAS.",
+    "intro": "Comparez Rookparcel à qBittorrent et à Transmission sur un serveur Linux, découvrez ce que vous pouvez importer depuis µTorrent et configurez votre ordinateur, votre Raspberry Pi ou votre NAS.",
     "compare": "Comparer les clients",
     "switch": "Transférer votre bibliothèque",
     "setup": "Adapter Rookparcel à vos usages",
     "warning": "Avant l’importation, fermez votre ancien client et vérifiez les règles de votre tracker privé. Rookparcel utilise son propre identifiant client.",
     "install": "Guide d’installation"
+  },
+  "results": {
+    "title": "Performances de Rookparcel",
+    "intro": "Les cinq clients Linux ont retrouvé les 10 000 torrents. Rookparcel a utilisé le moins de mémoire après redémarrage. rTorrent a terminé le téléchargement de 1 Gio le plus vite.",
+    "library": "10 000 torrents",
+    "library_text": "Médianes de trois essais. qBittorrent a ajouté les torrents le plus vite. Après redémarrage, Rookparcel a affiché la liste complète en 0,72 seconde et utilisé environ 90 % de mémoire en moins que qBittorrent.",
+    "rss_chart": "Mémoire résidente après redémarrage (Mio)",
+    "client": "Client",
+    "add": "Ajout (s)",
+    "restart": "Redémarrage (s)",
+    "rss": "RSS (Mio)",
+    "library_note": "La mesure de la mémoire résidente (RSS) suit 15 secondes de stabilisation et 15 secondes au repos. Les torrents générés ne transféraient aucune donnée.",
+    "network": "Téléchargement de 1 Gio",
+    "network_text": "Médianes de cinq essais par client. Deluge a atteint le meilleur débit après réception des premiers octets. L’écart total de 0,22 seconde entre Rookparcel et qBittorrent est inférieur à l’intervalle de contrôle de 250 ms. qBittorrent a utilisé environ deux fois moins de temps processeur.",
+    "total_chart": "Durée entre l’ajout du torrent et la fin du téléchargement (s)",
+    "total": "Total (s)",
+    "rate": "Débit (Mbit/s)",
+    "cpu": "CPU (s/Gio)",
+    "network_note": "La durée totale et le temps processeur incluent la connexion. Le débit est calculé des premiers octets à la fin du transfert. Les 25 fichiers étaient identiques à l’original.",
+    "setup": "Une seule source qBittorrent à Londres a servi les clients à Amsterdam dans un ordre différent à chaque tour. Les deux serveurs DigitalOcean utilisaient Ubuntu 26.04.1 avec quatre processeurs virtuels dédiés et 8 Gio de RAM. Le Xeon récepteur ne disposait pas de SHA-NI. Les disques, l’interface graphique et les essaims publics peuvent modifier les résultats.",
+    "method": "Méthode et plages de valeurs (anglais)",
+    "raw": "Données brutes",
+    "older": "Essais précédents (anglais)"
   }
 }

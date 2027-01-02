@@ -1,10 +1,138 @@
 # Benchmarks against other clients
 
 Rookparcel's daemon (`rookparcel-nox`) measured beside the daemons of qBittorrent, Transmission,
-Deluge and rTorrent, on the same machine with the same torrents. The website shows the results
-([benchmarks.html](../site/benchmarks.html)); this file is the method, so anyone can run it again.
+Deluge and rTorrent, on the same machine with the same torrents. The
+[website](../site/benchmarks.html) shows selected comparisons. This file includes
+the latest measurements and the method for repeating them.
 The harness is `tools/bench/bench.py` (Python 3, standard library; Deluge's RPC needs
 `pip install deluge-client`) and `tools/bench/summarize.py` turns its JSON lines into tables.
+
+## Five clients across two DigitalOcean regions, 2027-01-02
+
+[Raw client measurements](benchmarks/2027-01-02-digitalocean-c4-network.jsonl) ·
+[TCP checks](benchmarks/2027-01-02-digitalocean-c4-iperf.jsonl) ·
+[Benchmark code](../tools/bench/bench.py)
+
+Two DigitalOcean CPU-Optimized c-4 machines each had four dedicated vCPUs, 8 GiB
+of RAM and Ubuntu 26.04.1 x86-64. One qBittorrent seed in London (Xeon Platinum
+8280) served each client in turn in Amsterdam (Xeon Platinum 8358). The receiver
+did not expose the SHA-NI CPU flag. The route used public IPv4 addresses and
+could stay on DigitalOcean's network. Home connections, disks, desktop UIs and
+swarms with more peers can give different results.
+
+### Downloading 1 GiB from one seed
+
+Medians of five runs per client. Parentheses show the minimum and maximum.
+
+| Client | Add to done (s) | First bytes (s) | First bytes to done (s) | Payload rate (Mbit/s) | CPU (s/GiB) |
+|---|---:|---:|---:|---:|---:|
+| Rookparcel 1.3.78 | 9.79 (8.79–9.81) | 3.43 | 6.36 | 1,351 (1,346–1,603) | 8.07 |
+| qBittorrent 5.3.2 | 10.01 (10.00–10.06) | 4.36 | 5.65 | 1,520 (1,512–1,523) | 4.14 |
+| Transmission 4.1.5 | 48.52 (48.03–48.53) | 22.82 | 25.65 | 335 (333–340) | 6.47 |
+| Deluge 2.2.0 | 9.29 (9.02–9.80) | 4.38 | 4.91 | 1,749 (1,585–1,816) | 6.36 |
+| rTorrent 0.16.33 | 6.53 (6.28–7.52) | 0.06 | 6.47 | 1,328 (1,151–1,381) | 4.92 |
+
+rTorrent finished first overall. Deluge had the highest median payload rate
+after the first bytes arrived. Rookparcel got its first bytes sooner than
+qBittorrent, then took longer to transfer the file. The 0.22 s gap in median
+total time is smaller than one completion poll. Rookparcel used 1.95 times
+as much CPU per GiB as qBittorrent on this receiver. The test did not isolate
+the cost of hashing.
+
+Each of five rounds rotated the starting client by one. All 25 downloads passed
+an independent whole-file SHA-1 check. Both hosts generated the same private
+torrent with 1 MiB pieces using Python 3.14.4. The payload lived on tmpfs.
+Each run used a fresh profile and a local tracker that returned just the remote
+seed. The seed accepted TCP from the receiver only.
+
+- **Add to done** starts at the add request and ends when the client reports
+  completion, polled about every 250 ms. **First bytes** is the delay from add
+  until Linux first shows bytes received on the peer connection, sampled about
+  every 50 ms. This can include the handshake.
+- **Payload rate** divides the file size in decimal megabits by the time from
+  first bytes to completion in each run, then takes the median. The raw
+  `mib_per_s` field measures only the middle 10–80%. The last socket sample can
+  miss bytes as the connection closes. File verification uses the saved data.
+- **CPU** counts user and system time of the receiving client from add to
+  completion. It excludes the seed and the independent file check.
+- **Link checks** used iperf3 3.20 in reverse mode for three 512 MiB transfers
+  before and three after. Both sets had a median of 1,429 Mbit/s. Five checks
+  lasted 3.005 s and one lasted 4.005 s (1,072 Mbit/s). These short, fixed-size
+  checks establish gigabit connectivity. Their coarse timing and different
+  measurement boundaries make them unsuitable as a speed ceiling.
+
+### Adding and restoring 10,000 torrents
+
+Medians of three runs per client. Parentheses show the minimum and maximum.
+
+| Client | Add (s) | RSS after add (MiB) | Restart and list all (s) | RSS after restart (MiB) |
+|---|---:|---:|---:|---:|
+| Rookparcel 1.3.78 | 4.87 (4.83–5.29) | 338.2 | 0.72 (0.72–0.76) | 75.1 (75.1–75.4) |
+| qBittorrent 5.3.2 | 3.14 (2.68–3.25) | 759.7 | 2.13 (2.06–2.21) | 724.4 (724.3–725.2) |
+| Transmission 4.1.5 | 12.38 (12.32–12.47) | 329.8 | 2.93 (2.87–2.97) | 328.5 (328.4–328.7) |
+| Deluge 2.2.0 | 522.88 (521.98–523.03) | 893.3 | 8.12 (7.95–8.16) | 701.6 (701.3–702.0) |
+| rTorrent 0.16.33 | 40.48 (39.83–41.88) | 1,381.8 | 2.23 (2.23–2.24) | 1,426.3 (1,423.2–1,427.4) |
+
+All 15 runs restored exactly 10,000 entries. Rookparcel listed the full library
+in the shortest time after restart and used the least memory then, about 90%
+less than qBittorrent. qBittorrent added the library fastest. Transmission had
+the lowest RSS immediately after adding. Deluge spent almost all of its add time
+inside the batch requests.
+
+The receiver ran these tests after all downloads. Each client added the same
+synthetic torrents through its own API, with no payload files and an unreachable
+local tracker. Times include API and batching overhead. Restart time ends when
+the client lists all 10,000. RSS is resident memory across the process tree,
+measured after 15 seconds to settle and 15 seconds idle following each add or
+restart. Transmission ran under its service account. Its proportional memory
+(PSS) was unreadable, so its PSS fields are recorded as `null` in place of
+the harness's original zero placeholders. RSS was available for all clients.
+The January 1 measurements used 60 seconds for each interval, different
+hardware and a local seed. Compare clients within a run.
+
+### Versions and reproduction
+
+We used the latest stable client releases available for this run and checked the
+versions reported by the running clients.
+
+- [Rookparcel 1.3.78](https://github.com/Balls0fSteel/Rookparcel/releases/tag/v1.3.78)
+  used the published Linux x86-64 daemon checked against `SHA256SUMS`.
+- [qBittorrent 5.3.2](https://www.qbittorrent.org/download.html) used the team's
+  stable Ubuntu PPA on both machines, with libtorrent-rasterbar
+  `2.1.3.git20261224.f842b09db3`.
+- [Transmission 4.1.5](https://github.com/transmission/transmission/releases/tag/4.1.5)
+  was built from the upstream source archive with CMake in Release mode, targeting
+  `transmission-daemon`.
+- [Deluge 2.2.0](https://pypi.org/project/deluge/2.2.0/) used a separate virtual
+  environment with Ubuntu's libtorrent-rasterbar 2.0.12 Python bindings. The
+  qBittorrent PPA's newer bindings lacked an API this Deluge version uses.
+- [rTorrent 0.16.33](https://github.com/rakshasa/rtorrent/releases/tag/v0.16.33)
+  was built with matching Rakshasa libtorrent 0.16.33, debug disabled and
+  XMLRPC-C enabled. We checked the SHA-256 digests of all three source archives
+  before building.
+
+Start with the [Linux setup](#running-it-again) on disposable hosts. Put the
+intended binaries first on the receiver's PATH, set `ROOKPARCEL` to the released
+daemon path and use a new output file. Allow the receiver alone to reach TCP
+ports 49160 and 5201 on the seed. Keep all control interfaces on loopback.
+Run the seed command first, with `iperf3 -s` running separately on that host.
+
+```sh
+~/.venv-linux/bin/python tools/bench/bench.py seed --mib 1024 --seed-port 49160 --timeout 1800
+```
+
+On the receiver, set `SEED_IPV4` to the seed address and wait for the seed to announce.
+
+```sh
+clients=rookparcel,qbittorrent,transmission,deluge,rtorrent
+for i in 1 2 3; do iperf3 -c "$SEED_IPV4" -R -n 512M -J; sleep 2; done
+~/.venv-linux/bin/python tools/bench/bench.py transfer --remote-seed "$SEED_IPV4" --seed-port 49160 \
+  --mib 1024 --runs 5 --clients "$clients" --rookparcel "$ROOKPARCEL" --timeout 150 --out results.jsonl
+for i in 1 2 3; do iperf3 -c "$SEED_IPV4" -R -n 512M -J; sleep 2; done
+~/.venv-linux/bin/python tools/bench/bench.py many --count 10000 --runs 3 --clients "$clients" \
+  --rookparcel "$ROOKPARCEL" --settle 15 --window 15 --timeout 180 --out results.jsonl
+~/.venv-linux/bin/python tools/bench/summarize.py results.jsonl
+```
 
 ## Rookparcel vs qBittorrent, 2027-01-01
 

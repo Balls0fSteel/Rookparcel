@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""bench.py: Rookparcel's daemon against other BitTorrent clients on one Linux machine.
+"""bench.py: Rookparcel's daemon against other BitTorrent clients on Linux.
 
 Method and published results: docs/BENCHMARKS.md. Standard library only, except Deluge's RPC
 (`pip install deluge-client`). Linux only: it reads /proc for CPU time and memory.
 
     bench.py many --count 10000 [--clients ...] [--out results.jsonl]
     bench.py transfer --mib 2048 [--runs 3] [--clients ...] [--out results.jsonl]
+    bench.py seed --mib 1024 --seed-port 49160
+    bench.py transfer --mib 1024 --remote-seed HOST_IPV4 --seed-port 49160
 
 `many`: every client gets the same N generated torrents (10 MB-20 GB, about 1,500 pieces each,
 no data on disk, one tracker that refuses connections), added started. Measured: time to add,
@@ -14,6 +16,10 @@ then after a restart the time until the client lists all N, its memory and its i
 `transfer`: one torrent of random data on a tmpfs, seeded by a reference qBittorrent (TCP only,
 found through a tracker in this process); each client downloads it. Measured: wall time from
 adding to complete, and the downloader's CPU time.
+
+For two machines, restrict the seed's TCP port to the test host. Run `seed` on the
+first and `transfer --remote-seed` on the second with the same Python version and
+payload size. Both generate identical private torrent metadata and use local trackers.
 
 Every client runs from a throwaway profile with DHT, local peer discovery, PeX and port mapping
 off, everything else at its defaults. Results are JSON lines.
@@ -25,6 +31,7 @@ import hashlib
 import http.client
 import http.cookiejar
 import http.server
+import ipaddress
 import json
 import os
 import random
@@ -130,13 +137,13 @@ def local_ip():
 
 
 class Tracker:
-    """A minimal HTTP tracker: every peer of a torrent gets the others, compact, all at this
-    machine's address, so the traffic stays inside the kernel."""
+    """Local HTTP tracker returning either the designated remote seed or the other
+    participants on this machine. Only the BitTorrent connection crosses hosts."""
 
-    def __init__(self, port):
+    def __init__(self, port, remote_seed=None):
         self.swarms = swarms = {}  # info hash -> the ports peers announced (they listen on)
         lock = threading.Lock()
-        ip = socket.inet_aton(local_ip())
+        ip = socket.inet_aton(remote_seed[0] if remote_seed else local_ip())
 
         class Handler(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
@@ -150,7 +157,7 @@ class Tracker:
                         peers.discard(port)
                     else:
                         peers.add(port)
-                    others = [p for p in peers if p != port]
+                    others = [remote_seed[1]] if remote_seed else [p for p in peers if p != port]
                 body = bencode({"interval": 30, "peers": b"".join(
                     ip + struct.pack(">H", p) for p in others)})
                 self.send_response(200)
@@ -235,9 +242,11 @@ def threads(pid, top=6):
 
 
 def memory(pid):
-    """(RSS, peak RSS, PSS) in bytes over the process tree."""
-    rss = hwm = pss = 0
-    for p in tree(pid):
+    """Return bytes across the process tree. PSS is unknown if any rollup is missing."""
+    rss = hwm = 0
+    pss = []
+    processes = tree(pid)
+    for p in processes:
         try:
             with open(f"/proc/{p}/status") as f:
                 for line in f:
@@ -247,10 +256,11 @@ def memory(pid):
                         hwm += int(line.split()[1]) * 1024
             for line in smaps_rollup(p).splitlines():
                 if line.startswith("Pss:"):
-                    pss += int(line.split()[1]) * 1024
+                    pss.append(int(line.split()[1]) * 1024)
+                    break
         except OSError:
             pass
-    return rss, hwm, pss
+    return rss, hwm, sum(pss) if processes and len(pss) == len(processes) else None
 
 
 def sha1_file(path):
@@ -441,9 +451,15 @@ class QbtApi(Client):
             data = {"savepath": self.save}
             if seeding:
                 data["skip_checking"] = "true"
-            r = self.call("torrents/add", data, torrents[i:i + 100])
-            if r.strip() != b"Ok.":
-                raise RuntimeError(f"{self.name} add: {r!r}")
+            batch = torrents[i:i + 100]
+            r = self.call("torrents/add", data, batch)
+            if r.strip() == b"Ok.":
+                continue
+            # qBittorrent 5.3 returns per-batch counts instead of the old text reply.
+            counts = json.loads(r)
+            if counts.get("failure_count") != 0 or (
+                    counts.get("success_count", 0) + counts.get("pending_count", 0) != len(batch)):
+                raise RuntimeError(f"{self.name} failed to accept the full batch of {len(batch)}")
 
     def count(self):
         return len(json.loads(self.call("torrents/info")))
@@ -466,10 +482,12 @@ class QbtApi(Client):
 class Qbittorrent(QbtApi):
     name = "qbittorrent"
 
-    def __init__(self, work, save, tcp_only=False, label=None):
+    def __init__(self, work, save, tcp_only=False, label=None, listen_port=None):
         if label:
             self.name = label
         super().__init__(work, save)
+        if listen_port is not None:
+            self.port = listen_port
         conf = os.path.join(self.work, "qBittorrent", "config")
         os.makedirs(conf)
         with open(os.path.join(conf, "qBittorrent.conf"), "w") as f:
@@ -697,8 +715,6 @@ class Rtorrent(Client):
         with open(os.path.join(self.work, "rtorrent.rc"), "w") as f:
             f.write(f"""directory.default.set = {save}
 session.path.set = {self.work}/session
-network.port_range.set = {self.port}-{self.port}
-network.port_random.set = no
 dht.mode.set = disable
 protocol.pex.set = no
 network.scgi.open_local = {self.sock}
@@ -706,7 +722,8 @@ system.daemon.set = true
 """)
 
     def command(self):
-        return ["rtorrent", "-n", "-o", f"import={self.work}/rtorrent.rc"]
+        # Both 0.9 and 0.16 accept -p, while the port-range config keys changed.
+        return ["rtorrent", "-n", "-p", f"{self.port}-{self.port}", "-o", f"import={self.work}/rtorrent.rc"]
 
     @property
     def x(self):
@@ -796,7 +813,8 @@ def idle(c, settle, window):
     c1, t1 = cpu_seconds(c.pid), time.monotonic()
     rss, hwm, pss = memory(c.pid)
     return {"idle_cpu_pct": round(100 * (c1 - c0) / (t1 - t0), 3), "rss_mb": round(rss / 2**20, 1),
-            "peak_rss_mb": round(hwm / 2**20, 1), "pss_mb": round(pss / 2**20, 1)}
+            "peak_rss_mb": round(hwm / 2**20, 1),
+            "pss_mb": round(pss / 2**20, 1) if pss is not None else None}
 
 
 # ------------------------------------------------------------------------------------ scenarios
@@ -845,40 +863,55 @@ def many(a):
 
 
 def transfer(a):
-    tracker = Tracker(free_port())
+    remote = (a.remote_seed, a.seed_port) if a.remote_seed else None
+    tracker = Tracker(free_port(), remote)
     ram = a.ram
     seed_dir = os.path.join(ram, "seed")
     payload = os.path.join(seed_dir, f"payload-{a.mib}MiB.bin")
     print(f"writing {a.mib} MiB of random data", flush=True)
     shutil.rmtree(ram + "/seed", ignore_errors=True)
     info = make_payload(payload, a.mib)
+    if remote or a.scenario == "seed":
+        info["private"] = 1
     torrent = bencode({"announce": tracker.url, "info": info})
     ih = info_hash(torrent)
     want = sha1_file(payload)
-    seed = launch(Qbittorrent, a.work, seed_dir, tcp_only=True, label="seed-qbittorrent")
-    seed.add([torrent], seeding=True)
-    wait_for("seed ready", lambda: seed.seeding(ih), 600, 0.2)
-    # the ports the clients really listen on are the ones they announce
     swarm = tracker.swarms.setdefault(bytes.fromhex(ih), set())
-    wait_for("seed announced", lambda: len(swarm) == 1, 120, 0.2)
-    seed_port = next(iter(swarm))
-    print(f"seed listens on {seed_port} (configured {seed.port})", flush=True)
+    seed = None
+    seed_port = a.seed_port
     try:
+        if not remote:
+            seed = launch(Qbittorrent, a.work, seed_dir, tcp_only=True, label="seed-qbittorrent",
+                          listen_port=a.seed_port if a.scenario == "seed" else None)
+            seed.add([torrent], seeding=True)
+            wait_for("seed ready", lambda: seed.seeding(ih), 600, 0.2)
+            wait_for("seed announced", lambda: len(swarm) == 1, 120, 0.2)
+            seed_port = next(iter(swarm))
+            print(f"seed {seed.version()} listens on {seed_port} (configured {seed.port})", flush=True)
+            if a.scenario == "seed":
+                if seed_port != a.seed_port:
+                    raise RuntimeError("seed did not bind the requested port")
+                try:
+                    seed.proc.wait(timeout=a.timeout)
+                except subprocess.TimeoutExpired:
+                    pass  # The requested seeding period is over.
+                return
         for run in range(a.runs):
             # a different client goes first each run: a slow spell of the host is spread out
             order = a.clients[run % len(a.clients):] + a.clients[:run % len(a.clients)]
             for name in order:
                 dl = os.path.join(ram, "dl")
                 shutil.rmtree(dl, ignore_errors=True)
-                row = {"scenario": "transfer", "client": name, "mib": a.mib, "run": run + 1,
-                       "seed": seed.version()}
+                row = {"scenario": "network" if remote else "transfer", "client": name,
+                       "mib": a.mib, "run": run + 1, "seed": seed.version() if seed else "remote-qbittorrent"}
                 c = None
                 try:
                     c = launch(CLIENTS[name], a.work, dl)
                     row["version"] = c.version()
                     time.sleep(2)
                     cpu0, t0 = cpu_seconds(c.pid), time.monotonic()
-                    seed_cpu0 = cpu_seconds(seed.pid)
+                    if seed:
+                        seed_cpu0 = cpu_seconds(seed.pid)
                     before = set(swarm)
                     c.add([torrent])
                     # Samples of (time, CPU, bytes received from the seed). The kernel's byte
@@ -925,7 +958,8 @@ def transfer(a):
                     row["mib_per_s"] = round(window / (hi[0] - lo[0]), 1)
                     row["cpu_s_per_gib"] = round((hi[1] - lo[1]) / (window / 1024), 2)
                     row["received_mib"] = round(last[2] / 2**20, 1)
-                    row["seed_cpu_s"] = round(cpu_seconds(seed.pid) - seed_cpu0, 2)
+                    if seed:
+                        row["seed_cpu_s"] = round(cpu_seconds(seed.pid) - seed_cpu0, 2)
                     row["threads"] = threads(c.pid)
                     row["trace"] = [[round(t, 2), round(u, 2), round(b / 2**20)] for t, u, b in samples[::10]]
                     got = os.path.join(c.save, os.path.basename(payload))
@@ -939,12 +973,15 @@ def transfer(a):
                         c.clean()
                     record(a.out, row)
     finally:
-        seed.stop()
+        if seed:
+            seed.stop()
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("scenario", choices=["many", "transfer"])
+    p.add_argument("scenario", choices=["many", "transfer", "seed"])
+    p.add_argument("--remote-seed", type=ipaddress.IPv4Address, help="remote qBittorrent seed for transfer")
+    p.add_argument("--seed-port", type=int, default=49160, help="TCP peer port for two-machine tests")
     p.add_argument("--clients", default=",".join(ALL))
     p.add_argument("--count", type=int, default=1000)
     p.add_argument("--mib", type=int, default=2048)
@@ -961,7 +998,15 @@ def main():
     p.add_argument("--out", default=os.path.join(HOME, "bench/results.jsonl"))
     p.add_argument("--keep", action="store_true")
     a = p.parse_args()
+    if not 1024 <= a.seed_port <= 65535:
+        p.error("--seed-port must be between 1024 and 65535")
+    if a.remote_seed is not None:
+        if a.scenario != "transfer":
+            p.error("--remote-seed only applies to transfer")
+        a.remote_seed = str(a.remote_seed)
     a.clients = [c for c in a.clients.split(",") if c]
+    if a.scenario == "seed":
+        a.clients = []
     if a.runs is None:
         a.runs = 3 if a.scenario == "transfer" else 1
     if a.rookparcel:
@@ -982,7 +1027,7 @@ def main():
         if issubclass(CLIENTS[c], Rookparcel) and not os.path.isfile(CLIENTS[c].binary):
             p.error(f"{c}: no file {CLIENTS[c].binary} (see --rookparcel and --control)")
     os.makedirs(a.work, exist_ok=True)
-    {"many": many, "transfer": transfer}[a.scenario](a)
+    {"many": many, "transfer": transfer, "seed": transfer}[a.scenario](a)
 
 
 if __name__ == "__main__":

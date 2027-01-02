@@ -16,14 +16,32 @@
 - **[Keep ping low while gaming](https://balls0fsteel.github.io/Rookparcel/gaming-low-ping.html).** Let Rookparcel slow transfers when your connection starts to queue packets and speed up again when it clears.
 - **[Run a Raspberry Pi or NAS](https://balls0fsteel.github.io/Rookparcel/raspberry-pi-nas.html).** Control the daemon from a browser or a native desktop app. Connect Sonarr, Radarr or Prowlarr through the [qBittorrent API subset](docs/INTEGRATIONS.md).
 
-### How much memory does a large library use?
+### Five BitTorrent clients on Linux
 
-| Linux daemon, 10,000 idle torrents | Add all | Restart and list all | Memory after restart |
-|---|---:|---:|---:|
-| Rookparcel 1.3.78 | 2.50 s | 0.33 s | 74.8 MiB |
-| qBittorrent 5.1.4 | 2.26 s | 1.74 s | 611.3 MiB |
+With 10,000 idle torrents, **Rookparcel used 75.1 MiB after restart** and listed every torrent in 0.72 s. That’s about 90% less memory than qBittorrent, which added the library faster.
 
-qBittorrent added the library faster. Rookparcel restored it faster and used less resident memory. These are medians of three runs on the same server on 1 January 2027 with generated torrents and no transfers. Desktop and active download workloads differ. [See the transfer tests](https://balls0fsteel.github.io/Rookparcel/benchmarks.html#current) or [reproduce the benchmark](docs/BENCHMARKS.md).
+| Client | Add 10,000 | Restart and list all | Memory after restart | Download 1 GiB | CPU per GiB |
+|---|---:|---:|---:|---:|---:|
+| **Rookparcel 1.3.78** | 4.87 s | **0.72 s** | **75.1 MiB** | 9.79 s | 8.07 s |
+| qBittorrent 5.3.2 | **3.14 s** | 2.13 s | 724.4 MiB | 10.01 s | **4.14 s** |
+| Transmission 4.1.5 | 12.38 s | 2.93 s | 328.5 MiB | 48.52 s | 6.47 s |
+| Deluge 2.2.0 | 522.88 s | 8.12 s | 701.6 MiB | 9.29 s | 6.36 s |
+| rTorrent 0.16.33 | 40.48 s | 2.23 s | 1,426.3 MiB | **6.53 s** | 4.92 s |
+
+Medians of three library runs and five downloads per daemon on 2 January 2027. One seed in London served the same file to each client in Amsterdam. Download times include connection setup. Rookparcel and qBittorrent finished within one 250 ms polling interval of each other. qBittorrent used about half the CPU time on this Xeon without SHA-NI. [Charts and test conditions](https://balls0fsteel.github.io/Rookparcel/benchmarks.html#current) · [Raw data and reproduction steps](docs/BENCHMARKS.md)
+
+<details>
+<summary>Deutsch · Español · Français · Magyar</summary>
+
+**[Deutsch](https://balls0fsteel.github.io/Rookparcel/de/benchmarks.html)** — Im Linux-Test mit 10.000 Torrents zeigte Rookparcel nach dem Neustart die Liste in 0,72 s an und belegte 75,1 MiB. qBittorrent brauchte 2,13 s und 724,4 MiB, fügte die Torrents aber schneller hinzu und benötigte beim Download etwa halb so viel CPU-Zeit.
+
+**[Español](https://balls0fsteel.github.io/Rookparcel/es/benchmarks.html)** — Tras reiniciar en Linux, Rookparcel mostró los 10.000 torrents en 0,72 s y usó 75,1 MiB. qBittorrent tardó 2,13 s y usó 724,4 MiB, pero añadió los torrents más rápido y consumió aproximadamente la mitad de tiempo de CPU durante la descarga.
+
+**[Français](https://balls0fsteel.github.io/Rookparcel/fr/benchmarks.html)** — Après redémarrage sous Linux, Rookparcel a affiché les 10 000 torrents en 0,72 s et utilisé 75,1 Mio, contre 2,13 s et 724,4 Mio pour qBittorrent. Ce dernier a ajouté les torrents plus vite et utilisé environ deux fois moins de temps processeur pendant le téléchargement.
+
+**[Magyar](https://balls0fsteel.github.io/Rookparcel/hu/benchmarks.html)** — A linuxos tesztben újraindítás után a Rookparcel 0,72 s alatt listázta mind a 10 000 torrentet, és 75,1 MiB memóriát használt. A qBittorrentnek ehhez 2,13 s és 724,4 MiB kellett, de gyorsabban adta hozzá a torrenteket, és letöltéskor körülbelül feleannyi processzoridőt használt.
+
+</details>
 
 > [!NOTE]
 > **Rookparcel 1.3.78 is the latest stable release.** Most testing so far has been by the author. The Windows downloads on GitHub are unsigned. The Mac app is ad-hoc signed and has no Apple notarization. [Check private tracker rules](#will-the-client-get-me-banned-on-a-private-tracker) before importing.

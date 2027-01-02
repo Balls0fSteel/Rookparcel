@@ -1,6 +1,6 @@
 # Planning and changelog history
 
-Last updated: 2027-01-01_024410_1798767850
+Last updated: 2027-01-02_012743_1798849663
 
 Start with [PLAN.md](../../PLAN.md) and [CHANGELOG.md](../../CHANGELOG.md). Active decision rationale is in [DECISIONS.md](../DECISIONS.md); detailed unfinished work is in [BACKLOG.md](../BACKLOG.md).
 
@@ -179,3 +179,4 @@ Keep archives as plain Markdown so Git diffs, repository browsing and targeted s
 | [Changelog, 1.3.61 and website](CHANGELOG-2026-12-21-ip-filter-2026-12-30_212016_1798662016.md) | `2026-12-21_000035_1797807635` through `2026-12-21_180246_1797872566` | Four entries on IP filter logging, website navigation and the Store profile warning. |
 | [Changelog, Auto Shutdown](CHANGELOG-2026-12-22-auto-shutdown-2026-12-31_145259_1798725179.md) | `2026-12-22_215922_1797973162` through `2026-12-22_234020_1797979220` | Three entries on scheduling shutdown after a torrent finishes, the Web UI and the list indicator. |
 | [Changelog, GTK and release review](CHANGELOG-2026-12-23--24-pre-1.3.78.md) | `2026-12-23_014113_1797986473` through `2026-12-24_013231_1798072351` | GTK audit and review of 1.3.61–1.3.64. |
+| [Changelog, 1.3.65 and Add sorting](CHANGELOG-2026-12-27--29-pre-1.3.79.md) | `2026-12-27_234244_1798411364` through `2026-12-29_221842_1798579122` | 1.3.65 release, Add New Torrent sorting and the offline Flatpak crate list. |

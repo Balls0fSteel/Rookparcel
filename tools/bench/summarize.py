@@ -30,7 +30,7 @@ def load(path):
 
 def many_ok(rows, client, count):
     return [r for r in rows if r["scenario"] == "many" and r["client"] == client
-            and r["count"] == count and "error" not in r]
+            and r["count"] == count and r.get("count_seen") == count and "error" not in r]
 
 
 def transfer_ok(rows, client):
@@ -83,16 +83,38 @@ def transfer_table(rows):
     return out
 
 
+def network_table(rows):
+    """Keep the cross-host timings and whole-download CPU separate from loopback charts."""
+    out = [["Client", "Version", "Verified", "Add to done (s)", "First byte to done (s)",
+            "Payload (Mbit/s)", "CPU s per GiB (whole)"]]
+    for client in ORDER:
+        runs = [r for r in rows if r["scenario"] == "network" and r["client"] == client]
+        if not runs:
+            continue
+        ok = [r for r in runs if "error" not in r and r.get("verified")]
+        version = next((r["version"] for r in runs if "version" in r), "")
+        # Compute intervals and rates per run before taking medians.
+        samples = []
+        for r in ok:
+            duration = r["seconds"] - r["first_byte_s"]
+            if duration > 0:
+                samples.append({"duration": duration, "mbps": (r["mib"] * 2**20 * 8 / 1e6) / duration})
+        out.append([NAMES[client], version, f"{len(ok)} of {len(runs)}", fmt(med(ok, "seconds"), 2),
+                    fmt(med(samples, "duration"), 2), fmt(med(samples, "mbps")),
+                    fmt(med(ok, "cpu_s_per_gib_total"), 2)])
+    return out
+
+
 def many_table(rows, count):
-    out = [["Client", "Add (s)", "Start with all listed (s)", "Memory, RSS (MB)", "PSS (MB)",
-            "Idle CPU (%)", "Empty RSS (MB)"]]
+    out = [["Client", "Add (s)", "Start with all listed (s)", "Memory, RSS (MiB)", "PSS (MiB)",
+            "Idle CPU (%)", "Empty RSS (MiB)"]]
     for c in ORDER:
         rs = [r for r in rows if r["scenario"] == "many" and r["client"] == c and r["count"] == count]
         if not rs:
             continue
         ok = many_ok(rows, c, count)
         if not ok:
-            out.append([NAMES[c], rs[-1]["error"][:60], "", "", "", "", ""])
+            out.append([NAMES[c], rs[-1].get("error", "Incomplete library")[:60], "", "", "", "", ""])
             continue
         out.append([NAMES[c], fmt(med(ok, "add_s")), fmt(med(ok, "restart_s"), 2),
                     fmt(med(ok, "restarted_rss_mb")), fmt(med(ok, "restarted_pss_mb")),
@@ -348,8 +370,12 @@ def main():
     if "--versions" in sys.argv:
         print(render(versions_table(rows)))
         return
-    print("## Transfer\n")
-    print(render(transfer_table(rows)))
+    if any(r["scenario"] == "transfer" for r in rows):
+        print("## Transfer\n")
+        print(render(transfer_table(rows)))
+    if any(r["scenario"] == "network" for r in rows):
+        print("## Transfer from a remote seed\n")
+        print(render(network_table(rows)))
     for count in sorted({r["count"] for r in rows if r["scenario"] == "many"}):
         print(f"\n## {count:,} torrents\n")
         print(render(many_table(rows, count)))

@@ -30,22 +30,22 @@
     "rookparcel-vs-qbittorrent": {
       "label": "Compare with qBittorrent",
       "title": "Rookparcel vs qBittorrent",
-      "intro": "Which client fits a large queue? We tested Rookparcel 1.3.78 and qBittorrent 5.1.4 on the same Linux server on 1 January 2027.",
+      "intro": "Which client fits a large queue? We tested Rookparcel 1.3.78 and qBittorrent 5.3.2 on the same Linux server on 2 January 2027.",
       "sections": [
         [
           "Adding and restoring 10,000 torrents",
-          "Adding the library took 2.50 s in Rookparcel and 2.26 s in qBittorrent. After a restart, Rookparcel listed every torrent in 0.33 s and used 74.8 MiB of resident memory at idle. qBittorrent took 1.74 s and used 611.3 MiB."
+          "Rookparcel added the library in 4.87 s and qBittorrent in 3.14 s. After a restart, Rookparcel listed all 10,000 torrents in 0.72 s and used 75.1 MiB of resident memory at idle. qBittorrent took 2.13 s and used 724.4 MiB."
         ],
         [
-          "Downloading 2 GiB from one local peer",
-          "From the first byte to completion, Rookparcel took 2.60 s and qBittorrent took 2.56 s. Across five downloads, median CPU time per GiB for the whole job was 1.88 s and 2.66 s respectively. Internet speeds depend on your connection and peers."
+          "Downloading 1 GiB from London to Amsterdam",
+          "From adding the torrent to completion, Rookparcel took 9.79 s and qBittorrent took 10.01 s. The gap was smaller than the 250 ms interval between completion checks. Rookparcel used 8.07 s of CPU time per GiB and qBittorrent used 4.14 s."
         ],
         [
           "Before you switch",
           "Rookparcel can import categories as labels, tags and per-torrent share limits. Its Web API supports a subset of qBittorrent’s calls. Check the calls your scripts need and your tracker’s client rules first."
         ]
       ],
-      "note": "The memory figures are medians of three runs with no transfers. Desktop windows, active peers and disk caches change memory use.",
+      "note": "These are medians of three idle library tests and five downloads per client from one seed. SHA-NI was unavailable on the receiving server. Desktop apps, other CPUs and larger swarms can give different results.",
       "reference": "Check supported API calls",
       "summary": "Compare memory use, startup time and CPU cost on the same Linux server. Check whether your automation will work."
     },
@@ -100,7 +100,7 @@
       "sections": [
         [
           "What stays in memory",
-          "In our January 2027 Linux test, rookparcel-nox 1.3.78 used 337.1 MiB of resident memory once the queue of 10,000 generated torrents settled. After restarting, it used 74.8 MiB. No peers were transferring data."
+          "On 2 January 2027, we added 10,000 generated torrents to rookparcel-nox 1.3.78 on Linux. Resident memory settled at 338.2 MiB. After a restart it fell to 75.1 MiB. No peers were transferring data."
         ],
         [
           "Organize a batch",
@@ -162,25 +162,24 @@
     "rookparcel-vs-transmission": {
       "label": "Compare with Transmission",
       "title": "Rookparcel vs Transmission",
-      "intro": "Choosing a torrent client for a home server? Compare memory use before and after a restart, then check how you’ll control the queue.",
+      "intro": "Choosing a client for a home server? We tested Rookparcel 1.3.78 and Transmission 4.1.5 on the same Linux server on 2 January 2027.",
       "sections": [
         [
-          "Start with an empty queue",
-          "In our November 2026 Linux test, Rookparcel 1.2.76 used 16.0 MiB of resident memory with no torrents. Transmission 4.1.1 used 21.8 MiB. On a small server, leave room for active downloads and the disk cache too."
+          "Memory use with 10,000 torrents",
+          "After adding the library, Rookparcel used 338.2 MiB of resident memory at idle and Transmission used 329.8 MiB. After a restart, Rookparcel listed every torrent in 0.72 s and used 75.1 MiB. Transmission took 2.93 s and used 328.5 MiB."
         ],
         [
-          "What changes with 10,000 torrents?",
-          "After adding the same idle library, the two daemons used similar amounts of memory (310.0 and 329.3 MiB). After restarting, Rookparcel used 67.5 MiB and Transmission used 328.0 MiB. Both restored the entire list."
+          "Downloading 1 GiB from London to Amsterdam",
+          "Rookparcel took 9.79 s from adding the torrent to completion and used 8.07 s of CPU time per GiB. Transmission took 48.52 s and used less CPU time, at 6.47 s per GiB."
         ],
         [
           "Check your remote controls",
           "If your scripts rely on Transmission RPC, keep Transmission until you can adapt them. Rookparcel offers its own Web UI. For Sonarr or Radarr, select the qBittorrent client type and test one download before moving your queue."
         ]
       ],
-      "note": "These are medians of three runs on one x86-64 server. The test excluded desktop interfaces and active peers. Measure your own workload on a Raspberry Pi or NAS.",
+      "note": "These are medians of three idle library tests and five downloads per client from one seed. SHA-NI was unavailable on the receiving server. Desktop apps, other CPUs and larger swarms can give different results.",
       "reference": "Check Sonarr and Radarr compatibility",
-      "summary": "See how the size of your queue affects memory use and which remote controls you can keep.",
-      "conditions": "Linux daemons · November 2026"
+      "summary": "Compare memory before and after a restart, download times and CPU use. Check which remote controls you can keep."
     }
   },
   "preview": "Enlarge the Windows screenshot",
@@ -191,16 +190,39 @@
     "gaming": "Keep-ping-low",
     "docker": "Docker"
   },
-  "conditions": "Linux daemons · January 2027",
+  "conditions": "Linux daemons · DigitalOcean · 2 January 2027",
   "local": "This example keeps the Web UI on the server. Open http://127.0.0.1:8080 there, or forward port 8080 over SSH to your computer.",
   "index": {
     "name": "Rookparcel guides",
     "title": "A lightweight alternative to µTorrent and qBittorrent",
-    "intro": "Compare Rookparcel with qBittorrent, see what carries over from µTorrent, and choose a setup for your desktop, Raspberry Pi or NAS.",
+    "intro": "Compare Rookparcel with qBittorrent and Transmission on a Linux server, see what you can bring over from µTorrent, and choose a setup for your desktop, Raspberry Pi or NAS.",
     "compare": "Compare clients",
     "switch": "Move your library",
     "setup": "Get more from your setup",
     "warning": "Before importing, close the old client and check your private tracker’s rules. Rookparcel uses its own client ID.",
     "install": "Install guide"
+  },
+  "results": {
+    "title": "Rookparcel benchmarks",
+    "intro": "Five Linux clients restored all 10,000 torrents. Rookparcel used the least memory after restart. rTorrent finished the 1 GiB download fastest.",
+    "library": "10,000 torrents",
+    "library_text": "Medians of three runs. qBittorrent added the library fastest. Rookparcel restored the full list in 0.72 seconds and used about 90% less memory than qBittorrent after restart.",
+    "rss_chart": "Resident memory after restart (MiB)",
+    "client": "Client",
+    "add": "Add (s)",
+    "restart": "Restart (s)",
+    "rss": "RSS (MiB)",
+    "library_note": "We measured resident memory (RSS) after 15 seconds to settle and 15 seconds idle. The generated torrents had no active transfers.",
+    "network": "1 GiB download",
+    "network_text": "Medians of five runs per client. Deluge reached the highest rate after the first bytes arrived. Rookparcel and qBittorrent finished 0.22 seconds apart, within one 250 ms completion check. qBittorrent used about half the CPU time.",
+    "total_chart": "Time from adding the torrent to completion (s)",
+    "total": "Total (s)",
+    "rate": "Rate (Mbit/s)",
+    "cpu": "CPU (s/GiB)",
+    "network_note": "Total time and CPU time include connection setup. The rate covers the file from first bytes to completion. All 25 files matched the original.",
+    "setup": "One qBittorrent seed in London served each client in Amsterdam in rotating order. Both DigitalOcean servers ran Ubuntu 26.04.1 with four dedicated vCPUs and 8 GiB of RAM. The receiver’s Xeon lacked SHA-NI. Disks, desktop apps and public swarms can change the results.",
+    "method": "Method and ranges",
+    "raw": "Raw measurements",
+    "older": "Earlier tests"
   }
 }

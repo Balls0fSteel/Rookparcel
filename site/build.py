@@ -46,6 +46,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from html.parser import HTMLParser
 from pathlib import Path
+from statistics import median
 from typing import Optional
 
 SITE = Path(__file__).resolve().parent
@@ -509,37 +510,112 @@ def guide_links(data: dict, up: str, current: str = "") -> str:
     return '<ul class="guide-links">' + "".join(links) + '</ul>'
 
 
-def memory_chart(data: dict, up: str, transmission: bool = False) -> str:
-    if transmission:
-        version, memory = "1.2.76", 67.5
-        other, other_memory = "Transmission 4.1.1", 328.0
-        conditions = data["pages"]["rookparcel-vs-transmission"]["conditions"]
-        anchor = "many-h"
-    else:
-        version, memory = "1.3.78", 74.8
-        other, other_memory = "qBittorrent 5.1.4", 611.3
-        conditions = data["conditions"]
-        anchor = "current"
+# The current comparison uses a single set of verified runs on every page.
+BENCH_FILE = "2027-01-02-digitalocean-c4-network.jsonl"
+CLIENTS = {"rookparcel": "Rookparcel 1.3.78", "qbittorrent": "qBittorrent 5.3.2",
+           "transmission": "Transmission 4.1.5", "deluge": "Deluge 2.2.0", "rtorrent": "rTorrent 0.16.33"}
+
+
+def benchmark_results() -> dict:
+    path = ROOT / "docs/benchmarks" / BENCH_FILE
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    results = {}
+    for key in CLIENTS:
+        library = [r for r in rows if r["client"] == key and r["scenario"] == "many"]
+        network = [r for r in rows if r["client"] == key and r["scenario"] == "network"]
+        if (len(library) != 3 or len(network) != 5
+                or any(r.get("count_seen") != 10000 for r in library)
+                or any(r.get("verified") is not True or r["mib"] != 1024 for r in network)):
+            raise BuildError(f"{path}: incomplete results for {key}")
+        results[key] = {
+            "add": median(r["add_s"] for r in library),
+            "restart": median(r["restart_s"] for r in library),
+            "rss": median(r["restarted_rss_mb"] for r in library),
+            "total": median(r["seconds"] for r in network),
+            "rate": median(r["mib"] * 8 * 2**20 / 1e6 / (r["seconds"] - r["first_byte_s"]) for r in network),
+            "cpu": median(r["cpu_s_per_gib_total"] for r in network),
+        }
+    return results
+
+
+def amount(value: float, digits: int = 1) -> str:
+    number = f"{value:.{digits}f}"
+    return number if _lang["code"] == "en" else number.replace(".", ",")
+
+
+def benchmark_page(data: dict, results: dict, up: str) -> str:
+    b = data["results"]
+    docs = "https://github.com/Balls0fSteel/Rookparcel/blob/main/docs/"
     unit = esc(data["unit"])
 
-    def amount(value: float) -> str:
-        number = f"{value:.1f}"
-        return number if _lang["code"] == "en" else number.replace(".", ",")
+    def section(key, columns, chart, suffix):
+        heading = esc(b[key])
+        maximum = max(row[chart] for row in results.values())
+        bars, rows = [], []
+        for client, label in CLIENTS.items():
+            row = results[client]
+            name, version = label.split()
+            value = row[chart]
+            style = ' class="pa"' if client == "rookparcel" else ""
+            bars.append(f'<li{style}><span class="who">{name}</span>'
+                        f'<span class="track"><span class="bar" style="width:{100 * value / maximum:.2f}%"></span></span>'
+                        f'<span class="val">{amount(value, 1 if chart == "rss" else 2)} {suffix}</span></li>')
+            cells = "".join(f'<td class="num">{amount(row[k], n)}</td>' for k, n in columns)
+            rows.append(f'<tr><th scope="row">{name} <small>{version}</small></th>{cells}</tr>')
+        headers = "".join(f'<th class="num" scope="col">{esc(b[k])}</th>' for k, _ in columns)
+        return f"""<section class="section" aria-labelledby="{key}">
+      <h2 id="{key}">{heading}</h2>
+      <p>{esc(b[key + "_text"])}</p>
+      <figure class="chart">
+        <figcaption>{esc(b[chart + "_chart"])}</figcaption>
+        <ul class="bars">{"".join(bars)}</ul>
+      </figure>
+      <div class="table-scroll" tabindex="0" role="region" aria-labelledby="{key}">
+        <table class="listview bench measured" aria-labelledby="{key}">
+          <thead><tr><th scope="col">{esc(b["client"])}</th>{headers}</tr></thead>
+          <tbody>{"".join(rows)}</tbody>
+        </table>
+      </div>
+      <p class="note">{esc(b[key + "_note"])}</p>
+    </section>"""
 
+    return f"""<div class="page-head"><div class="wrap narrow">
+      <h1 id="current">{esc(b["title"])}</h1>
+      <p>{esc(data["conditions"])}</p>
+      <p>{esc(b["intro"])}</p>
+      <a href="#library">{esc(b["library"])}</a> · <a href="#network">{esc(b["network"])}</a>
+    </div></div>
+    <div class="wrap narrow">
+    {section("library", [("add", 2), ("restart", 2), ("rss", 1)], "rss", unit)}
+    {section("network", [("total", 2), ("rate", 0), ("cpu", 2)], "total", "s")}
+    <p>{esc(b["setup"])}</p>
+    <p><a href="{docs}BENCHMARKS.md" hreflang="en">{esc(b["method"])}</a> ·
+       <a href="{docs}benchmarks/{BENCH_FILE}">{esc(b["raw"])}</a> ·
+       <a href="{up}benchmarks.html#previous" hreflang="en">{esc(b["older"])}</a></p>
+    <p><a href="rookparcel-vs-qbittorrent.html">{esc(data["pages"]["rookparcel-vs-qbittorrent"]["title"])}</a> ·
+       <a href="rookparcel-vs-transmission.html">{esc(data["pages"]["rookparcel-vs-transmission"]["title"])}</a></p>
+    </div>"""
+
+
+def memory_chart(data: dict, results: dict, transmission: bool = False) -> str:
+    other = "transmission" if transmission else "qbittorrent"
+    memory = results["rookparcel"]["rss"]
+    other_memory = results[other]["rss"]
+    unit = esc(data["unit"])
     return f"""<figure class="memory-chart">
       <figcaption>{esc(data["memory"])}</figcaption>
-      <p>{esc(conditions)}</p>
-      <div>Rookparcel {version} <strong>{amount(memory)} {unit}</strong></div>
+      <p>{esc(data["conditions"])}</p>
+      <div>{CLIENTS["rookparcel"]} <strong>{amount(memory)} {unit}</strong></div>
       <div class="meter"><span style="width:{100 * memory / other_memory:.2f}%"></span></div>
-      <div>{other} <strong>{amount(other_memory)} {unit}</strong></div>
+      <div>{CLIENTS[other]} <strong>{amount(other_memory)} {unit}</strong></div>
       <div class="meter"><span style="width:100%"></span></div>
-      <a href="{up}benchmarks.html#{anchor}" hreflang="en">{esc(data["benchmarks"])}</a>
+      <a href="benchmarks.html#current">{esc(data["benchmarks"])}</a>
     </figure>"""
 
 
-def guide_visual(slug: str, topic: str, data: dict, up: str) -> str:
+def guide_visual(slug: str, topic: str, data: dict, up: str, results: dict) -> str:
     if topic in ("api", "manage", "transmission"):
-        return memory_chart(data, up, transmission=topic == "transmission")
+        return memory_chart(data, results, transmission=topic == "transmission")
     if topic == "docker":
         visual = r"""<pre><code>docker run -d --name rookparcel \
   --restart unless-stopped --stop-timeout 60 \
@@ -611,7 +687,7 @@ def guide_index(data: dict, up: str) -> str:
 </main>"""
 
 
-def write_guides(out: Path, code: str) -> dict:
+def write_guides(out: Path, code: str, results: dict) -> dict:
     folder = out if code == "en" else out / code
     up = "" if code == "en" else "../"
     source = SITE / "guides" / f"{code}.json"
@@ -621,6 +697,12 @@ def write_guides(out: Path, code: str) -> dict:
     home = (folder / "index.html").read_text(encoding="utf-8")
     head, body = home.split('<main id="main">')
     footer = body.split('</main>')[1]
+    comparison = benchmark_page(data, results, up)
+    if code != "en":
+        header = guide_header(head, data["results"]).replace(
+            'href="benchmarks.html"', 'href="benchmarks.html" aria-current="page"', 1)
+        page = header + '<main id="main">' + comparison + '</main>' + footer
+        (folder / "benchmarks.html").write_text(page, encoding="utf-8", newline="\n")
     landing = guide_header(head, data["index"]) + guide_index(data, up) + footer
     (folder / "guides.html").write_text(landing, encoding="utf-8", newline="\n")
     for slug, (_, topic) in GUIDES.items():
@@ -633,7 +715,7 @@ def write_guides(out: Path, code: str) -> dict:
             ref = "https://github.com/Balls0fSteel/Rookparcel/wiki/" + urllib.parse.quote(data["wiki"][topic])
         sections = "".join(f'<section><h2>{esc(h)}</h2><p>{esc(p)}</p></section>'
                            for h, p in page["sections"])
-        visual = guide_visual(slug, topic, data, up)
+        visual = guide_visual(slug, topic, data, up, results)
         download = "download.html#linux" if topic == "docker" else "download.html"
         text = f"""{header}<main id="main">
   <article>
@@ -658,7 +740,7 @@ def write_guides(out: Path, code: str) -> dict:
   </div>
 </main>{footer}"""
         (folder / f"{slug}.html").write_text(text, encoding="utf-8", newline="\n")
-    return {"guide-links": guide_links(data, up), "memory-chart": memory_chart(data, up)}
+    return {"current-results": comparison, "guide-links": guide_links(data, up), "memory-chart": memory_chart(data, results)}
 
 
 def human_size(n: int) -> str:
@@ -1425,13 +1507,14 @@ def build(out: Path, releases: Optional[list], repo: str, base_path: str) -> lis
         raise BuildError(f"site/{NEWS_PAGE} is missing")
     news = parse_news(news_page.read_text(encoding="utf-8"))
 
+    results = benchmark_results()
     by_lang = {}
     for code in LANGS:  # the blocks in each language
         set_lang(code)
         blocks = blocks_for(releases, repo)
         blocks["base"] = f'<base href="{esc(base_path)}">'
         blocks["latest-news"] = latest_news_block(news, "" if code == "en" else "../")
-        blocks.update(write_guides(out, code))
+        blocks.update(write_guides(out, code, results))
         by_lang[code] = blocks
         if _lang["missing"]:
             warnings.extend(f"site/i18n/{code}.json: no translation for {s!r}"

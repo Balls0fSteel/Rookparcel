@@ -47,10 +47,10 @@ of the window at 100 % scaling, run through an optimiser); the build gives every
 ## Languages
 
 English pages are at the root of `site/`; `site/fr/`, `es/`, `de/` and `hu/` hold translated
-copies of `index`, `download`, `install`, `faq`, `docs` and `donate` (News, Benchmarks, Privacy and the
+copies of `index`, `download`, `install`, `faq`, `docs` and `donate` (News, Privacy and the
 404 page are English only, and the translated pages link them with `hreflang="en"`). A
 translated page is the English one with `lang="<code>"`, `../` in front of `css/`, `img/`, `js/`,
-`news.html`, `benchmarks.html` and `news.atom`, the toolbar's Guide pointing at that language's
+`news.html` and `news.atom`, the toolbar's Guide pointing at that language's
 wiki home, and the same ids, classes, `data-*` attributes and build blocks. **When an English
 page changes, change its four copies too.**
 
@@ -67,6 +67,15 @@ page changes, change its four copies too.**
 - `install.js` takes its button texts from `data-back`, `data-next`, `data-all`, `data-one`,
   `data-step` and `data-done` on `#guide` (English when absent).
 - UI names on the translated pages come from the app's `crates/frontend/lang/<code>.lng`.
+
+### Updating benchmarks
+
+The current tables and charts share `benchmark_results()` in `site/build.py`.
+The build computes medians from the verified JSON lines in `docs/benchmarks/`.
+Update `BENCH_FILE`, `CLIENTS`, the README and all five `site/guides/*.json`
+files together. The `results` section holds the localized benchmark page.
+The English page keeps historical tests under `#previous`. Only its historical
+charts use the older `--fill` command. Run the website tests before deploying.
 
 ### Adding a guide
 

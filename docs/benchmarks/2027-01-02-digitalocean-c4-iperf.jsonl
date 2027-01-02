@@ -1,0 +1,6 @@
+{"phase": "before", "bytes": 536870912, "seconds": 3.005172, "received_mbps": 1429.19, "retransmits": 2654}
+{"phase": "before", "bytes": 536870912, "seconds": 3.005091, "received_mbps": 1429.23, "retransmits": 1514}
+{"phase": "before", "bytes": 536870912, "seconds": 4.005064, "received_mbps": 1072.38, "retransmits": 1045}
+{"phase": "after", "bytes": 536870912, "seconds": 3.005119, "received_mbps": 1429.22, "retransmits": 1378}
+{"phase": "after", "bytes": 536870912, "seconds": 3.005136, "received_mbps": 1429.21, "retransmits": 1951}
+{"phase": "after", "bytes": 536870912, "seconds": 3.005131, "received_mbps": 1429.21, "retransmits": 544}
